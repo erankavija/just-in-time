@@ -1,40 +1,34 @@
 # Session Handoff Template
 
-Write a handoff at the end of any session that does not complete the epic. Save it to `handoff.md` in the epic's artifact directory (`jit doc dir <epic-id> dev/active`), or `handoff-<N>.md` for later ones; never overwrite an earlier handoff.
-
-Use dense bullets under these sections:
+Write a handoff when a session ends before the container is complete. Save it
+as `handoff.md` in the container's artifact directory, then `handoff-2.md` and
+so on; keep earlier handoffs.
 
 ```
-# Handoff — [EPIC_TITLE] ([SHORT_ID]) — session [N]
+# Handoff: <container title> (<short-id>), session <N>
 
-**Date:** [ISO-8601]
-**Prior handoffs:** [paths]
+**Date:** <ISO-8601>
+**Prior handoffs:** <paths>
 
 ## Current state
-Epic state, wave N of M, children by state, active claims, open escalations.
-`progress.json` reflects the same.
+Wave N of M, children by state, active claims, open escalations.
 
-## What just happened
+## What happened
 One bullet per significant action and its result.
 
-## What to do next
-Ordered, actionable next steps.
-
-## Traps — do not repeat these
-Each trap: the wrong approach, the evidence it is wrong (file:line or
-incident), and optionally what to do instead.
-
-## Open questions needing invoker input
-Each: the question, one-line context, options, recommendation.
-
-## Reference artefacts
-Epic, design and planning docs, result artefacts.
-```
+## Next
+Ordered, actionable steps.
 
 ## Traps
+Each: the approach that failed, the evidence, and what to do instead.
 
-Traps is required. Fill it from the session's actual experience: approaches tried and rejected, misleading references in the handoff chain or spec docs, dispatch lines that led a worker astray (quote them and give the correct alternative). Write "None identified this session." only when nothing wrong was tried.
+## Open questions for the invoker
+Each: the question, its context, the options, a recommendation.
 
-- Unresolved traps from earlier handoffs stay in force: link them, do not copy them. Remove a trap only when its cause is provably resolved.
-- Put a trap above any command it qualifies, not in an inline comment.
-- Keep the handoff under about 200 lines.
+## References
+Container, design and planning documents, result artifacts.
+```
+
+Fill Traps from the session: rejected approaches, misleading references, and
+brief wording that sent a worker the wrong way. Link an unresolved trap from an
+earlier handoff; remove a trap only when its cause is resolved.

@@ -52,12 +52,3 @@ The resolution table and the commit SHA are the Outcome deliverables of your ret
 | 2 | —     | audit-2 (design doc §N)                        | <deferred item>    | <file:line, or "OUT-OF-SCOPE per issue Non-goals §…"> |
 
 A prior-round finding without a closure cite at HEAD is a regression. A deferred item without a closure cite or a Non-goals citation is a scope gap. Both are rejected.
-
----
-
-## Usage notes
-
-- Make each required change actionable: name the file, function, or section, and the expected result.
-- For a coherence failure, include the conventions of the work it must align with.
-- From attempt 2 on, include the feedback from every prior attempt.
-- Keep the audit, workspace search, and resolution table when filling the template.

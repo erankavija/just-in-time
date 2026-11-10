@@ -536,10 +536,6 @@ source = "assets/live/.agents/skills/jit-execution-lead/SKILL.md"
 target = ".agents/skills/jit-execution-lead/SKILL.md"
 
 [[asset]]
-source = "assets/live/.agents/skills/jit-execution-lead/references/bracketed-breakdown.md"
-target = ".agents/skills/jit-execution-lead/references/bracketed-breakdown.md"
-
-[[asset]]
 source = "assets/live/.agents/skills/jit-execution-lead/references/completion-report-template.md"
 target = ".agents/skills/jit-execution-lead/references/completion-report-template.md"
 
@@ -592,20 +588,8 @@ source = "assets/live/.agents/skills/jit-manage/SKILL.md"
 target = ".agents/skills/jit-manage/SKILL.md"
 
 [[asset]]
-source = "assets/live/.agents/skills/jit-manage/references/design-doc-template.md"
-target = ".agents/skills/jit-manage/references/design-doc-template.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-manage/references/issue-extraction-prompt.md"
-target = ".agents/skills/jit-manage/references/issue-extraction-prompt.md"
-
-[[asset]]
 source = "assets/live/.agents/skills/jit-manage/references/return-contract.md"
 target = ".agents/skills/jit-manage/references/return-contract.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-manage/references/state-commit-patterns.md"
-target = ".agents/skills/jit-manage/references/state-commit-patterns.md"
 
 [[asset]]
 source = "assets/live/.agents/skills/jit-migrate/SKILL.md"
@@ -616,24 +600,12 @@ source = "assets/live/.agents/skills/jit-migrate/references/analysis-prompt.md"
 target = ".agents/skills/jit-migrate/references/analysis-prompt.md"
 
 [[asset]]
-source = "assets/live/.agents/skills/jit-migrate/references/plan-schema.md"
-target = ".agents/skills/jit-migrate/references/plan-schema.md"
-
-[[asset]]
 source = "assets/live/.agents/skills/jit-parallel/SKILL.md"
 target = ".agents/skills/jit-parallel/SKILL.md"
 
 [[asset]]
 source = "assets/live/.agents/skills/jit-parallel/references/agent-prompt-template.md"
 target = ".agents/skills/jit-parallel/references/agent-prompt-template.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-parallel/references/conflict-heuristics.md"
-target = ".agents/skills/jit-parallel/references/conflict-heuristics.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-parallel/references/worktree-mode.md"
-target = ".agents/skills/jit-parallel/references/worktree-mode.md"
 
 [[asset]]
 source = "assets/live/.agents/skills/jit-planning-lead/SKILL.md"

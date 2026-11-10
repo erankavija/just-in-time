@@ -62,9 +62,9 @@ A plan that scoped a criterion's subject out of the fan-out binds the fan-out sh
 
 The rework prompt directs the worker to read the **complete** verdict and account for **every** numbered finding before re-requesting the gate.
 
-## No-argue discipline
+## Contract citations
 
-When a reviewer cites a contract document (acceptance protocol, design doc, governance file) and says the artifact violates it, the lead either changes the artifact to satisfy the contract literally or escalates. Softening the contract's reading by argument is forbidden; wording such as "non-blocking marker", "redundant witness", or "the contract doesn't really require this for our case" signals argue mode. If the contract is wrong for the project, amend the contract. This applies even when the reviewer's reading looks overly literal.
+When a reviewer cites a contract document and says the artifact violates it, change the artifact to satisfy the contract as written, or escalate. A contract that is wrong for the project is amended at its source.
 
 ## Recording the verdict
 
