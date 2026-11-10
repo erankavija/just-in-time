@@ -12,7 +12,20 @@
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "ef99ccb3-3c4d-4ddf-8a0a-080f4b0e9963",
+      "status": "passed",
+      "updated_at": "2026-11-10T23:53:41.309209511Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "0dca3ed6-b9eb-4151-a576-9903ab5d98cf",
+      "status": "passed",
+      "updated_at": "2026-11-10T23:52:24.335336866Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "24be00c9-7a53-420b-94cc-477deda026b9",
   "labels": [
     "type:task",
@@ -21,5 +34,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Reduce the skill set to three leads and free engine tests from skill names",
-  "updated_at": "2026-11-10T23:47:28.058225461Z"
+  "updated_at": "2026-11-10T23:53:41.309209511Z"
 }

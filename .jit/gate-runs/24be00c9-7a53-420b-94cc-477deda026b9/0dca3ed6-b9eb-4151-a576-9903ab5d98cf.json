@@ -1,0 +1,24 @@
+{
+  "branch": "skill-trim",
+  "by": "auto:executor",
+  "command": "./scripts/docs-mechanical.sh",
+  "commit": "d68e173ffb4329e5dcb6b677cdb717c885b6ea0e",
+  "completed_at": "2026-11-10T23:52:24.332512571Z",
+  "duration_ms": 2202,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "docs-mechanical",
+  "inputs_digest": "ea46a3d64da5ce5a132f809276f421a7daf6bef19908e0939f17b38348738234",
+  "issue_id": "24be00c9-7a53-420b-94cc-477deda026b9",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "0dca3ed6-b9eb-4151-a576-9903ab5d98cf",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-10T23:52:22.130439224Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "== M2 links & anchors ==\nOK: all links and anchors resolve\n\n== M3 citations ==\nOK: all cited paths and @/ items resolve\n\n== M5 projections ==\nOK: projections fresh\n\n== M6 canonical homes ==\nOK: canonical homes resolve, and each fact is live and unique\n\n== M7 shipped policy ==\nOK: shipped-policy regions carry the shipped classification\n\n== M8 package content ==\nOK: packaged citations resolve and no package carries prohibited content\n\n== M9 policy phrases ==\nOK: declared policy phrases hold\n\n"
+}
