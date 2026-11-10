@@ -1597,7 +1597,8 @@ fn test_profile_pack_packs_every_shipped_package_from_a_repository_holding_it() 
         if id == "jit-dogfood" {
             assert!(
                 tree.source_bytes(&format!(
-                    "assets/live/{}",
+                    "{}{}",
+                    jit::profile::LIVE_ASSET_SOURCE_PREFIX,
                     jit::test_utils::packaged_asset_target("jit-dogfood", false)
                 ))
                 .is_some(),

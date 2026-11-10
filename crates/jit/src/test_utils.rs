@@ -1120,43 +1120,39 @@ fn repository_checkout() -> PathBuf {
         .to_path_buf()
 }
 
-/// A checkout-sourced target this repository's `id` package installs, regular
-/// or executable as asked, for a test that needs some packaged file.
+/// The target of the first checkout-sourced, untemplated asset of this
+/// repository's `id` package that `select` accepts by target and executable
+/// bit, for a test that needs a packaged file.
 ///
-/// Panics when the manifest declares none, a defect in the checkout.
-pub fn packaged_asset_target(id: &str, executable: bool) -> String {
-    #[derive(Deserialize)]
-    struct Asset {
-        source: String,
-        target: String,
-        #[serde(default)]
-        executable: bool,
-        #[serde(default)]
-        template: bool,
-    }
-    #[derive(Deserialize)]
-    struct Manifest {
-        #[serde(default)]
-        asset: Vec<Asset>,
-    }
-    let path = repository_checkout()
-        .join(PROFILE_PACKAGE_SOURCES)
-        .join(id)
-        .join("manifest.toml");
-    let manifest: Manifest = fs::read_to_string(&path)
+/// Panics when the package does not capture or declares no such asset, each a
+/// defect in the checkout.
+pub fn packaged_asset(id: &str, select: impl Fn(&str, bool) -> bool) -> String {
+    let checkout = repository_checkout();
+    let captured = discover_repository_layout(&checkout, checkout.join(".jit"))
         .map_err(anyhow::Error::from)
-        .and_then(|text| Ok(toml::from_str(&text)?))
-        .unwrap_or_else(|error| panic!("{} reads as a manifest: {error}", path.display()));
-    manifest
-        .asset
-        .into_iter()
-        .find(|asset| {
-            asset.executable == executable
-                && !asset.template
-                && asset.source.starts_with("assets/live/")
+        .and_then(|layout| {
+            let source = VirtualPath::worktree(Path::new(PROFILE_PACKAGE_SOURCES).join(id))?;
+            Ok(capture_package_tree(&source, &layout)?)
         })
-        .map(|asset| asset.target)
-        .unwrap_or_else(|| panic!("package {id} declares such a checkout-sourced asset"))
+        .unwrap_or_else(|error| panic!("this repository's {id} package captures: {error}"));
+    captured
+        .model()
+        .assets
+        .iter()
+        .find(|asset| {
+            !asset.template
+                && asset
+                    .source
+                    .starts_with(crate::profile::LIVE_ASSET_SOURCE_PREFIX)
+                && select(&asset.target, asset.executable)
+        })
+        .map(|asset| asset.target.clone())
+        .unwrap_or_else(|| panic!("package {id} declares the checkout-sourced asset asked for"))
+}
+
+/// A regular or executable file this repository's `id` package installs.
+pub fn packaged_asset_target(id: &str, executable: bool) -> String {
+    packaged_asset(id, |_, is_executable| is_executable == executable)
 }
 
 /// The skill directories this checkout holds: each directory under
