@@ -1,0 +1,135 @@
+[
+  {
+    "key": "cost-slope-harness",
+    "title": "Cost-slope harness with fixtures, scenario set and baseline",
+    "description": "Build one harness that measures how each command's cost grows when one axis of a repository grows tenfold, so a change whose cost scales with project history, or superlinearly with the graph, shows up as a ratio over its threshold (`@/invariant/history-independent-cost`, `@/charter/D-19`).\n\n## Background\n\n- Four one-off harnesses measure cost today and none gates a change: `scripts/benchmark-session-cost.sh`, `scripts/benchmark-mutation-cost.sh`, `scripts/benchmark-cost-evidence.sh`, `scripts/benchmark-read-concurrency.sh`. This harness replaces them; their deletion is separate work.\n- A slope is machine-independent where an absolute time is not: each scenario runs against a fixture at size $N$ and at $10N$, and the harness reports $r = \\frac{c(10N)}{c(N)}$ per metric.\n- Measurement primitive (verified in `dev/active/ea7c70e5-cost-gate/investigation.md` §4a): a Python wrapper reads `/proc/self/io`, spawns the command, reaps it with `os.wait4`, and reads `/proc/self/io` again. The `rchar` delta is the child's bytes read and is deterministic to a few bytes; `ru_utime + ru_stime` is its CPU. Wall and CPU vary about ±10 % on commands under 15 ms, so a 1.1 threshold on time sits inside the noise. `rchar` misses directory listing and `mmap`, and is blind to the compute-bound superlinear graph paths (§4c), so graph scenarios need a second deterministic counter: retired user instructions (`perf stat -e instructions:u`; `perf` is installed and `perf_event_paranoid` is 2 on this host), files opened, or syscall count, whichever is usable and cheap.\n- Fixture generators (investigation §4b, §4c): issues and edges come from `jit issue batch-create` over a generated manifest, because hand-written issue files would have to match the serializer byte for byte; the events axis replays `.jit/events.jsonl` lines under fresh `id`s (the method of `scripts/benchmark-mutation-cost.sh:102-140`); the gate-runs axis copies a seed run record under a fresh `run_id` and a rotating `issue_id`; the claims axis replays `.git/jit/claims.jsonl` lines with increasing `seq` and writes the last `seq` to `claims.seq`. A fixture without edges fails `jit validate` on isolated issues. The investigation's prototypes (`grow.py` history generator, `batch.py` graph manifest generator, `measure.py` wrapper) are kept in `dev/active/ea7c70e5-cost-gate/prototype/` and may be lifted.\n- Measured starting points (investigation §4b–§4d): every fixed-key history command is flat ($r_{\\text{rchar}} = 1.0000$) from 20 000 to 200 000 records; at 300 → 3 000 issues `validate` has $r \\approx 39$, `dep add` $r \\approx 117$, and `query available` and `graph deps --depth 2` $r \\le 6.3$. Estimated runtime is about 45 s after the build. Batch-create is itself superlinear (1.5 s at 3 000 issues).\n\n## Success Criteria\n\n- [hard] REQ-01: `scripts/benchmark-cost-slope.sh` (a bash entry, with a Python helper beside it for measurement and fixture generation) builds every scenario's fixture at $N$ and $10N$, runs the scenario set below against a release `jit` binary, and writes one JSON document whose entry per scenario gives its id, axis, both sizes, the median of each metric at each size, each metric's ratio, the metric's threshold, whether it is gated, the scenario's enforced status, and its verdict.\n- [hard] REQ-02: Without a binary override, the harness runs `cargo build --release --locked -p jit` first, under no host build lock, and accepts a prebuilt binary path instead. The scenario timing budget starts after the build, the build time and the post-build runtime are both reported, and a cold target never makes the harness fail.\n- [hard] REQ-03: Every fixture is a fresh `jit init` repository with a git checkout, passes whole-repository `jit validate` before it is measured, and every measured run of a scenario starts from the same fixture state. A fixture that fails validation exits 1.\n- [hard] REQ-04: The history base is a layered DAG of about 1 000 issues (width 50, each issue past the first layer depends on two issues of the previous layer, no isolated issue, no redundant edge) with one exec gate evaluated once on the target issue and a few claim cycles. The events, gate-runs and claims axes each grow alone from $N$ to $10N$ records (starting point 20 000 for events and claims, 2 000 for gate runs), and each of these commands, naming fixed keys, runs under every axis: `issue show <id> --json`, `issue update <id> --priority` with alternating values, `gate status <id> <gate> --json`, `gate evaluate <id> <gate>`, `claim acquire <id>`, `claim release <id>`, `claim status --json`, `issue search <text> --json`.\n- [hard] REQ-05: The graph scenarios grow the issue and edge count tenfold (starting point 300 → 3 000 issues) with stable ids: G1 `dep add <a> <b>`; G1b `dep add` of an edge already implied transitively (the redundancy-check path); G2 `query available --json`; G3 `validate`; G4 `graph deps <id> --depth 0 --json` on the layered DAG; G5 `validate <id>`; G6 `graph deps <root> --depth 0 --json` on a diamond-dense DAG, each layer fully wired to the next; G7 `graph rdeps <id> --depth 0 --json` from a node near the bottom; G8 `issue delete <id>` on an issue whose dependent count grows with $N$; G9 `graph export`. A scenario whose expected outcome is a rejection (G1b) counts that exit as its normal result.\n- [hard] REQ-06: Every scenario has a time cap; a run that breaches it is reported as exceeding the threshold with the cap-bound ratio, never as a harness failure.\n- [hard] REQ-07: History scenarios gate on the `rchar` ratio at a threshold of about 1.1. Graph scenarios gate on the second deterministic counter at a threshold of about 10. A CPU (user + sys) ratio is gated (about 1.5 for history, about 10 for graph) only for a scenario whose spread over at least 20 runs, recorded in the baseline, keeps the threshold outside that spread with margin; otherwise CPU is reported and never fails. Wall and CPU medians are reported for every scenario. A gate run uses the smaller repeat count (starting point 7 history, 5 graph, one warm-up, median).\n- [hard] REQ-08: `dev/benchmarks/cost-slope/baseline.json` names the main commit the binary was built from and gives every scenario's ratios, thresholds, gated metrics, 20-run spread and enforced status at that commit; a scenario is enforced exactly when every gated metric is within threshold there, and each scenario over threshold is marked. `validate`, `validate <id>` and `dep add` are among the recorded failures. The harness reads the enforced set from this file and nowhere else.\n- [hard] REQ-09: `dev/benchmarks/cost-slope/README.md` records, beside the baseline, the reason for each chosen $N$, repeat count, threshold and gated metric, citing the measurement that settled it, and how to tighten the enforced set; `dev/benchmarks/cost-slope` is listed under `permanent_paths` in `.jit/config.toml` because the harness reads it live.\n- [hard] REQ-10: The harness exits 0 when every enforced scenario is within threshold, 1 when an enforced scenario exceeds its threshold, and 75 for any environment-sensitive failure: no usable `/proc/self/io`, a missing Python or counter tool, or a build failure the environment caused. A scenario outside the enforced set is printed with its ratio and never changes the exit status.\n- [hard] REQ-11: The verdict logic (ratio, threshold comparison, enforced/reported split, exit status) has one owning check: a self-check over a fixed synthetic result table that every harness invocation runs before measuring, and that fails the run when the verdict logic disagrees with the table.\n\n## Notes\n\n- Out of scope: `crates/jit/src/graph/`, `crates/jit/src/validation/graph.rs`, `crates/jit/src/commands/dependency.rs`; epic 16c53cc2 owns the superlinear graph paths and later flips their scenarios to enforced. Deep chains and the transitive depends-on rule are graph-layer tests there, not scenarios here.\n- `gate status <id> --all` reads that issue's own run history and grows by design; it is no scenario.\n- Thresholds, sizes and repeat counts above are starting points; measurement settles them and the README records why.\n- The diamond-dense fixture's width may be smaller than the layered one's to keep its generation within the runtime budget; its size is recorded with the others.\n- Written against the code at main `9c2209929`; line citations name that tree.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:cost-gate",
+      "milestone:v1.0",
+      "enforces:@/invariant/history-independent-cost",
+      "component:testing",
+      "per:@/charter/D-19",
+      "per:@/charter/D-20",
+      "satisfies:ea7c70e5/REQ-01",
+      "satisfies:ea7c70e5/REQ-02",
+      "satisfies:ea7c70e5/REQ-03",
+      "satisfies:ea7c70e5/REQ-06"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "One harness measures every scenario's cost ratio at N and 10N and writes the committed baseline with its enforced set.",
+      "contract_refs": [
+        "cost-slope-verdict"
+      ],
+      "produces_contracts": [
+        "cost-slope-baseline"
+      ],
+      "source_refs": [
+        "REQ-01",
+        "REQ-02",
+        "REQ-03",
+        "REQ-06",
+        "DEC-01",
+        "DEC-02",
+        "DEC-03",
+        "DEC-04",
+        "DEC-05",
+        "DEC-06",
+        "DEC-07",
+        "DEC-08",
+        "DEC-11",
+        "DEC-12"
+      ],
+      "terminal": {
+        "consumer_family": "cost-slope benchmark harness",
+        "test_boundary": "harness self-check over a synthetic verdict table plus a real baseline run",
+        "worker_sized_reason": "One new script pair, its README and baseline file, and one config line form a single tool that one worker builds, runs and reviews together.",
+        "footprint": {
+          "creates": [
+            "scripts/benchmark-cost-slope.sh",
+            "scripts/benchmark-cost-slope.py",
+            "dev/benchmarks/cost-slope/baseline.json",
+            "dev/benchmarks/cost-slope/README.md"
+          ],
+          "touches": [
+            ".jit/config.toml"
+          ]
+        },
+        "warning_overrides": {
+          "broad-quantifier": "'Every scenario' and 'every fixture' range over the fixed scenario set of one harness; the quantifier names one tool's uniform contract, not several changes (DEC-04)."
+        }
+      }
+    }
+  },
+  {
+    "key": "cost-slope-gate-cutover",
+    "title": "Cost-slope gate replaces the superseded cost harnesses",
+    "description": "Make the cost-slope harness a gate, bind `@/invariant/history-independent-cost` to it, and delete the four superseded cost harnesses, their selftest and its gate, so one mechanism measures command cost (`@/charter/D-18`, `@/charter/D-20`).\n\n## Background\n\n- `scripts/benchmark-cost-slope.sh` measures each scenario's cost ratio $\\frac{c(10N)}{c(N)}$ and exits 0 when every enforced scenario in `dev/benchmarks/cost-slope/baseline.json` is within threshold, 1 when one exceeds it, and 75 when it cannot measure. Without a binary override it builds the release binary first; its scenario timing starts after the build.\n- Exec-gate mechanics: `.jit/gates.toml:120-147` and `:546-570` show the shape (`[gates.checker] type = \"exec\"`, `command`, `timeout_seconds`, `pass_context`, `[gates.inputs] roots`/`exclude`). Exit 75 records an `error` run that is never reused (`crates/jit/src/gate_execution.rs:143-152`, `:181-183`).\n- `history-independent-cost` is a repository-own entry in `.jit/invariants.toml:133-136`, `kind = \"advisory\"`; `:33-34` shows an enforced binding to `@/gate/repo-validate`. A binding naming a missing gate is drift that whole-repository validation reports.\n- The superseded files: `scripts/benchmark-session-cost.sh`, `scripts/benchmark-mutation-cost.sh`, `scripts/benchmark-cost-evidence.sh`, `scripts/benchmark-read-concurrency.sh`, `scripts/benchmark-session-cost-selftest.sh`, and the `session-cost-benchmark-selftest` gate (`.jit/gates.toml:546-570`). The live consumers to change are listed in `dev/active/ea7c70e5-cost-gate/investigation.md` §3: the `cargo-ci-selftest` gate input (`.jit/gates.toml:138`), the build-lock case in `scripts/cargo-ci-selftest.sh:431`, the host-lock loop in `crates/jit/tests/scratch_build/build_profile_policy_tests.rs:219-230`, `dev/TESTING.md:480-481`, and the generated `docs/reference/rules-and-gates.md:59`.\n- The host build lock is no longer this repository's policy for new harnesses (`scripts/cargo-ci.sh` dropped it, jit issue fba8d478). It survives in `scripts/benchmark-rust-build.sh` and `scripts/profile-test-suite.sh`, which stay.\n- The archived issue f1dc843a holds an unpinned document reference to `scripts/benchmark-mutation-cost.sh` (`.jit/issues/f1dc843a-06ef-42a1-9e8e-4e38e60168ef.json:68`). An unpinned reference absent from both working tree and `HEAD` is unresolved, and whole-repository validation fails on it (`crates/jit/src/document/reference.rs:223-246`, `crates/jit/src/commands/validate.rs:1341-1355`).\n- Removing the selftest gate key is safe for issues that list it: fa9bf296 and d6635a93 are done and c780514e archived, and required gates are checked only on open issues.\n\n## Success Criteria\n\n- [hard] REQ-01: `.jit/gates.toml` declares an exec gate `cost-slope` that runs `./scripts/benchmark-cost-slope.sh`, passes exactly when the harness exits 0, and whose timeout admits a cold release build; its inputs cover `crates/jit/src`, `crates/jit/Cargo.toml`, `Cargo.toml`, `Cargo.lock`, the harness files and `dev/benchmarks/cost-slope/`.\n- [hard] REQ-02: `history-independent-cost` in `.jit/invariants.toml` is `kind = \"enforced\"` with `enforced-by = \"@/gate/cost-slope\"`, and the projections that show invariants and gates match the registries after rendering.\n- [hard] REQ-03: The four superseded harnesses, `scripts/benchmark-session-cost-selftest.sh` and the `session-cost-benchmark-selftest` gate no longer exist, and no gate, script, test or living document names them; matches remain only in tracker records under `.jit/`, the dated evidence directories under `dev/benchmarks/` and `dev/archive/`.\n- [hard] REQ-04: The `cargo-ci-selftest` gate inputs, its build-lock case and the host-lock assertion no longer name `scripts/benchmark-session-cost.sh`; the lock case and assertion keep covering the scripts that still hold the lock, and the new harness is not added to them. The `dev/TESTING.md` sentence on publication cost cites the cost-slope harness or drops the harness link.\n- [hard] REQ-05: f1dc843a's reference to `scripts/benchmark-mutation-cost.sh` is pinned to a commit that contains the script, and whole-repository validation passes after the deletion.\n- [hard] REQ-06: The gate's wall-clock runtime on this host with a warm target is measured and is at most 180 s; `dev/benchmarks/cost-slope/README.md` records it beside the build time of a cold target.\n- [hard] REQ-07: The completion notes list each deleted script with its line count and the lines removed from each other file.\n\n## Notes\n\n- Which issues require `cost-slope` is outside this task; it attaches to no issue here.\n- Committed evidence from the deleted harnesses stays as historical record; its links to the deleted scripts go dead, and no gate checks them.\n- `scripts/benchmark-read-concurrency.sh` measures concurrency, not a slope; its committed record under `dev/benchmarks/read-concurrency-bb596228/` rederives its summary without the harness (investigation §1, claim 2).\n- Written against the code at main `9c2209929`; line citations name that tree.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:cost-gate",
+      "milestone:v1.0",
+      "enforces:@/invariant/history-independent-cost",
+      "component:gates",
+      "per:@/charter/D-18",
+      "per:@/charter/D-20",
+      "satisfies:ea7c70e5/REQ-04",
+      "satisfies:ea7c70e5/REQ-05",
+      "satisfies:ea7c70e5/REQ-07",
+      "satisfies:ea7c70e5/REQ-08"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review"
+    ],
+    "depends_on": [
+      "cost-slope-harness"
+    ],
+    "planning": {
+      "outcome": "The cost-slope gate enforces the invariant and the superseded harnesses, selftest and gate are gone.",
+      "contract_refs": [
+        "cost-slope-verdict",
+        "cost-slope-baseline"
+      ],
+      "source_refs": [
+        "REQ-04",
+        "REQ-05",
+        "REQ-07",
+        "REQ-08",
+        "DEC-07",
+        "DEC-09",
+        "DEC-10",
+        "DEC-11"
+      ],
+      "terminal": {
+        "consumer_family": "cost-measurement gate cutover",
+        "test_boundary": "gate run on this host plus whole-repository validation",
+        "worker_sized_reason": "Adding the gate, binding the invariant and deleting the gate and scripts it supersedes with their consumers is one add-and-delete cutover.",
+        "footprint": {
+          "touches": [
+            ".jit/gates.toml",
+            ".jit/invariants.toml",
+            ".jit/issues/f1dc843a-06ef-42a1-9e8e-4e38e60168ef.json",
+            "scripts/cargo-ci-selftest.sh",
+            "crates/jit/tests/scratch_build/build_profile_policy_tests.rs",
+            "dev/TESTING.md",
+            "docs/reference/rules-and-gates.md",
+            "dev/benchmarks/cost-slope/README.md",
+            "scripts/benchmark-session-cost.sh",
+            "scripts/benchmark-mutation-cost.sh",
+            "scripts/benchmark-cost-evidence.sh",
+            "scripts/benchmark-read-concurrency.sh",
+            "scripts/benchmark-session-cost-selftest.sh"
+          ]
+        }
+      }
+    }
+  }
+]
