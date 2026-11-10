@@ -1,0 +1,25 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-10T23:53:05.231715756Z",
+  "dependencies": [],
+  "description": "Validating one issue computes only the checks that issue can fail, so its cost is bounded by the records that issue names rather than by the size of the repository.\n\n## Background\n\nValidating a single issue builds the whole-repository report and then selects that issue's findings from it. Its cost therefore grows with the repository: measured on a layered dependency graph, it is 49.8 ms at 1,000 issues and 16,060 ms at 10,000 (`dev/active/ea7c70e5-cost-gate/investigation.md`). Epic 16c53cc2 makes the whole-repository graph checks cheaper, but a single-issue check still pays for every other issue. Per @/charter/D-20 a scoped view is a view over the one computation; per @/inv/history-independent-cost its cost is bounded by the keys it names.\n\n## Success Criteria\n\n- [hard] REQ-01: Validating one issue evaluates only the checks whose subject is that issue or whose result that issue's records can change, and reports the same findings for that issue as the whole-repository report.\n- [hard] REQ-02: Per-issue findings come from the same check functions as the whole-repository report; no check has a second, scoped implementation.\n- [hard] REQ-03: On a dependency graph grown tenfold with the validated issue's own neighbourhood fixed, single-issue validation cost grows by a factor well below ten.\n\n## Notes\n\n- Split out of epic 16c53cc2's planning under a steward ruling, which kept this scoping out of that epic.\n- Invariants: @/inv/one-computation, @/inv/history-independent-cost.",
+  "documents": [],
+  "first_ready_at": "2026-11-10T23:53:05.231715756Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "53d20954-d123-4dc0-b73f-56735a1890bb",
+  "labels": [
+    "type:task",
+    "milestone:v1.0",
+    "component:validation",
+    "per:@/charter/D-20"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Validate one issue without computing the whole-repository report",
+  "updated_at": "2026-11-10T23:53:05.231715756Z"
+}

@@ -26305,3 +26305,7 @@
 {"fields":["description"],"id":"b236d559-6767-4466-9336-8d74b6cc7ba1","issue_id":"16c53cc2-f324-4e1e-8881-039bce61d96d","timestamp":"2026-11-10T23:50:41.656189365Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["documents"],"id":"d7f98a69-64a4-4a06-b4f7-666f02723fde","issue_id":"5bf8117c-4b4e-4683-8d8a-0be5410148fc","timestamp":"2026-11-10T23:50:43.116189632Z","type":"issue_updated","updated_by":"doc-add"}
 {"fields":["documents"],"id":"35e50438-39cf-476e-ad06-386713dfdd6d","issue_id":"5bf8117c-4b4e-4683-8d8a-0be5410148fc","timestamp":"2026-11-10T23:50:43.138437553Z","type":"issue_updated","updated_by":"doc-add"}
+{"fields":["description"],"id":"5de0018a-115f-48ee-a60f-5eb1310c2094","issue_id":"16c53cc2-f324-4e1e-8881-039bce61d96d","timestamp":"2026-11-10T23:52:36.674236822Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["description"],"id":"9022fbf8-e58f-40ad-a26f-d136dbaad384","issue_id":"16c53cc2-f324-4e1e-8881-039bce61d96d","timestamp":"2026-11-10T23:52:45.581334373Z","type":"issue_updated","updated_by":"issue-update"}
+{"id":"c6bf2dc0-1c4b-4420-83a5-c553bdd8432a","issue_id":"53d20954-d123-4dc0-b73f-56735a1890bb","priority":"normal","timestamp":"2026-11-10T23:53:05.231715756Z","title":"Validate one issue without computing the whole-repository report","type":"issue_created"}
+{"fields":["dependencies"],"id":"c7277769-a6cc-4841-b58b-b9b6529750d7","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-10T23:53:12.637331026Z","type":"issue_updated","updated_by":"dependency-add"}
