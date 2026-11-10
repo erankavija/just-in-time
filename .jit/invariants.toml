@@ -40,12 +40,12 @@ kind = "advisory"
 
 [[invariants]]
 id = "atomic-writes"
-statement = "File replacements use the temp-file and atomic-rename pattern, and the event log grows by a positioned append at the committed length the mutation read. A mutation commits when its redo record is synced, and a session opening over a leftover record applies it idempotently. No-replace publication covers repository content: initialization publishes an absent data root from a synced stage directory by a no-replace rename, refusing an occupied destination."
+statement = "Every publication to repository storage is all-or-nothing: an interruption at any point leaves the prior state or a state the next session completes, and no reader observes a partial file."
 kind = "advisory"
 
 [[invariants]]
 id = "derived-state-coherence"
-statement = "Every semantic mutation derives its coupled materializations from one read of the repository taken under the repository write lock, fails with a retryable conflict when a path it creates, writes, or removes changed since that read, and publishes through one synced redo record, so an interruption leaves either the prior state or a record the next session completes."
+statement = "A mutation derives everything it writes from one read of the repository, and fails with a retryable conflict, writing nothing, when anything it writes changed since that read."
 kind = "advisory"
 
 [[invariants]]
@@ -60,7 +60,7 @@ kind = "advisory"
 
 [[invariants]]
 id = "domain-agnostic"
-statement = "Engine logic is domain-agnostic: type names, label vocabularies, gate keys, item kinds, templates, workflow shapes, and the paths at which the engine writes its own projections come from repository configuration (.jit/) or from an applied profile package, never from hardcoded domain assumptions. A site is mechanism when its assertion and its membership both derive from what the repository declares and it produces nothing when the repository declares nothing; a site producing content the repository did not declare is an instance, and a specific workflow — its gates, its templates, and the rules carrying its sequencing opinion — reaches a repository as a profile package. Two classes are mechanism vocabulary: a name a mechanism resolves through declared bindings is part of the mechanism, default included, since an unoverridden default only names one parameter of a mechanism that runs regardless; and a rule deriving both its assertion and its membership from the repository's own registry, emitting nothing for an empty one, is mechanism over that registry. A declaration naming a particular gate, template, or node type is an instance."
+statement = "The engine produces only what the repository declares: every type name, label namespace, gate key, item kind, template, workflow shape, and projection path comes from `.jit/` configuration or an applied profile package, and a repository that declares nothing gets nothing."
 kind = "advisory"
 
 [[invariants]]
@@ -129,3 +129,14 @@ id = "single-source-prose"
 statement = "Every fact with a single source of truth reaches prose by projection or citation; volatile facts (counts, enumerations, registry contents) are stated structurally or derived, and a hand-maintained copy is a staleness defect."
 kind = "enforced"
 enforced-by = "@/gate/docs-mechanical"
+
+[[invariants]]
+id = "history-independent-cost"
+statement = "A command's cost is bounded by the records of the keys it names, never by project history; graph work is linear in the graph visited."
+kind = "advisory"
+
+[[invariants]]
+id = "one-computation"
+statement = "Each capability is computed one way; previews, scoped views, and checkers are views over it. A change that adds mechanism names the existing mechanism it could not remove, unify, or derive from."
+kind = "enforced"
+enforced-by = "@/gate/code-review"

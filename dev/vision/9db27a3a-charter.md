@@ -308,7 +308,8 @@ one that adds it (D-18).
 ### D-17: Mutations commit through a redo record over the files they write
 
 - **Chosen:** An issue mutation's cost scales with the files it writes, never
-  with the event log or other project history. The repository lock serializes
+  with the event log or other project history
+  (`@/inv/history-independent-cost`). The repository lock serializes
   writers of repository state; machine-local control files (worktree identity,
   server pid and log, claims) stay outside the lock and the record. A mutation
   reads the registries and the issues its derivation consults, plus the plan
@@ -353,7 +354,7 @@ one that adds it (D-18).
 ### D-18: Simplification is encouraged
 
 - **Chosen:** A change that removes, unifies, or derives mechanism is preferred
-  over one that adds it. When a defect, a friction report, or a feature request
+  over one that adds it (`@/inv/one-computation`). When a defect, a friction report, or a feature request
   can be met by deleting a command, record, flag, or configuration key, by
   folding two mechanisms into one, or by deriving a fact the repository already
   states, that is the solution to choose, and its plan names the code and
@@ -377,7 +378,7 @@ one that adds it (D-18).
 
 - **Chosen:** The storage layout addresses per-key data directly: reading one
   issue's state, gate results, or lease touches files sized by that key, never
-  the whole history. The event log, the claims log, and gate-run history are
+  the whole history (`@/inv/history-independent-cost`). The event log, the claims log, and gate-run history are
   append-only records, read only by commands that report history. The layout
   changes to make this hold; no migration boundary exists before v1.0.
 - **Rejected:** Derived indexes over the current layout, which add files that
@@ -390,7 +391,7 @@ one that adds it (D-18).
 
 ### D-20: One computation per capability
 
-- **Chosen:** Each capability is computed one way. Validation computes one
+- **Chosen:** Each capability is computed one way (`@/inv/one-computation`). Validation computes one
   report over the captured repository and filters it for an issue, a scope, an
   explanation, or a gate checker. A preview runs the same capture and
   derivation as its operation, read-only. A rule, derivation, or parser exists once and every

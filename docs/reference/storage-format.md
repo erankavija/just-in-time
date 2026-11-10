@@ -107,7 +107,9 @@ then written and synced under the scratch directory; that write is the
 mutation's commit point. Application creates the directories, replaces each
 other file through the temp-file and rename pattern (`@/inv/atomic-writes`),
 removes the listed paths, extends the event log, and ends by removing the
-record.
+record. `jit init` is the one publication outside the record: it builds an
+absent data root in a synced stage directory and renames it into place without
+replacing, refusing an occupied destination.
 
 The [redo record implementation](../../crates/jit/src/storage/redo_record.rs)
 defines the canonical format version as 2. A record with worktree operations
