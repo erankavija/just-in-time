@@ -7,7 +7,15 @@
     "2195c98f-95a9-45d0-8582-d93c1d1fec45"
   ],
   "description": "Plan Run graph queries on one traversal, one cycle detector and one reverse index (16c53cc2) against every hard success criterion, write the concise design at dev/active/16c53cc2-graph-engine/plan.md and its authoritative sibling breakdown manifest, and link both to this planning issue.",
-  "documents": [],
+  "documents": [
+    {
+      "commit": null,
+      "doc_type": "investigation",
+      "format": "markdown",
+      "label": "Investigation",
+      "path": "dev/active/16c53cc2-graph-engine/investigation.md"
+    }
+  ],
   "first_ready_at": "2026-11-10T23:35:21.783949719Z",
   "gates_required": [
     "plan-review"
@@ -33,5 +41,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "planning: Run graph queries on one traversal, one cycle detector and one reverse index",
-  "updated_at": "2026-11-10T23:35:21.973408970Z"
+  "updated_at": "2026-11-10T23:48:16.915546861Z"
 }
