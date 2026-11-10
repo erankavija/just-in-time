@@ -75,10 +75,10 @@ fn push_dependency_tree(
         } else {
             ("├─ ", "│  ")
         };
-        let shared_marker = if node.shared.unwrap_or(false) {
-            " (shared)"
-        } else {
-            ""
+        let shared_marker = match (node.reference, node.shared.unwrap_or(false)) {
+            (true, _) => " (shared, reference)",
+            (false, true) => " (shared)",
+            (false, false) => "",
         };
         let _ = writeln!(
             out,

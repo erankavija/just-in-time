@@ -117,30 +117,37 @@ fn test_graph_deps_tree_structure() {
 }
 
 #[test]
-fn test_graph_deps_diamond_detection() {
+fn test_graph_deps_diamond_unfolds_shared_issue_once_in_json_and_human_output() {
     let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
 
-    // Create diamond: A -> B -> D
-    //                   -> C -> D
-    let d = create_issue_with_deps(&cli, "Task D", "Shared", &[]);
+    // Diamond A -> {B, C} -> D -> E: D occurs under both B and C.
+    let e = create_issue_with_deps(&cli, "Task E", "Leaf", &[]);
+    let d = create_issue_with_deps(&cli, "Task D", "Shared", &[&e]);
     let b = create_issue_with_deps(&cli, "Task B", "Path 1", &[&d]);
     let c = create_issue_with_deps(&cli, "Task C", "Path 2", &[&d]);
     let a = create_issue_with_deps(&cli, "Task A", "Root", &[&b, &c]);
 
-    let json = cli.run_json(["graph", "deps", &a, "--depth", "2"]).unwrap();
+    let json = cli.run_json(["graph", "deps", &a, "--depth", "0"]).unwrap();
+    let occurrences_of_d: Vec<_> = json["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|parent| &parent["children"][0])
+        .collect();
+    assert!(occurrences_of_d
+        .iter()
+        .all(|node| node["id"] == d && node["shared"] == true));
+    let (references, full): (Vec<_>, Vec<_>) = occurrences_of_d
+        .into_iter()
+        .partition(|node| node["reference"] == true);
+    assert_eq!((references.len(), full.len()), (1, 1));
+    assert!(references[0]["children"].as_array().unwrap().is_empty());
+    assert_eq!(full[0]["children"][0]["id"], e);
 
-    let tree = json["nodes"].as_array().unwrap();
-
-    // Both B and C should have D as child, and D should be marked as shared
-    let node_b = tree.iter().find(|n| n["id"] == b).unwrap();
-    let d_in_b = &node_b["children"][0];
-    assert_eq!(d_in_b["id"], d);
-    assert_eq!(d_in_b["shared"], true);
-
-    let node_c = tree.iter().find(|n| n["id"] == c).unwrap();
-    let d_in_c = &node_c["children"][0];
-    assert_eq!(d_in_c["id"], d);
-    assert_eq!(d_in_c["shared"], true);
+    let human = cli.run(["graph", "deps", &a, "--depth", "0"]).unwrap();
+    assert_eq!(human.matches("Task D [").count(), 2);
+    assert_eq!(human.matches("(shared, reference)").count(), 1);
+    assert_eq!(human.matches("Task E [").count(), 1);
 }
 
 #[test]

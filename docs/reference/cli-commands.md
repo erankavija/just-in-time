@@ -3019,6 +3019,7 @@ JSON uses the list envelope over `nodes`:
       "state": "done",
       "priority": "normal",
       "level": 1,
+      "reference": false,
       "children": []
     }
   ],
@@ -3030,7 +3031,10 @@ JSON uses the list envelope over `nodes`:
 dependency across the whole tree, so the two differ whenever the walk goes deeper
 than one level. Each node's `level` is its depth (`1` = immediate), `children`
 holds its own dependencies, and `shared` marks a node reachable through more than
-one path.
+one path. A shared issue's dependencies are listed at one occurrence, the one
+nearest the root; each other occurrence has `reference: true` and no children,
+and human output marks it `(shared, reference)`. The tree therefore has at most
+one node per issue plus one per dependency edge within the depth.
 
 ```bash
 jit graph deps epic-123              # immediate dependencies

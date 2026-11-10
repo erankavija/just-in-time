@@ -39,6 +39,9 @@ pub struct DependencyTreeNode {
     /// Whether this node appears multiple times in the tree (shared dependency)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shared: Option<bool>,
+    /// Whether this occurrence refers to the issue's one full occurrence
+    /// elsewhere in the tree; a reference has no children.
+    pub reference: bool,
     /// Pre-archive origin state, present exactly for an `Archived` node.
     /// Carried so dependency consumers can compute effective
     /// terminality (`jit:45a140ae`): an `archived` node with a terminal origin
@@ -60,6 +63,7 @@ impl DependencyTreeNode {
             priority: issue.priority,
             level,
             shared: None,
+            reference: false,
             archived_from: issue.archived_from,
             children: Vec::new(),
         }
@@ -404,14 +408,16 @@ impl<S: IssueStore> GraphOps<'_, S> {
         let graph = DependencyGraph::new(&issue_refs);
 
         let forest = graph.expand(&full_id, Direction::Dependencies, depth);
-        // An issue unfolded along several paths is a diamond in the DAG.
+        // An issue occurring along several paths is a diamond in the DAG.
         let occurrences = Expansion::occurrences(&forest);
-        let to_tree_node = |issue: &Issue, level: u32, children: Vec<DependencyTreeNode>| {
+        let to_tree_node = |occurrence: &Expansion<Issue>, children: Vec<DependencyTreeNode>| {
+            let issue = occurrence.node;
             let shared = occurrences.get(&issue.id).is_some_and(|&n| n > 1);
             DependencyTreeNode {
                 shared: shared.then_some(true),
+                reference: occurrence.reference,
                 children,
-                ..DependencyTreeNode::from_minimal(&MinimalIssue::from(issue), level)
+                ..DependencyTreeNode::from_minimal(&MinimalIssue::from(issue), occurrence.level)
             }
         };
 
@@ -958,6 +964,7 @@ mod tests {
             priority: Priority::Normal,
             level: 1,
             shared: None,
+            reference: false,
             archived_from: None,
             children: vec![],
         }

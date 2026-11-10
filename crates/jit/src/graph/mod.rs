@@ -6,7 +6,7 @@
 //! type implementing the `GraphNode` trait. This allows the same DAG algorithms
 //! to be used for issues, tasks, packages, or any other dependency relationships.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::Hash;
 use thiserror::Error;
 
@@ -26,16 +26,19 @@ pub enum Direction {
 
 /// One node of a depth-bounded unfolding of the graph ([`DependencyGraph::expand`]).
 ///
-/// The unfolding is a tree: a node reachable by several paths appears once per
-/// path, each occurrence carrying its own `level` (1 for a direct neighbour of
-/// the expansion root).
+/// Each reachable node is unfolded at one occurrence, on a shortest path from
+/// the expansion root; its other occurrences are references without children,
+/// so the tree has at most one occurrence per node plus one per edge.
 #[derive(Debug)]
 pub struct Expansion<'a, T> {
     /// The node this occurrence stands for.
     pub node: &'a T,
     /// Distance from the expansion root, counting from 1.
     pub level: u32,
-    /// Occurrences of this node's own neighbours, empty at the depth bound.
+    /// Whether this occurrence refers to the node's unfolded occurrence elsewhere.
+    pub reference: bool,
+    /// Occurrences of this node's own neighbours, empty for a reference and at
+    /// the depth bound.
     pub children: Vec<Expansion<'a, T>>,
 }
 
@@ -200,39 +203,77 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     /// `max_depth`.
     ///
     /// Returns the occurrences of `start`'s neighbours; `start` itself is not in
-    /// the result. Unlike [`traverse`](Self::traverse), a node reached by several
-    /// paths is unfolded once per path, which is what a dependency tree renders.
-    /// `max_depth` counts edges from `start`, 0 being unlimited.
+    /// the result. A node reached by several paths occurs once per incoming
+    /// edge, unfolded only under its breadth-first parent (ties follow
+    /// neighbour order) and a reference elsewhere. `max_depth` counts edges
+    /// from `start`, 0 being unlimited.
     pub fn expand(
         &self,
         start: &T::Id,
         direction: Direction,
         max_depth: u32,
     ) -> Vec<Expansion<'a, T>> {
-        self.expand_from(start, 1, max_depth, direction)
+        let parents = self.breadth_first_parents(start, direction, max_depth);
+        self.expand_from(start, 1, max_depth, direction, &parents)
     }
 
-    /// Unfold the neighbours of `id` at `level`, recursing until `max_depth`.
-    ///
-    /// Terminates on any acyclic graph: every step descends one level, and a
-    /// non-zero `max_depth` bounds the descent regardless.
+    /// Each node within `max_depth` of `start`, mapped to the neighbour it is
+    /// first reached from breadth-first, which puts it on a shortest path.
+    fn breadth_first_parents(
+        &self,
+        start: &T::Id,
+        direction: Direction,
+        max_depth: u32,
+    ) -> HashMap<&'a T::Id, &'a T::Id> {
+        let Some(root) = self.nodes.get(start).map(|node| node.id()) else {
+            return HashMap::new();
+        };
+        let mut parents = HashMap::new();
+        let mut queue = VecDeque::from([(root, 0u32)]);
+        while let Some((id, depth)) = queue.pop_front() {
+            if max_depth != 0 && depth >= max_depth {
+                continue;
+            }
+            for neighbor in self.neighbors(id, direction) {
+                if neighbor != root
+                    && self.nodes.contains_key(neighbor)
+                    && !parents.contains_key(neighbor)
+                {
+                    parents.insert(neighbor, id);
+                    queue.push_back((neighbor, depth + 1));
+                }
+            }
+        }
+        parents
+    }
+
+    /// Unfold the neighbours of `id` at `level`, descending only along
+    /// `parents` edges until `max_depth`.
     fn expand_from(
         &self,
         id: &T::Id,
         level: u32,
         max_depth: u32,
         direction: Direction,
+        parents: &HashMap<&'a T::Id, &'a T::Id>,
     ) -> Vec<Expansion<'a, T>> {
         self.neighbors(id, direction)
             .into_iter()
             .filter_map(|neighbor| self.nodes.get(neighbor).copied())
-            .map(|node| Expansion {
-                node,
-                level,
-                children: match max_depth == 0 || level < max_depth {
-                    true => self.expand_from(node.id(), level + 1, max_depth, direction),
-                    false => Vec::new(),
-                },
+            .map(|node| {
+                let reference = parents.get(node.id()).copied() != Some(id);
+                let unfolds = !reference && (max_depth == 0 || level < max_depth);
+                Expansion {
+                    node,
+                    level,
+                    reference,
+                    children: match unfolds {
+                        true => {
+                            self.expand_from(node.id(), level + 1, max_depth, direction, parents)
+                        }
+                        false => Vec::new(),
+                    },
+                }
             })
             .collect()
     }
@@ -572,16 +613,16 @@ impl<'a, T: GraphNode> Expansion<'a, T> {
 
     /// Rebuild this occurrence bottom-up in the caller's shape.
     ///
-    /// `build` receives a node, its level, and its already-built children. It
-    /// lets a command project an expansion into a view type without walking the
+    /// `build` receives the occurrence and its already-built children. It lets
+    /// a command project an expansion into a view type without walking the
     /// tree itself.
-    pub fn fold<N>(&self, build: &impl Fn(&'a T, u32, Vec<N>) -> N) -> N {
+    pub fn fold<N>(&self, build: &impl Fn(&Self, Vec<N>) -> N) -> N {
         let children = self
             .children
             .iter()
             .map(|child| child.fold(build))
             .collect();
-        build(self.node, self.level, children)
+        build(self, children)
     }
 }
 
@@ -1126,7 +1167,7 @@ mod tests {
     }
 
     #[test]
-    fn test_expand_unfolds_shared_node_once_per_path() {
+    fn test_expand_unfolds_shared_node_once_and_references_it_elsewhere() {
         let (a, b, c, d) = chain_with_shortcut();
         let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
 
@@ -1137,11 +1178,14 @@ mod tests {
             vec!["B", "C"]
         );
         assert!(forest.iter().all(|e| e.level == 1));
-        // B's subtree re-unfolds C, so C occurs twice overall (and D with it).
+        // C is unfolded at its shortest occurrence, directly under A; under B
+        // it is a reference, so D occurs once.
+        let (b, c) = (&forest[0], &forest[1]);
+        assert!(!c.reference && c.children.len() == 1);
+        assert!(b.children[0].reference && b.children[0].children.is_empty());
         let counts = Expansion::occurrences(&forest);
         assert_eq!(counts.get(&"C".to_string()), Some(&2));
-        assert_eq!(counts.get(&"D".to_string()), Some(&2));
-        assert_eq!(counts.get(&"B".to_string()), Some(&1));
+        assert_eq!(counts.get(&"D".to_string()), Some(&1));
     }
 
     #[test]
@@ -1166,8 +1210,10 @@ mod tests {
         let (a, b, c, d) = chain_with_shortcut();
         let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
 
-        let render = |node: &TestNode, level: u32, children: Vec<String>| {
-            format!("{}@{}{}", node.id(), level, children.join(""))
+        let render = |occurrence: &Expansion<TestNode>, children: Vec<String>| {
+            let mark = if occurrence.reference { "*" } else { "" };
+            let (id, level) = (occurrence.node.id(), occurrence.level);
+            format!("{id}@{level}{mark}{}", children.join(""))
         };
         let rendered: Vec<String> = graph
             .expand(&"A".to_string(), Direction::Dependencies, 0)
@@ -1175,7 +1221,7 @@ mod tests {
             .map(|expansion| expansion.fold(&render))
             .collect();
 
-        assert_eq!(rendered, vec!["B@1C@2D@3", "C@1D@2"]);
+        assert_eq!(rendered, vec!["B@1C@2*", "C@1D@2"]);
     }
 
     /// Random DAG: node `i` may only depend on nodes `< i`, so `edges[i]` is the
@@ -1198,6 +1244,60 @@ mod tests {
     }
 
     proptest::proptest! {
+        /// On any DAG and depth bound, every node within the bound is unfolded
+        /// exactly once, at its shortest distance from the root; every other
+        /// occurrence is a childless reference; and the tree has at most one
+        /// occurrence per node plus one per edge within the bound.
+        #[test]
+        fn test_expand_unfolds_each_node_once_at_its_distance_over_arbitrary_dags(
+            masks in proptest::collection::vec(0u32..128, 1..8),
+            max_depth in 0u32..5,
+        ) {
+            let nodes = dag_from_masks(&masks);
+            let refs: Vec<&TestNode> = nodes.iter().collect();
+            let graph = DependencyGraph::new(&refs);
+            let within = |distance: u32| max_depth == 0 || distance <= max_depth;
+
+            for start in &nodes {
+                // Reference distances by relaxation, independent of visit order.
+                let mut distance: HashMap<&str, u32> = HashMap::from([(start.id.as_str(), 0)]);
+                for _ in 0..nodes.len() {
+                    for node in &nodes {
+                        if let Some(&d) = distance.get(node.id.as_str()) {
+                            for dep in &node.deps {
+                                let entry = distance.entry(dep.as_str()).or_insert(d + 1);
+                                *entry = (*entry).min(d + 1);
+                            }
+                        }
+                    }
+                }
+                distance.retain(|_, d| *d > 0 && within(*d));
+                let edges_in_bound: usize = nodes
+                    .iter()
+                    .filter(|n| n.id == start.id || distance.get(n.id.as_str()).is_some_and(|&d| within(d + 1)))
+                    .map(|n| n.deps.len())
+                    .sum();
+
+                let forest = graph.expand(start.id(), Direction::Dependencies, max_depth);
+                let mut unfolded: HashMap<&str, u32> = HashMap::new();
+                let mut occurrences = 0;
+                let mut stack: Vec<&Expansion<TestNode>> = forest.iter().collect();
+                while let Some(occurrence) = stack.pop() {
+                    occurrences += 1;
+                    if occurrence.reference {
+                        proptest::prop_assert!(occurrence.children.is_empty());
+                    } else {
+                        proptest::prop_assert!(
+                            unfolded.insert(occurrence.node.id(), occurrence.level).is_none()
+                        );
+                    }
+                    stack.extend(&occurrence.children);
+                }
+                proptest::prop_assert_eq!(&unfolded, &distance);
+                proptest::prop_assert!(occurrences <= distance.len() + edges_in_bound);
+            }
+        }
+
         /// Every reverse-index query equals its definition over the input edges:
         /// direct dependents list the node, transitive dependents reach it, and
         /// an isolated node has no edge at either end.
