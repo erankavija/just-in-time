@@ -3,20 +3,9 @@
 # Usage: ./setup-test-repo.sh <target-dir> <scenario>
 # Scenarios: "two-tier" | "collapsed" | "fallback" | "routing"
 #
-# The skeleton scenarios (two-tier | collapsed | fallback) exercise pre-flight +
-# tier derivation + the front-door stop-and-ask (a generic prompt has no explicit
-# mode signal, so the front door asks which mode); they do not mutate .jit/ issue
-# state. So each repo only needs a valid .jit/ (config + optional templates) and
-# one git commit so `jit recover` (pre-flight step 2) succeeds. The canonical
-# content-standards doc the skill reads is resolved from the jit repo through the
-# ~/.agents/skills symlink, not from this test repo.
-#
-# The `routing` scenario adds the this-repo two-tier ruleset AND one existing
-# anchor-tier (type:milestone) strategic container with two sub-strategic
-# (type:epic) children carrying the milestone's membership label, so the four
-# mode-routing evals have a real container for mode 1 to resolve. It prints
-# `MILESTONE_ID=<short_id>` on the last line for the runner to substitute into the
-# mode-1 prompt's {CONTAINER_ID} placeholder. Modes 2/3/4 ignore the container.
+# two-tier, collapsed and fallback give a valid .jit/ with one commit. routing
+# adds an anchor container with two child containers and prints
+# MILESTONE_ID=<short_id> on its last line.
 set -euo pipefail
 
 JIT=/home/vkaskivuo/.cargo/bin/jit

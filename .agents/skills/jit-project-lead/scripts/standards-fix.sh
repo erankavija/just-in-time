@@ -8,8 +8,16 @@
 # holds. Judgment findings, and any issue/document with no mechanical finding,
 # are left byte-for-byte untouched.
 #
-# Reference: references/standards-fix.md (in this skill) — the mechanical
-# rule -> correction mapping, the excluded rules and why, and the contract.
+# Corrections:
+#   STD-CRIT-UNMARKED        insert [hard] and a fresh REQ-NN id
+#   STD-CRIT-REQID           keep the marker, replace the id with a fresh REQ-NN:
+#   STD-TITLE-EMBEDDED-ID    strip the prefix or (jit:..) token; skipped if the title would be empty
+#   STD-SC-MISSING           append a ## Success Criteria heading
+#   STD-HEADING-H1           promote # to ##
+#   STD-HEADING-DEEP         clamp to ###
+#   STD-ANTIPATTERN-SECTION  remove the heading and its body
+# A fresh id is the smallest two-digit number the issue's well-formed criteria
+# leave unused, assigned in line order; with 01-99 all used the fix is skipped.
 #
 # Storage boundary:
 #   Every issue mutation is routed through the jit CLI (`jit issue show` to
@@ -22,7 +30,7 @@
 #   issue-only; the content rules that fire on documents are all judgment).
 #   The fixer therefore never mutates a document. Were a mechanical document
 #   rule ever added, its writer must use the repository's configured atomic
-#   publication contract; see the reference doc.
+#   publication contract.
 #
 # Usage:
 #   .agents/skills/jit-project-lead/scripts/standards-fix.sh [<project-root>] [--findings <file>] [--dry-run]

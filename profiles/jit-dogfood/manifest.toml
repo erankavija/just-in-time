@@ -677,56 +677,8 @@ source = "assets/live/.agents/skills/jit-project-lead/SKILL.md"
 target = ".agents/skills/jit-project-lead/SKILL.md"
 
 [[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/charter-facilitation.md"
-target = ".agents/skills/jit-project-lead/references/charter-facilitation.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/coherence-review.md"
-target = ".agents/skills/jit-project-lead/references/coherence-review.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/container-dispatch.md"
-target = ".agents/skills/jit-project-lead/references/container-dispatch.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/mode-routing.md"
-target = ".agents/skills/jit-project-lead/references/mode-routing.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/parent-escalation.md"
-target = ".agents/skills/jit-project-lead/references/parent-escalation.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/progress-artifact.md"
-target = ".agents/skills/jit-project-lead/references/progress-artifact.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/standards-fix.md"
-target = ".agents/skills/jit-project-lead/references/standards-fix.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/standards-scan.md"
-target = ".agents/skills/jit-project-lead/references/standards-scan.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/standards-sweep.md"
-target = ".agents/skills/jit-project-lead/references/standards-sweep.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/templates/vision-charter.md"
-target = ".agents/skills/jit-project-lead/references/templates/vision-charter.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/tier-derivation.md"
-target = ".agents/skills/jit-project-lead/references/tier-derivation.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/vision-charter.md"
-target = ".agents/skills/jit-project-lead/references/vision-charter.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-project-lead/references/wave-layering.md"
-target = ".agents/skills/jit-project-lead/references/wave-layering.md"
+source = "assets/live/.agents/skills/jit-project-lead/references/charter-template.md"
+target = ".agents/skills/jit-project-lead/references/charter-template.md"
 
 [[asset]]
 source = "assets/live/.agents/skills/jit-project-lead/scripts/standards-fix.sh"

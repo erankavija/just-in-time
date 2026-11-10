@@ -9,8 +9,33 @@
 # ordered before printing. Running it twice against an unchanged project
 # yields byte-identical stdout.
 #
-# Reference: references/standards-scan.md (in this skill) — rule catalog,
-# classification rationale, scope rules, output schema.
+# Scope: every issue (title, labels, description, any state), every markdown
+# file under each [documentation] permanent path, and every markdown file under
+# <development_root>/active whose owning issue (by <short-id>- filename prefix
+# or document link) is not done.
+#
+# Rules (M = mechanical, J = judgment; document findings are all J):
+#   STD-TITLE-EMBEDDED-ID   M  title carries a short id, ordinal, type(scope): prefix or (jit:..)
+#   STD-TITLE-ANGLE         J  title contains < or >
+#   STD-LABEL-SLUG          J  strategic membership label valued with a short id
+#   STD-STRUCT-SUMMARY      J  no summary line before the first heading
+#   STD-STRUCT-BACKGROUND   J  non-trivial issue without ## Background
+#   STD-SC-MISSING          M  no Success Criteria heading
+#   STD-CRIT-UNMARKED       M  criterion without [hard] or [aspirational]
+#   STD-CRIT-REQID          M  marker present, id is not REQ-NN:
+#   STD-CRIT-ACTION         J  criterion opens with an imperative verb
+#   STD-HEADING-H1          M  # heading in a description
+#   STD-HEADING-DEEP        M  heading deeper than ###
+#   STD-ANTIPATTERN-SECTION M  ## Depends on, ## Dependencies or ## Children
+#   STD-STANDALONE          J  bare pronoun opening or bare sibling short id
+#   STD-CROSSREF            J  sibling cross-reference phrasing
+#   STD-TRACKER-MECHANICS   J  spelled-out jit command, or naming the gate or reviewer
+#   STD-ASCII-ART           J  box-drawing or +---+ diagrams
+#   STD-PLAINTEXT-MATH      J  plain-text math outside $...$
+#   STD-MATH-SLASH-FRAC     J  a/b inside a $$...$$ block
+#   STD-MATH-BARE-VAR       J  bare variable outside math mode
+#   STD-MATH-MULTI-LABEL    J  multi-letter sub/superscript without \text{}
+#   STD-MATH-INLINE-LIMITS  J  display-style limits in inline math
 #
 # Consumed by: the mechanical auto-fixer (mechanical findings) and the
 # sweep report/workflow (all findings).
@@ -23,7 +48,7 @@
 #   stdout — one JSON object per line (JSONL), fields:
 #     target_kind    "issue" | "document"
 #     target         issue short-id (8 hex) | document path (repo-relative)
-#     rule           rule id, e.g. STD-CRIT-UNMARKED (see reference doc)
+#     rule           rule id, e.g. STD-CRIT-UNMARKED
 #     classification "mechanical" | "judgment"
 #     line           1-based line in the description/document; 0 for
 #                    whole-item rules (title, labels, missing section)
@@ -65,7 +90,7 @@ config="$jitroot/config.toml"
 # --- Scope from [documentation] config (project-agnostic) -----------------
 # permanent_paths: always in scope (e.g. docs/). development_root/active: the
 # live development area. Other managed paths (studies, sessions) and the
-# archive root are historical record and out of scope (see reference doc).
+# archive root are historical record and out of scope.
 permanent_paths=()
 if [[ -f "$config" ]]; then
     while IFS= read -r p; do
