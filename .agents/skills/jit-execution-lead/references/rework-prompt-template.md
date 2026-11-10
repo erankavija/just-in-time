@@ -13,9 +13,8 @@ Previous work on issue **[ISSUE_TITLE]** ([SHORT_ID]) failed the lead's review. 
 The lead reruns these and checks your resolution table against them.
 
 ```bash
-# 1. Every finding from every failed review run
-jit gate status [SHORT_ID] [REVIEW_GATE] --all --status failed --json \
-  | jq -r '.results[].findings.findings[] | "[\(.severity)] \(.id // "-"): \(.summary) (\(.file // "-"):\(.line // "-"))"'
+# 1. Every finding from every failed review run (each result's `findings`)
+jit gate status [SHORT_ID] [REVIEW_GATE] --all --status failed --json
 
 # 2. Deferred-item markers in each linked doc (paths from `jit doc list [SHORT_ID]`)
 grep -inE '\b(deferred|todo|future work|open question|not (yet )?implemented|follow-?up|out of scope|won'\''t (do|fix)|stays (available|open).*generic|punt(ed)?)\b' [LINKED_PATH]
