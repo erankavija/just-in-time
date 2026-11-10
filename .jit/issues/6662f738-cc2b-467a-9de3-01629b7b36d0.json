@@ -22,18 +22,6 @@
     },
     {
       "commit": null,
-      "doc_type": "experiment",
-      "label": "jit-execution-lead trigger eval results (16/17 pass, should-trigger 7/8, should-not-trigger 9/9)",
-      "path": ".agents/skills/jit-execution-lead/trigger_eval_results.json"
-    },
-    {
-      "commit": null,
-      "doc_type": "experiment",
-      "label": "jit-planning-lead trigger eval results (11/17 pass, should-trigger 2/8, should-not-trigger 9/9 -- description undertriggers)",
-      "path": ".agents/skills/jit-planning-lead/trigger_eval_results.json"
-    },
-    {
-      "commit": null,
       "doc_type": "implementation",
       "format": "markdown",
       "label": "Adapted trigger-eval runner (fixes self-hosted-skill shadowing confound)",
@@ -70,5 +58,5 @@
   "priority": "normal",
   "state": "done",
   "title": "Add activation trigger evals for both lead skills",
-  "updated_at": "2026-11-04T14:10:25.978582453Z"
+  "updated_at": "2026-11-10T23:43:37.297635966Z"
 }

@@ -1,58 +1,31 @@
-# Sub-Agent Prompt Template
+# Agent Brief Template
 
-Fill in the bracketed fields for each dispatched agent. Remove sections that don't apply.
+Fill the bracketed fields.
 
 ---
 
-You are [implementing / planning / reviewing] issue [SHORT-ID] in the current JIT-managed repository.
+You are [implementing / designing / reviewing] issue [SHORT_ID].
 
 ## Issue
 
-**Title:** [TITLE]
-**ID:** [FULL-ID]
+[TITLE AND FULL DESCRIPTION, verbatim]
 
-[FULL DESCRIPTION — paste verbatim from jit issue show]
+Linked documents: [PATHS]
+Gates the work must pass: [GATES]
 
-## Addressable context
+Qualified addresses (`@/…`) resolve with `jit item show`.
 
-Cited concrete qualified addresses are resolvable project knowledge, not opaque tokens. Resolve each with `jit item show <address>` before acting on it; chained `jit item show` calls in one shell invocation resolve several at once. Do not invent example addresses that the repository has not declared.
+## Output
 
-## [For implementation tasks] What to do
+- **Implementation:** test-first changes, the project's checks passing, one
+  commit naming the short id.
+- **Design:** a design document in the issue's artifact directory, linked to
+  the issue and committed, with no implementation code.
+- **Review:** a verdict per criterion with evidence.
 
-1. [Derive concrete steps from the issue description and acceptance criteria.]
-2. Write tests first (TDD). Run them to confirm they fail, then implement.
-3. Ensure that the full test suite passes when done (per the project's testing conventions).
-4. Check that the implementation is sufficient to meet all acceptance criteria and that it can pass all the quality gates defined in the issue.
-
-## [For planning tasks] What to do
-
-1. Explore the codebase to understand the current state — find relevant files, existing patterns, and constraints.
-2. Read the repository's documentation configuration and write a concrete
-   implementation plan to `$(jit doc dir [SHORT-ID] dev/active)/plan.md`. The plan must include:
-   - Problem statement and goals
-   - Ordered implementation steps
-   - Files to create or modify (with rationale)
-   - Key design decisions and trade-offs considered
-   - TDD approach: concrete test names to write first
-   - Acceptance criteria (refine or define if missing from the issue)
-   - Any risks or unknowns that need resolution before implementation begins
-3. Link the document to the issue using `jit doc add`:
-   - id: "[SHORT-ID]"
-   - path: "$(jit doc dir [SHORT-ID] dev/active)/plan.md"
-   - doc_type: "implementation-plan"
-   - label: "Implementation Plan"
-4. Commit the plan file (and any updated `.jit/` files) so the document has a commit hash. Use a commit message that references the issue and the plan adhering to the project's commit message conventions.
-5. Do NOT write implementation code.
-6. The saved plan will be reviewed and fed into a subsequent implementation agent.
-
-## [For review tasks] What to do
-
-1. Locate the relevant code (search for key symbols from the issue description).
-2. Verify each acceptance/success criterion is met.
-3. Run testing, linting, and formatting checks per the project's coding conventions.
-4. Outcome is `complete` or `incomplete`; list each unmet criterion under Deviations with its code location and failing test output.
+Change no issue state and evaluate no gate; the dispatcher owns both.
 
 [RETURN CONTRACT — paste `.agents/skills/jit-manage/references/return-contract.md` verbatim]
 
-Outcome deliverables: commit SHA (implementation), plan path and commit SHA
-(planning), or the verdict (review).
+Outcome deliverables: the commit SHA, the document path and commit SHA, or the
+verdict.

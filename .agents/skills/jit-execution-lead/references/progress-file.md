@@ -18,11 +18,12 @@ Persist the wave plan to `progress.json` in the epic's artifact directory, resol
   "created_during_execution": [],
   "escalations": [],
   "rework_counts": {},
+  "surfaced_pitfalls": [],
   "started_at": "<ISO-8601>"
 }
 ```
 
 Update after every wave: advance `current_wave`, set per-issue `status`, record
-`rework_counts` and `escalations`. Commit alongside JIT state per jit-manage
-state-commit-patterns. On epic completion, archive it per the project's
+`rework_counts`, `escalations`, and each finding you defer as a
+`surfaced_pitfalls` entry. Commit it with the tracker state. On epic completion, archive it per the project's
 documentation config.

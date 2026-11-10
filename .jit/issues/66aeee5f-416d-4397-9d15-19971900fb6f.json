@@ -17,13 +17,6 @@
     },
     {
       "commit": null,
-      "doc_type": "design",
-      "format": "markdown",
-      "label": "Standards scanner reference",
-      "path": ".agents/skills/jit-project-lead/references/standards-scan.md"
-    },
-    {
-      "commit": null,
       "doc_type": "test",
       "format": "markdown",
       "label": "Standards scanner test suite",
@@ -53,5 +46,5 @@
   "priority": "high",
   "state": "done",
   "title": "Content-standards violation scanner and classifier",
-  "updated_at": "2026-07-20T06:50:45.079409441Z"
+  "updated_at": "2026-11-10T23:43:37.353882680Z"
 }

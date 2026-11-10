@@ -4,9 +4,8 @@
 # checks can detect files a worker accidentally writes into main
 # instead of its own worktree.
 #
-# Replaces Agent's `isolation: "worktree"` parameter which has been
-# observed to branch from a stale ancestor instead of current main
-# HEAD. Operates on whatever git repo the current working directory
+# Used in place of Agent's `isolation: "worktree"` parameter, which does
+# not anchor to current main HEAD. Operates on whatever git repo the current working directory
 # belongs to — invoke from anywhere inside the target repo.
 #
 # Reference: references/worktree-dispatch-protocol.md (in this skill).
