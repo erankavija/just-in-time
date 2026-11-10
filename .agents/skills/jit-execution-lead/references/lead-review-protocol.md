@@ -8,11 +8,10 @@ Review every worker's output before accepting it. Run the five checks in order; 
 
 ## 2. Prior findings
 
-From the second round on, list every finding from every failed run of the review gate (`code-review` in this repository's configuration):
+From the second round on, list every finding from every failed run of the review gate (the gate the project configures for code review). Each result's `findings` holds that run's findings:
 
 ```bash
-jit gate status <issue-id> <review-gate> --all --status failed --json \
-  | jq -r '.results[].findings.findings[] | "[\(.severity)] \(.id // "-"): \(.summary) (\(.file // "-"):\(.line // "-"))"'
+jit gate status <issue-id> <review-gate> --all --status failed --json
 ```
 
 Record each finding's status at HEAD with a file:line cite. A finding closed in an earlier round and open again is a **regression**: it outranks every new finding, and the rework prompt must require a full audit.
