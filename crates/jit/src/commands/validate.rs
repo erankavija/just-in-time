@@ -2019,7 +2019,10 @@ mod tests {
             .expect("the coherent profiled repository validates");
 
         std::fs::write(
-            repo.path().join(".agents/skills/jit-manage/SKILL.md"),
+            repo.path().join(crate::test_utils::packaged_asset_target(
+                "jit-dogfood",
+                false,
+            )),
             "EDITED PROFILE ASSET\n",
         )
         .unwrap();
@@ -2042,7 +2045,10 @@ mod tests {
         let layout =
             crate::storage::discover_repository_layout(repo.path(), storage.root()).unwrap();
         let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();
-        let asset = repo.path().join(".agents/skills/jit-manage/SKILL.md");
+        let asset = repo.path().join(crate::test_utils::packaged_asset_target(
+            "jit-dogfood",
+            false,
+        ));
         std::fs::write(&asset, "EDITED PROFILE ASSET\n").unwrap();
 
         let (repaired, _, _, _) = executor.validation().validate_with_fix(false).unwrap();

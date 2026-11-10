@@ -113,7 +113,7 @@ fn gate_input_findings(root: &Path) -> Vec<String> {
         ("npm-ci", "web/src/App.tsx"),
     ]
     .into_iter()
-    .chain(TREE_WIDE_GATES.map(|key| (key, ".agents/skills/jit-manage/SKILL.md")))
+    .chain(TREE_WIDE_GATES.map(|key| (key, ".agents/skills/any-skill/SKILL.md")))
     .filter(|(key, path)| !holds(key, &|declared| declared.covers(path)))
     .map(|(key, path)| format!("gate {key} must declare {path} an input"));
     let uncovered = [

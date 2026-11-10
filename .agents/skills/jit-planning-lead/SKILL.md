@@ -45,7 +45,7 @@ Read [interview-protocol.md](references/interview-protocol.md) when eliciting in
 
 ## 2. Investigate
 
-End every dispatch prompt, including rework and ad-hoc prompts, with the return contract in `.agents/skills/jit-manage/references/return-contract.md`.
+End every dispatch prompt, including rework and ad-hoc prompts, with the return contract in `.agents/skills/jit-execution-lead/references/return-contract.md`.
 
 Dispatch the investigator with
 [investigator-prompt.md](references/investigator-prompt.md). It writes and links
@@ -130,7 +130,7 @@ failure stop and escalate. On pass, mark `P` done and commit.
 
 ## 5. Instantiate and approve B
 
-Invoke `jit-breakdown` on `C`. Bracketed work must consume the linked manifest
+Follow [breakdown.md](references/breakdown.md) for `C`. Bracketed work must consume the linked manifest
 directly; a Markdown-only plan is an actionable hard failure with no fallback or
 backfill. Plain breakdown analysis produces the same manifest before creation.
 

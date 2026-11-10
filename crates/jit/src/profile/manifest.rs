@@ -430,8 +430,8 @@ mod tests {
 
         let skills = &manifest.live_sources[0];
         let gates = &manifest.live_sources[1];
-        assert!(skills.excludes(".agents/skills/jit-manage/evals/case.md"));
-        assert!(!skills.excludes(".agents/skills/jit-manage/SKILL.md"));
+        assert!(skills.excludes(".agents/skills/example-skill/evals/case.md"));
+        assert!(!skills.excludes(".agents/skills/example-skill/SKILL.md"));
         // An empty list bounds nothing, so the root claims everything beneath it.
         assert!(gates.exclude.is_empty());
         assert!(!gates.excludes("contrib/gates/ai-review.sh"));
@@ -528,9 +528,9 @@ mod tests {
                 .collect(),
         };
 
-        assert!(declaration.excludes("skills/jit-manage/evals/case.md"));
-        assert!(declaration.excludes("skills/jit-manage/references/trigger-log.md"));
-        assert!(!declaration.excludes("skills/jit-manage/references/plan-schema.md"));
+        assert!(declaration.excludes("skills/example-skill/evals/case.md"));
+        assert!(declaration.excludes("skills/example-skill/references/trigger-log.md"));
+        assert!(!declaration.excludes("skills/example-skill/references/plan-schema.md"));
     }
 
     #[test]

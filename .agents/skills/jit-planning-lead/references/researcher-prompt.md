@@ -26,7 +26,7 @@ planning node. For each question give:
 For a question you cannot resolve, state the safest default and the remaining
 risk.
 
-[RETURN CONTRACT — paste `.agents/skills/jit-manage/references/return-contract.md` verbatim]
+[RETURN CONTRACT — paste `.agents/skills/jit-execution-lead/references/return-contract.md` verbatim]
 
 Outcome deliverables: the document path and one line per question with its
 recommendation and tag.

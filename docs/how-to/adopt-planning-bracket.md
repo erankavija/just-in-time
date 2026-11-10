@@ -418,7 +418,7 @@ intentionally want the findings of every rule applicable in that bracket
 subtree, evaluated over the whole repository; the gate's `rule_validation`
 checker is narrower by design.
 
-The `jit-breakdown` skill performs the batch and external wiring. Planning
+The `jit-planning-lead` skill's breakdown procedure performs the batch and external wiring. Planning
 metadata is accepted for authoring but is neither persisted nor exported.
 
 ## Step 8 — Implement, then close

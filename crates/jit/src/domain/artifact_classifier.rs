@@ -3129,7 +3129,7 @@ mod tests {
         for source in [
             "crates/jit/src/main.rs",
             "scripts/install-jit.sh",
-            ".agents/skills/jit-manage/SKILL.md",
+            ".agents/skills/example-skill/SKILL.md",
             "README.md",
         ] {
             let plan = container(selected_root(source), present_source(source));

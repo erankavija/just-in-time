@@ -1167,7 +1167,10 @@ mod tests {
         assert!(repo.path().join(".jit/index.json").is_file());
         assert!(repo
             .path()
-            .join(".agents/skills/jit-manage/SKILL.md")
+            .join(crate::test_utils::packaged_asset_target(
+                "jit-dogfood",
+                false
+            ))
             .is_file());
         assert_eq!(
             fs::read_to_string(repo.path().join(".jit/events.jsonl"))

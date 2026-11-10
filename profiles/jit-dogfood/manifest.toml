@@ -516,22 +516,6 @@ exclude = [
 # prefix is also the renderer's data-owned selection rule; targets remain
 # ordinary repository paths.
 [[asset]]
-source = "assets/live/.agents/skills/jit-breakdown/SKILL.md"
-target = ".agents/skills/jit-breakdown/SKILL.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-breakdown/references/analysis-prompt.md"
-target = ".agents/skills/jit-breakdown/references/analysis-prompt.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-breakdown/references/bracket-spine.md"
-target = ".agents/skills/jit-breakdown/references/bracket-spine.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-breakdown/references/plan-schema.md"
-target = ".agents/skills/jit-breakdown/references/plan-schema.md"
-
-[[asset]]
 source = "assets/live/.agents/skills/jit-execution-lead/SKILL.md"
 target = ".agents/skills/jit-execution-lead/SKILL.md"
 
@@ -554,6 +538,10 @@ target = ".agents/skills/jit-execution-lead/references/lead-review-protocol.md"
 [[asset]]
 source = "assets/live/.agents/skills/jit-execution-lead/references/progress-file.md"
 target = ".agents/skills/jit-execution-lead/references/progress-file.md"
+
+[[asset]]
+source = "assets/live/.agents/skills/jit-execution-lead/references/return-contract.md"
+target = ".agents/skills/jit-execution-lead/references/return-contract.md"
 
 [[asset]]
 source = "assets/live/.agents/skills/jit-execution-lead/references/rework-prompt-template.md"
@@ -584,32 +572,24 @@ target = ".agents/skills/jit-execution-lead/scripts/reclaim-worker-worktree.sh"
 executable = true
 
 [[asset]]
-source = "assets/live/.agents/skills/jit-manage/SKILL.md"
-target = ".agents/skills/jit-manage/SKILL.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-manage/references/return-contract.md"
-target = ".agents/skills/jit-manage/references/return-contract.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-migrate/SKILL.md"
-target = ".agents/skills/jit-migrate/SKILL.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-migrate/references/analysis-prompt.md"
-target = ".agents/skills/jit-migrate/references/analysis-prompt.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-parallel/SKILL.md"
-target = ".agents/skills/jit-parallel/SKILL.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-parallel/references/agent-prompt-template.md"
-target = ".agents/skills/jit-parallel/references/agent-prompt-template.md"
-
-[[asset]]
 source = "assets/live/.agents/skills/jit-planning-lead/SKILL.md"
 target = ".agents/skills/jit-planning-lead/SKILL.md"
+
+[[asset]]
+source = "assets/live/.agents/skills/jit-planning-lead/references/bracket-spine.md"
+target = ".agents/skills/jit-planning-lead/references/bracket-spine.md"
+
+[[asset]]
+source = "assets/live/.agents/skills/jit-planning-lead/references/breakdown-analysis-prompt.md"
+target = ".agents/skills/jit-planning-lead/references/breakdown-analysis-prompt.md"
+
+[[asset]]
+source = "assets/live/.agents/skills/jit-planning-lead/references/breakdown-manifest.schema.json"
+target = ".agents/skills/jit-planning-lead/references/breakdown-manifest.schema.json"
+
+[[asset]]
+source = "assets/live/.agents/skills/jit-planning-lead/references/breakdown.md"
+target = ".agents/skills/jit-planning-lead/references/breakdown.md"
 
 [[asset]]
 source = "assets/live/.agents/skills/jit-planning-lead/references/interview-protocol.md"
@@ -634,10 +614,6 @@ target = ".agents/skills/jit-planning-lead/references/reviewer-prompt.md"
 [[asset]]
 source = "assets/live/.agents/skills/jit-planning-lead/references/synthesizer-prompt.md"
 target = ".agents/skills/jit-planning-lead/references/synthesizer-prompt.md"
-
-[[asset]]
-source = "assets/live/.agents/skills/jit-planning-lead/references/breakdown-manifest.schema.json"
-target = ".agents/skills/jit-planning-lead/references/breakdown-manifest.schema.json"
 
 [[asset]]
 source = "assets/live/.agents/skills/jit-planning-lead/scripts/breakdown_manifest.py"

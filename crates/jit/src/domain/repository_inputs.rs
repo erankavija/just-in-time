@@ -618,9 +618,9 @@ mod tests {
         // A whole-path match, so a category is named by spanning what follows it.
         let category =
             ExclusionPattern::try_from("skills/*/evals/**").expect("a compilable pattern");
-        assert!(category.matches("skills/jit-manage/evals/case.md"));
-        assert!(category.matches("skills/jit-manage/evals/fixtures/input.json"));
-        assert!(!category.matches("skills/jit-manage/evals"));
+        assert!(category.matches("skills/example-skill/evals/case.md"));
+        assert!(category.matches("skills/example-skill/evals/fixtures/input.json"));
+        assert!(!category.matches("skills/example-skill/evals"));
     }
 
     #[test]

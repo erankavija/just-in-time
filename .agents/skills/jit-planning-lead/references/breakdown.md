@@ -1,12 +1,4 @@
----
-name: jit-breakdown
-description: >
-  Instantiate one container's authoritative JIT breakdown manifest, or produce
-  that same manifest for plain work, then batch-create and verify the graph.
-  Use jit-planning-lead when the reviewed plan and manifest do not exist yet.
----
-
-# JIT Issue Breakdown
+# Breakdown
 
 Create the complete child graph in one native batch. For bracketed containers,
 the approved JSON manifest is authoritative; never reinterpret Markdown.
@@ -22,14 +14,14 @@ the approved JSON manifest is authoritative; never reinterpret Markdown.
 3. For bracketed work, locate scaffold nodes `P` and `B`, require P's plan gate
    passed, and resolve the artifact directory with `jit doc dir <C> dev/active`, then
    locate `breakdown.json` in it. If the approved work has only Markdown, stop with:
-   “Missing authoritative breakdown manifest; rerun jit-planning-lead to author and
-   review `breakdown.json`.” There is no compatibility fallback or automated backfill.
+   “Missing authoritative breakdown manifest; author and review
+   `breakdown.json` first.” There is no compatibility fallback or automated backfill.
 4. For plain work, dispatch the analyst with
-   [analysis-prompt.md](references/analysis-prompt.md). It writes the same bare
-   manifest format before anything is created.
+   [breakdown-analysis-prompt.md](breakdown-analysis-prompt.md). It writes the
+   same bare manifest format before anything is created.
 
-The canonical schema and helper belong to `jit-planning-lead`; this skill only
-routes to them through [plan-schema.md](references/plan-schema.md).
+The manifest schema is
+[breakdown-manifest.schema.json](breakdown-manifest.schema.json).
 
 ## 2. Validate before creation
 
@@ -76,7 +68,7 @@ not replay them with `jit dep add`.
 For plain work, make the parent depend on manifest sinks unless the live ruleset
 defines another containment shape.
 
-For bracketed work, follow [bracket-spine.md](references/bracket-spine.md):
+For bracketed work, follow [bracket-spine.md](bracket-spine.md):
 
 - each manifest source depends on pre-created `B`;
 - `C` depends on each manifest sink via `jit dep add --reduce`, atomically

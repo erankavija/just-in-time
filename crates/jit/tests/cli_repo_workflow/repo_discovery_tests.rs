@@ -87,7 +87,9 @@ fn test_nested_profile_init_keeps_data_and_assets_in_child() {
         String::from_utf8_lossy(&child_init.stderr)
     );
     assert!(child.join(".jit/index.json").is_file());
-    assert!(child.join(".agents/skills/jit-manage/SKILL.md").is_file());
+    assert!(child
+        .join(jit::test_utils::packaged_asset_target("jit-dogfood", false))
+        .is_file());
     assert_eq!(
         fs::read(parent.root().join(".jit/index.json")).unwrap(),
         parent_index
@@ -124,7 +126,9 @@ fn test_explicit_non_ancestor_data_root_keeps_worktree_assets_at_cwd() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(data_root.join("index.json").is_file());
-    assert!(child.join(".agents/skills/jit-manage/SKILL.md").is_file());
+    assert!(child
+        .join(jit::test_utils::packaged_asset_target("jit-dogfood", false))
+        .is_file());
     assert_eq!(
         fs::read(parent.root().join(".jit/events.jsonl")).unwrap(),
         parent_events
@@ -171,7 +175,7 @@ fn test_relative_data_root_override_keeps_worktree_assets_at_discovered_root() {
     );
     assert!(repo
         .root()
-        .join(".agents/skills/jit-manage/SKILL.md")
+        .join(jit::test_utils::packaged_asset_target("jit-dogfood", false))
         .is_file());
     assert!(!child.join(".agents").exists());
 }

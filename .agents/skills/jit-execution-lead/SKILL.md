@@ -3,7 +3,7 @@ name: jit-execution-lead
 description: >
   Drive one already-planned breakable container (e.g. an epic) end to end with
   a team of AI sub-agents: dependency waves, quality gates, holistic review,
-  rework, minimal escalation. For a single issue use jit-manage.
+  rework, minimal escalation.
 ---
 
 # JIT Execution Lead
@@ -14,12 +14,10 @@ escalations in `references/escalation-policy.md`.
 
 ## Rules
 
-1. The `jit-manage` rules apply. Types, gates, and paths come from the
-   project's configuration.
+1. The project's JIT workflow rules apply. Types, gates, and paths come from
+   the project's configuration.
 2. The container's children exist and cover its criteria. For a container
-   without them: where a template in `.jit/templates.toml` applies to its type,
-   stop and report that `jit-planning-lead` comes first; otherwise break it
-   down with `jit-breakdown`.
+   without them, stop and report that `jit-planning-lead` comes first.
 3. Gates stand. Fix the work until a gate passes, or escalate. Changing an
    issue's gates, criteria, or description needs the invoker's approval.
 4. You own tracker state. Workers commit their work and link their artifacts;
@@ -45,22 +43,24 @@ escalations in `references/escalation-policy.md`.
 - Settle the design choices an issue leaves open before dispatching it. Record
   a routine choice as a decision task the issue depends on; escalate a choice
   with lasting consequences.
-- Within a wave, run in sequence the issues that will change the same files,
-  or isolate them in worktrees.
+- Within a wave, run a pair of issues in sequence when one consumes the
+  other's output, or when both will change the same existing file, shared
+  type, exhaustive match, module index, dependency manifest, or generated
+  document. Otherwise isolate overlapping work in worktrees.
 - Keep the wave plan and its status in `progress.json`
   (`references/progress-file.md`).
 
 ## Dispatch
 
-Claim each issue, then dispatch the wave in one message. Each brief holds:
+Claim each issue, then dispatch the wave in one message, one worker per issue,
+with an agent type that can write files. Each brief holds:
 
 - the issue verbatim, its linked documents, and its gates;
 - the expected output: a design document, a findings document with a
   recommendation, documentation in the configured location, or test-first
   changes with the project's checks passing;
 - the worker's limits from rule 4, and the commit convention;
-- the return contract in
-  `.agents/skills/jit-manage/references/return-contract.md`, verbatim, last.
+- the return contract in `references/return-contract.md`, verbatim, last.
 
 Workers that need their own checkout get worktrees per
 `references/worktree-dispatch-protocol.md`.

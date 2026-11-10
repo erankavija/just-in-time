@@ -1120,6 +1120,57 @@ fn repository_checkout() -> PathBuf {
         .to_path_buf()
 }
 
+/// A checkout-sourced target this repository's `id` package installs, regular
+/// or executable as asked, for a test that needs some packaged file.
+///
+/// Panics when the manifest declares none, a defect in the checkout.
+pub fn packaged_asset_target(id: &str, executable: bool) -> String {
+    #[derive(Deserialize)]
+    struct Asset {
+        source: String,
+        target: String,
+        #[serde(default)]
+        executable: bool,
+        #[serde(default)]
+        template: bool,
+    }
+    #[derive(Deserialize)]
+    struct Manifest {
+        #[serde(default)]
+        asset: Vec<Asset>,
+    }
+    let path = repository_checkout()
+        .join(PROFILE_PACKAGE_SOURCES)
+        .join(id)
+        .join("manifest.toml");
+    let manifest: Manifest = fs::read_to_string(&path)
+        .map_err(anyhow::Error::from)
+        .and_then(|text| Ok(toml::from_str(&text)?))
+        .unwrap_or_else(|error| panic!("{} reads as a manifest: {error}", path.display()));
+    manifest
+        .asset
+        .into_iter()
+        .find(|asset| {
+            asset.executable == executable
+                && !asset.template
+                && asset.source.starts_with("assets/live/")
+        })
+        .map(|asset| asset.target)
+        .unwrap_or_else(|| panic!("package {id} declares such a checkout-sourced asset"))
+}
+
+/// The skill directories this checkout holds: each directory under
+/// `.agents/skills` that carries a `SKILL.md`.
+pub fn repository_skill_names() -> std::collections::BTreeSet<String> {
+    let skills = repository_checkout().join(".agents/skills");
+    fs::read_dir(&skills)
+        .unwrap_or_else(|error| panic!("{} lists: {error}", skills.display()))
+        .map(|entry| entry.expect("read a skill directory entry"))
+        .filter(|entry| entry.path().join("SKILL.md").is_file())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
 /// This repository's profile package `id`, captured from its checkout and
 /// written at `destination`.
 ///
@@ -2147,7 +2198,8 @@ mod tests {
     fn test_profiled_repository_fixture_clones_are_isolated_and_profiled() {
         let first = profiled_repository_fixture("jit-dogfood", PROFILE_PACKAGE_SOURCES).unwrap();
         let second = profiled_repository_fixture("jit-dogfood", PROFILE_PACKAGE_SOURCES).unwrap();
-        let profile_asset = Path::new(".agents/skills/jit-manage/SKILL.md");
+        let profile_asset = packaged_asset_target("jit-dogfood", false);
+        let profile_asset = Path::new(&profile_asset);
 
         assert!(first.path().join(profile_asset).is_file());
         assert_eq!(
@@ -2173,32 +2225,32 @@ mod tests {
     fn test_profiled_in_memory_repository_fixture_preserves_modes_and_clone_isolation() {
         use crate::storage::IssueStore;
 
-        const EXECUTABLE: &str =
-            ".agents/skills/jit-execution-lead/scripts/check-leak-into-main.sh";
-        const REGULAR: &str = ".agents/skills/jit-manage/SKILL.md";
+        let executable = packaged_asset_target("jit-dogfood", true);
+        let regular = packaged_asset_target("jit-dogfood", false);
+        let (executable, regular) = (executable.as_str(), regular.as_str());
         let (first_source, first) = profiled_in_memory_repository_fixture("jit-dogfood").unwrap();
         let (second_source, second) = profiled_in_memory_repository_fixture("jit-dogfood").unwrap();
 
         assert_eq!(
-            first.read_repo_file(EXECUTABLE).unwrap(),
-            Some(fs::read_to_string(first_source.path().join(EXECUTABLE)).unwrap())
+            first.read_repo_file(executable).unwrap(),
+            Some(fs::read_to_string(first_source.path().join(executable)).unwrap())
         );
         assert_eq!(
-            first.repository_file_mode_fixture(EXECUTABLE).unwrap(),
+            first.repository_file_mode_fixture(executable).unwrap(),
             FileMode::Executable,
             "the memory adapter must retain executable profile assets"
         );
         assert_eq!(
-            second.repository_file_mode_fixture(EXECUTABLE).unwrap(),
+            second.repository_file_mode_fixture(executable).unwrap(),
             FileMode::Executable
         );
         assert_eq!(
-            first.repository_file_mode_fixture(REGULAR).unwrap(),
+            first.repository_file_mode_fixture(regular).unwrap(),
             FileMode::Regular
         );
         assert_eq!(
-            first.read_repo_file(REGULAR).unwrap(),
-            Some(fs::read_to_string(first_source.path().join(REGULAR)).unwrap()),
+            first.read_repo_file(regular).unwrap(),
+            Some(fs::read_to_string(first_source.path().join(regular)).unwrap()),
             "the memory adapter must retain the baseline's exact regular profile asset"
         );
 
