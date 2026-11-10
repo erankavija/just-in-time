@@ -129,7 +129,7 @@ REQ-07 status: graph rule evaluation and scoped-bracket resolution are done. Onl
   - Evidence: `dev/benchmarks/cost-evidence-45d0a971/README.md:91` (graph-rule smoke).
 - **b697a3f7** completion report: `dev/archive/b697a3f7-one-mutation-path/active/b697a3f7-one-mutation-path/completion-report.md:30` lists e7635f2f and 6a19e93f under REQ-22.
 - **45d0a971** harness: `scripts/benchmark-cost-evidence.sh`. Its `dep` scenario times `jit dep add` against declaration size, not graph size.
-- **ea7c70e5** (backlog; planning node 5bf8117c `ready`; breakdown a58224a2) is the cost-slope harness, one gate measuring $c(10N)/c(N)$. It **does not exist on main**: no `scripts/benchmark-slope*` and no `dev/active/ea7c70e5-cost-gate/`. Its Notes declare `graph/`, `validation/graph.rs` and `commands/dependency.rs` out of scope and say the gate enforces only the scenarios that pass at main, with 16c53cc2 tightening the rest. No session "just-in-time-9f" artifact was found by search.
+- **ea7c70e5** (backlog; planning node 5bf8117c `ready`; breakdown a58224a2) is the cost-slope harness, one gate measuring $c(10N)/c(N)$. The harness is not yet on main (no `scripts/benchmark-slope*`). Manifest key `cost-slope-harness` in ea7c70e5's draft breakdown delivers it, together with the `dev/benchmarks/cost-slope/` scenario format. Its investigation, `dev/active/ea7c70e5-cost-gate/investigation.md` (§1b, §4c), records the measured main-branch slopes. Its Notes declare `graph/`, `validation/graph.rs` and `commands/dependency.rs` out of scope and say the gate enforces only the scenarios that pass at main, with 16c53cc2 tightening the rest.
 - `dev/archive/9876a23a-one-validation-report/active/investigation.md:300,475` defers graph queries to 16c53cc2.
 - `dev/archive/2195c98f-semantic-types/active/plan.md:417` (DEC-05) leaves evaluation algorithms to 16c53cc2.
 - No study or decision document on traversal unification exists under `dev/studies` or `dev/architecture`.
@@ -254,6 +254,63 @@ Paths are on `f172988ca`. `dev/benchmarks/**` raw logs and `dev/archive/**` are 
 
 - `tests/fast_issue/transitive_reduction_validation_tests.rs`: `:60,88,121,157,178,225,255`; the dep-add cases `:312-465` are wiring.
 - `tests/fast_issue/dep_add_atomic_tests.rs:147,286`.
+
+## Measured cost baseline (ea7c70e5)
+
+Source: `dev/active/ea7c70e5-cost-gate/investigation.md` §1b (cause table) and §4c (graph axis). Method: CPU and wall medians from a `/proc/self/io` + `wait4` wrapper (§4a). Fixture: layered DAG, width 50, every issue past layer 0 depending on two issues of the previous layer, no redundant edge. Binary: the 2026-11-09 tip build (§ header). The graph code it measured has the same reduction, validation and dep-add code as `f172988ca`; 06177584 touched only `expand`. `crates/` is unchanged from `f172988ca` to the current main `9c2209929`.
+
+| Scenario (ea7c70e5 REQ-05 id) | $r$ 300→3 000 | $r$ 1 000→10 000 |
+| --- | --- | --- |
+| G3 `validate` | 39 | 287 |
+| G5 `validate <id>` | — | 323 |
+| G1 `dep add <a> <b>` | 117 | 469 |
+| `batch-create` (fixture generator, no scenario id) | 0.09 s → 1.52 s ($r \approx 17$) | 20.3 s at 10 000 |
+
+The scenario ids come from `dev/active/ea7c70e5-cost-gate/breakdown.json`, `cost-slope-harness` REQ-05. **G5 is `validate <id>`, not scoped validation.** No scenario runs `validate --scope <C>`. G1b (`dep add` of an already-implied edge) is the redundancy-rejection path. G2/G4/G6–G9 are `query available`, `graph deps --depth 0` (layered and diamond-dense), `graph rdeps --depth 0`, `issue delete`, and `graph export`.
+
+### Cause analysis verified
+
+The ea7c70e5 line numbers refer to `02ccca457`, before 06177584. Current lines:
+
+- **Confirmed: `compute_transitive_reduction` runs `is_reachable` per ordered dependency pair.** See `graph/mod.rs:498-518`, with `is_reachable` at `:311`. On this fixture $d = 2$, so the $d^2$ factor is constant. The quadratic comes from each `is_reachable(other, dep)` exploring the other dependency's whole descendant set: every issue reaches all lower layers, about $V/2$ nodes on average. Whole-graph cost is $\Theta(V \cdot (V+E))$, so $r \approx 100$ is expected for $10\times$. The measured 287 adds hashing and cache effects on top.
+- **Confirmed: `find_redundant_edges` calls it per node** (`mod.rs:577-598`). Dep add calls it at `commands/dependency.rs:525-527` and, under the default `Reject` policy, again per valid edge at `:564-567`. The clone of every issue is `candidate_issues` (`:658-674`), called at `:497`, `:520` and `:564`, plus the bare `issues.to_vec()` at `:517`.
+- **Confirmed: `validate_integrity` calls it per issue** (`validation/repository.rs:619-621`). G5 inherits it because `jit validate <id>` and `--scope` build the whole `ValidationReport` (`validation/repository.rs:329`) and then select from it (`validation/report.rs:595-597`, `dispatch/validate.rs:76`).
+- **Incomplete for G1.** Dep add also runs `derive_reduced_graph_intents` (`dependency.rs:623`, body `:684-700`) whenever an edge is added. It does a second whole-graph per-node reduction plus a linear `captured_issue` find per issue (`:694`, `:377-382`), which is $O(V^2)$ by itself. That explains why G1's ratio exceeds G3's.
+
+### What stays superlinear once reduction is $O(V+E)$ per node
+
+REQ-09 as worded bounds the work **per node**. A whole-graph pass over $V$ nodes is then still $O(V \cdot (V+E))$, and on this fixture each node's descendant set is $\Theta(V)$. So G3 and G5 stay at about $r \approx 100$ under REQ-09 alone. An exact whole-graph redundancy check is as hard as transitive closure in the worst case, so no $O(V+E)$ algorithm exists for arbitrary DAGs.
+
+A pruning that does fit this fixture:
+
+- Give each node a longest-path rank in one $O(V+E)$ topological pass. `hierarchy::longest_path` (`hierarchy.rs:508`) already computes this rank, recursively.
+- Bound each per-node walk at rank $\le \min$ rank of the node's direct dependencies.
+- This is sound because $x$ reaching $w$ implies $\text{rank}(x) > \text{rank}(w)$.
+- On the layered fixture, every other dependency sits in the same layer as the target, so each walk stops immediately and G3 becomes linear.
+- The worst case is unchanged.
+
+| Path | Remaining superlinear work after per-node $O(V+E)$ reduction | Needs |
+| --- | --- | --- |
+| G3 `validate` | whole-graph reduction loop `repository.rs:619-641`, $V$ walks of $\Theta(V)$ each | rank pruning or a REQ-09 decision |
+| G5 `validate <id>` | same; computes the whole report | as G3; ea7c70e5 records "per-issue validation computing the whole report is one-computation by design" (§6) |
+| G1 `dep add` | `find_redundant_edges` on the whole candidate graph (`dependency.rs:525`); per-edge singleton rebuild (`:560-579`); `derive_reduced_graph_intents` whole-graph reduction and $O(V^2)$ `captured_issue` scans (`:684-700`); `projected` is $O(V \cdot \lvert\text{intents}\rvert)$ (`:627-639`) | REQ-10, plus replacing `derive_reduced_graph_intents` and the `captured_issue` scans with an id index. An edge $u \to w$ can make $x \to y$ redundant only for $x \in \text{anc}(u) \cup \{u\}$ and $y \in \text{desc}(w) \cup \{w\}$, so one ancestor walk and one descendant walk bound the check. |
+| G1b | the same up to the rejection (`:540-579`); `derive_reduced_graph_intents` does not run | REQ-10 |
+| `batch-create` | **no graph rebuild per issue or per edge.** The graph work is one `find_keyed_cycle` ($O(V+E)$, `batch_create.rs:407`) and one `IssueIndex` in `derive_draft_promotions` (`commands/mod.rs:1747-1762` → `domain/queries.rs:587`). Per-entry work in `collect_batch_problems_from_declarations` (`batch_create.rs:349-470`: local rules via `derive_write_validation`, `commands/mod.rs:1394-1418`), `batch_drafts` (`:474-521`) and `finalize` (`repository_state/mutation.rs:854-880`, `image.entry` is a `BTreeSet`/map lookup, `image.rs:1059-1068`) is constant or logarithmic per entry by reading. The superlinear cause is **unverified** and not in graph code as far as reading shows. `jit issue batch-create` validates twice (`batch_create.rs:287` and `:310`), a constant factor. | profiling (out of 16c53cc2's graph scope unless it lands in `graph/`) |
+
+The rest of the validate path is linear by reading: `validate_dag`, `get_isolated_nodes`, the readiness-coherence pass (`repository.rs:647-670`, one `build_issue_map`), and graph rules. A fresh `jit init` declares only the local `label-format` rule (`.jit/rules.toml`), so no graph-rule evaluator runs on these fixtures. The `find_shortest_path` path clone (`mod.rs:551-559`) runs only on a violation, and these fixtures have none.
+
+### Scenario files and enforced marking
+
+`dev/benchmarks/cost-slope/` **does not exist** on main `9c2209929`. The ea7c70e5 manifest (`breakdown.json`, `cost-slope-harness` REQ-08–REQ-10) specifies the following:
+
+- `dev/benchmarks/cost-slope/baseline.json` records, per scenario, ratios, thresholds, gated metrics, the 20-run spread and **enforced status** at a named main commit.
+- A scenario is enforced exactly when every gated metric is within threshold at that commit, and each scenario over threshold is marked.
+- `validate`, `validate <id>` and `dep add` are named among the recorded failures.
+- The harness reads the enforced set from that file and nowhere else.
+- A non-enforced scenario is printed and never changes the exit status (exit 0 pass, 1 enforced breach, 75 environment).
+- `dev/benchmarks/cost-slope` is listed under `permanent_paths`.
+
+16c53cc2 therefore flips G1, G1b, G3 and G5 to enforced by editing `baseline.json`. That file belongs to ea7c70e5's deliverable, and its existence on main is a precondition.
 
 ## Line baseline
 
