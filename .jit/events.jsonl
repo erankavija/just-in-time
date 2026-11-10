@@ -26301,3 +26301,7 @@
 {"fields":["documents"],"id":"85234459-c9df-4539-8b0b-c054b2e8c7d1","issue_id":"02a2bbb9-b098-455f-8f9d-91767d2e546d","timestamp":"2026-11-10T23:43:37.438931650Z","type":"issue_updated","updated_by":"doc-remove"}
 {"fields":["documents"],"id":"4779a279-868a-4f09-9a89-0d5424dc2af4","issue_id":"02a2bbb9-b098-455f-8f9d-91767d2e546d","timestamp":"2026-11-10T23:43:37.466697850Z","type":"issue_updated","updated_by":"doc-remove"}
 {"fields":["documents"],"id":"3a640051-c223-422a-85c6-e101f19cb052","issue_id":"634b2382-cd2e-4630-a99a-70db9e91712a","timestamp":"2026-11-10T23:43:37.494743012Z","type":"issue_updated","updated_by":"doc-remove"}
+{"id":"58d6fab6-96f9-4f6d-8023-3cd0928778c4","issue_id":"24be00c9-7a53-420b-94cc-477deda026b9","priority":"normal","timestamp":"2026-11-10T23:47:21.730105356Z","title":"Reduce the skill set to three leads and free engine tests from skill names","type":"issue_created"}
+{"fields":["dependencies"],"id":"ed40ab64-b641-47db-ad08-aaa547f1e9b0","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-10T23:47:27.878933819Z","type":"issue_updated","updated_by":"dependency-add"}
+{"from":"ready","id":"34862d32-6435-4907-a9a1-23e81fdd48c5","issue_id":"24be00c9-7a53-420b-94cc-477deda026b9","timestamp":"2026-11-10T23:47:28.058225461Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:steward","id":"5f46f04f-e272-482b-b6c5-66655ff37849","issue_id":"24be00c9-7a53-420b-94cc-477deda026b9","timestamp":"2026-11-10T23:47:28.058225461Z","type":"issue_claimed"}
