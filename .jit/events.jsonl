@@ -26286,3 +26286,4 @@
 {"fields":["documents"],"id":"c876f749-23ca-4018-971a-27b8f968757c","issue_id":"06177584-1c3e-4344-8116-b60d44c1e3a4","timestamp":"2026-11-10T23:40:43.266112756Z","type":"issue_updated","updated_by":"doc-add"}
 {"from":"in_progress","id":"234908a6-d211-4643-9248-2cac8528c760","issue_id":"06177584-1c3e-4344-8116-b60d44c1e3a4","timestamp":"2026-11-10T23:40:43.393072041Z","to":"done","type":"issue_state_changed"}
 {"id":"600f2819-30d0-47e0-8c86-1fbe7a6d339a","issue_id":"06177584-1c3e-4344-8116-b60d44c1e3a4","timestamp":"2026-11-10T23:40:43.393072041Z","type":"issue_completed"}
+{"fields":["dependencies"],"id":"b84b2c37-f35c-4561-b961-00f84aaef85e","issue_id":"16c53cc2-f324-4e1e-8881-039bce61d96d","timestamp":"2026-11-10T23:42:00.268176943Z","type":"issue_updated","updated_by":"dependency-add"}
