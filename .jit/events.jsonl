@@ -26250,3 +26250,14 @@
 {"id":"774b0429-d9b0-467e-b965-73e30d361222","paths":["AGENTS.md"],"timestamp":"2026-11-10T23:15:05.476102464Z","type":"files_published"}
 {"assignee":"agent:graph-lead","id":"1920a625-4e8d-49cc-955a-993804321f95","issue_id":"06177584-1c3e-4344-8116-b60d44c1e3a4","timestamp":"2026-11-10T23:24:09.356892131Z","type":"issue_claimed"}
 {"assignee":"agent:graph-lead","id":"a97d7197-7a1c-4f80-adb8-c3b65e16406a","issue_id":"16c53cc2-f324-4e1e-8881-039bce61d96d","timestamp":"2026-11-10T23:24:09.380581067Z","type":"issue_claimed"}
+{"id":"9c49ce66-1472-4f73-8fa3-214abf314d35","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","priority":"normal","timestamp":"2026-11-10T23:24:14.683023707Z","title":"Enforce history-independent command cost with one slope gate","type":"issue_created"}
+{"fields":["description"],"id":"bffcf103-6a09-400f-ab36-17e5e6ee33a3","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-10T23:24:25.985270352Z","type":"issue_updated","updated_by":"issue-update"}
+{"id":"001174d4-b34e-4765-ac4a-d7b6dee3876b","issue_id":"5bf8117c-4b4e-4683-8d8a-0be5410148fc","priority":"normal","timestamp":"2026-11-10T23:24:26.572898974Z","title":"planning: Enforce history-independent command cost with one slope gate","type":"issue_created"}
+{"id":"a7ec4a69-45ca-45a7-a79e-b91c32a1d286","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","priority":"normal","timestamp":"2026-11-10T23:24:26.572898974Z","title":"breakdown: Enforce history-independent command cost with one slope gate","type":"issue_created"}
+{"gate_key":"plan-review","id":"a4294ac9-9a2b-4bb4-afdd-765071537875","issue_id":"5bf8117c-4b4e-4683-8d8a-0be5410148fc","timestamp":"2026-11-10T23:24:26.572898974Z","type":"gate_added"}
+{"gate_key":"breakdown-review","id":"fab6c61f-fcfc-4a16-8cf3-dddb918bb2ea","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","timestamp":"2026-11-10T23:24:26.572898974Z","type":"gate_added"}
+{"gate_key":"coverage-preview","id":"4b174422-c48f-4804-b365-6f36ddac455b","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","timestamp":"2026-11-10T23:24:26.572898974Z","type":"gate_added"}
+{"gate_key":"repo-validate","id":"58a0e940-f148-4126-8306-5f6bc1ab80f8","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-10T23:24:26.572898974Z","type":"gate_added"}
+{"from":"ready","id":"44182dbe-d263-4fb6-acb8-fa1729f6f9c5","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-10T23:24:26.572898974Z","to":"backlog","type":"issue_state_changed"}
+{"fields":["dependencies"],"id":"8b923ef3-b84b-4bbc-9bdc-c2817713137b","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","timestamp":"2026-11-10T23:24:26.572898974Z","type":"issue_updated","updated_by":"dependency-add"}
+{"fields":["dependencies"],"id":"231b02d9-57ba-4f70-bc79-560e313ef97f","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-10T23:24:26.572898974Z","type":"issue_updated","updated_by":"dependency-add"}
