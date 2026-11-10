@@ -12,7 +12,26 @@
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "f72a53df-ba17-483f-b742-38615fe7bb90",
+      "status": "passed",
+      "updated_at": "2026-11-10T23:31:45.572357785Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "f482ee33-834c-4f9f-87c0-dbf7ecccf6bb",
+      "status": "passed",
+      "updated_at": "2026-11-10T23:34:25.849689234Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "abe7a5a4-170c-4057-9783-dc00d66ab34e",
+      "status": "failed",
+      "updated_at": "2026-11-10T23:31:47.508220863Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "06177584-1c3e-4344-8116-b60d44c1e3a4",
   "labels": [
     "epic:graph-engine",
@@ -23,5 +42,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Dependency tree repeats shared subtrees at every path",
-  "updated_at": "2026-11-10T23:24:09.356892131Z"
+  "updated_at": "2026-11-10T23:34:25.849689234Z"
 }
