@@ -5,7 +5,16 @@
   "created_at": "2026-11-03T23:39:07.666304377Z",
   "dependencies": [],
   "description": "The dependency tree repeats every shared subtree in full at each path that reaches it, so its size grows with the number of paths through the DAG rather than with its issues and edges. An unlimited-depth tree over a large container becomes unusable.\n\n## Background\n\n`DependencyGraph::build_dependency_tree` (`crates/jit/src/commands/graph.rs`) unfolds the DAG from one issue into a forest of occurrences and folds each occurrence into a `DependencyTreeNode`. An issue reached along several paths is marked `shared`, but every occurrence still carries its complete `children` subtree, so each diamond doubles the output below it.\n\nMeasured on 2026-11-04 on this repository (1,849 issues), installed release build, for container `df129d9e` with 187 distinct transitive dependencies:\n\n- Unlimited depth: 1,048,641,001 bytes of JSON, 4.1 s wall, almost all of it user CPU.\n- Depth 3: 54,801 bytes. Depth 4: 179,321 bytes.\n\n## Success Criteria\n\n- [hard] REQ-01: In the dependency tree, each issue's dependency subtree appears in full at exactly one occurrence. Every other occurrence of that issue is a reference that identifies the issue, carries the `shared` marker and has no children.\n- [hard] REQ-02: The tree's node count is bounded by the number of distinct issues plus the number of dependency edges within the requested depth, for any DAG, verified by a property-based test over generated DAGs.\n- [hard] REQ-03: The JSON and human output of the tree present the same structure, and a reader can tell a reference occurrence from a full one.\n- [hard] REQ-04: For container `df129d9e` at unlimited depth on this repository, the JSON output is below 1 MB.\n\n## Notes\n\nBreaking the JSON shape is acceptable; update the CLI schema and any consumer (MCP bridge, web UI) in the same change.\n",
-  "documents": [],
+  "documents": [
+    {
+      "commit": null,
+      "doc_type": "completion",
+      "format": "markdown",
+      "label": "Completion report",
+      "path": "dev/active/06177584/completion.md"
+    }
+  ],
+  "done_at": "2026-11-10T23:40:43.393072041Z",
   "first_ready_at": "2026-11-03T23:39:07.666304377Z",
   "gates_required": [
     "cargo-ci",
@@ -14,21 +23,21 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "f72a53df-ba17-483f-b742-38615fe7bb90",
+      "run_id": "17a3d6ca-00e9-4839-9255-d7f971d289fe",
       "status": "passed",
-      "updated_at": "2026-11-10T23:31:45.572357785Z",
+      "updated_at": "2026-11-10T23:37:27.664336171Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "f482ee33-834c-4f9f-87c0-dbf7ecccf6bb",
+      "run_id": "7f320268-7a96-4543-a5b7-edb90c5b792f",
       "status": "passed",
-      "updated_at": "2026-11-10T23:34:25.849689234Z",
+      "updated_at": "2026-11-10T23:40:13.869359969Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "abe7a5a4-170c-4057-9783-dc00d66ab34e",
-      "status": "failed",
-      "updated_at": "2026-11-10T23:31:47.508220863Z",
+      "run_id": "7f43e8bb-161b-4ac5-b6a3-b24ad0c9feec",
+      "status": "passed",
+      "updated_at": "2026-11-10T23:40:16.386679233Z",
       "updated_by": "auto:executor"
     }
   },
@@ -40,7 +49,7 @@
     "type:bug"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Dependency tree repeats shared subtrees at every path",
-  "updated_at": "2026-11-10T23:34:25.849689234Z"
+  "updated_at": "2026-11-10T23:40:43.393072041Z"
 }
