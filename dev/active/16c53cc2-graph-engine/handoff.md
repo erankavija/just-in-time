@@ -44,7 +44,13 @@
    - the 100,000-issue chain result;
    - the production-line delta from `scripts/production-lines.py` against the baseline in `investigation.md`;
    - the list of removed functions and tests.
-5. The evidence task 39831798 needs 25b58c05 landed, and needs the scenario file and field names from 9f.
+5. The evidence task 39831798 needs 25b58c05 landed.
+   - Scenario data lives in `dev/benchmarks/cost-slope/baseline.json`, with top-level keys `shapes`, `scenarios` and `measured`.
+   - A scenario has `id`, `shape`, `command` (argv with role placeholders) and `enforced`.
+   - G10 uses shape `bipartite-sqrt` at 20→200 issues.
+   - Recorded failures at main: G1, G1b, G3, G4, G5, G6, G8, G10. G4 and G6 (`graph deps --depth 0`) are evidence for 8fe33d1d iterative-dependency-tree as well as for traversal.
+   - Tighten by running `scripts/benchmark-cost-slope.sh --write-baseline` on the commit that fixes a path. It only adds to the enforced set; do not hand-edit `baseline.json`'s enforced flags.
+   - Per session just-in-time-9f at its pause, these names are likely stable through its rework.
 
 ## Traps
 
