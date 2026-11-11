@@ -26389,3 +26389,4 @@
 {"fields":["dependencies"],"id":"5aacbd57-1fc9-4b98-98d0-f1dc8a667ec1","issue_id":"664ef127-b1ba-40d2-9f01-6df2d5c1ba4c","timestamp":"2026-11-11T00:37:29.645219375Z","type":"issue_updated","updated_by":"dependency-add"}
 {"fields":["dependencies"],"id":"678ee321-c977-4177-a0ec-e81935abf0d2","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-11T00:37:30.115862341Z","type":"issue_updated","updated_by":"dependency-add"}
 {"fields":["dependencies"],"id":"bc49fa71-83b7-4c14-81e5-d1e339195e56","issue_id":"16c53cc2-f324-4e1e-8881-039bce61d96d","timestamp":"2026-11-11T00:37:30.444400339Z","type":"issue_updated","updated_by":"dependency-add"}
+{"gate_key":"coverage-preview","id":"37989775-2f07-4185-b055-31ae8be0028d","issue_id":"1cf50ac5-4f83-4cb1-898e-963abd2c3bef","timestamp":"2026-11-11T00:38:11.488511149Z","type":"gate_passed","updated_by":"auto:executor"}
