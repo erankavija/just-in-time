@@ -26349,3 +26349,5 @@
 {"assignee":"agent:cost-gate-lead","id":"b2cd7f8c-dc5d-4f15-8c38-de53d5fee138","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-11T00:10:40.898544236Z","type":"issue_claimed"}
 {"assignee":"agent:cost-gate-lead","id":"9bc5ece3-616e-4ef3-9862-fd0d578675b7","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-11T00:10:40.949115484Z","type":"issue_claimed"}
 {"from":"ready","id":"cbf56429-4439-4466-a153-c4d36057b8f0","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-11T00:11:17.721363298Z","to":"in_progress","type":"issue_state_changed"}
+{"fields":["description"],"id":"2c5ac790-ee40-48b7-b7b2-5952f4ba53a6","issue_id":"16c53cc2-f324-4e1e-8881-039bce61d96d","timestamp":"2026-11-11T00:16:12.421830428Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["description"],"id":"fd58cc71-83b0-4416-b796-d4655d8f65cc","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-11T00:25:13.184711929Z","type":"issue_updated","updated_by":"issue-update"}
