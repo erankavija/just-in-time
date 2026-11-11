@@ -1,0 +1,40 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-11T00:37:08.286569056Z",
+  "dependencies": [
+    "1cf50ac5-4f83-4cb1-898e-963abd2c3bef"
+  ],
+  "description": "Replace the recursive DAG validator, the reachability-based edge check and the keyed detectors with one iterative three-colour depth-first detector in the graph module that returns a topological order or the cycle. Carry the cycle in the graph error, and show its issues in `jit validate` and `jit dep add`.\n\n## Background\n\n- Three mechanisms enforce acyclicity. `validate_dag` (`crates/jit/src/graph/mod.rs:416`) recurses through `has_cycle_dfs` (`:430-456`), one frame per chain node, and returns a bare `GraphError::CycleDetected`. `validate_add_dependency` reaches `would_create_cycle`, which calls `is_reachable(to, from)` (`:282-334`); `jit dep add` (`commands/dependency.rs:505`) and template apply (`commands/template.rs:1200`) use it. In `graph/keyed.rs`, `find_keyed_cycle` (`:33-79`) is an iterative three-colour search that returns the closed path (`:60-68`), and `keyed_topological_order` (`:99-129`) runs it and then a second full search.\n- On a 100,000-issue chain `has_cycle_dfs` needs about 10–20 MB of stack, against 8 MiB on the main thread and 2 MiB on the server's blocking threads (investigation C10, reasoned and not executed).\n- `GraphError` (`mod.rs:62-69`) has a unit `CycleDetected`. Its message, \"Cycle detected: adding dependency would create a cycle\", is also what `jit validate` prints (`validation/repository.rs:601`). Classification goes through `output/failure.rs:513-519` to `ErrorCode::CycleDetected` (`CYCLE_DETECTED`, exit 4; `output.rs:964,1077`). `jit dep add` names only the requested endpoints: `JsonError::cycle_detected(from, requested)` (`output.rs:1208-1219`, details `{from, to}`), the multi-target `rejected[].message` (`output/failure.rs:734-736`), `dispatch/dep.rs:75` and `dispatch/apply.rs:52`. The server maps the code to 409 (`crates/server/src/routes.rs:45`).\n- Docs describing the old algorithm or message: `docs/concepts/guarantees.md:23-31,695`, `docs/how-to/dependency-management.md:176-210`, `docs/concepts/design-philosophy.md:207-225` and `docs/reference/error-codes.md:15`.\n- Tests: `test_generic_graph_cycle_detection` (`mod.rs:698`) duplicates `test_validate_dag_detects_cycle` (`:818`); `test_validate_add_dependency_*` (`:712-780`); keyed unit tests (`keyed.rs:145-195,232-322`) and property tests (`:348,362,393`); `prop_find_keyed_cycle_reports_none_for_dags` (`mod.rs:1399`) covers DAGs only. `adjacency_from_masks` (`keyed.rs:331`) generates cyclic graphs. Wiring tests: `crates/jit/tests/fast_rules/validation_tests.rs:69` for validate and `crates/jit/tests/cli_issue/error_json_tests.rs:28` for the error JSON.\n- Batch create, template registry loading and profile graph resolution keep calling the keyed entry points in this change. Template expansion keeps calling `validate_dag`, but discards its error with `.map_err(|_| CycleDetected)` (`commands/template_expand.rs:426`), and `tests/fast_docs_templates/template_apply_tests.rs:1406` matches the unit variant; both stop compiling once the variant carries a path.\n\n## Success Criteria\n\n- [hard] REQ-01: The graph module has one cycle detector: an iterative three-colour depth-first search, generic over a neighbour function with a seed set, that returns a topological order or the cycle as an ordered id path whose consecutive ids are edges and whose first and last ids are equal.\n- [hard] REQ-02: `validate_dag`, `validate_add_dependency` and the keyed cycle and topological-order functions derive from the detector. `has_cycle_dfs`, the reachability check in `would_create_cycle` and the second search in `keyed_topological_order` no longer exist. The edge check seeds the detector from the edge target over the graph plus the new edge, so its work is bounded by the subgraph reachable from the target.\n- [hard] REQ-03: `GraphError::CycleDetected` carries the cycle path and displays as \"Dependency cycle: a → b → a\". The error code `CYCLE_DETECTED`, exit code 4 and server status 409 are unchanged, and the JSON error details list the cycle's ids in order.\n- [hard] REQ-04: `jit validate` on a repository with a cycle names every issue on the cycle. `jit dep add` that would close a cycle names every issue on that cycle in human output, in the JSON error and in each rejected edge of a multi-target add. The validate wiring test and the canonical error-JSON test assert the cycle ids.\n- [hard] REQ-05: Template expansion propagates `validate_dag`'s error instead of replacing it (`template_expand.rs:426`), and `template_apply_tests.rs:1406` matches `CycleDetected { .. }`; template expansion otherwise stays on `validate_dag` in this change.\n- [hard] REQ-06: The graph module exposes one function that computes each node's rank, the length of its longest path to a sink (0 for a node without dependencies, otherwise one more than its highest-ranked dependency), from the detector's topological order without recursion. It runs once per graph, its result either cached on `DependencyGraph` or passed explicitly to its consumers, and on cyclic input it returns the detector's `CycleDetected { path }`.\n- [hard] REQ-07: Unit tests run the detector, `validate_dag` and the rank function on a 100,000-node chain, the first two once acyclic and once closed into a cycle, on a thread with a 256 KiB stack, and each finishes within the unit-test time limit.\n- [hard] REQ-08: A property test over generated graphs, cyclic ones included, shows that the detector reports a cycle exactly when a reference check finds one, that each reported path is a cycle in the graph, and that a returned order places every node after its dependencies. Graph-module unit tests that repeat these cases are removed (@/inv/orthogonal-tests).\n- [hard] REQ-09: The guarantees, dependency-management and design-philosophy pages describe one iterative detector and the new message, the error-code reference states that the error names the cycle, and no page shows the removed reachability sample.\n- [hard] REQ-10: New graph-module tests of this change live in a `#[cfg(test)]` submodule of their own.\n\n## Notes\n\n- Serves @/charter/D-18 and @/charter/D-20; enforces @/inv/dag-acyclic with one mechanism.\n- Behaviour change: the cycle message reads \"Dependency cycle: …\" for both validate and dep add.\n- Line citations refer to commit `f172988ca`.",
+  "documents": [],
+  "first_ready_at": "2026-11-11T00:37:08.286569056Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {},
+  "id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
+  "labels": [
+    "type:task",
+    "epic:graph-engine",
+    "milestone:v1.0",
+    "story:cycle-detection",
+    "component:core",
+    "component:validation",
+    "component:cli",
+    "component:server",
+    "component:docs",
+    "enforces:@/invariant/dag-acyclic",
+    "per:@/charter/D-18",
+    "per:@/charter/D-20",
+    "satisfies:16c53cc2/REQ-03",
+    "satisfies:16c53cc2/REQ-04",
+    "satisfies:16c53cc2/REQ-05",
+    "satisfies:16c53cc2/REQ-11"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "One iterative cycle detector that reports the cycle",
+  "updated_at": "2026-11-11T00:37:27.328989455Z"
+}

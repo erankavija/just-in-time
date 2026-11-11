@@ -38,7 +38,7 @@
     "brackets:16c53cc2"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "breakdown: Run graph queries on one traversal, one cycle detector and one reverse index",
-  "updated_at": "2026-11-11T00:36:43.403587501Z"
+  "updated_at": "2026-11-11T00:37:07.780010176Z"
 }

@@ -1,0 +1,29 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-11T00:37:08.286569056Z",
+  "dependencies": [
+    "6a19e93f-77da-4bf6-b3c2-a6de6929309b",
+    "7a794c55-933f-43a6-9545-fd4104edf2e2"
+  ],
+  "description": "Aggregate the work that makes transitive reduction linear per node, makes dependency addition check only the edges it affects, and makes issue deletion read its dependents from the reverse index.\n\n## Success Criteria\n\n- [hard] REQ-07 (deletion): Issue deletion resolves neighbours through id and reverse-dependency indexes and does not scan the full issue list per dependent.\n- [hard] REQ-09: Transitive reduction finds each node's redundant direct dependencies with one walk that shares a visited set across that node's dependencies and stops at nodes whose rank (longest path to a sink, from the cycle detector's topological order) is below the lowest rank among the node's direct dependencies, or equal to it without being one of them. The check is exact; its total work is linear in the graph on layered or rank-local graphs of bounded degree, plus a seeding term $O(\\sum_w \\deg^-(w)\\deg^+(w))$, and superlinear in the worst case on graphs with long-range edges. Per-node reduction and whole-graph redundant-edge detection derive from that one function.\n- [hard] REQ-10: Adding a dependency checks only the edges the new edge can make redundant, with no clone of the full issue set. The batch path does not rebuild the graph per edge.\n- [hard] REQ-11 (reduction): Property-based tests over generated graphs prove once, at the graph layer, that reduction preserves reachability and leaves no redundant edge, and that the rank-bounded result equals the unbounded reference on generated graphs, including graphs with long-range edges.\n\n## Notes\n\n- REQ-07's rule-evaluation and scoped-bracket clauses were delivered before this epic was planned, by a task that carries their coverage label and is linked under this story.",
+  "documents": [],
+  "gates_required": [],
+  "gates_status": {},
+  "id": "664ef127-b1ba-40d2-9f01-6df2d5c1ba4c",
+  "labels": [
+    "type:story",
+    "epic:graph-engine",
+    "milestone:v1.0",
+    "story:reduction-and-mutation-cost",
+    "component:core",
+    "component:validation",
+    "component:cli",
+    "per:@/charter/D-18",
+    "per:@/charter/D-20"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Transitive reduction and graph mutations stay linear in graph size",
+  "updated_at": "2026-11-11T00:37:29.645219375Z"
+}

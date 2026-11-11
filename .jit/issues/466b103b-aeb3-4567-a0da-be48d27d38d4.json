@@ -1,0 +1,33 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-11T00:37:08.286569056Z",
+  "dependencies": [
+    "4827ea01-c1cc-476e-9547-77fad89b6d83",
+    "93aef84a-9c30-4a6e-92a7-b8ed06479c60"
+  ],
+  "description": "Move batch create, template expansion, template registry loading and profile graph resolution onto the graph module's cycle detector and breadth-first walk, delete the wrapper and private node type they keep, and reduce their cycle tests to wiring.\n\n## Background\n\n- `batch_create::detect_cycle` (`crates/jit/src/commands/batch_create.rs:651-662`) wraps `find_keyed_cycle` for its one caller (`:407`); `test_batch_create_cycle_creates_nothing` (`:1139`) is its wiring test.\n- Template expansion keeps a private `ProspectiveNode: GraphNode` (`commands/template_expand.rs:439`) only to call `validate_dag` (`:423-426`), whose cycle error it propagates.\n- Template registry loading calls `find_keyed_cycle` (`crates/jit/src/templates.rs:694-717`), and `TemplateConfigError::CyclicDependsOn { template, role }` (`templates.rs:84`) names only the first role.\n- Profile graph resolution calls `keyed_topological_order` (`crates/jit/src/profile/graph.rs:124`); `ProfileGraphError::DependencyCycle { cycle }` (`:221`) carries the path. `ResolvedProfileGraph::transitive_dependencies` (`:139`, a fold over the topological order) and `selected_packages` (`:160`, a breadth-first walk) walk package edges. Callers: `profile/graph.rs:285,321,391` and `commands/profile.rs:733,767`.\n- Two more breadth-first walks follow package dependency edges while loading them: `load_package_dependencies` (`crates/jit/src/commands/profile.rs:929-958`, a queue over declared dependencies that resolves each package and fails on the first unresolvable one) and the test helper `capture_profile_package_closure` (`crates/jit/src/test_utils.rs:424-445`, a stack walk that captures each package and fails on an unpublished one).\n- The graph module provides one iterative cycle detector over a neighbour function and seed set, which returns a topological order or the cycle path, and one breadth-first walk over a neighbour function and seed set, which accepts a fallible neighbour function and returns its first error.\n- Cycle tests outside the graph module that repeat the detector's matrix: `test_self_dependency_is_cycle` (`templates.rs:1497`), `test_acyclic_chain_accepted` (`templates.rs:1680`), `test_validate_delta_acyclic_accepts_the_plan_spine` (`template_expand.rs:966`) and `prop_apply_always_yields_acyclic_dag` (`crates/jit/tests/fast_docs_templates/template_apply_tests.rs:1945`). Wiring and consumer-property tests: `templates.rs:1478`, `template_expand.rs:997`, `template_apply_tests.rs:1337`, `profile/graph.rs:334`, `commands/profile.rs:3578` and `batch_create.rs:1139`. `template_expand.rs:1064` tests the module's own removal modelling.\n\n## Success Criteria\n\n- [hard] REQ-01: Batch create, template expansion, template registry loading and profile graph resolution call the graph module's detector, and `batch_create::detect_cycle`, `ProspectiveNode` and each keyed entry point left without a production caller no longer exist.\n- [hard] REQ-02: Template expansion's cycle error carries the prospective cycle path, and a cyclic template registry error names every role on the cycle in order.\n- [hard] REQ-03: `ResolvedProfileGraph::transitive_dependencies`, `selected_packages`, `load_package_dependencies` and `capture_profile_package_closure` derive from the breadth-first walk, the two loaders through a fallible neighbour function that surfaces the first resolution error unchanged, and no other walk over package dependency edges remains in `profile/graph.rs`, `commands/profile.rs` or `test_utils.rs`.\n- [hard] REQ-04: Each consumer keeps one cycle wiring test plus tests of its own atomicity or error shape. `test_self_dependency_is_cycle`, `test_acyclic_chain_accepted`, `test_validate_delta_acyclic_accepts_the_plan_spine` and `prop_apply_always_yields_acyclic_dag` no longer exist (@/inv/orthogonal-tests).\n- [hard] REQ-05: Profile resolution, template expansion and application, and batch creation produce the same results as before on their existing acyclic tests.\n- [hard] REQ-06: New graph-module tests of this change live in a `#[cfg(test)]` submodule of their own.\n\n## Notes\n\n- Serves @/charter/D-18 and @/charter/D-20.\n- The loaders keep their canonical dependency order and their error types.\n- Line citations refer to commit `f172988ca`.",
+  "documents": [],
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "466b103b-aeb3-4567-a0da-be48d27d38d4",
+  "labels": [
+    "type:task",
+    "epic:graph-engine",
+    "milestone:v1.0",
+    "story:cycle-detection",
+    "component:core",
+    "per:@/charter/D-18",
+    "per:@/charter/D-20",
+    "satisfies:16c53cc2/REQ-01",
+    "satisfies:16c53cc2/REQ-03",
+    "satisfies:16c53cc2/REQ-12"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Batch create, template and profile graphs on the one cycle detector",
+  "updated_at": "2026-11-11T00:37:08.286569056Z"
+}
