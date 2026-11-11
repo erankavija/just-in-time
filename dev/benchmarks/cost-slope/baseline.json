@@ -1,0 +1,479 @@
+{
+  "shapes": {
+    "events": {
+      "generator": "layered",
+      "width": 50,
+      "out_degree": 2,
+      "issues": 1000,
+      "gate": "bench",
+      "claim_cycles": 3,
+      "grow": "events"
+    },
+    "gate-runs": {
+      "generator": "layered",
+      "width": 50,
+      "out_degree": 2,
+      "issues": 1000,
+      "gate": "bench",
+      "claim_cycles": 3,
+      "grow": "gate-runs"
+    },
+    "claims": {
+      "generator": "layered",
+      "width": 50,
+      "out_degree": 2,
+      "issues": 1000,
+      "gate": "bench",
+      "claim_cycles": 3,
+      "grow": "claims"
+    },
+    "layered": {
+      "generator": "layered",
+      "width": 50,
+      "out_degree": 2,
+      "spokes": 0.1,
+      "base": true,
+      "apex": true
+    },
+    "diamond": {
+      "generator": "complete-bipartite",
+      "width": 4,
+      "n": 100
+    },
+    "bipartite-sqrt": {
+      "generator": "complete-bipartite",
+      "width": "sqrt",
+      "n": 20
+    }
+  },
+  "scenarios": [
+    {
+      "id": "events/issue-show",
+      "shape": "events",
+      "command": [
+        "issue",
+        "show",
+        "{target}",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "events/issue-update",
+      "shape": "events",
+      "command": [
+        "issue",
+        "update",
+        "{target}",
+        "--priority",
+        "{alt}"
+      ],
+      "alternate": [
+        "high",
+        "low"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "events/gate-status",
+      "shape": "events",
+      "command": [
+        "gate",
+        "status",
+        "{target}",
+        "bench",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "events/gate-evaluate",
+      "shape": "events",
+      "command": [
+        "gate",
+        "evaluate",
+        "{target}",
+        "bench"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "events/claim-acquire",
+      "shape": "events",
+      "command": [
+        "claim",
+        "acquire",
+        "{target}"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "events/claim-release",
+      "shape": "events",
+      "command": [
+        "claim",
+        "release",
+        "{target}"
+      ],
+      "prep": [
+        [
+          "claim",
+          "acquire",
+          "{target}"
+        ]
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "events/claim-status",
+      "shape": "events",
+      "command": [
+        "claim",
+        "status",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "events/issue-search",
+      "shape": "events",
+      "command": [
+        "issue",
+        "search",
+        "{target_title}",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "gate-runs/issue-show",
+      "shape": "gate-runs",
+      "command": [
+        "issue",
+        "show",
+        "{target}",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "gate-runs/issue-update",
+      "shape": "gate-runs",
+      "command": [
+        "issue",
+        "update",
+        "{target}",
+        "--priority",
+        "{alt}"
+      ],
+      "alternate": [
+        "high",
+        "low"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "gate-runs/gate-status",
+      "shape": "gate-runs",
+      "command": [
+        "gate",
+        "status",
+        "{target}",
+        "bench",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "gate-runs/gate-evaluate",
+      "shape": "gate-runs",
+      "command": [
+        "gate",
+        "evaluate",
+        "{target}",
+        "bench"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "gate-runs/claim-acquire",
+      "shape": "gate-runs",
+      "command": [
+        "claim",
+        "acquire",
+        "{target}"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "gate-runs/claim-release",
+      "shape": "gate-runs",
+      "command": [
+        "claim",
+        "release",
+        "{target}"
+      ],
+      "prep": [
+        [
+          "claim",
+          "acquire",
+          "{target}"
+        ]
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "gate-runs/claim-status",
+      "shape": "gate-runs",
+      "command": [
+        "claim",
+        "status",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "gate-runs/issue-search",
+      "shape": "gate-runs",
+      "command": [
+        "issue",
+        "search",
+        "{target_title}",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "claims/issue-show",
+      "shape": "claims",
+      "command": [
+        "issue",
+        "show",
+        "{target}",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "claims/issue-update",
+      "shape": "claims",
+      "command": [
+        "issue",
+        "update",
+        "{target}",
+        "--priority",
+        "{alt}"
+      ],
+      "alternate": [
+        "high",
+        "low"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "claims/gate-status",
+      "shape": "claims",
+      "command": [
+        "gate",
+        "status",
+        "{target}",
+        "bench",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "claims/gate-evaluate",
+      "shape": "claims",
+      "command": [
+        "gate",
+        "evaluate",
+        "{target}",
+        "bench"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "claims/claim-acquire",
+      "shape": "claims",
+      "command": [
+        "claim",
+        "acquire",
+        "{target}"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "claims/claim-release",
+      "shape": "claims",
+      "command": [
+        "claim",
+        "release",
+        "{target}"
+      ],
+      "prep": [
+        [
+          "claim",
+          "acquire",
+          "{target}"
+        ]
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "claims/claim-status",
+      "shape": "claims",
+      "command": [
+        "claim",
+        "status",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "claims/issue-search",
+      "shape": "claims",
+      "command": [
+        "issue",
+        "search",
+        "{target_title}",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "G1",
+      "shape": "layered",
+      "command": [
+        "dep",
+        "add",
+        "{top}",
+        "{hub}"
+      ],
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "G1b",
+      "shape": "layered",
+      "command": [
+        "dep",
+        "add",
+        "{top}",
+        "{top_ancestor}"
+      ],
+      "expect_exit": 4,
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "G2",
+      "shape": "layered",
+      "command": [
+        "query",
+        "available",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "G3",
+      "shape": "layered",
+      "command": [
+        "validate"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "G4",
+      "shape": "layered",
+      "command": [
+        "graph",
+        "deps",
+        "{apex}",
+        "--depth",
+        "0",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "G5",
+      "shape": "layered",
+      "command": [
+        "validate",
+        "{top}"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "G6",
+      "shape": "diamond",
+      "command": [
+        "graph",
+        "deps",
+        "{top}",
+        "--depth",
+        "0",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "G7",
+      "shape": "layered",
+      "command": [
+        "graph",
+        "rdeps",
+        "{base}",
+        "--depth",
+        "0",
+        "--json"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "G8",
+      "shape": "layered",
+      "command": [
+        "issue",
+        "delete",
+        "{hub}"
+      ],
+      "env": {
+        "JIT_ALLOW_DELETION": "1"
+      },
+      "mutates": true,
+      "enforced": false
+    },
+    {
+      "id": "G9",
+      "shape": "layered",
+      "command": [
+        "graph",
+        "export"
+      ],
+      "enforced": false
+    },
+    {
+      "id": "G10",
+      "shape": "bipartite-sqrt",
+      "command": [
+        "validate"
+      ],
+      "enforced": false
+    }
+  ]
+}

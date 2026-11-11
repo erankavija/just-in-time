@@ -33,6 +33,7 @@ permanent_paths = [
     "dev/architecture",
     "dev/eval",
     "dev/vision",
+    "dev/benchmarks/cost-slope",
     "dev/index.md",
     "dev/TESTING.md",
     "dev/authoring-conventions.md",
