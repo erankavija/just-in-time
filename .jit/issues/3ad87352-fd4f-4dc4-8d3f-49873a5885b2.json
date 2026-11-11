@@ -64,15 +64,17 @@
       "path": "dev/active/16c53cc2-graph-engine/breakdown.json"
     }
   ],
+  "done_at": "2026-11-11T00:36:43.403587501Z",
   "first_ready_at": "2026-11-10T23:35:21.783949719Z",
   "gates_required": [
     "plan-review"
   ],
   "gates_status": {
     "plan-review": {
-      "status": "pending",
-      "updated_at": "2026-11-10T23:35:15.541412495Z",
-      "updated_by": null
+      "run_id": "dc2d6549-f411-43c1-81f3-bb833c51d164",
+      "status": "passed",
+      "updated_at": "2026-11-11T00:36:30.739756595Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "3ad87352-fd4f-4dc4-8d3f-49873a5885b2",
@@ -87,7 +89,7 @@
     "type:planning"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "planning: Run graph queries on one traversal, one cycle detector and one reverse index",
-  "updated_at": "2026-11-11T00:03:30.519423842Z"
+  "updated_at": "2026-11-11T00:36:43.403587501Z"
 }

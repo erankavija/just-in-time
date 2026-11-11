@@ -8,6 +8,7 @@
   ],
   "description": "After the plan-review checkpoint passes, decompose the plan for Run graph queries on one traversal, one cycle detector and one reverse index (16c53cc2) into well-ordered implementation issues.",
   "documents": [],
+  "first_ready_at": "2026-11-11T00:36:43.403587501Z",
   "gates_required": [
     "coverage-preview",
     "breakdown-review"
@@ -37,7 +38,7 @@
     "brackets:16c53cc2"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "breakdown: Run graph queries on one traversal, one cycle detector and one reverse index",
-  "updated_at": "2026-11-10T23:35:21.995728341Z"
+  "updated_at": "2026-11-11T00:36:43.403587501Z"
 }

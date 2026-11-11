@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "9c346a2372db9333cbb74234467f4b1300d8eda5",
+  "completed_at": "2026-11-11T00:36:30.727593099Z",
+  "duration_ms": 192496,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All required validations pass; prior F1 is resolved, the manifest remains at 12 issues, and no unresolved blocking or advisory findings remain.",
+    "verdict": "pass"
+  },
+  "gate_key": "plan-review",
+  "issue_id": "3ad87352-fd4f-4dc4-8d3f-49873a5885b2",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "dc2d6549-f411-43c1-81f3-bb833c51d164",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-11T00:33:18.231367877Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Manifest: **12 issues**, unchanged from the prior round (**Δ0**): nine leaves and three aggregates, within the 50-issue budget.\n\nAll required checks pass:\n\n- Strict manifest validation with warnings denied and all REQ-01–REQ-12 required.\n- Renderer `--check`.\n- Native `batch-create --dry-run --json`: 12 issues, 16 internal dependencies.\n- Dependency simulation including the prescribed external edges: acyclic, with no unresolved targets.\n\nPrior F1 is resolved by the explicit REQ-06 criterion, coverage label, and source credit in the [traversal aggregate](/home/vkaskivuo/Projects/just-in-time/dev/active/16c53cc2-graph-engine/breakdown.json:182). The cited completed implementation remains present in the [reverse index](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/graph/mod.rs:119).\n\nThe architecture and test approach match the inspected code. Contract producers are unique and reachable by their consumers. Declared overlaps have credible sequencing or region boundaries. The future baseline edit follows its external harness producer.\n\n| Key | Coherent change | Observable test boundary | Footprint credible | One focused implementation/review cycle | Not a chain link | Result |\n|---|---|---|---|---|---|---|\n| traversal-primitive | Shared BFS and adapters | Graph properties; depth CLI | Yes, 7 paths | Yes | Yes | Pass |\n| hierarchy-graph-nodes | Trait, traversal and rank convergence | Hierarchy vectors; error wiring | Yes, 9 paths | Yes | Yes | Pass |\n| iterative-dependency-tree | Iterative tree and output cutover | 100k-chain dispatch; schema | Yes, 12 paths | Yes | Yes | Pass |\n| one-cycle-detector | Detector, rank and cycle errors | Graph properties; deep chain; JSON | Yes, 16 paths | Yes | Yes | Pass |\n| cycle-detector-consumers | Consumer migration and cleanup | Consumer wiring | Yes, 9 paths | Yes | Yes | Pass |\n| linear-transitive-reduction | Shared rank-pruned reduction | Graph properties; validate-fix wiring | Yes, 7 paths | Yes | Yes | Pass |\n| incremental-dependency-add | Shared affected-edge derivation | Graph properties; atomic command workflows | Yes, 8 paths | Yes | Yes | Pass |\n| indexed-issue-deletion | Indexed deletion and readiness | Deletion harness | Yes, 3 paths | Yes | Yes | Pass |\n| cost-and-simplicity-evidence | Measurements and baseline tightening | Existing slope harness | Yes, disclosed creation and baseline edit | Yes | Yes | Pass |\n\nNo findings; the findings enumeration is empty.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All required validations pass; prior F1 is resolved, the manifest remains at 12 issues, and no unresolved blocking or advisory findings remain.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
