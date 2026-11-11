@@ -1,0 +1,73 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "8644efc036f45c6e4955dbccbac540f6d95b139b",
+  "completed_at": "2026-11-11T00:03:29.459495481Z",
+  "duration_ms": 161974,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "advisory",
+        "file": "dev/active/ea7c70e5-cost-gate/plan.md",
+        "id": "F1",
+        "line": 51,
+        "origin": "pre-existing",
+        "references": [
+          "@/inv/history-independent-cost",
+          "@/issue/ea7c70e5/requirement/REQ-03"
+        ],
+        "severity": "medium",
+        "summary": "File-open and syscall counters cannot detect the known compute-bound graph work; demonstrate sensitivity using a permitted counter."
+      },
+      {
+        "disposition": "advisory",
+        "file": "dev/active/ea7c70e5-cost-gate/plan.md",
+        "id": "F2",
+        "line": 54,
+        "origin": "pre-existing",
+        "severity": "low",
+        "summary": "G6's path-explosion rationale predates reference-based expansion; retain the scenario as regression protection."
+      },
+      {
+        "disposition": "advisory",
+        "id": "F3",
+        "origin": "pre-existing",
+        "references": [
+          "@/charter/D-14"
+        ],
+        "severity": "low",
+        "summary": "The v1.0 milestone cannot reach the container, producing five membership divergences inherited from the pre-breakdown graph."
+      },
+      {
+        "disposition": "advisory",
+        "file": ".jit/rules.toml",
+        "id": "F4",
+        "line": 81,
+        "origin": "issue-impact",
+        "references": [
+          "@/rule/coverage-preview"
+        ],
+        "severity": "low",
+        "summary": "Coverage preview returned an error because the ready breakdown does not match its state selector; rerun through the normal lifecycle."
+      }
+    ],
+    "summary": "Two created issues exactly match the manifest; required checks pass, with four advisory findings and no blocking findings.",
+    "verdict": "pass"
+  },
+  "gate_key": "breakdown-review",
+  "issue_id": "a58224a2-fa72-4a92-adc3-595b2b3c5f98",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "08fa7d53-0e37-4433-84f1-27caea31a6e9",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-11T00:00:47.484813385Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Created **2 implementation issues**; prior-round change: **N/A** (`run_history` is empty); **+2** from pre-creation.\n\nManifest validation with warnings denied, renderer `--check`, native batch dry-run, and `jit validate` all pass. Creation events corroborate the key-to-UUID mapping. Stored titles, descriptions, types, priorities, labels, gates, and dependencies match exactly.\n\nThe graph is `C → cutover → harness → B → P`, with no extra issues or external re-homes required. `planning` appears in neither storage nor batch export. Contract modes and unique producer reachability pass. The README overlap is dependency-ordered; no footprint uncertainties are declared. Both descriptions are standalone, and the harness root can start from a clean checkout.\n\n| Key / issue | Coherent change | Observable test boundary | Footprint credible | One focused implementation/review cycle | Not a chain link | Result |\n|---|---|---|---|---|---|---|\n| cost-slope-harness / 25b58c05 | Measurement tool and baseline | Synthetic verdict check; real baseline | Yes: script pair, baseline, README, config | Yes; prototypes support implementation | Independently usable tool | Pass |\n| cost-slope-gate-cutover / 5d151a98 | Gate registration and complete replacement | Gate execution; repository validation | Yes: wiring, consumer updates, deletions | Yes | Complete operational cutover | Pass |\n\nThe `broad-quantifier` override is justified: “every” ranges over one fixed harness scenario set. Neither issue requires merging or splitting; the graph is below the validator’s 50-issue budget.\n\n1. **F1 — advisory; origin: pre-existing. Counter alternatives provide different coverage.** [DEC-01](dev/active/ea7c70e5-cost-gate/plan.md:51) permits file-open or syscall counts, which cannot detect the in-memory repeated reachability work. This unchanged plan-review advisory remains nonblocking. Select a permitted counter demonstrated to detect the known failures; return any shared-contract amendment to plan-review.\n\n2. **F2 — advisory; origin: pre-existing. G6’s rationale predates reference-based graph expansion.** [DEC-04](dev/active/ea7c70e5-cost-gate/plan.md:54) describes path explosion, while current expansion unfolds shared nodes under one breadth-first parent. Retain the scenario and cap, but describe them as regression protection. This repeats an unchanged plan-review advisory.\n\n3. **F3 — advisory; origin: pre-existing. Milestone membership diverges from graph containment.** `jit validate` reports five membership divergences for this bracket. The v1.0 milestone cannot reach container `ea7c70e5`; the same omission exists at `HEAD` before breakdown creation. Reconcile the milestone’s dependency on the container separately. The internal bracket graph is correct.\n\n4. **F4 — advisory; origin: issue-impact. Coverage preview has not evaluated coverage.** Its recorded exit 75 says the rule does not match breakdown `a58224a2`, which remains `ready`; the selector requires `in_progress`, `gated`, or `done`. Advance through the normal lifecycle and rerun that gate. This operational error does not establish a breakdown defect.\n\nTotal findings: 4\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"Two created issues exactly match the manifest; required checks pass, with four advisory findings and no blocking findings.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"advisory\",\"origin\":\"pre-existing\",\"summary\":\"File-open and syscall counters cannot detect the known compute-bound graph work; demonstrate sensitivity using a permitted counter.\",\"file\":\"dev/active/ea7c70e5-cost-gate/plan.md\",\"line\":51,\"references\":[\"@/inv/history-independent-cost\",\"@/issue/ea7c70e5/requirement/REQ-03\"]},{\"id\":\"F2\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"pre-existing\",\"summary\":\"G6's path-explosion rationale predates reference-based expansion; retain the scenario as regression protection.\",\"file\":\"dev/active/ea7c70e5-cost-gate/plan.md\",\"line\":54},{\"id\":\"F3\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"pre-existing\",\"summary\":\"The v1.0 milestone cannot reach the container, producing five membership divergences inherited from the pre-breakdown graph.\",\"references\":[\"@/charter/D-14\"]},{\"id\":\"F4\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"Coverage preview returned an error because the ready breakdown does not match its state selector; rerun through the normal lifecycle.\",\"file\":\".jit/rules.toml\",\"line\":81,\"references\":[\"@/rule/coverage-preview\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
