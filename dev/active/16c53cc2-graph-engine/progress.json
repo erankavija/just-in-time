@@ -1,0 +1,104 @@
+{
+  "epic_id": "16c53cc2-f324-4e1e-8881-039bce61d96d",
+  "epic_short_id": "16c53cc2",
+  "current_wave": 1,
+  "waves": [
+    {
+      "wave_number": 1,
+      "issues": [
+        {
+          "id": "3788798d-917b-4ab5-bf24-97e0c49d4b2f",
+          "short_id": "3788798d",
+          "key": "indexed-issue-deletion",
+          "title": "Issue deletion finds dependents through the reverse index",
+          "status": "pending"
+        },
+        {
+          "id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
+          "short_id": "4827ea01",
+          "key": "one-cycle-detector",
+          "title": "One iterative cycle detector that reports the cycle",
+          "status": "pending"
+        },
+        {
+          "id": "93aef84a-9c30-4a6e-92a7-b8ed06479c60",
+          "short_id": "93aef84a",
+          "key": "traversal-primitive",
+          "title": "One breadth-first traversal primitive for dependency walks",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "wave_number": 2,
+      "issues": [
+        {
+          "id": "466b103b-aeb3-4567-a0da-be48d27d38d4",
+          "short_id": "466b103b",
+          "key": "cycle-detector-consumers",
+          "title": "Batch create, template and profile graphs on the one cycle detector",
+          "status": "pending"
+        },
+        {
+          "id": "93c58b0d-5a7a-44a3-84d6-c86138239830",
+          "short_id": "93c58b0d",
+          "key": "hierarchy-graph-nodes",
+          "title": "Hierarchy resolution over graph nodes and the shared traversal",
+          "status": "pending"
+        },
+        {
+          "id": "8fe33d1d-1349-4d65-b641-40507498f529",
+          "short_id": "8fe33d1d",
+          "key": "iterative-dependency-tree",
+          "title": "Dependency tree as a flat occurrence list built without recursion",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "wave_number": 3,
+      "issues": [
+        {
+          "id": "bf55e731-e26e-4a97-a519-8d6c3ef1f655",
+          "short_id": "bf55e731",
+          "key": "linear-transitive-reduction",
+          "title": "Transitive reduction from one per-node walk with a shared visited set",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "wave_number": 4,
+      "issues": [
+        {
+          "id": "7a794c55-933f-43a6-9545-fd4104edf2e2",
+          "short_id": "7a794c55",
+          "key": "incremental-dependency-add",
+          "title": "Dependency addition checks only the edges the new edge affects",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "wave_number": 5,
+      "issues": [
+        {
+          "id": "39831798-e380-4453-8508-bec97d6ec499",
+          "short_id": "39831798",
+          "key": "cost-and-simplicity-evidence",
+          "title": "Cost and simplicity evidence for the graph engine",
+          "status": "pending"
+        }
+      ]
+    }
+  ],
+  "created_during_execution": [],
+  "escalations": [],
+  "rework_counts": {},
+  "surfaced_pitfalls": [
+    "Wire cost-slope gate onto every unfinished graph task when 5d151a98 is done (DEC-16).",
+    "Evidence task needs 25b58c05 landed (harness, G10 scenario); 9f sends scenario file and field names after review.",
+    "Parallel tasks share graph/mod.rs, commands/graph.rs, docs and CHANGELOG; plan risk row lists disjoint regions; each task puts graph tests in its own #[cfg(test)] submodule."
+  ],
+  "started_at": null
+}
