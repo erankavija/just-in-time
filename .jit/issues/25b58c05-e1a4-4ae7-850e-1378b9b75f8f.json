@@ -29,7 +29,7 @@
     "satisfies:ea7c70e5/REQ-06"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Cost-slope harness with fixtures, scenario set and baseline",
-  "updated_at": "2026-11-11T00:10:40.949115484Z"
+  "updated_at": "2026-11-11T00:11:17.721363298Z"
 }
