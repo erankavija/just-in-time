@@ -10,7 +10,7 @@
           "id": "25b58c05-e1a4-4ae7-850e-1378b9b75f8f",
           "short_id": "25b58c05",
           "title": "Cost-slope harness with fixtures, scenario set and baseline",
-          "status": "rework"
+          "status": "rework-complete-unlanded (branch worktree-agent-25b58c05 dde75cd24, 9dd836ed9; gates not run)"
         }
       ]
     },
@@ -48,7 +48,7 @@
     },
     {
       "issue": "5d151a98",
-      "note": "runtime 83-102 s vs 45 s owner expectation; record quiet figure in cutover"
+      "note": "runtime 63 s near-quiet (62-124 s) vs 45 s owner expectation; ~35 s is reported-only superlinear scenarios; open question to steward"
     }
   ],
   "started_at": "2026-11-11T00:12:00Z"
