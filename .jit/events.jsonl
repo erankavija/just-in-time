@@ -26399,3 +26399,4 @@
 {"gate_key":"code-review","id":"72f93cbe-c7ec-4d86-9c92-5aad2478b536","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-11T00:43:44.442135418Z","type":"gate_failed","updated_by":"auto:executor"}
 {"gate_key":"cargo-ci","id":"7ce0ffaf-e7f8-4cf4-864f-76ef670d621c","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-11T00:43:54.288402034Z","type":"gate_failed","updated_by":"auto:executor"}
 {"fields":["dependencies"],"id":"efa6a881-9992-43a9-8c63-8ec4c36c6562","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-11T00:44:00.363781266Z","type":"issue_updated","updated_by":"dependency-add"}
+{"fields":["description"],"id":"013f3cdc-37ce-4d23-92d6-6309cd15893f","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-11T00:46:50.385100182Z","type":"issue_updated","updated_by":"issue-update"}
