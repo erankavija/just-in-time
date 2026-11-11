@@ -56,7 +56,7 @@
         "{target}",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "events/issue-update",
@@ -73,7 +73,7 @@
         "low"
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "events/gate-status",
@@ -85,7 +85,7 @@
         "bench",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "events/gate-evaluate",
@@ -97,7 +97,7 @@
         "bench"
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "events/claim-acquire",
@@ -108,7 +108,7 @@
         "{target}"
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "events/claim-release",
@@ -126,7 +126,7 @@
         ]
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "events/claim-status",
@@ -136,7 +136,7 @@
         "status",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "events/issue-search",
@@ -147,7 +147,7 @@
         "{target_title}",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "gate-runs/issue-show",
@@ -158,7 +158,7 @@
         "{target}",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "gate-runs/issue-update",
@@ -175,7 +175,7 @@
         "low"
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "gate-runs/gate-status",
@@ -187,7 +187,7 @@
         "bench",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "gate-runs/gate-evaluate",
@@ -199,7 +199,7 @@
         "bench"
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "gate-runs/claim-acquire",
@@ -210,7 +210,7 @@
         "{target}"
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "gate-runs/claim-release",
@@ -228,7 +228,7 @@
         ]
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "gate-runs/claim-status",
@@ -238,7 +238,7 @@
         "status",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "gate-runs/issue-search",
@@ -249,7 +249,7 @@
         "{target_title}",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "claims/issue-show",
@@ -260,7 +260,7 @@
         "{target}",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "claims/issue-update",
@@ -277,7 +277,7 @@
         "low"
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "claims/gate-status",
@@ -289,7 +289,7 @@
         "bench",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "claims/gate-evaluate",
@@ -301,7 +301,7 @@
         "bench"
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "claims/claim-acquire",
@@ -312,7 +312,7 @@
         "{target}"
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "claims/claim-release",
@@ -330,7 +330,7 @@
         ]
       ],
       "mutates": true,
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "claims/claim-status",
@@ -340,7 +340,7 @@
         "status",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "claims/issue-search",
@@ -351,7 +351,7 @@
         "{target_title}",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "G1",
@@ -386,7 +386,7 @@
         "available",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "G3",
@@ -442,7 +442,7 @@
         "0",
         "--json"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "G8",
@@ -465,7 +465,7 @@
         "graph",
         "export"
       ],
-      "enforced": false
+      "enforced": true
     },
     {
       "id": "G10",
@@ -475,5 +475,3039 @@
       ],
       "enforced": false
     }
-  ]
+  ],
+  "measured": {
+    "commit": "f2aad5be80f7fe7fa95cab8e93706bd0ec044e0f",
+    "source_dirty": false,
+    "binary_sha256": "dada0ae991aaa312144858a96814deb540abc4e82c8d2e2bfc41c8711f1b2343",
+    "build_seconds": 0.3,
+    "runtime_seconds": 83.5,
+    "fixture_seconds": 6.1,
+    "host": {
+      "cpus": 24,
+      "load1_before": 12.65,
+      "load1_after": 12.06
+    },
+    "gate_time": false,
+    "exit_status": 0,
+    "scenarios": [
+      {
+        "id": "events/issue-show",
+        "axis": "events",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "events",
+        "command": [
+          "issue",
+          "show",
+          "{target}",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 100084,
+            "ten_n": 100094,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 7141751,
+            "ten_n": 7113097,
+            "ratio": 0.996,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 242,
+            "ten_n": 242,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 5.814,
+            "ten_n": 5.521,
+            "ratio": 0.9496,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 5.706,
+            "ten_n": 5.429,
+            "ratio": 0.9515,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.1433,
+            "cpu_ms": 0.1432
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0834,
+            "cpu_ms": 0.0853
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "events/issue-update",
+        "axis": "events",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "events",
+        "command": [
+          "issue",
+          "update",
+          "{target}",
+          "--priority",
+          "{alt}"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 605597,
+            "ten_n": 605609,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 119763579,
+            "ten_n": 119766666,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 2262,
+            "ten_n": 2262,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 41.79,
+            "ten_n": 42.835,
+            "ratio": 1.025,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 41.408,
+            "ten_n": 42.46,
+            "ratio": 1.0254,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0088,
+            "cpu_ms": 0.0083
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0222,
+            "cpu_ms": 0.0223
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "events/gate-status",
+        "axis": "events",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "events",
+        "command": [
+          "gate",
+          "status",
+          "{target}",
+          "bench",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 34792,
+            "ten_n": 34797,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 5872664,
+            "ten_n": 5846055,
+            "ratio": 0.9955,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 84,
+            "ten_n": 84,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 5.237,
+            "ten_n": 5.236,
+            "ratio": 0.9998,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 5.124,
+            "ten_n": 5.137,
+            "ratio": 1.0025,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0151,
+            "cpu_ms": 0.0209
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0774,
+            "cpu_ms": 0.0763
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "events/gate-evaluate",
+        "axis": "events",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "events",
+        "command": [
+          "gate",
+          "evaluate",
+          "{target}",
+          "bench"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 897984,
+            "ten_n": 898028,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 119659263,
+            "ten_n": 119942590,
+            "ratio": 1.0024,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 2968,
+            "ten_n": 2968,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 151.722,
+            "ten_n": 151.683,
+            "ratio": 0.9997,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 52.872,
+            "ten_n": 52.901,
+            "ratio": 1.0005,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0003,
+            "syscr": 0.0,
+            "wall_ms": 0.0088,
+            "cpu_ms": 0.0247
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0015,
+            "syscr": 0.0,
+            "wall_ms": 0.0092,
+            "cpu_ms": 0.0259
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "events/claim-acquire",
+        "axis": "events",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "events",
+        "command": [
+          "claim",
+          "acquire",
+          "{target}"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 128603,
+            "ten_n": 128613,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 11784974,
+            "ten_n": 11752625,
+            "ratio": 0.9973,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 346,
+            "ten_n": 346,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 13.138,
+            "ten_n": 13.167,
+            "ratio": 1.0022,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 13.145,
+            "ten_n": 13.197,
+            "ratio": 1.004,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0375,
+            "cpu_ms": 0.0373
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0351,
+            "cpu_ms": 0.0374
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "events/claim-release",
+        "axis": "events",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "events",
+        "command": [
+          "claim",
+          "release",
+          "{target}"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 64565,
+            "ten_n": 64570,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 8559259,
+            "ten_n": 8532316,
+            "ratio": 0.9969,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 179,
+            "ten_n": 179,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 8.71,
+            "ten_n": 8.675,
+            "ratio": 0.996,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 8.686,
+            "ten_n": 8.62,
+            "ratio": 0.9924,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0372,
+            "cpu_ms": 0.0306
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0387,
+            "cpu_ms": 0.0414
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "events/claim-status",
+        "axis": "events",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "events",
+        "command": [
+          "claim",
+          "status",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 50022,
+            "ten_n": 50025,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 5525185,
+            "ten_n": 5526596,
+            "ratio": 1.0003,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 139,
+            "ten_n": 139,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 7.225,
+            "ten_n": 7.17,
+            "ratio": 0.9924,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 7.218,
+            "ten_n": 7.131,
+            "ratio": 0.9879,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0191,
+            "cpu_ms": 0.0227
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0126,
+            "cpu_ms": 0.016
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "events/issue-search",
+        "axis": "events",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "events",
+        "command": [
+          "issue",
+          "search",
+          "{target_title}",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 555181,
+            "ten_n": 555186,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 30495127,
+            "ten_n": 30446401,
+            "ratio": 0.9984,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 2136,
+            "ten_n": 2136,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 17.44,
+            "ten_n": 17.927,
+            "ratio": 1.0279,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 17.264,
+            "ten_n": 17.658,
+            "ratio": 1.0228,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0176,
+            "cpu_ms": 0.0163
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0479,
+            "cpu_ms": 0.0466
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "gate-runs/issue-show",
+        "axis": "gate-runs",
+        "sizes": {
+          "n": 2000,
+          "ten_n": 20000
+        },
+        "shape": "gate-runs",
+        "command": [
+          "issue",
+          "show",
+          "{target}",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 100106,
+            "ten_n": 100116,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 7142015,
+            "ten_n": 7160259,
+            "ratio": 1.0026,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 242,
+            "ten_n": 242,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 7.178,
+            "ten_n": 7.155,
+            "ratio": 0.9968,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 7.073,
+            "ten_n": 7.012,
+            "ratio": 0.9914,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0472,
+            "cpu_ms": 0.0476
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0206,
+            "cpu_ms": 0.0207
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "gate-runs/issue-update",
+        "axis": "gate-runs",
+        "sizes": {
+          "n": 2000,
+          "ten_n": 20000
+        },
+        "shape": "gate-runs",
+        "command": [
+          "issue",
+          "update",
+          "{target}",
+          "--priority",
+          "{alt}"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 605623,
+            "ten_n": 605635,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 119820891,
+            "ten_n": 119488246,
+            "ratio": 0.9972,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 2262,
+            "ten_n": 2262,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 42.342,
+            "ten_n": 42.683,
+            "ratio": 1.0081,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 41.989,
+            "ten_n": 42.314,
+            "ratio": 1.0077,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0041,
+            "cpu_ms": 0.0043
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0211,
+            "cpu_ms": 0.0216
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "gate-runs/gate-status",
+        "axis": "gate-runs",
+        "sizes": {
+          "n": 2000,
+          "ten_n": 20000
+        },
+        "shape": "gate-runs",
+        "command": [
+          "gate",
+          "status",
+          "{target}",
+          "bench",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 34800,
+            "ten_n": 34803,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 5869587,
+            "ten_n": 5885963,
+            "ratio": 1.0028,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 84,
+            "ten_n": 84,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 5.317,
+            "ten_n": 5.309,
+            "ratio": 0.9985,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 5.21,
+            "ten_n": 5.201,
+            "ratio": 0.9983,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0417,
+            "cpu_ms": 0.0393
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0995,
+            "cpu_ms": 0.1069
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "gate-runs/gate-evaluate",
+        "axis": "gate-runs",
+        "sizes": {
+          "n": 2000,
+          "ten_n": 20000
+        },
+        "shape": "gate-runs",
+        "command": [
+          "gate",
+          "evaluate",
+          "{target}",
+          "bench"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 898072,
+            "ten_n": 898116,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 119978736,
+            "ten_n": 119602563,
+            "ratio": 0.9969,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 2968,
+            "ten_n": 2968,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 151.662,
+            "ten_n": 152.065,
+            "ratio": 1.0027,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 52.854,
+            "ten_n": 53.27,
+            "ratio": 1.0079,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0007,
+            "syscr": 0.0003,
+            "wall_ms": 0.0039,
+            "cpu_ms": 0.014
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0013,
+            "syscr": 0.0,
+            "wall_ms": 0.0089,
+            "cpu_ms": 0.0247
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "gate-runs/claim-acquire",
+        "axis": "gate-runs",
+        "sizes": {
+          "n": 2000,
+          "ten_n": 20000
+        },
+        "shape": "gate-runs",
+        "command": [
+          "claim",
+          "acquire",
+          "{target}"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 128624,
+            "ten_n": 128634,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 11789925,
+            "ten_n": 11814250,
+            "ratio": 1.0021,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 346,
+            "ten_n": 346,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 13.527,
+            "ten_n": 13.567,
+            "ratio": 1.003,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 13.487,
+            "ten_n": 13.562,
+            "ratio": 1.0056,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0361,
+            "cpu_ms": 0.0351
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0139,
+            "cpu_ms": 0.0131
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "gate-runs/claim-release",
+        "axis": "gate-runs",
+        "sizes": {
+          "n": 2000,
+          "ten_n": 20000
+        },
+        "shape": "gate-runs",
+        "command": [
+          "claim",
+          "release",
+          "{target}"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 64576,
+            "ten_n": 64581,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 8559018,
+            "ten_n": 8577479,
+            "ratio": 1.0022,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 179,
+            "ten_n": 179,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 8.78,
+            "ten_n": 8.887,
+            "ratio": 1.0122,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 8.734,
+            "ten_n": 8.836,
+            "ratio": 1.0117,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0224,
+            "cpu_ms": 0.0231
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.2338,
+            "cpu_ms": 0.0806
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "gate-runs/claim-status",
+        "axis": "gate-runs",
+        "sizes": {
+          "n": 2000,
+          "ten_n": 20000
+        },
+        "shape": "gate-runs",
+        "command": [
+          "claim",
+          "status",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 50029,
+            "ten_n": 50032,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 5530650,
+            "ten_n": 5531361,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 139,
+            "ten_n": 139,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 7.24,
+            "ten_n": 7.292,
+            "ratio": 1.0072,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 7.195,
+            "ten_n": 7.239,
+            "ratio": 1.0061,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0222,
+            "cpu_ms": 0.0235
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0342,
+            "cpu_ms": 0.0333
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "gate-runs/issue-search",
+        "axis": "gate-runs",
+        "sizes": {
+          "n": 2000,
+          "ten_n": 20000
+        },
+        "shape": "gate-runs",
+        "command": [
+          "issue",
+          "search",
+          "{target_title}",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 555192,
+            "ten_n": 555197,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 30538054,
+            "ten_n": 30363492,
+            "ratio": 0.9943,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 2136,
+            "ten_n": 2136,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 17.482,
+            "ten_n": 17.652,
+            "ratio": 1.0097,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 17.306,
+            "ten_n": 17.477,
+            "ratio": 1.0099,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0135,
+            "cpu_ms": 0.0135
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0319,
+            "cpu_ms": 0.0319
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "claims/issue-show",
+        "axis": "claims",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "claims",
+        "command": [
+          "issue",
+          "show",
+          "{target}",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 100087,
+            "ten_n": 100097,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 7128404,
+            "ten_n": 7117013,
+            "ratio": 0.9984,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 242,
+            "ten_n": 242,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 7.15,
+            "ten_n": 7.126,
+            "ratio": 0.9966,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 7.042,
+            "ten_n": 7.007,
+            "ratio": 0.995,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0229,
+            "cpu_ms": 0.0226
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0228,
+            "cpu_ms": 0.0193
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "claims/issue-update",
+        "axis": "claims",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "claims",
+        "command": [
+          "issue",
+          "update",
+          "{target}",
+          "--priority",
+          "{alt}"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 605600,
+            "ten_n": 605612,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 119802928,
+            "ten_n": 119795973,
+            "ratio": 0.9999,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 2262,
+            "ten_n": 2262,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 42.699,
+            "ten_n": 42.624,
+            "ratio": 0.9982,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 42.332,
+            "ten_n": 42.201,
+            "ratio": 0.9969,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0003,
+            "syscr": 0.0,
+            "wall_ms": 0.0187,
+            "cpu_ms": 0.018
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0209,
+            "cpu_ms": 0.0204
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "claims/gate-status",
+        "axis": "claims",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "claims",
+        "command": [
+          "gate",
+          "status",
+          "{target}",
+          "bench",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 34795,
+            "ten_n": 34798,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 5857420,
+            "ten_n": 5847628,
+            "ratio": 0.9983,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 84,
+            "ten_n": 84,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 5.212,
+            "ten_n": 5.247,
+            "ratio": 1.0067,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 5.104,
+            "ten_n": 5.137,
+            "ratio": 1.0065,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0996,
+            "cpu_ms": 0.0999
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0314,
+            "cpu_ms": 0.03
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "claims/gate-evaluate",
+        "axis": "claims",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "claims",
+        "command": [
+          "gate",
+          "evaluate",
+          "{target}",
+          "bench"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 897985,
+            "ten_n": 898029,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 119678847,
+            "ten_n": 119976228,
+            "ratio": 1.0025,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 2968,
+            "ten_n": 2968,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 151.704,
+            "ten_n": 151.67,
+            "ratio": 0.9998,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 52.919,
+            "ten_n": 52.918,
+            "ratio": 1.0,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0011,
+            "syscr": 0.0,
+            "wall_ms": 0.0022,
+            "cpu_ms": 0.0067
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0003,
+            "syscr": 0.0,
+            "wall_ms": 0.0083,
+            "cpu_ms": 0.0215
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "claims/claim-acquire",
+        "axis": "claims",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "claims",
+        "command": [
+          "claim",
+          "acquire",
+          "{target}"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 128608,
+            "ten_n": 128619,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 11772409,
+            "ten_n": 11756564,
+            "ratio": 0.9987,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 346,
+            "ten_n": 346,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 13.431,
+            "ten_n": 13.804,
+            "ratio": 1.0278,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 13.435,
+            "ten_n": 13.802,
+            "ratio": 1.0273,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0128,
+            "cpu_ms": 0.013
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0268,
+            "cpu_ms": 0.0244
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "claims/claim-release",
+        "axis": "claims",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "claims",
+        "command": [
+          "claim",
+          "release",
+          "{target}"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 64570,
+            "ten_n": 64576,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 8545121,
+            "ten_n": 8534143,
+            "ratio": 0.9987,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 179,
+            "ten_n": 179,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 8.728,
+            "ten_n": 8.756,
+            "ratio": 1.0032,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 8.696,
+            "ten_n": 8.703,
+            "ratio": 1.0008,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0215,
+            "cpu_ms": 0.0209
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0825,
+            "cpu_ms": 0.083
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "claims/claim-status",
+        "axis": "claims",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "claims",
+        "command": [
+          "claim",
+          "status",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 50023,
+            "ten_n": 50026,
+            "ratio": 1.0001,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 5525016,
+            "ten_n": 5527184,
+            "ratio": 1.0004,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 139,
+            "ten_n": 139,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 5.241,
+            "ten_n": 5.91,
+            "ratio": 1.1276,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 5.196,
+            "ten_n": 5.831,
+            "ratio": 1.1222,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0708,
+            "cpu_ms": 0.0778
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0617,
+            "cpu_ms": 0.0624
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "claims/issue-search",
+        "axis": "claims",
+        "sizes": {
+          "n": 20000,
+          "ten_n": 200000
+        },
+        "shape": "claims",
+        "command": [
+          "issue",
+          "search",
+          "{target_title}",
+          "--json"
+        ],
+        "repeats": 5,
+        "cap_seconds": 10,
+        "gated": [
+          "rchar"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 555182,
+            "ten_n": 555187,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": true,
+            "over": false
+          },
+          "instructions": {
+            "n": 30479236,
+            "ten_n": 30440809,
+            "ratio": 0.9987,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "syscr": {
+            "n": 2136,
+            "ten_n": 2136,
+            "ratio": 1.0,
+            "threshold": 1.1,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 12.108,
+            "ten_n": 12.53,
+            "ratio": 1.0349,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 11.943,
+            "ten_n": 12.397,
+            "ratio": 1.038,
+            "threshold": 1.5,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0715,
+            "cpu_ms": 0.0722
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.1018,
+            "cpu_ms": 0.1041
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "G1",
+        "axis": "issues",
+        "sizes": {
+          "n": 300,
+          "ten_n": 3000
+        },
+        "shape": "layered",
+        "command": [
+          "dep",
+          "add",
+          "{top}",
+          "{hub}"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 273036,
+            "ten_n": 1742159,
+            "ratio": 6.3807,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 332748781,
+            "ten_n": 39591073899,
+            "ratio": 118.9819,
+            "threshold": 10.0,
+            "gated": true,
+            "over": true
+          },
+          "syscr": {
+            "n": 930,
+            "ten_n": 6870,
+            "ratio": 7.3871,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 35.528,
+            "ten_n": 3735.853,
+            "ratio": 105.1524,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          },
+          "cpu_ms": {
+            "n": 35.266,
+            "ten_n": 3723.368,
+            "ratio": 105.5795,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          }
+        },
+        "over": [
+          "instructions"
+        ],
+        "verdict": "fail",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0005,
+            "syscr": 0.0,
+            "wall_ms": 0.0706,
+            "cpu_ms": 0.0709
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.5024,
+            "cpu_ms": 0.5031
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": false
+      },
+      {
+        "id": "G1b",
+        "axis": "issues",
+        "sizes": {
+          "n": 300,
+          "ten_n": 3000
+        },
+        "shape": "layered",
+        "command": [
+          "dep",
+          "add",
+          "{top}",
+          "{top_ancestor}"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 268442,
+            "ten_n": 1737564,
+            "ratio": 6.4728,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 138192777,
+            "ten_n": 13403399733,
+            "ratio": 96.9906,
+            "threshold": 10.0,
+            "gated": true,
+            "over": true
+          },
+          "syscr": {
+            "n": 920,
+            "ten_n": 6860,
+            "ratio": 7.4565,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 20.608,
+            "ten_n": 1278.845,
+            "ratio": 62.0558,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          },
+          "cpu_ms": {
+            "n": 20.42,
+            "ten_n": 1273.774,
+            "ratio": 62.3787,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          }
+        },
+        "over": [
+          "instructions"
+        ],
+        "verdict": "fail",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0026,
+            "syscr": 0.0,
+            "wall_ms": 0.0658,
+            "cpu_ms": 0.0667
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 1.1491,
+            "cpu_ms": 1.1466
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": false
+      },
+      {
+        "id": "G2",
+        "axis": "issues",
+        "sizes": {
+          "n": 300,
+          "ten_n": 3000
+        },
+        "shape": "layered",
+        "command": [
+          "query",
+          "available",
+          "--json"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 223096,
+            "ten_n": 1692211,
+            "ratio": 7.5851,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 12354587,
+            "ten_n": 92003564,
+            "ratio": 7.4469,
+            "threshold": 10.0,
+            "gated": true,
+            "over": false
+          },
+          "syscr": {
+            "n": 802,
+            "ten_n": 6742,
+            "ratio": 8.4065,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 11.919,
+            "ten_n": 57.085,
+            "ratio": 4.7894,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 11.636,
+            "ten_n": 56.606,
+            "ratio": 4.8647,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0281,
+            "cpu_ms": 0.0275
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0116,
+            "cpu_ms": 0.0112
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "G3",
+        "axis": "issues",
+        "sizes": {
+          "n": 300,
+          "ten_n": 3000
+        },
+        "shape": "layered",
+        "command": [
+          "validate"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 374189,
+            "ten_n": 3146095,
+            "ratio": 8.4078,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 198478986,
+            "ten_n": 13935224835,
+            "ratio": 70.2101,
+            "threshold": 10.0,
+            "gated": true,
+            "over": true
+          },
+          "syscr": {
+            "n": 824,
+            "ten_n": 6764,
+            "ratio": 8.2087,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 48.402,
+            "ten_n": 3333.098,
+            "ratio": 68.8628,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          },
+          "cpu_ms": {
+            "n": 47.973,
+            "ten_n": 3316.856,
+            "ratio": 69.1401,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          }
+        },
+        "over": [
+          "instructions"
+        ],
+        "verdict": "fail",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.001,
+            "syscr": 0.0,
+            "wall_ms": 0.0149,
+            "cpu_ms": 0.0154
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0003,
+            "syscr": 0.0,
+            "wall_ms": 0.0669,
+            "cpu_ms": 0.0671
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": false
+      },
+      {
+        "id": "G4",
+        "axis": "issues",
+        "sizes": {
+          "n": 300,
+          "ten_n": 3000
+        },
+        "shape": "layered",
+        "command": [
+          "graph",
+          "deps",
+          "{apex}",
+          "--depth",
+          "0",
+          "--json"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 223142,
+            "ten_n": 1692257,
+            "ratio": 7.5838,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 27158157,
+            "ten_n": 361487541,
+            "ratio": 13.3105,
+            "threshold": 10.0,
+            "gated": true,
+            "over": true
+          },
+          "syscr": {
+            "n": 804,
+            "ten_n": 6744,
+            "ratio": 8.3881,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 9.838,
+            "ten_n": 63.465,
+            "ratio": 6.451,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 9.692,
+            "ten_n": 63.008,
+            "ratio": 6.501,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [
+          "instructions"
+        ],
+        "verdict": "fail",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.2526,
+            "cpu_ms": 0.2544
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0237,
+            "cpu_ms": 0.0241
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": false
+      },
+      {
+        "id": "G5",
+        "axis": "issues",
+        "sizes": {
+          "n": 300,
+          "ten_n": 3000
+        },
+        "shape": "layered",
+        "command": [
+          "validate",
+          "{top}"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 228953,
+            "ten_n": 1698069,
+            "ratio": 7.4167,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 149096687,
+            "ten_n": 13449257368,
+            "ratio": 90.2049,
+            "threshold": 10.0,
+            "gated": true,
+            "over": true
+          },
+          "syscr": {
+            "n": 822,
+            "ten_n": 6762,
+            "ratio": 8.2263,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 21.539,
+            "ten_n": 1393.742,
+            "ratio": 64.7078,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          },
+          "cpu_ms": {
+            "n": 21.285,
+            "ten_n": 1386.925,
+            "ratio": 65.1597,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          }
+        },
+        "over": [
+          "instructions"
+        ],
+        "verdict": "fail",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.001,
+            "syscr": 0.0,
+            "wall_ms": 0.0288,
+            "cpu_ms": 0.0303
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0006,
+            "syscr": 0.0,
+            "wall_ms": 0.1547,
+            "cpu_ms": 0.1535
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": false
+      },
+      {
+        "id": "G6",
+        "axis": "issues",
+        "sizes": {
+          "n": 100,
+          "ten_n": 1000
+        },
+        "shape": "diamond",
+        "command": [
+          "graph",
+          "deps",
+          "{top}",
+          "--depth",
+          "0",
+          "--json"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 116944,
+            "ten_n": 644349,
+            "ratio": 5.5099,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 17205456,
+            "ten_n": 478099617,
+            "ratio": 27.7877,
+            "threshold": 10.0,
+            "gated": true,
+            "over": true
+          },
+          "syscr": {
+            "n": 338,
+            "ten_n": 2138,
+            "ratio": 6.3254,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 8.909,
+            "ten_n": 88.038,
+            "ratio": 9.8819,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 8.736,
+            "ten_n": 87.371,
+            "ratio": 10.0013,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          }
+        },
+        "over": [
+          "instructions"
+        ],
+        "verdict": "fail",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0033,
+            "cpu_ms": 0.0057
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0,
+            "syscr": 0.0,
+            "wall_ms": 0.0038,
+            "cpu_ms": 0.004
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": false
+      },
+      {
+        "id": "G7",
+        "axis": "issues",
+        "sizes": {
+          "n": 300,
+          "ten_n": 3000
+        },
+        "shape": "layered",
+        "command": [
+          "graph",
+          "rdeps",
+          "{base}",
+          "--depth",
+          "0",
+          "--json"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 223142,
+            "ten_n": 1692257,
+            "ratio": 7.5838,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 19524321,
+            "ten_n": 163967554,
+            "ratio": 8.3981,
+            "threshold": 10.0,
+            "gated": true,
+            "over": false
+          },
+          "syscr": {
+            "n": 804,
+            "ten_n": 6744,
+            "ratio": 8.3881,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 11.177,
+            "ten_n": 62.918,
+            "ratio": 5.6292,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 10.99,
+            "ten_n": 62.416,
+            "ratio": 5.6793,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.0097,
+            "cpu_ms": 0.0121
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0002,
+            "syscr": 0.0,
+            "wall_ms": 0.0104,
+            "cpu_ms": 0.0106
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "G8",
+        "axis": "issues",
+        "sizes": {
+          "n": 300,
+          "ten_n": 3000
+        },
+        "shape": "layered",
+        "command": [
+          "issue",
+          "delete",
+          "{hub}"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 317729,
+            "ten_n": 1909365,
+            "ratio": 6.0094,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 48737042,
+            "ten_n": 571584370,
+            "ratio": 11.7279,
+            "threshold": 10.0,
+            "gated": true,
+            "over": true
+          },
+          "syscr": {
+            "n": 1064,
+            "ten_n": 7544,
+            "ratio": 7.0902,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 22.88,
+            "ten_n": 162.915,
+            "ratio": 7.1204,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 22.618,
+            "ten_n": 161.865,
+            "ratio": 7.1565,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [
+          "instructions"
+        ],
+        "verdict": "fail",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0001,
+            "syscr": 0.0,
+            "wall_ms": 0.011,
+            "cpu_ms": 0.01
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0003,
+            "syscr": 0.0,
+            "wall_ms": 0.0111,
+            "cpu_ms": 0.011
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": false
+      },
+      {
+        "id": "G9",
+        "axis": "issues",
+        "sizes": {
+          "n": 300,
+          "ten_n": 3000
+        },
+        "shape": "layered",
+        "command": [
+          "graph",
+          "export"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 223096,
+            "ten_n": 1692211,
+            "ratio": 7.5851,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 15458917,
+            "ten_n": 123960442,
+            "ratio": 8.0187,
+            "threshold": 10.0,
+            "gated": true,
+            "over": false
+          },
+          "syscr": {
+            "n": 802,
+            "ten_n": 6742,
+            "ratio": 8.4065,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 10.816,
+            "ten_n": 56.97,
+            "ratio": 5.2672,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "cpu_ms": {
+            "n": 10.647,
+            "ten_n": 56.479,
+            "ratio": 5.3047,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          }
+        },
+        "over": [],
+        "verdict": "pass",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0035,
+            "syscr": 0.0,
+            "wall_ms": 0.0157,
+            "cpu_ms": 0.0117
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0011,
+            "syscr": 0.0,
+            "wall_ms": 0.0049,
+            "cpu_ms": 0.0048
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": true
+      },
+      {
+        "id": "G10",
+        "axis": "issues",
+        "sizes": {
+          "n": 20,
+          "ten_n": 200
+        },
+        "shape": "bipartite-sqrt",
+        "command": [
+          "validate"
+        ],
+        "repeats": 3,
+        "cap_seconds": 10,
+        "gated": [
+          "instructions"
+        ],
+        "metrics": {
+          "rchar": {
+            "n": 83817,
+            "ten_n": 346303,
+            "ratio": 4.1317,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "instructions": {
+            "n": 20089209,
+            "ten_n": 15439320138,
+            "ratio": 768.538,
+            "threshold": 10.0,
+            "gated": true,
+            "over": true
+          },
+          "syscr": {
+            "n": 198,
+            "ten_n": 558,
+            "ratio": 2.8182,
+            "threshold": 10.0,
+            "gated": false,
+            "over": false
+          },
+          "wall_ms": {
+            "n": 9.866,
+            "ten_n": 1867.262,
+            "ratio": 189.2623,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          },
+          "cpu_ms": {
+            "n": 9.678,
+            "ten_n": 1857.933,
+            "ratio": 191.9749,
+            "threshold": 10.0,
+            "gated": false,
+            "over": true
+          }
+        },
+        "over": [
+          "instructions"
+        ],
+        "verdict": "fail",
+        "spread": {
+          "n": {
+            "rchar": 0.0,
+            "instructions": 0.0003,
+            "syscr": 0.0,
+            "wall_ms": 0.0054,
+            "cpu_ms": 0.0082
+          },
+          "ten_n": {
+            "rchar": 0.0,
+            "instructions": 0.0004,
+            "syscr": 0.0,
+            "wall_ms": 0.0336,
+            "cpu_ms": 0.0336
+          }
+        },
+        "capped": {
+          "n": false,
+          "ten_n": false
+        },
+        "error": null,
+        "enforced": false
+      }
+    ]
+  }
 }

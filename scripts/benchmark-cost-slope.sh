@@ -6,7 +6,8 @@
 # Usage: benchmark-cost-slope.sh [--binary PATH] [--out FILE] [--write-baseline] [--gate-time]
 #   --binary PATH      measure this jit binary; default: build `cargo build --release --locked -p jit`
 #   --out FILE         write the verdict document here instead of stdout
-#   --write-baseline   record this run as the baseline; enforced := within threshold (needs the build)
+#   --write-baseline   record this run as the baseline, enforcing every scenario within threshold;
+#                      written only when every scenario enforced before still passes (needs the build)
 #   --gate-time        also gate wall and CPU ratios (advisory by default)
 #
 # Exit: 0 every enforced scenario within threshold; 1 an enforced scenario over threshold, a fixture
@@ -17,7 +18,7 @@ set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(dirname -- "$here")
-usage() { sed -n '6,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '6,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 binary="" helper_args=()
 while (($#)); do

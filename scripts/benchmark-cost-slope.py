@@ -462,7 +462,7 @@ def run(args):
         scenarios = [resolve(spec, declared["shapes"]) for spec in declared["scenarios"]]
     except (OSError, ValueError, KeyError) as err:
         raise Failure(f"baseline {baseline_path} unreadable: {err!r}") from err
-    enforced = set() if args.write_baseline else {s["id"] for s in scenarios if s["enforced"]}
+    enforced = {s["id"] for s in scenarios if s["enforced"]}
     binary = str(Path(args.binary).resolve())
     load_before = load1()
     work = Path(args.work_dir or os.environ.get("TMPDIR", "/tmp")) / f"cost-slope-{os.getpid()}"
@@ -482,7 +482,8 @@ def run(args):
             print(summary_line(entry), file=sys.stderr, flush=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    status = exit_status(entries, enforced if not args.write_baseline else {e["id"] for e in entries if e["enforced"]})
+    # A new baseline only tightens: it is written when every scenario enforced before still passes.
+    status = exit_status(entries, enforced)
     commit, dirty = source_commit(args.root) if args.build_seconds is not None else (None, None)
     runtime = time.perf_counter() - started
     document = {
@@ -498,10 +499,12 @@ def run(args):
         "scenarios": entries,
     }
     text = json.dumps(document, indent=2) + "\n"
-    if args.write_baseline:
+    if args.write_baseline and status == 0:
         verdicts = {e["id"]: e["enforced"] for e in entries}
         declared["scenarios"] = [{**spec, "enforced": verdicts[spec["id"]]} for spec in declared["scenarios"]]
         baseline_path.write_text(json.dumps({**declared, "measured": document}, indent=2) + "\n")
+    elif args.write_baseline:
+        print("cost-slope: baseline not written: an enforced scenario fails", file=sys.stderr)
     (Path(args.out).write_text(text) if args.out else sys.stdout.write(text))
     build = "prebuilt binary" if args.build_seconds is None else f"build {args.build_seconds:.1f} s"
     failed = sum(e["verdict"] != "pass" for e in entries)
