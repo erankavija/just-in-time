@@ -26339,3 +26339,10 @@
 {"gate_key":"coverage-preview","id":"d116777f-5307-48ca-8da9-455d707afbb4","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","timestamp":"2026-11-11T00:03:36.380725966Z","type":"gate_failed","updated_by":"auto:executor"}
 {"fields":["description"],"id":"9a29ce38-3856-46aa-9211-126ca6d08cf3","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-11T00:04:56.693138997Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["description"],"id":"415ed02a-0965-476f-a8db-cd873d85decb","issue_id":"5d151a98-a1e3-45a3-9beb-d57be2eca5f2","timestamp":"2026-11-11T00:04:56.804225434Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"plan-review","id":"1e5e27ec-bd02-4ce1-812a-018bb2bc10af","issue_id":"5bf8117c-4b4e-4683-8d8a-0be5410148fc","timestamp":"2026-11-11T00:07:24.258212314Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"ready","id":"9b08a277-c52d-4f3a-85eb-ce7540719647","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","timestamp":"2026-11-11T00:07:30.214290680Z","to":"in_progress","type":"issue_state_changed"}
+{"gate_key":"coverage-preview","id":"e44cea31-669e-4fb2-a0e8-34f389ca5e13","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","timestamp":"2026-11-11T00:07:30.558246282Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"breakdown-review","id":"05d96852-7f18-4499-b6b1-eb429c178a2d","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","timestamp":"2026-11-11T00:10:00.197012255Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"backlog","id":"1a551770-8951-4cf0-bb37-15cffba86232","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-11T00:10:05.964417392Z","to":"ready","type":"issue_state_changed"}
+{"from":"in_progress","id":"8f4e90b7-cd6f-4f6f-b4cd-c8150c3530a4","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","timestamp":"2026-11-11T00:10:05.964417392Z","to":"done","type":"issue_state_changed"}
+{"id":"1aa0c65b-7dd0-4495-879f-312efa17e94a","issue_id":"a58224a2-fa72-4a92-adc3-595b2b3c5f98","timestamp":"2026-11-11T00:10:05.964417392Z","type":"issue_completed"}

@@ -7,6 +7,7 @@
   ],
   "description": "After the plan-review checkpoint passes, decompose the plan for Enforce history-independent command cost with one slope gate (ea7c70e5) into well-ordered implementation issues.",
   "documents": [],
+  "done_at": "2026-11-11T00:10:05.964417392Z",
   "first_ready_at": "2026-11-10T23:59:40.540014370Z",
   "gates_required": [
     "coverage-preview",
@@ -14,15 +15,15 @@
   ],
   "gates_status": {
     "breakdown-review": {
-      "run_id": "08fa7d53-0e37-4433-84f1-27caea31a6e9",
+      "run_id": "1007c1bd-7dbd-4e56-947c-13abd0ee73d2",
       "status": "passed",
-      "updated_at": "2026-11-11T00:03:29.462473028Z",
+      "updated_at": "2026-11-11T00:10:00.197012255Z",
       "updated_by": "auto:executor"
     },
     "coverage-preview": {
-      "run_id": "cb387214-545c-4eda-827f-830a0c5599ad",
-      "status": "failed",
-      "updated_at": "2026-11-11T00:03:36.380725966Z",
+      "run_id": "bd10fc67-5280-468a-b476-7fb9c5774b04",
+      "status": "passed",
+      "updated_at": "2026-11-11T00:07:30.558246282Z",
       "updated_by": "auto:executor"
     }
   },
@@ -38,7 +39,7 @@
     "brackets:ea7c70e5"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "done",
   "title": "breakdown: Enforce history-independent command cost with one slope gate",
-  "updated_at": "2026-11-11T00:03:36.380725966Z"
+  "updated_at": "2026-11-11T00:10:05.964417392Z"
 }

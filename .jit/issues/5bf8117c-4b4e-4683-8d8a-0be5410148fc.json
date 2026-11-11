@@ -60,9 +60,9 @@
   ],
   "gates_status": {
     "plan-review": {
-      "run_id": "af88ae0b-07f1-47d2-ab63-8f2667d5f258",
+      "run_id": "299abcda-3196-4044-a570-2f65e62e06e3",
       "status": "passed",
-      "updated_at": "2026-11-10T23:59:35.201946437Z",
+      "updated_at": "2026-11-11T00:07:24.258212314Z",
       "updated_by": "auto:executor"
     }
   },
@@ -79,5 +79,5 @@
   "priority": "normal",
   "state": "done",
   "title": "planning: Enforce history-independent command cost with one slope gate",
-  "updated_at": "2026-11-10T23:59:40.540014370Z"
+  "updated_at": "2026-11-11T00:07:24.258212314Z"
 }
