@@ -1,0 +1,51 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "47492869d9ff0d82d512925a6fa90c1ce9b13a0a",
+  "completed_at": "2026-11-10T23:59:35.197187631Z",
+  "duration_ms": 250134,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "advisory",
+        "file": "dev/active/ea7c70e5-cost-gate/plan.md",
+        "id": "F1",
+        "line": 51,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/history-independent-cost",
+          "@/issue/ea7c70e5/requirement/REQ-03"
+        ],
+        "severity": "medium",
+        "summary": "File-open and syscall counters alone cannot detect the cited compute-bound graph work; select a counter demonstrated to detect the known failures."
+      },
+      {
+        "disposition": "advisory",
+        "file": "dev/active/ea7c70e5-cost-gate/plan.md",
+        "id": "F2",
+        "line": 54,
+        "origin": "issue-impact",
+        "severity": "low",
+        "summary": "G6's path-explosion rationale predates reference-based expansion; describe it as a regression guard while retaining the scenario and cap."
+      }
+    ],
+    "summary": "All required validations pass; two advisory findings and no blocking findings.",
+    "verdict": "pass"
+  },
+  "gate_key": "plan-review",
+  "issue_id": "5bf8117c-4b4e-4683-8d8a-0be5410148fc",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "af88ae0b-07f1-47d2-ab63-8f2667d5f258",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-10T23:55:25.063038839Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Manifest: **2 issues**. Change from prior round: **N/A** (`run_history` is empty).\n\nAll required checks passed:\n\n- Manifest validation with warnings denied, repository hierarchy, all eight container criteria, and REQ/DEC source coverage.\n- Renderer `--check`.\n- Native `batch-create --dry-run --json`: two issues, one dependency.\n\nContract producers and consumers are correctly wired. The README overlap is ordered by the dependency edge; created paths are disclosed. The plan is concise, and the cutover covers the live consumers found in code.\n\n| Key | Coherent change | Observable test boundary | Footprint credible | One focused implementation/review cycle | Not a chain link | Result |\n|---|---|---|---|---|---|---|\n| cost-slope-harness | One measurement tool and baseline | Synthetic verdict check and real baseline run | Four creates, one touch; prototypes available | Yes | Independently usable harness | Pass |\n| cost-slope-gate-cutover | Gate registration and complete replacement | Gate execution and repository validation | Thirteen touches, largely deletion and wiring | Yes | Complete operational cutover | Pass |\n\n1. **F1 — advisory; origin: issue-impact. Graph counter alternatives have different coverage.** [DEC-01]( /home/vkaskivuo/Projects/just-in-time/dev/active/ea7c70e5-cost-gate/plan.md:51) permits instructions, file opens, or syscalls. The repeated reachability work in [transitive reduction](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/graph/mod.rs:507) happens in memory, so file-open or syscall counts alone cannot observe it. This is advisory because the task also requires recorded failures and conditionally gates CPU, and `perf stat -e instructions:u -- true` succeeded here. **Correction:** replace the harness task’s metric-selection sentence with a requirement to select a counter demonstrated to detect the known compute-bound failures; use the permitted instruction counter on this host.\n\n2. **F2 — advisory; origin: issue-impact. G6’s rationale uses a superseded implementation premise.** [DEC-04](/home/vkaskivuo/Projects/just-in-time/dev/active/ea7c70e5-cost-gate/plan.md:54) describes path explosion, but current [graph expansion](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/graph/mod.rs:237) assigns one breadth-first parent and [unfolds shared nodes only under that parent](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/graph/mod.rs:264). The scenario remains useful. **Correction:** replace the path-explosion rationale with “G6 guards against repeated shared-subtree expansion”; retain its time cap and measure current main when producing the baseline. No task split or merge is needed.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All required validations pass; two advisory findings and no blocking findings.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"File-open and syscall counters alone cannot detect the cited compute-bound graph work; select a counter demonstrated to detect the known failures.\",\"file\":\"dev/active/ea7c70e5-cost-gate/plan.md\",\"line\":51,\"references\":[\"@/inv/history-independent-cost\",\"@/issue/ea7c70e5/requirement/REQ-03\"]},{\"id\":\"F2\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"G6's path-explosion rationale predates reference-based expansion; describe it as a regression guard while retaining the scenario and cap.\",\"file\":\"dev/active/ea7c70e5-cost-gate/plan.md\",\"line\":54}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

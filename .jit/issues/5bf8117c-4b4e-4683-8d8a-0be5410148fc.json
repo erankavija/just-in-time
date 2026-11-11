@@ -11,17 +11,59 @@
       "format": "markdown",
       "label": null,
       "path": "dev/active/ea7c70e5-cost-gate/investigation.md"
+    },
+    {
+      "assets": [
+        {
+          "asset_type": "directory",
+          "content_hash": null,
+          "is_shared": false,
+          "mime_type": null,
+          "original_path": "prototype/",
+          "resolved_path": "dev/active/ea7c70e5-cost-gate/prototype"
+        },
+        {
+          "asset_type": "local",
+          "content_hash": "a6f9302283efabd2d2cdc632194bfa3c58afbdd8cc5f15c67a542b8145c81b55",
+          "is_shared": false,
+          "mime_type": "text/markdown",
+          "original_path": "investigation.md",
+          "resolved_path": "dev/active/ea7c70e5-cost-gate/investigation.md"
+        },
+        {
+          "asset_type": "local",
+          "content_hash": "c180d818114b0907d3e576aed53da111f68762fd455ca7e53966b092f27bd1f2",
+          "is_shared": false,
+          "mime_type": null,
+          "original_path": "breakdown.json",
+          "resolved_path": "dev/active/ea7c70e5-cost-gate/breakdown.json"
+        }
+      ],
+      "commit": null,
+      "doc_type": "plan",
+      "format": "markdown",
+      "label": null,
+      "path": "dev/active/ea7c70e5-cost-gate/plan.md"
+    },
+    {
+      "commit": null,
+      "doc_type": "manifest",
+      "format": "markdown",
+      "label": null,
+      "path": "dev/active/ea7c70e5-cost-gate/breakdown.json"
     }
   ],
+  "done_at": "2026-11-10T23:59:40.540014370Z",
   "first_ready_at": "2026-11-10T23:24:26.572898974Z",
   "gates_required": [
     "plan-review"
   ],
   "gates_status": {
     "plan-review": {
-      "status": "pending",
-      "updated_at": "2026-11-10T23:24:26.572898974Z",
-      "updated_by": null
+      "run_id": "af88ae0b-07f1-47d2-ab63-8f2667d5f258",
+      "status": "passed",
+      "updated_at": "2026-11-10T23:59:35.201946437Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "5bf8117c-4b4e-4683-8d8a-0be5410148fc",
@@ -35,7 +77,7 @@
     "type:planning"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "done",
   "title": "planning: Enforce history-independent command cost with one slope gate",
-  "updated_at": "2026-11-10T23:45:05.021796863Z"
+  "updated_at": "2026-11-10T23:59:40.540014370Z"
 }

@@ -7,7 +7,63 @@
     "2195c98f-95a9-45d0-8582-d93c1d1fec45"
   ],
   "description": "Plan Run graph queries on one traversal, one cycle detector and one reverse index (16c53cc2) against every hard success criterion, write the concise design at dev/active/16c53cc2-graph-engine/plan.md and its authoritative sibling breakdown manifest, and link both to this planning issue.",
-  "documents": [],
+  "documents": [
+    {
+      "commit": null,
+      "doc_type": "investigation",
+      "format": "markdown",
+      "label": "Investigation",
+      "path": "dev/active/16c53cc2-graph-engine/investigation.md"
+    },
+    {
+      "assets": [
+        {
+          "asset_type": "local",
+          "content_hash": "79650daae2bb7d9ee74403ffda8ffca0f396c316e49c3fd8ef58a49e648adabd",
+          "is_shared": false,
+          "mime_type": null,
+          "original_path": "breakdown.json",
+          "resolved_path": "dev/active/16c53cc2-graph-engine/breakdown.json"
+        },
+        {
+          "asset_type": "local",
+          "content_hash": "a6f9302283efabd2d2cdc632194bfa3c58afbdd8cc5f15c67a542b8145c81b55",
+          "is_shared": false,
+          "mime_type": "text/markdown",
+          "original_path": "../ea7c70e5-cost-gate/investigation.md",
+          "resolved_path": "dev/active/ea7c70e5-cost-gate/investigation.md"
+        },
+        {
+          "asset_type": "local",
+          "content_hash": "75e4211f7bb4fd391f61b288fc5dd566a56adffade3e57a3f31e5bdc53b57035",
+          "is_shared": false,
+          "mime_type": "text/markdown",
+          "original_path": "investigation.md",
+          "resolved_path": "dev/active/16c53cc2-graph-engine/investigation.md"
+        },
+        {
+          "asset_type": "local",
+          "content_hash": "218732791bfd9ffd978884866bf6b1297bc6b7658cdeb11fcff21e4f309ef508",
+          "is_shared": false,
+          "mime_type": null,
+          "original_path": "../ea7c70e5-cost-gate/breakdown.json",
+          "resolved_path": "dev/active/ea7c70e5-cost-gate/breakdown.json"
+        }
+      ],
+      "commit": null,
+      "doc_type": "design",
+      "format": "markdown",
+      "label": "Plan",
+      "path": "dev/active/16c53cc2-graph-engine/plan.md"
+    },
+    {
+      "commit": null,
+      "doc_type": "breakdown",
+      "format": "markdown",
+      "label": "Breakdown manifest",
+      "path": "dev/active/16c53cc2-graph-engine/breakdown.json"
+    }
+  ],
   "first_ready_at": "2026-11-10T23:35:21.783949719Z",
   "gates_required": [
     "plan-review"
@@ -33,5 +89,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "planning: Run graph queries on one traversal, one cycle detector and one reverse index",
-  "updated_at": "2026-11-10T23:35:21.973408970Z"
+  "updated_at": "2026-11-11T00:03:30.519423842Z"
 }
