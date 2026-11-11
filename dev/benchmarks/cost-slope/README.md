@@ -20,10 +20,13 @@ The verdict document goes to stdout (or `--out FILE`); one line per scenario and
 post-build runtime go to stderr. Without `--binary` the harness runs
 `cargo build --release --locked -p jit` under no host lock, and its runtime is measured from the end
 of that build, so a cold target only lengthens the build. Exit 0 when every enforced scenario is
-within threshold, 1 when one is not, when a fixture fails `jit validate`, or when the verdict
-self-check fails; 75 when the host cannot measure (no `python3`, `/proc/self/io`, `perf_event_open`,
-`git` or `rsync`) or the build fails for want of disk or network. A reported scenario is printed
-with its ratio and never changes the exit status.
+within threshold; 1 when one is not, or when jit itself rejects a fixture (`jit validate` or another
+jit setup step exits nonzero without reporting a full disk), or when the verdict self-check fails;
+75 when the environment is at fault: no `python3`, `/proc/self/io`, `perf_event_open`, `git` or
+`rsync`; a failing `git`, `rsync` or `mktemp`; any `OSError` while building the work directory or
+running a command; a step or command reporting `ENOSPC` (`No space left on device`, `os error 28`);
+a build that fails for want of disk or network. A reported scenario is printed with its ratio and
+never changes the exit status.
 
 Every invocation first runs the verdict logic (ratio, threshold comparison, enforced/reported split,
 exit status) over a fixed synthetic table, `SELF_CHECK_ROWS` and `SELF_CHECK_EXITS`, and exits 1
@@ -35,9 +38,14 @@ Each measured run is one child reaped with `os.wait4`. Linux adds a reaped child
 its parent, so the `/proc/self/io` deltas around the child are its bytes read (`rchar`) and read
 syscalls (`syscr`); `ru_utime + ru_stime` is its CPU. A `perf_event_open` counter opened disabled
 with `inherit` and `enable_on_exec` counts the child's retired user instructions
-(`instructions:u`) and nothing of the harness. Every scenario's median comes from one warm-up and
-the class's repeat count; a run over its time cap is killed and keeps the values it reached, a
-lower bound, and its scenario is over threshold whatever its ratio.
+(`instructions:u`) and nothing of the harness. Each size's value is the median of the class's repeat
+count after one warm-up. A run over its time cap is killed and the size stops there: its values are
+the capped run's, lower bounds that no median hides. A capped size marks every metric `cap_bound`
+and over threshold, so the scenario fails whatever its ratio; the ratio is a lower bound when only
+10N capped and absent when N capped, which skips 10N. Every fixture-build step (`git`, `jit init`,
+`batch-create`, the gate and claim setup, `jit validate`, the snapshot) and every `prep` command has
+its own cap, `STEP_CAP_SECONDS`; a fixture whose step outruns it is not measured, and every scenario
+on it is capped at that size with the step named in `cap_reason`.
 
 Every fixture is a fresh `git init` plus `jit init` repository whose issues and edges come from
 `jit issue batch-create`, so issue files match the serializer; each passes whole-repository
@@ -91,6 +99,7 @@ work during every measurement).
 | G10 shape | complete-bipartite, width √N, 20 → 200 issues (widths 4 and 14) | The same validation cost bounds it: width 17 → 55 at 300 → 3 000 issues would hold 165 000 edges. At 200 issues the 10N run takes 1.9 s under load 12. Reported only; it quantifies the transitive-reduction seeding term for epic 16c53cc2. |
 | Repeats | history 5, graph 3, one warm-up, median | The gated counters are deterministic: `rchar` spread 0, instructions spread ≤ 0.35 % across every scenario's repeats, so more repeats move no verdict; they only steady the advisory timings. |
 | Time cap | 10 s per run | About three times the slowest run (G1 at 10N, 3.7 s under load 12), so it binds only on a runaway path such as an exploding tree expansion; a size stops at its first capped run, and a capped N skips 10N. |
+| Step cap | 30 s per fixture-build step or `prep` command | Ten times the slowest step measured, `batch-create` of 3 000 issues (2.8 s under load 12) and whole-repository `validate` of the 10N graph fixtures (≤ 3.3 s), so only a runaway step reaches it. |
 
 A second full run at the baseline commit, 1-minute load 11–12, gave every scenario the same
 verdict, with every gated ratio within 0.11 % of the baseline's. Post-build runtime was 83.5 s for

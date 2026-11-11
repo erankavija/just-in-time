@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import statistics
@@ -29,6 +30,9 @@ EX_FAIL, EX_TEMPFAIL = 1, 75
 METRICS = ("rchar", "instructions", "syscr", "wall_ms", "cpu_ms")
 TIME_METRICS = ("wall_ms", "cpu_ms")
 PERF_EVENT_OPEN = {"x86_64": 298, "aarch64": 241}
+# Time cap of each fixture-build step and prep command.
+STEP_CAP_SECONDS = 30
+ENOSPC = re.compile(r"No space left on device|os error 28|Disk quota exceeded")
 # N per grown axis; a shape's `n` overrides it.
 SIZES = {"issues": 300, "events": 20_000, "gate-runs": 2_000, "claims": 20_000}
 # History axes gate on bytes read, the issues axis on retired instructions; the rest is advisory.
@@ -49,6 +53,10 @@ class Failure(Exception):
     """Repository content fails before a verdict (invalid fixture, broken self-check): exit 1."""
 
 
+class Capped(Exception):
+    """A fixture-build step or prep command outran its time cap: its scenarios are over threshold."""
+
+
 # Verdict logic: the one owning check is self_check() below.
 
 
@@ -56,23 +64,44 @@ def ratio(at_n, at_ten_n):
     return None if not at_n or at_ten_n is None else at_ten_n / at_n
 
 
-def judge(thresholds, gated, med_n, med_ten_n, capped, error):
-    """Per-metric ratios and the scenario verdict: pass iff it ran as expected, uncapped, with
-    every gated ratio at or below its threshold. A capped size keeps its cap-bound value."""
+def aggregate(runs):
+    """One size's values: the median of its runs, or the first capped run's values, which are lower
+    bounds that no median may hide."""
+    capped = next((r for r in runs if r["capped"]), None)
+    plain = [r for r in runs if not r["capped"]]
+    values = {m: capped[m] if capped else statistics.median(r[m] for r in runs) for m in METRICS}
+    spread = {
+        m: round((max(r[m] for r in plain) - min(r[m] for r in plain)) / v, 4) if (v := statistics.median(r[m] for r in plain)) else 0.0
+        for m in METRICS
+    } if plain else {}
+    return {"values": {m: round(v, 3) for m, v in values.items()}, "spread": spread, "capped": capped is not None}
+
+
+def unmeasured(capped):
+    """A size never run: its fixture capped, or N capped (capped) or failed (not) so 10N was skipped."""
+    return {"values": {}, "spread": {}, "capped": capped}
+
+
+def judge(thresholds, gated, at_n, at_ten_n, error):
+    """Per-metric ratios and the scenario verdict: pass iff it ran as expected, uncapped, with every
+    gated ratio at or below its threshold. A capped size makes every ratio cap-bound and over: a
+    lower bound when only 10N capped, none when N capped."""
+    capped = {"n": at_n["capped"], "ten_n": at_ten_n["capped"]}
+    bound = capped["n"] or capped["ten_n"]
     metrics = {
         m: {
-            "n": med_n.get(m),
-            "ten_n": med_ten_n.get(m),
-            "ratio": None if (r := ratio(med_n.get(m), med_ten_n.get(m))) is None else round(r, 4),
+            "n": at_n["values"].get(m),
+            "ten_n": at_ten_n["values"].get(m),
+            "ratio": None if (r := None if capped["n"] else ratio(at_n["values"].get(m), at_ten_n["values"].get(m))) is None else round(r, 4),
+            "cap_bound": bound,
             "threshold": thresholds[m],
             "gated": m in gated,
-            "over": r is None or r > thresholds[m],
+            "over": bound or r is None or r > thresholds[m],
         }
         for m in METRICS
     }
     over = sorted(m for m in gated if metrics[m]["over"])
-    failed = bool(over or capped["n"] or capped["ten_n"] or error)
-    return {"metrics": metrics, "over": over, "verdict": "fail" if failed else "pass"}
+    return {"metrics": metrics, "over": over, "capped": capped, "verdict": "fail" if over or error else "pass"}
 
 
 def exit_status(entries, enforced):
@@ -81,41 +110,51 @@ def exit_status(entries, enforced):
     return EX_FAIL if any(verdicts.get(i) != "pass" for i in enforced) else 0
 
 
-SELF_CHECK_THRESHOLDS = dict.fromkeys(METRICS, 1.1)
-UNCAPPED, CAPPED_TEN_N, CAPPED_N = (
-    {"n": False, "ten_n": False},
-    {"n": False, "ten_n": True},
-    {"n": True, "ten_n": True},
-)
-FLAT = dict.fromkeys(METRICS, 100)
+def sample(capped=False, **values):
+    return {**dict.fromkeys(METRICS, 100), **values, "capped": capped}
+
+
+FLAT = [sample()] * 3
 SELF_CHECK_ROWS = [
-    # id, gated, c(N), c(10N), capped, error, expected verdict
-    ("flat", ["rchar"], FLAT, FLAT, UNCAPPED, None, "pass"),
-    ("at-threshold", ["rchar"], FLAT, {**FLAT, "rchar": 110}, UNCAPPED, None, "pass"),
-    ("over", ["rchar"], FLAT, {**FLAT, "rchar": 111}, UNCAPPED, None, "fail"),
-    ("advisory-over", ["rchar"], FLAT, {**FLAT, "wall_ms": 900}, UNCAPPED, None, "pass"),
-    ("time-gated-over", ["rchar", "wall_ms"], FLAT, {**FLAT, "wall_ms": 900}, UNCAPPED, None, "fail"),
-    ("capped-ten-n", ["rchar"], FLAT, FLAT, CAPPED_TEN_N, None, "fail"),
-    ("capped-n", ["rchar"], FLAT, {}, CAPPED_N, None, "fail"),
-    ("unexpected-exit", ["rchar"], FLAT, FLAT, UNCAPPED, "exit 101", "fail"),
-    ("zero-base", ["rchar"], {**FLAT, "rchar": 0}, FLAT, UNCAPPED, None, "fail"),
+    # id, gated, runs (or an unmeasured size) at N and at 10N, error, expected gated metrics over, verdict
+    ("flat", ["rchar"], FLAT, FLAT, None, [], "pass"),
+    ("at-threshold", ["rchar"], FLAT, [sample(rchar=110)] * 3, None, [], "pass"),
+    ("over", ["rchar"], FLAT, [sample(rchar=111)] * 3, None, ["rchar"], "fail"),
+    ("median-hides-outlier", ["rchar"], FLAT, [sample(), sample(), sample(rchar=900)], None, [], "pass"),
+    ("advisory-over", ["rchar"], FLAT, [sample(wall_ms=900)] * 3, None, [], "pass"),
+    ("time-gated-over", ["rchar", "wall_ms"], FLAT, [sample(wall_ms=900)] * 3, None, ["wall_ms"], "fail"),
+    ("capped-sample-keeps-bound", ["rchar"], FLAT, [sample(), sample(), sample(True, rchar=10_000)], None, ["rchar"], "fail"),
+    ("capped-flat-ten-n", ["rchar"], FLAT, [sample(True)], None, ["rchar"], "fail"),
+    ("capped-n", ["rchar"], [sample(True)], unmeasured(True), None, ["rchar"], "fail"),
+    ("capped-fixture", ["rchar"], FLAT, unmeasured(True), None, ["rchar"], "fail"),
+    ("failed-n", ["rchar"], FLAT, unmeasured(False), "exit 2", ["rchar"], "fail"),
+    ("unexpected-exit", ["rchar"], FLAT, FLAT, "exit 101", [], "fail"),
+    ("zero-base", ["rchar"], [sample(rchar=0)] * 3, FLAT, None, ["rchar"], "fail"),
 ]
 SELF_CHECK_EXITS = [
     # enforced set, expected exit status
     (set(), 0),
-    ({"flat", "at-threshold", "advisory-over"}, 0),
+    ({"flat", "at-threshold", "advisory-over", "median-hides-outlier"}, 0),
     ({"flat", "over"}, EX_FAIL),
-    ({"capped-ten-n"}, EX_FAIL),
+    ({"capped-sample-keeps-bound"}, EX_FAIL),
     ({"absent"}, EX_FAIL),
 ]
 
 
 def self_check():
+    def at(size):
+        return aggregate(size) if isinstance(size, list) else size
+
     entries = [
-        {"id": i, **judge(SELF_CHECK_THRESHOLDS, g, n, t, c, e), "expected": v}
-        for i, g, n, t, c, e, v in SELF_CHECK_ROWS
+        {"id": i, **judge(SELF_CHECK_THRESHOLDS, g, at(rn), at(rt), e), "expected": (o, v)}
+        for i, g, rn, rt, e, o, v in SELF_CHECK_ROWS
     ]
-    wrong = [f"{e['id']}: {e['verdict']} != {e['expected']}" for e in entries if e["verdict"] != e["expected"]]
+    wrong = [
+        f"{e['id']}: over {e['over']}, {e['verdict']} != {e['expected']}"
+        for e in entries
+        if (e["over"], e["verdict"]) != e["expected"]
+        or (any(e["capped"].values()) and not all(m["over"] and m["cap_bound"] for m in e["metrics"].values()))
+    ]
     wrong += [
         f"enforced {sorted(s)}: exit {got} != {want}"
         for s, want in SELF_CHECK_EXITS
@@ -123,6 +162,9 @@ def self_check():
     ]
     if wrong:
         raise Failure("verdict self-check disagrees with its table: " + "; ".join(wrong))
+
+
+SELF_CHECK_THRESHOLDS = dict.fromkeys(METRICS, 1.1)
 
 
 # Counters.
@@ -242,10 +284,16 @@ def roles(ids, n, w):
     }
 
 
-def tool(cmd, cwd, env, what):
-    done = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+def tool(cmd, cwd, env, what, is_jit=True):
+    """One setup step under STEP_CAP_SECONDS. A nonzero exit is jit's verdict (exit 1) unless the step
+    is not jit or reports no disk space, which is the environment's (exit 75)."""
+    try:
+        done = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=STEP_CAP_SECONDS)
+    except subprocess.TimeoutExpired as err:
+        raise Capped(f"{what} exceeded {STEP_CAP_SECONDS} s") from err
     if done.returncode != 0:
-        raise Failure(f"{what}: {' '.join(map(str, cmd))} exited {done.returncode}: {done.stderr.strip()[:400]}")
+        message = f"{what}: {' '.join(map(str, cmd))} exited {done.returncode}: {done.stderr.strip()[:400]}"
+        raise (EnvFault if not is_jit or ENOSPC.search(done.stderr) else Failure)(message)
     return done.stdout
 
 
@@ -302,7 +350,10 @@ class Fixture:
 
 
 def rsync(src, dst):
-    tool(["rsync", "-a", "--delete", f"{src}/", f"{dst}/"], None, None, "fixture snapshot")
+    try:
+        tool(["rsync", "-a", "--delete", f"{src}/", f"{dst}/"], None, None, "fixture snapshot", is_jit=False)
+    except Capped as err:
+        raise EnvFault(str(err)) from err
 
 
 def build_fixture(binary, path, fixture, n, env):
@@ -312,8 +363,8 @@ def build_fixture(binary, path, fixture, n, env):
     issues = n if axis == "issues" else fixture["issues"]
     w = shape_width(fixture, issues)
     path.mkdir(parents=True)
-    tool(["git", "init", "-q", "-b", "main", "."], path, env, "fixture git init")
-    tool(["git", "commit", "-q", "--allow-empty", "-m", "fixture"], path, env, "fixture git commit")
+    tool(["git", "init", "-q", "-b", "main", "."], path, env, "fixture git init", is_jit=False)
+    tool(["git", "commit", "-q", "--allow-empty", "-m", "fixture"], path, env, "fixture git commit", is_jit=False)
     tool([binary, "init", "-q"], path, env, "fixture init")
     plan = path.parent / f"{path.name}.manifest.json"
     plan.write_text(json.dumps(manifest(fixture, issues, w)))
@@ -332,8 +383,22 @@ def build_fixture(binary, path, fixture, n, env):
         tool([binary, "claim", "release", target], path, env, "fixture claim")
     if axis != "issues":
         grow(path, axis, n, target)
-    tool([binary, "validate"], path, env, f"fixture {path.name} fails validation")
+    tool([binary, "validate"], path, env, f"fixture {path.name} validation")
     return Fixture(path, named)
+
+
+class CappedFixture:
+    """A fixture whose build or validation outran its cap; every size measured on it is capped."""
+
+    def __init__(self, reason):
+        self.reason = reason
+
+
+def try_build_fixture(*args):
+    try:
+        return build_fixture(*args)
+    except Capped as err:
+        return CappedFixture(str(err))
 
 
 # Scenarios.
@@ -352,13 +417,19 @@ def render(command, named, k, alternate):
 
 
 def measure_size(binary, fx, scn, repeats, cap, env, work):
-    """Warm-up plus `repeats` runs, stopping at the first capped run, whose values stay as cap bounds."""
+    """Warm-up plus `repeats` runs, stopping at the first capped run. Returns the size's aggregate,
+    an unexpected-exit error and the reason for a cap."""
+    if isinstance(fx, CappedFixture):
+        return unmeasured(True), None, fx.reason
     runs = []
     for k in range(repeats + 1):
         fx.reset()
-        for prep in scn.get("prep", []):
-            tool([binary, *render(prep, fx.roles, k, None)], fx.path, env, f"{scn['id']} prep")
-            fx.dirty = True
+        try:
+            for prep in scn.get("prep", []):
+                fx.dirty = True
+                tool([binary, *render(prep, fx.roles, k, None)], fx.path, env, f"{scn['id']} prep")
+        except Capped as err:
+            return unmeasured(True), None, str(err)
         run = run_once(
             [binary, *render(scn["command"], fx.roles, k, scn.get("alternate"))],
             fx.path, {**env, **scn.get("env", {})}, cap, work / "stderr.txt",
@@ -368,15 +439,16 @@ def measure_size(binary, fx, scn, repeats, cap, env, work):
         if run["capped"] or run["exit"] != scn.get("expect_exit", 0):
             break
     measured = runs[1:] or runs
-    capped = any(r["capped"] for r in measured)
     unexpected = next((r for r in measured if not r["capped"] and r["exit"] != scn.get("expect_exit", 0)), None)
     error = None
     if unexpected:
-        lines = (work / "stderr.txt").read_text(errors="replace").strip().splitlines()
+        stderr = (work / "stderr.txt").read_text(errors="replace")
+        if ENOSPC.search(stderr):
+            raise EnvFault(f"{scn['id']}: out of disk space: {stderr.strip()[:300]}")
+        lines = stderr.strip().splitlines()
         error = f"exit {unexpected['exit']}: {lines[0] if lines else ''}"[:300]
-    medians = {m: statistics.median(r[m] for r in measured) for m in METRICS}
-    spread = {m: (max(r[m] for r in measured) - min(r[m] for r in measured)) / medians[m] if medians[m] else 0.0 for m in METRICS}
-    return {m: round(v, 3) for m, v in medians.items()}, {m: round(v, 4) for m, v in spread.items()}, capped, error
+    size = aggregate(measured)
+    return size, error, f"run exceeded {cap} s" if size["capped"] else None
 
 
 def measure_scenario(binary, fixtures, scn, gate_time, env, work):
@@ -384,13 +456,12 @@ def measure_scenario(binary, fixtures, scn, gate_time, env, work):
     cls = CLASSES[scn["class"]]
     repeats, cap = cls["repeats"], cls["cap_seconds"]
     gated = cls["gated"] + ([m for m in TIME_METRICS if m not in cls["gated"]] if gate_time else [])
-    med_n, spread_n, capped_n, error = measure_size(binary, fixtures[(scn["shape"], scn["n"])], scn, repeats, cap, env, work)
-    med_ten_n, spread_ten_n, capped_ten_n = {}, {}, capped_n
-    if not (capped_n or error):
-        med_ten_n, spread_ten_n, capped_ten_n, error = measure_size(
+    at_n, error, cap_reason = measure_size(binary, fixtures[(scn["shape"], scn["n"])], scn, repeats, cap, env, work)
+    at_ten_n = unmeasured(at_n["capped"])
+    if not (at_n["capped"] or error):
+        at_ten_n, error, cap_reason = measure_size(
             binary, fixtures[(scn["shape"], 10 * scn["n"])], scn, repeats, cap, env, work
         )
-    capped = {"n": capped_n, "ten_n": capped_ten_n}
     return {
         "id": scn["id"],
         "axis": scn["axis"],
@@ -400,9 +471,9 @@ def measure_scenario(binary, fixtures, scn, gate_time, env, work):
         "repeats": repeats,
         "cap_seconds": cap,
         "gated": gated,
-        **judge(cls["thresholds"], gated, med_n, med_ten_n, capped, error),
-        "spread": {"n": spread_n, "ten_n": spread_ten_n},
-        "capped": capped,
+        **judge(cls["thresholds"], gated, at_n, at_ten_n, error),
+        "spread": {"n": at_n["spread"], "ten_n": at_ten_n["spread"]},
+        "cap_reason": cap_reason,
         "error": error,
     }
 
@@ -443,7 +514,7 @@ def load1():
 def summary_line(e):
     gated = ", ".join(f"{m} {e['metrics'][m]['ratio']} (<= {e['metrics'][m]['threshold']})" for m in e["gated"])
     advisory = ", ".join(f"{m} {e['metrics'][m]['ratio']}" for m in TIME_METRICS)
-    marks = " ".join(filter(None, ["capped" if any(e["capped"].values()) else "", e["error"] or ""]))
+    marks = " ".join(filter(None, [e["cap_reason"] and f"capped: {e['cap_reason']} (ratio cap-bound)", e["error"]]))
     status = "enforced" if e["enforced"] else "reported"
     return f"{e['verdict'].upper():4} {status:8} {e['id']:28} {gated}; advisory {advisory} {marks}".rstrip()
 
@@ -471,7 +542,7 @@ def run(args):
         env = fixture_env(work)
         keys = sorted({(s["shape"], n) for s in scenarios for n in (s["n"], 10 * s["n"])})
         with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
-            built = pool.map(lambda k: build_fixture(binary, work / f"{k[0]}-{k[1]}", declared["shapes"][k[0]], k[1], env), keys)
+            built = pool.map(lambda k: try_build_fixture(binary, work / f"{k[0]}-{k[1]}", declared["shapes"][k[0]], k[1], env), keys)
             fixtures = dict(zip(keys, built))
         fixture_seconds = time.perf_counter() - started
         entries = []
@@ -534,6 +605,9 @@ def main():
     except Failure as err:
         print(f"cost-slope: {err}", file=sys.stderr)
         return EX_FAIL
+    except OSError as err:
+        print(f"cost-slope: environment cannot measure (exit 75): {err}", file=sys.stderr)
+        return EX_TEMPFAIL
 
 
 if __name__ == "__main__":
