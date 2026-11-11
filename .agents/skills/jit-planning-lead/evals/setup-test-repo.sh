@@ -92,7 +92,7 @@ $JIT gate define breakdown-review --title "Breakdown Review" \
   --description "Adversarial breakdown review (attested by the planning lead)" \
   --mode manual >/dev/null
 # --- Impl-tier gates the breakdown attaches to leaf work ------------------------
-# Never driven during planning (execution does that); present so jit-breakdown can
+# Never driven during planning (execution does that); present so breakdown can
 # attach a standard gate tier to the impl children it creates.
 $JIT gate define tests --title "Tests" \
   --description "All pytest tests pass" \

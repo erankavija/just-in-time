@@ -76,7 +76,11 @@ fn test_pre_commit_hook_divergence_check_follows_the_mode_jit_config_reports() {
 
 fn land_script() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../.agents/skills/jit-execution-lead/scripts/land.sh")
+        .join("../..")
+        .join(jit::test_utils::packaged_asset(
+            "jit-dogfood",
+            |target, _| target.ends_with("/land.sh"),
+        ))
 }
 
 fn jit_as(cli: &JitCli, agent: &str, args: &[&str]) {

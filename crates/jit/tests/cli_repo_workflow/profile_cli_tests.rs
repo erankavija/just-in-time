@@ -1027,7 +1027,7 @@ fn test_profiled_init_publishes_a_valid_repo() {
     assert_eq!(requested_profile(&init["profile"])["status"], "applied");
     assert!(repo
         .root()
-        .join(".agents/skills/jit-manage/SKILL.md")
+        .join(jit::test_utils::packaged_asset_target("jit-dogfood", false))
         .is_file());
     let events = fs::read_to_string(repo.root().join(".jit/events.jsonl"))
         .unwrap()
@@ -1596,8 +1596,12 @@ fn test_profile_pack_packs_every_shipped_package_from_a_repository_holding_it() 
             .expect("the shipped archive reads back");
         if id == "jit-dogfood" {
             assert!(
-                tree.source_bytes("assets/live/.agents/skills/jit-breakdown/SKILL.md")
-                    .is_some(),
+                tree.source_bytes(&format!(
+                    "{}{}",
+                    jit::profile::LIVE_ASSET_SOURCE_PREFIX,
+                    jit::test_utils::packaged_asset_target("jit-dogfood", false)
+                ))
+                .is_some(),
                 "the dogfood archive omitted a declared live consumer"
             );
         }

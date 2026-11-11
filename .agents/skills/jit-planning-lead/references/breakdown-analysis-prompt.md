@@ -15,8 +15,8 @@ manifest; it does not create issues or edit `.jit/`.
 - Required criterion/source ids: `[REQUIRED_SOURCES]`
 
 Read the specification, live repository, and content standards; all supplied
-paths are resolved from the repository root. Use the canonical manifest schema
-linked from [plan-schema.md](plan-schema.md). Write only a bare JSON array to
+paths are resolved from the repository root. Use the manifest schema
+[breakdown-manifest.schema.json](breakdown-manifest.schema.json). Write only a bare JSON array to
 `[MANIFEST_PATH]`. Every entry uses native batch-create fields
 `key`, `title`, `description`, `type`, `priority`, `labels`, `gates`, and
 `depends_on`, plus `planning`.
@@ -57,6 +57,6 @@ defer. A shared `landing_group` never combines tasks.
 Self-check unique/known keys, total source coverage, acyclicity, real parallelism,
 and blank-workspace roots.
 
-[RETURN CONTRACT — paste `.agents/skills/jit-manage/references/return-contract.md` verbatim]
+[RETURN CONTRACT — paste `.agents/skills/jit-execution-lead/references/return-contract.md` verbatim]
 
 Outcome deliverables: manifest path and issue/edge counts.

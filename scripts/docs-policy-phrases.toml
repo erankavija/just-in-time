@@ -113,7 +113,7 @@ forbid = ['Use "pass" with an empty findings array when there are none.']
 # --- packaged prose ----------------------------------------------------------
 
 [[document]]
-path = ".agents/skills/jit-breakdown/references/analysis-prompt.md"
+path = ".agents/skills/jit-planning-lead/references/breakdown-analysis-prompt.md"
 topic = "content-standard path resolution"
 require = ["resolved from the repository root"]
 forbid = ["relative to this prompt file"]

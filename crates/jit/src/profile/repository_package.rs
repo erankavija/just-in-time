@@ -121,19 +121,10 @@ mod tests {
                     .strip_prefix(".agents/skills/")
                     .and_then(|path| path.split('/').next())
             })
+            .map(str::to_owned)
             .collect::<BTreeSet<_>>();
-        assert_eq!(
-            skill_roots,
-            BTreeSet::from([
-                "jit-breakdown",
-                "jit-execution-lead",
-                "jit-manage",
-                "jit-migrate",
-                "jit-parallel",
-                "jit-planning-lead",
-                "jit-project-lead",
-            ])
-        );
+        assert!(!skill_roots.is_empty());
+        assert_eq!(skill_roots, crate::test_utils::repository_skill_names());
     }
 
     /// Which repository files are packaged is settled by the walk over the
@@ -881,7 +872,10 @@ mod tests {
         );
         assert!(temp
             .path()
-            .join(".agents/skills/jit-manage/SKILL.md")
+            .join(crate::test_utils::packaged_asset_target(
+                "jit-dogfood",
+                false
+            ))
             .is_file());
         // The invariant registry belongs to the repository, which already carried
         // one: the application contributes entries into it and does not publish a

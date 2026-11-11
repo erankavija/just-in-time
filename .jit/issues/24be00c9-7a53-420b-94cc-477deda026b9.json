@@ -1,0 +1,45 @@
+{
+  "assignee": "agent:steward",
+  "claimed_at": "2026-11-10T23:47:28.058225461Z",
+  "context": {},
+  "created_at": "2026-11-10T23:47:21.730105356Z",
+  "dependencies": [],
+  "description": "The workflow package ships seven skills, and engine tests name individual skill files, so changing the skill set means editing Rust. This task reduces the set to the three lead skills and makes the engine tests independent of which skills exist.\n\n## Background\n\nEngine tests use the repository's own workflow package as a fixture. About a dozen sites probe for one named skill file as \"some installed asset\", and one test asserts a literal list of seven skill names. Four of the seven skills carry no policy of their own: two are invoked only by a lead skill, one restates rules that belong in the packaged agent guidance, and one describes a task the batch-creation command already covers.\n\n## Success Criteria\n\n- [hard] REQ-01: No Rust source under `crates/` names a specific skill directory in order to find a packaged file; a test needing a packaged file derives its path from the package's declared assets.\n- [hard] REQ-02: The package inventory test asserts that the package ships every skill directory the repository holds, derived from the tree, with no literal list of skill names.\n- [hard] REQ-03: The repository holds exactly three skills: the planning lead, the execution lead, and the project lead.\n- [hard] REQ-04: The planning lead skill contains the breakdown procedure and its prompts; the execution lead skill contains the parallel-dispatch rules and the return contract.\n- [hard] REQ-05: The packaged agent guidance states the issue-work rules the removed single-issue skill held: verifiable criteria, graph membership, claim before work, scope changes approved first, gates before completion, tracker commits apart from code, artifacts linked.\n- [hard] REQ-06: No living document, skill, script, or registry cites a removed skill or one of its files.\n- [hard] REQ-07: The package manifest lists exactly the files the remaining skills ship, and the generated regions match it.\n\n## Notes\n\n- Serves `@/inv/one-computation` (a change prefers removing mechanism) and `@/inv/semantic-test-assertions` (no literal inventories outside a canonical suite).\n- The manifest schema and validator of the planning lead are unchanged.",
+  "documents": [],
+  "done_at": "2026-11-11T00:03:02.621314059Z",
+  "first_ready_at": "2026-11-10T23:47:21.730105356Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "3b52b1ad-fb3c-4c9d-8c8b-fe40bb3428a2",
+      "status": "passed",
+      "updated_at": "2026-11-11T00:00:11.705711385Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "7018b6ec-9de8-4a5d-b077-e7a9d993ba92",
+      "status": "passed",
+      "updated_at": "2026-11-11T00:02:52.735247569Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "468349f4-84da-40e3-8b36-8314aa4ff4df",
+      "status": "passed",
+      "updated_at": "2026-11-10T23:59:15.854296339Z",
+      "updated_by": "auto:executor"
+    }
+  },
+  "id": "24be00c9-7a53-420b-94cc-477deda026b9",
+  "labels": [
+    "type:task",
+    "milestone:v1.0"
+  ],
+  "priority": "normal",
+  "state": "done",
+  "title": "Reduce the skill set to three leads and free engine tests from skill names",
+  "updated_at": "2026-11-11T00:03:02.621314059Z"
+}
