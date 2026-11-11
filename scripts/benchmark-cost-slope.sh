@@ -53,6 +53,7 @@ else
     echo "cost-slope: build failed" >&2
     exit 1
   fi
+  rm -f "$log" # exec below skips the EXIT trap
   build_seconds=$(python3 -c "import sys; print(f'{float(sys.argv[2]) - float(sys.argv[1]):.1f}')" "$started" "$(date +%s.%N)")
   target=${CARGO_TARGET_DIR:-target}
   [[ $target == /* ]] || target=$root/$target
