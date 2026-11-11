@@ -3,12 +3,53 @@
   "epic_short_id": "ea7c70e5",
   "current_wave": 1,
   "waves": [
-    {"wave_number": 1, "issues": [{"id": "25b58c05-e1a4-4ae7-850e-1378b9b75f8f", "short_id": "25b58c05", "title": "Cost-slope harness with fixtures, scenario set and baseline", "status": "in_progress"}]},
-    {"wave_number": 2, "issues": [{"id": "5d151a98-a1e3-45a3-9beb-d57be2eca5f2", "short_id": "5d151a98", "title": "Cost-slope gate replaces the superseded cost harnesses", "status": "pending"}]}
+    {
+      "wave_number": 1,
+      "issues": [
+        {
+          "id": "25b58c05-e1a4-4ae7-850e-1378b9b75f8f",
+          "short_id": "25b58c05",
+          "title": "Cost-slope harness with fixtures, scenario set and baseline",
+          "status": "rework"
+        }
+      ]
+    },
+    {
+      "wave_number": 2,
+      "issues": [
+        {
+          "id": "5d151a98-a1e3-45a3-9beb-d57be2eca5f2",
+          "short_id": "5d151a98",
+          "title": "Cost-slope gate replaces the superseded cost harnesses",
+          "status": "pending"
+        }
+      ]
+    }
   ],
   "created_during_execution": [],
-  "escalations": [],
-  "rework_counts": {},
-  "surfaced_pitfalls": [],
+  "escalations": [
+    {
+      "issue": "25b58c05",
+      "subject": "F4 stable ids wording",
+      "resolution": "steward approved REQ-05 -> stable scenario ids, with 5-regeneration spread condition"
+    }
+  ],
+  "rework_counts": {
+    "25b58c05": 1
+  },
+  "surfaced_pitfalls": [
+    {
+      "issue": "25b58c05",
+      "note": "harness landed before code-review passed; fix forward (steward)"
+    },
+    {
+      "issue": "25b58c05",
+      "note": "cargo-ci exit 75 at load 21; rerun when quiet"
+    },
+    {
+      "issue": "5d151a98",
+      "note": "runtime 83-102 s vs 45 s owner expectation; record quiet figure in cutover"
+    }
+  ],
   "started_at": "2026-11-11T00:12:00Z"
 }
