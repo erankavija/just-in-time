@@ -33,7 +33,7 @@
     "satisfies:16c53cc2/REQ-12"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "One breadth-first traversal primitive for dependency walks",
-  "updated_at": "2026-11-11T00:37:28.722181121Z"
+  "updated_at": "2026-11-11T00:42:24.816260980Z"
 }

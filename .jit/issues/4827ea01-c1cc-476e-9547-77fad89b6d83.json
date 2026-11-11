@@ -34,7 +34,7 @@
     "satisfies:16c53cc2/REQ-11"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "One iterative cycle detector that reports the cycle",
-  "updated_at": "2026-11-11T00:37:27.328989455Z"
+  "updated_at": "2026-11-11T00:42:24.816260980Z"
 }
