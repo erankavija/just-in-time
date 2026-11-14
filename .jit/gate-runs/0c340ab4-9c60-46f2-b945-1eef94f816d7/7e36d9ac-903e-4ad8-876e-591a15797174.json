@@ -1,0 +1,38 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "22e7a8e9f38f97ef62464cb3f8fb192d6c30a41c",
+  "completed_at": "2026-11-14T22:37:49.566917083Z",
+  "duration_ms": 179867,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": ".jit/issues/ba7aa27a-d0b3-4f60-8171-6a813e9a08b8.json",
+        "id": "F1",
+        "line": 25,
+        "origin": "issue-impact",
+        "severity": "high",
+        "summary": "Reject superseded issue ba7aa27a as required by plan DEC-05; it remains ready with a competing implementation contract. Keep all 13 manifest entries unchanged; no replacements, merges, graph rewiring, or shared-contract changes are needed."
+      }
+    ],
+    "summary": "All required checks pass and the 13 created issues remain manifest-exact, but prior finding F1 remains unresolved: DEC-05's superseded issue is still ready.",
+    "verdict": "fail"
+  },
+  "gate_key": "breakdown-review",
+  "issue_id": "0c340ab4-9c60-46f2-b945-1eef94f816d7",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "7e36d9ac-903e-4ad8-876e-591a15797174",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-14T22:34:49.699675334Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 5798 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.169.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1dc32-fa5b-7730-a82b-476517e75203\n--------\nuser\n--- 5785 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Created **13 issues: 10 tasks and 3 stories**, unchanged from the prior round (**Δ0**).\n\nManifest validation with warnings denied, renderer `--check`, native batch dry-run (**13 issues, 17 edges**), and `jit validate` all pass.\n\nCreation events and stored records confirm one issue per manifest entry, exact fields and intra-manifest dependencies, exact source→breakdown and container→sink edges, and no external re-home edges. `planning` appears in neither stored records nor batch export.\n\nContract modes and unique producer reachability pass. Footprints are credible; overlaps are ordered or disclosed. The scanner/fixer override is justified by their shared root interface. Descriptions meet content standards, and all three roots can begin from a fresh checkout once the bracket opens.\n\n| Key / issue | Coherent change | Observable test boundary | Footprint credible | One focused implementation/review cycle | Not a chain link | Result |\n|---|---|---|---|---|---|---|\n| store-repository-layout / 851e3d88 | Layout classification | External-store CLI fixtures | Yes | Yes | Yes | Pass |\n| worktree-info-roots / b10b7db1 | Root reporting | Worktree CLI/schema tests | Yes | Yes | Yes | Pass |\n| linked-worktree-store-discovery / 45f460f5 | Discovery fallback | Discovery/recovery/process-budget tests | Yes | Yes | Yes | Pass |\n| gate-checkout-evidence / 26da6a1a | Checker context and refusal | Checker execution and stored evidence | Yes | Yes | Yes | Pass |\n| pending-document-links / 1f33e2fd | Layout-dependent validation | Scoped and repository validation | Yes | Yes | Yes | Pass |\n| landing-store-commit / 7c78bf8b | Store commit during landing | Landing script suite | Yes | Yes | Yes | Pass |\n| standards-scripts-split-roots / ba91c209 | Shared root interface | Scanner/fixer suites | Yes | Yes | Yes | Pass |\n| skill-paths-portable / 417b8abc | Portable skill paths | Manifest and script suites | Yes | Yes | Yes | Pass |\n| separate-store-charter-decision / 80cfe056 | Charter entry and projection | Item resolution/repository validation | Yes | Yes | Yes | Pass |\n| separate-store-guide / 7b2ed423 | Adopter workflow | Documentation review/checker demonstration | Yes | Yes | Yes | Pass |\n\n1. **F1 — Superseded implementation remains actionable.** **Severity: high; disposition: blocking; origin: issue-impact.** The prior finding remains unresolved. [Plan DEC-05](/home/vkaskivuo/Projects/just-in-time/dev/active/e6a31644-separate-store/plan.md:143) requires rejecting `ba7aa27a` after creation, but its [stored state remains `ready`](/home/vkaskivuo/Projects/just-in-time/.jit/issues/ba7aa27a-d0b3-4f60-8171-6a813e9a08b8.json:25). It retains the competing requirement for a code-repository setting that the approved plan replaces with mount-derived discovery. **Correction:** keep all 13 manifest entries unchanged and reject `ba7aa27a` as superseded by the layout, discovery, and gate-evidence tasks. No issue replacements or merges are needed. No incoming dependencies require redirection, and no graph reconciliation or shared-contract change is needed; plan-review need not reopen.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"All required checks pass and the 13 created issues remain manifest-exact, but prior finding F1 remains unresolved: DEC-05's superseded issue is still ready.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Reject superseded issue ba7aa27a as required by plan DEC-05; it remains ready with a competing implementation contract. Keep all 13 manifest entries unchanged; no replacements, merges, graph rewiring, or shared-contract changes are needed.\",\"file\":\".jit/issues/ba7aa27a-d0b3-4f60-8171-6a813e9a08b8.json\",\"line\":25}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

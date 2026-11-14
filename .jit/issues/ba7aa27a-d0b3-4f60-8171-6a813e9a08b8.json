@@ -19,10 +19,11 @@
   "labels": [
     "component:storage",
     "component:cli",
-    "type:enhancement"
+    "type:enhancement",
+    "resolution:duplicate"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "rejected",
   "title": "Code checkouts select an external data root without environment variables",
-  "updated_at": "2026-11-06T02:10:15.905385494Z"
+  "updated_at": "2026-11-14T22:38:07.008980340Z"
 }

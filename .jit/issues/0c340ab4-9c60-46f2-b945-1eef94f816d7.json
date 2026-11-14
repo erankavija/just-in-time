@@ -15,9 +15,9 @@
   ],
   "gates_status": {
     "breakdown-review": {
-      "run_id": "07c47a38-82d5-40fe-b4dd-260201b9b7b0",
+      "run_id": "7e36d9ac-903e-4ad8-876e-591a15797174",
       "status": "failed",
-      "updated_at": "2026-11-14T22:34:28.804900164Z",
+      "updated_at": "2026-11-14T22:37:49.572099387Z",
       "updated_by": "auto:executor"
     },
     "coverage-preview": {
@@ -43,5 +43,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "breakdown: Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-14T22:34:28.804900164Z"
+  "updated_at": "2026-11-14T22:37:49.572099387Z"
 }
