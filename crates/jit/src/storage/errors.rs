@@ -15,6 +15,7 @@
 
 use crate::domain::identity::GateKey;
 use crate::domain::identity::{GateRunId, IssueId, IssueIdPrefix};
+use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 /// Error raised when an issue cannot be found by id or id prefix.
@@ -179,6 +180,50 @@ impl RepositoryNotFoundError {
     /// Build a [`RepositoryNotFoundError`] for the given (missing) data-dir path.
     pub fn new(path: impl Into<String>) -> Self {
         Self { path: path.into() }
+    }
+}
+
+/// Error raised when a store that is the top level of its own Git repository is
+/// opened from a directory in no other Git checkout, so no code checkout
+/// supplies the code root, worktree identity or lease directory.
+///
+/// Classified as a Git requirement (exit code `10`).
+#[derive(Debug, Error, PartialEq, Eq, Clone)]
+#[error(
+    "Store '{}' is its own Git repository, but '{}' lies in no other Git checkout\n\n\
+     Run jit from a checkout of the code repository that mounts the store.",
+    store.display(),
+    invocation_dir.display()
+)]
+pub struct StoreRepositoryWithoutCodeCheckoutError {
+    store: PathBuf,
+    invocation_dir: PathBuf,
+}
+
+impl StoreRepositoryWithoutCodeCheckoutError {
+    pub fn new(store: PathBuf, invocation_dir: PathBuf) -> Self {
+        Self {
+            store,
+            invocation_dir,
+        }
+    }
+
+    /// The selected store.
+    pub fn store(&self) -> &Path {
+        &self.store
+    }
+
+    /// The directory the command was invoked from.
+    pub fn invocation_dir(&self) -> &Path {
+        &self.invocation_dir
+    }
+
+    /// The same failure reported against `invocation_dir`.
+    pub fn from_invocation_dir(self, invocation_dir: &Path) -> Self {
+        Self {
+            invocation_dir: invocation_dir.to_path_buf(),
+            ..self
+        }
     }
 }
 

@@ -1,8 +1,8 @@
 //! Worktree identity generation and persistence.
 //!
-//! A data root inside a checkout has one owner and holds its identity. A data
-//! root outside every checkout can serve many, so each keeps its identity in its
-//! own git directory, which `git worktree move` keeps and `git worktree add`
+//! A data root inside a checkout has one owner and holds its identity. A
+//! relocated data root can serve many, so each keeps its identity in its own
+//! git directory, which `git worktree move` keeps and `git worktree add`
 //! creates fresh.
 
 use crate::domain::identity::WorktreeId;
@@ -20,7 +20,7 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Serializes identity changes for one checkout over a store outside every checkout.
+/// Serializes identity changes for one checkout over a relocated store.
 const GIT_DIR_IDENTITY_LOCK: &str = "worktree.lock";
 
 /// Worktree identity persisted at the path `identity_file` resolves.
@@ -74,7 +74,7 @@ pub fn generate_worktree_id(path: &Path, created_at: DateTime<Utc>) -> Result<Wo
 /// If the identity record exists, load it and check for relocation.
 /// If it doesn't exist, generate a new identity and persist it. An absent data
 /// root fails with [`RepositoryNotFoundError`]; only initialization creates it.
-/// Over a store outside every checkout, a listing in one checkout can record
+/// Over a relocated store, a listing in one checkout can record
 /// another's identity, so the check and the write hold that checkout's lock.
 ///
 /// # Relocation Detection

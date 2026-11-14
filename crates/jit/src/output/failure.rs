@@ -151,6 +151,17 @@ fn derive_guidance(error: &anyhow::Error) -> Guidance {
             suggestions: Vec::new(),
         };
     }
+    if let Some(missing) =
+        error.downcast_ref::<crate::storage::StoreRepositoryWithoutCodeCheckoutError>()
+    {
+        return Guidance {
+            details: Some(serde_json::json!({
+                "store": missing.store(),
+                "invocation_dir": missing.invocation_dir(),
+            })),
+            suggestions: Vec::new(),
+        };
+    }
     if let Some(refusal) = error.downcast_ref::<LinkedCheckoutWriteRefusedError>() {
         // The checkout, the stance that refused it, and how to permit the
         // operation (jit:f52567ed REQ-02).
@@ -451,6 +462,9 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
     if error
         .downcast_ref::<crate::errors::RequiresGitError>()
         .is_some()
+        || error
+            .downcast_ref::<crate::storage::StoreRepositoryWithoutCodeCheckoutError>()
+            .is_some()
     {
         return ErrorCode::RequiresGit;
     }
@@ -935,6 +949,14 @@ mod exit_code_projection_tests {
             (
                 crate::errors::RequiresGitError::new(
                     crate::errors::GitRequirementGap::NoRepository,
+                )
+                .into(),
+                10,
+            ),
+            (
+                crate::storage::StoreRepositoryWithoutCodeCheckoutError::new(
+                    "/store".into(),
+                    "/elsewhere".into(),
                 )
                 .into(),
                 10,

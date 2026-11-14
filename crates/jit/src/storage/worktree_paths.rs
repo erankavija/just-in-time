@@ -5,13 +5,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use crate::domain::identity::IssueId;
+use crate::storage::errors::StoreRepositoryWithoutCodeCheckoutError;
 use crate::storage::git::{Git, GitCheckout, GitError, ProbedCheckout};
 
-/// The checkout a command runs in when its data root lies outside every checkout
-/// and outside the worktree root.
+/// The checkout a command runs in over a relocated store: one outside every
+/// checkout and outside the worktree root, or the top level of its own
+/// repository.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RelocatedCheckout {
-    /// The checkout's top level; the worktree root may be a subdirectory of it.
+    /// The checkout's top level, which is the code root unless one is selected.
     pub top_level: PathBuf,
     /// The checkout's own git directory, which holds its identity because the
     /// data root may serve many checkouts.
@@ -79,7 +81,8 @@ impl LayoutContext {
 /// (`local_jit`) and the shared control plane (`shared_jit`).
 #[derive(Clone, Debug)]
 pub struct WorktreePaths {
-    /// Whether the selected data root belongs to a Git checkout.
+    /// Whether the selected data root lies in a Git checkout jit reads; false
+    /// for a relocated store.
     pub git_repository: bool,
     /// Git common directory of the data checkout or preserved relocated
     /// coordination checkout; selecting code never changes this authority.
@@ -90,8 +93,8 @@ pub struct WorktreePaths {
     pub local_jit: PathBuf,
     /// Shared control plane: <common_dir>/jit
     pub shared_jit: PathBuf,
-    /// The checkout holding the worktree root when the selected data root lies
-    /// outside every checkout and outside the worktree root.
+    /// The checkout holding the worktree root when the selected store is
+    /// relocated (see [`RelocatedCheckout`]).
     pub relocated_worktree_checkout: Option<RelocatedCheckout>,
     data_checkout_root: PathBuf,
     pub(crate) code_git: bool,
@@ -140,12 +143,17 @@ impl WorktreePaths {
     /// when it was selected through `JIT_DATA_DIR` and differs from the process
     /// working directory. `non_git_root` remains the repository worktree root
     /// used by Git-optional commands when the selected store is outside version
-    /// control; its checkout, if any, then supplies the common directory.
+    /// control; its checkout, if any, then supplies the common directory and,
+    /// at its top level, the code root. A selected data root that is the top
+    /// level of its own repository is classified the same way, with
+    /// `non_git_root`'s checkout supplying every Git fact.
     ///
     /// # Errors
     ///
     /// Returns an error when Git identifies a checkout but its common directory
-    /// or top-level path cannot be resolved.
+    /// or top-level path cannot be resolved, and
+    /// [`StoreRepositoryWithoutCodeCheckoutError`] when the data root is its own
+    /// repository's top level and `non_git_root` lies in no other checkout.
     pub fn detect_for_data_root(selected_data_root: &Path, non_git_root: &Path) -> Result<Self> {
         let probe = existing_directory_for(selected_data_root);
         Self::detect_with_context(
@@ -162,36 +170,49 @@ impl WorktreePaths {
         selected_data_root: Option<&Path>,
         layout_context: Arc<LayoutContext>,
     ) -> Result<Self> {
-        let Some(probed) = layout_context.probe(current)? else {
-            let worktree_checkout = selected_data_root
-                .filter(|data_root| !data_root.starts_with(non_git_root))
-                .map(|_| layout_context.probe(non_git_root))
-                .transpose()?
-                .flatten();
-            let worktree_root = non_git_root.to_path_buf();
-            let (common_dir, relocated_worktree_checkout): (PathBuf, Option<RelocatedCheckout>) =
-                match worktree_checkout {
-                    Some(checkout) => (checkout.common_dir.clone(), Some(checkout.into())),
-                    None => (worktree_root.join(".git"), None),
-                };
-            return Ok(Self {
+        let probed = layout_context.probe(current)?;
+        // A store that is its own repository's top level is relocated like a
+        // store outside every checkout: the invoking code checkout supplies the
+        // Git facts, and jit reads no store history.
+        if let Some((store, data_root)) = probed.as_ref().and_then(|store| {
+            selected_data_root
+                .filter(|data_root| is_top_level_of(data_root, store))
+                .map(|data_root| (store, data_root))
+        }) {
+            let code_checkout = layout_context
+                .probe(non_git_root)?
+                .filter(|checkout| checkout.worktree_root != store.worktree_root)
+                .ok_or_else(|| {
+                    StoreRepositoryWithoutCodeCheckoutError::new(
+                        data_root.to_path_buf(),
+                        non_git_root.to_path_buf(),
+                    )
+                })?;
+            return Ok(Self::relocated(
                 layout_context,
-                code_git: relocated_worktree_checkout.is_some(),
-                code_top_level: relocated_worktree_checkout.as_ref().map_or_else(
-                    || worktree_root.clone(),
-                    |checkout| checkout.top_level.clone(),
-                ),
-                data_checkout_root: worktree_root.clone(),
-                selected_code_root: false,
-                relocated_worktree_checkout,
-                git_repository: false,
-                shared_jit: common_dir.join("jit"),
-                common_dir,
-                local_jit: selected_data_root
+                data_root,
+                non_git_root,
+                Some(code_checkout),
+            ));
+        }
+        let probed = match probed {
+            Some(probed) => probed,
+            None => {
+                let worktree_checkout = selected_data_root
+                    .filter(|data_root| !data_root.starts_with(non_git_root))
+                    .map(|_| layout_context.probe(non_git_root))
+                    .transpose()?
+                    .flatten();
+                let data_root = selected_data_root
                     .map(Path::to_path_buf)
-                    .unwrap_or_else(|| worktree_root.join(".jit")),
-                worktree_root,
-            });
+                    .unwrap_or_else(|| non_git_root.join(".jit"));
+                return Ok(Self::relocated(
+                    layout_context,
+                    &data_root,
+                    non_git_root,
+                    worktree_checkout,
+                ));
+            }
         };
         let ProbedCheckout {
             common_dir,
@@ -219,14 +240,48 @@ impl WorktreePaths {
         })
     }
 
-    /// Return whether the selected data root belongs to a Git checkout.
+    /// Paths over a store no checkout holds. `code_checkout`, the checkout the
+    /// command runs in if any, supplies the code root at its top level and the
+    /// coordination directories; otherwise `non_git_root` is the code root.
+    fn relocated(
+        layout_context: Arc<LayoutContext>,
+        data_root: &Path,
+        non_git_root: &Path,
+        code_checkout: Option<ProbedCheckout>,
+    ) -> Self {
+        let common_dir = code_checkout.as_ref().map_or_else(
+            || non_git_root.join(".git"),
+            |checkout| checkout.common_dir.clone(),
+        );
+        let relocated_worktree_checkout = code_checkout.map(RelocatedCheckout::from);
+        let worktree_root = relocated_worktree_checkout.as_ref().map_or_else(
+            || non_git_root.to_path_buf(),
+            |checkout| checkout.top_level.clone(),
+        );
+        Self {
+            layout_context,
+            git_repository: false,
+            code_git: relocated_worktree_checkout.is_some(),
+            code_top_level: worktree_root.clone(),
+            data_checkout_root: worktree_root.clone(),
+            selected_code_root: false,
+            relocated_worktree_checkout,
+            shared_jit: common_dir.join("jit"),
+            common_dir,
+            local_jit: data_root.to_path_buf(),
+            worktree_root,
+        }
+    }
+
+    /// Return whether the selected data root lies in a Git checkout jit reads;
+    /// false for a relocated store.
     pub fn is_git_repository(&self) -> bool {
         self.git_repository
     }
 
     /// Return whether a git common directory backs `shared_jit`, so claims and
     /// leases can coordinate here. Unlike [`Self::is_git_repository`], this holds
-    /// for a store outside every checkout invoked from inside one.
+    /// for a relocated store invoked from inside a checkout.
     pub fn has_claims_coordination(&self) -> bool {
         self.git_repository || self.relocated_worktree_checkout.is_some()
     }
@@ -250,14 +305,14 @@ impl WorktreePaths {
             .and_then(|stem| IssueId::try_from(stem).ok())
     }
 
-    /// Return whether the selected store belongs to a linked checkout. A store
-    /// outside every checkout is shared, so no linked checkout holds it.
+    /// Return whether the selected store belongs to a linked checkout. A
+    /// relocated store is shared, so no linked checkout holds it.
     pub fn holds_linked_store(&self) -> bool {
         self.git_repository && self.is_worktree()
     }
 
-    /// Return this checkout's git operations, run by the default executable,
-    /// or `None` outside a git checkout.
+    /// Return the data checkout's git operations, run by the default
+    /// executable, or `None` for a relocated store or outside Git.
     pub fn git(&self) -> Option<GitCheckout> {
         self.git_repository
             .then(|| GitCheckout::new(Git::default(), self.data_checkout_root.clone()))
@@ -287,7 +342,7 @@ impl WorktreePaths {
     }
 
     /// Return the checkout holding the paths a mutation writes: this checkout,
-    /// or the worktree's own when the data root lies outside every checkout.
+    /// or the worktree's own when the data root is relocated.
     pub fn write_checkout(&self) -> Option<GitCheckout> {
         self.git().or_else(|| {
             self.relocated_worktree_checkout
@@ -299,7 +354,7 @@ impl WorktreePaths {
     /// Project this repository authority onto one worktree reported by Git.
     ///
     /// A checkout holds its store at the conventional `.jit` location and needs
-    /// no process. Over a store outside every checkout, the projection keeps that
+    /// no process. Over a relocated store, the projection keeps that
     /// store and probes the worktree for its git directory, answering `None` when
     /// the worktree is no longer a checkout, as a stale `git worktree list` entry
     /// can be.
@@ -352,8 +407,8 @@ impl WorktreePaths {
         }))
     }
 
-    /// The git directory holding this checkout's identity, for a store outside
-    /// every checkout. Any other store holds the identity of its one checkout.
+    /// The git directory holding this checkout's identity, for a relocated
+    /// store. Any other store holds the identity of its one checkout.
     pub(crate) fn checkout_git_dir(&self) -> Option<&Path> {
         self.relocated_worktree_checkout
             .as_ref()
@@ -379,7 +434,7 @@ impl WorktreePaths {
         self.common_dir != self.checkout_top_level().join(".git")
     }
 
-    /// The worktree root may be a subdirectory of the recorded relocated checkout.
+    /// The data checkout's top level, or the relocated checkout's.
     pub fn checkout_top_level(&self) -> &Path {
         self.relocated_worktree_checkout
             .as_ref()
@@ -388,7 +443,7 @@ impl WorktreePaths {
 
     /// Return the primary checkout root when this is a linked non-primary checkout.
     ///
-    /// A store outside every checkout needs no primary checkout, so an unmappable
+    /// A relocated store needs no primary checkout, so an unmappable
     /// common directory answers `None` there.
     ///
     /// # Errors
@@ -418,13 +473,16 @@ impl WorktreePaths {
 
     /// Map this checkout's selected data root to the primary checkout's store.
     ///
-    /// A store outside the selected checkout has no primary-checkout counterpart,
-    /// as does a primary or non-Git checkout.
+    /// A store outside the selected checkout or relocated has no
+    /// primary-checkout counterpart, as does a primary or non-Git checkout.
     ///
     /// # Errors
     ///
     /// Returns an error when the primary checkout cannot be resolved.
     pub fn primary_data_root(&self) -> Result<Option<PathBuf>> {
+        if self.relocated_worktree_checkout.is_some() {
+            return Ok(None);
+        }
         let Some(primary_root) = self.primary_worktree_root()? else {
             return Ok(None);
         };
@@ -446,6 +504,16 @@ impl WorktreePaths {
             None => !self.is_worktree() && candidate == self.checkout_top_level(),
         })
     }
+}
+
+/// Whether `path` is `checkout`'s top level, which Git reports physically.
+fn is_top_level_of(path: &Path, checkout: &ProbedCheckout) -> bool {
+    path == checkout.worktree_root
+        || path
+            .canonicalize()
+            .ok()
+            .zip(checkout.worktree_root.canonicalize().ok())
+            .is_some_and(|(path, top_level)| path == top_level)
 }
 
 fn existing_directory_for(path: &Path) -> PathBuf {
@@ -852,7 +920,7 @@ mod tests {
     }
 
     #[test]
-    fn test_detect_for_external_store_from_primary_subdirectory_is_the_main_worktree() {
+    fn test_detect_for_external_store_from_primary_subdirectory_is_the_main_worktree_top_level() {
         let dir = tempfile::tempdir().unwrap();
         let dir = dir.path().canonicalize().unwrap();
         let (repository, _, store) = external_store_layout(&dir);
@@ -861,7 +929,7 @@ mod tests {
 
         let paths = WorktreePaths::detect_for_data_root(&store, &subdirectory).unwrap();
 
-        assert_eq!(paths.worktree_root, subdirectory);
+        assert_eq!(paths.worktree_root, repository.root());
         assert_eq!(paths.common_dir, repository.root().join(".git"));
         assert!(!paths.is_worktree());
         assert!(paths.is_primary_worktree_path(repository.root()).unwrap());
@@ -916,6 +984,93 @@ mod tests {
         assert_eq!(paths.primary_worktree_root().unwrap(), None);
         assert_eq!(paths.primary_data_root().unwrap(), None);
         assert!(!paths.is_primary_worktree_path(&linked).unwrap());
+    }
+
+    /// `(code repository, linked checkout, store)` under `dir`, where the store
+    /// is the top level of its own Git repository mounted at the primary's `.jit`.
+    fn store_repository_layout(
+        dir: &Path,
+    ) -> (crate::test_harness::git::GitRepository, PathBuf, PathBuf) {
+        let (repository, linked, _) = external_store_layout(dir);
+        let store = crate::test_harness::git::GitRepository::init(repository.root().join(".jit"));
+        (repository, linked, store.root().to_path_buf())
+    }
+
+    #[test]
+    fn test_detect_for_data_root_of_store_repository_from_primary_is_a_relocated_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path().canonicalize().unwrap();
+        let (repository, _, store) = store_repository_layout(&dir);
+
+        let paths = WorktreePaths::detect_for_data_root(&store, repository.root()).unwrap();
+
+        assert_eq!(paths.git(), None);
+        assert_eq!(paths.local_jit, store);
+        assert_eq!(paths.worktree_root, repository.root());
+        assert_eq!(paths.checkout_top_level(), repository.root());
+        assert_eq!(paths.shared_jit, repository.root().join(".git/jit"));
+        assert_eq!(
+            paths.checkout_git_dir(),
+            Some(repository.root().join(".git").as_path())
+        );
+        assert!(!paths.is_worktree());
+        assert!(!paths.holds_linked_store());
+        assert_eq!(paths.primary_data_root().unwrap(), None);
+    }
+
+    #[test]
+    fn test_detect_for_data_root_of_store_repository_from_linked_checkout_keeps_its_own_git_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path().canonicalize().unwrap();
+        let (repository, linked, store) = store_repository_layout(&dir);
+
+        let paths = WorktreePaths::detect_for_data_root(&store, &linked).unwrap();
+
+        assert_eq!(paths.checkout_top_level(), linked);
+        assert_eq!(paths.shared_jit, repository.root().join(".git/jit"));
+        assert!(paths
+            .checkout_git_dir()
+            .unwrap()
+            .starts_with(repository.root().join(".git/worktrees")));
+        assert!(paths.is_worktree());
+        assert!(!paths.holds_linked_store());
+        assert_eq!(paths.primary_data_root().unwrap(), None);
+    }
+
+    #[test]
+    fn test_detect_for_data_root_of_store_repository_from_primary_subdirectory_selects_the_top_level(
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path().canonicalize().unwrap();
+        let (repository, _, store) = store_repository_layout(&dir);
+        let subdirectory = repository.root().join("sub");
+        std::fs::create_dir(&subdirectory).unwrap();
+
+        let paths = WorktreePaths::detect_for_data_root(&store, &subdirectory).unwrap();
+
+        assert_eq!(paths.worktree_root, repository.root());
+    }
+
+    #[test]
+    fn test_detect_for_data_root_of_store_repository_without_a_code_checkout_names_both_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path().canonicalize().unwrap();
+        let (_, _, store) = store_repository_layout(&dir);
+        let outside = tempfile::tempdir().unwrap();
+        let inside_store = store.join("issues");
+        std::fs::create_dir(&inside_store).unwrap();
+
+        for invocation_dir in [outside.path(), store.as_path(), inside_store.as_path()] {
+            let error = WorktreePaths::detect_for_data_root(&store, invocation_dir).unwrap_err();
+
+            assert_eq!(
+                error.downcast_ref::<StoreRepositoryWithoutCodeCheckoutError>(),
+                Some(&StoreRepositoryWithoutCodeCheckoutError::new(
+                    store.clone(),
+                    invocation_dir.to_path_buf()
+                ))
+            );
+        }
     }
 
     #[test]

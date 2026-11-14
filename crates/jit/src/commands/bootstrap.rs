@@ -13,7 +13,7 @@ use crate::storage::discovery::{discover_jit_dir, discover_recovery_jit_dir};
 use crate::storage::repository_state_store::is_leftover_record_failure;
 use crate::storage::{
     discover_repository_layout, JsonFileStorage, RepositoryStateStore,
-    RetainedMutationSessionGuard, WorktreePaths,
+    RetainedMutationSessionGuard, StoreRepositoryWithoutCodeCheckoutError, WorktreePaths,
 };
 use anyhow::{Context, Result};
 use std::path::{Component, Path, PathBuf};
@@ -107,7 +107,15 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
                     Some(paths) => paths,
                     None => detected.insert(
                         WorktreePaths::detect_for_data_root(&data_root, &non_git_worktree_root)
-                            .context("failed to discover repository worktree layout")?,
+                            .map_err(|error| {
+                                match error.downcast::<StoreRepositoryWithoutCodeCheckoutError>() {
+                                    Ok(missing) => {
+                                        missing.from_invocation_dir(&invocation.current_dir).into()
+                                    }
+                                    Err(error) => error
+                                        .context("failed to discover repository worktree layout"),
+                                }
+                            })?,
                     ),
                 };
                 let guard_policy = invocation.opens_mutation_session && base.holds_linked_store();
@@ -347,6 +355,85 @@ mod tests {
             is_recover: false,
             write_override: None,
         }
+    }
+
+    /// An initialised store at `<root>/.jit` that is the top level of its own
+    /// Git repository, in a code checkout at `<root>` when `code_in_git`.
+    fn store_repository(code_in_git: bool) -> tempfile::TempDir {
+        use crate::test_harness::git::GitRepository;
+        let (temp, _) = setup_test_repo().unwrap();
+        std::fs::remove_dir(temp.path().join(".git")).unwrap();
+        if code_in_git {
+            GitRepository::init(temp.path())
+                .write(".gitignore", ".jit/\n")
+                .commit("base");
+        }
+        GitRepository::init(temp.path().join(".jit"));
+        temp
+    }
+
+    #[test]
+    fn test_open_repository_store_repository_from_primary_subdirectory_selects_its_top_level() {
+        let temp = store_repository(true);
+        let subdirectory = temp.path().join("sub");
+        std::fs::create_dir(&subdirectory).unwrap();
+
+        let opened = open_repository(RepositoryInvocation {
+            opens_mutation_session: true,
+            ..invocation(&subdirectory)
+        })
+        .unwrap();
+
+        assert_eq!(opened.data_root, temp.path().join(".jit"));
+        assert_eq!(
+            opened.layout.worktree_root(),
+            temp.path().canonicalize().unwrap()
+        );
+        assert_eq!(opened.worktree_paths.git(), None);
+    }
+
+    #[test]
+    fn test_open_repository_store_repository_explicit_roots_outrank_the_derived_root() {
+        let temp = store_repository(true);
+        let (configured, environment) = (temp.path().join("code"), temp.path().join("env"));
+        std::fs::create_dir(&configured).unwrap();
+        std::fs::create_dir(&environment).unwrap();
+        let config = temp.path().join(".jit/config.toml");
+        let declared =
+            std::fs::read_to_string(&config).unwrap() + "\n[worktree]\nroot = '../code'\n";
+        std::fs::write(&config, declared).unwrap();
+
+        let from_config = open_repository(invocation(temp.path())).unwrap();
+        let from_environment = open_repository(RepositoryInvocation {
+            worktree_root_override: Some(environment.clone()),
+            ..invocation(temp.path())
+        })
+        .unwrap();
+
+        assert_eq!(from_config.layout.worktree_root(), configured);
+        assert_eq!(from_environment.layout.worktree_root(), environment);
+        assert_eq!(
+            from_environment.worktree_paths.shared_jit,
+            temp.path().canonicalize().unwrap().join(".git/jit")
+        );
+    }
+
+    #[test]
+    fn test_open_repository_store_repository_outside_every_code_checkout_names_the_invocation_dir()
+    {
+        let temp = store_repository(false);
+        let subdirectory = temp.path().join("sub");
+        std::fs::create_dir(&subdirectory).unwrap();
+
+        let error = open_repository(invocation(&subdirectory)).err().unwrap();
+
+        assert_eq!(
+            error.downcast_ref::<StoreRepositoryWithoutCodeCheckoutError>(),
+            Some(&StoreRepositoryWithoutCodeCheckoutError::new(
+                temp.path().join(".jit"),
+                subdirectory
+            ))
+        );
     }
 
     #[test]
