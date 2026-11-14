@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "9fd4f1114c080a847a03b9a2fa91736c2309a701",
+  "completed_at": "2026-11-14T22:29:42.136044637Z",
+  "duration_ms": 185826,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All required validations pass; the 13-issue manifest covers the container criteria with coherent worker-sized tasks and valid dependencies and contracts.",
+    "verdict": "pass"
+  },
+  "gate_key": "plan-review",
+  "issue_id": "94bef7ec-d8b6-47e0-a887-2b2af5a4d830",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "2c465374-fdad-495b-9670-e909a5f9144d",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-14T22:26:36.309355756Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Manifest: **13 issues (10 tasks, 3 stories)**. Change from prior round: unavailable; `run_history` is empty.\n\nBoth artifacts exist and are linked. Validation with warnings denied and every container criterion required passes. Renderer `--check` passes. Native batch-create dry run passes with **17 dependency edges**.\n\nReviewed the [plan](/home/vkaskivuo/Projects/just-in-time/dev/active/e6a31644-separate-store/plan.md), [manifest](/home/vkaskivuo/Projects/just-in-time/dev/active/e6a31644-separate-store/breakdown.json), investigation, content standards, and relevant code. All edges, contract producers and consumers, footprints, overlap advisories, and criterion coverage were checked. The scanner/fixer sizing override is supported by their shared interface.\n\n| Key | Coherent change | Observable test boundary | Footprint credible | One focused cycle | Not a chain link | Result |\n|---|---|---|---|---|---|---|\n| store-repository-layout | Layout classification | External-store CLI tests | Yes | Yes | Yes | Pass |\n| worktree-info-roots | Root reporting | Worktree CLI/schema tests | Yes | Yes | Yes | Pass |\n| linked-worktree-store-discovery | Discovery fallback | Discovery/recovery/budget tests | Yes | Yes | Yes | Pass |\n| gate-checkout-evidence | Checker context and refusal | Gate execution/evidence tests | Yes | Yes | Yes | Pass |\n| pending-document-links | Layout-dependent verdict | Validation tests | Yes | Yes | Yes | Pass |\n| landing-store-commit | Store commit at landing | Landing script suite | Yes | Yes | Yes | Pass |\n| standards-scripts-split-roots | Shared root interface | Scanner/fixer suites | Yes | Yes | Yes | Pass |\n| skill-paths-portable | Skill path convention | Manifest and script suites | Yes | Yes | Yes | Pass |\n| separate-store-charter-decision | Charter entry and projection | Repository validation | Yes | Yes | Yes | Pass |\n| separate-store-guide | Adopter workflow | Documentation checks and checker demonstration | Yes | Yes | Yes | Pass |\n\nNo findings. No task replacements or merges are required.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All required validations pass; the 13-issue manifest covers the container criteria with coherent worker-sized tasks and valid dependencies and contracts.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

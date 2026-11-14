@@ -52,9 +52,10 @@
   ],
   "gates_status": {
     "plan-review": {
-      "status": "pending",
-      "updated_at": "2026-11-14T21:19:51.315151542Z",
-      "updated_by": null
+      "run_id": "2c465374-fdad-495b-9670-e909a5f9144d",
+      "status": "passed",
+      "updated_at": "2026-11-14T22:29:42.141501014Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "94bef7ec-d8b6-47e0-a887-2b2af5a4d830",
@@ -72,5 +73,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "planning: Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-14T22:07:49.539810253Z"
+  "updated_at": "2026-11-14T22:29:42.141501014Z"
 }
