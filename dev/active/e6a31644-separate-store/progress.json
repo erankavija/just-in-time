@@ -10,7 +10,7 @@
           "id": "851e3d88-aaee-48a0-97a0-3a5c2d3ceb74",
           "short_id": "851e3d88",
           "key": "store-repository-layout",
-          "status": "in_progress"
+          "status": "rework-needed"
         },
         {
           "id": "80cfe056-f082-464d-9f14-ac11ae1252c1",
@@ -120,12 +120,19 @@
       "decision": "gf2 cancelled its benchmark window; owner dropped the jit cargo hold. jit runs at most one cargo-ci at a time; a stuck pool (cargo-pool-run waiters, idle CPU) stops runs rather than retrying."
     }
   ],
-  "rework_counts": {},
+  "rework_counts": {
+    "851e3d88": 0
+  },
   "surfaced_pitfalls": [
     {
       "at": "2026-11-15T01:10",
       "kind": "infrastructure",
       "note": "Host cargo pool deadlocked: gf2 gate timeouts killed token holders, and the daemon refills only when no client holds the lease. Unblocked by stopping every waiter (refill 0 -> 24 at 01:10:54). gf2 issue 18276ff1 owns the fix."
+    },
+    {
+      "at": "2026-11-15T01:22",
+      "kind": "tooling",
+      "note": "Dispatched worker TMPDIR is too long for a Unix-socket test (SUN_LEN); evaluate cargo-ci with a short TMPDIR such as /tmp/w<id>."
     }
   ],
   "pending_lead_actions": [],
