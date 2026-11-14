@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-80cfe056",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "07c54b9820e543d29f8b17ec10c5635f1c208a62",
+  "completed_at": "2026-11-14T22:45:38.841039140Z",
+  "duration_ms": 86860,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard criteria are satisfied: D-28 records the required decision, D-1 is unchanged, item resolution and projection agree, and recorded whole-repository validation covers all attributable commits.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "80cfe056-f082-464d-9f14-ac11ae1252c1",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "c1852126-7626-4f78-a49f-92ad89c1b84b",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-14T22:44:11.980043917Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:80cfe056` — `9e0f30c5`, `5583497e`, `07c54b98`; individual patches inspected\nPolicy sources: `AGENTS.md`\nResolved items: `@/charter/D-{1,4,6,7,21,28}` → `dev/vision/9db27a3a-charter.md`; `@/invariant/history-independent-cost`, `@/invariant/single-source-prose` → `.jit/invariants.toml`; `@/gate/jit-validate`, `@/gate/repo-validate` → `.jit/gates.toml`; `@/issue/e6a31644/requirement/REQ-12`, `@/issue/f3c8a71f/requirement/REQ-01` → respective issue descriptions\nGate evidence: `repo-validate` passed, exit 0, 2026-11-14T22:44:07.738784982+00:00; wrapper ancestry confirms coverage of all attributable commits\nTruncation recovery: Narrower plan, manifest, and investigation reads recovered relevant evidence; unrelated implementation inventories excluded\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard criteria are satisfied: D-28 records the required decision, D-1 is unchanged, item resolution and projection agree, and recorded whole-repository validation covers all attributable commits.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
