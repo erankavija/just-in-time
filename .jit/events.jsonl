@@ -26472,3 +26472,4 @@
 {"assignee":"agent:execution-lead","id":"87bd6526-e143-459a-878c-9f092ea0da53","issue_id":"851e3d88-aaee-48a0-97a0-3a5c2d3ceb74","timestamp":"2026-11-14T22:41:39.620018414Z","type":"issue_claimed"}
 {"from":"ready","id":"ae35a068-ba32-462b-bf72-525202914dc3","issue_id":"80cfe056-f082-464d-9f14-ac11ae1252c1","timestamp":"2026-11-14T22:41:39.999015261Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:execution-lead","id":"918e3b14-20dc-4aac-b343-7819b5e084c4","issue_id":"80cfe056-f082-464d-9f14-ac11ae1252c1","timestamp":"2026-11-14T22:41:39.999015261Z","type":"issue_claimed"}
+{"id":"c4a84c10-253c-4564-9c03-01c9921b995e","paths":["AGENTS.md"],"timestamp":"2026-11-14T22:43:27.575065594Z","type":"files_published"}
