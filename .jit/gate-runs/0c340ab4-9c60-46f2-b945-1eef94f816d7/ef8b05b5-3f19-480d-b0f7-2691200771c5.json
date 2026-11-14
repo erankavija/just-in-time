@@ -1,0 +1,28 @@
+{
+  "branch": null,
+  "by": "auto:executor",
+  "command": "builtin:rule_validation",
+  "commit": null,
+  "completed_at": "2026-11-14T22:30:41.952819352Z",
+  "duration_ms": 357,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "Built-in validation passed with 0 advisory finding(s)",
+    "verdict": "pass"
+  },
+  "gate_key": "coverage-preview",
+  "issue_id": "0c340ab4-9c60-46f2-b945-1eef94f816d7",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "ef8b05b5-3f19-480d-b0f7-2691200771c5",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-14T22:30:41.595321663Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Built-in validation passed with 0 advisory finding(s)"
+}

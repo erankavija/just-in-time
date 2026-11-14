@@ -15,14 +15,16 @@
   ],
   "gates_status": {
     "breakdown-review": {
-      "status": "pending",
-      "updated_at": "2026-11-14T21:19:51.315151542Z",
-      "updated_by": null
+      "run_id": "07c47a38-82d5-40fe-b4dd-260201b9b7b0",
+      "status": "failed",
+      "updated_at": "2026-11-14T22:34:28.804900164Z",
+      "updated_by": "auto:executor"
     },
     "coverage-preview": {
-      "status": "pending",
-      "updated_at": "2026-11-14T21:19:51.315151542Z",
-      "updated_by": null
+      "run_id": "ef8b05b5-3f19-480d-b0f7-2691200771c5",
+      "status": "passed",
+      "updated_at": "2026-11-14T22:30:42.083337222Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "0c340ab4-9c60-46f2-b945-1eef94f816d7",
@@ -41,5 +43,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "breakdown: Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-14T22:29:55.023852214Z"
+  "updated_at": "2026-11-14T22:34:28.804900164Z"
 }
