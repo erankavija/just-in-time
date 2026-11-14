@@ -114,6 +114,10 @@
     {
       "at": "2026-11-15T01:12",
       "decision": "Owner: hold all jit cargo runs, gates and workers from 01:50 to 04:40 for gf2's benchmark window; non-cargo work continues."
+    },
+    {
+      "at": "2026-11-15T01:18",
+      "decision": "gf2 cancelled its benchmark window; owner dropped the jit cargo hold. jit runs at most one cargo-ci at a time; a stuck pool (cargo-pool-run waiters, idle CPU) stops runs rather than retrying."
     }
   ],
   "rework_counts": {},
