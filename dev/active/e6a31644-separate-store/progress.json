@@ -110,9 +110,20 @@
     }
   ],
   "created_during_execution": [],
-  "escalations": [],
+  "escalations": [
+    {
+      "at": "2026-11-15T01:12",
+      "decision": "Owner: hold all jit cargo runs, gates and workers from 01:50 to 04:40 for gf2's benchmark window; non-cargo work continues."
+    }
+  ],
   "rework_counts": {},
-  "surfaced_pitfalls": [],
+  "surfaced_pitfalls": [
+    {
+      "at": "2026-11-15T01:10",
+      "kind": "infrastructure",
+      "note": "Host cargo pool deadlocked: gf2 gate timeouts killed token holders, and the daemon refills only when no client holds the lease. Unblocked by stopping every waiter (refill 0 -> 24 at 01:10:54). gf2 issue 18276ff1 owns the fix."
+    }
+  ],
   "pending_lead_actions": [],
   "started_at": "2026-11-14T22:42:18.122627+00:00",
   "completed_lead_actions": [
