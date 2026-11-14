@@ -1,0 +1,35 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-14T22:29:55.239676651Z",
+  "dependencies": [
+    "0c340ab4-9c60-46f2-b945-1eef94f816d7"
+  ],
+  "description": "Classify a store that is the top level of its own Git repository, mounted at `.jit/` of a code checkout, the way the engine already classifies a store outside every checkout. The invoking code checkout then supplies the code root, worktree identity, coordination directory and checkout enumeration, and the primary checkout works with no root declared.\n\n## Background\n\n- In the separate-store layout the store is its own Git repository, ignored by the code repository and mounted at `.jit/` of its primary checkout. The data-root probe classifies the store as its own checkout, so the derived worktree root equals the data root, and every command fails `failed to construct repository layout` unless `[worktree].root` is declared (`crates/jit/src/storage/worktree_paths.rs:196-219`, `crates/jit/src/commands/bootstrap.rs:131-135`; observation E1 in `dev/active/e6a31644-separate-store/investigation.md`).\n- With `[worktree] root = \"..\"` declared, every code checkout shares the store's `worktree.json`, one worktree id and the store repository's `.git/jit/` lease directory (E2, E4).\n- A store outside every checkout is already handled as a relocated store. Git facts come from the code checkout that contains the invocation (`worktree_paths.rs:165-195`). Identity lives in that checkout's own Git directory (`crates/jit/src/storage/worktree_identity.rs:195-205`, `worktree_paths.rs:355-367`). The selected store belongs to no linked checkout, so the linked-checkout write stance does not apply (`worktree_paths.rs:255`, `bootstrap.rs:311-318`). Worktree listing and lease validation enumerate the code repository's checkouts (`crates/jit/src/commands/worktree.rs:218-233`, `crates/jit/src/commands/validate.rs:1696-1714`). Tests: `crates/jit/tests/cli_repo_workflow/external_data_root_tests.rs:74-363`.\n- The classification feeds every predicate keyed on the checkout top level. These are `is_worktree` and `primary_worktree_root`/`primary_data_root` (`worktree_paths.rs:378-436`, which feed the read fallback at `crates/jit/src/storage/json.rs:806`, `:885`, `:1118`), `jit worktree info`'s `root_path`, `branch` and `is_main_worktree` (`commands/worktree.rs:131-163`), and the gate-registry guard, which compares the data checkout with `origin/main` (`commands/worktree.rs:108-126`).\n- With `JIT_DATA_DIR` set and the process in a subdirectory of a Git checkout, the code root is that subdirectory, because the non-Git worktree root is the invocation directory (`bootstrap.rs:224-232`).\n- Explicit code roots: `JIT_WORKTREE_ROOT` wins over `[worktree].root` (`bootstrap.rs:116-125`).\n\n## Success Criteria\n\n- [hard] REQ-01: In a code repository whose primary checkout mounts at `.jit/` a store that is the top level of its own Git repository, a command run from the primary checkout or any subdirectory of it succeeds with none of `JIT_DATA_DIR`, `JIT_WORKTREE_ROOT` or `[worktree].root` set, and takes the primary checkout's top level as its code root.\n- [hard] REQ-02: In that layout, a mutation from the primary checkout succeeds under the default linked-checkout write stance, because the shared store belongs to no linked checkout.\n- [hard] REQ-03: In that layout, each checkout of the code repository has its own worktree id, held in that checkout's own Git directory. Leases live under the code repository's common directory, and leases taken from two checkouts carry their two distinct ids.\n- [hard] REQ-04: In that layout, worktree listing and lease validation enumerate the code repository's checkouts, so a lease held by a live code checkout is reported with that checkout and never as belonging to a worktree that no longer exists.\n- [hard] REQ-05: In that layout, `jit worktree info` names the invoking code checkout in `root_path` and `branch`, and `is_main_worktree` is true exactly in the code repository's primary checkout. No primary-store read fallback or store divergence applies, and the gate-registry guard compares no store history.\n- [hard] REQ-06: An explicit code root still takes precedence over the derived one (`JIT_WORKTREE_ROOT` first, then `[worktree].root`), and `JIT_DATA_DIR` still takes precedence over discovery.\n- [hard] REQ-07: With an external data root selected through `JIT_DATA_DIR` and the process in a subdirectory of a Git checkout, the code root is that checkout's top level.\n- [hard] REQ-08: In the separate-store layout, a command whose invocation directory lies in no Git checkout other than the store fails with a typed error that names the store and the invocation directory.\n- [hard] REQ-09: Apart from REQ-07, the in-repository layout and a store outside every checkout resolve the same data root, code root, identity location and lease directory as before.\n- [hard] REQ-10: The storage-format reference documents the layout's classification, code-root derivation, precedence, identity and lease placement, and write-stance exemption in its root-selection, control-plane and worktree-identity sections. The configuration reference's `[worktree]` section points there for `root`.\n\n## Notes\n\n- The layout reuses the relocated-store classification rather than adding a parallel class (`@/inv/one-computation`, `@/inv/convention-convergence`). Git is reached only through the storage-owned module and the shared probe cache (`@/charter/D-21`).\n- Discovery from a linked worktree that carries no `.jit` is outside this change.\n- New tests join the existing external-data-root and write-policy fixtures (`@/inv/shared-test-contracts`).\n",
+  "documents": [],
+  "first_ready_at": "2026-11-14T22:29:55.239676651Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {},
+  "id": "851e3d88-aaee-48a0-97a0-3a5c2d3ceb74",
+  "labels": [
+    "type:task",
+    "epic:separate-store",
+    "milestone:v1.1",
+    "story:store-resolution",
+    "component:storage",
+    "component:cli",
+    "per:@/charter/D-1",
+    "per:@/charter/D-21",
+    "satisfies:e6a31644/REQ-01",
+    "satisfies:e6a31644/REQ-04",
+    "satisfies:578b433d/REQ-01"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "A store kept in its own Git repository resolves as a relocated store",
+  "updated_at": "2026-11-14T22:30:08.758053356Z"
+}

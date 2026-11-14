@@ -1,0 +1,24 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-14T22:29:55.239676651Z",
+  "dependencies": [
+    "417b8abc-fa47-4c84-93ab-1f00575df6fd"
+  ],
+  "description": "Aggregate the skill changes that let the bundled lead skills land, sweep standards and invoke their scripts in the separate-store layout and from any install location.\n\n## Success Criteria\n\n- [hard] REQ-01: The bundled skills' scripts locate the store the way jit resolves it, run from a linked worktree that carries no `.jit`, land a branch with one neutral store commit, and are invoked by paths that resolve wherever the skill is installed.\n",
+  "documents": [],
+  "gates_required": [],
+  "gates_status": {},
+  "id": "d9b5d47b-b55f-4d0d-b3d1-b8c0b12efbff",
+  "labels": [
+    "type:story",
+    "epic:separate-store",
+    "milestone:v1.1",
+    "story:skill-portability",
+    "component:tooling"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Bundled skills work in the separate-store layout and from any install location",
+  "updated_at": "2026-11-14T22:29:55.239676651Z"
+}

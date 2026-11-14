@@ -1,0 +1,32 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-14T22:29:55.239676651Z",
+  "dependencies": [
+    "0c340ab4-9c60-46f2-b945-1eef94f816d7"
+  ],
+  "description": "Record the separate-store layout as its own charter decision beside the storage decision, addressable as a charter item and listed in agent context.\n\n## Background\n\n- The charter `dev/vision/9db27a3a-charter.md` keeps a one-line decision log, scanned as addressable charter items, and a details section with Chosen, Rejected, Reasoning and Date for each decision. Its log is projected into `AGENTS.md`.\n- D-1 states that tracker state is versioned by the project's own Git history. The separate-store layout versions the store in its own repository, mounted and ignored at `.jit/` of the code repository's primary checkout and shared by every checkout; the in-repository layout stays supported.\n- Owner decisions for the layout: store history is one commit per landing, made by the landing script under the repository write lock; a commit after every mutation and a configured post-mutation hook were rejected because the commit's cost grows with the store's record count (`@/inv/history-independent-cost`) and it adds a second, interruptible step after the atomic publication. Per-checkout stores were rejected earlier (issue aeafc378), and selection through environment variables costs every shell and agent an export (issue ba7aa27a).\n\n## Success Criteria\n\n- [hard] REQ-01: The charter's decision log and details hold a new decision D-28 for the separate-store layout, with Chosen, Rejected, Reasoning and Date, citing D-1, D-4 and D-21; D-1 is unchanged.\n- [hard] REQ-02: `@/charter/D-28` resolves to the new log row, and the projected charter region in `AGENTS.md` lists it.\n- [hard] REQ-03: Whole-repository validation passes.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-14T22:29:55.239676651Z",
+  "gates_required": [
+    "repo-validate",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "80cfe056-f082-464d-9f14-ac11ae1252c1",
+  "labels": [
+    "type:task",
+    "epic:separate-store",
+    "milestone:v1.1",
+    "story:adopter-guidance",
+    "component:docs",
+    "per:@/charter/D-1",
+    "per:@/charter/D-7",
+    "satisfies:e6a31644/REQ-12",
+    "satisfies:f3c8a71f/REQ-01"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Charter records the separate-store layout as its own storage decision",
+  "updated_at": "2026-11-14T22:30:09.652932432Z"
+}

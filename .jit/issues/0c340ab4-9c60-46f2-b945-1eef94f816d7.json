@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:planning-lead",
+  "claimed_at": "2026-11-14T22:29:55.023852214Z",
   "context": {},
   "created_at": "2026-11-14T21:19:51.315151542Z",
   "dependencies": [
@@ -7,6 +8,7 @@
   ],
   "description": "After the plan-review checkpoint passes, decompose the plan for Share one tracker store kept in its own Git repository across checkouts (e6a31644) into well-ordered implementation issues.",
   "documents": [],
+  "first_ready_at": "2026-11-14T22:29:54.825987779Z",
   "gates_required": [
     "coverage-preview",
     "breakdown-review"
@@ -37,7 +39,7 @@
     "brackets:e6a31644"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "in_progress",
   "title": "breakdown: Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-14T21:19:51.315151542Z"
+  "updated_at": "2026-11-14T22:29:55.023852214Z"
 }

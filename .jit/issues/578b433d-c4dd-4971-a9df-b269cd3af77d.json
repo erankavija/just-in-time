@@ -1,0 +1,28 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-14T22:29:55.239676651Z",
+  "dependencies": [
+    "1f33e2fd-8ea7-4c70-83f4-927517f43b58",
+    "26da6a1a-6ca4-46f3-b62c-5d493c7e827b",
+    "b10b7db1-c4d5-4bd9-a34f-5dd94b374312"
+  ],
+  "description": "Aggregate the engine work that lets the primary checkout and every linked worktree of a code repository work against one store kept in its own Git repository, each with its own code root, identity and gate evidence.\n\n## Success Criteria\n\n- [hard] REQ-01: Commands, gate evaluation and validation run from the primary checkout and from a linked worktree that carries no `.jit` against the shared store, with no environment variable or root declaration, and each checkout keeps its own code root, worktree identity and gate evidence.\n",
+  "documents": [],
+  "gates_required": [],
+  "gates_status": {},
+  "id": "578b433d-c4dd-4971-a9df-b269cd3af77d",
+  "labels": [
+    "type:story",
+    "epic:separate-store",
+    "milestone:v1.1",
+    "story:store-resolution",
+    "component:storage",
+    "component:gates",
+    "component:validation"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Every checkout resolves one shared store with its own code root",
+  "updated_at": "2026-11-14T22:29:55.239676651Z"
+}

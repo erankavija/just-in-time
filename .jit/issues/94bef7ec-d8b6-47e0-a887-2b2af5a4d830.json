@@ -46,6 +46,7 @@
       "path": "dev/active/e6a31644-separate-store/breakdown.json"
     }
   ],
+  "done_at": "2026-11-14T22:29:54.825987779Z",
   "first_ready_at": "2026-11-14T21:19:51.315151542Z",
   "gates_required": [
     "plan-review"
@@ -71,7 +72,7 @@
     "type:planning"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "planning: Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-14T22:29:42.141501014Z"
+  "updated_at": "2026-11-14T22:29:54.825987779Z"
 }

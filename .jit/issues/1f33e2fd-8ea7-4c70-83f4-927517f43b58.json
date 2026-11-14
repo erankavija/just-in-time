@@ -1,0 +1,31 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-14T22:29:55.239676651Z",
+  "dependencies": [
+    "851e3d88-aaee-48a0-97a0-3a5c2d3ceb74"
+  ],
+  "description": "When the store is not versioned with the code checkout, report an unresolved unpinned document reference as a warning finding instead of a validation failure. Validating a shared store from a checkout that lacks another branch's document then passes, while the in-repository layout keeps failing on it.\n\n## Background\n\n- An unpinned reference resolves when its path is a file in the code root's working tree or exists at `HEAD` (`crates/jit/src/document/reference.rs:223-246`, `UNPINNED_REVISION` at `:40`). Evidence is read from the code checkout (`crates/jit/src/storage/json.rs:543-571`).\n- Whole-repository validation fails on the first unresolved reference with `Invalid document reference` (`crates/jit/src/commands/validate.rs:1341-1356`, requested at `:1397-1406`). Its verdict is `HistoryVerdicts::document_references` (`crates/jit/src/validation/repository.rs:220-227`).\n- In the in-repository layout an issue record and the documents it links travel on the same branch, so every checkout validates a consistent pair.\n- When one store is shared by every checkout, the store holds links made from every branch, and the checkout that validates may lack a linked document in three situations. The issue is still in progress on another branch. The issue is done but its branch has not landed. Or the validating worktree branched before the document landed.\n- The layout records a relocated worktree checkout (`WorktreePaths::checkout_git_dir()` is `Some`, `crates/jit/src/storage/worktree_paths.rs:355-367`) exactly when the store lies outside the version control of a Git code checkout that contains the invocation. That covers a store repository mounted in the code checkout and a store outside every checkout invoked from a Git checkout. Nothing is recorded for an in-repository store, with or without Git, or for a store selected through `JIT_DATA_DIR` and invoked from outside every Git checkout.\n- A pinned reference carries a commit and resolves through Git objects shared by every checkout (`reference.rs:72-83`, `json.rs:571`).\n- Report findings carry a severity, and warning findings never fail validation (`crates/jit/src/validation/report.rs:48-57`, `crates/jit/src/declarations/rules.rs:199-205`).\n\n## Success Criteria\n\n- [hard] REQ-01: When the layout records a relocated worktree checkout, whole-repository validation reports an unpinned reference that resolves neither in the code root's working tree nor at `HEAD` as a warning finding naming the issue and the path, whatever the issue's state. That finding alone does not fail validation.\n- [hard] REQ-02: In the separate-store layout, validation passes in each of these cases: from a worktree that lacks a document linked by an in-progress issue on another branch; one linked by a done issue whose branch has not landed; and one that landed after the worktree branched.\n- [hard] REQ-03: When the layout records no relocated worktree checkout, an unresolved unpinned reference fails validation as before, on an issue in any state. This holds for an in-repository store with Git, an in-repository store in a project without Git, and a `JIT_DATA_DIR` store invoked from outside every Git checkout, each covered by a test.\n- [hard] REQ-04: Pinned references resolve and fail as before in every layout.\n- [hard] REQ-05: Validation of one issue reports the same finding for that issue.\n- [hard] REQ-06: The command reference's validation and document-reference entries state the rule per layout.\n\n## Notes\n\n- The rule reads the layout already computed; it adds no Git reads and no configuration (`@/charter/D-18`, `@/inv/history-independent-cost`).\n",
+  "documents": [],
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {},
+  "id": "1f33e2fd-8ea7-4c70-83f4-927517f43b58",
+  "labels": [
+    "type:task",
+    "epic:separate-store",
+    "milestone:v1.1",
+    "story:store-resolution",
+    "component:validation",
+    "per:@/charter/D-18",
+    "satisfies:e6a31644/REQ-07",
+    "satisfies:578b433d/REQ-01"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Unresolved document links warn when the store is not versioned with the code",
+  "updated_at": "2026-11-14T22:29:55.239676651Z"
+}

@@ -1,0 +1,24 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-14T22:29:55.239676651Z",
+  "dependencies": [
+    "7b2ed423-7c67-45bc-94e3-ef3f243c88f4"
+  ],
+  "description": "Aggregate the charter decision and adopter guide for the separate-store layout.\n\n## Success Criteria\n\n- [hard] REQ-01: The charter records the separate-store layout as its own decision, and an adopter guide describes mounting the store, reaching it from linked worktrees, committing its history at landing and holding dependents with a landing gate.\n",
+  "documents": [],
+  "gates_required": [],
+  "gates_status": {},
+  "id": "f3c8a71f-8fb3-4ea5-9fa5-133df387c359",
+  "labels": [
+    "type:story",
+    "epic:separate-store",
+    "milestone:v1.1",
+    "story:adopter-guidance",
+    "component:docs"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Charter and adopter documentation describe the separate-store layout",
+  "updated_at": "2026-11-14T22:29:55.239676651Z"
+}
