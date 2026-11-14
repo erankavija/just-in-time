@@ -12,6 +12,38 @@
       "format": "markdown",
       "label": null,
       "path": "dev/active/e6a31644-separate-store/investigation.md"
+    },
+    {
+      "assets": [
+        {
+          "asset_type": "local",
+          "content_hash": "0a21c9c46b3fbdb885b83f13e4ae2d44d2ecd6c45b2d7f9ca4088d5eb57ddf51",
+          "is_shared": false,
+          "mime_type": "text/markdown",
+          "original_path": "investigation.md",
+          "resolved_path": "dev/active/e6a31644-separate-store/investigation.md"
+        },
+        {
+          "asset_type": "local",
+          "content_hash": "b863a37572319599650560a3aa4310169f7aa269478197415abb9775570f67a4",
+          "is_shared": false,
+          "mime_type": null,
+          "original_path": "breakdown.json",
+          "resolved_path": "dev/active/e6a31644-separate-store/breakdown.json"
+        }
+      ],
+      "commit": null,
+      "doc_type": null,
+      "format": "markdown",
+      "label": null,
+      "path": "dev/active/e6a31644-separate-store/plan.md"
+    },
+    {
+      "commit": null,
+      "doc_type": null,
+      "format": "markdown",
+      "label": null,
+      "path": "dev/active/e6a31644-separate-store/breakdown.json"
     }
   ],
   "first_ready_at": "2026-11-14T21:19:51.315151542Z",
@@ -40,5 +72,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "planning: Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-14T21:57:11.413857869Z"
+  "updated_at": "2026-11-14T22:07:49.539810253Z"
 }

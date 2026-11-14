@@ -1,0 +1,567 @@
+[
+  {
+    "key": "store-repository-layout",
+    "title": "A store kept in its own Git repository takes the invoking checkout as its code root",
+    "description": "Classify a store that is the top level of its own Git repository, mounted at `.jit/` of a code checkout, as the separate-store layout. A command run from that checkout then works with no root declared, takes the invoking checkout as its code root, keeps a worktree identity per checkout, and reports that code root.\n\n## Background\n\n- In the separate-store layout the store is its own Git repository, ignored by the code repository and mounted at `.jit/` of its primary checkout. The data-root probe classifies the store as its own checkout, so the derived worktree root equals the data root, and every command fails `failed to construct repository layout` unless `[worktree].root` is declared (`crates/jit/src/storage/worktree_paths.rs:196-219`, `crates/jit/src/commands/bootstrap.rs:131-135`; observation E1 in `dev/active/e6a31644-separate-store/investigation.md`).\n- With `[worktree] root = \"..\"` declared, every code checkout shares the store's `worktree.json` and one worktree id (E2, E4). `identity_file` uses the checkout's own Git directory only for a store outside every checkout (`crates/jit/src/storage/worktree_identity.rs:195-205`, `worktree_paths.rs:355-367`). That relocated-checkout path already keeps identities separate over a shared external store (`crates/jit/tests/cli_repo_workflow/external_data_root_tests.rs:74-363`).\n- `jit worktree info` reports the coordination checkout (`crates/jit/src/commands/worktree.rs:131-163`, rendered at `crates/jit/src/output/worktree.rs:26-33`). The code root is not reported (E5).\n- With `JIT_DATA_DIR` set and the process in a subdirectory of a Git checkout, the code root is that subdirectory, because the non-Git worktree root is the invocation directory (`bootstrap.rs:224-232`).\n- Explicit code roots: `JIT_WORKTREE_ROOT` wins over `[worktree].root` (`bootstrap.rs:116-125`); both resolve against the data root (`bootstrap.rs:247`).\n- Consumers, tests and documents: investigation sections 3.1 to 3.3.\n\n## Success Criteria\n\n- [hard] REQ-01: In a code repository whose primary checkout mounts at `.jit/` a store that is the top level of its own Git repository, a command run from the primary checkout or any subdirectory of it succeeds with none of `JIT_DATA_DIR`, `JIT_WORKTREE_ROOT` or `[worktree].root` set, and takes the primary checkout's top level as its code root.\n- [hard] REQ-02: In that layout, each checkout of the code repository has its own worktree id, held in that checkout's own Git directory, and leases taken from two checkouts carry their two distinct ids.\n- [hard] REQ-03: `jit worktree info` reports the resolved code root in a `code_root` field, also selectable on its own as a field; every existing field keeps its meaning, and the command's JSON schema includes the new field.\n- [hard] REQ-04: An explicit code root still takes precedence over the derived one (`JIT_WORKTREE_ROOT` first, then `[worktree].root`), and `JIT_DATA_DIR` still takes precedence over discovery.\n- [hard] REQ-05: With an external data root selected through `JIT_DATA_DIR` and the process in a subdirectory of a Git checkout, the code root is that checkout's top level.\n- [hard] REQ-06: In the separate-store layout, a command whose invocation directory lies in no Git checkout other than the store fails with a typed error that names the store and the invocation directory.\n- [hard] REQ-07: Apart from REQ-05, the in-repository layout and a store outside every checkout resolve the same data root, code root, identity location and lease directory as before.\n- [hard] REQ-08: The storage-format reference documents the layout's classification, code-root derivation, precedence and identity placement in its root-selection and worktree-identity sections; the worktree reference documents `code_root`; the configuration reference's `[worktree]` section points to the storage-format reference for `root`.\n\n## Notes\n\n- The separate-store layout is classified from Git facts the layout probe already gathers, and reuses the relocated-checkout identity and coordination path rather than adding a parallel one (`@/inv/one-computation`, `@/inv/convention-convergence`). Git is reached only through the storage-owned module and the shared probe cache (`@/charter/D-21`).\n- Leases and other coordination files stay under the store repository's common directory, which every code checkout shares.\n- Discovery from a linked worktree that carries no `.jit` is outside this change.\n- New tests join the existing external-data-root fixture (`@/inv/shared-test-contracts`).\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:store-resolution",
+      "component:storage",
+      "component:cli",
+      "per:@/charter/D-1",
+      "per:@/charter/D-21",
+      "satisfies:e6a31644/REQ-01",
+      "satisfies:e6a31644/REQ-03",
+      "satisfies:e6a31644/REQ-04",
+      "satisfies:{store-resolution.short_id}/REQ-01"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "A store that is its own Git repository resolves with the invoking checkout as code root and a per-checkout identity.",
+      "contract_refs": [
+        "separate-store-layout",
+        "code-root-field"
+      ],
+      "source_refs": [
+        "REQ-01",
+        "REQ-03",
+        "REQ-04",
+        "DEC-01",
+        "DEC-05",
+        "DEC-06",
+        "DEC-11"
+      ],
+      "terminal": {
+        "consumer_family": "repository layout classification",
+        "test_boundary": "external-data-root CLI integration tests",
+        "worker_sized_reason": "One classification added to the layout probe, with the identity and code-root facts it derives and the one output field that exposes them; every consumer reads the derived facts unchanged.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/storage/worktree_paths.rs",
+            "crates/jit/src/storage/worktree_identity.rs",
+            "crates/jit/src/commands/bootstrap.rs",
+            "crates/jit/src/commands/worktree.rs",
+            "crates/jit/src/output/worktree.rs",
+            "crates/jit/src/errors.rs",
+            "crates/jit/src/test_cli.rs",
+            "crates/jit/tests/cli_repo_workflow/external_data_root_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/worktree_cli_tests.rs",
+            "docs/reference/storage-format.md",
+            "docs/reference/worktree-validate.md",
+            "docs/reference/configuration.md",
+            "CHANGELOG.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "linked-worktree-store-discovery",
+    "title": "A linked worktree without a store finds the store its primary checkout mounts",
+    "description": "Let discovery from a linked worktree that carries no `.jit` reach the store mounted at `.jit/` of the primary checkout, when that store is its own Git repository, so every linked worktree works against the shared store with no environment variable.\n\n## Background\n\n- Discovery walks the ancestors of the start directory, returns `<ancestor>/.jit` when it holds `index.json`, and stops after the first ancestor that has a `.git` entry (`crates/jit/src/storage/discovery.rs:52-63`); the recovery variant also accepts a pending redo record (`discovery.rs:91-104`). A linked worktree's `.git` file stops the walk at the worktree's top level.\n- On no match, root selection falls back to `<current_dir>/.jit`, which yields `REPOSITORY_NOT_FOUND` (`crates/jit/src/commands/bootstrap.rs:211-216`; observation E3 in `dev/active/e6a31644-separate-store/investigation.md`). Its hint is at `crates/jit/src/storage/errors.rs:172`.\n- `WorktreePaths::primary_worktree_root` maps a checkout to the primary checkout through a common directory named `.git` (`crates/jit/src/storage/worktree_paths.rs:398-436`), but only after a store was found.\n- The server builds its repository invocation separately (`crates/server/src/lib.rs:85-97`).\n- In the in-repository layout every linked worktree carries its branch's own `.jit`, which the walk finds first.\n- Consumers and tests: investigation section 3.1.\n\n## Success Criteria\n\n- [hard] REQ-01: From a linked worktree that carries no `.jit`, or any subdirectory of it, a command with no `JIT_DATA_DIR` set uses the store at `.jit/` of the primary checkout when that store is the top level of its own Git repository, and takes the linked worktree's top level as its code root.\n- [hard] REQ-02: Recovery-mode discovery reaches the same store, so a pending redo record in the shared store is completed from a linked worktree.\n- [hard] REQ-03: A `.jit` in the primary checkout that is not its own Git repository is never selected from a linked worktree.\n- [hard] REQ-04: Discovery consults Git only when the walk stopped at a `.git` boundary without finding a store; outside Git, or when the Git probe fails, discovery and its `REPOSITORY_NOT_FOUND` error are unchanged.\n- [hard] REQ-05: When the fallback finds no usable store, the error names the path it probed in the primary checkout.\n- [hard] REQ-06: The server started from a linked worktree resolves the same store as the CLI.\n- [hard] REQ-07: The probe shares the layout probe's cache, and the Git process budget tests pass with bounds no looser than before.\n- [hard] REQ-08: The storage-format reference's root-selection section and the `REPOSITORY_NOT_FOUND` hint describe how a linked worktree reaches a mounted store repository.\n\n## Notes\n\n- Git is reached only through the storage-owned module (`@/charter/D-21`); core commands stay Git-optional (`@/charter/D-4`).\n- Discovery from inside the store directory itself stays as it is.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:store-resolution",
+      "component:storage",
+      "component:server",
+      "per:@/charter/D-4",
+      "per:@/charter/D-21",
+      "satisfies:e6a31644/REQ-01",
+      "satisfies:{store-resolution.short_id}/REQ-01"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [
+      "store-repository-layout"
+    ],
+    "planning": {
+      "outcome": "A linked worktree without .jit reaches the primary checkout's store repository through one cached Git probe.",
+      "contract_refs": [
+        "primary-store-discovery",
+        "separate-store-layout"
+      ],
+      "source_refs": [
+        "REQ-01",
+        "DEC-01",
+        "DEC-05",
+        "DEC-10"
+      ],
+      "terminal": {
+        "consumer_family": "store discovery",
+        "test_boundary": "repository-discovery CLI integration tests",
+        "worker_sized_reason": "One fallback step added to the discovery walk and its recovery variant, with the server reusing the same entry point and one error hint updated.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/storage/discovery.rs",
+            "crates/jit/src/commands/bootstrap.rs",
+            "crates/jit/src/storage/errors.rs",
+            "crates/server/src/lib.rs",
+            "crates/jit/tests/cli_repo_workflow/repo_discovery_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/git_process_budget_tests.rs",
+            "docs/reference/storage-format.md",
+            "CHANGELOG.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "gate-checkout-evidence",
+    "title": "Gate checkers run in the invoking checkout and record its branch and commit",
+    "description": "Make gate evaluation run its checkers in the resolved code root, refuse an invocation from a different checkout, and record the invoking checkout's branch and commit in the shared store.\n\n## Background\n\n- The checker's working directory is the layout's worktree root (`crates/jit/src/commands/gate_check.rs:1033-1040`) joined with the checker's `working_dir` (`gate_check.rs:1702-1709`); for stores that are not file-backed it reads the process working directory (`gate_check.rs:1034-1036`). The recorded head comes from the code checkout (`gate_check.rs:1718-1723`). Execution: `crates/jit/src/gate_execution.rs:81-131`, `:194-222`.\n- The repository invocation carries the invocation directory (`crates/jit/src/commands/bootstrap.rs:24`), but no check compares it with the code root.\n- In the separate-store layout with only `JIT_DATA_DIR` set, a checker started from a linked worktree ran in the primary checkout and recorded `main`; with `JIT_WORKTREE_ROOT` naming the linked worktree it ran there and recorded its branch (observations E6, E7 in `dev/active/e6a31644-separate-store/investigation.md`). Gate runs are published into the resolved store (E8).\n\n## Success Criteria\n\n- [hard] REQ-01: In the separate-store layout, a gate evaluated from a linked worktree runs its checker in that worktree's top level joined with the checker's working directory, and the recorded run, stored in the shared store and visible from the primary checkout, names that worktree's branch and commit.\n- [hard] REQ-02: A gate evaluated from the primary checkout of the same repository records the primary's branch and commit in the same store.\n- [hard] REQ-03: Gate evaluation whose invocation directory lies in a Git checkout other than the code root's checkout fails before any checker starts, with a typed error naming the invocation directory and the code root, and records no gate run.\n- [hard] REQ-04: The checker working directory is derived from the repository invocation for every store backend, never from the process working directory.\n- [hard] REQ-05: The storage-format reference states where checkers run, which checkout's commit a run records, and when evaluation refuses.\n\n## Notes\n\n- An invocation directory outside every Git checkout is not refused.\n- The refusal is computed in command orchestration from the invocation; domain code stays I/O-free.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:store-resolution",
+      "component:gates",
+      "per:@/charter/D-21",
+      "satisfies:e6a31644/REQ-02",
+      "satisfies:e6a31644/REQ-05",
+      "satisfies:{store-resolution.short_id}/REQ-01"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [
+      "linked-worktree-store-discovery"
+    ],
+    "planning": {
+      "outcome": "Checkers run in the invoking checkout, mismatched invocations are refused, and runs record the invoking branch and commit.",
+      "contract_refs": [
+        "checkout-mismatch-refusal",
+        "separate-store-layout"
+      ],
+      "source_refs": [
+        "REQ-02",
+        "REQ-05",
+        "DEC-01"
+      ],
+      "terminal": {
+        "consumer_family": "gate checker orchestration",
+        "test_boundary": "external-data-root CLI integration tests",
+        "worker_sized_reason": "One change to how gate orchestration takes the checker directory, with one refusal before execution and the evidence tests that observe it.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/gate_check.rs",
+            "crates/jit/src/gate_execution.rs",
+            "crates/jit/src/commands/bootstrap.rs",
+            "crates/jit/src/errors.rs",
+            "crates/jit/tests/cli_repo_workflow/external_data_root_tests.rs",
+            "docs/reference/storage-format.md",
+            "CHANGELOG.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "pending-document-links",
+    "title": "Unresolved document links of unfinished issues do not fail validation",
+    "description": "Report an unresolved unpinned document reference on an unfinished issue as a warning finding instead of a validation failure, so validating a shared store from a checkout that lacks a branch-only document passes.\n\n## Background\n\n- An unpinned reference resolves when its path is a file in the code root's working tree or exists at `HEAD` (`crates/jit/src/document/reference.rs:223-246`, `UNPINNED_REVISION` at `:40`); evidence is read from the code checkout (`crates/jit/src/storage/json.rs:543-571`).\n- Whole-repository validation fails on the first unresolved reference with `Invalid document reference` (`crates/jit/src/commands/validate.rs:1341-1356`, requested at `:1397-1406`); its verdict is `HistoryVerdicts::document_references` (`crates/jit/src/validation/repository.rs:220-227`).\n- With a store shared by every checkout, an issue in progress on a branch links a document that exists only on that branch, so validation fails in every other checkout. In the in-repository layout the issue record lives on the same branch as its document.\n- A pinned reference carries a commit and resolves through Git objects shared by every checkout (`reference.rs:72-83`, `json.rs:571`); a `HEAD` pin resolves per checkout.\n- Report findings carry a severity, and warning findings never fail validation (`crates/jit/src/validation/report.rs:48-57`, `crates/jit/src/declarations/rules.rs:199-205`).\n\n## Success Criteria\n\n- [hard] REQ-01: Whole-repository validation reports an unpinned document reference that resolves neither in the code root's working tree nor at `HEAD`, on an issue in the backlog, ready, in-progress or gated state, as a warning finding naming the issue and the path, and that finding alone does not fail validation.\n- [hard] REQ-02: The same unresolved reference on a done, rejected or archived issue fails validation as before.\n- [hard] REQ-03: Pinned references resolve and fail as before, `HEAD` pins included.\n- [hard] REQ-04: Validation of one issue reports the same finding for that issue.\n- [hard] REQ-05: The command reference's validation and document-reference entries state the rule.\n\n## Notes\n\n- The rule derives from the issue's state already in the captured image; it adds no Git reads and no configuration (`@/charter/D-18`, `@/inv/history-independent-cost`).\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:store-resolution",
+      "component:validation",
+      "per:@/charter/D-18",
+      "satisfies:e6a31644/REQ-07",
+      "satisfies:{store-resolution.short_id}/REQ-01"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Unresolved unpinned document links on unfinished issues are warnings; on finished issues they still fail.",
+      "contract_refs": [
+        "pending-document-link"
+      ],
+      "source_refs": [
+        "REQ-07",
+        "DEC-08"
+      ],
+      "terminal": {
+        "consumer_family": "whole-repository document-reference verdict",
+        "test_boundary": "validation harness tests",
+        "worker_sized_reason": "One verdict split by issue state inside the document-reference pass, with its finding and reference text.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/validate.rs",
+            "crates/jit/src/validation/repository.rs",
+            "crates/jit/src/validation/report.rs",
+            "crates/jit/src/document/reference.rs",
+            "docs/reference/cli-commands.md",
+            "CHANGELOG.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "store-resolution",
+    "title": "Every checkout resolves one shared store with its own code root",
+    "description": "Aggregate the engine work that lets the primary checkout and every linked worktree of a code repository work against one store kept in its own Git repository, each with its own code root, identity and gate evidence.\n\n## Success Criteria\n\n- [hard] REQ-01: Commands, gate evaluation and validation run from the primary checkout and from a linked worktree that carries no `.jit` against the shared store, with no environment variable or root declaration, and each checkout keeps its own code root, worktree identity and gate evidence.\n",
+    "type": "story",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:store-resolution",
+      "component:storage",
+      "component:gates",
+      "component:validation"
+    ],
+    "gates": [],
+    "depends_on": [
+      "gate-checkout-evidence",
+      "pending-document-links"
+    ],
+    "planning": {
+      "outcome": "The engine resolves one shared store repository from every checkout, each keeping its own code root.",
+      "contract_refs": [],
+      "source_refs": [
+        "REQ-01",
+        "REQ-02",
+        "REQ-03",
+        "REQ-04",
+        "REQ-05",
+        "REQ-07"
+      ]
+    }
+  },
+  {
+    "key": "landing-store-commit",
+    "title": "Landing commits a separate store's pending state as one neutral store commit",
+    "description": "Make the landing script commit the store repository's pending state as one neutral commit when the store is its own Git repository, and make no tracker commit in the code repository, while the in-repository layout lands as before.\n\n## Background\n\n- The landing script runs its body inside `jit worktree exec`, so the sync commit and the merge hold the repository write lock (`.agents/skills/jit-execution-lead/scripts/land.sh:40-41`). It commits `.jit` in the code repository as `chore(jit): sync tracker` (`land.sh:24-28`), excludes machine-local files by name (`land.sh:18-19`), refuses a set `JIT_DATA_DIR` (`land.sh:37`), and takes the code checkout from `git rev-parse --show-toplevel` (`land.sh:38`). The neutral sync commit under the write lock was decided by issue aeafc378.\n- In the separate-store layout the store repository accumulates modified records, new records and machine-local files (locks, `worktree.json`) between landings (observation E8 in `dev/active/e6a31644-separate-store/investigation.md`); `jit init` writes no ignore rule for that machine-local state.\n- `jit worktree info` reports the resolved data root and the code root as fields.\n- The test suite builds only in-repository fixtures and asserts the `JIT_DATA_DIR` refusal (`.agents/skills/jit-execution-lead/scripts/test-land.sh:54-55`, `:186-189`).\n\n## Success Criteria\n\n- [hard] REQ-01: The script takes the store from the data root jit resolves in the invocation directory, and no longer refuses a set `JIT_DATA_DIR`.\n- [hard] REQ-02: When the store is the top level of its own Git repository, landing commits every pending change in that repository except machine-local files (lock files, `tmp/`, `worktree.json`, the server log and pid file) as one commit with the neutral sync message, before the merge and inside the same write lock; it makes no commit touching `.jit` in the code repository, and with nothing pending it makes no store commit.\n- [hard] REQ-03: When the store lies inside the code checkout, landing makes one neutral sync commit of `.jit` in the code repository and then merges, as before.\n- [hard] REQ-04: Any other store location is refused, naming the data root, before any commit or merge.\n- [hard] REQ-05: A conflicting merge in the separate-store layout aborts, names the paths and keeps the store commit.\n- [hard] REQ-06: The landing test suite builds a separate-store fixture (a code repository ignoring `.jit/`, a store repository at `.jit/` of its primary checkout, and a linked worktree branch) and asserts REQ-02, REQ-04 and REQ-05, including that machine-local files stay uncommitted.\n- [hard] REQ-07: The worktree dispatch protocol's landing step states what is committed in each layout.\n\n## Notes\n\n- One machine-local exclusion list serves both layouts.\n- Owner decision: store history is one commit per landing; a commit per mutation or a post-mutation hook was rejected (`@/inv/history-independent-cost`).\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:skill-portability",
+      "component:tooling",
+      "per:@/charter/D-1",
+      "satisfies:e6a31644/REQ-06",
+      "satisfies:e6a31644/REQ-09",
+      "satisfies:{skill-portability.short_id}/REQ-01"
+    ],
+    "gates": [
+      "land-script-test",
+      "code-review"
+    ],
+    "depends_on": [
+      "store-repository-layout"
+    ],
+    "planning": {
+      "outcome": "Landing makes one neutral store commit in the separate-store layout and none in the code repository.",
+      "contract_refs": [
+        "landing-store-commit",
+        "script-store-location"
+      ],
+      "source_refs": [
+        "REQ-06",
+        "REQ-09",
+        "DEC-02",
+        "DEC-07"
+      ],
+      "terminal": {
+        "consumer_family": "landing script",
+        "test_boundary": "landing script test suite",
+        "worker_sized_reason": "One script gains a store classification with one commit path per layout, plus its fixture and one protocol paragraph.",
+        "footprint": {
+          "touches": [
+            ".agents/skills/jit-execution-lead/scripts/land.sh",
+            ".agents/skills/jit-execution-lead/scripts/test-land.sh",
+            ".agents/skills/jit-execution-lead/references/worktree-dispatch-protocol.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "standards-scripts-split-roots",
+    "title": "Standards scan and fix take the code root and the store separately",
+    "description": "Give the standards scan and fix scripts separate code-root and store inputs, each defaulting to what jit resolves, so they run from a linked worktree that carries no `.jit`.\n\n## Background\n\n- `standards-scan.sh` takes one `root` (`.agents/skills/jit-project-lead/scripts/standards-scan.sh:73`), exits 2 without `$root/.jit` (`:82-86`), reads `$root/.jit/config.toml` (`:88-120`), resolves documents under `$root` (`:111`, `:422`, `:432`) and runs jit after `cd \"$root\"` (`:141`).\n- `standards-fix.sh` takes one positional root (`.agents/skills/jit-project-lead/scripts/standards-fix.sh:64-86`), requires `$root/.jit` (`:95-98`), passes `$root` to the scanner (`:117`) and runs jit after `cd \"$root\"` (`:419`, `:443`, `:456`).\n- `jit worktree info` reports the resolved data root and code root as fields.\n- Their test suites build `jit init` fixtures only (investigation sections 3.5 and 3.6 in `dev/active/e6a31644-separate-store/investigation.md`).\n\n## Success Criteria\n\n- [hard] REQ-01: Each script accepts the code root and the store as separate inputs; an omitted code root defaults to the code root jit resolves in the invocation directory, and an omitted store to the data root jit resolves.\n- [hard] REQ-02: Each script reads tracker configuration from the store, resolves documents under the code root, and neither tests for nor reads `<code root>/.jit`.\n- [hard] REQ-03: Run from a linked worktree that carries no `.jit` in the separate-store layout, the scan reports findings for that worktree's documents and the fix applies its corrections to the shared store.\n- [hard] REQ-04: A store that cannot be resolved exits 2 with a message naming the path tried.\n- [hard] REQ-05: Both test suites cover REQ-01 to REQ-04 over a separate-store fixture with a linked worktree, and each script's usage text documents both inputs.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:skill-portability",
+      "component:tooling",
+      "satisfies:e6a31644/REQ-08",
+      "satisfies:e6a31644/REQ-09",
+      "satisfies:{skill-portability.short_id}/REQ-01"
+    ],
+    "gates": [
+      "standards-scan-test",
+      "standards-fix-test",
+      "code-review"
+    ],
+    "depends_on": [
+      "linked-worktree-store-discovery"
+    ],
+    "planning": {
+      "outcome": "The standards scripts read the store and the code root separately and run from a linked worktree without .jit.",
+      "contract_refs": [
+        "script-store-location",
+        "code-root-field"
+      ],
+      "source_refs": [
+        "REQ-08",
+        "REQ-09"
+      ],
+      "terminal": {
+        "consumer_family": "standards sweep scripts",
+        "test_boundary": "standards scan and fix test suites",
+        "worker_sized_reason": "One root split applied to a scanner and the fixer that wraps it; the fixer passes the same two inputs through, and both suites share one fixture shape.",
+        "footprint": {
+          "touches": [
+            ".agents/skills/jit-project-lead/scripts/standards-scan.sh",
+            ".agents/skills/jit-project-lead/scripts/standards-fix.sh",
+            ".agents/skills/jit-project-lead/scripts/test-standards-scan.sh",
+            ".agents/skills/jit-project-lead/scripts/test-standards-fix.sh"
+          ]
+        },
+        "warning_overrides": {
+          "multiple-test-boundaries": "The fixer runs the scanner, so both suites gate one shared root interface; splitting them would leave the fixer passing a root form the scanner no longer accepts."
+        }
+      }
+    }
+  },
+  {
+    "key": "skill-paths-portable",
+    "title": "Skill documents and scripts resolve paths wherever the skill is installed",
+    "description": "Make every bundled skill document invoke its scripts by a path relative to the skill's own base directory, and make the remaining skill scripts locate the store the way jit resolves it, so the skills work from a profile install at `.agents/skills/`, from a user-level install, and from a linked worktree without `.jit`.\n\n## Background\n\n- Skill documents invoke scripts at `.agents/skills/<skill>/...`, which resolves only when the skill is installed into the repository; a user-level install (for example `~/.claude/skills/<skill>`) breaks every invocation. The inventory of documents, eval prompts and script headers is investigation section 3.4 in `dev/active/e6a31644-separate-store/investigation.md`.\n- Skill documents tell agents to read tracker files at `<cwd>/.jit` (same section, last list), and the manifest tool's `--config` defaults to `.jit/config.toml` (`.agents/skills/jit-planning-lead/scripts/breakdown_manifest.py:538`).\n- `jit worktree info` reports the resolved data root as a field; the worker-dispatch script already takes the store from it (`.agents/skills/jit-execution-lead/scripts/dispatch-worker-worktree.sh:76`).\n- This repository's gate commands in `.jit/gates.toml` run the scripts from the repository root; they are repository-local policy.\n- The `jit-dogfood` profile installs every skill file at `.agents/skills/...` of the adopting repository (`profiles/jit-dogfood/manifest.toml:487-499`).\n\n## Success Criteria\n\n- [hard] REQ-01: Every skill document, reference and eval prompt under `.agents/skills/` names its own skill's files by a path relative to that skill's base directory and another skill's files relative to the sibling skill's base directory; none names a script by an `.agents/skills/...` path or an absolute host path.\n- [hard] REQ-02: Each skill's top-level document states once that its paths are relative to the skill's base directory.\n- [hard] REQ-03: Script headers and usage messages under `.agents/skills/*/scripts/` name scripts relative to their skill's base directory.\n- [hard] REQ-04: Skill documents direct agents to tracker files in the store jit resolves, not to `<cwd>/.jit`.\n- [hard] REQ-05: The manifest tool's configuration default is the configuration file of the store jit resolves in the invocation directory, and its test suite covers that default.\n- [hard] REQ-06: No skill script other than a test or eval fixture that builds its own repository tests for, reads or writes `<checkout>/.jit`.\n- [hard] REQ-07: This repository's gate commands and the profile's install paths are unchanged.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:skill-portability",
+      "component:tooling",
+      "component:docs",
+      "satisfies:e6a31644/REQ-09",
+      "satisfies:e6a31644/REQ-10",
+      "satisfies:{skill-portability.short_id}/REQ-01"
+    ],
+    "gates": [
+      "manifest-tool-test",
+      "code-review"
+    ],
+    "depends_on": [
+      "landing-store-commit",
+      "standards-scripts-split-roots"
+    ],
+    "planning": {
+      "outcome": "Skill documents use base-relative script paths, and the manifest tool takes its configuration from the store jit resolves.",
+      "contract_refs": [
+        "skill-relative-paths",
+        "script-store-location"
+      ],
+      "source_refs": [
+        "REQ-09",
+        "REQ-10",
+        "DEC-09"
+      ],
+      "terminal": {
+        "consumer_family": "bundled skill path references",
+        "test_boundary": "manifest tool test suite",
+        "worker_sized_reason": "One path convention applied across three skills' documents and script headers, plus one default in the manifest tool; the sweep runs after the script changes that touch the same headers.",
+        "footprint": {
+          "touches": [
+            ".agents/skills/jit-execution-lead/SKILL.md",
+            ".agents/skills/jit-execution-lead/references/worktree-dispatch-protocol.md",
+            ".agents/skills/jit-execution-lead/evals/evals.json",
+            ".agents/skills/jit-execution-lead/scripts/check-leak-into-main.sh",
+            ".agents/skills/jit-execution-lead/scripts/dispatch-worker-worktree.sh",
+            ".agents/skills/jit-execution-lead/scripts/reclaim-worker-worktree.sh",
+            ".agents/skills/jit-project-lead/SKILL.md",
+            ".agents/skills/jit-project-lead/scripts/standards-scan.sh",
+            ".agents/skills/jit-project-lead/scripts/standards-fix.sh",
+            ".agents/skills/jit-project-lead/scripts/test-standards-scan.sh",
+            ".agents/skills/jit-project-lead/scripts/test-standards-fix.sh",
+            ".agents/skills/jit-planning-lead/SKILL.md",
+            ".agents/skills/jit-planning-lead/references/breakdown.md",
+            ".agents/skills/jit-planning-lead/references/researcher-prompt.md",
+            ".agents/skills/jit-planning-lead/references/investigator-prompt.md",
+            ".agents/skills/jit-planning-lead/references/breakdown-analysis-prompt.md",
+            ".agents/skills/jit-planning-lead/references/synthesizer-prompt.md",
+            ".agents/skills/jit-planning-lead/evals/evals.json",
+            ".agents/skills/jit-planning-lead/scripts/breakdown_manifest.py",
+            ".agents/skills/jit-planning-lead/evals/test-manifest-tool.sh"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "skill-portability",
+    "title": "Bundled skills work in the separate-store layout and from any install location",
+    "description": "Aggregate the skill changes that let the bundled lead skills land, sweep standards and invoke their scripts in the separate-store layout and from any install location.\n\n## Success Criteria\n\n- [hard] REQ-01: The bundled skills' scripts locate the store the way jit resolves it, run from a linked worktree that carries no `.jit`, land a branch with one neutral store commit, and are invoked by paths that resolve wherever the skill is installed.\n",
+    "type": "story",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:skill-portability",
+      "component:tooling"
+    ],
+    "gates": [],
+    "depends_on": [
+      "skill-paths-portable"
+    ],
+    "planning": {
+      "outcome": "The bundled skills work against a separate store and from any install location.",
+      "contract_refs": [],
+      "source_refs": [
+        "REQ-06",
+        "REQ-08",
+        "REQ-09",
+        "REQ-10"
+      ]
+    }
+  },
+  {
+    "key": "separate-store-charter-decision",
+    "title": "Charter records the separate-store layout as its own storage decision",
+    "description": "Record the separate-store layout as its own charter decision beside the storage decision, addressable as a charter item and listed in agent context.\n\n## Background\n\n- The charter `dev/vision/9db27a3a-charter.md` keeps a one-line decision log, scanned as addressable charter items, and a details section with Chosen, Rejected, Reasoning and Date for each decision. Its log is projected into `AGENTS.md`.\n- D-1 states that tracker state is versioned by the project's own Git history. The separate-store layout versions the store in its own repository, mounted and ignored at `.jit/` of the code repository's primary checkout and shared by every checkout; the in-repository layout stays supported.\n- Owner decisions for the layout: store history is one commit per landing, made by the landing script under the repository write lock; a commit after every mutation and a configured post-mutation hook were rejected because the commit's cost grows with the store's record count (`@/inv/history-independent-cost`) and it adds a second, interruptible step after the atomic publication. Per-checkout stores were rejected earlier (issue aeafc378), and selection through environment variables costs every shell and agent an export (issue ba7aa27a).\n\n## Success Criteria\n\n- [hard] REQ-01: The charter's decision log and details hold a new decision D-28 for the separate-store layout, with Chosen, Rejected, Reasoning and Date, citing D-1, D-4 and D-21; D-1 is unchanged.\n- [hard] REQ-02: `@/charter/D-28` resolves to the new log row, and the projected charter region in `AGENTS.md` lists it.\n- [hard] REQ-03: Whole-repository validation passes.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:adopter-guidance",
+      "component:docs",
+      "per:@/charter/D-1",
+      "per:@/charter/D-7",
+      "satisfies:e6a31644/REQ-12",
+      "satisfies:{adopter-guidance.short_id}/REQ-01"
+    ],
+    "gates": [
+      "repo-validate",
+      "code-review"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Charter decision D-28 records the separate-store layout and its landing-commit history.",
+      "contract_refs": [],
+      "source_refs": [
+        "REQ-12",
+        "DEC-02",
+        "DEC-03",
+        "DEC-12"
+      ],
+      "terminal": {
+        "consumer_family": "vision charter",
+        "test_boundary": "whole-repository validation",
+        "worker_sized_reason": "One charter entry and one projection render.",
+        "footprint": {
+          "touches": [
+            "dev/vision/9db27a3a-charter.md",
+            "AGENTS.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "separate-store-guide",
+    "title": "Adopter guide for a tracker store kept in its own Git repository",
+    "description": "Write the adopter how-to for keeping the tracker store in its own Git repository shared by every checkout, citing the storage-format reference for classification and precedence.\n\n## Background\n\n- No document describes mounting the store as its own repository, how linked worktrees reach it, committing its history, or holding dependents with a landing gate. The candidate homes and every layout-dependent document are listed in investigation sections 3.7 and 3.8 of `dev/active/e6a31644-separate-store/investigation.md`.\n- Under the canonical-home decision (`@/charter/D-13`), the layout's classification and precedence live in the storage-format reference's root-selection section; the task-oriented setup has no home yet.\n- In this layout a linked worktree finds the store mounted at `.jit/` of the primary checkout with no environment variable, the code root is the invoking checkout, and each checkout keeps its own worktree identity.\n- The bundled landing script commits the store repository's pending state, without machine-local files, as one neutral commit per landing, and makes no tracker commit in the code repository.\n- Holding dependents needs no engine change: a required gate whose checker passes only when the issue's commits are on the main branch keeps the issue short of done until its branch has merged.\n\n## Success Criteria\n\n- [hard] REQ-01: A how-to guide in `docs/how-to/` walks an adopter through creating the store repository or moving an existing store into one, ignoring `.jit/` in the code repository, and mounting the store at `.jit/` of the primary checkout, and states that linked worktrees reach it with no environment variable or root declaration.\n- [hard] REQ-02: The guide states how store history is committed: one neutral store commit per landing, machine-local files excluded.\n- [hard] REQ-03: The guide shows a landing gate that holds dependents until merge, with a gate declaration and a checker command; the checker, run in a scratch repository, passes for an issue whose attributed commits are on the main branch and fails otherwise, and the completion notes record that run.\n- [hard] REQ-04: The guide cites the storage-format reference for classification and precedence rather than restating them; the documentation index, the multi-agent coordination guide, the parallel-worktrees tutorial and the custom-gates guide link to it where they describe sharing the store or landing gates.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:adopter-guidance",
+      "component:docs",
+      "per:@/charter/D-13",
+      "satisfies:e6a31644/REQ-11",
+      "satisfies:{adopter-guidance.short_id}/REQ-01"
+    ],
+    "gates": [
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [
+      "gate-checkout-evidence",
+      "landing-store-commit",
+      "separate-store-charter-decision"
+    ],
+    "planning": {
+      "outcome": "Adopters can mount, use, commit and gate a separate tracker store from one how-to guide.",
+      "contract_refs": [
+        "separate-store-layout",
+        "landing-store-commit"
+      ],
+      "source_refs": [
+        "REQ-11",
+        "DEC-04"
+      ],
+      "terminal": {
+        "consumer_family": "adopter how-to documentation",
+        "test_boundary": "documentation review",
+        "worker_sized_reason": "One new guide plus four one-line links from existing documents.",
+        "footprint": {
+          "creates": [
+            "docs/how-to/separate-tracker-store.md"
+          ],
+          "touches": [
+            "docs/index.md",
+            "docs/how-to/multi-agent-coordination.md",
+            "docs/tutorials/parallel-work-worktrees.md",
+            "docs/how-to/custom-gates.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "adopter-guidance",
+    "title": "Charter and adopter documentation describe the separate-store layout",
+    "description": "Aggregate the charter decision and adopter guide for the separate-store layout.\n\n## Success Criteria\n\n- [hard] REQ-01: The charter records the separate-store layout as its own decision, and an adopter guide describes mounting the store, reaching it from linked worktrees, committing its history at landing and holding dependents with a landing gate.\n",
+    "type": "story",
+    "priority": "normal",
+    "labels": [
+      "epic:separate-store",
+      "milestone:v1.1",
+      "story:adopter-guidance",
+      "component:docs"
+    ],
+    "gates": [],
+    "depends_on": [
+      "separate-store-guide"
+    ],
+    "planning": {
+      "outcome": "The layout is recorded in the charter and documented for adopters.",
+      "contract_refs": [],
+      "source_refs": [
+        "REQ-11",
+        "REQ-12"
+      ]
+    }
+  }
+]
