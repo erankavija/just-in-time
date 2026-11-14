@@ -16,7 +16,7 @@
           "id": "80cfe056-f082-464d-9f14-ac11ae1252c1",
           "short_id": "80cfe056",
           "key": "separate-store-charter-decision",
-          "status": "in_progress"
+          "status": "done"
         },
         {
           "id": "b10b7db1-c4d5-4bd9-a34f-5dd94b374312",
@@ -113,8 +113,9 @@
   "escalations": [],
   "rework_counts": {},
   "surfaced_pitfalls": [],
-  "pending_lead_actions": [
-    "After separate-store-charter-decision is done: add per:@/charter/D-28 to the container, every terminal except the charter task, and the three stories (plan DEC-12)."
-  ],
-  "started_at": "2026-11-14T22:42:18.122627+00:00"
+  "pending_lead_actions": [],
+  "started_at": "2026-11-14T22:42:18.122627+00:00",
+  "completed_lead_actions": [
+    "Added per:@/charter/D-28 to the container, every terminal except the charter task, and the three stories (DEC-12), commit 19024bffb."
+  ]
 }
