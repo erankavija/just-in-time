@@ -541,6 +541,6 @@ one that adds it (D-18).
   export.
 - **Reasoning:** Many checkouts and agents work one project concurrently. One
   store mounted at a derived location gives them a single state with no setting
-  to keep, and a landing commit records its history at a cost bounded by the
-  landing.
+  to keep, and its history costs one commit per landing instead of one per
+  mutation.
 - **Date:** 2026-11-15
