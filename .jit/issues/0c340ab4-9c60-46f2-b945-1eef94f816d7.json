@@ -1,0 +1,43 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-14T21:19:51.315151542Z",
+  "dependencies": [
+    "94bef7ec-d8b6-47e0-a887-2b2af5a4d830"
+  ],
+  "description": "After the plan-review checkpoint passes, decompose the plan for Share one tracker store kept in its own Git repository across checkouts (e6a31644) into well-ordered implementation issues.",
+  "documents": [],
+  "gates_required": [
+    "coverage-preview",
+    "breakdown-review"
+  ],
+  "gates_status": {
+    "breakdown-review": {
+      "status": "pending",
+      "updated_at": "2026-11-14T21:19:51.315151542Z",
+      "updated_by": null
+    },
+    "coverage-preview": {
+      "status": "pending",
+      "updated_at": "2026-11-14T21:19:51.315151542Z",
+      "updated_by": null
+    }
+  },
+  "id": "0c340ab4-9c60-46f2-b945-1eef94f816d7",
+  "labels": [
+    "epic:separate-store",
+    "milestone:v1.1",
+    "component:core",
+    "component:cli",
+    "component:tooling",
+    "per:@/charter/D-1",
+    "per:@/charter/D-4",
+    "per:@/charter/D-21",
+    "type:breakdown",
+    "brackets:e6a31644"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "breakdown: Share one tracker store kept in its own Git repository across checkouts",
+  "updated_at": "2026-11-14T21:19:51.315151542Z"
+}

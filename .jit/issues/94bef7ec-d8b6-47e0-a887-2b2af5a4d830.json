@@ -1,0 +1,35 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-14T21:19:51.315151542Z",
+  "dependencies": [],
+  "description": "Plan Share one tracker store kept in its own Git repository across checkouts (e6a31644) against every hard success criterion, write the concise design at dev/active/e6a31644-separate-store/plan.md and its authoritative sibling breakdown manifest, and link both to this planning issue.",
+  "documents": [],
+  "first_ready_at": "2026-11-14T21:19:51.315151542Z",
+  "gates_required": [
+    "plan-review"
+  ],
+  "gates_status": {
+    "plan-review": {
+      "status": "pending",
+      "updated_at": "2026-11-14T21:19:51.315151542Z",
+      "updated_by": null
+    }
+  },
+  "id": "94bef7ec-d8b6-47e0-a887-2b2af5a4d830",
+  "labels": [
+    "epic:separate-store",
+    "milestone:v1.1",
+    "component:core",
+    "component:cli",
+    "component:tooling",
+    "per:@/charter/D-1",
+    "per:@/charter/D-4",
+    "per:@/charter/D-21",
+    "type:planning"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "planning: Share one tracker store kept in its own Git repository across checkouts",
+  "updated_at": "2026-11-14T21:19:51.315151542Z"
+}

@@ -1,0 +1,37 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-14T21:19:49.898288010Z",
+  "dependencies": [
+    "0c340ab4-9c60-46f2-b945-1eef94f816d7"
+  ],
+  "description": "Support a tracker store kept in its own Git repository and shared by every checkout of the code repository, so an adopter can version tracker history apart from code and every linked worktree works against one store.\n\n## Background\n\nToday the store lives inside the code repository, one copy per branch: each linked worktree carries its own `.jit`, gate runs recorded in a worktree stay on that branch, and every write from the primary checkout leaves `.jit/events.jsonl` modified beside other sessions' lines. An adopter (gf2) is moving its store into an independent Git repository mounted as an ignored checkout at `.jit/` of the primary checkout. Linked worktrees then carry no `.jit` and reach the shared store only through `JIT_DATA_DIR`.\n\nThe bundled skills assume the in-repository layout. The landing script commits `.jit` in the code repository and refuses a set `JIT_DATA_DIR`. The standards scan and fix scripts take one root that serves as both the code root and the tracker root, and exit 2 from a linked worktree without `.jit`. Skill documents invoke their scripts at `.agents/skills/...`, a path that exists only in this repository. Validation fails in every checkout lacking a branch-only document that an unpinned link names.\n\nHolding dependents until code has merged needs no engine change: a required gate whose checker passes only when the issue's commits are on the main branch keeps the issue short of done.\n\n## Success Criteria\n\n- [hard] REQ-01: A command run in a linked worktree that carries no `.jit` uses the primary checkout's store, and the invoking checkout as its code root, with no `JIT_DATA_DIR` set.\n- [hard] REQ-02: Gate evaluation runs its checkers in the resolved code root, and refuses, naming both paths, when the invocation directory lies in a different checkout.\n- [hard] REQ-03: `jit worktree info` reports the code root alongside the data root.\n- [hard] REQ-04: Checkouts that share one store each keep their own worktree identity, so claims and leases taken from different checkouts stay distinct.\n- [hard] REQ-05: Gate runs evaluated from a linked worktree are recorded in the shared store, where every other checkout reads them.\n- [hard] REQ-06: A repository whose store is its own Git repository can declare that each mutation is committed to the store's repository; each such commit holds exactly the files that mutation wrote.\n- [hard] REQ-07: Validating the shared store from a checkout that lacks a branch-only document does not fail on a link to that document.\n- [hard] REQ-08: The landing script lands a branch when the store is a separate Git repository, making no tracker commit in the code repository.\n- [hard] REQ-09: The standards scan and fix scripts take the code root and the store separately and run from a linked worktree that carries no `.jit`.\n- [hard] REQ-10: Every skill script that calls jit or reads tracker files locates the store the way jit resolves it, and never assumes `<checkout>/.jit`.\n- [hard] REQ-11: Every skill document invokes the skill's scripts by a path that resolves wherever the skill is installed.\n- [hard] REQ-12: Adopter documentation describes the separate-store setup: mounting the store, how linked worktrees reach it, committing its history, and holding dependents with a landing gate.\n\n## Notes\n\nThe in-repository layout stays supported; the separate store is an additional, declared layout (`@/charter/D-1`, `@/charter/D-4`). Store commits go through the storage-owned git module (`@/charter/D-21`). Event-log rotation and an engine-level landing hold are out of scope. The landing script's neutral sync commit in the in-repository layout was decided by issue aeafc378 and stays.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-14T21:19:49.898288010Z",
+  "gates_required": [
+    "repo-validate"
+  ],
+  "gates_status": {
+    "repo-validate": {
+      "status": "pending",
+      "updated_at": "2026-11-14T21:19:51.315151542Z",
+      "updated_by": null
+    }
+  },
+  "id": "e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8",
+  "labels": [
+    "epic:separate-store",
+    "milestone:v1.1",
+    "component:core",
+    "component:cli",
+    "component:tooling",
+    "per:@/charter/D-1",
+    "per:@/charter/D-4",
+    "per:@/charter/D-21",
+    "type:epic"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Share one tracker store kept in its own Git repository across checkouts",
+  "updated_at": "2026-11-14T21:19:51.315151542Z"
+}
