@@ -29,7 +29,7 @@
     "satisfies:578b433d/REQ-01"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "A store kept in its own Git repository resolves as a relocated store",
-  "updated_at": "2026-11-14T22:30:08.758053356Z"
+  "updated_at": "2026-11-14T22:41:10.876183210Z"
 }

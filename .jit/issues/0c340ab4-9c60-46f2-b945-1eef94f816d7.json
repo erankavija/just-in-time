@@ -8,6 +8,7 @@
   ],
   "description": "After the plan-review checkpoint passes, decompose the plan for Share one tracker store kept in its own Git repository across checkouts (e6a31644) into well-ordered implementation issues.",
   "documents": [],
+  "done_at": "2026-11-14T22:41:10.876183210Z",
   "first_ready_at": "2026-11-14T22:29:54.825987779Z",
   "gates_required": [
     "coverage-preview",
@@ -15,9 +16,9 @@
   ],
   "gates_status": {
     "breakdown-review": {
-      "run_id": "7e36d9ac-903e-4ad8-876e-591a15797174",
-      "status": "failed",
-      "updated_at": "2026-11-14T22:37:49.572099387Z",
+      "run_id": "3f27a2fb-5abc-47aa-a2f6-2b23b490f89d",
+      "status": "passed",
+      "updated_at": "2026-11-14T22:41:05.557568405Z",
       "updated_by": "auto:executor"
     },
     "coverage-preview": {
@@ -41,7 +42,7 @@
     "brackets:e6a31644"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "breakdown: Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-14T22:37:49.572099387Z"
+  "updated_at": "2026-11-14T22:41:10.876183210Z"
 }

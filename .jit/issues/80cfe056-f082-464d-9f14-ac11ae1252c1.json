@@ -26,7 +26,7 @@
     "satisfies:f3c8a71f/REQ-01"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Charter records the separate-store layout as its own storage decision",
-  "updated_at": "2026-11-14T22:30:09.652932432Z"
+  "updated_at": "2026-11-14T22:41:10.876183210Z"
 }

@@ -28,7 +28,7 @@
     "satisfies:578b433d/REQ-01"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Worktree information reports the data root and code root without Git",
-  "updated_at": "2026-11-14T22:30:09.204122244Z"
+  "updated_at": "2026-11-14T22:41:10.876183210Z"
 }
