@@ -22,10 +22,11 @@
     "component:validation",
     "per:@/charter/D-18",
     "satisfies:e6a31644/REQ-07",
-    "satisfies:578b433d/REQ-01"
+    "satisfies:578b433d/REQ-01",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "Unresolved document links warn when the store is not versioned with the code",
-  "updated_at": "2026-11-14T22:29:55.239676651Z"
+  "updated_at": "2026-11-14T22:45:51.928461070Z"
 }

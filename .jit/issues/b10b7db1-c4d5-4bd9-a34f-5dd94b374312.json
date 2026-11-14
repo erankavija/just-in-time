@@ -25,10 +25,11 @@
     "per:@/charter/D-18",
     "satisfies:e6a31644/REQ-03",
     "satisfies:e6a31644/REQ-09",
-    "satisfies:578b433d/REQ-01"
+    "satisfies:578b433d/REQ-01",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "ready",
   "title": "Worktree information reports the data root and code root without Git",
-  "updated_at": "2026-11-14T22:41:10.876183210Z"
+  "updated_at": "2026-11-14T22:45:52.997014031Z"
 }

@@ -30,10 +30,11 @@
     "per:@/charter/D-1",
     "per:@/charter/D-4",
     "per:@/charter/D-21",
-    "type:epic"
+    "type:epic",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-14T22:30:10.019067071Z"
+  "updated_at": "2026-11-14T22:45:51.206425795Z"
 }

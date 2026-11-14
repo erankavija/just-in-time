@@ -27,10 +27,11 @@
     "per:@/charter/D-21",
     "satisfies:e6a31644/REQ-01",
     "satisfies:e6a31644/REQ-04",
-    "satisfies:578b433d/REQ-01"
+    "satisfies:578b433d/REQ-01",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "in_progress",
   "title": "A store kept in its own Git repository resolves as a relocated store",
-  "updated_at": "2026-11-14T22:41:39.620018414Z"
+  "updated_at": "2026-11-14T22:45:52.699934675Z"
 }

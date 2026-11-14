@@ -23,10 +23,11 @@
     "per:@/charter/D-1",
     "satisfies:e6a31644/REQ-06",
     "satisfies:e6a31644/REQ-09",
-    "satisfies:d9b5d47b/REQ-01"
+    "satisfies:d9b5d47b/REQ-01",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "Landing commits a separate store's pending state as one neutral store commit",
-  "updated_at": "2026-11-14T22:29:55.239676651Z"
+  "updated_at": "2026-11-14T22:45:51.612028400Z"
 }

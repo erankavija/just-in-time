@@ -15,10 +15,11 @@
     "epic:separate-store",
     "milestone:v1.1",
     "story:skill-portability",
-    "component:tooling"
+    "component:tooling",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "Bundled skills work in the separate-store layout and from any install location",
-  "updated_at": "2026-11-14T22:29:55.239676651Z"
+  "updated_at": "2026-11-14T22:45:52.453193434Z"
 }

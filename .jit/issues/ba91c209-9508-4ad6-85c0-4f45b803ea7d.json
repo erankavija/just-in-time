@@ -23,10 +23,11 @@
     "component:tooling",
     "satisfies:e6a31644/REQ-08",
     "satisfies:e6a31644/REQ-09",
-    "satisfies:d9b5d47b/REQ-01"
+    "satisfies:d9b5d47b/REQ-01",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "Standards scan and fix take the code root and the store separately",
-  "updated_at": "2026-11-14T22:29:55.239676651Z"
+  "updated_at": "2026-11-14T22:45:52.575977576Z"
 }

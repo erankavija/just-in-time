@@ -8,6 +8,7 @@
   ],
   "description": "Record the separate-store layout as its own charter decision beside the storage decision, addressable as a charter item and listed in agent context.\n\n## Background\n\n- The charter `dev/vision/9db27a3a-charter.md` keeps a one-line decision log, scanned as addressable charter items, and a details section with Chosen, Rejected, Reasoning and Date for each decision. Its log is projected into `AGENTS.md`.\n- D-1 states that tracker state is versioned by the project's own Git history. The separate-store layout versions the store in its own repository, mounted and ignored at `.jit/` of the code repository's primary checkout and shared by every checkout; the in-repository layout stays supported.\n- Owner decisions for the layout: store history is one commit per landing, made by the landing script under the repository write lock; a commit after every mutation and a configured post-mutation hook were rejected because the commit's cost grows with the store's record count (`@/inv/history-independent-cost`) and it adds a second, interruptible step after the atomic publication. Per-checkout stores were rejected earlier (issue aeafc378), and selection through environment variables costs every shell and agent an export (issue ba7aa27a).\n\n## Success Criteria\n\n- [hard] REQ-01: The charter's decision log and details hold a new decision D-28 for the separate-store layout, with Chosen, Rejected, Reasoning and Date, citing D-1, D-4 and D-21; D-1 is unchanged.\n- [hard] REQ-02: `@/charter/D-28` resolves to the new log row, and the projected charter region in `AGENTS.md` lists it.\n- [hard] REQ-03: Whole-repository validation passes.\n",
   "documents": [],
+  "done_at": "2026-11-14T22:45:50.952007234Z",
   "first_ready_at": "2026-11-14T22:29:55.239676651Z",
   "gates_required": [
     "repo-validate",
@@ -40,7 +41,7 @@
     "satisfies:f3c8a71f/REQ-01"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Charter records the separate-store layout as its own storage decision",
-  "updated_at": "2026-11-14T22:45:38.844781684Z"
+  "updated_at": "2026-11-14T22:45:50.952007234Z"
 }

@@ -19,10 +19,11 @@
     "story:store-resolution",
     "component:storage",
     "component:gates",
-    "component:validation"
+    "component:validation",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "Every checkout resolves one shared store with its own code root",
-  "updated_at": "2026-11-14T22:29:55.239676651Z"
+  "updated_at": "2026-11-14T22:45:52.829194349Z"
 }

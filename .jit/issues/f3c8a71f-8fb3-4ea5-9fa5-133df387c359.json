@@ -15,10 +15,11 @@
     "epic:separate-store",
     "milestone:v1.1",
     "story:adopter-guidance",
-    "component:docs"
+    "component:docs",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "Charter and adopter documentation describe the separate-store layout",
-  "updated_at": "2026-11-14T22:29:55.239676651Z"
+  "updated_at": "2026-11-14T22:45:51.343236497Z"
 }

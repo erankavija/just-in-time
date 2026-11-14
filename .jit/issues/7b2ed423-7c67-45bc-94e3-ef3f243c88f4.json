@@ -23,10 +23,11 @@
     "component:docs",
     "per:@/charter/D-13",
     "satisfies:e6a31644/REQ-11",
-    "satisfies:f3c8a71f/REQ-01"
+    "satisfies:f3c8a71f/REQ-01",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "Adopter guide for a tracker store kept in its own Git repository",
-  "updated_at": "2026-11-14T22:29:55.239676651Z"
+  "updated_at": "2026-11-14T22:45:52.110119462Z"
 }

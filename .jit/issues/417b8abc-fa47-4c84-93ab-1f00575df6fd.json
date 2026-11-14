@@ -26,10 +26,11 @@
     "component:docs",
     "satisfies:e6a31644/REQ-09",
     "satisfies:e6a31644/REQ-10",
-    "satisfies:d9b5d47b/REQ-01"
+    "satisfies:d9b5d47b/REQ-01",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "Skill documents and scripts resolve paths wherever the skill is installed",
-  "updated_at": "2026-11-14T22:29:55.239676651Z"
+  "updated_at": "2026-11-14T22:45:52.285370602Z"
 }

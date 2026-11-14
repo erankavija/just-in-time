@@ -25,10 +25,11 @@
     "per:@/charter/D-21",
     "satisfies:e6a31644/REQ-01",
     "satisfies:e6a31644/REQ-04",
-    "satisfies:578b433d/REQ-01"
+    "satisfies:578b433d/REQ-01",
+    "per:@/charter/D-28"
   ],
   "priority": "normal",
   "state": "backlog",
   "title": "A linked worktree without a store finds the store its primary checkout mounts",
-  "updated_at": "2026-11-14T22:29:55.239676651Z"
+  "updated_at": "2026-11-14T22:45:51.742605492Z"
 }
