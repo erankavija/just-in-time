@@ -125,6 +125,7 @@ The v1.0 vision charter's decision log is projected from `dev/vision/9db27a3a-ch
 - **D-25** — Reads return a retryable conflict instead of waiting on writers
 - **D-26** — Redo records bind worktree writes to their original root
 - **D-27** — Recovery completes committed work before write policy governs new work
+- **D-28** — A tracker store may live in its own Git repository, shared by every checkout of the code repository
 <!-- jit:charter:end -->
 
 <!-- jit:dogfood-guidance:begin -->
