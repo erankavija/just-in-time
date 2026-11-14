@@ -305,9 +305,29 @@ A lifecycle timestamp dropped by a writer lacking these fields stays unset.
 ## Data and Worktree Roots
 
 The data root holds issues and configuration. `JIT_DATA_DIR` selects it when
-set; otherwise JIT discovers `.jit/` from the invocation. A separate worktree
-root can name the code checkout, including when the data root is a separate Git
-checkout or a `.jit/` directory with its own `.git`:
+set; otherwise JIT discovers `.jit/` from the invocation. JIT classifies the
+selected data root by its Git checkout:
+
+- **In a checkout**: the data root lies below the top level of a Git checkout,
+  such as a `.jit/` the code repository tracks. That checkout supplies
+  every Git fact.
+- **Relocated**: the data root lies outside every checkout, or is the top level
+  of its own Git repository, such as a `.jit/` store repository mounted in a
+  code checkout and ignored by it. The Git checkout containing the invocation
+  supplies every Git fact: code root, branch, worktree identity, claims
+  coordination and the checkouts `jit worktree list` and `jit validate --leases`
+  enumerate. JIT reads no history of a store repository, so `jit hooks install`
+  refuses with `REQUIRES_GIT`. A relocated store belongs to no linked checkout,
+  so the [linked-checkout write policy](configuration.md#write_policy) never
+  refuses a write to it, and no primary-store read fallback or store divergence
+  applies.
+
+A store repository opened from a directory in no other Git checkout, such as
+the store itself, fails with `REQUIRES_GIT`; the error names the store and the
+invocation directory.
+
+A separate worktree root can name the code checkout, including when the data
+root is in a separate Git checkout:
 
 ```toml
 [worktree]
@@ -315,11 +335,11 @@ root = ".."
 ```
 
 `[worktree].root` and `JIT_WORKTREE_ROOT` accept absolute paths or paths relative
-to the selected data root. The environment variable takes precedence. With
-neither set, JIT uses the top level of the Git checkout containing the data
-root. If the data root is outside Git, it uses the discovered `.jit/` parent
-when that is the selected data root, or otherwise the invocation directory. A
-selected root must be an
+to the selected data root. The environment variable takes precedence, and
+either one takes precedence over the derived root. With neither set, JIT uses
+the top level of the Git checkout that supplies the Git facts. With no such
+checkout, it uses the discovered `.jit/` parent when that is the selected data
+root, or otherwise the invocation directory. A selected root must be an
 existing directory outside the data root and cannot contain symlinks in its
 ancestry. Invalid selections report the path and the setting that supplied it.
 
@@ -331,9 +351,10 @@ Gate checkers run from the code worktree root (or their configured subdirectory)
 and gate runs record that checkout's commit and branch. Explicit branch-drift
 validation and worktree-relative documents also use the code checkout. The
 history guard for gate-registry mutations uses the data repository's history;
-an external data root outside Git does not inherit the code checkout's history.
-Claims coordination uses the data repository's Git common directory, as
-[the control-plane reference](#the-gitjit-control-plane) describes.
+a relocated data root has none and does not inherit the code checkout's history.
+Claims coordination uses the Git common directory of the checkout that supplies
+the Git facts, as [the control-plane reference](#the-gitjit-control-plane)
+describes.
 
 ## Configuration File
 
@@ -520,7 +541,8 @@ the **shared control plane**, not `.jit/`. `.jit/` is per-worktree data;
 `.git/jit/` is shared across every worktree of the same repository (via git's
 common directory), because a lease must be visible to every worktree racing to
 claim the same issue. The repository is the one holding the data root; for a
-data root outside every checkout, it is the one holding the invoking directory.
+[relocated](#data-and-worktree-roots) data root, it is the code repository
+holding the invoking directory, never a store repository's own.
 `jit claim` requires the `git` executable on `PATH` and a Git repository for
 this reason ([Git Optional](../concepts/guarantees.md#git-optional)): with
 neither, it fails with exit code 10 rather than falling back to a
@@ -538,8 +560,8 @@ per-worktree lease store.
 
 A lease names its holder's `worktree_id`, which
 [Worktree Identity](#worktree-identity) defines. A primary checkout's identity
-files can sit in this directory over a data root outside every checkout, and are
-separate from the claims state.
+files can sit in this directory over a relocated data root, and are separate
+from the claims state.
 
 - **`leases/{issue-id}.json`**: the issue's lease. Each record carries
   `lease_id`, `issue_id`, `agent_id`, `worktree_id`, `branch`, `ttl_secs`,
@@ -572,11 +594,12 @@ Each checkout has one stable `worktree_id`, recorded in a machine-local
 `worktree.json` with its branch and top-level path. The file's location follows
 the data root:
 
-- **A data root inside a checkout** has one owner and holds the file:
+- **A data root in a checkout** has one owner and holds the file:
   `<data root>/worktree.json`. A copy reaching a linked checkout gets a new
   identity.
-- **A data root outside every checkout**, invoked from inside one, can serve many
-  checkouts, so each keeps its file in its own git directory:
+- **A [relocated](#data-and-worktree-roots) data root**, outside every checkout
+  or its own repository's top level, invoked from a code checkout, can serve
+  many checkouts, so each keeps its file in its own git directory:
   `<git dir>/jit/worktree.json`, beside the `worktree.lock` that serializes changes
   to it. `git rev-parse --absolute-git-dir` names that directory: the common
   directory for a primary checkout, `<common dir>/worktrees/<name>` for a linked
