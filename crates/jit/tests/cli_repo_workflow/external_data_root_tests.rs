@@ -474,3 +474,30 @@ fn test_worktree_info_over_store_repository_outside_every_code_checkout_names_bo
         outside.root()
     );
 }
+
+#[test]
+fn test_issue_list_from_inside_store_repository_without_selection_names_store_and_invocation_dir() {
+    let (primary, _linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let inside = primary.at("main/.jit/issues");
+
+    for invoker in [primary.at("main/.jit"), inside] {
+        let refused = invoker
+            .command(["issue", "list", "--json"])
+            .output()
+            .unwrap();
+
+        assert!(!refused.status.success(), "{refused:?}");
+        let failure: Value = serde_json::from_slice(&refused.stdout).unwrap();
+        assert_eq!(
+            failure["error"]["code"].as_str(),
+            Some(ErrorCode::RequiresGit.as_str()),
+            "{failure}"
+        );
+        let details = &failure["error"]["details"];
+        assert_eq!(Path::new(details["store"].as_str().unwrap()), store);
+        assert_eq!(
+            Path::new(details["invocation_dir"].as_str().unwrap()),
+            invoker.root()
+        );
+    }
+}

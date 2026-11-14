@@ -10,7 +10,8 @@
 //! does not cross a `.git` boundary — once an ancestor containing `.git` has
 //! been checked (inclusive) and found not to hold an initialized `.jit`,
 //! discovery halts there rather than escaping into an unrelated ancestor's
-//! `.jit`. The walk is naturally bounded: `Path::ancestors` yields a finite
+//! `.jit`; a boundary that is itself an initialized `.jit` is a store kept in
+//! its own repository, selected from inside. The walk is naturally bounded: `Path::ancestors` yields a finite
 //! chain that ends at the filesystem root, so there is no unbounded traversal.
 //!
 //! An explicit `JIT_DATA_DIR` override always takes precedence over discovery;
@@ -32,6 +33,17 @@ fn discovery_index_path(worktree: &Path, data: &Path) -> Result<PathBuf, Reposit
     layout.resolve(&VirtualPath::INDEX)
 }
 
+/// A store discovery selected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscoveredStore {
+    /// The selected data root.
+    pub data_root: PathBuf,
+    /// The root Git-optional commands use when the store is outside Git: the
+    /// directory holding the `.jit`, or the invocation directory when the walk
+    /// started inside a store that is its own repository's top level.
+    pub worktree_root: PathBuf,
+}
+
 /// Walk upward from `start`, using `exists` to probe each candidate path, to
 /// find the nearest ancestor directory containing an initialized `.jit`
 /// repository.
@@ -48,18 +60,13 @@ fn discovery_index_path(worktree: &Path, data: &Path) -> Result<PathBuf, Reposit
 ///
 /// Stops as soon as an ancestor containing `.git` has been checked (inclusive)
 /// and found not to hold an initialized `.jit` — it does not consult any
-/// ancestor above that directory.
-pub fn discover_from(start: &Path, exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
-    for ancestor in start.ancestors() {
-        let candidate = ancestor.join(".jit");
-        if exists(&discovery_index_path(ancestor, &candidate).ok()?) {
-            return Some(candidate);
-        }
-        if exists(&ancestor.join(".git")) {
-            break;
-        }
-    }
-    None
+/// ancestor above that directory. A boundary ancestor that is itself an
+/// initialized `.jit` is a store kept in its own repository and is selected,
+/// with `start` as its worktree root.
+pub fn discover_from(start: &Path, exists: impl Fn(&Path) -> bool) -> Option<DiscoveredStore> {
+    discover_with(start, &exists, |parent, data| {
+        Some(exists(&discovery_index_path(parent, data).ok()?))
+    })
 }
 
 /// Find the nearest ancestor of `start` (inclusive) that contains an
@@ -73,7 +80,7 @@ pub fn discover_from(start: &Path, exists: impl Fn(&Path) -> bool) -> Option<Pat
 ///
 /// Does not consult the `JIT_DATA_DIR` override — callers must check that
 /// first, as it always takes precedence over discovery.
-pub fn discover_jit_dir(start: &Path) -> Option<PathBuf> {
+pub fn discover_jit_dir(start: &Path) -> Option<DiscoveredStore> {
     discover_from(start, Path::exists)
 }
 
@@ -83,21 +90,44 @@ pub fn discover_jit_dir(start: &Path) -> Option<PathBuf> {
 /// redo record under the data root's scratch directory, so a repository whose
 /// index a crash left unwritten still reaches the session open that applies it.
 /// A random bare `.jit/` still does not capture discovery.
-pub fn discover_recovery_jit_dir(start: &Path) -> Option<PathBuf> {
+pub fn discover_recovery_jit_dir(start: &Path) -> Option<DiscoveredStore> {
     discover_recovery_from(start, Path::exists)
 }
 
 /// Pure core of [`discover_recovery_jit_dir`].
-pub fn discover_recovery_from(start: &Path, exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+pub fn discover_recovery_from(
+    start: &Path,
+    exists: impl Fn(&Path) -> bool,
+) -> Option<DiscoveredStore> {
+    discover_with(start, &exists, |parent, data| {
+        let initialized = exists(&discovery_index_path(parent, data).ok()?);
+        Some(initialized || exists(&data.join(RECORD_SCRATCH_DIR).join(RECORD_FILE_NAME)))
+    })
+}
+
+/// The walk shared by both discoveries; `holds_store(parent, data)` answers
+/// whether `data`, mounted in `parent`, is a store, and `None` aborts the walk.
+fn discover_with(
+    start: &Path,
+    exists: impl Fn(&Path) -> bool,
+    holds_store: impl Fn(&Path, &Path) -> Option<bool>,
+) -> Option<DiscoveredStore> {
     for ancestor in start.ancestors() {
-        let jit = ancestor.join(".jit");
-        let initialized = exists(&discovery_index_path(ancestor, &jit).ok()?);
-        let pending_record = exists(&jit.join(RECORD_SCRATCH_DIR).join(RECORD_FILE_NAME));
-        if initialized || pending_record {
-            return Some(jit);
+        let candidate = ancestor.join(".jit");
+        if holds_store(ancestor, &candidate)? {
+            return Some(DiscoveredStore {
+                data_root: candidate,
+                worktree_root: ancestor.to_path_buf(),
+            });
         }
         if exists(&ancestor.join(".git")) {
-            break;
+            let parent = ancestor.parent()?;
+            let is_own_store = ancestor.file_name() == Some(std::ffi::OsStr::new(".jit"))
+                && holds_store(parent, ancestor)?;
+            return is_own_store.then(|| DiscoveredStore {
+                data_root: ancestor.to_path_buf(),
+                worktree_root: start.to_path_buf(),
+            });
         }
     }
     None
@@ -116,6 +146,11 @@ mod tests {
         move |p: &Path| set.contains(p)
     }
 
+    /// The data root a discovery selected.
+    fn data_root(discovered: Option<DiscoveredStore>) -> Option<PathBuf> {
+        discovered.map(|store| store.data_root)
+    }
+
     /// Path to the `index.json` marker inside a `.jit` at `dir`, the presence
     /// of which is what makes a directory count as an initialized repository.
     fn index_in(dir: &str) -> PathBuf {
@@ -126,7 +161,7 @@ mod tests {
     #[test]
     fn test_discover_from_finds_jit_in_current_directory() {
         let set = HashSet::from([index_in("/repo")]);
-        let found = discover_from(Path::new("/repo"), exists_in(set));
+        let found = data_root(discover_from(Path::new("/repo"), exists_in(set)));
         assert_eq!(found, Some(PathBuf::from("/repo/.jit")));
     }
 
@@ -134,7 +169,10 @@ mod tests {
     fn test_discover_from_walks_up_from_nested_subdirectory() {
         // REQ-01: a deeply nested cwd resolves to the repo root's `.jit`.
         let set = HashSet::from([index_in("/repo")]);
-        let found = discover_from(Path::new("/repo/crates/jit/src"), exists_in(set));
+        let found = data_root(discover_from(
+            Path::new("/repo/crates/jit/src"),
+            exists_in(set),
+        ));
         assert_eq!(found, Some(PathBuf::from("/repo/.jit")));
     }
 
@@ -150,10 +188,10 @@ mod tests {
             RepositoryRootEvidence::new(data, "test-data", true),
         )
         .unwrap();
-        let found = discover_from(
+        let found = data_root(discover_from(
             &layout.resolve(&VirtualPath::ISSUES).unwrap(),
             exists_in(set),
-        );
+        ));
         assert_eq!(found, Some(PathBuf::from("/repo/.jit")));
     }
 
@@ -166,7 +204,7 @@ mod tests {
             PathBuf::from("/shared/.jit"), // bare, no index.json -> skipped
             index_in("/shared/proj"),      // initialized repo
         ]);
-        let found = discover_from(Path::new("/shared/proj/sub"), exists_in(set));
+        let found = data_root(discover_from(Path::new("/shared/proj/sub"), exists_in(set)));
         assert_eq!(found, Some(PathBuf::from("/shared/proj/.jit")));
     }
 
@@ -175,7 +213,7 @@ mod tests {
         // A bare `.jit` and nothing initialized anywhere resolves to None, so
         // the caller reports "not found" rather than binding to the partial dir.
         let set = HashSet::from([PathBuf::from("/shared/.jit")]);
-        let found = discover_from(Path::new("/shared/tmp/xyz"), exists_in(set));
+        let found = data_root(discover_from(Path::new("/shared/tmp/xyz"), exists_in(set)));
         assert_eq!(found, None);
     }
 
@@ -187,7 +225,10 @@ mod tests {
             index_in("/workspace"),                // unrelated ancestor repo
             PathBuf::from("/workspace/repo/.git"), // boundary
         ]);
-        let found = discover_from(Path::new("/workspace/repo/sub"), exists_in(set));
+        let found = data_root(discover_from(
+            Path::new("/workspace/repo/sub"),
+            exists_in(set),
+        ));
         assert_eq!(found, None);
     }
 
@@ -196,7 +237,7 @@ mod tests {
         // The directory containing `.git` is still checked for `.jit` before
         // the boundary halts discovery (the boundary is inclusive).
         let set = HashSet::from([index_in("/repo"), PathBuf::from("/repo/.git")]);
-        let found = discover_from(Path::new("/repo/sub"), exists_in(set));
+        let found = data_root(discover_from(Path::new("/repo/sub"), exists_in(set)));
         assert_eq!(found, Some(PathBuf::from("/repo/.jit")));
     }
 
@@ -204,7 +245,10 @@ mod tests {
     fn test_discover_from_returns_none_when_nothing_found_up_to_root() {
         // REQ-05: the walk terminates (rather than looping forever) when
         // nothing matches anywhere up to the filesystem root.
-        let found = discover_from(Path::new("/a/b/c/d/e/f"), exists_in(HashSet::new()));
+        let found = data_root(discover_from(
+            Path::new("/a/b/c/d/e/f"),
+            exists_in(HashSet::new()),
+        ));
         assert_eq!(found, None);
     }
 
@@ -213,7 +257,7 @@ mod tests {
         // REQ-05, restated at the root itself: with no `.git` anywhere and no
         // `.jit` anywhere, the walk still reaches "/" and halts rather than
         // panicking or looping.
-        let found = discover_from(Path::new("/x/y"), exists_in(HashSet::new()));
+        let found = data_root(discover_from(Path::new("/x/y"), exists_in(HashSet::new())));
         assert_eq!(found, None);
     }
 
@@ -228,7 +272,7 @@ mod tests {
         let nested = temp.path().join("a/b");
         fs::create_dir_all(&nested).unwrap();
 
-        let found = discover_jit_dir(&nested);
+        let found = data_root(discover_jit_dir(&nested));
         assert_eq!(found, Some(temp.path().join(".jit")));
     }
 
@@ -243,7 +287,7 @@ mod tests {
         let nested = temp.path().join("a/b");
         fs::create_dir_all(&nested).unwrap();
 
-        let found = discover_jit_dir(&nested);
+        let found = data_root(discover_jit_dir(&nested));
         assert_eq!(found, None);
     }
 
@@ -256,7 +300,7 @@ mod tests {
         let nested = temp.path().join("a/b");
         fs::create_dir_all(&nested).unwrap();
 
-        let found = discover_jit_dir(&nested);
+        let found = data_root(discover_jit_dir(&nested));
         assert_eq!(found, None);
     }
 
@@ -268,14 +312,71 @@ mod tests {
                 .join(RECORD_SCRATCH_DIR)
                 .join(RECORD_FILE_NAME),
         ]);
-        let found = discover_recovery_from(Path::new("/repo/sub"), exists_in(set));
+        let found = data_root(discover_recovery_from(
+            Path::new("/repo/sub"),
+            exists_in(set),
+        ));
         assert_eq!(found, Some(PathBuf::from("/repo/.jit")));
     }
 
     #[test]
     fn test_recovery_discovery_still_skips_unrelated_bare_jit() {
         let set = HashSet::from([PathBuf::from("/repo/.git"), PathBuf::from("/repo/.jit")]);
-        let found = discover_recovery_from(Path::new("/repo/sub"), exists_in(set));
+        let found = data_root(discover_recovery_from(
+            Path::new("/repo/sub"),
+            exists_in(set),
+        ));
         assert_eq!(found, None);
+    }
+
+    /// The markers of a store at `<dir>/.jit` that is its own repository's top level.
+    fn own_store_markers(dir: &str) -> [PathBuf; 2] {
+        [index_in(dir), PathBuf::from(dir).join(".jit/.git")]
+    }
+
+    #[test]
+    fn test_discover_from_inside_a_store_kept_in_its_own_repository_selects_it_from_the_start() {
+        let set = HashSet::from(own_store_markers("/code"));
+        let start = Path::new("/code/.jit/issues");
+
+        let found = discover_from(start, exists_in(set));
+
+        assert_eq!(
+            found,
+            Some(DiscoveredStore {
+                data_root: PathBuf::from("/code/.jit"),
+                worktree_root: start.to_path_buf(),
+            })
+        );
+    }
+
+    #[test]
+    fn test_discover_from_a_boundary_not_named_jit_never_selects_it_as_a_store() {
+        let set = HashSet::from([
+            PathBuf::from("/project/.git"),
+            discovery_index_path(Path::new("/"), Path::new("/project")).unwrap(),
+        ]);
+
+        assert_eq!(
+            discover_from(Path::new("/project/sub"), exists_in(set)),
+            None
+        );
+    }
+
+    #[test]
+    fn test_recovery_discovery_inside_a_store_kept_in_its_own_repository_finds_a_pending_record() {
+        let set = HashSet::from([
+            PathBuf::from("/code/.jit/.git"),
+            PathBuf::from("/code/.jit")
+                .join(RECORD_SCRATCH_DIR)
+                .join(RECORD_FILE_NAME),
+        ]);
+
+        let found = data_root(discover_recovery_from(
+            Path::new("/code/.jit"),
+            exists_in(set),
+        ));
+
+        assert_eq!(found, Some(PathBuf::from("/code/.jit")));
     }
 }

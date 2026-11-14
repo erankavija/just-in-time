@@ -9,7 +9,7 @@ use crate::errors::{
     WorktreeRootSource,
 };
 use crate::repository_state::{MutationContextAnnotation, RepositoryLayout};
-use crate::storage::discovery::{discover_jit_dir, discover_recovery_jit_dir};
+use crate::storage::discovery::{discover_jit_dir, discover_recovery_jit_dir, DiscoveredStore};
 use crate::storage::repository_state_store::is_leftover_record_failure;
 use crate::storage::{
     discover_repository_layout, JsonFileStorage, RepositoryStateStore,
@@ -213,29 +213,24 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
 /// The data root and the worktree root used outside Git.
 ///
 /// Discovery walks up like git's: it stops at the first ancestor holding
-/// `.jit/` and never crosses a `.git` boundary. Absent a match it falls back to
+/// `.jit/` and never crosses a `.git` boundary, selecting the boundary itself
+/// when it is a `.jit/` store kept in its own repository. Absent a match it falls back to
 /// `<current_dir>/.jit`, so validation's "repository not found" names a
 /// sensible path.
 pub(super) fn select_data_root(invocation: &RepositoryInvocation) -> (PathBuf, PathBuf) {
     let current_dir = &invocation.current_dir;
-    let discovered_root = |discovered: Option<PathBuf>| {
+    let discovered_root = |discovered: Option<DiscoveredStore>| {
         discovered.map_or_else(
             || (current_dir.join(".jit"), current_dir.clone()),
-            |discovered| {
-                let worktree_root = discovered
-                    .parent()
-                    .map_or_else(|| current_dir.clone(), Path::to_path_buf);
-                (discovered, worktree_root)
-            },
+            |discovered| (discovered.data_root, discovered.worktree_root),
         )
     };
     match &invocation.data_dir_override {
         Some(custom_dir) => {
             let target = normalize_absolute_path(&current_dir.join(custom_dir));
             let worktree_root = discover_jit_dir(current_dir)
-                .filter(|candidate| candidate == &target)
-                .and_then(|candidate| candidate.parent().map(Path::to_path_buf))
-                .unwrap_or_else(|| current_dir.clone());
+                .filter(|candidate| candidate.data_root == target)
+                .map_or_else(|| current_dir.clone(), |candidate| candidate.worktree_root);
             (target, worktree_root)
         }
         None if invocation.is_init => (current_dir.join(".jit"), current_dir.clone()),
