@@ -47,6 +47,7 @@ one that adds it (D-18).
 - D-25: Reads return a retryable conflict instead of waiting on writers
 - D-26: Redo records bind worktree writes to their original root
 - D-27: Recovery completes committed work before write policy governs new work
+- D-28: A tracker store may live in its own Git repository, shared by every checkout of the code repository
 
 ## Decision Details
 
@@ -521,3 +522,25 @@ one that adds it (D-18).
   these boundaries preserves one replay mechanism and one policy computation
   (D-18/D-20), with D-26 retaining original-target validation.
 - **Date:** 2026-11-05
+
+### D-28: A separate-store layout beside the in-repository store
+
+- **Chosen:** Tracker state may be versioned in its own Git repository, mounted
+  at `.jit/` of the code repository's primary checkout, ignored by the code
+  repository, and shared by every checkout. Store history is one commit per
+  landing, made by the landing script under the repository write lock. The
+  in-repository layout of D-1 stays supported and unchanged. jit discovers the
+  store and its code checkout through the git CLI (D-21) and reads no store
+  history; core commands stay Git-optional (D-4).
+- **Rejected:** An engine commit after every mutation, or a configured
+  post-mutation hook: the commit costs time proportional to the store's record
+  count (`@/inv/history-independent-cost`) and adds a second, interruptible
+  step after the atomic publication. A store per checkout (issue aeafc378),
+  which splits one project's state across branches. Selection through
+  environment variables (issue ba7aa27a), which costs every shell and agent an
+  export.
+- **Reasoning:** Many checkouts and agents work one project concurrently. One
+  store mounted at a derived location gives them a single state with no setting
+  to keep, and its history costs one commit per landing instead of one per
+  mutation.
+- **Date:** 2026-11-15

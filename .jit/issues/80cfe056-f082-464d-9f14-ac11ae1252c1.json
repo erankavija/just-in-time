@@ -13,7 +13,20 @@
     "repo-validate",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "code-review": {
+      "run_id": "c1852126-7626-4f78-a49f-92ad89c1b84b",
+      "status": "passed",
+      "updated_at": "2026-11-14T22:45:38.844781684Z",
+      "updated_by": "auto:executor"
+    },
+    "repo-validate": {
+      "run_id": "a10cd55d-125e-498b-916b-a670adfccafd",
+      "status": "passed",
+      "updated_at": "2026-11-14T22:44:11.845184195Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "80cfe056-f082-464d-9f14-ac11ae1252c1",
   "labels": [
     "type:task",
@@ -29,5 +42,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Charter records the separate-store layout as its own storage decision",
-  "updated_at": "2026-11-14T22:41:39.999015261Z"
+  "updated_at": "2026-11-14T22:45:38.844781684Z"
 }
