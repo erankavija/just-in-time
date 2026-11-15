@@ -14,7 +14,26 @@
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "ccdbaf01-e0ef-496a-98b7-92eff158b041",
+      "status": "passed",
+      "updated_at": "2026-11-15T15:35:36.435590803Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "48384783-1e59-4f20-a171-694dd3a09325",
+      "status": "passed",
+      "updated_at": "2026-11-15T15:34:34.166835354Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "7f4573c9-a4ef-4ef5-bf02-843c7c5b64de",
+      "status": "passed",
+      "updated_at": "2026-11-15T15:29:35.031552538Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "b10b7db1-c4d5-4bd9-a34f-5dd94b374312",
   "labels": [
     "type:task",
@@ -32,5 +51,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Worktree information reports the data root and code root without Git",
-  "updated_at": "2026-11-15T15:12:51.174386416Z"
+  "updated_at": "2026-11-15T15:35:36.435590803Z"
 }
