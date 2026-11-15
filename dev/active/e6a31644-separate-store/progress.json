@@ -63,7 +63,7 @@
           "id": "ba91c209-9508-4ad6-85c0-4f45b803ea7d",
           "short_id": "ba91c209",
           "key": "standards-scripts-split-roots",
-          "status": "dispatched"
+          "status": "done"
         }
       ]
     },
@@ -127,7 +127,8 @@
   "rework_counts": {
     "851e3d88": 1,
     "7c78bf8b": 2,
-    "1f33e2fd": 1
+    "1f33e2fd": 1,
+    "ba91c209": 2
   },
   "surfaced_pitfalls": [
     {
@@ -233,6 +234,20 @@
       "vendor": "claude",
       "model": "sonnet",
       "reason": "alternation: Claude; two shell scripts and their test suites, well specified"
+    },
+    {
+      "issue": "ba91c209",
+      "attempt": "rework 1",
+      "vendor": "claude",
+      "model": "sonnet",
+      "reason": "same tier: F1 store precedence, F2 relative env; lead fixed F3 gate inputs"
+    },
+    {
+      "issue": "ba91c209",
+      "attempt": "rework 2",
+      "vendor": "claude",
+      "model": "sonnet",
+      "reason": "same tier: relative JIT_WORKTREE_ROOT is data-root relative"
     }
   ]
 }
