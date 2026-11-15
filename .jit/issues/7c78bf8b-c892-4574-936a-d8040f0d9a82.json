@@ -16,15 +16,15 @@
   ],
   "gates_status": {
     "code-review": {
-      "run_id": "ca31c3ba-d8b0-4a42-bd62-fcc9291edf7f",
-      "status": "failed",
-      "updated_at": "2026-11-15T15:45:36.589986525Z",
+      "run_id": "145e4a08-18da-46d6-b7cd-c472a0318929",
+      "status": "passed",
+      "updated_at": "2026-11-15T15:49:18.088154624Z",
       "updated_by": "auto:executor"
     },
     "land-script-test": {
-      "run_id": "e3fda16a-da4e-41a2-933f-4baaebf2751e",
+      "run_id": "3d63ee49-e345-4ca9-8243-dec973207c1c",
       "status": "passed",
-      "updated_at": "2026-11-15T15:42:21.662692933Z",
+      "updated_at": "2026-11-15T15:46:35.310648303Z",
       "updated_by": "auto:executor"
     }
   },
@@ -44,5 +44,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Landing commits a separate store's pending state as one neutral store commit",
-  "updated_at": "2026-11-15T15:45:36.589986525Z"
+  "updated_at": "2026-11-15T15:49:18.088154624Z"
 }
