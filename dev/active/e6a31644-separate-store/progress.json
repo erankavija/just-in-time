@@ -10,7 +10,7 @@
           "id": "851e3d88-aaee-48a0-97a0-3a5c2d3ceb74",
           "short_id": "851e3d88",
           "key": "store-repository-layout",
-          "status": "rework-dispatched"
+          "status": "done"
         },
         {
           "id": "80cfe056-f082-464d-9f14-ac11ae1252c1",
@@ -22,7 +22,7 @@
           "id": "b10b7db1-c4d5-4bd9-a34f-5dd94b374312",
           "short_id": "b10b7db1",
           "key": "worktree-info-roots",
-          "status": "pending"
+          "status": "dispatched"
         }
       ],
       "note": "worktree-info-roots runs after store-repository-layout lands (both touch CHANGELOG.md)"
@@ -137,6 +137,11 @@
       "at": "2026-11-15T01:22",
       "kind": "tooling",
       "note": "Dispatched worker TMPDIR is too long for a Unix-socket test (SUN_LEN); evaluate cargo-ci with a short TMPDIR such as /tmp/w<id>."
+    },
+    {
+      "at": "2026-11-15T17:08",
+      "kind": "infrastructure",
+      "note": "cargo-ci exits 75 (infrastructure fault, mass 2 s test timeouts) when host load from other sessions exceeds 0.17 x CPUs; rerun when quiet. Landing 851e3d88 conflicted on its issue JSON (main label vs branch gate results); resolved by taking the branch file plus the main label."
     }
   ],
   "pending_lead_actions": [],
@@ -151,6 +156,14 @@
       "vendor": "claude",
       "model": "opus (inherited)",
       "reason": "partial wip fix needs critical review; contract-setting discovery change"
+    },
+    {
+      "issue": "b10b7db1",
+      "attempt": "initial",
+      "vendor": "codex",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "reason": "narrow, exactly specified CLI surface change; alternates after the Claude rework"
     }
   ]
 }
