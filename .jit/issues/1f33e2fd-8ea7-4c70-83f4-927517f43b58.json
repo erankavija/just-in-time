@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:execution-lead",
+  "claimed_at": "2026-11-15T15:35:57.243478792Z",
   "context": {},
   "created_at": "2026-11-14T22:29:55.239676651Z",
   "dependencies": [
@@ -27,7 +28,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Unresolved document links warn when the store is not versioned with the code",
-  "updated_at": "2026-11-15T15:10:12.314784360Z"
+  "updated_at": "2026-11-15T15:35:57.243478792Z"
 }

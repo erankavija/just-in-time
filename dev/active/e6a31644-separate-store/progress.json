@@ -1,7 +1,7 @@
 {
   "epic_id": "e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8",
   "epic_short_id": "e6a31644",
-  "current_wave": 1,
+  "current_wave": 2,
   "waves": [
     {
       "wave_number": 1,
@@ -22,7 +22,7 @@
           "id": "b10b7db1-c4d5-4bd9-a34f-5dd94b374312",
           "short_id": "b10b7db1",
           "key": "worktree-info-roots",
-          "status": "dispatched"
+          "status": "done"
         }
       ],
       "note": "worktree-info-roots runs after store-repository-layout lands (both touch CHANGELOG.md)"
@@ -34,19 +34,19 @@
           "id": "45f460f5-246e-4921-ad4c-0b89d1059ad5",
           "short_id": "45f460f5",
           "key": "linked-worktree-store-discovery",
-          "status": "pending"
+          "status": "dispatched"
         },
         {
           "id": "1f33e2fd-8ea7-4c70-83f4-927517f43b58",
           "short_id": "1f33e2fd",
           "key": "pending-document-links",
-          "status": "pending"
+          "status": "dispatched"
         },
         {
           "id": "7c78bf8b-c892-4574-936a-d8040f0d9a82",
           "short_id": "7c78bf8b",
           "key": "landing-store-commit",
-          "status": "pending"
+          "status": "dispatched"
         }
       ]
     },
@@ -164,6 +164,28 @@
       "model": "gpt-6-luna",
       "effort": "xhigh",
       "reason": "narrow, exactly specified CLI surface change; alternates after the Claude rework"
+    },
+    {
+      "issue": "45f460f5",
+      "attempt": "initial",
+      "vendor": "claude",
+      "model": "opus",
+      "reason": "discovery, Git probe cache, process budgets, recovery: hardest of the wave"
+    },
+    {
+      "issue": "1f33e2fd",
+      "attempt": "initial",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "moderate validation rule over the computed layout, multi-layout tests"
+    },
+    {
+      "issue": "7c78bf8b",
+      "attempt": "initial",
+      "vendor": "claude",
+      "model": "sonnet",
+      "reason": "shell script and its test suite, moderate"
     }
   ]
 }

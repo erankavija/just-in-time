@@ -8,6 +8,7 @@
   ],
   "description": "Make `jit worktree info` report the resolved data root and code root in every repository, including one outside Git and one with no commit yet, so scripts can locate the store and the code root through jit.\n\n## Background\n\n- `jit worktree info` fails with `RequiresGit` outside a Git checkout and before the first commit, because it reads the branch first (`crates/jit/src/commands/worktree.rs:131-142`; the leaf declares the error at `crates/jit/src/dispatch/worktree.rs:105`). Core tracker commands are Git-optional (`@/charter/D-4`).\n- Its output has `worktree_id`, `branch`, `root_path`, `data_root`, `is_main_worktree` and `common_dir`; `--field` selects one (`commands/worktree.rs:68-82`, rendered at `crates/jit/src/output/worktree.rs:26-33`). The resolved code root is the layout's worktree root and is not reported (observation E5 in `dev/active/e6a31644-separate-store/investigation.md`).\n- Scripts already read `--field data_root` (`.agents/skills/jit-execution-lead/scripts/dispatch-worker-worktree.sh:76`). Consumers and tests are listed in investigation section 3.2.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit worktree info` reports the resolved code root in a `code_root` field, selectable on its own as a field.\n- [hard] REQ-02: Outside a Git checkout, and in a Git checkout with no commit, the command succeeds and reports `data_root` and `code_root`. The Git-dependent fields are null there, and `--field data_root` and `--field code_root` print their values.\n- [hard] REQ-03: In a Git checkout with a commit, every existing field keeps its value and meaning.\n- [hard] REQ-04: The command's JSON schema declares `code_root` and the nullable Git-dependent fields, and the worktree reference documents both.\n\n## Notes\n\n- This extends an existing surface rather than adding a command (`@/charter/D-18`).\n",
   "documents": [],
+  "done_at": "2026-11-15T15:35:56.765165257Z",
   "first_ready_at": "2026-11-14T22:29:55.239676651Z",
   "gates_required": [
     "cargo-ci",
@@ -49,7 +50,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Worktree information reports the data root and code root without Git",
-  "updated_at": "2026-11-15T15:35:36.435590803Z"
+  "updated_at": "2026-11-15T15:35:56.765165257Z"
 }

@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:execution-lead",
+  "claimed_at": "2026-11-15T15:35:57.423211880Z",
   "context": {},
   "created_at": "2026-11-14T22:29:55.239676651Z",
   "dependencies": [
@@ -8,6 +9,7 @@
   ],
   "description": "Make the landing script commit the store repository's pending state as one neutral commit when the store is its own Git repository, and make no tracker commit in the code repository, while the in-repository layout lands as before.\n\n## Background\n\n- The landing script runs its body inside `jit worktree exec`, so the sync commit and the merge hold the repository write lock (`.agents/skills/jit-execution-lead/scripts/land.sh:40-41`). It commits `.jit` in the code repository as `chore(jit): sync tracker` (`land.sh:24-28`), excludes machine-local files by name (`land.sh:18-19`), refuses a set `JIT_DATA_DIR` (`land.sh:37`), and takes the code checkout from `git rev-parse --show-toplevel` (`land.sh:38`). The neutral sync commit under the write lock was decided by issue aeafc378.\n- In the separate-store layout the store repository accumulates modified records, new records and machine-local files (locks, `worktree.json`) between landings (observation E8 in `dev/active/e6a31644-separate-store/investigation.md`); `jit init` writes no ignore rule for that machine-local state.\n- `jit worktree info` reports the resolved data root and code root as fields, also outside Git.\n- The test suite builds only in-repository fixtures and asserts the `JIT_DATA_DIR` refusal (`.agents/skills/jit-execution-lead/scripts/test-land.sh:54-55`, `:186-189`).\n\n## Success Criteria\n\n- [hard] REQ-01: The script takes the store from the data root jit resolves in the invocation directory, and no longer refuses a set `JIT_DATA_DIR`.\n- [hard] REQ-02: When the store is the top level of its own Git repository, landing commits every pending change in that repository except machine-local files (lock files, `tmp/`, `worktree.json`, the server log and pid file) as one commit with the neutral sync message, before the merge and inside the same write lock; it makes no commit touching `.jit` in the code repository, and with nothing pending it makes no store commit.\n- [hard] REQ-03: When the store lies inside the code checkout, landing makes one neutral sync commit of `.jit` in the code repository and then merges, as before.\n- [hard] REQ-04: Any other store location is refused, naming the data root, before any commit or merge.\n- [hard] REQ-05: A conflicting merge in the separate-store layout aborts, names the paths and keeps the store commit.\n- [hard] REQ-06: The landing test suite builds a separate-store fixture (a code repository ignoring `.jit/`, a store repository at `.jit/` of its primary checkout, and a linked worktree branch) and asserts REQ-02, REQ-04 and REQ-05, including that machine-local files stay uncommitted.\n- [hard] REQ-07: The worktree dispatch protocol's landing step states what is committed in each layout.\n\n## Notes\n\n- One machine-local exclusion list serves both layouts.\n- Owner decision: store history is one commit per landing; a commit per mutation or a post-mutation hook was rejected (`@/inv/history-independent-cost`).\n",
   "documents": [],
+  "first_ready_at": "2026-11-15T15:35:56.765165257Z",
   "gates_required": [
     "land-script-test",
     "code-review"
@@ -27,7 +29,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "in_progress",
   "title": "Landing commits a separate store's pending state as one neutral store commit",
-  "updated_at": "2026-11-14T22:45:51.612028400Z"
+  "updated_at": "2026-11-15T15:35:57.423211880Z"
 }
