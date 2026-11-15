@@ -8,7 +8,7 @@ use super::{
 use crate::declarations::GateChecker;
 use crate::domain::identity::{GateKey, IssueId};
 use crate::domain::{GateStatus, GateVerdictOrigin};
-use crate::gate_presets::GatePresetDefinition;
+use crate::gate_presets::ResolvedGatePreset;
 use schemars::gen::SchemaGenerator;
 use schemars::schema::Schema;
 use schemars::JsonSchema;
@@ -181,16 +181,12 @@ pub struct GatePresetShowResponse {
     gates: Vec<GateDefinition>,
 }
 
-impl From<GatePresetDefinition> for GatePresetShowResponse {
-    fn from(preset: GatePresetDefinition) -> Self {
+impl From<ResolvedGatePreset> for GatePresetShowResponse {
+    fn from(preset: ResolvedGatePreset) -> Self {
         Self {
             name: preset.name,
             description: preset.description,
-            gates: preset
-                .gates
-                .into_iter()
-                .map(|gate| GateDefinition::from(gate.to_gate()))
-                .collect(),
+            gates: preset.gates.into_iter().map(GateDefinition::from).collect(),
         }
     }
 }
@@ -723,7 +719,6 @@ impl HumanRender for GateFindingsResponse {
 mod tests {
     use super::*;
     use crate::declarations::{GateMode, GateStage};
-    use crate::gate_presets::GateTemplate;
     use serde_json::json;
 
     #[test]
@@ -769,23 +764,31 @@ mod tests {
     }
 
     #[test]
-    fn test_gate_preset_show_response_preserves_preset_payload() {
-        let preset = GatePresetDefinition {
+    fn test_gate_preset_show_response_projects_each_resolved_registry_definition() {
+        let gate = crate::declarations::GateDefinition {
+            version: 1,
+            key: "review".parse().unwrap(),
+            title: "Review".to_owned(),
+            description: "Human review".to_owned(),
+            stage: GateStage::Postcheck,
+            mode: GateMode::Manual,
+            checker: None,
+            inputs: None,
+            priority: 100,
+            reserved: HashMap::new(),
+        };
+        let preset = ResolvedGatePreset {
             name: "sample".to_owned(),
             description: "A preset".to_owned(),
-            gates: vec![GateTemplate {
-                key: "review".parse().unwrap(),
-                title: "Review".to_owned(),
-                description: "Human review".to_owned(),
-                stage: GateStage::Postcheck,
-                mode: GateMode::Manual,
-                checker: None,
-            }],
+            gates: vec![gate.clone()],
         };
-        let expected = serde_json::to_value(&preset).unwrap();
         assert_eq!(
             serde_json::to_value(GatePresetShowResponse::from(preset)).unwrap(),
-            expected
+            json!({
+                "name": "sample",
+                "description": "A preset",
+                "gates": [serde_json::to_value(GateDefinition::from(gate)).unwrap()],
+            })
         );
     }
 

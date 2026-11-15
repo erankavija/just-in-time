@@ -1,7 +1,7 @@
 //! Project-defined bundles of quality gates applied to issues together.
 //! [`GatePresetCatalog`] lists and looks up presets from captured repository
-//! files; gate keys, titles, and checkers belong to the project
-//! (`@/inv/domain-agnostic`, `@/charter/D-2`).
+//! files; a preset names registry gate keys, and every definition belongs to
+//! the project's gate registry (`@/inv/domain-agnostic`, `@/charter/D-2`).
 
 mod catalog;
 #[cfg(any(test, feature = "test-support"))]
@@ -11,62 +11,36 @@ pub use catalog::GatePresetCatalog;
 #[cfg(any(test, feature = "test-support"))]
 pub use reference::render_reference_markdown;
 
-use crate::declarations::GateDefinition;
-use crate::declarations::{GateChecker, GateMode, GateStage};
+use crate::declarations::{GateDefinition, GateRegistry};
 use crate::domain::identity::GateKey;
+use crate::storage::GateNotFoundError;
 use anyhow::{anyhow, Context, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// A gate template within a preset.
+/// A named list of gate keys declared in the repository's gate registry
+/// (`.jit/gates.toml`), which is the sole source of each gate definition.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct GateTemplate {
-    /// Gate key (unique identifier)
-    pub key: GateKey,
-    /// Human-readable title
-    pub title: String,
-    /// Description of what this gate checks
-    pub description: String,
-    /// Gate execution stage
-    pub stage: GateStage,
-    /// Gate mode (manual or automated)
-    pub mode: GateMode,
-    /// Checker configuration for automated gates
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub checker: Option<GateChecker>,
-}
-
-impl GateTemplate {
-    /// Convert template to full Gate definition
-    pub fn to_gate(&self) -> GateDefinition {
-        GateDefinition {
-            version: 1,
-            key: self.key.clone(),
-            title: self.title.clone(),
-            description: self.description.clone(),
-            stage: self.stage,
-            mode: self.mode,
-            checker: self.checker.clone(),
-            // A preset declares no inputs: a captured bundle carries the gate
-            // shapes, and a checker's footprint is stated in the repository's
-            // own gate registry.
-            inputs: None,
-            priority: 100,
-            reserved: HashMap::new(),
-        }
-    }
-}
-
-/// A preset definition containing multiple gate templates.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GatePresetDefinition {
     /// Unique preset name
     pub name: String,
     /// Human-readable description
     pub description: String,
-    /// Gates included in this preset
-    pub gates: Vec<GateTemplate>,
+    /// Registry gate keys, in application order
+    pub gates: Vec<GateKey>,
+}
+
+/// A preset with each key resolved to its current registry definition.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedGatePreset {
+    /// Preset name
+    pub name: String,
+    /// Description
+    pub description: String,
+    /// Registry definitions, in preset order
+    pub gates: Vec<GateDefinition>,
 }
 
 impl GatePresetDefinition {
@@ -82,30 +56,45 @@ impl GatePresetDefinition {
             return Err(anyhow!("Preset must contain at least one gate"));
         }
 
-        // Validate each gate
-        for gate in &self.gates {
-            if gate.title.is_empty() {
-                return Err(anyhow!("Gate title cannot be empty"));
-            }
-
-            // Auto gates must have checker
-            if gate.mode == GateMode::Auto && gate.checker.is_none() {
-                return Err(anyhow!(
-                    "Automated gate '{}' must have checker configuration",
-                    gate.key
-                ));
-            }
-        }
-
-        // Check for duplicate gate keys
         let mut keys = std::collections::HashSet::new();
-        for gate in &self.gates {
-            if !keys.insert(&gate.key) {
-                return Err(anyhow!("Duplicate gate key: {}", gate.key));
-            }
+        if let Some(duplicate) = self.gates.iter().find(|key| !keys.insert(*key)) {
+            return Err(anyhow!("Duplicate gate key: {duplicate}"));
         }
 
         Ok(())
+    }
+
+    /// The preset's keys `registry` does not declare, in preset order.
+    pub fn absent_keys(&self, registry: &GateRegistry) -> Vec<GateKey> {
+        self.gates
+            .iter()
+            .filter(|key| !registry.gates.contains_key(*key))
+            .cloned()
+            .collect()
+    }
+
+    /// Resolve every key against `registry`.
+    ///
+    /// # Errors
+    ///
+    /// [`GateNotFoundError::InPreset`] naming the preset and every absent key.
+    pub fn resolve(
+        &self,
+        registry: &GateRegistry,
+    ) -> Result<ResolvedGatePreset, GateNotFoundError> {
+        let absent = self.absent_keys(registry);
+        if !absent.is_empty() {
+            return Err(GateNotFoundError::in_preset(&self.name, absent));
+        }
+        Ok(ResolvedGatePreset {
+            name: self.name.clone(),
+            description: self.description.clone(),
+            gates: self
+                .gates
+                .iter()
+                .filter_map(|key| registry.gates.get(key).cloned())
+                .collect(),
+        })
     }
 }
 
@@ -189,59 +178,25 @@ pub struct PresetInfo {
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_gate_template_to_gate() {
-        let template = GateTemplate {
-            key: "tests".parse().unwrap(),
-            title: "All tests pass".to_string(),
-            description: "Run test suite".to_string(),
-            stage: GateStage::Postcheck,
-            mode: GateMode::Auto,
-            checker: Some(GateChecker::Exec {
-                command: "cargo test".to_string(),
-                timeout_seconds: 300,
-                working_dir: None,
-                env: HashMap::new(),
-                pass_context: false,
-                prompt: None,
-                prompt_file: None,
-            }),
-        };
-
-        let gate = template.to_gate();
-        assert_eq!(gate.key.as_str(), "tests");
-        assert_eq!(gate.title, "All tests pass");
-        assert_eq!(gate.stage, GateStage::Postcheck);
-        assert_eq!(gate.mode, GateMode::Auto);
-        assert!(gate.checker.is_some());
+    fn preset(keys: &[&str]) -> GatePresetDefinition {
+        GatePresetDefinition {
+            name: "test-preset".to_string(),
+            description: "A test preset".to_string(),
+            gates: keys.iter().map(|key| key.parse().unwrap()).collect(),
+        }
     }
 
     #[test]
     fn test_preset_validation_success() {
-        let preset = GatePresetDefinition {
-            name: "test-preset".to_string(),
-            description: "A test preset".to_string(),
-            gates: vec![GateTemplate {
-                key: "test-gate".parse().unwrap(),
-                title: "Test Gate".to_string(),
-                description: "A test gate".to_string(),
-                stage: GateStage::Postcheck,
-                mode: GateMode::Manual,
-                checker: None,
-            }],
-        };
-
-        assert!(preset.validate().is_ok());
+        assert!(preset(&["test-gate"]).validate().is_ok());
     }
 
     #[test]
     fn test_preset_validation_empty_name() {
         let preset = GatePresetDefinition {
             name: "".to_string(),
-            description: "A test preset".to_string(),
-            gates: vec![],
+            ..preset(&["test-gate"])
         };
-
         assert!(preset.validate().is_err());
     }
 
@@ -256,105 +211,87 @@ mod tests {
     #[test]
     fn test_preset_validation_empty_description() {
         let preset = GatePresetDefinition {
-            name: "test".to_string(),
             description: "".to_string(),
-            gates: vec![],
+            ..preset(&["test-gate"])
         };
-
         assert!(preset.validate().is_err());
     }
 
     #[test]
     fn test_preset_validation_no_gates() {
-        let preset = GatePresetDefinition {
-            name: "test".to_string(),
-            description: "A test preset".to_string(),
-            gates: vec![],
-        };
-
-        assert!(preset.validate().is_err());
-    }
-
-    #[test]
-    fn test_preset_validation_auto_gate_requires_checker() {
-        let preset = GatePresetDefinition {
-            name: "test".to_string(),
-            description: "A test preset".to_string(),
-            gates: vec![GateTemplate {
-                key: "auto-gate".parse().unwrap(),
-                title: "Automated Gate".to_string(),
-                description: "Should have checker".to_string(),
-                stage: GateStage::Postcheck,
-                mode: GateMode::Auto,
-                checker: None, // Missing checker
-            }],
-        };
-
-        let result = preset.validate();
-        assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("must have checker configuration"));
+        assert!(preset(&[]).validate().is_err());
     }
 
     #[test]
     fn test_preset_validation_duplicate_keys() {
-        let preset = GatePresetDefinition {
-            name: "test".to_string(),
-            description: "A test preset".to_string(),
-            gates: vec![
-                GateTemplate {
-                    key: "gate1".parse().unwrap(),
-                    title: "Gate 1".to_string(),
-                    description: "First".to_string(),
-                    stage: GateStage::Postcheck,
-                    mode: GateMode::Manual,
-                    checker: None,
-                },
-                GateTemplate {
-                    key: "gate1".parse().unwrap(), // Duplicate
-                    title: "Gate 1 Again".to_string(),
-                    description: "Second".to_string(),
-                    stage: GateStage::Postcheck,
-                    mode: GateMode::Manual,
-                    checker: None,
-                },
-            ],
-        };
-
-        let result = preset.validate();
-        assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("Duplicate gate key"));
+        let error = preset(&["gate1", "gate1"]).validate().unwrap_err();
+        assert!(error.to_string().contains("Duplicate gate key"));
     }
 
+    /// REQ-01: a preset's `gates` is a list of registry gate keys.
     #[test]
-    fn test_preset_deserialization() {
-        let json = r#"{
-            "name": "test-preset",
-            "description": "A test preset",
-            "gates": [
-                {
-                    "key": "tests",
-                    "title": "Tests Pass",
-                    "description": "Run tests",
-                    "stage": "postcheck",
-                    "mode": "auto",
-                    "checker": {
-                        "type": "exec",
-                        "command": "cargo test",
-                        "timeout_seconds": 300
-                    }
-                }
-            ]
-        }"#;
+    fn test_preset_deserialization_of_a_key_list() {
+        let json = r#"{"name": "test-preset", "description": "A test preset", "gates": ["tests", "review"]}"#;
+        let parsed: GatePresetDefinition = serde_json::from_str(json).unwrap();
+        assert_eq!(parsed, preset(&["tests", "review"]));
+    }
 
-        let preset: GatePresetDefinition = serde_json::from_str(json).unwrap();
-        assert_eq!(preset.name, "test-preset");
-        assert_eq!(preset.gates.len(), 1);
-        assert_eq!(preset.gates[0].key.as_str(), "tests");
+    /// REQ-04: a preset carrying an embedded gate definition is rejected.
+    #[test]
+    fn test_preset_deserialization_rejects_embedded_gate_definitions() {
+        let json = r#"{"name": "test-preset", "description": "A test preset",
+            "gates": [{"key": "tests", "title": "Tests", "description": "Run tests",
+                       "stage": "postcheck", "mode": "manual"}]}"#;
+        assert!(serde_json::from_str::<GatePresetDefinition>(json).is_err());
+    }
+
+    /// REQ-02: resolution reads each definition from the registry it is given,
+    /// so a changed registry definition is the one a preset resolves to.
+    #[test]
+    fn test_preset_resolve_returns_current_registry_definitions_in_preset_order() {
+        let mut registry = crate::test_harness::manual_gate_registry(
+            &["review", "tests"].map(|key| key.parse().unwrap()),
+        );
+        let changed = registry
+            .gates
+            .get_mut(&"tests".parse::<GateKey>().unwrap())
+            .unwrap();
+        changed.title = "Changed title".to_string();
+        let changed = changed.clone();
+
+        let resolved = preset(&["tests", "review"]).resolve(&registry).unwrap();
+
+        let keys = resolved
+            .gates
+            .iter()
+            .map(|gate| gate.key.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(keys, ["tests", "review"]);
+        assert_eq!(resolved.gates[0], changed);
+    }
+
+    /// REQ-03: resolution names the preset and every key the registry lacks.
+    #[test]
+    fn test_preset_resolve_names_the_preset_and_every_absent_key() {
+        let registry = crate::test_harness::manual_gate_registry(&["present".parse().unwrap()]);
+
+        let error = preset(&["absent-a", "present", "absent-b"])
+            .resolve(&registry)
+            .unwrap_err();
+
+        assert_eq!(
+            error,
+            GateNotFoundError::in_preset(
+                "test-preset",
+                vec!["absent-a".parse().unwrap(), "absent-b".parse().unwrap()]
+            )
+        );
+        let message = error.to_string();
+        assert!(
+            ["test-preset", "absent-a", "absent-b"]
+                .iter()
+                .all(|name| message.contains(name)),
+            "{message}"
+        );
     }
 }

@@ -1,8 +1,7 @@
 //! Integration tests for a project's own gate presets.
 //!
 //! Every preset is declared by the project under `.jit/config/gate-presets/`:
-//! these cases exercise capturing one, listing it, showing it, and applying it,
-//! and the audit events an application that writes the gate registry appends.
+//! these cases exercise capturing one, listing it, showing it, and applying it.
 
 use jit::commands::test_helpers::ExecutorTestAccess;
 use jit::declarations::{GateMode, GateStage};
@@ -17,14 +16,14 @@ use tempfile::TempDir;
 
 #[test]
 fn test_preset_readers_agree_across_backends_and_apply_the_shown_gates() {
-    use jit::gate_presets::{GatePresetDefinition, GateTemplate, PresetInfo};
+    use jit::gate_presets::{GatePresetDefinition, PresetInfo, ResolvedGatePreset};
     use jit::repository_state::VirtualPath;
     use jit::storage::RepositoryStateStore;
     use jit::test_harness::TestHarness;
 
     fn read_and_apply<S: IssueStore + RepositoryStateStore>(
         executor: &CommandExecutor<S>,
-    ) -> (Vec<PresetInfo>, Vec<GatePresetDefinition>) {
+    ) -> (Vec<PresetInfo>, Vec<ResolvedGatePreset>) {
         let listed = executor.gates().list_gate_presets().unwrap();
         let shown = listed
             .iter()
@@ -76,15 +75,18 @@ fn test_preset_readers_agree_across_backends_and_apply_the_shown_gates() {
     let presets = ["zeta-checks", "alpha-checks"].map(|name| GatePresetDefinition {
         name: name.into(),
         description: format!("{name} bundle"),
-        gates: vec![GateTemplate {
-            key: format!("{name}-gate").parse().unwrap(),
-            title: format!("{name} gate"),
-            description: String::new(),
-            stage: GateStage::Postcheck,
-            mode: GateMode::Manual,
-            checker: None,
-        }],
+        gates: vec![format!("{name}-gate").parse().unwrap()],
     });
+    let registry = jit::test_harness::manual_gate_registry(
+        &presets
+            .iter()
+            .flat_map(|preset| preset.gates.clone())
+            .collect::<Vec<_>>(),
+    );
+    let registry =
+        String::from_utf8(jit::declarations::serialize_gate_registry(&registry).unwrap()).unwrap();
+    memory.storage.add_data_file("gates.toml", &registry);
+    std::fs::write(file.storage().root().join("gates.toml"), &registry).unwrap();
     for preset in &presets {
         let path = VirtualPath::data(
             VirtualPath::GATE_PRESETS
@@ -108,13 +110,18 @@ fn test_preset_readers_agree_across_backends_and_apply_the_shown_gates() {
         serde_json::to_value(file_list).unwrap()
     );
     assert_eq!(memory_shown, file_shown);
-    let by_name = |presets: Vec<GatePresetDefinition>| {
-        presets
-            .into_iter()
-            .map(|preset| (preset.name.clone(), preset))
-            .collect::<std::collections::BTreeMap<_, _>>()
-    };
-    assert_eq!(by_name(memory_shown), by_name(presets.to_vec()));
+    let shown_keys = memory_shown
+        .into_iter()
+        .map(|preset| {
+            let keys = preset.gates.into_iter().map(|gate| gate.key).collect();
+            (preset.name, keys)
+        })
+        .collect::<std::collections::BTreeMap<_, Vec<_>>>();
+    let declared_keys = presets
+        .into_iter()
+        .map(|preset| (preset.name, preset.gates))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(shown_keys, declared_keys);
 }
 
 /// Define `key` as a manual postcheck gate in the repository's own registry.
@@ -255,101 +262,6 @@ fn test_project_defined_preset_fixtures_isolate_concurrent_writes() {
         fixtures[0].1.join(".jit-bootstrap.lock"),
         fixtures[1].1.join(".jit-bootstrap.lock"),
         "concurrent writes use distinct bootstrap namespaces"
-    );
-}
-
-/// @/inv/event-log (jit:bb7d57a2): a preset application that WRITES the gate
-/// registry appends a registry-scoped audit event per definition write (a
-/// created event for a new key, an updated event for a timeout-override
-/// overwrite), and a no-write re-application appends none.
-#[test]
-fn test_apply_gate_preset_appends_definition_events() {
-    let temp = declaration_dir(&[("worktree/.jit/config.toml", "")]).unwrap();
-    let executor = file_executor(&temp.path().join("worktree")).unwrap();
-    // Captured from a definition the project authors, then removed from the
-    // registry, so the first application is the write that defines its key.
-    preset_captured_from_gates(&executor, "review", &["team-review".parse().unwrap()]);
-    executor
-        .gates()
-        .remove_gate_definition(&"team-review".parse().unwrap())
-        .unwrap();
-
-    let issue_with = |title: &str| {
-        executor
-            .issues()
-            .create_issue(
-                title.to_string(),
-                String::new(),
-                Priority::Normal,
-                vec![],
-                vec![],
-                None,
-                None,
-                false,
-            )
-            .expect("create issue")
-            .issue
-            .id
-    };
-    // Authoring the definition to capture it appended events of its own, so
-    // every count below is relative to the log the applications start from.
-    let logged = |kind: &str| {
-        executor
-            .storage()
-            .read_events()
-            .unwrap()
-            .iter()
-            .filter(|event| event.get_type() == kind)
-            .count()
-    };
-    let baseline = (
-        logged("gate_definition_created"),
-        logged("gate_definition_updated"),
-    );
-    let counted = |kind: &str| {
-        logged(kind)
-            - match kind {
-                "gate_definition_created" => baseline.0,
-                _ => baseline.1,
-            }
-    };
-
-    let first = issue_with("First gated issue");
-    executor
-        .gates()
-        .apply_gate_preset(&first, "review", None, false, false, &[])
-        .expect("apply the project-defined preset");
-    assert_eq!(
-        counted("gate_definition_created"),
-        1,
-        "first application defines the preset gate -> one created event"
-    );
-    assert_eq!(counted("gate_definition_updated"), 0);
-
-    // Re-apply without an override: the key exists, nothing is written, no event.
-    let second = issue_with("Second gated issue");
-    executor
-        .gates()
-        .apply_gate_preset(&second, "review", None, false, false, &[])
-        .expect("re-apply preset");
-    assert_eq!(
-        counted("gate_definition_created"),
-        1,
-        "no-write re-application appends nothing"
-    );
-    assert_eq!(counted("gate_definition_updated"), 0);
-
-    // Re-apply WITH a timeout override: the existing definition is overwritten.
-    let third = issue_with("Overridden gated issue");
-    executor
-        .gates()
-        .apply_gate_preset(&third, "review", Some(120), false, false, &[])
-        .expect("re-apply preset with timeout override");
-    assert_eq!(counted("gate_definition_created"), 1);
-    assert_eq!(
-        counted("gate_definition_updated"),
-        1,
-        "timeout-override overwrite of an existing definition -> one updated event"
     );
 }
 

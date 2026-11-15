@@ -1690,9 +1690,11 @@ pub enum PresetCommands {
 
     /// Apply preset gates to issues
     ///
-    /// Presets are pre-configured bundles of quality gates that can be quickly
-    /// applied to one or more issues. Gates from the preset are added to the issue's
-    /// required gates. Use 'jit gate preset list' to see available presets.
+    /// A preset is a named list of gate keys from the gate registry
+    /// (.jit/gates.toml). Each named gate is added to the issues' required gates,
+    /// as the registry defines it; a key absent from the registry fails the
+    /// application before anything is written. Use 'jit gate preset list' to see
+    /// available presets.
     ///
     /// Examples:
     ///   jit gate preset apply ci abc123                 # Single issue
@@ -1706,7 +1708,7 @@ pub enum PresetCommands {
         /// Issue ID(s) - can specify multiple
         ids: Vec<String>,
 
-        /// Override checker timeout (seconds)
+        /// Set the registry timeout of each applied exec checker (seconds)
         #[arg(long)]
         timeout: Option<u64>,
 
@@ -1725,9 +1727,9 @@ pub enum PresetCommands {
 
     /// Create custom preset from issue gates
     ///
-    /// Captures all gates currently required by an issue and saves them as a
-    /// custom preset. The preset is stored in .jit/config/gate-presets/ and can
-    /// be applied to other issues.
+    /// Saves the keys of all gates currently required by an issue as a custom
+    /// preset. The preset is stored in .jit/config/gate-presets/ and can be
+    /// applied to other issues.
     ///
     /// Examples:
     ///   jit gate preset create abc123 my-workflow      # Create from issue

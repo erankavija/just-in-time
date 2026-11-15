@@ -20,8 +20,8 @@ use super::template_expand::{
 use super::*;
 use crate::gate_presets::GatePresetCatalog;
 use crate::repository_state::{
-    finalize, finalize_gate_registry_edit, render_capture_closure, CaptureBudget, CaptureSpec,
-    MutationContext, MutationIntent, RepositoryImage, VirtualPath,
+    finalize, render_capture_closure, CaptureBudget, CaptureSpec, MutationContext, MutationIntent,
+    RepositoryImage, VirtualPath,
 };
 use crate::storage::IssueNotFoundError;
 use crate::templates::{
@@ -46,8 +46,8 @@ const TEMPLATE_CAPTURE_BUDGET: CaptureBudget = CaptureBudget {
 /// `repo-validate`) be referenced from a template without being a built-in
 /// preset, keeping engine code free of any gate/container literal.
 enum TemplateGateResolution {
-    /// A registered gate preset and its captured definition.
-    Preset(crate::gate_presets::GatePresetDefinition),
+    /// A registered gate preset, resolved against the registry.
+    Preset(crate::gate_presets::ResolvedGatePreset),
     /// A single gate key in the registry; attach that one gate via `add_gates`.
     RegistryKey(GateKey),
 }
@@ -300,27 +300,7 @@ impl<S: IssueStore> TemplateOps<'_, S> {
                 captured.derived.result.populate_created_issues(&image)?;
                 return Ok(AttemptOutcome::Done((captured.derived.result, warnings)));
             }
-            captured.declarations.gates = captured.derived.registry;
-            let edits_gate_registry = captured
-                .derived
-                .intents
-                .iter()
-                .any(|intent| matches!(intent, MutationIntent::EditGateRegistry { .. }));
-            let plan = if edits_gate_registry && image.file_bytes(&VirtualPath::CONFIG)?.is_some() {
-                finalize_gate_registry_edit(
-                    &layout,
-                    &image,
-                    &context,
-                    &captured.derived.intents,
-                    captured.declarations.borrowed(),
-                )?
-            } else {
-                // An absent config is a supported default repository, so there is
-                // no authored declaration document for repository validation to
-                // parse. The same typed finalizer still owns every issue, gate
-                // declaration, and event byte.
-                finalize(&layout, &image, &context, &captured.derived.intents, None)?
-            };
+            let plan = finalize(&layout, &image, &context, &captured.derived.intents, None)?;
             let proposed = crate::repository_state::apply_overlay(
                 &image,
                 crate::repository_state::action_overrides(plan.delta().actions()),
@@ -364,7 +344,6 @@ fn existing_template_lease_targets(issues: &[Issue], targets: &[IssueId]) -> Vec
 
 struct DerivedTemplateApply {
     result: TemplateApplyResult,
-    registry: crate::declarations::GateRegistry,
     intents: Vec<MutationIntent>,
     lease_targets: Vec<IssueId>,
     error_after_apply: Option<crate::errors::TransitionBlockedError>,
@@ -390,7 +369,6 @@ fn derive_captured_template_apply(
     let bindings = captured_anchor_bindings(request, config, container_id, anchor_bindings);
     let issues = parse_template_issues(image)?;
     let presets = GatePresetCatalog::from_image(image)?;
-    let registry = declarations.gates.clone();
     let graph = super::CapturedGraphEvidence::capture(&declarations, image, &issues, context)?;
     let derived = derive_template_apply(
         &template,
@@ -399,7 +377,7 @@ fn derive_captured_template_apply(
         force,
         &config.templates.roles,
         &issues,
-        registry,
+        &declarations.gates,
         &presets,
         config,
         &declarations.rules,
@@ -638,13 +616,12 @@ fn derive_template_apply(
     force: bool,
     roles: &RoleBindings,
     issues: &[Issue],
-    mut registry: crate::declarations::GateRegistry,
+    registry: &crate::declarations::GateRegistry,
     presets: &GatePresetCatalog,
     config: &crate::config::JitConfig,
     rules: &crate::declarations::rules::RuleSet,
     graph: &super::CapturedGraphEvidence<'_>,
 ) -> Result<DerivedTemplateApply> {
-    let original_registry = registry.clone();
     let full_container_id = super::require_issue_in_capture(issues, container_id)?;
     let container = template_issue(issues, &full_container_id)?.clone();
     match label_utils::type_label_value(&container.labels) {
@@ -664,7 +641,7 @@ fn derive_template_apply(
             ))
         }
     }
-    require_template_prerequisites(template, config, &registry, presets.definitions())?;
+    require_template_prerequisites(template, config, registry, presets.definitions())?;
 
     let resolved_bindings = template
         .anchors
@@ -768,7 +745,7 @@ fn derive_template_apply(
             template,
             &delta,
             issues,
-            &mut registry,
+            registry,
             presets,
             config,
             rules,
@@ -807,11 +784,6 @@ fn derive_template_apply(
                 issue: Box::new(issue),
             }),
     );
-    if registry != original_registry {
-        intents.push(MutationIntent::EditGateRegistry {
-            registry: Box::new(registry.clone()),
-        });
-    }
     intents.extend(
         events
             .into_iter()
@@ -830,7 +802,6 @@ fn derive_template_apply(
             anchor_dependency_snapshots,
             upstream_move,
         },
-        registry,
         intents,
         lease_targets,
         error_after_apply,
@@ -957,7 +928,7 @@ fn derive_fresh_template(
     template: &GraphTemplate,
     delta: &TemplateDelta,
     issues: &[Issue],
-    registry: &mut crate::declarations::GateRegistry,
+    registry: &crate::declarations::GateRegistry,
     presets: &GatePresetCatalog,
     config: &crate::config::JitConfig,
     rules: &crate::declarations::rules::RuleSet,
@@ -1123,7 +1094,7 @@ fn resolve_captured_gate(
     presets: &GatePresetCatalog,
 ) -> Result<TemplateGateResolution> {
     if let Ok(preset) = presets.get(name.as_str()) {
-        return Ok(TemplateGateResolution::Preset(preset.clone()));
+        return Ok(TemplateGateResolution::Preset(preset.resolve(registry)?));
     }
     if let Some(gate) = registry.gates.get(name) {
         return Ok(TemplateGateResolution::RegistryKey(gate.key.clone()));
@@ -1136,37 +1107,18 @@ fn resolve_captured_gate(
 fn attach_captured_gates(
     names: &[GateKey],
     issue: &mut Issue,
-    registry: &mut crate::declarations::GateRegistry,
+    registry: &crate::declarations::GateRegistry,
     presets: &GatePresetCatalog,
     events: &mut Vec<(u8, EventBody)>,
     lease_targets: &mut Vec<IssueId>,
 ) -> Result<()> {
     for name in names {
+        lease_targets.push(issue.id.clone());
         let keys = match resolve_captured_gate(name, registry, presets)? {
             TemplateGateResolution::Preset(preset) => {
-                // The legacy preset path checked once before registry edits and
-                // once again when attaching the resulting keys.
-                lease_targets.extend([issue.id.clone(), issue.id.clone()]);
-                preset
-                    .gates
-                    .into_iter()
-                    .map(|template| {
-                        let gate = template.to_gate();
-                        if !registry.gates.contains_key(&gate.key) {
-                            events.push((
-                                0,
-                                EventBody::draft_gate_definition_created(gate.key.clone()),
-                            ));
-                            registry.gates.insert(gate.key.clone(), gate.clone());
-                        }
-                        gate.key
-                    })
-                    .collect::<Vec<_>>()
+                preset.gates.into_iter().map(|gate| gate.key).collect()
             }
-            TemplateGateResolution::RegistryKey(key) => {
-                lease_targets.push(issue.id.clone());
-                vec![key]
-            }
+            TemplateGateResolution::RegistryKey(key) => vec![key],
         };
         for key in keys {
             if issue.gates_required.iter().any(|required| required == &key) {
@@ -1635,6 +1587,46 @@ mod tests {
         );
 
         require_template_prerequisites(&template, &config, &registry, &HashMap::new()).unwrap();
+    }
+
+    /// REQ-03: a gate a preset supplies is unmet through each preset key the
+    /// registry lacks, and the report names the preset beside the key.
+    #[test]
+    fn test_require_template_prerequisites_reports_each_preset_key_absent_from_the_registry() {
+        let template = gated_template();
+        let config = config_from(&format!(
+            "[documentation]\nissue_scoped_areas = [\"{}\"]\n",
+            declared::AREA
+        ));
+        let names = crate::test_harness::template_gate_keys(&template);
+        let (preset_name, registry_names) = names.split_first().unwrap();
+        let present: GateKey = "present".parse().unwrap();
+        let absent: GateKey = "absent".parse().unwrap();
+        let registry = crate::test_harness::manual_gate_registry(
+            &registry_names
+                .iter()
+                .cloned()
+                .chain([present.clone()])
+                .collect::<Vec<_>>(),
+        );
+        let presets = HashMap::from([(
+            preset_name.clone(),
+            crate::gate_presets::GatePresetDefinition {
+                name: preset_name.to_string(),
+                description: "Bundle".into(),
+                gates: vec![present, absent.clone()],
+            },
+        )]);
+
+        let error =
+            require_template_prerequisites(&template, &config, &registry, &presets).unwrap_err();
+
+        let expected = TemplateRequirement::PresetGate {
+            preset: preset_name.clone(),
+            gate: absent,
+        };
+        assert_eq!(error.unmet(), std::slice::from_ref(&expected));
+        assert!(error.to_string().contains(&expected.to_string()), "{error}");
     }
 
     #[test]

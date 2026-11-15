@@ -121,9 +121,9 @@ wire_vocabulary! {
 /// A repository declaration applying a template depends on
 /// ([`GraphTemplate::requirements`]), by the registry that declares it.
 ///
-/// Serializes as `{"kind": "<kind>", "name": "<declared name>"}`.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[serde(tag = "kind", content = "name", rename_all = "kebab-case")]
+/// Serializes as `{"kind": "<kind>", "name": "<declared name>"}`; a
+/// [`PresetGate`](Self::PresetGate) is a `gate` that also names its `preset`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TemplateRequirement {
     /// A node's issue type, declared in `[type_hierarchy].types`.
     Type(String),
@@ -131,8 +131,35 @@ pub enum TemplateRequirement {
     LabelNamespace(String),
     /// A node or anchor gate, supplied by a gate preset or the gate registry.
     Gate(GateKey),
+    /// A registry gate key a preset the template names depends on.
+    PresetGate {
+        /// The preset naming `gate`.
+        preset: GateKey,
+        /// The key the gate registry must declare.
+        gate: GateKey,
+    },
     /// A node's `doc_area`, declared in `[documentation] issue_scoped_areas`.
     DocumentationArea(String),
+}
+
+impl Serialize for TemplateRequirement {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct Wire<'a> {
+            kind: &'static str,
+            name: &'a str,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            preset: Option<&'a GateKey>,
+        }
+        let (kind, name, preset) = match self {
+            Self::Type(name) => ("type", name.as_str(), None),
+            Self::LabelNamespace(name) => ("label-namespace", name.as_str(), None),
+            Self::Gate(key) => ("gate", key.as_str(), None),
+            Self::PresetGate { preset, gate } => ("gate", gate.as_str(), Some(preset)),
+            Self::DocumentationArea(area) => ("documentation-area", area.as_str(), None),
+        };
+        Wire { kind, name, preset }.serialize(serializer)
+    }
 }
 
 impl std::fmt::Display for TemplateRequirement {
@@ -141,6 +168,10 @@ impl std::fmt::Display for TemplateRequirement {
             Self::Type(name) => write!(f, "type '{name}' in [type_hierarchy].types"),
             Self::LabelNamespace(name) => write!(f, "label namespace '{name}' in [namespaces]"),
             Self::Gate(key) => write!(f, "gate '{key}' as a gate preset or in the gate registry"),
+            Self::PresetGate { preset, gate } => write!(
+                f,
+                "gate '{gate}' in the gate registry, named by gate preset '{preset}'"
+            ),
             Self::DocumentationArea(area) => write!(
                 f,
                 "documentation area '{area}' in [documentation] issue_scoped_areas"
@@ -532,6 +563,8 @@ impl GraphTemplate {
 
     /// The [`requirements`](Self::requirements) that `config`, the gate
     /// `registry`, and the gate `presets` leave undeclared, in requirement order.
+    /// A gate supplied by a preset is unmet through each preset key the
+    /// registry lacks, reported as a [`TemplateRequirement::PresetGate`].
     ///
     /// An empty type hierarchy or namespace registry declares no vocabulary, so
     /// it requires none, as the default rules keyed on those registries do. Pure,
@@ -546,22 +579,37 @@ impl GraphTemplate {
         let namespaces = crate::config_manager::namespaces_from_config(config);
         let types = namespaces.declared_type_hierarchy();
         let documentation = config.documentation.clone().unwrap_or_default();
-        let is_declared = |requirement: &TemplateRequirement| match requirement {
-            TemplateRequirement::Type(name) => types.is_empty() || types.contains_key(name),
-            TemplateRequirement::LabelNamespace(name) => {
-                namespaces.namespaces.is_empty() || namespaces.namespaces.contains_key(name)
-            }
-            TemplateRequirement::Gate(key) => {
-                presets.contains_key(key) || registry.gates.contains_key(key)
-            }
-            TemplateRequirement::DocumentationArea(area) => {
-                documentation.is_issue_scoped_area(area)
+        let unmet = |requirement: TemplateRequirement| -> Vec<TemplateRequirement> {
+            let is_declared = match &requirement {
+                TemplateRequirement::Type(name) => types.is_empty() || types.contains_key(name),
+                TemplateRequirement::LabelNamespace(name) => {
+                    namespaces.namespaces.is_empty() || namespaces.namespaces.contains_key(name)
+                }
+                TemplateRequirement::Gate(key) => match presets.get(key) {
+                    Some(preset) => {
+                        return preset
+                            .absent_keys(registry)
+                            .into_iter()
+                            .map(|gate| TemplateRequirement::PresetGate {
+                                preset: key.clone(),
+                                gate,
+                            })
+                            .collect()
+                    }
+                    None => registry.gates.contains_key(key),
+                },
+                TemplateRequirement::PresetGate { gate, .. } => registry.gates.contains_key(gate),
+                TemplateRequirement::DocumentationArea(area) => {
+                    documentation.is_issue_scoped_area(area)
+                }
+            };
+            if is_declared {
+                Vec::new()
+            } else {
+                vec![requirement]
             }
         };
-        self.requirements()
-            .into_iter()
-            .filter(|requirement| !is_declared(requirement))
-            .collect()
+        self.requirements().into_iter().flat_map(unmet).collect()
     }
 
     /// The node carrying the given `role`, or `None` if no node declares it.
@@ -1413,6 +1461,30 @@ applies_to = ["epic"]
             TemplateRequirement::DocumentationArea("some/area".to_string()),
         ]);
         assert_eq!(template.requirements(), expected);
+    }
+
+    /// A preset's absent key serializes as the `gate` it requires, beside the
+    /// preset naming it.
+    #[test]
+    fn test_template_requirement_preset_gate_serializes_as_a_gate_naming_its_preset() {
+        let requirement = TemplateRequirement::PresetGate {
+            preset: "bundle".parse().unwrap(),
+            gate: "absent".parse().unwrap(),
+        };
+        let gate =
+            serde_json::to_value(TemplateRequirement::Gate("absent".parse().unwrap())).unwrap();
+        let mut expected = gate.as_object().unwrap().clone();
+        expected.insert("preset".into(), "bundle".into());
+
+        assert_eq!(
+            serde_json::to_value(&requirement).unwrap(),
+            serde_json::Value::Object(expected)
+        );
+        let text = requirement.to_string();
+        assert!(
+            text.contains("'absent'") && text.contains("'bundle'"),
+            "{text}"
+        );
     }
 
     #[test]

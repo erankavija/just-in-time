@@ -13,14 +13,16 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "status": "pending",
-      "updated_at": "2026-11-15T21:28:11.613053435Z",
-      "updated_by": null
+      "run_id": "03c6cf25-8cc4-4640-9712-33e319603f58",
+      "status": "passed",
+      "updated_at": "2026-11-15T21:57:36.083911867Z",
+      "updated_by": "auto:executor"
     },
     "code-review": {
-      "status": "pending",
-      "updated_at": "2026-11-15T21:28:11.613053435Z",
-      "updated_by": null
+      "run_id": "1d7b4c6a-adba-49bf-95c1-6530d187569d",
+      "status": "passed",
+      "updated_at": "2026-11-15T22:00:40.219126053Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "5e3bee43-0429-4d8f-99a2-156fbe9f1f29",
@@ -32,5 +34,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Gate presets reference registry gates by key",
-  "updated_at": "2026-11-15T21:28:28.223483065Z"
+  "updated_at": "2026-11-15T22:00:40.219126053Z"
 }

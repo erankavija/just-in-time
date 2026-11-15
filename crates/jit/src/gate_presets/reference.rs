@@ -1,7 +1,7 @@
 //! Projection of the gate-preset contract into a committed markdown reference.
 //!
 //! [`render_reference_markdown`] projects the preset contract — how a project
-//! captures, lists, and applies a bundle — together with the canonical
+//! captures, lists, and applies a list of registry gate keys — together with the canonical
 //! `.jit/gates.toml` syntax for every portable checker type, into the committed
 //! reference. A conformance test in this module asserts the
 //! committed copy equals the projection, so changing the projected syntax
@@ -16,6 +16,10 @@ pub(crate) mod test_support {
     /// message so a stale reference carries its own repair.
     pub const REFERENCE_GENERATOR: &str = "./scripts/generate-gate-presets-reference.sh";
 }
+
+/// A preset file in its canonical shape: a name, a description, and gate keys.
+const PRESET_FILE_EXAMPLE: &str =
+    r#"{"name": "ci", "description": "CI bundle", "gates": ["tests", "code-review"]}"#;
 
 /// Canonical `.jit/gates.toml` syntax for every native checker type.
 const PORTABLE_CHECKER_REGISTRY_EXAMPLES: &str = r#"[[gates]]
@@ -83,9 +87,9 @@ type = "review_placeholder""#;
 /// Render the gate-preset reference as the committed markdown page.
 ///
 /// The returned string is the full contents of the committed reference. The
-/// portable-checker syntax block is the projected value, read from the same
-/// constant the loader test parses, so the page cannot drift from the syntax
-/// the gate registry accepts. The conformance test in this module asserts the
+/// preset-file and portable-checker syntax blocks are projected values, read
+/// from the constants the loader tests parse, so the page cannot drift from the
+/// syntax the preset loader and the gate registry accept. The conformance test in this module asserts the
 /// committed file equals this output.
 pub fn render_reference_markdown() -> String {
     format!(
@@ -95,18 +99,28 @@ pub fn render_reference_markdown() -> String {
          \n\
          > **Diátaxis Type:** Reference\n\
          \n\
-         A gate preset is a named bundle of gate definitions a project declares for\n\
-         itself. `jit gate preset create <issue> <name>` captures an issue's gates into\n\
-         `.jit/config/gate-presets/<name>.json`, and every JSON file in that directory\n\
-         loads as a preset whose name must equal its filename stem. `jit gate preset list`\n\
-         reports them, `jit gate preset show <preset>` prints one, and\n\
-         `jit gate preset apply <preset> <id>...` inserts each bundled gate into the\n\
-         project's gate registry (`.jit/gates.toml`) under its key — for keys the registry\n\
-         does not already carry, and, with `--timeout <seconds>`, overwriting the key with\n\
-         the overridden checker timeout — and then adds those keys to each issue's required\n\
-         gates. `--no-precheck`, `--no-postcheck`, and `--except <key>` narrow which of the\n\
-         preset's gates are applied. Each gate materializes into the registry with\n\
-         `version = 1` and `priority = 100`.\n\
+         A gate preset is a named list of gate keys a project declares for itself. Each\n\
+         key names a gate in the project's gate registry (`.jit/gates.toml`), the sole\n\
+         source of that gate's definition. `jit gate preset create <issue> <name>` writes\n\
+         the keys of an issue's required gates to `.jit/config/gate-presets/<name>.json`,\n\
+         and every JSON file in that directory loads as a preset whose name must equal\n\
+         its filename stem:\n\
+         \n\
+         ```json\n\
+         {preset_file_example}\n\
+         ```\n\
+         \n\
+         A file whose `gates` entries are gate definitions instead of keys fails to load.\n\
+         `jit gate preset list` reports the presets, `jit gate preset show <preset>`\n\
+         prints each key's current registry definition, and\n\
+         `jit gate preset apply <preset> <id>...` adds the keys to each issue's required\n\
+         gates. Every key must be in the registry: showing or applying a preset that names\n\
+         an absent key fails with an error naming the preset and every absent key, and the\n\
+         application writes nothing. A graph template naming such a preset reports each\n\
+         absent key as an unmet prerequisite. `--no-precheck`, `--no-postcheck`, and\n\
+         `--except <key>` narrow which of the preset's gates are applied, reading each\n\
+         gate's stage from the registry; `--timeout <seconds>` sets the registry timeout\n\
+         of each applied gate's `exec` checker.\n\
          \n\
          The gates a project enforces live in its own `.jit/gates.toml`, its settings in\n\
          `.jit/config.toml`; render those with `jit project render` (see\n\
@@ -161,6 +175,7 @@ pub fn render_reference_markdown() -> String {
          {portable_checker_registry_examples}\n\
          ```\n",
         portable_checker_registry_examples = PORTABLE_CHECKER_REGISTRY_EXAMPLES,
+        preset_file_example = PRESET_FILE_EXAMPLE,
     )
 }
 
@@ -192,6 +207,15 @@ mod tests {
             test_support::REFERENCE_PATH,
             test_support::REFERENCE_GENERATOR,
         );
+    }
+
+    /// The page's preset file is one the preset loader accepts as a key list.
+    #[test]
+    fn test_preset_file_example_parses_as_a_key_list() {
+        let preset: crate::gate_presets::GatePresetDefinition =
+            serde_json::from_str(PRESET_FILE_EXAMPLE).unwrap();
+        preset.validate().unwrap();
+        assert!(render_reference_markdown().contains(PRESET_FILE_EXAMPLE));
     }
 
     #[test]

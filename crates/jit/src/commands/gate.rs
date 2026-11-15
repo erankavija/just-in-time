@@ -386,8 +386,9 @@ fn derive_gate_preset_application(
     use crate::repository_state::MutationIntent;
 
     let gates = preset
+        .resolve(&registry)?
         .gates
-        .iter()
+        .into_iter()
         .filter(|gate| {
             !(skip_precheck && gate.stage == GateStage::Precheck
                 || skip_postcheck && gate.stage == GateStage::Postcheck
@@ -398,33 +399,37 @@ fn derive_gate_preset_application(
         return Err(anyhow!("No gates to apply after filtering"));
     }
 
-    let mut intents = Vec::new();
-    let mut edits_registry = false;
-    for template in &gates {
-        let mut gate = template.to_gate();
-        if let (
-            Some(timeout),
-            Some(GateChecker::Exec {
-                timeout_seconds, ..
-            }),
-        ) = (timeout_override, gate.checker.as_mut())
-        {
-            *timeout_seconds = timeout;
-        }
-        let existed = registry.gates.contains_key(&gate.key);
-        if timeout_override.is_some() || !existed {
-            edits_registry = true;
-            registry.gates.insert(gate.key.clone(), gate.clone());
-            intents.push(MutationIntent::RecordEvent {
+    let retimed = timeout_override
+        .map(|timeout| {
+            gates
+                .iter()
+                .filter_map(|gate| {
+                    let mut retimed = gate.clone();
+                    match retimed.checker.as_mut() {
+                        Some(GateChecker::Exec {
+                            timeout_seconds, ..
+                        }) if *timeout_seconds != timeout => {
+                            *timeout_seconds = timeout;
+                            Some(retimed)
+                        }
+                        _ => None,
+                    }
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let edits_registry = !retimed.is_empty();
+    let mut intents = retimed
+        .into_iter()
+        .map(|gate| {
+            let key = gate.key.clone();
+            registry.gates.insert(key.clone(), gate);
+            MutationIntent::RecordEvent {
                 phase: 0,
-                event: Box::new(if existed {
-                    EventBody::draft_gate_definition_updated(gate.key)
-                } else {
-                    EventBody::draft_gate_definition_created(gate.key)
-                }),
-            });
-        }
-    }
+                event: Box::new(EventBody::draft_gate_definition_updated(key)),
+            }
+        })
+        .collect::<Vec<_>>();
     if edits_registry {
         intents.insert(
             0,
@@ -1288,17 +1293,30 @@ impl<S: IssueStore> GateOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        Ok(self.read_gate_preset_catalog()?.list())
+        self.read_gate_presets(|catalog, _| Ok(catalog.list()))
     }
 
-    pub fn show_gate_preset(&self, name: &str) -> Result<crate::gate_presets::GatePresetDefinition>
+    /// Show a preset with each key resolved against the gate registry.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::storage::GateNotFoundError::InPreset`] when the registry lacks
+    /// any of the preset's keys.
+    pub fn show_gate_preset(&self, name: &str) -> Result<crate::gate_presets::ResolvedGatePreset>
     where
         S: crate::storage::RepositoryStateStore,
     {
-        Ok(self.read_gate_preset_catalog()?.get(name)?.clone())
+        self.read_gate_presets(|catalog, image| {
+            let registry = crate::repository_state::captured_gates(image)?;
+            Ok(catalog.get(name)?.resolve(&registry)?)
+        })
     }
 
-    fn read_gate_preset_catalog(&self) -> Result<GatePresetCatalog>
+    /// Read the preset catalog and the gate registry from one capture.
+    fn read_gate_presets<T>(
+        &self,
+        read: impl Fn(&GatePresetCatalog, &crate::repository_state::RepositoryImage) -> Result<T>,
+    ) -> Result<T>
     where
         S: crate::storage::RepositoryStateStore,
     {
@@ -1306,8 +1324,10 @@ impl<S: IssueStore> GateOps<'_, S> {
 
         let layout = self.exec.require_layout()?;
         with_read_session(&self.exec.storage, &layout, "gate preset read", |session| {
-            let mut spec =
-                CaptureSpec::new([VirtualPath::GATE_PRESETS], GATE_PRESET_CAPTURE_BUDGET)?;
+            let mut spec = CaptureSpec::new(
+                [VirtualPath::GATE_PRESETS, VirtualPath::GATES],
+                GATE_PRESET_CAPTURE_BUDGET,
+            )?;
             spec.discover_listings([VirtualPath::GATE_PRESETS])?;
             let Some(image) = super::capture_discovering(session, spec, |image, spec| {
                 Ok(spec.discover_paths(GatePresetCatalog::paths(image)?)?)
@@ -1315,7 +1335,7 @@ impl<S: IssueStore> GateOps<'_, S> {
             else {
                 return Ok(None);
             };
-            Ok(Some(GatePresetCatalog::from_image(&image)?))
+            read(&GatePresetCatalog::from_image(&image)?, &image).map(Some)
         })
     }
 
@@ -1447,7 +1467,7 @@ impl<S: IssueStore> GateOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        use crate::gate_presets::{GatePresetDefinition, GateTemplate};
+        use crate::gate_presets::GatePresetDefinition;
 
         crate::gate_presets::validate_preset_name(preset_name)
             .map_err(|error| crate::errors::InvalidArgumentError::new(error.to_string()))?;
@@ -1489,28 +1509,17 @@ impl<S: IssueStore> GateOps<'_, S> {
                     &image,
                     crate::repository_state::assemble_config(&image),
                 )?;
-                let registry = declarations.gates();
-                let gates = issue
+                if let Some(absent) = issue
                     .gates_required
                     .iter()
-                    .map(|gate_key| {
-                        let gate = registry.gates.get(gate_key).ok_or_else(|| {
-                            crate::storage::GateNotFoundError::in_registry(gate_key)
-                        })?;
-                        Ok(GateTemplate {
-                            key: gate.key.clone(),
-                            title: gate.title.clone(),
-                            description: gate.description.clone(),
-                            stage: gate.stage,
-                            mode: gate.mode,
-                            checker: gate.checker.clone(),
-                        })
-                    })
-                    .collect::<Result<Vec<_>>>()?;
+                    .find(|key| !declarations.gates().gates.contains_key(*key))
+                {
+                    return Err(crate::storage::GateNotFoundError::in_registry(absent).into());
+                }
                 let preset = GatePresetDefinition {
                     name: preset_name.to_string(),
                     description: format!("Custom preset created from issue {}", issue.short_id()),
-                    gates,
+                    gates: issue.gates_required.clone(),
                 };
                 let intents = [crate::repository_state::MutationIntent::CreateGatePreset {
                     preset: Box::new(preset),
@@ -2035,6 +2044,8 @@ mod tests {
         assert!(recovered.read_events().unwrap().is_empty());
     }
 
+    /// A preset application interrupted before its commit check leaves the
+    /// registry timeout, the issue's gates, and the event log all prior.
     #[test]
     fn test_gate_preset_apply_failure_recovers_registry_issue_and_events_together() {
         use crate::storage::RepositoryStateStore;
@@ -2048,6 +2059,37 @@ mod tests {
             ".jit/config.toml",
             "[worktree]\nenforce_leases = \"off\"\n",
         );
+        let build: GateKey = "build".parse().unwrap();
+        let mut registry = crate::declarations::GateRegistry::default();
+        registry.gates.insert(
+            build.clone(),
+            GateDefinition {
+                version: 1,
+                key: build.clone(),
+                title: "Build".into(),
+                description: String::new(),
+                stage: GateStage::Postcheck,
+                mode: GateMode::Auto,
+                checker: Some(GateChecker::Exec {
+                    command: "make".into(),
+                    timeout_seconds: 300,
+                    working_dir: None,
+                    env: HashMap::new(),
+                    pass_context: false,
+                    prompt: None,
+                    prompt_file: None,
+                }),
+                inputs: None,
+                priority: 100,
+                reserved: HashMap::new(),
+            },
+        );
+        seed_gate_registry(&storage, &registry);
+        seed_memory_repository_file(
+            &storage,
+            ".jit/config/gate-presets/ci.json",
+            r#"{"name": "ci", "description": "CI bundle", "gates": ["build"]}"#,
+        );
         let issue = crate::test_utils::fixture_issue("Preset target".into(), String::new());
         let issue_id = issue.id.clone();
         seed_issue(&storage, issue);
@@ -2057,16 +2099,20 @@ mod tests {
             .with_layout(layout.clone())
             .unwrap();
 
-        assert!(executor
+        let error = executor
             .gates()
-            .apply_gate_preset(&issue_id, "plan-review", None, false, false, &[])
-            .is_err());
+            .apply_gate_preset(&issue_id, "ci", Some(120), false, false, &[])
+            .expect_err("the injected interruption fails the application");
+        assert!(
+            format!("{error:#}").contains("injected persistence failure"),
+            "the interruption, not a lookup, must be what failed: {error:#}"
+        );
         drop(
             recovered
                 .open_mutation_session(layout)
                 .expect("recovery converges"),
         );
-        assert!(gate_registry_in(&recovered).gates.is_empty());
+        assert_eq!(gate_registry_in(&recovered), registry);
         assert!(recovered
             .load_issue(&issue_id)
             .unwrap()
@@ -2143,7 +2189,7 @@ mod tests {
 
     #[test]
     fn test_gate_preset_create_revalidates_absent_target_against_concurrent_creator() {
-        use crate::gate_presets::{GatePresetDefinition, GateTemplate};
+        use crate::gate_presets::GatePresetDefinition;
         use crate::repository_state::{finalize, MutationContext, MutationIntent};
         use crate::storage::{RepositoryStateStore, RepositoryStateStoreError};
 
@@ -2166,14 +2212,7 @@ mod tests {
         let preset = GatePresetDefinition {
             name: "race-preset".into(),
             description: "Captured race".into(),
-            gates: vec![GateTemplate {
-                key: "review".parse().unwrap(),
-                title: "review".into(),
-                description: String::new(),
-                stage: GateStage::Postcheck,
-                mode: GateMode::Manual,
-                checker: None,
-            }],
+            gates: vec!["review".parse().unwrap()],
         };
         let stale_plan = finalize(
             &layout,
@@ -2239,6 +2278,217 @@ mod tests {
         let shown = executor.gates().show_gate_preset("team-review").unwrap();
         assert_eq!(shown.gates.len(), 1);
         assert_eq!(shown.gates[0].key, "review".parse().unwrap());
+    }
+
+    /// REQ-04: preset creation writes the source issue's gate keys, and no
+    /// gate definition.
+    #[test]
+    fn test_gate_preset_create_writes_the_issue_gate_keys() {
+        let executor = setup();
+        let keys = ["review", "lint"].map(|key| key.parse::<GateKey>().unwrap());
+        keys.iter()
+            .for_each(|key| define_manual_gate(&executor, key));
+        let mut issue = crate::test_utils::fixture_issue("Preset source".into(), String::new());
+        issue.gates_required.extend(keys.clone());
+        let issue_id = issue.id.clone();
+        seed_issue(executor.storage(), issue);
+
+        executor
+            .gates()
+            .create_gate_preset("team", &issue_id)
+            .unwrap();
+
+        let written: serde_json::Value = serde_json::from_str(
+            &executor
+                .storage()
+                .read_repo_file(".jit/config/gate-presets/team.json")
+                .unwrap()
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(written["gates"], serde_json::to_value(&keys).unwrap());
+    }
+
+    /// Write `content` as the preset file `<name>.json`.
+    fn seed_preset_file(executor: &CommandExecutor<InMemoryStorage>, name: &str, content: &str) {
+        seed_memory_repository_file(
+            executor.storage(),
+            &format!(".jit/config/gate-presets/{name}.json"),
+            content,
+        );
+    }
+
+    /// Everything a failed preset application must leave as it was.
+    fn preset_application_state(
+        executor: &CommandExecutor<InMemoryStorage>,
+        issue_id: &IssueId,
+    ) -> (crate::declarations::GateRegistry, Vec<GateKey>, usize) {
+        (
+            gate_registry_in(executor.storage()),
+            executor
+                .storage()
+                .load_issue(issue_id)
+                .unwrap()
+                .gates_required,
+            executor.storage().read_events().unwrap().len(),
+        )
+    }
+
+    fn gate_definition_events(executor: &CommandExecutor<InMemoryStorage>) -> Vec<EventBody> {
+        executor
+            .storage()
+            .read_events()
+            .unwrap()
+            .into_iter()
+            .map(|event| event.body().clone())
+            .filter(|body| {
+                matches!(
+                    body,
+                    EventBody::GateDefinitionCreated { .. }
+                        | EventBody::GateDefinitionUpdated { .. }
+                )
+            })
+            .collect()
+    }
+
+    /// REQ-01: a key-list preset file parses, and applying it adds exactly its
+    /// keys to each target, leaving the registry untouched.
+    #[test]
+    fn test_gate_preset_apply_adds_exactly_the_preset_keys_to_each_target() {
+        let executor = setup();
+        ["review", "lint", "unrelated"]
+            .iter()
+            .for_each(|key| define_manual_gate(&executor, &key.parse().unwrap()));
+        seed_preset_file(
+            &executor,
+            "ci",
+            r#"{"name": "ci", "description": "CI bundle", "gates": ["review", "lint"]}"#,
+        );
+        let registry = gate_registry_in(executor.storage());
+        let targets = ["First", "Second"].map(|title| {
+            let issue = crate::test_utils::fixture_issue(title.into(), String::new());
+            let id = issue.id.clone();
+            seed_issue(executor.storage(), issue);
+            id
+        });
+
+        for target in &targets {
+            executor
+                .gates()
+                .apply_gate_preset(target, "ci", None, false, false, &[])
+                .unwrap();
+        }
+
+        let expected = ["review", "lint"].map(|key| key.parse::<GateKey>().unwrap());
+        for target in &targets {
+            assert_eq!(
+                executor
+                    .storage()
+                    .load_issue(target)
+                    .unwrap()
+                    .gates_required,
+                expected
+            );
+        }
+        assert_eq!(gate_registry_in(executor.storage()), registry);
+        assert!(gate_definition_events(&executor).is_empty());
+    }
+
+    /// REQ-02: application reads the registry definition current when it runs,
+    /// both for stage filtering and for the checker-timeout override.
+    #[test]
+    fn test_gate_preset_apply_uses_the_changed_registry_definition() {
+        let executor = setup();
+        let build: GateKey = "build".parse().unwrap();
+        let smoke: GateKey = "smoke".parse().unwrap();
+        define_manual_gate(&executor, &build);
+        define_manual_gate(&executor, &smoke);
+        seed_preset_file(
+            &executor,
+            "ci",
+            r#"{"name": "ci", "description": "CI bundle", "gates": ["build", "smoke"]}"#,
+        );
+        let mut registry = gate_registry_in(executor.storage());
+        let changed_build = registry.gates.get_mut(&build).unwrap();
+        changed_build.mode = GateMode::Auto;
+        changed_build.checker = Some(GateChecker::Exec {
+            command: "make all".into(),
+            timeout_seconds: 300,
+            working_dir: None,
+            env: HashMap::new(),
+            pass_context: false,
+            prompt: None,
+            prompt_file: None,
+        });
+        let changed_build = changed_build.clone();
+        registry.gates.get_mut(&smoke).unwrap().stage = GateStage::Precheck;
+        seed_gate_registry(executor.storage(), &registry);
+        let issue = crate::test_utils::fixture_issue("Target".into(), String::new());
+        let issue_id = issue.id.clone();
+        seed_issue(executor.storage(), issue);
+
+        executor
+            .gates()
+            .apply_gate_preset(&issue_id, "ci", Some(120), true, false, &[])
+            .unwrap();
+
+        assert_eq!(
+            executor
+                .storage()
+                .load_issue(&issue_id)
+                .unwrap()
+                .gates_required,
+            std::slice::from_ref(&build),
+            "the changed precheck stage excludes smoke"
+        );
+        let mut retimed = changed_build;
+        if let Some(GateChecker::Exec {
+            timeout_seconds, ..
+        }) = retimed.checker.as_mut()
+        {
+            *timeout_seconds = 120;
+        }
+        assert_eq!(gate_registry_in(executor.storage()).gates[&build], retimed);
+        assert_eq!(
+            gate_definition_events(&executor),
+            [EventBody::GateDefinitionUpdated { gate_key: build }]
+        );
+    }
+
+    /// REQ-03: applying or showing a preset whose keys the registry lacks names
+    /// the preset and every absent key, and applying it writes nothing.
+    #[test]
+    fn test_gate_preset_apply_and_show_name_every_absent_key_and_write_nothing() {
+        let executor = setup();
+        define_manual_gate(&executor, &"present".parse().unwrap());
+        seed_preset_file(
+            &executor,
+            "ci",
+            r#"{"name": "ci", "description": "CI bundle", "gates": ["absent-a", "present", "absent-b"]}"#,
+        );
+        let issue = crate::test_utils::fixture_issue("Target".into(), String::new());
+        let issue_id = issue.id.clone();
+        seed_issue(executor.storage(), issue);
+        let before = preset_application_state(&executor, &issue_id);
+        let expected = crate::storage::GateNotFoundError::in_preset(
+            "ci",
+            vec!["absent-a".parse().unwrap(), "absent-b".parse().unwrap()],
+        );
+
+        let applied = executor
+            .gates()
+            .apply_gate_preset(&issue_id, "ci", Some(60), false, false, &[])
+            .unwrap_err();
+        let shown = executor.gates().show_gate_preset("ci").unwrap_err();
+
+        for error in [applied, shown] {
+            assert_eq!(
+                error.downcast_ref::<crate::storage::GateNotFoundError>(),
+                Some(&expected),
+                "{error:#}"
+            );
+        }
+        assert_eq!(preset_application_state(&executor, &issue_id), before);
     }
 
     #[test]

@@ -4,18 +4,28 @@
 
 > **Diátaxis Type:** Reference
 
-A gate preset is a named bundle of gate definitions a project declares for
-itself. `jit gate preset create <issue> <name>` captures an issue's gates into
-`.jit/config/gate-presets/<name>.json`, and every JSON file in that directory
-loads as a preset whose name must equal its filename stem. `jit gate preset list`
-reports them, `jit gate preset show <preset>` prints one, and
-`jit gate preset apply <preset> <id>...` inserts each bundled gate into the
-project's gate registry (`.jit/gates.toml`) under its key — for keys the registry
-does not already carry, and, with `--timeout <seconds>`, overwriting the key with
-the overridden checker timeout — and then adds those keys to each issue's required
-gates. `--no-precheck`, `--no-postcheck`, and `--except <key>` narrow which of the
-preset's gates are applied. Each gate materializes into the registry with
-`version = 1` and `priority = 100`.
+A gate preset is a named list of gate keys a project declares for itself. Each
+key names a gate in the project's gate registry (`.jit/gates.toml`), the sole
+source of that gate's definition. `jit gate preset create <issue> <name>` writes
+the keys of an issue's required gates to `.jit/config/gate-presets/<name>.json`,
+and every JSON file in that directory loads as a preset whose name must equal
+its filename stem:
+
+```json
+{"name": "ci", "description": "CI bundle", "gates": ["tests", "code-review"]}
+```
+
+A file whose `gates` entries are gate definitions instead of keys fails to load.
+`jit gate preset list` reports the presets, `jit gate preset show <preset>`
+prints each key's current registry definition, and
+`jit gate preset apply <preset> <id>...` adds the keys to each issue's required
+gates. Every key must be in the registry: showing or applying a preset that names
+an absent key fails with an error naming the preset and every absent key, and the
+application writes nothing. A graph template naming such a preset reports each
+absent key as an unmet prerequisite. `--no-precheck`, `--no-postcheck`, and
+`--except <key>` narrow which of the preset's gates are applied, reading each
+gate's stage from the registry; `--timeout <seconds>` sets the registry timeout
+of each applied gate's `exec` checker.
 
 The gates a project enforces live in its own `.jit/gates.toml`, its settings in
 `.jit/config.toml`; render those with `jit project render` (see
