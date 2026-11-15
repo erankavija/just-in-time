@@ -74,7 +74,6 @@ new_split() { # name
     echo '.jit/' > .gitignore
     echo base > base.txt
     jit init > /dev/null
-    printf '\n[worktree]\nroot = ".."\n' >> .jit/config.toml
     git add -A
     git commit -qm base
     git init -q -b main .jit
@@ -272,7 +271,7 @@ assert "split machine-local files stay uncommitted" empty \
 assert "split machine-local files stay on disk" contains "$(git -C .jit status --short -uall)" .some.lock
 assert "split code repository gets only the merge" equal "$(git rev-list --count --first-parent "$code_prior"..HEAD)" 1
 assert "split merge has the branch as second parent" equal "$(git rev-parse HEAD^2)" "$(git rev-parse side)"
-assert "split code repository commits nothing under .jit" empty "$(git log --format=%H --name-only "$code_prior"..HEAD | grep -c '^\.jit' | grep -v '^0$' || true)"
+assert "split code repository commits nothing under .jit" empty "$(git diff --name-only "$code_prior" HEAD -- .jit)"
 
 new_split split-clean
 store_prior="$(git -C .jit rev-parse HEAD)"
@@ -309,16 +308,21 @@ assert "a store outside any repository refuses" equal "$STATUS" 1
 assert "the refusal names the data root" contains "$OUT" "$FIX/elsewhere-store"
 assert "the location refusal commits nothing" equal "$(git rev-parse HEAD)" "$prior"
 
-new_split nested
-mkdir -p sub
-git -C .jit rev-parse --show-toplevel > /dev/null
-mv .jit sub/store
-git -C sub/store status > /dev/null
-prior="$(git rev-parse HEAD)"
-OUT="$(JIT_DATA_DIR="$PWD/sub/store/issues" "$LAND" side 2>&1)"; STATUS=$?
+new_repo nested
+mkdir sub
+git init -q -b main sub
+git -C sub config user.email test@example.com
+git -C sub config user.name Test
+printf 'sub/\n' >> .git/info/exclude
+JIT_DATA_DIR="$PWD/sub/store" jit init > /dev/null
+JIT_DATA_DIR="$PWD/sub/store" jit issue create --title Nested > /dev/null
+code_prior="$(git rev-parse HEAD)"
+OUT="$(JIT_DATA_DIR="$PWD/sub/store" "$LAND" side 2>&1)"; STATUS=$?
 assert "a store below its repository top refuses" equal "$STATUS" 1
-assert "the nested refusal names the data root" contains "$OUT" sub/store/issues
-assert "the nested refusal commits nothing" equal "$(git rev-parse HEAD)" "$prior"
+assert "the nested refusal names the data root" contains "$OUT" "$FIX/nested/sub/store"
+assert "the nested refusal commits nothing in the code repository" equal "$(git rev-parse HEAD)" "$code_prior"
+assert "the nested refusal commits nothing in the nested repository" empty "$(git -C sub log --format=%H 2>/dev/null)"
+assert "the nested refusal merges nothing" lacks "$(git log --format=%s)" side
 
 echo
 echo "passed: $PASS failed: $FAIL"

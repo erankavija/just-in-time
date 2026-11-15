@@ -25,10 +25,11 @@ land() { # branch data_root
     git rev-parse --verify --quiet --end-of-options "$1^{commit}" > /dev/null ||
         refuse "'$1' names no commit"
     store_top="$(git -C "$data" rev-parse --show-toplevel 2> /dev/null || true)"
-    if [[ -n "$store_top" && "$(cd "$store_top" && pwd -P)" == "$(cd "$data" && pwd -P)" ]]; then
+    [[ -z "$store_top" ]] || store_top="$(cd "$store_top" && pwd -P)"
+    if [[ "$store_top" == "$data" ]]; then
         repo_args=(-C "$data")
         [[ "$data" != "$root"/* ]] || skip=(":(exclude)${data#"$root"/}")
-    elif [[ "$data" == "$root"/* ]]; then
+    elif [[ "$data" == "$root"/* && "$store_top" == "$root" ]]; then
         rel="${data#"$root"/}/"
         skip=(":(exclude)${rel%/}")
     else
