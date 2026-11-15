@@ -8,8 +8,10 @@
 #   the invocation directory; an omitted store to `--field data_root` in the
 #   code root. Both work outside Git and before the first commit. Pins the
 #   result with JIT_DATA_DIR and JIT_WORKTREE_ROOT so every jit call agrees.
-#   Inherited relative JIT_DATA_DIR and JIT_WORKTREE_ROOT resolve against the
-#   invocation directory; a given store applies to the code-root lookup too.
+#   An inherited relative JIT_DATA_DIR resolves against the invocation
+#   directory; an inherited relative JIT_WORKTREE_ROOT stays as given, since jit
+#   resolves it against the selected data root. A given store applies to the
+#   code-root lookup too.
 #   Exits 2 naming the path tried when either cannot be resolved.
 
 resolve_roots() {
@@ -17,7 +19,6 @@ resolve_roots() {
     err="$(mktemp)"
 
     [[ -z "${JIT_DATA_DIR:-}" || "$JIT_DATA_DIR" == /* ]] || export JIT_DATA_DIR="$PWD/$JIT_DATA_DIR"
-    [[ -z "${JIT_WORKTREE_ROOT:-}" || "$JIT_WORKTREE_ROOT" == /* ]] || export JIT_WORKTREE_ROOT="$PWD/$JIT_WORKTREE_ROOT"
 
     if [[ -n "$given_store" ]]; then
         if [[ ! -d "$given_store" ]]; then
@@ -43,15 +44,19 @@ resolve_roots() {
         exit 2
     fi
 
+    # A defaulted code root keeps every lookup in the invocation directory.
+    local lookup_dir="${given_root:+$root}"
+    lookup_dir="${lookup_dir:-$PWD}"
+
     if [[ -n "$given_store" ]]; then
-        if ! out="$(cd "$root" && jit worktree info --field data_root 2> "$err")" \
+        if ! out="$(cd "$lookup_dir" && jit worktree info --field data_root 2> "$err")" \
             || [[ "$out" != /* ]]; then
             echo "ERROR: store $store is not a usable jit store." >&2
             cat "$err" >&2
             rm -f "$err"
             exit 2
         fi
-    elif ! store="$(cd "$root" && jit worktree info --field data_root 2> "$err")" || [[ "$store" != /* ]]; then
+    elif ! store="$(cd "$lookup_dir" && jit worktree info --field data_root 2> "$err")" || [[ "$store" != /* ]]; then
         echo "ERROR: cannot resolve the store from code root $root." >&2
         cat "$err" >&2
         rm -f "$err"

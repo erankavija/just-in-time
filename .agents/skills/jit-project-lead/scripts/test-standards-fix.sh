@@ -314,6 +314,14 @@ REL="$(basename "$FIX.plain-store")"
 RC=$?
 if [[ "$RC" -eq 0 && "$(plain_desc "$PLAIN4")" == *"[hard] REQ-01:"* ]]; then pass "REQ-01: relative JIT_DATA_DIR resolves against the invocation directory"; else fail "REQ-01: relative JIT_DATA_DIR rc=$RC"; fi
 
+# REQ-01: a relative JIT_WORKTREE_ROOT is relative to the selected data root.
+PLAIN5="$(cd "$FIX.plain" && JIT_DATA_DIR="$FIX.plain-store" jit issue create "Fifth plain issue" -d "$BAD_ISSUE_DESC" --force --json 2> /dev/null | jq -r '.short_id')"
+REL="../$(basename "$FIX.plain")"
+(cd "$FIX.empty" && JIT_DATA_DIR="$FIX.plain-store" JIT_WORKTREE_ROOT="$REL" "$SCANNER" > "$BEFORE" 2> /dev/null \
+    && JIT_DATA_DIR="$FIX.plain-store" JIT_WORKTREE_ROOT="$REL" "$FIXER" --findings "$BEFORE" > "$REPORT" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 && "$(plain_desc "$PLAIN5")" == *"[hard] REQ-01:"* ]] && jq -e 'select(.target_kind=="document")' "$BEFORE" > /dev/null; then pass "REQ-01: relative JIT_WORKTREE_ROOT resolves against the data root"; else fail "REQ-01: relative JIT_WORKTREE_ROOT rc=$RC"; fi
+
 # REQ-06: the usage text documents both inputs.
 if grep -q -- '<code-root>' "$FIXER" && grep -q -- '--store <store>' "$FIXER"; then pass "REQ-06: usage documents code root and store"; else fail "REQ-06: usage text incomplete"; fi
 

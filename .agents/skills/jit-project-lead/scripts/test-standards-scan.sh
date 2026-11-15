@@ -283,6 +283,12 @@ if [[ "$RC" -eq 0 ]] && has_finding "$FINDINGS" STD-CRIT-UNMARKED "$PLAIN_ID"; t
 RC=$?
 if [[ "$RC" -eq 0 ]] && has_finding "$FINDINGS" STD-CRIT-UNMARKED "$PLAIN_ID"; then pass "REQ-01: relative JIT_DATA_DIR resolves against the invocation directory"; else fail "REQ-01: relative JIT_DATA_DIR rc=$RC"; fi
 
+# REQ-01: a relative JIT_WORKTREE_ROOT is relative to the selected data root.
+REL="../$(basename "$FIX.plain")"
+(cd "$FIX.empty" && JIT_DATA_DIR="$FIX.plain-store" JIT_WORKTREE_ROOT="$REL" "$SCANNER" > "$FINDINGS" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]] && has_finding "$FINDINGS" STD-MATH-BARE-VAR docs/plain-note.md; then pass "REQ-01: relative JIT_WORKTREE_ROOT resolves against the data root"; else fail "REQ-01: relative JIT_WORKTREE_ROOT rc=$RC"; fi
+
 # REQ-06: the usage text documents both inputs.
 if grep -q -- '<code-root>' "$SCANNER" && grep -q -- '--store <store>' "$SCANNER"; then pass "REQ-06: usage documents code root and store"; else fail "REQ-06: usage text incomplete"; fi
 
