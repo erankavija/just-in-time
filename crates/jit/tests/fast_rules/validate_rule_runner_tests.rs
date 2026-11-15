@@ -16,7 +16,7 @@ use jit::validation::{ExplainReport, RuleReport};
 fn issue_view(executor: &CommandExecutor<InMemoryStorage>, id: &IssueId) -> RuleReport {
     executor
         .validation()
-        .selection_report()
+        .selection_report(&Selection::Issue(IssueIdPrefix::from(id)))
         .unwrap()
         .select(&Selection::Issue(IssueIdPrefix::from(id)))
         .unwrap()
@@ -26,7 +26,7 @@ fn issue_view(executor: &CommandExecutor<InMemoryStorage>, id: &IssueId) -> Rule
 fn explain_view(executor: &CommandExecutor<InMemoryStorage>, id: &IssueId) -> ExplainReport {
     executor
         .validation()
-        .selection_report()
+        .selection_report(&Selection::Issue(IssueIdPrefix::from(id)))
         .unwrap()
         .explain(&IssueIdPrefix::from(id))
         .unwrap()

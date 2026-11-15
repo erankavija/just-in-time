@@ -3207,7 +3207,6 @@ impl<S: IssueStore> CommandExecutor<S> {
                 )
             })
         });
-        let validated_issues = &records.0[..];
         let mut documents = gate_check::DiscoveredDocuments::default();
         let Some(image) = grow_discovering(session, image, |image, spec| {
             planned.iter().try_for_each(|issue| {
@@ -3216,7 +3215,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                     spec,
                     &mut documents,
                     issue,
-                    validated_issues,
+                    &records.0,
                     &precheck_gates(issue, registry),
                     &config,
                 )
@@ -3235,6 +3234,7 @@ impl<S: IssueStore> CommandExecutor<S> {
         let repository = std::cell::OnceCell::new();
         let validation = std::sync::Arc::new(
             gate_check::SharedValidation::new(history, Some(records), Some(registry.clone()))
+                .with_document_issues(&documents)
                 .with_relocated_checkout(
                     self.require_worktree_paths()?.checkout_git_dir().is_some(),
                 ),

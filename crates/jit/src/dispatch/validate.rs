@@ -69,20 +69,22 @@ fn validate<S: HandlerStore>(
     let id = id.map(|id| id.parse::<IssueIdPrefix>()).transpose()?;
 
     if let Some(container) = scope {
+        let selection = Selection::Scope(container.parse()?);
         let report = ctx
             .executor
             .validation()
-            .selection_report()?
-            .select(&Selection::Scope(container.parse()?))?;
+            .selection_report(&selection)?
+            .select(&selection)?;
         return Ok(validation_findings(report, ValidationMode::Scope));
     }
 
     if let (Some(rule), Some(issue)) = (rule, id.clone()) {
+        let selection = Selection::Rule { issue, rule };
         let report = match ctx
             .executor
             .validation()
-            .selection_report()?
-            .select(&Selection::Rule { issue, rule })
+            .selection_report(&selection)?
+            .select(&selection)
         {
             Ok(report) => report,
             Err(error) => error.downcast::<RuleSelectionFault>()?.into_report(),
@@ -98,7 +100,7 @@ fn validate<S: HandlerStore>(
         let response = ctx
             .executor
             .validation()
-            .selection_report()?
+            .selection_report(&Selection::Issue(issue_id.clone()))?
             .explain(issue_id)?;
         let outcome = if response.has_errors() {
             Outcome::findings(
@@ -113,11 +115,12 @@ fn validate<S: HandlerStore>(
     }
 
     if let Some(issue_id) = id {
+        let selection = Selection::Issue(issue_id);
         let report = ctx
             .executor
             .validation()
-            .selection_report()?
-            .select(&Selection::Issue(issue_id))?;
+            .selection_report(&selection)?
+            .select(&selection)?;
         return Ok(validation_findings(report, ValidationMode::Issue));
     }
 

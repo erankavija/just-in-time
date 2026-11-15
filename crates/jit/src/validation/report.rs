@@ -244,6 +244,40 @@ pub enum Selection {
     },
 }
 
+impl Selection {
+    /// The issue records whose document references this view can judge.
+    pub(crate) fn document_issues<'a>(
+        &self,
+        records: &'a crate::domain::queries::IndexedIssues,
+        templates: &TemplateRegistry,
+    ) -> Result<Vec<&'a Issue>> {
+        Ok(match self {
+            Self::Whole => records.records().iter().collect(),
+            Self::Issue(prefix) | Self::Rule { issue: prefix, .. } => {
+                vec![crate::storage::resolve_issue_among(prefix, records)?]
+            }
+            Self::Scope(prefix) => {
+                let container = crate::storage::resolve_issue_among(prefix, records)?;
+                scope_issue_ids(container, |id| records.get(id), templates)
+                    .iter()
+                    .filter_map(|id| records.get(id))
+                    .collect()
+            }
+        })
+    }
+}
+
+pub(crate) fn scope_issue_ids<'a>(
+    container: &Issue,
+    resolve: impl Fn(&IssueId) -> Option<&'a Issue>,
+    templates: &TemplateRegistry,
+) -> HashSet<IssueId> {
+    let breakdown_type = crate::labels::type_label_value(&container.labels)
+        .and_then(|kind| templates.template_for_container(kind))
+        .and_then(|template| template.breakdown_type(&templates.roles));
+    crate::domain::queries::bracket_scope_ids(&container.id, resolve, breakdown_type)
+}
+
 /// What selections other than [`Selection::Whole`] read besides the findings.
 #[derive(Debug)]
 pub(crate) struct Selectable {
@@ -334,15 +368,7 @@ impl Selectable {
     }
 
     fn scope_membership(&self, container: &Issue) -> Membership<'_> {
-        let templates = &self.templates;
-        let breakdown_type = crate::labels::type_label_value(&container.labels)
-            .and_then(|kind| templates.template_for_container(kind))
-            .and_then(|template| template.breakdown_type(&templates.roles));
-        let members = crate::domain::queries::bracket_scope_ids(
-            &container.id,
-            |id| self.records.get(id),
-            breakdown_type,
-        );
+        let members = scope_issue_ids(container, |id| self.records.get(id), &self.templates);
         let in_scope: Vec<&Issue> = members
             .iter()
             .filter_map(|id| self.records.get(id))

@@ -993,8 +993,11 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
         )
     }
 
-    /// Compute the report every selection but `Whole` reads, without history.
-    pub fn selection_report(&self) -> Result<crate::validation::ValidationReport> {
+    /// Compute a report without history, resolving only `selection`'s documents.
+    pub fn selection_report(
+        &self,
+        selection: &crate::validation::report::Selection,
+    ) -> Result<crate::validation::ValidationReport> {
         let layout = self.exec.require_layout()?;
         let has_relocated_checkout = self
             .exec
@@ -1009,9 +1012,24 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                 let Some(captured) = self.capture_validation(session)? else {
                     return Ok(None);
                 };
+                // Selection retains authority over structural and lookup faults.
+                let issues = match (captured.issues.as_ref(), captured.declarations()) {
+                    (Ok(issues), Ok(declarations)) => {
+                        let records = crate::domain::queries::IndexedIssues::new(
+                            std::sync::Arc::clone(issues),
+                        );
+                        selection
+                            .document_issues(&records, &declarations.config().templates)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .cloned()
+                            .collect::<Vec<_>>()
+                    }
+                    _ => Vec::new(),
+                };
                 let Some(document_references) = capture_document_reference_validation(
                     session,
-                    captured.issues.as_deref().unwrap_or_default(),
+                    &issues,
                     has_relocated_checkout,
                 )?
                 else {
@@ -3024,7 +3042,12 @@ depends_on = ["planning"]
         )
         .unwrap();
         if overrides.is_empty() {
-            return split(executor.validation().selection_report().unwrap());
+            return split(
+                executor
+                    .validation()
+                    .selection_report(&crate::validation::report::Selection::Whole)
+                    .unwrap(),
+            );
         }
         let image = capture_overlaid_image(executor, &overrides, |proposed| Ok(proposed.clone()));
         split(crate::validation::report(

@@ -104,6 +104,8 @@ struct CapturedGateExecution<'a> {
 #[derive(Default)]
 pub(super) struct SharedValidation {
     has_relocated_checkout: bool,
+    /// The document subjects selected by the batch's scoped checkers.
+    document_issues: Vec<Issue>,
     history: Option<super::validate::RepositoryHistory>,
     records: Option<crate::validation::DecodedRecords>,
     /// The registry the caller resolved from the image, when it did.
@@ -125,23 +127,24 @@ impl SharedValidation {
         self
     }
 
+    pub(super) fn with_document_issues(mut self, documents: &DiscoveredDocuments) -> Self {
+        self.document_issues = documents.validation_issues.values().cloned().collect();
+        self
+    }
+
     fn document_findings(
         &self,
         captured: &crate::validation::CapturedValidation<'_>,
+        issues: &[Issue],
     ) -> Result<Vec<crate::validation::report::ReportFinding>> {
         crate::validation::repository::document_reference_findings(
             &captured.image,
-            captured
-                .issues
-                .as_deref()
-                .unwrap_or_default()
-                .iter()
-                .flat_map(|issue| {
-                    issue
-                        .documents
-                        .iter()
-                        .map(move |document| (issue, document))
-                }),
+            issues.iter().flat_map(|issue| {
+                issue
+                    .documents
+                    .iter()
+                    .map(move |document| (issue, document))
+            }),
             self.has_relocated_checkout,
         )
     }
@@ -177,31 +180,38 @@ impl SharedValidation {
     ) -> Result<Judgement> {
         self.whole
             .get_or_init(|| {
-                (|| {
-                    let history = self
-                        .history
-                        .as_ref()
-                        .ok_or_else(|| anyhow!("repository validation has no captured history"))?;
-                    let captured = crate::validation::CapturedValidation::with_config(
-                        image,
-                        config.clone(),
-                        self.records.as_ref(),
-                        self.inputs(image),
-                    );
-                    let inputs = crate::validation::ReportInputs {
-                        document_references: self.document_findings(&captured)?,
-                        now: chrono::Utc::now(),
-                        history: Some(super::validate::history_verdicts(&captured, history)?),
-                    };
-                    selected_gate_findings(
-                        &crate::validation::report(&captured, &inputs),
-                        &crate::validation::report::Selection::Whole,
-                    )
-                })()
-                .map_err(std::sync::Arc::new)
+                self.compute_whole_judgement(image, config)
+                    .map_err(std::sync::Arc::new)
             })
             .clone()
             .map_err(|error| anyhow!("{error:#}"))
+    }
+
+    fn compute_whole_judgement(
+        &self,
+        image: &crate::repository_state::RepositoryImage,
+        config: &crate::config::JitConfig,
+    ) -> Result<Judgement> {
+        let history = self
+            .history
+            .as_ref()
+            .ok_or_else(|| anyhow!("repository validation has no captured history"))?;
+        let captured = crate::validation::CapturedValidation::with_config(
+            image,
+            config.clone(),
+            self.records.as_ref(),
+            self.inputs(image),
+        );
+        let inputs = crate::validation::ReportInputs {
+            document_references: self
+                .document_findings(&captured, captured.issues.as_deref().unwrap_or_default())?,
+            now: chrono::Utc::now(),
+            history: Some(super::validate::history_verdicts(&captured, history)?),
+        };
+        selected_gate_findings(
+            &crate::validation::report(&captured, &inputs),
+            &crate::validation::report::Selection::Whole,
+        )
     }
 
     fn report(
@@ -211,26 +221,32 @@ impl SharedValidation {
     ) -> Result<&crate::validation::ValidationReport> {
         self.captured
             .get_or_init(|| {
-                (|| {
-                    let captured = crate::validation::CapturedValidation::with_config(
-                        image,
-                        config.clone(),
-                        self.records.as_ref(),
-                        self.inputs(image),
-                    );
-                    Ok(crate::validation::report(
-                        &captured,
-                        &crate::validation::ReportInputs {
-                            document_references: self.document_findings(&captured)?,
-                            now: chrono::Utc::now(),
-                            history: None,
-                        },
-                    ))
-                })()
-                .map_err(std::sync::Arc::new)
+                self.compute_report(image, config)
+                    .map_err(std::sync::Arc::new)
             })
             .as_ref()
             .map_err(|error| anyhow!("{error:#}"))
+    }
+
+    fn compute_report(
+        &self,
+        image: &crate::repository_state::RepositoryImage,
+        config: &crate::config::JitConfig,
+    ) -> Result<crate::validation::ValidationReport> {
+        let captured = crate::validation::CapturedValidation::with_config(
+            image,
+            config.clone(),
+            self.records.as_ref(),
+            self.inputs(image),
+        );
+        Ok(crate::validation::report(
+            &captured,
+            &crate::validation::ReportInputs {
+                document_references: self.document_findings(&captured, &self.document_issues)?,
+                now: chrono::Utc::now(),
+                history: None,
+            },
+        ))
     }
 }
 
@@ -389,8 +405,7 @@ pub(super) struct CapturedGateEvidence {
     pub(super) runs: Vec<GateRunResult>,
 }
 
-/// The document sets a discovery round derived for the image it read, kept for
-/// the consumer of the image the discovery returns.
+/// The document sets and validation subjects selected from a discovery image.
 ///
 /// A round on another image replaces the sets, so they are held only for the
 /// image of the latest round, the one discovery returns. Each set belongs to
@@ -399,19 +414,25 @@ pub(super) struct CapturedGateEvidence {
 pub(crate) struct DiscoveredDocuments {
     token: Option<crate::repository_state::ImageToken>,
     sets: Vec<(Issue, Vec<crate::domain::DocumentReference>)>,
+    validation_issues: std::collections::BTreeMap<IssueId, Issue>,
 }
 
 impl DiscoveredDocuments {
+    fn reset_for(&mut self, image: &crate::repository_state::RepositoryImage) {
+        if self.token != Some(image.token()) {
+            self.token = Some(image.token());
+            self.sets.clear();
+            self.validation_issues.clear();
+        }
+    }
+
     fn record(
         &mut self,
         image: &crate::repository_state::RepositoryImage,
         issue: &Issue,
         documents: Vec<crate::domain::DocumentReference>,
     ) {
-        if self.token != Some(image.token()) {
-            self.token = Some(image.token());
-            self.sets.clear();
-        }
+        self.reset_for(image);
         self.sets.retain(|(derived, _)| derived != issue);
         self.sets.push((issue.clone(), documents));
     }
@@ -437,7 +458,7 @@ struct BoundGateEvaluation {
     issue: Issue,
     registry: crate::declarations::GateRegistry,
     gate: crate::declarations::GateDefinition,
-    /// The documents discovery derived from `image` for an exec gate.
+    /// The document inputs discovery selected from `image`.
     documents: DiscoveredDocuments,
     /// The issue records `image` holds, decoded once by the validation base a
     /// built-in checker judges; `None` when no base was decoded.
@@ -590,14 +611,48 @@ pub(super) fn discover_gate_inputs(
         .any(|checker| matches!(checker, GateChecker::RepositoryValidation))
     {
         super::validate::discover_repository_history(image, spec, issues)?;
-    } else if checkers
-        .iter()
-        .any(|checker| checker_needs_validation_image(checker))
-    {
+    }
+    documents.reset_for(image);
+    let records = std::cell::OnceCell::new();
+    for checker in checkers {
+        let selected = match checker {
+            GateChecker::IssueValidation | GateChecker::RuleValidation { .. } => vec![issue],
+            GateChecker::LabelTargetValidation { label_namespace } => {
+                // Invalid selections are recorded by the checker as error runs.
+                let selected = label_target(issue, label_namespace).and_then(|target| {
+                    let records =
+                        records.get_or_init(|| crate::domain::queries::IdIndex::new(issues));
+                    let named = records.named(issues, &target);
+                    let id = crate::storage::resolve_unique_issue_id(
+                        &target,
+                        named.iter().map(|issue| &issue.id),
+                        |id| records.get(issues, id).map(crate::storage::describe_issue),
+                    )?;
+                    let container = records
+                        .get(issues, &id)
+                        .ok_or_else(|| crate::storage::IssueNotFoundError::new(id.clone()))?;
+                    Ok(crate::validation::report::scope_issue_ids(
+                        container,
+                        |id| records.get(issues, id),
+                        &config.templates,
+                    )
+                    .iter()
+                    .filter_map(|id| records.get(issues, id))
+                    .collect::<Vec<_>>())
+                });
+                selected.unwrap_or_default()
+            }
+            _ => continue,
+        };
         super::validate::discover_document_references(
-            issues.iter().flat_map(|issue| &issue.documents),
+            selected.iter().flat_map(|issue| &issue.documents),
             spec,
         )?;
+        documents.validation_issues.extend(
+            selected
+                .into_iter()
+                .map(|issue| (issue.id.clone(), issue.clone())),
+        );
     }
     Ok(())
 }
@@ -1004,15 +1059,11 @@ fn selected_gate_findings(
 /// The target named by the gated issue's single `<namespace>:<target-id>` label:
 /// a full id or unique prefix, as templates write short ids. A missing, repeated,
 /// or malformed target is a configuration fault.
-fn label_target(
-    report: &crate::validation::ValidationReport,
-    issue_id: &IssueId,
-    label_namespace: &str,
-) -> Result<IssueIdPrefix> {
+fn label_target(issue: &Issue, label_namespace: &str) -> Result<IssueIdPrefix> {
     if label_namespace.is_empty() {
         anyhow::bail!("label_namespace is empty");
     }
-    let issue = report.record(issue_id)?;
+    let issue_id = &issue.id;
     let prefix = format!("{label_namespace}:");
     let targets: Vec<&str> = issue
         .labels
@@ -1182,7 +1233,7 @@ impl<S: IssueStore> CommandExecutor<S> {
         } else {
             (initial, config, None)
         };
-        let validated_issues = match &records {
+        let validation_records = match &records {
             Some(records) => &records.issues[..],
             _ => &[],
         };
@@ -1193,7 +1244,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                 spec,
                 &mut documents,
                 &issue,
-                validated_issues,
+                validation_records,
                 &[&gate],
                 &config,
             )
@@ -1367,6 +1418,7 @@ impl<S: IssueStore> GateOps<'_, S> {
                     records.clone(),
                     Some(registry.clone()),
                 )
+                .with_document_issues(&bound.documents)
                 .with_relocated_checkout(
                     self.exec
                         .require_worktree_paths()?
@@ -1548,7 +1600,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             }),
             GateChecker::LabelTargetValidation { label_namespace } => validation
                 .report(repository_image, config)
-                .and_then(|report| label_target(report, issue_id, label_namespace))
+                .and_then(|report| label_target(report.record(issue_id)?, label_namespace))
                 .and_then(|target| {
                     select_over_image(Selection::Scope(target.clone())).with_context(|| {
                         format!("label '{label_namespace}:{target}' on issue {issue_id}")
@@ -2100,6 +2152,106 @@ mod tests {
                 ));
             }
             Ok(())
+        }
+    }
+
+    #[test]
+    fn test_capture_gate_evaluation_image_reads_only_selected_document_evidence() {
+        use crate::storage::RepositoryStateStore;
+
+        for checker in [
+            GateChecker::IssueValidation,
+            GateChecker::LabelTargetValidation {
+                label_namespace: "scope".to_string(),
+            },
+            GateChecker::RuleValidation {
+                rule: "selected-rule".to_string(),
+            },
+        ] {
+            let executor = setup();
+            let gate_key = "selected-documents".parse().unwrap();
+            let target = add_builtin_gate(&executor, &gate_key, checker.clone(), Vec::new());
+            executor
+                .gates()
+                .update_gate(
+                    &gate_key,
+                    GateUpdate {
+                        stage: Some(GateStage::Precheck),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            let mut child = crate::test_utils::fixture_issue("Child".into(), String::new());
+            child.documents.push(document_reference("child.md"));
+            let mut issue = executor.storage.load_issue(&target).unwrap();
+            issue.labels.push(format!("scope:{target}"));
+            issue.documents.push(document_reference("selected.md"));
+            issue.dependencies.push(child.id.clone());
+            seed_issue(executor.storage(), child);
+            seed_issue(executor.storage(), issue);
+            let mut other = crate::test_utils::fixture_issue("Other".into(), String::new());
+            other.documents.push(document_reference("unrelated.md"));
+            seed_issue(executor.storage(), other);
+            let mut session = executor
+                .storage()
+                .open_mutation_session(executor.require_layout().unwrap())
+                .unwrap();
+
+            let bound = executor
+                .capture_gate_evaluation_image(session.as_mut(), &target, &gate_key, &[])
+                .unwrap()
+                .expect("settled capture");
+
+            let records = bound.records.as_ref().unwrap();
+            let preflights = executor
+                .capture_precheck_preflights(
+                    session.as_mut(),
+                    bound.image.clone(),
+                    bound.config.clone(),
+                    vec![bound.issue.clone()],
+                    &bound.registry,
+                    (records.issues.to_vec(), records.values.to_vec()),
+                )
+                .unwrap()
+                .expect("settled precheck capture");
+            let preflight = &preflights[0];
+            let report = preflight
+                .validation
+                .report(&preflight.image, &preflight.config)
+                .expect("only captured document evidence is judged");
+            assert!(report.findings.iter().any(|finding| {
+                finding.reported.issue_id.as_ref() == Some(&target)
+                    && finding.reported.message.contains("selected.md")
+            }));
+
+            let includes_child = matches!(checker, GateChecker::LabelTargetValidation { .. });
+            for (path, selected) in [
+                ("selected.md", true),
+                ("child.md", includes_child),
+                ("unrelated.md", false),
+            ] {
+                let requests = crate::document::DocumentReferenceRequests::for_reference(
+                    &document_reference(path),
+                )
+                .unwrap();
+                for image in [&bound.image, &preflight.image] {
+                    let spec = image.capture_spec();
+                    assert_eq!(
+                        requests
+                            .worktree()
+                            .is_some_and(|path| spec.contains_path(path)),
+                        selected,
+                        "{checker:?}: working-tree evidence for {path}"
+                    );
+                    let (revision, pinned_path) = requests.pinned();
+                    assert_eq!(
+                        spec.pinned()
+                            .contains(&(revision.to_owned(), pinned_path.to_owned())),
+                        selected,
+                        "{checker:?}: pinned evidence for {path}"
+                    );
+                }
+            }
         }
     }
 
