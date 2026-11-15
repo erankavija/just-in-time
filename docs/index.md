@@ -37,6 +37,7 @@ This documentation follows the [Diátaxis](https://diataxis.fr/) framework:
 - [Custom Gates](how-to/custom-gates.md) - Define and use quality gates
 - [Dependency Management](how-to/dependency-management.md) - Graph strategies
 - [Multi-Agent Coordination](how-to/multi-agent-coordination.md) - Team and parallel work
+- [Separate Store Repository](how-to/separate-store-repository.md) - Share one tracker store across every checkout and hold dependents until merge
 - [Deployment](how-to/deployment.md) - Serving the API and web UI natively or from the container image
 - [Troubleshooting](how-to/troubleshooting.md) - Common issues and solutions
 

@@ -268,6 +268,7 @@ jit graph deps <issue-id> --depth 0
 ## What's Next?
 
 - [How-to: Multi-Agent Coordination](../how-to/multi-agent-coordination.md) — Advanced coordination patterns
+- [How-to: Separate Store Repository](../how-to/separate-store-repository.md) — Share one store across worktrees without tracker commits in code branches
 - [Configuration Reference](../reference/configuration.md) — Customize TTL, enforcement, and more
 - [Troubleshooting Guide](../how-to/troubleshooting.md) — Common issues and solutions
 

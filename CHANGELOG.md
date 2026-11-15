@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Adopter guide for a tracker store in its own Git repository.** Covers
+  creating or moving the store, reaching it from linked worktrees, committing
+  its history at landing, and a landing gate that holds dependents until merge.
+  See [Keep the Tracker Store in Its Own Git Repository](docs/how-to/separate-store-repository.md).
+
 ### Changed
 
 - **Gate evaluation checks the invoking checkout.** Checkers use the resolved
