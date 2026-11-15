@@ -122,7 +122,7 @@ fn count_message(count: usize, prefix: &str, suffix: &str) -> String {
 pub enum BootstrapResult {
     Repository(Box<OpenedRepository>),
     ConfigValidation(crate::commands::ConfigValidationReport),
-    WorktreeExec(crate::commands::worktree::WorktreeExec),
+    WorktreeExec(Box<crate::commands::worktree::WorktreeExec>),
 }
 
 /// Open the repository `cli`'s command runs over; `--schema`, a missing
@@ -160,9 +160,9 @@ pub fn bootstrap(cli: &Cli) -> anyhow::Result<Option<BootstrapResult>> {
             .map(Some);
     }
     if matches!(command, Commands::Worktree(WorktreeCommands::Exec { .. })) {
-        return Ok(Some(BootstrapResult::WorktreeExec(
+        return Ok(Some(BootstrapResult::WorktreeExec(Box::new(
             crate::commands::worktree::WorktreeExec::for_invocation(&invocation),
-        )));
+        ))));
     }
     open_repository(invocation)
         .map_err(|error| adapt_configuration_error(command, error))
@@ -208,7 +208,7 @@ pub fn dispatch(
             let Commands::Worktree(WorktreeCommands::Exec { command }) = command else {
                 anyhow::bail!("worktree exec context provided for another command");
             };
-            return worktree::dispatch_exec(operation, command, mode, out, err);
+            return worktree::dispatch_exec(*operation, command, mode, out, err);
         }
         Some(BootstrapResult::ConfigValidation(report)) => {
             anyhow::ensure!(

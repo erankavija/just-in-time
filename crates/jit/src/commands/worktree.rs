@@ -20,14 +20,18 @@ use std::process::{Command, ExitStatus};
 pub struct WorktreeExec {
     storage: JsonFileStorage,
     current_dir: PathBuf,
+    /// The primary checkout's `.jit` discovery rejected, named when the
+    /// selected store is missing.
+    rejected_primary_store: Option<PathBuf>,
 }
 
 impl WorktreeExec {
     pub(crate) fn for_invocation(invocation: &RepositoryInvocation) -> Self {
-        let (data_root, _) = super::bootstrap::select_data_root(invocation);
+        let selected = super::bootstrap::select_data_root(invocation);
         Self {
-            storage: JsonFileStorage::new(data_root),
+            storage: JsonFileStorage::new(selected.data_root),
             current_dir: invocation.current_dir.clone(),
+            rejected_primary_store: selected.rejected_primary_store,
         }
     }
 
@@ -38,24 +42,30 @@ impl WorktreeExec {
         Self {
             storage: executor.storage.clone(),
             current_dir,
+            rejected_primary_store: None,
         }
     }
 
     pub(crate) fn run(&self, program: &str, args: &[String]) -> Result<ExitStatus> {
-        let _held =
-            match self
-                .storage
-                .hold_initialized_data_root()
-                .map_err(|error| match error {
-                    crate::storage::RepositoryStateStoreError::Other(error) => error,
-                    error => error.into(),
-                })? {
-                DataRootHold::Initialized(held) => held,
-                DataRootHold::PendingRecord(path) => anyhow::bail!(
-                    "Refusing to run over a leftover redo record at {}: run `jit recover` first",
-                    path.display()
-                ),
-            };
+        let _held = match self
+            .storage
+            .hold_initialized_data_root()
+            .map_err(|error| match error {
+                crate::storage::RepositoryStateStoreError::Other(error) => error,
+                error => error.into(),
+            })
+            .map_err(|error| {
+                super::bootstrap::name_rejected_primary_store(
+                    error,
+                    self.rejected_primary_store.as_deref(),
+                )
+            })? {
+            DataRootHold::Initialized(held) => held,
+            DataRootHold::PendingRecord(path) => anyhow::bail!(
+                "Refusing to run over a leftover redo record at {}: run `jit recover` first",
+                path.display()
+            ),
+        };
         Command::new(program)
             .args(args)
             .current_dir(&self.current_dir)
@@ -342,6 +352,7 @@ mod tests {
         let operation = WorktreeExec {
             storage,
             current_dir: repo.path().to_path_buf(),
+            rejected_primary_store: None,
         };
         let error = operation
             .run("sh", &["-c".into(), "touch ran".into()])
@@ -366,6 +377,7 @@ mod tests {
             let operation = WorktreeExec {
                 storage,
                 current_dir: repo.path().to_path_buf(),
+                rejected_primary_store: None,
             };
             assert!(operation
                 .run("sh", &["-c".into(), "touch ran".into()])
@@ -380,6 +392,7 @@ mod tests {
         let missing = WorktreeExec {
             storage: JsonFileStorage::new(repo.path().join("absent")),
             current_dir: repo.path().to_path_buf(),
+            rejected_primary_store: None,
         };
         let missing_error = missing
             .run("sh", &["-c".into(), "touch ran".into()])
@@ -397,6 +410,7 @@ mod tests {
         let unsupported = WorktreeExec {
             storage,
             current_dir: repo.path().to_path_buf(),
+            rejected_primary_store: None,
         };
         let format_error = unsupported
             .run("sh", &["-c".into(), "touch ran".into()])
@@ -423,6 +437,7 @@ mod tests {
             let operation = WorktreeExec {
                 storage: storage.clone(),
                 current_dir: repo.path().to_path_buf(),
+                rejected_primary_store: None,
             };
             let absent_program = repo.path().join("absent-program");
             let result = if spawn_error {

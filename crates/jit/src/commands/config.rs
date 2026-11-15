@@ -74,12 +74,13 @@ impl ConfigValidationReport {
     /// The report of an invocation that opens no repository, whose one
     /// observation parses through the invocation's own memo.
     pub(crate) fn for_invocation(invocation: &super::RepositoryInvocation) -> Result<Self> {
-        let (data_root, _) = super::bootstrap::select_data_root(invocation);
+        let selected = super::bootstrap::select_data_root(invocation);
         Self::at_data_root(
-            &data_root,
+            &selected.data_root,
             invocation.worktree_root_override.as_deref(),
             &crate::declarations::DeclarationMemo::default(),
         )
+        .map_err(|error| selected.explain_missing(error))
     }
 
     fn at_data_root(

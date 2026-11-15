@@ -502,3 +502,52 @@ fn test_issue_list_from_inside_store_repository_without_selection_names_store_an
         inside.root()
     );
 }
+
+/// A linked checkout with no `.jit` reaches the store its primary mounts with
+/// no selection: it writes under the default stance, and its worktree listing
+/// and lease validation report each checkout's identity.
+#[test]
+fn test_commands_from_linked_checkout_over_store_repository_need_no_root_selection() {
+    let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let run = |cli: &JitCli, args: &[&str]| -> Value {
+        let output = cli
+            .command(args.iter().copied().chain(["--json"]))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    let claim = |cli: &JitCli, title: &str, agent: &str| {
+        let id = run(cli, &["issue", "create", "--title", title])["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        run(
+            cli,
+            &["claim", "acquire", &id, "--ttl", "600", "--agent-id", agent],
+        );
+    };
+    let subdirectory = linked.at("feature/nested");
+    std::fs::create_dir(subdirectory.root()).unwrap();
+
+    let linked_info = run(&subdirectory, &["worktree", "info"]);
+    assert_eq!(Path::new(linked_info["data_root"].as_str().unwrap()), store);
+    assert_eq!(
+        Path::new(linked_info["code_root"].as_str().unwrap()),
+        linked.root().canonicalize().unwrap()
+    );
+    claim(&linked, "Leased from the linked checkout", "agent:linked");
+    claim(&primary, "Leased from the primary", "agent:primary");
+    let primary_id = run(&primary, &["worktree", "info"])["worktree_id"].clone();
+
+    let listing = run(&linked, &["worktree", "list"]);
+    assert_eq!(
+        listed_checkout(&listing, primary.root()),
+        (primary_id.as_str().unwrap().to_owned(), 1)
+    );
+    assert_eq!(
+        listed_checkout(&listing, linked.root()),
+        (linked_info["worktree_id"].as_str().unwrap().to_owned(), 1)
+    );
+    run(&linked, &["validate", "--leases"]);
+}

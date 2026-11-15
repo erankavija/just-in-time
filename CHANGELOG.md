@@ -287,6 +287,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **A linked worktree without `.jit` finds the store its primary checkout
+  mounts.** When discovery from a linked worktree stops at its `.git` without
+  a store, the primary checkout's `.jit/` is selected if it is a store at the
+  top level of its own Git repository, with no `JIT_DATA_DIR`; the linked
+  worktree's top level is the code root, and `jit serve` serves that store. A
+  `.jit/` the primary checkout tracks is never selected, and
+  `REPOSITORY_NOT_FOUND` names the primary checkout's `.jit/` it probed. See
+  [Data and Worktree Roots](docs/reference/storage-format.md#data-and-worktree-roots).
+
 - **A store kept in its own Git repository works from the code checkout that
   mounts it.** A `.jit/` that is the top level of its own repository resolves
   as a relocated store, with no `[worktree].root`: the invoking code checkout

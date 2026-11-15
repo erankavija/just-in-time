@@ -88,7 +88,7 @@ pub use repository_state_store::{
 #[doc(hidden)]
 pub use test_support::publish_fixture_directory_noreplace;
 pub use warnings::StorageWarning;
-pub use worktree_paths::WorktreePaths;
+pub use worktree_paths::{LayoutProbe, WorktreePaths};
 
 pub use memory::MemoryRedoApplier;
 
