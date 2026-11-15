@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "Whole-repository validation passes on a store where an issue's gate state names a latest run whose run record is absent, while showing that issue fails, so a damaged store is reported healthy until a reader trips over it.\n\n## Background\n\nAn issue's gate state names its latest run in `run_id`, and the run record lives at `gate-runs/<issue-id>/<run-id>.json`. Validation checks the fidelity of run records that exist but does not check that every named run exists. Showing an issue loads each named latest run and fails with \"Failed to load gate runs\" when one is absent. An adopter hit this on 10 issues after porting gate records without their run files; restoring the files fixed it.\n\n## Success Criteria\n\n- [hard] REQ-01: Whole-repository validation reports one error per gate state whose named run record is absent, naming the issue, the gate key, and the missing run id\n- [hard] REQ-02: The per-issue validation view of an affected issue reports the same finding\n- [hard] REQ-03: Showing an issue whose gate state names an absent run fails with an error naming the issue, the gate key, and the missing run id\n- [hard] REQ-04: A store whose every named run record exists validates without this finding\n\n## Notes\n\nReported by the gf2 project steward against jit 1.0.0. Failing the show (REQ-03) rather than degrading with a warning keeps one answer for a store that breaks its own references; validation is where the damage is found ahead of time.",
   "documents": [],
+  "done_at": "2026-11-15T23:09:35.604335738Z",
   "first_ready_at": "2026-11-15T22:48:20.559089329Z",
   "gates_required": [
     "cargo-ci",
@@ -31,7 +32,7 @@
     "component:validation"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Validation reports gate states whose named run record is absent",
-  "updated_at": "2026-11-15T23:09:24.139440290Z"
+  "updated_at": "2026-11-15T23:09:35.604335738Z"
 }
