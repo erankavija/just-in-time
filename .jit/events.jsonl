@@ -26608,3 +26608,8 @@
 {"from":"in_progress","id":"f990a045-156c-46fc-adcf-e05131fbe9bf","issue_id":"3b32c2d1-442f-44f0-a680-88d681f41e45","timestamp":"2026-11-15T21:16:41.883848942Z","to":"done","type":"issue_state_changed"}
 {"id":"4c1e4e1e-6f66-4bc9-8d40-b9455bc50d38","issue_id":"3b32c2d1-442f-44f0-a680-88d681f41e45","timestamp":"2026-11-15T21:16:41.883848942Z","type":"issue_completed"}
 {"id":"84f015ce-40fe-4ee8-8b9f-1c6d0bda0031","issue_id":"5e3bee43-0429-4d8f-99a2-156fbe9f1f29","priority":"normal","timestamp":"2026-11-15T21:22:22.272350434Z","title":"Gate presets reference registry gates by key","type":"issue_created"}
+{"fields":["description","labels"],"id":"32e57799-54f1-4a94-bf48-bfcc29eb61f6","issue_id":"5e3bee43-0429-4d8f-99a2-156fbe9f1f29","timestamp":"2026-11-15T21:28:11.516521109Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"cargo-ci","id":"474d6ce7-d401-485d-b1b3-5e6b42136464","issue_id":"5e3bee43-0429-4d8f-99a2-156fbe9f1f29","timestamp":"2026-11-15T21:28:11.613053435Z","type":"gate_added"}
+{"gate_key":"code-review","id":"c89ac58f-c5c7-473c-8724-fb31fe5e2cfa","issue_id":"5e3bee43-0429-4d8f-99a2-156fbe9f1f29","timestamp":"2026-11-15T21:28:11.613053435Z","type":"gate_added"}
+{"from":"ready","id":"0bdfe60c-6588-4bdf-a799-ea5d5418ec33","issue_id":"5e3bee43-0429-4d8f-99a2-156fbe9f1f29","timestamp":"2026-11-15T21:28:28.223483065Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:worker-5e3bee43","id":"6da380ce-ba21-44a2-bad8-bb95e8109b60","issue_id":"5e3bee43-0429-4d8f-99a2-156fbe9f1f29","timestamp":"2026-11-15T21:28:28.223483065Z","type":"issue_claimed"}
