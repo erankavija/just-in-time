@@ -752,16 +752,19 @@ jit gate evaluate $ISSUE tests
 
 ## Gate Presets and Templates
 
-Gate presets are pre-configured bundles of quality gates that dramatically reduce setup time. Instead of defining and adding gates individually, apply entire workflows in seconds.
+A gate preset is a named list of gate keys from the project's gate registry
+(`.jit/gates.toml`). Applying it adds every listed gate to an issue in one
+command. The registry holds each gate's definition, so editing a definition
+there changes what every preset naming its key applies.
 
 ### Where Presets Come From
 
 Every preset is declared by the project that uses it, under
-`.jit/config/gate-presets/`. Gate keys, titles, and checkers (a test runner, a
-linter, a formatter, a security audit) are domain vocabulary, so the bundles that
-carry them belong to the repository rather than to the binary.
-[Gate Presets](../reference/gate-presets.md) states the preset contract and the
-portable checker syntax a bundled gate can use.
+`.jit/config/gate-presets/`. Gate keys and their checkers (a test runner, a
+linter, a formatter, a security audit) are domain vocabulary, so both the
+registry and the bundles naming its keys belong to the repository rather than
+to the binary. [Gate Presets](../reference/gate-presets.md) states the preset
+contract and the portable checker syntax a registry gate can use.
 
 A `plan`-style graph template gates its planning and breakdown nodes by name,
 resolving each name against the project's presets and then its gate registry.
@@ -777,7 +780,7 @@ jit gate preset list
 ```
 
 Each line names one preset with its description and gate count. To inspect the
-gates a preset carries, run `jit gate preset show <name>`.
+gates a preset names, run `jit gate preset show <name>`.
 
 ### Declaring a Project Preset
 
@@ -815,18 +818,20 @@ jit gate add abc123 tests clippy fmt code-review
 jit gate preset create abc123 rust-ci
 ```
 
-This writes the bundle to `.jit/config/gate-presets/<name>.json` (here
-`rust-ci.json`) with those four gates.
-Commit the JSON file to share the preset with your team.
+This writes the issue's gate keys to `.jit/config/gate-presets/<name>.json`
+(here `rust-ci.json`). Each key must already be defined in the registry.
+Commit the JSON file, together with `.jit/gates.toml`, to share the preset with
+your team.
 
 **View preset details:**
 ```bash
 jit gate preset show rust-ci
 ```
 
-The output names the preset and its description, then each bundled gate with its
-key, title, stage, mode, and — for automated gates — the checker command and
-timeout.
+The output names the preset and its description, then each gate's current
+registry definition: key, title, stage, mode, and — for automated gates — the
+checker command and timeout. A preset naming a key the registry lacks fails to
+show, naming the preset and every missing key.
 
 ### Applying a Preset
 
@@ -838,13 +843,15 @@ jit issue create --title "Implement user authentication"
 jit gate preset apply rust-ci def456
 ```
 
-The issue now requires every gate the preset bundles, and each of those gates is
-defined in `.jit/gates.toml` — `apply` inserts the definition for any key the
-registry does not already carry.
+The issue now requires every gate the preset names, as `.jit/gates.toml`
+defines it. When any of the preset's keys is absent from the registry, `apply`
+fails before writing anything, naming the preset and every missing key; define
+the missing gates with `jit gate define`, then apply again.
 
 ### Customizing Preset Application
 
-Filter which gates to apply using command options:
+Filter which gates to apply using command options. Stage filters read each
+gate's stage from the registry:
 
 **Skip precheck gates:**
 ```bash
@@ -872,14 +879,14 @@ jit gate preset apply rust-ci def456 --except clippy --except fmt
 ```bash
 # Increase timeout for slow CI
 jit gate preset apply rust-ci def456 --timeout 600
-# Every automated gate in the preset gets a 600s timeout instead of its own
+# Sets the registry timeout of every exec-checker gate the preset applies to 600s
 ```
 
 **Combine filters:**
 ```bash
 # Hotfix workflow: no precheck, no linter, fast timeout
 jit gate preset apply rust-ci def456 --no-precheck --except clippy --timeout 60
-# Applies the preset's postcheck gates except clippy, each with a 60s timeout
+# Applies the preset's postcheck gates except clippy; exec checkers get a 60s timeout
 ```
 
 ### Batch Operations
@@ -946,28 +953,15 @@ cat .jit/config/gate-presets/team-standard.json
 {
   "name": "team-standard",
   "description": "Custom preset created from issue abc123",
-  "gates": [
-    {
-      "key": "tests",
-      "title": "All tests pass",
-      "description": "cargo test must pass",
-      "stage": "postcheck",
-      "mode": "auto",
-      "checker": {
-        "type": "exec",
-        "command": "cargo test",
-        "timeout_seconds": 300,
-        "working_dir": null,
-        "env": {}
-      }
-    },
-    ...
-  ]
+  "gates": ["tests", "clippy", "code-review", "security-scan"]
 }
 ```
 
+Each entry is a gate key the registry defines. A file whose `gates` entries are
+gate definitions instead of keys fails to load.
+
 **Managing custom presets:**
-- Edit JSON files directly for fine-tuning
+- Edit the key list directly; edit gate definitions in `.jit/gates.toml`
 - Delete files to remove presets
 - Share files with team via git
 
@@ -1003,33 +997,14 @@ jit gate add doc-issue spell-check
 jit gate preset apply team-infra infra-issue
 ```
 
-### Comparing with Manual Gate Definitions
+### Comparing with Adding Gates Individually
 
-Presets and manual definitions reach the same gate set. Prefer presets for
-consistency and speed; reach for manual definitions when a gate has no preset.
+A preset replaces repeated `jit gate add` calls; the gates it names are defined
+once in the registry either way.
 
-**Manual approach:**
+**Individual approach:**
 ```bash
-# Define each gate individually
-jit gate define tests \
-  --title "All Tests Pass" \
-  --description "cargo test must pass" \
-  --stage postcheck \
-  --mode auto \
-  --checker-command "cargo test --lib" \
-  --timeout 300
-
-jit gate define clippy \
-  --title "Clippy Clean" \
-  --description "No clippy warnings" \
-  --stage postcheck \
-  --mode auto \
-  --checker-command "cargo clippy --all-targets -- -D warnings" \
-  --timeout 120
-
-# ... repeat for each gate
-
-# Add to each issue
+# Add each gate to each issue
 jit gate add $ISSUE tests clippy fmt code-review
 ```
 
@@ -1040,9 +1015,8 @@ jit gate preset apply rust-ci $ISSUE
 ```
 
 **Benefits:**
-- **Fewer commands**: one preset apply instead of a separate define and add per gate
-- **No mistakes**: Preset definitions are captured once from a working issue and reused
-- **Consistent**: Same gates on every issue
+- **Consistent**: Same gate keys on every issue
+- **Current**: Each application uses the registry's present definitions
 - **Shareable**: Team uses identical workflows
 - **Customizable**: Filter options for special cases
 

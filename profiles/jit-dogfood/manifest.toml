@@ -238,8 +238,8 @@ reserved = {}
 [contribution.value.checker]
 type = "repository_validation"
 
-# Epic-only plan-before-fan-out bracket. Built-in compatibility presets derive
-# their node gate definitions from this template and the gate contributions.
+# Epic-only plan-before-fan-out bracket. Its node gates name keys the gate
+# contributions declare.
 [[contribution]]
 kind = "keyed-array"
 target = "templates"

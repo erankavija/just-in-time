@@ -2207,7 +2207,9 @@ pass-specific `verdict` field.
 
 ## Gate Preset Commands
 
-Gate presets are pre-configured bundles of quality gates that can be quickly applied to issues. Presets encode best practices and reduce setup time from minutes to seconds.
+A gate preset is a named list of gate keys from the project's gate registry
+(`.jit/gates.toml`), applied to issues in one command. The registry is the
+source of every gate definition a preset names.
 
 ### `jit gate preset list`
 
@@ -2237,7 +2239,9 @@ jit gate preset list --json
 
 ### `jit gate preset show`
 
-Display detailed information about a specific preset, including all gates and their configurations.
+Display a preset with each of its keys resolved to the registry's current
+definition. Fails, naming the preset and every missing key, when the registry
+lacks any of them.
 
 **Usage:**
 ```bash
@@ -2272,7 +2276,10 @@ jit gate preset show rust-ci --json
 
 ### `jit gate preset apply`
 
-Apply preset gates to one or more issues. Gates from the preset are added to the issue's required gates list. If a gate doesn't exist in the registry, it is automatically defined.
+Add the gates a preset names to one or more issues' required gates, as the
+registry defines them. Every key must exist in the registry: otherwise the
+application fails before writing anything, naming the preset and every missing
+key.
 
 **Usage:**
 ```bash
@@ -2285,9 +2292,9 @@ jit gate preset apply <NAME> [ISSUE_ID]... [OPTIONS]
   none succeeds and applies the preset to nothing.
 
 **Options:**
-- `--timeout <SECONDS>` - Override checker timeout for all automated gates
-- `--no-precheck` - Skip precheck gates from preset
-- `--no-postcheck` - Skip postcheck gates from preset
+- `--timeout <SECONDS>` - Set the registry checker timeout of each applied exec-checker gate
+- `--no-precheck` - Skip gates the registry declares as precheck
+- `--no-postcheck` - Skip gates the registry declares as postcheck
 - `--except <GATE>` - Exclude specific gates (repeatable)
 - `--quiet` - Suppress non-essential output
 
@@ -2308,7 +2315,7 @@ jit gate preset apply rust-ci abc123 --no-precheck
 # Skip specific gates
 jit gate preset apply rust-ci abc123 --except clippy --except fmt
 
-# Override timeout for all automated gates
+# Override the timeout of each applied exec-checker gate
 jit gate preset apply rust-ci abc123 --timeout 600
 
 # Combine filters
@@ -2326,15 +2333,17 @@ Errors (1) applying preset 'rust-ci':
 ```
 
 **Notes:**
-- Gates are automatically added to registry if they don't exist
-- Timeout override applies to all automated gates in the preset
+- A preset key absent from the registry is a not-found failure (exit `3`) that writes nothing
+- The timeout override updates each applied exec-checker gate's registry
+  definition and records a `gate_definition_updated` event
 - A missing preset target is a not-found failure (exit `3`); see the
   [exit-code reference](exit-codes.md#command-specific-mappings)
 - Use `--json` for machine-readable output
 
 ### `jit gate preset create`
 
-Create a custom preset from an issue's current gates. Captures all gates required by the issue and saves them as a reusable preset.
+Create a custom preset from an issue's current gates. Writes the keys of the
+gates the issue requires, each of which must be defined in the registry.
 
 **Usage:**
 ```bash
@@ -2366,7 +2375,7 @@ jit gate preset create abc123 my-workflow --json
 ```
 
 **Validation:**
-- Issue must have at least one gate
+- Issue must have at least one gate, each defined in the registry
 - Preset name must be lowercase kebab case, and must not already exist
 
 **Storage:**
@@ -2378,7 +2387,7 @@ in that directory loads as a preset whose name equals its filename stem.
 Every preset is declared by the project that uses it; see
 [Declaring a project preset](../how-to/custom-gates.md#declaring-a-project-preset)
 and [Gate Presets](gate-presets.md) for the preset contract and the portable
-checker syntax a bundled gate can use. A template that gates its nodes by name
+checker syntax a registry gate can use. A template that gates its nodes by name
 resolves those names against the project's presets and then its gate registry,
 so a [planning bracket](../concepts/planning-bracket.md) declares the gate keys
 it brackets with.
@@ -2390,28 +2399,17 @@ Presets are stored as JSON files in `.jit/config/gate-presets/`:
 {
   "name": "my-workflow",
   "description": "Custom preset created from issue abc123",
-  "gates": [
-    {
-      "key": "tests",
-      "title": "All tests pass",
-      "description": "cargo test must pass",
-      "stage": "postcheck",
-      "mode": "auto",
-      "checker": {
-        "type": "exec",
-        "command": "cargo test",
-        "timeout_seconds": 300,
-        "working_dir": null,
-        "env": {}
-      }
-    }
-  ]
+  "gates": ["tests", "clippy", "code-review"]
 }
 ```
 
+Each `gates` entry is a gate key defined in `.jit/gates.toml`; a file whose
+entries are gate definitions fails to load.
+
 **Management:**
 - Every preset in that directory appears in `jit gate preset list`
-- Edit JSON files directly or recreate with `jit gate preset create`
+- Edit the key lists directly or recreate with `jit gate preset create`; edit
+  gate definitions in `.jit/gates.toml`
 - Delete files to remove presets
 
 ### Preset Workflow Examples
@@ -3463,10 +3461,12 @@ The container's `type:` label must be one of the template's `applies_to` types.
 Applying a template requires the repository declarations it names: each node
 `type` in `[type_hierarchy].types`, each namespace of a label a node writes in
 `[namespaces]`, each node or anchor gate as a gate preset or in the gate
-registry, and each node `doc_area` in `[documentation] issue_scoped_areas`. An
-empty type hierarchy or namespace registry requires nothing. Apply checks every
-requirement before it creates anything, and one failure (`VALIDATION_FAILED`)
-names all the unmet ones. `--json` puts them in `details`:
+registry, each key such a preset names in the gate registry, and each node
+`doc_area` in `[documentation] issue_scoped_areas`. An empty type hierarchy or
+namespace registry requires nothing. Apply checks every requirement before it
+creates anything, and one failure (`VALIDATION_FAILED`) names all the unmet
+ones. `--json` puts them in `details`; a gate key a preset names also carries
+that `preset`:
 
 ```json
 {
@@ -3478,6 +3478,7 @@ names all the unmet ones. `--json` puts them in `details`:
         { "kind": "type", "name": "planning" },
         { "kind": "label-namespace", "name": "brackets" },
         { "kind": "gate", "name": "plan-review" },
+        { "kind": "gate", "name": "tests", "preset": "rust-ci" },
         { "kind": "documentation-area", "name": "dev/active" }
       ]
     }

@@ -22,7 +22,7 @@ in [Storage Record Layout](storage-records.md).
 ├── rules.toml        # Validation rules
 ├── invariants.toml   # Invariants registry
 ├── config/
-│   └── gate-presets/ # Project gate presets, one <name>.json each
+│   └── gate-presets/ # Gate presets: registry gate keys, one <name>.json each
 ├── events.jsonl      # Append-only event log
 ├── issues/           # One JSON file per issue
 │   └── <uuid>.json   # Issue data
@@ -519,7 +519,8 @@ configuration.
 
 A template names gates rather than carrying them. Each name in a node's or
 anchor's `gates` resolves, when the template is applied, to a gate preset or a
-key in the [gate registry](#gate-registry). A `rule_validation` gate in turn
+key in the [gate registry](#gate-registry); every key a preset names must be in
+the registry, or the application reports it as an unmet prerequisite. A `rule_validation` gate in turn
 names a rule in the [rules registry](#validation-rules-registry), so a gate
 evaluating a configured rule runs only where that rule is declared. A
 `templates.toml` is therefore one file of a configuration set rather than a
