@@ -1,0 +1,24 @@
+{
+  "branch": "worktree-agent-7b2ed423",
+  "by": "auto:executor",
+  "command": "./scripts/docs-mechanical.sh",
+  "commit": "182e37cc5a8ca287b538e6bafc52953da6370c92",
+  "completed_at": "2026-11-15T20:37:00.502685238Z",
+  "duration_ms": 2401,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "docs-mechanical",
+  "inputs_digest": "01d2e917bfaba0c724eb546042e332b6c13ef5356f58fd780374e3c83f6e992f",
+  "issue_id": "7b2ed423-7c67-45bc-94e3-ef3f243c88f4",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "ee01378d-94ee-4e04-a378-5c568261fc1d",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-15T20:36:58.100985144Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "== M2 links & anchors ==\nOK: all links and anchors resolve\n\n== M3 citations ==\nOK: all cited paths and @/ items resolve\n\n== M5 projections ==\nOK: projections fresh\n\n== M6 canonical homes ==\nOK: canonical homes resolve, and each fact is live and unique\n\n== M7 shipped policy ==\nOK: shipped-policy regions carry the shipped classification\n\n== M8 package content ==\nOK: packaged citations resolve and no package carries prohibited content\n\n== M9 policy phrases ==\nOK: declared policy phrases hold\n\n"
+}
