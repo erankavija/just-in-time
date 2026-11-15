@@ -634,6 +634,10 @@ target = ".agents/skills/jit-project-lead/scripts/standards-fix.sh"
 executable = true
 
 [[asset]]
+source = "assets/live/.agents/skills/jit-project-lead/scripts/standards-roots.sh"
+target = ".agents/skills/jit-project-lead/scripts/standards-roots.sh"
+
+[[asset]]
 source = "assets/live/.agents/skills/jit-project-lead/scripts/standards-scan.sh"
 target = ".agents/skills/jit-project-lead/scripts/standards-scan.sh"
 executable = true

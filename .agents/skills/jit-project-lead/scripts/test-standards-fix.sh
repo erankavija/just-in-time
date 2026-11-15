@@ -33,8 +33,8 @@ FIXER="$SCRIPT_DIR/standards-fix.sh"
 for tool in jit jq gawk; do
     command -v "$tool" > /dev/null 2>&1 || { echo "ERROR: '$tool' not on PATH"; exit 2; }
 done
-# shellcheck source=standards-test-fixtures.sh disable=SC1091
-source "$SCRIPT_DIR/standards-test-fixtures.sh"
+# shellcheck source=test-standards-fixtures.sh disable=SC1091
+source "$SCRIPT_DIR/test-standards-fixtures.sh"
 [[ -x "$SCANNER" ]] || { echo "ERROR: scanner not found at $SCANNER"; exit 2; }
 [[ -x "$FIXER" ]]   || { echo "ERROR: fixer not found at $FIXER"; exit 2; }
 
