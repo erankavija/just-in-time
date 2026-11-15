@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by standards-scan.sh and standards-fix.sh (not executable).
+# Sourced by scripts/standards-scan.sh and scripts/standards-fix.sh (not executable).
 #
 # resolve_roots <code-root|""> <store|"">
 #   Sets and exports the absolute `root` (code root: documents, jit working

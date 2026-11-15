@@ -52,7 +52,7 @@ only the affected stable code in `terminal.warning_overrides`; its reason remain
 reviewer-visible. Never use `worker_sized_reason` as a global waiver. Then render
 write/check and run native batch-create dry-run. Fix failures before returning.
 
-[RETURN CONTRACT — paste `.agents/skills/jit-execution-lead/references/return-contract.md` verbatim]
+[RETURN CONTRACT — paste `../jit-execution-lead/references/return-contract.md` verbatim]
 
 Outcome deliverables: both paths and issue/edge counts. Unresolved owner decisions go
 under Needs decision.

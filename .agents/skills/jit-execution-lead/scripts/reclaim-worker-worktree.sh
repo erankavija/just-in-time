@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # jit-execution-lead utility: reclaim per-issue worker worktrees after a wave
 # closes, harvesting their build/dependency caches into the shared cache pool
-# so the next wave starts warm. Counterpart of dispatch-worker-worktree.sh,
+# so the next wave starts warm. Counterpart of scripts/dispatch-worker-worktree.sh,
 # which seeds each new worktree from that pool.
 #
 # Harvests git-ignored top-level directories, or the space-separated names in
@@ -22,7 +22,7 @@
 # Reference: references/worktree-dispatch-protocol.md (in this skill).
 #
 # Usage:
-#   .agents/skills/jit-execution-lead/scripts/reclaim-worker-worktree.sh <short-id> [<short-id>...]
+#   scripts/reclaim-worker-worktree.sh <short-id> [<short-id>...]
 #
 # Exit codes:
 #   0 — all named worktrees reclaimed (cache harvested, worktree removed)
@@ -32,7 +32,7 @@
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
-    echo "usage: $0 <short-id> [<short-id>...]" >&2
+    echo "usage: scripts/reclaim-worker-worktree.sh <short-id> [<short-id>...]" >&2
     exit 2
 fi
 

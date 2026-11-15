@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # jit-project-lead utility: apply safe, rule-based corrections to every
-# MECHANICAL content-standards finding emitted by standards-scan.sh.
+# MECHANICAL content-standards finding emitted by scripts/standards-scan.sh.
 #
 # Consumes the scanner's JSONL output (one classified finding per line) and,
 # for each finding classified `mechanical` whose rule has a single unambiguous
@@ -33,7 +33,7 @@
 #   publication contract.
 #
 # Usage:
-#   .agents/skills/jit-project-lead/scripts/standards-fix.sh [<code-root>] [--store <store>] [--findings <file>] [--dry-run]
+#   scripts/standards-fix.sh [<code-root>] [--store <store>] [--findings <file>] [--dry-run]
 #     code-root          checkout the scanner reads documents from; defaults to
 #                        the code root jit resolves in the current directory
 #                        (`jit worktree info --field code_root`).

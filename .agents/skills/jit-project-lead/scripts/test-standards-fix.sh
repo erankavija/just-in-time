@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test suite for standards-fix.sh (the mechanical content-standards fixer).
+# Test suite for scripts/standards-fix.sh (the mechanical content-standards fixer).
 #
 # Builds a self-contained jit fixture (temp dir, `jit init`), seeds issues and
 # documents that exercise every mechanical rule plus judgment/clean controls,
@@ -18,7 +18,7 @@
 #   plus determinism/idempotence: a second fixer run applies nothing.
 #
 # Run:
-#   .agents/skills/jit-project-lead/scripts/test-standards-fix.sh
+#   scripts/test-standards-fix.sh
 # Exit 0 when all assertions pass; 1 otherwise. Requires jit, jq, gawk.
 
 set -uo pipefail

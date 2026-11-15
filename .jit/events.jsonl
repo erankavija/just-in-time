@@ -26554,3 +26554,8 @@
 {"id":"6263eb33-f4b9-40a6-bc99-eb9dc734ee23","issue_id":"ba91c209-9508-4ad6-85c0-4f45b803ea7d","timestamp":"2026-11-15T19:27:41.111670794Z","type":"issue_completed"}
 {"from":"ready","id":"d4fb6429-703b-4b69-b81a-b2bdfe2a53ca","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T20:03:13.872619426Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:execution-lead","id":"b137393e-3bca-4bd1-a54e-af9a2d812ec4","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T20:03:13.872619426Z","type":"issue_claimed"}
+{"gate_key":"manifest-tool-test","id":"2824ed9f-74b9-4641-a3f1-ceb1df45338e","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T20:17:15.486088815Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"worktree-cache-test","id":"99ce9802-e5ae-437f-bb32-ffdf14e49071","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T20:17:17.133191140Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"standards-scan-test","id":"23af8fe4-eca5-4a7c-9b05-5fea8dbaee1e","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T20:17:19.169715160Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"standards-fix-test","id":"faab5e0b-994b-47a8-b287-8b8fed08553c","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T20:17:23.708693966Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"6a620181-9d3b-416b-a0be-99f71290966c","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T20:20:19.625826106Z","type":"gate_passed","updated_by":"auto:executor"}

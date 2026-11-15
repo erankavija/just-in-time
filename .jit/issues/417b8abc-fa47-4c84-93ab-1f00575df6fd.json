@@ -17,7 +17,38 @@
     "standards-fix-test",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "code-review": {
+      "run_id": "76a5f60b-6d06-4590-bece-2060f355ed8c",
+      "status": "passed",
+      "updated_at": "2026-11-15T20:20:19.625826106Z",
+      "updated_by": "auto:executor"
+    },
+    "manifest-tool-test": {
+      "run_id": "86220a38-5290-4a0d-ad1a-edf99b0387f2",
+      "status": "passed",
+      "updated_at": "2026-11-15T20:17:15.486088815Z",
+      "updated_by": "auto:executor"
+    },
+    "standards-fix-test": {
+      "run_id": "39ad5563-b879-47b3-afd8-f49ba9264532",
+      "status": "passed",
+      "updated_at": "2026-11-15T20:17:23.708693966Z",
+      "updated_by": "auto:executor"
+    },
+    "standards-scan-test": {
+      "run_id": "be9330a6-6ab6-4e96-884c-82182870d4d0",
+      "status": "passed",
+      "updated_at": "2026-11-15T20:17:19.169715160Z",
+      "updated_by": "auto:executor"
+    },
+    "worktree-cache-test": {
+      "run_id": "ffe2343a-2b10-41d9-85bf-0295736e83b0",
+      "status": "passed",
+      "updated_at": "2026-11-15T20:17:17.133191140Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "417b8abc-fa47-4c84-93ab-1f00575df6fd",
   "labels": [
     "type:task",
@@ -34,5 +65,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Skill documents and scripts resolve paths wherever the skill is installed",
-  "updated_at": "2026-11-15T20:03:13.872619426Z"
+  "updated_at": "2026-11-15T20:20:19.625826106Z"
 }

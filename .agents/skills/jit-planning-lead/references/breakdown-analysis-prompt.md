@@ -1,7 +1,7 @@
 # Plain Breakdown Analyst Prompt
 
 Fill the bracketed inputs and dispatch a write-capable agent. It authors a
-manifest; it does not create issues or edit `.jit/`.
+manifest; it does not create issues or edit tracker state.
 
 ## Inputs
 
@@ -57,6 +57,6 @@ defer. A shared `landing_group` never combines tasks.
 Self-check unique/known keys, total source coverage, acyclicity, real parallelism,
 and blank-workspace roots.
 
-[RETURN CONTRACT — paste `.agents/skills/jit-execution-lead/references/return-contract.md` verbatim]
+[RETURN CONTRACT — paste `../jit-execution-lead/references/return-contract.md` verbatim]
 
 Outcome deliverables: manifest path and issue/edge counts.

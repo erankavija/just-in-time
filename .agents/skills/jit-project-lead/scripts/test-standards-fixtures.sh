@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by test-standards-scan.sh and test-standards-fix.sh (not executable).
+# Sourced by scripts/test-standards-scan.sh and scripts/test-standards-fix.sh (not executable).
 # Builds the roots layouts the standards scripts must serve. Every path lives
 # under the caller's mktemp directory; nothing touches the invocation directory.
 
