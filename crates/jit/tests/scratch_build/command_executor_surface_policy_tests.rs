@@ -67,7 +67,11 @@ impl Surface {
             .filter(|(name, output)| {
                 !matches!(
                     name.as_str(),
-                    "new" | "with_layout" | "with_worktree_paths" | "with_declaration_memo"
+                    "new"
+                        | "with_invocation_dir"
+                        | "with_layout"
+                        | "with_worktree_paths"
+                        | "with_declaration_memo"
                 ) && !output.as_ref().is_some_and(|ty| self.facades.contains(ty))
             })
             .map(|(name, _)| name.as_str())
