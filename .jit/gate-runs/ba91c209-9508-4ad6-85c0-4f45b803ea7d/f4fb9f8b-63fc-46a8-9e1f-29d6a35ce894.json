@@ -1,0 +1,24 @@
+{
+  "branch": "worktree-agent-ba91c209",
+  "by": "auto:executor",
+  "command": "./.agents/skills/jit-project-lead/scripts/test-standards-fix.sh",
+  "commit": "65aba31f6d04ef5a9eb7e65e17caa41391337d17",
+  "completed_at": "2026-11-15T19:14:17.753387555Z",
+  "duration_ms": 7311,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "standards-fix-test",
+  "inputs_digest": "0114bbbc528c22477351f1827a1ef0d054e54da0047590ad61dc62b0251e1fa2",
+  "issue_id": "ba91c209-9508-4ad6-85c0-4f45b803ea7d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "f4fb9f8b-63fc-46a8-9e1f-29d6a35ce894",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-15T19:14:10.442321126Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "\u001b[0;32m✓\u001b[0m fixer exits 0\n\u001b[0;32m✓\u001b[0m REQ-01/02: no fixable mechanical finding remains after fixer\n\u001b[0;32m✓\u001b[0m sanity: REQID present before\n\u001b[0;32m✓\u001b[0m REQ-02: REQID gone after\n\u001b[0;32m✓\u001b[0m REQ-02: no new UNMARKED on fixed MALF\n\u001b[0;32m✓\u001b[0m REQ-02: UNMARKED gone after\n\u001b[0;32m✓\u001b[0m REQ-02: TITLE-EMBEDDED-ID gone after\n\u001b[0;32m✓\u001b[0m sanity: hex+slash title flagged before\n\u001b[0;32m✓\u001b[0m REQ-02: hex+slash TITLE gone after\n\u001b[0;32m✓\u001b[0m sanity: leading position-code flagged before\n\u001b[0;32m✓\u001b[0m REQ-02: leading position-code TITLE gone after\n\u001b[0;32m✓\u001b[0m mid-title position code never flagged\n\u001b[0;32m✓\u001b[0m REQ-02: SC-MISSING gone after\n\u001b[0;32m✓\u001b[0m REQ-02: HEADING-H1 gone after\n\u001b[0;32m✓\u001b[0m REQ-02: HEADING-DEEP gone after\n\u001b[0;32m✓\u001b[0m REQ-02: ANTIPATTERN-SECTION gone after\n\u001b[0;32m✓\u001b[0m REQ-03 well-formed criterion preserved verbatim\n\u001b[0;32m✓\u001b[0m REQ-04: records UNMARKED fix\n\u001b[0;32m✓\u001b[0m REQ-04: records 4 REQID fixes\n\u001b[0;32m✓\u001b[0m REQ-04: records TITLE fix\n\u001b[0;32m✓\u001b[0m REQ-04: records SC-MISSING fix\n\u001b[0;32m✓\u001b[0m REQ-04: records HEADING-H1 fix\n\u001b[0;32m✓\u001b[0m REQ-04: records HEADING-DEEP fix\n\u001b[0;32m✓\u001b[0m REQ-04: records ANTIPATTERN fix\n\u001b[0;32m✓\u001b[0m REQ-04: records exhausted-id skip\n\u001b[0;32m✓\u001b[0m exhausted-id criterion stays unmarked\n\u001b[0;32m✓\u001b[0m REQ-03: judgment LABEL-SLUG not recorded by fixer\n\u001b[0;32m✓\u001b[0m title stripped to clean form\n\u001b[0;32m✓\u001b[0m hex+slash title stripped to clean form\n\u001b[0;32m✓\u001b[0m leading position-code title stripped to clean form\n\u001b[0;32m✓\u001b[0m REQ-03: mid-title position-code title left unchanged\n\u001b[0;32m✓\u001b[0m REQ-03: clean issue left unchanged\n\u001b[0;32m✓\u001b[0m REQ-03: clean issue still reports zero findings\n\u001b[0;32m✓\u001b[0m REQ-03: judgment-only issue left unchanged\n\u001b[0;32m✓\u001b[0m REQ-03: STANDALONE judgment still reported\n\u001b[0;32m✓\u001b[0m REQ-03: mixed UNMARKED corrected\n\u001b[0;32m✓\u001b[0m REQ-03: mixed STANDALONE untouched\n\u001b[0;32m✓\u001b[0m REQ-03: mixed judgment line preserved verbatim\n\u001b[0;32m✓\u001b[0m REQ-03: judgment 8-hex label left unchanged\n\u001b[0;32m✓\u001b[0m REQ-03: judgment-only document left byte-identical\n\u001b[0;32m✓\u001b[0m idempotent: second run applies no correction\n\u001b[0;32m✓\u001b[0m fixture worktree carries no .jit\n\u001b[0;32m✓\u001b[0m REQ-03: fix from a linked worktree exits 0\n\u001b[0;32m✓\u001b[0m REQ-03: fix reports the correction\n\u001b[0;32m✓\u001b[0m REQ-03: correction lands in the shared store\n\u001b[0;32m✓\u001b[0m REQ-03: the worktree still carries no .jit\n\u001b[0;32m✓\u001b[0m REQ-05: fix outside Git exits 0\n\u001b[0;32m✓\u001b[0m REQ-01: explicit store receives the correction\n\u001b[0;32m✓\u001b[0m REQ-02: the code root's .jit is untouched\n\u001b[0;32m✓\u001b[0m REQ-01: omitted store defaults to the resolved data root\n\u001b[0;32m✓\u001b[0m REQ-05: fix in a checkout with no commit corrects the issue\n\u001b[0;32m✓\u001b[0m REQ-04: explicit missing store exits 2 naming the path\n\u001b[0;32m✓\u001b[0m REQ-04: unresolvable default store exits 2 naming the path\n\u001b[0;32m✓\u001b[0m REQ-06: usage documents code root and store\n\n========================================\n\u001b[0;32mPassed: 54\u001b[0m\n\u001b[0;32mAll tests passed!\u001b[0m\n"
+}

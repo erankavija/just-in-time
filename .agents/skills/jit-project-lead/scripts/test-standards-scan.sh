@@ -31,6 +31,8 @@ SCANNER="$SCRIPT_DIR/standards-scan.sh"
 for tool in jit jq gawk; do
     command -v "$tool" > /dev/null 2>&1 || { echo "ERROR: '$tool' not on PATH"; exit 2; }
 done
+# shellcheck source=standards-test-fixtures.sh disable=SC1091
+source "$SCRIPT_DIR/standards-test-fixtures.sh"
 [[ -x "$SCANNER" ]] || { echo "ERROR: scanner not found at $SCANNER"; exit 2; }
 
 FIX="$(mktemp -d)"
@@ -215,6 +217,80 @@ if [[ "$(target_count "dev/studies/study.md")" -eq 0 ]]; then pass "dev/studies 
 # Determinism: a second run is byte-identical.
 "$SCANNER" "$FIX" > "$FINDINGS2" 2> /dev/null
 if diff -q "$FINDINGS" "$FINDINGS2" > /dev/null; then pass "two runs are byte-identical"; else fail "runs differ"; fi
+
+# --- Separate roots: code root and store (REQ-01..REQ-05) ------------------
+SPLIT_ID="$(build_split "$FIX.split")"
+PLAIN_ID="$(build_plain "$FIX.plain")"
+# shellcheck disable=SC2329  # invoked via trap
+cleanup_roots() { rm -rf "$FIX.empty" "$FIX.split" "$FIX.split-wt" "$FIX.plain" "$FIX.plain-store"; }
+trap 'cleanup; cleanup_roots' EXIT
+has_finding() { # file rule target
+    jq -e --arg r "$2" --arg t "$3" 'select(.rule==$r and .target==$t)' "$1" > /dev/null 2>&1
+}
+
+# REQ-03 / REQ-01: from a linked worktree with no .jit, defaults resolve the
+# worktree as code root and the shared store.
+if [[ ! -e "$FIX.split-wt/.jit" ]]; then pass "fixture worktree carries no .jit"; else fail "fixture worktree has a .jit"; fi
+(cd "$FIX.split-wt" && "$SCANNER" > "$FINDINGS" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]]; then pass "REQ-03: scan from a linked worktree exits 0"; else fail "REQ-03: scan from a linked worktree failed"; fi
+if has_finding "$FINDINGS" STD-MATH-BARE-VAR docs/wt-note.md; then pass "REQ-03: scan reports the worktree's own document"; else fail "REQ-03: worktree document not scanned"; fi
+if has_finding "$FINDINGS" STD-CRIT-UNMARKED "$SPLIT_ID"; then pass "REQ-03: scan reports the shared store's issue"; else fail "REQ-03: shared store issue not scanned"; fi
+
+# REQ-01: explicit code root and store, from an unrelated invocation directory.
+(cd "$FIX" && "$SCANNER" "$FIX.split-wt" --store "$FIX.split/.jit" > "$FINDINGS2" 2> /dev/null)
+if diff -q "$FINDINGS" "$FINDINGS2" > /dev/null; then pass "REQ-01: explicit code root and store match the defaults"; else fail "REQ-01: explicit inputs differ from defaults"; fi
+
+# REQ-01 / REQ-02: the primary checkout scans its own documents, not the worktree's.
+(cd "$FIX.split" && "$SCANNER" > "$FINDINGS2" 2> /dev/null)
+if ! has_finding "$FINDINGS2" STD-MATH-BARE-VAR docs/wt-note.md; then pass "REQ-01: omitted code root follows the invocation directory"; else fail "REQ-01: primary scanned the worktree document"; fi
+
+# REQ-02 / REQ-05: outside Git, a code root with only a decoy .jit and a store elsewhere.
+mkdir -p "$FIX.plain/.jit"
+(cd "$FIX" && "$SCANNER" "$FIX.plain" --store "$FIX.plain-store" > "$FINDINGS" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]]; then pass "REQ-05: scan outside Git exits 0"; else fail "REQ-05: scan outside Git failed"; fi
+if has_finding "$FINDINGS" STD-MATH-BARE-VAR docs/plain-note.md; then pass "REQ-02: documents resolve under the code root"; else fail "REQ-02: code root document not scanned"; fi
+if has_finding "$FINDINGS" STD-CRIT-UNMARKED "$PLAIN_ID"; then pass "REQ-02: configuration and issues come from the store"; else fail "REQ-02: store issue not scanned"; fi
+rmdir "$FIX.plain/.jit"
+
+# REQ-01: outside Git with the store pinned by discovery, no flags.
+(cd "$FIX.plain" && JIT_DATA_DIR="$FIX.plain-store" "$SCANNER" > "$FINDINGS" 2> /dev/null)
+if has_finding "$FINDINGS" STD-CRIT-UNMARKED "$PLAIN_ID"; then pass "REQ-01: omitted store defaults to the resolved data root"; else fail "REQ-01: default store not used"; fi
+
+# REQ-05: a Git checkout with no commit.
+NOCOMMIT="$FIX.nocommit"
+mkdir -p "$NOCOMMIT" && (cd "$NOCOMMIT" && git init -q && jit init > /dev/null 2>&1 && jit issue create "Uncommitted store issue" -d "$BAD_ISSUE_DESC" --force > /dev/null 2>&1)
+(cd "$NOCOMMIT" && "$SCANNER" > "$FINDINGS" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]] && [[ -s "$FINDINGS" ]]; then pass "REQ-05: scan in a checkout with no commit reports findings"; else fail "REQ-05: scan with no commit failed"; fi
+rm -rf "$NOCOMMIT"
+
+# REQ-04: an unresolvable store exits 2 naming the path tried.
+ERR="$("$SCANNER" "$FIX.plain" --store "$FIX/missing-store" 2>&1 > /dev/null)"; RC=$?
+if [[ "$RC" -eq 2 && "$ERR" == *"$FIX/missing-store"* ]]; then pass "REQ-04: explicit missing store exits 2 naming the path"; else fail "REQ-04: rc=$RC err=$ERR"; fi
+EMPTY="$FIX.empty"; mkdir -p "$EMPTY"
+ERR="$(cd "$EMPTY" && "$SCANNER" 2>&1 > /dev/null)"; RC=$?
+if [[ "$RC" -eq 2 && "$ERR" == *"$EMPTY"* ]]; then pass "REQ-04: unresolvable default store exits 2 naming the path"; else fail "REQ-04: rc=$RC err=$ERR"; fi
+
+# REQ-01: --store alone from a directory outside every checkout.
+(cd "$FIX.empty" && "$SCANNER" --store "$FIX.plain-store" > "$FINDINGS" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]] && has_finding "$FINDINGS" STD-CRIT-UNMARKED "$PLAIN_ID"; then pass "REQ-01: --store alone defaults the code root under that store"; else fail "REQ-01: --store alone rc=$RC"; fi
+
+# REQ-01: a relative JIT_DATA_DIR means the invocation directory's path.
+(cd "$(dirname "$FIX.plain-store")" && JIT_DATA_DIR="$(basename "$FIX.plain-store")" "$SCANNER" "$FIX.plain" > "$FINDINGS" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]] && has_finding "$FINDINGS" STD-CRIT-UNMARKED "$PLAIN_ID"; then pass "REQ-01: relative JIT_DATA_DIR resolves against the invocation directory"; else fail "REQ-01: relative JIT_DATA_DIR rc=$RC"; fi
+
+# REQ-01: a relative JIT_WORKTREE_ROOT is relative to the selected data root.
+REL="../$(basename "$FIX.plain")"
+(cd "$FIX.empty" && JIT_DATA_DIR="$FIX.plain-store" JIT_WORKTREE_ROOT="$REL" "$SCANNER" > "$FINDINGS" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]] && has_finding "$FINDINGS" STD-MATH-BARE-VAR docs/plain-note.md; then pass "REQ-01: relative JIT_WORKTREE_ROOT resolves against the data root"; else fail "REQ-01: relative JIT_WORKTREE_ROOT rc=$RC"; fi
+
+# REQ-06: the usage text documents both inputs.
+if grep -q -- '<code-root>' "$SCANNER" && grep -q -- '--store <store>' "$SCANNER"; then pass "REQ-06: usage documents code root and store"; else fail "REQ-06: usage text incomplete"; fi
 
 # --- Summary --------------------------------------------------------------
 echo

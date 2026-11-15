@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # jit-project-lead utility: scan every project issue and every in-scope
 # document against the canonical content standards
-# (.jit/reference/content-standards.md) and emit one classified finding
+# (reference/content-standards.md in the store) and emit one classified finding
 # per violation.
 #
 # Deterministic by construction: inputs are read in a fixed order, no
@@ -41,8 +41,14 @@
 # sweep report/workflow (all findings).
 #
 # Usage:
-#   .agents/skills/jit-project-lead/scripts/standards-scan.sh [<project-root>]
-#     project-root defaults to the current directory. Must contain .jit/.
+#   .agents/skills/jit-project-lead/scripts/standards-scan.sh [<code-root>] [--store <store>]
+#     code-root  checkout whose documents are scanned; defaults to the code
+#                root jit resolves in the current directory
+#                (`jit worktree info --field code_root`).
+#     --store    tracker store holding config.toml and the issues; defaults to
+#                the data root jit resolves (`--field data_root`). A linked
+#                worktree with no .jit scans its own documents against the
+#                shared store.
 #
 # Output:
 #   stdout — one JSON object per line (JSONL), fields:
@@ -58,19 +64,44 @@
 # Storage boundary:
 #   Issue title/description/labels/state and document linkage are read only
 #   through the jit CLI (`jit issue list --full --json`) — never by parsing
-#   .jit/issues/*.json directly. The CLI is the sanctioned access path to
-#   persisted issue state. Only .jit/config.toml (configuration, not issue
+#   issue files in the store directly. The CLI is the sanctioned access path to
+#   persisted issue state. Only <store>/config.toml (configuration, not issue
 #   persistence) is read as a file, since no CLI surface exposes the
-#   [documentation] scope.
+#   [documentation] scope. Documents resolve under the code root.
 #
 # Exit codes:
 #   0 — scan completed (findings, if any, on stdout)
-#   2 — bad invocation (.jit/ missing, python3/base64/gawk/jit unavailable, or the CLI
-#       issue listing failed)
+#   2 — bad invocation (code root or store unresolvable, the message names the
+#       path tried; python3/base64/gawk/jit unavailable; or the CLI issue
+#       listing failed)
 
 set -euo pipefail
 
-root="${1:-.}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=standards-roots.sh disable=SC1091
+source "$script_dir/standards-roots.sh"
+
+root=""
+store=""
+given_root=""
+given_store=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --store)
+            [[ $# -ge 2 ]] || { echo "ERROR: --store needs a path." >&2; exit 2; }
+            given_store="$2"
+            shift 2
+            ;;
+        --*)
+            echo "ERROR: unknown option '$1'." >&2
+            exit 2
+            ;;
+        *)
+            given_root="$1"
+            shift
+            ;;
+    esac
+done
 
 for tool in python3 base64 gawk jit; do
     if ! command -v "$tool" > /dev/null 2>&1; then
@@ -79,13 +110,9 @@ for tool in python3 base64 gawk jit; do
     fi
 done
 
-jitroot="$root/.jit"
-if [[ ! -d "$jitroot" ]]; then
-    echo "ERROR: $jitroot not found. Run from a jit project root or pass one." >&2
-    exit 2
-fi
+resolve_roots "$given_root" "$given_store"
 
-config="$jitroot/config.toml"
+config="$store/config.toml"
 
 # --- Scope from [documentation] config (project-agnostic) -----------------
 # permanent_paths: always in scope (e.g. docs/). development_root/active: the
@@ -132,7 +159,7 @@ fi
 # --- Load every issue through the jit CLI (sanctioned storage path) --------
 # `jit issue list --full --json` returns each issue's title, description,
 # labels, state, and linked documents in a single call. We never parse
-# .jit/issues/*.json directly. Cached in a temp file and reused; the embedded
+# the store's issue files directly. Cached in a temp file and reused; the embedded
 # Python JSON reader sorts by id so output order is byte-stable across runs.
 raw="$(mktemp)"
 issues_json="$(mktemp)"
