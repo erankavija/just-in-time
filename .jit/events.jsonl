@@ -26540,3 +26540,6 @@
 {"assignee":"agent:execution-lead","id":"41677484-378b-463e-9e50-b8d8f1cda995","issue_id":"26da6a1a-6ca4-46f3-b62c-5d493c7e827b","timestamp":"2026-11-15T19:06:36.506728371Z","type":"issue_claimed"}
 {"from":"ready","id":"e8a60b73-9674-438d-9bb0-d3ba2b833c5a","issue_id":"ba91c209-9508-4ad6-85c0-4f45b803ea7d","timestamp":"2026-11-15T19:06:36.885089237Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:execution-lead","id":"1befe190-c0b2-4123-8909-5eaae3d90da5","issue_id":"ba91c209-9508-4ad6-85c0-4f45b803ea7d","timestamp":"2026-11-15T19:06:36.885089237Z","type":"issue_claimed"}
+{"gate_key":"standards-scan-test","id":"ab9b2238-b328-4dc5-baff-b12a867027f3","issue_id":"ba91c209-9508-4ad6-85c0-4f45b803ea7d","timestamp":"2026-11-15T19:14:10.195912317Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"standards-fix-test","id":"ffce1adb-653a-4ce9-b4fd-2e44ec84263f","issue_id":"ba91c209-9508-4ad6-85c0-4f45b803ea7d","timestamp":"2026-11-15T19:14:17.757995681Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"21c74ae5-9da5-4ef3-8b1c-31f25b617088","issue_id":"ba91c209-9508-4ad6-85c0-4f45b803ea7d","timestamp":"2026-11-15T19:18:00.091690854Z","type":"gate_failed","updated_by":"auto:executor"}

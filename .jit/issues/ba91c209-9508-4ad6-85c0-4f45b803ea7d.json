@@ -15,7 +15,26 @@
     "standards-fix-test",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "code-review": {
+      "run_id": "ccc63268-ff8a-4e07-ad9d-734dce7d65bb",
+      "status": "failed",
+      "updated_at": "2026-11-15T19:18:00.091690854Z",
+      "updated_by": "auto:executor"
+    },
+    "standards-fix-test": {
+      "run_id": "f4fb9f8b-63fc-46a8-9e1f-29d6a35ce894",
+      "status": "passed",
+      "updated_at": "2026-11-15T19:14:17.757995681Z",
+      "updated_by": "auto:executor"
+    },
+    "standards-scan-test": {
+      "run_id": "3b5112ca-a95e-4cf0-80de-dd9f7aa9f959",
+      "status": "passed",
+      "updated_at": "2026-11-15T19:14:10.195912317Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "ba91c209-9508-4ad6-85c0-4f45b803ea7d",
   "labels": [
     "type:task",
@@ -31,5 +50,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Standards scan and fix take the code root and the store separately",
-  "updated_at": "2026-11-15T19:06:36.885089237Z"
+  "updated_at": "2026-11-15T19:18:00.091690854Z"
 }
