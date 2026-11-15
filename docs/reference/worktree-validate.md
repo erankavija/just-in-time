@@ -388,6 +388,10 @@ behavior depends on the arguments.
   not fail the run. A built-in `repository_validation` gate runs this same
   computation and never passes where it fails; see
   [gate presets](gate-presets.md) for its `failed` and `error` runs.
+  Document references use the [layout-dependent rule](cli-commands.md#document-reference-validation):
+  an unresolved unpinned reference warns when the store is not versioned with
+  the code checkout and its layout records that checkout as relocated; without
+  that checkout it fails. Pinned references retain their commit-based checks.
 - **Per-issue** (`jit validate <id>`): reports the findings concerning that
   one issue. The id accepts a full UUID, 8-char short id, or unique prefix.
 - **Selected rule** (`jit validate <id> --rule <rule>`): applies exactly one

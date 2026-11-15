@@ -26,6 +26,7 @@ wire_vocabulary! {
         DanglingItemLink = "dangling-item-link",
         EnforcementDrift = "enforcement-drift",
         ReviewPlaceholder = "review-placeholder",
+        DocumentReference = "document-reference",
     }
 }
 

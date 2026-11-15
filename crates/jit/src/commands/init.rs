@@ -162,6 +162,7 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
                 let validation = crate::validation::report(
                     &crate::validation::CapturedValidation::from_image(&proposed),
                     &crate::validation::ReportInputs {
+                        document_references: Vec::new(),
                         now: chrono::Utc::now(),
                         history: None,
                     },

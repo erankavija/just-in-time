@@ -395,10 +395,12 @@ proptest! {
         let captured = CapturedValidation::from_image(&case.image);
         for history_mode in 0..4 {
             let report = report(&captured, &ReportInputs {
+                document_references: if history_mode == 3 { vec![super::report::ReportFinding::built_in(
+                    BuiltInPass::DocumentReference, Some(case.issues[0].id.clone()), Severity::Error, "document failure".into(),
+                )] } else { Vec::new() },
                 now: chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap(),
                 history: (history_mode != 0).then(|| HistoryVerdicts {
                     record_fidelity: if history_mode == 2 { Err("fidelity failure".into()) } else { Ok(()) },
-                    document_references: if history_mode == 3 { Err("document failure".into()) } else { Ok(()) },
                 }),
             });
             let selectable = !case.broken_records && !case.rule_pass_fails;

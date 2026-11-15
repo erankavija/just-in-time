@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Missing branch documents warn for shared stores.** Validation reports each
+  unresolved unpinned document as a warning when the layout records a relocated
+  code checkout. Whole-repository and per-issue validation name the issue and
+  path; the in-repository layout and pinned references retain their checks.
+  See [document reference validation](docs/reference/cli-commands.md#document-reference-validation).
+
 - **`jit worktree info` reports roots without Git metadata.** Adds the resolved
   `code_root` alongside `data_root`; both remain available outside Git and
   before the first commit, while Git-dependent fields are `null`. See the

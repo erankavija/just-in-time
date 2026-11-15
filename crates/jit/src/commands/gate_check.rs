@@ -103,13 +103,16 @@ struct CapturedGateExecution<'a> {
 /// when the caller holds them, and otherwise decode the image's own.
 #[derive(Default)]
 pub(super) struct SharedValidation {
+    has_relocated_checkout: bool,
     history: Option<super::validate::RepositoryHistory>,
     records: Option<crate::validation::DecodedRecords>,
     /// The registry the caller resolved from the image, when it did.
     gates: Option<crate::declarations::GateRegistry>,
     /// The image's index and gate registry, read by both validations.
     inputs: std::sync::OnceLock<crate::validation::ImageInputs>,
-    captured: std::sync::OnceLock<crate::validation::ValidationReport>,
+    captured: std::sync::OnceLock<
+        std::result::Result<crate::validation::ValidationReport, std::sync::Arc<anyhow::Error>>,
+    >,
     whole: std::sync::OnceLock<std::result::Result<Judgement, std::sync::Arc<anyhow::Error>>>,
 }
 
@@ -117,6 +120,32 @@ pub(super) struct SharedValidation {
 type Judgement = (Vec<GateFinding>, bool);
 
 impl SharedValidation {
+    pub(super) fn with_relocated_checkout(mut self, has_relocated_checkout: bool) -> Self {
+        self.has_relocated_checkout = has_relocated_checkout;
+        self
+    }
+
+    fn document_findings(
+        &self,
+        captured: &crate::validation::CapturedValidation<'_>,
+    ) -> Result<Vec<crate::validation::report::ReportFinding>> {
+        crate::validation::repository::document_reference_findings(
+            &captured.image,
+            captured
+                .issues
+                .as_deref()
+                .unwrap_or_default()
+                .iter()
+                .flat_map(|issue| {
+                    issue
+                        .documents
+                        .iter()
+                        .map(move |document| (issue, document))
+                }),
+            self.has_relocated_checkout,
+        )
+    }
+
     /// Reports over a batch's image, whose issue records are `records`, and
     /// whose whole-repository judgement reads `history`.
     pub(super) fn new(
@@ -160,6 +189,7 @@ impl SharedValidation {
                         self.inputs(image),
                     );
                     let inputs = crate::validation::ReportInputs {
+                        document_references: self.document_findings(&captured)?,
                         now: chrono::Utc::now(),
                         history: Some(super::validate::history_verdicts(&captured, history)?),
                     };
@@ -178,21 +208,29 @@ impl SharedValidation {
         &self,
         image: &crate::repository_state::RepositoryImage,
         config: &crate::config::JitConfig,
-    ) -> &crate::validation::ValidationReport {
-        self.captured.get_or_init(|| {
-            crate::validation::report(
-                &crate::validation::CapturedValidation::with_config(
-                    image,
-                    config.clone(),
-                    self.records.as_ref(),
-                    self.inputs(image),
-                ),
-                &crate::validation::ReportInputs {
-                    now: chrono::Utc::now(),
-                    history: None,
-                },
-            )
-        })
+    ) -> Result<&crate::validation::ValidationReport> {
+        self.captured
+            .get_or_init(|| {
+                (|| {
+                    let captured = crate::validation::CapturedValidation::with_config(
+                        image,
+                        config.clone(),
+                        self.records.as_ref(),
+                        self.inputs(image),
+                    );
+                    Ok(crate::validation::report(
+                        &captured,
+                        &crate::validation::ReportInputs {
+                            document_references: self.document_findings(&captured)?,
+                            now: chrono::Utc::now(),
+                            history: None,
+                        },
+                    ))
+                })()
+                .map_err(std::sync::Arc::new)
+            })
+            .as_ref()
+            .map_err(|error| anyhow!("{error:#}"))
     }
 }
 
@@ -552,6 +590,14 @@ pub(super) fn discover_gate_inputs(
         .any(|checker| matches!(checker, GateChecker::RepositoryValidation))
     {
         super::validate::discover_repository_history(image, spec, issues)?;
+    } else if checkers
+        .iter()
+        .any(|checker| checker_needs_validation_image(checker))
+    {
+        super::validate::discover_document_references(
+            issues.iter().flat_map(|issue| &issue.documents),
+            spec,
+        )?;
     }
     Ok(())
 }
@@ -1073,7 +1119,6 @@ impl<S: IssueStore> CommandExecutor<S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        use crate::declarations::GateChecker;
         use crate::repository_state::{CaptureSpec, VirtualPath};
 
         let spec = CaptureSpec::new(
@@ -1137,8 +1182,8 @@ impl<S: IssueStore> CommandExecutor<S> {
         } else {
             (initial, config, None)
         };
-        let validated_issues = match (checker, &records) {
-            (GateChecker::RepositoryValidation, Some(records)) => &records.issues[..],
+        let validated_issues = match &records {
+            Some(records) => &records.issues[..],
             _ => &[],
         };
         let mut documents = DiscoveredDocuments::default();
@@ -1321,6 +1366,12 @@ impl<S: IssueStore> GateOps<'_, S> {
                     history.clone(),
                     records.clone(),
                     Some(registry.clone()),
+                )
+                .with_relocated_checkout(
+                    self.exec
+                        .require_worktree_paths()?
+                        .checkout_git_dir()
+                        .is_some(),
                 ),
             })?,
         };
@@ -1484,7 +1535,7 @@ impl<S: IssueStore> CommandExecutor<S> {
         // An `Err` is a fault: the checker could not judge the repository.
         // An `Ok` carries a verdict on the content.
         let select_over_image = |selection: Selection| {
-            selected_gate_findings(validation.report(repository_image, config), &selection)
+            selected_gate_findings(validation.report(repository_image, config)?, &selection)
         };
         let judged: Result<(Vec<GateFinding>, bool)> = match checker {
             GateChecker::RepositoryValidation => {
@@ -1495,14 +1546,14 @@ impl<S: IssueStore> CommandExecutor<S> {
                 issue: issue_id.into(),
                 rule: rule.clone(),
             }),
-            GateChecker::LabelTargetValidation { label_namespace } => {
-                let report = validation.report(repository_image, config);
-                label_target(report, issue_id, label_namespace).and_then(|target| {
+            GateChecker::LabelTargetValidation { label_namespace } => validation
+                .report(repository_image, config)
+                .and_then(|report| label_target(report, issue_id, label_namespace))
+                .and_then(|target| {
                     select_over_image(Selection::Scope(target.clone())).with_context(|| {
                         format!("label '{label_namespace}:{target}' on issue {issue_id}")
                     })
-                })
-            }
+                }),
             GateChecker::ReviewPlaceholder => Ok((
                 vec![GateFinding::builtin(
                     crate::validation::report::BuiltInPass::ReviewPlaceholder.as_str(),
@@ -3985,6 +4036,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         let validate = crate::validation::report(
             &crate::validation::CapturedValidation::from_image(&image),
             &crate::validation::ReportInputs {
+                document_references: Vec::new(),
                 now: chrono::Utc::now(),
                 history: None,
             },

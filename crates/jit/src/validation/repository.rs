@@ -1,15 +1,15 @@
 //! Read-only, byte-exact repository validation.
 //!
 //! Declaration, record, rule, and materialization checks read a closed
-//! [`RepositoryImage`]. Full validation supplies the document-reference and
-//! record-fidelity verdicts separately, since their evidence lies outside that
-//! image. No pass performs live filesystem or Git I/O.
+//! [`RepositoryImage`]. Document-reference findings and whole-repository
+//! record-fidelity verdicts come from captured evidence supplied separately.
+//! No pass performs live filesystem or Git I/O.
 
 use crate::config::JitConfig;
 use crate::declarations::rules::{RuleSet, Severity};
 use crate::declarations::GateChecker;
 use crate::declarations::GateRegistry;
-use crate::document::content_parser_for;
+use crate::document::{content_parser_for, UnresolvedDocumentReference};
 use crate::domain::identity::GateKey;
 use crate::domain::identity::IssueId;
 use crate::domain::item::{
@@ -214,6 +214,8 @@ pub struct ReportInputs {
     /// Verdicts read from repository history; only whole-repository validation
     /// supplies them.
     pub history: Option<HistoryVerdicts>,
+    /// Findings resolved from captured document-reference evidence.
+    pub document_references: Vec<ReportFinding>,
 }
 
 /// Verdicts whose evidence lies outside the captured image. Each `Err` holds
@@ -222,8 +224,41 @@ pub struct ReportInputs {
 pub struct HistoryVerdicts {
     /// Whether stored records reproduce what the writer would publish.
     pub record_fidelity: std::result::Result<(), String>,
-    /// Whether every issue's document references resolve.
-    pub document_references: std::result::Result<(), String>,
+}
+
+/// Judge captured references; only a missing unpinned file can be branch-local.
+pub(crate) fn document_reference_findings<'a>(
+    image: &RepositoryImage,
+    references: impl IntoIterator<Item = (&'a Issue, &'a crate::domain::DocumentReference)>,
+    has_relocated_checkout: bool,
+) -> Result<Vec<ReportFinding>> {
+    references
+        .into_iter()
+        .try_fold(Vec::new(), |mut findings, (issue, document)| {
+            if let Some(reason) =
+                crate::document::resolve_document_reference(image, document)?.unresolved()
+            {
+                let severity = if has_relocated_checkout
+                    && matches!(
+                        reason,
+                        UnresolvedDocumentReference::AbsentFromWorkingTreeAndHead { .. }
+                    ) {
+                    Severity::Warn
+                } else {
+                    Severity::Error
+                };
+                findings.push(ReportFinding::built_in(
+                    BuiltInPass::DocumentReference,
+                    Some(issue.id.clone()),
+                    severity,
+                    format!(
+                        "Invalid document reference in issue '{}': {reason}",
+                        issue.id
+                    ),
+                ));
+            }
+            Ok(findings)
+        })
 }
 
 /// The whole-repository validation report.
@@ -377,7 +412,7 @@ pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> Valid
     let namespaces = crate::config_manager::namespaces_from_config(config);
     let rules = declarations.rules();
     let rules_loaded = declarations.rules_loaded();
-    let mut findings = Vec::new();
+    let mut findings = inputs.document_references.clone();
     let rules_file_message = declarations
         .rules_load_error()
         .map(|error| format!("config error: {error:#}"));
@@ -415,9 +450,11 @@ pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> Valid
     }
 
     if let Some(issues) = issues {
-        let document_references = history
-            .and_then(|history| history.document_references.as_ref().err())
-            .map(String::as_str);
+        let document_references = inputs
+            .document_references
+            .iter()
+            .find(|finding| finding.reported.is_error())
+            .map(|finding| finding.reported.message.as_str());
         match validate_integrity(issues, gates, document_references)
             .map_err(judged_invalid)
             .context("repository-integrity validation pass")
@@ -1014,6 +1051,83 @@ mod tests {
     }
 
     #[test]
+    fn test_document_reference_findings_missing_unpinned_severity_depends_only_on_layout() {
+        use crate::repository_state::RepositoryEntry;
+        use crate::test_harness::image::ImageBuilder;
+
+        let document = crate::test_utils::document_reference("missing.md");
+        let image = ImageBuilder::new()
+            .entry("missing.md", RepositoryEntry::Absent)
+            .build();
+        for state in State::ALL {
+            let mut issue = issue_with_labels("Unresolved reference", "", &[]);
+            issue.state = state;
+            for relocated in [false, true] {
+                let findings =
+                    document_reference_findings(&image, [(&issue, &document)], relocated).unwrap();
+                let finding = &findings[0].reported;
+                assert_eq!(finding.issue_id.as_ref(), Some(&issue.id));
+                assert!(finding.message.contains(&document.path));
+                assert_eq!(
+                    finding.severity,
+                    if relocated {
+                        Severity::Warn
+                    } else {
+                        Severity::Error
+                    },
+                    "{state}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_document_reference_findings_pins_and_unsupported_artifacts_remain_errors_in_every_layout(
+    ) {
+        use crate::repository_state::{
+            PinnedDocumentEvidence, PinnedSourceClass, RepositoryEntry, RepositoryTargetKind,
+        };
+        use crate::test_harness::image::ImageBuilder;
+
+        let issue = issue_with_labels("Invalid reference", "", &[]);
+        let pinned = crate::test_utils::document_reference_at("pinned.md", "a".repeat(40));
+        let unsupported = crate::test_utils::document_reference("directory.md");
+        let image = ImageBuilder::new()
+            .pinned(
+                pinned.commit.as_ref().unwrap(),
+                &pinned.path,
+                PinnedDocumentEvidence::new(
+                    pinned.commit.as_ref().unwrap(),
+                    &pinned.path,
+                    PinnedSourceClass::GitObject,
+                    RepositoryTargetKind::Missing,
+                    None,
+                    None,
+                    None,
+                    None,
+                    Some("not found".into()),
+                )
+                .unwrap(),
+            )
+            .entry(
+                "directory.md",
+                RepositoryEntry::Directory {
+                    identity: crate::repository_state::EntryIdentity::for_bytes("directory", b"")
+                        .unwrap(),
+                    mode: crate::repository_state::FileMode::Regular,
+                },
+            )
+            .build();
+        for relocated in [false, true] {
+            for document in [&pinned, &unsupported] {
+                let findings =
+                    document_reference_findings(&image, [(&issue, document)], relocated).unwrap();
+                assert!(findings[0].reported.is_error());
+            }
+        }
+    }
+
+    #[test]
     fn test_validate_integrity_allows_retired_gates_only_on_closed_issues() {
         let mut issue = issue_with_labels("Historical", "", &[]);
         issue.gates_required.push("retired".parse().unwrap());
@@ -1072,6 +1186,7 @@ mod tests {
             &ReportInputs {
                 now: Utc::now(),
                 history: None,
+                document_references: Vec::new(),
             },
         )
     }
@@ -1164,6 +1279,7 @@ mod tests {
                 &ReportInputs {
                     now: Utc::now(),
                     history,
+                    document_references: Vec::new(),
                 },
             ))
         };
@@ -1171,7 +1287,6 @@ mod tests {
         let overlay = failure_with(None);
         let whole = failure_with(Some(HistoryVerdicts {
             record_fidelity: Ok(()),
-            document_references: Ok(()),
         }));
 
         assert_eq!(

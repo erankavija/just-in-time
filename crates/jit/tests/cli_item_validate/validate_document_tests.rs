@@ -73,38 +73,51 @@ fn test_doc_add_html_stores_format_html() {
     assert_eq!(format, "html", "expected format 'html', got '{format}'");
 }
 
-/// A document linked to an issue doesn't exist anywhere (not in working tree,
-/// not in git). `jit validate` should fail.
+/// Layouts without a relocated Git checkout keep unresolved references fatal.
 #[test]
-fn test_validate_fails_for_missing_document() {
-    let cli = JitCli::initialised().unwrap();
-    cli.init_git().unwrap();
-    fs::write(cli.root().join("README.md"), "# Repo\n").unwrap();
-    cli.commit("initial commit").unwrap();
+fn test_validate_fails_for_missing_document_without_a_relocated_checkout() {
+    for layout in [
+        "in-repository-git",
+        "in-repository-no-git",
+        "external-no-git",
+    ] {
+        let cli = JitCli::initialised().unwrap();
+        let holder = tempfile::TempDir::new().unwrap();
+        let store = if layout == "external-no-git" {
+            holder.path().join("store")
+        } else {
+            cli.root().join(".jit")
+        };
+        if layout == "in-repository-git" {
+            cli.init_git().unwrap();
+            cli.commit("initial commit").unwrap();
+        }
+        let run = |args: &[&str]| {
+            cli.command_with_env(args, [("JIT_DATA_DIR", &store)])
+                .output()
+                .unwrap()
+        };
+        if layout == "external-no-git" {
+            assert!(run(&["init"]).status.success());
+        }
+        let created = run(&["issue", "create", "--title", "Missing document", "--json"]);
+        assert!(created.status.success(), "{created:?}");
+        let created: serde_json::Value = serde_json::from_slice(&created.stdout).unwrap();
+        let issue = created["id"].as_str().unwrap();
+        let path = "ghost.md";
+        fs::write(cli.root().join(path), "temporary").unwrap();
+        assert!(run(&["doc", "add", issue, path]).status.success());
+        fs::remove_file(cli.root().join(path)).unwrap();
 
-    let issue_id = cli
-        .create_issue(["--title", "Task with broken doc"])
-        .unwrap();
-    // A temporary file lets `doc add` succeed; removing it leaves neither HEAD
-    // nor the working tree holding the document.
-    let doc_path = "docs/ghost.md";
-    fs::create_dir_all(cli.root().join("docs")).unwrap();
-    fs::write(cli.root().join(doc_path), "temp").unwrap();
-    cli.run(["doc", "add", &issue_id, doc_path]).unwrap();
-    fs::remove_file(cli.root().join(doc_path)).unwrap();
-
-    let output = cli.command(["validate"]).output().unwrap();
-    assert!(
-        !output.status.success(),
-        "validate should fail for missing document"
-    );
-    let combined = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stderr),
-        String::from_utf8_lossy(&output.stdout)
-    );
-    assert!(
-        combined.contains("not found"),
-        "expected 'not found' in output, got: {combined}"
-    );
+        let output = run(&["validate", "--json"]);
+        assert!(!output.status.success(), "{layout}: {output:?}");
+        let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let reason = report["error"]["details"]["integrity_error"]
+            .as_str()
+            .unwrap();
+        assert!(
+            reason.contains(issue) && reason.contains(path) && reason.contains("not found"),
+            "{report}"
+        );
+    }
 }
