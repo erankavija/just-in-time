@@ -10,7 +10,7 @@
           "id": "851e3d88-aaee-48a0-97a0-3a5c2d3ceb74",
           "short_id": "851e3d88",
           "key": "store-repository-layout",
-          "status": "rework-needed"
+          "status": "rework-dispatched"
         },
         {
           "id": "80cfe056-f082-464d-9f14-ac11ae1252c1",
@@ -121,7 +121,7 @@
     }
   ],
   "rework_counts": {
-    "851e3d88": 0
+    "851e3d88": 1
   },
   "surfaced_pitfalls": [
     {
