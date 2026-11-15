@@ -6,7 +6,8 @@
 #   directory) and `store` (tracker data root: configuration and issues).
 #   An omitted code root defaults to `jit worktree info --field code_root` in
 #   the invocation directory; an omitted store to `--field data_root` in the
-#   code root. Both work outside Git and before the first commit. Pins the
+#   given code root, or in the invocation directory when the code root is
+#   defaulted. Both work outside Git and before the first commit. Pins the
 #   result with JIT_DATA_DIR and JIT_WORKTREE_ROOT so every jit call agrees.
 #   An inherited relative JIT_DATA_DIR resolves against the invocation
 #   directory; an inherited relative JIT_WORKTREE_ROOT stays as given, since jit
