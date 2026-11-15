@@ -26607,3 +26607,4 @@
 {"gate_key":"code-review","id":"d67c631f-20ac-4fc1-b415-4f12e5824153","issue_id":"3b32c2d1-442f-44f0-a680-88d681f41e45","timestamp":"2026-11-15T21:16:29.371616293Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"f990a045-156c-46fc-adcf-e05131fbe9bf","issue_id":"3b32c2d1-442f-44f0-a680-88d681f41e45","timestamp":"2026-11-15T21:16:41.883848942Z","to":"done","type":"issue_state_changed"}
 {"id":"4c1e4e1e-6f66-4bc9-8d40-b9455bc50d38","issue_id":"3b32c2d1-442f-44f0-a680-88d681f41e45","timestamp":"2026-11-15T21:16:41.883848942Z","type":"issue_completed"}
+{"id":"84f015ce-40fe-4ee8-8b9f-1c6d0bda0031","issue_id":"5e3bee43-0429-4d8f-99a2-156fbe9f1f29","priority":"normal","timestamp":"2026-11-15T21:22:22.272350434Z","title":"Gate presets reference registry gates by key","type":"issue_created"}

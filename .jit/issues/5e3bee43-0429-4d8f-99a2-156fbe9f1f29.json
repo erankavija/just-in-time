@@ -1,0 +1,20 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-15T21:22:22.272350434Z",
+  "dependencies": [],
+  "description": "Gate presets reference gates declared in the repository's gate registry by key, so a preset stays current when a registry gate definition changes.\n\n## Background\n\nA gate preset embeds a full copy of each gate definition (key, title, description, stage, mode, checker). An entry that names only a key fails to parse. An adopter whose preset bundles gates already declared in its gate registry must duplicate those definitions, and the copy goes stale whenever the registry definition changes; the adopter has to maintain a separate drift check to detect it.\n\n## Success Criteria\n\n- [hard] REQ-01: A preset entry that gives only a gate key parses and, when applied, adds the gate the repository's gate registry declares under that key\n- [hard] REQ-02: Applying a preset after a registry gate definition changes yields the changed definition for every key-only entry\n- [hard] REQ-03: Applying or validating a preset whose key-only entry names a gate absent from the registry fails with an error naming the preset and the missing key, and writes nothing\n- [hard] REQ-04: One preset representation exists; full embedded definitions remain only if a decision records why both forms are needed\n\n## Notes\n\nRequested by the gf2 project steward, whose `code-task` preset currently duplicates bundled gates and carries a drift check until this lands.",
+  "documents": [],
+  "first_ready_at": "2026-11-15T21:22:22.272350434Z",
+  "gates_required": [],
+  "gates_status": {},
+  "id": "5e3bee43-0429-4d8f-99a2-156fbe9f1f29",
+  "labels": [
+    "type:task",
+    "component:core"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Gate presets reference registry gates by key",
+  "updated_at": "2026-11-15T21:22:22.272350434Z"
+}
