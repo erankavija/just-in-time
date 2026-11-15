@@ -74,7 +74,7 @@
           "id": "417b8abc-fa47-4c84-93ab-1f00575df6fd",
           "short_id": "417b8abc",
           "key": "skill-paths-portable",
-          "status": "pending"
+          "status": "dispatched"
         },
         {
           "id": "7b2ed423-7c67-45bc-94e3-ef3f243c88f4",
@@ -263,6 +263,14 @@
       "vendor": "claude",
       "model": "sonnet",
       "reason": "same tier: relative JIT_WORKTREE_ROOT is data-root relative"
+    },
+    {
+      "issue": "417b8abc",
+      "attempt": "initial",
+      "vendor": "codex",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "reason": "alternation: Codex; broad but mechanical path sweep plus one Python default, well specified; deps done so dispatched while 26da6a1a awaits a quiet window"
     }
   ]
 }

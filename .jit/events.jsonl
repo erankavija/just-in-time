@@ -26552,3 +26552,5 @@
 {"from":"backlog","id":"ea25e719-60fd-41c3-98cd-a6cb3696908d","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T19:27:41.111670794Z","to":"ready","type":"issue_state_changed"}
 {"from":"in_progress","id":"3d52633a-0578-4e06-b470-1614b6dd1ef9","issue_id":"ba91c209-9508-4ad6-85c0-4f45b803ea7d","timestamp":"2026-11-15T19:27:41.111670794Z","to":"done","type":"issue_state_changed"}
 {"id":"6263eb33-f4b9-40a6-bc99-eb9dc734ee23","issue_id":"ba91c209-9508-4ad6-85c0-4f45b803ea7d","timestamp":"2026-11-15T19:27:41.111670794Z","type":"issue_completed"}
+{"from":"ready","id":"d4fb6429-703b-4b69-b81a-b2bdfe2a53ca","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T20:03:13.872619426Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:execution-lead","id":"b137393e-3bca-4bd1-a54e-af9a2d812ec4","issue_id":"417b8abc-fa47-4c84-93ab-1f00575df6fd","timestamp":"2026-11-15T20:03:13.872619426Z","type":"issue_claimed"}
