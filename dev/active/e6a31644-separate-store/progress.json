@@ -1,7 +1,7 @@
 {
   "epic_id": "e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8",
   "epic_short_id": "e6a31644",
-  "current_wave": 3,
+  "current_wave": 4,
   "waves": [
     {
       "wave_number": 1,
@@ -57,7 +57,7 @@
           "id": "26da6a1a-6ca4-46f3-b62c-5d493c7e827b",
           "short_id": "26da6a1a",
           "key": "gate-checkout-evidence",
-          "status": "dispatched"
+          "status": "done"
         },
         {
           "id": "ba91c209-9508-4ad6-85c0-4f45b803ea7d",
@@ -187,7 +187,8 @@
   "started_at": "2026-11-14T22:42:18.122627+00:00",
   "completed_lead_actions": [
     "Added per:@/charter/D-28 to the container, every terminal except the charter task, and the three stories (DEC-12), commit 19024bffb.",
-    "Wave 2 closed: 45f460f5 landed (merge c6c99524f), validate passed, dogfood jit reinstalled."
+    "Wave 2 closed: 45f460f5 landed (merge c6c99524f), validate passed, dogfood jit reinstalled.",
+    "Wave 3 closed: 26da6a1a landed (merge 1941d8355) after a quiet-window cargo-ci; lead fixed the executor surface-policy allowlist (911d8c82c). ba91c209 landed earlier (1ead5aad6)."
   ],
   "dispatch_log": [
     {

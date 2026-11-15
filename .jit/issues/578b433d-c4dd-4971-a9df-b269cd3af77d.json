@@ -9,6 +9,7 @@
   ],
   "description": "Aggregate the engine work that lets the primary checkout and every linked worktree of a code repository work against one store kept in its own Git repository, each with its own code root, identity and gate evidence.\n\n## Success Criteria\n\n- [hard] REQ-01: Commands, gate evaluation and validation run from the primary checkout and from a linked worktree that carries no `.jit` against the shared store, with no environment variable or root declaration, and each checkout keeps its own code root, worktree identity and gate evidence.\n",
   "documents": [],
+  "first_ready_at": "2026-11-15T20:30:09.974384829Z",
   "gates_required": [],
   "gates_status": {},
   "id": "578b433d-c4dd-4971-a9df-b269cd3af77d",
@@ -23,7 +24,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Every checkout resolves one shared store with its own code root",
-  "updated_at": "2026-11-14T22:45:52.829194349Z"
+  "updated_at": "2026-11-15T20:30:09.974384829Z"
 }
