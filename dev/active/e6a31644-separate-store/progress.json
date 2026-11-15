@@ -46,7 +46,7 @@
           "id": "7c78bf8b-c892-4574-936a-d8040f0d9a82",
           "short_id": "7c78bf8b",
           "key": "landing-store-commit",
-          "status": "rework-dispatched"
+          "status": "done"
         }
       ]
     },
@@ -153,6 +153,11 @@
       "at": "2026-11-15T17:45",
       "kind": "hygiene",
       "note": "worker-7c78bf8b ran fixtures with TMPDIR unset and left ~/t1, ~/t2, ~/t3 (test repos); lead deletion was blocked by permissions; owner to remove."
+    },
+    {
+      "at": "2026-11-15T17:50",
+      "kind": "process",
+      "note": "worker-7c78bf8b committed lead gate records inside its fix commit 4c01fadc6 (tracker state mixed with code). Accepted rather than rewriting history under passed gate runs. Briefs now say: never stage .jit/."
     }
   ],
   "pending_lead_actions": [],
