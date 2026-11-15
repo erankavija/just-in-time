@@ -1,0 +1,36 @@
+{
+  "assignee": "agent:worker-f25d6fda",
+  "claimed_at": "2026-11-15T23:14:10.078579666Z",
+  "context": {},
+  "created_at": "2026-11-15T23:14:02.223822981Z",
+  "dependencies": [],
+  "description": "A repository can declare gate run records machine-local, so a store that commits gate verdicts but not run output validates and reads cleanly in every checkout.\n\n## Background\n\nAn issue record already commits each gate's verdict: status, latest run id, updater and timestamp. The run record under `gate-runs/` adds the checker's output, findings and checkout evidence. Run records grow with every run and rerun; an adopter keeps several thousand of them (tens of megabytes) in one uncommitted directory shared by all checkouts, and its policy classes them as execution logs that are never committed. Today the storage contract treats run records as repository data: whole-repository validation reports every gate state whose named run record is absent as an error, and showing such an issue fails. In a fresh clone of that adopter's store, both happen for every gated issue.\n\nThe verdict is repository data; the run record is evidence that may be local. Readers report absent evidence instead of failing, and the repository declares whether absent evidence is a defect.\n\n## Success Criteria\n\n- [hard] REQ-01: Showing an issue, or reporting its status, whose gate state names an absent run record succeeds, reports the gate's verdict from the issue record, and marks that gate's run record absent in human and JSON output\n- [hard] REQ-02: A repository configuration setting in `.jit/config.toml` declares run records machine-local; absent, run records are repository data\n- [hard] REQ-03: With run records declared machine-local, whole-repository validation and every validation view report no finding for a gate state whose named run record is absent; with them declared repository data, each such gate state remains an error\n- [hard] REQ-04: With run records declared machine-local, the data root's engine-owned ignore region also lists the run-record directory, and validation's repair restores that region\n- [hard] REQ-05: Run history, verdict reuse and gate evaluation behave the same as on a store holding no recorded run when run records are absent: they never fail on the absence\n- [hard] REQ-06: The storage format and configuration references state which records are repository data and when run records may be machine-local, and a charter decision records the contract change\n\n## Notes\n\nRequested by the gf2 project steward; gf2 stays on jit 1.0.0 until this lands. REQ-01 replaces the earlier rule that showing such an issue fails; validation, not readers, decides whether absent evidence is a defect.",
+  "documents": [],
+  "first_ready_at": "2026-11-15T23:14:02.223822981Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {
+    "cargo-ci": {
+      "status": "pending",
+      "updated_at": "2026-11-15T23:14:09.919942274Z",
+      "updated_by": null
+    },
+    "code-review": {
+      "status": "pending",
+      "updated_at": "2026-11-15T23:14:09.919942274Z",
+      "updated_by": null
+    }
+  },
+  "id": "f25d6fda-946c-4fe4-a558-b376698f6841",
+  "labels": [
+    "type:task",
+    "component:storage",
+    "component:validation"
+  ],
+  "priority": "normal",
+  "state": "in_progress",
+  "title": "Gate run records may be declared machine-local",
+  "updated_at": "2026-11-15T23:14:10.078579666Z"
+}
