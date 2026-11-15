@@ -620,7 +620,7 @@ roots = [
     ".agents/skills/jit-project-lead/scripts/standards-fix.sh",
     ".agents/skills/jit-project-lead/scripts/standards-roots.sh",
     ".agents/skills/jit-project-lead/scripts/standards-scan.sh",
-    ".agents/skills/jit-project-lead/scripts/standards-test-fixtures.sh",
+    ".agents/skills/jit-project-lead/scripts/test-standards-fixtures.sh",
     ".agents/skills/jit-project-lead/scripts/test-standards-fix.sh",
 ]
 exclude = []
@@ -648,7 +648,7 @@ pass_context = false
 roots = [
     ".agents/skills/jit-project-lead/scripts/standards-roots.sh",
     ".agents/skills/jit-project-lead/scripts/standards-scan.sh",
-    ".agents/skills/jit-project-lead/scripts/standards-test-fixtures.sh",
+    ".agents/skills/jit-project-lead/scripts/test-standards-fixtures.sh",
     ".agents/skills/jit-project-lead/scripts/test-standards-scan.sh",
 ]
 exclude = []
