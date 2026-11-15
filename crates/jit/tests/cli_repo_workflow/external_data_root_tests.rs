@@ -1,6 +1,7 @@
-//! A store outside every checkout, selected through `JIT_DATA_DIR`, coordinates
-//! claims across the linked checkouts of the invoking repository, each of which
-//! keeps its own identity.
+//! A store every checkout of one code repository shares coordinates claims
+//! across those checkouts, each of which keeps its own identity. The store is
+//! outside every checkout, or the top level of its own repository mounted at
+//! the primary's `.jit`; `JIT_DATA_DIR` selects it.
 
 use jit::output::ErrorCode;
 use jit::test_cli::JitCli;
@@ -8,6 +9,40 @@ use jit::test_lease_store::history_path;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Output;
+
+/// A shared-store fixture, answered as `(primary, linked, store)`.
+type SharedStoreLayout = fn() -> anyhow::Result<(JitCli, JitCli, PathBuf)>;
+
+/// Run each named contract over both shared-store layouts.
+macro_rules! over_shared_stores {
+    ($($contract:ident),* $(,)?) => {$(
+        mod $contract {
+            #[test]
+            fn over_external_store() {
+                super::$contract(jit::test_cli::JitCli::linked_checkouts_over_external_store);
+            }
+
+            #[test]
+            fn over_store_repository() {
+                super::$contract(jit::test_cli::JitCli::linked_checkouts_over_store_repository);
+            }
+        }
+    )*};
+}
+
+over_shared_stores!(
+    test_linked_checkouts_share_claims_under_the_repository_common_dir,
+    test_issue_create_from_linked_checkout_passes_the_refusing_write_policy,
+    test_issue_update_enforces_the_lease_of_another_checkout,
+    test_worktree_info_alternating_checkouts_keeps_ids_without_relocation,
+    test_worktree_info_from_checkout_subdirectory_is_the_same_checkout,
+    test_worktree_move_reports_one_relocation_and_keeps_the_id,
+    test_worktree_commands_concurrent_across_checkouts_leave_each_identity,
+    test_worktree_list_from_either_checkout_reports_each_id_and_claims,
+    test_worktree_list_records_the_id_the_unvisited_sibling_then_reports,
+    test_validate_leases_recognises_a_lease_held_by_a_sibling_checkout,
+    test_worktree_info_neither_reads_nor_rewrites_a_stale_store_identity,
+);
 
 fn run_over(cli: &JitCli, store: &Path, args: &[&str]) -> Output {
     cli.command_with_env(
@@ -70,9 +105,8 @@ fn assert_recovers_claims(cli: &JitCli, store: &Path) {
     );
 }
 
-#[test]
-fn test_linked_checkouts_over_external_store_share_claims_under_the_repository_common_dir() {
-    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_linked_checkouts_share_claims_under_the_repository_common_dir(layout: SharedStoreLayout) {
+    let (primary, linked, store) = layout().unwrap();
     let common_dir = primary.root().join(".git").canonicalize().unwrap();
 
     let primary_info = json_over(&primary, &store, &["worktree", "info"]);
@@ -81,6 +115,16 @@ fn test_linked_checkouts_over_external_store_share_claims_under_the_repository_c
     assert_eq!(linked_info["data_root"], primary_info["data_root"]);
     assert_eq!(primary_info["is_main_worktree"], true);
     assert_eq!(linked_info["is_main_worktree"], false);
+    for (info, checkout) in [(&primary_info, &primary), (&linked_info, &linked)] {
+        assert_eq!(
+            Path::new(info["root_path"].as_str().unwrap()),
+            checkout.root().canonicalize().unwrap()
+        );
+        assert_eq!(
+            info["branch"].as_str().unwrap(),
+            checkout.git(["branch", "--show-current"]).unwrap().trim()
+        );
+    }
     assert_eq!(
         Path::new(linked_info["common_dir"].as_str().unwrap()),
         common_dir
@@ -117,9 +161,10 @@ fn test_linked_checkouts_over_external_store_share_claims_under_the_repository_c
     assert_recovers_claims(&linked, &store);
 }
 
-#[test]
-fn test_issue_create_from_linked_checkout_over_external_store_passes_the_refusing_write_policy() {
-    let (_primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_issue_create_from_linked_checkout_passes_the_refusing_write_policy(
+    layout: SharedStoreLayout,
+) {
+    let (_primary, linked, store) = layout().unwrap();
     let config = store.join("config.toml");
     let declared = std::fs::read_to_string(&config).unwrap()
         + "\n[worktree]\nenforce_leases = \"off\"\nwrite_policy = \"refuse\"\n";
@@ -130,9 +175,8 @@ fn test_issue_create_from_linked_checkout_over_external_store_passes_the_refusin
 
 /// The owner's own write passes and another agent's is refused, though the
 /// writing checkout's worktree id differs from the id on the lease.
-#[test]
-fn test_issue_update_over_external_store_enforces_the_lease_of_another_checkout() {
-    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_issue_update_enforces_the_lease_of_another_checkout(layout: SharedStoreLayout) {
+    let (primary, linked, store) = layout().unwrap();
     let config = store.join("config.toml");
     let declared =
         std::fs::read_to_string(&config).unwrap() + "\n[worktree]\nenforce_leases = \"strict\"\n";
@@ -221,9 +265,10 @@ fn listed_checkout(listing: &Value, root: &Path) -> (String, u64) {
     )
 }
 
-#[test]
-fn test_worktree_info_alternating_checkouts_over_external_store_keeps_ids_without_relocation() {
-    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_worktree_info_alternating_checkouts_keeps_ids_without_relocation(
+    layout: SharedStoreLayout,
+) {
+    let (primary, linked, store) = layout().unwrap();
 
     let first = identity_over(&primary, &store);
     let second = identity_over(&linked, &store);
@@ -235,9 +280,8 @@ fn test_worktree_info_alternating_checkouts_over_external_store_keeps_ids_withou
     }
 }
 
-#[test]
-fn test_worktree_info_from_checkout_subdirectory_over_external_store_is_the_same_checkout() {
-    let (primary, _linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_worktree_info_from_checkout_subdirectory_is_the_same_checkout(layout: SharedStoreLayout) {
+    let (primary, _linked, store) = layout().unwrap();
     let (id, _) = identity_over(&primary, &store);
     let subdirectory = primary.at("main/nested");
     std::fs::create_dir(subdirectory.root()).unwrap();
@@ -246,9 +290,8 @@ fn test_worktree_info_from_checkout_subdirectory_over_external_store_is_the_same
     assert_eq!(identity_over(&primary, &store), (id, 0));
 }
 
-#[test]
-fn test_worktree_move_over_external_store_reports_one_relocation_and_keeps_the_id() {
-    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_worktree_move_reports_one_relocation_and_keeps_the_id(layout: SharedStoreLayout) {
+    let (primary, linked, store) = layout().unwrap();
     let (id, _) = identity_over(&linked, &store);
     let moved = primary.at("moved");
     primary
@@ -266,10 +309,11 @@ fn test_worktree_move_over_external_store_reports_one_relocation_and_keeps_the_i
 
 /// A listing creates a sibling's identity while that sibling creates its own,
 /// so every process must still see one id per checkout.
-#[test]
-fn test_worktree_commands_concurrent_across_checkouts_over_external_store_leave_each_identity() {
+fn test_worktree_commands_concurrent_across_checkouts_leave_each_identity(
+    layout: SharedStoreLayout,
+) {
     const PROCESSES_PER_CHECKOUT: usize = 6;
-    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+    let (primary, linked, store) = layout().unwrap();
     let (primary, linked, store) = (&primary, &linked, store.as_path());
 
     let observed = std::thread::scope(|scope| {
@@ -302,9 +346,8 @@ fn test_worktree_commands_concurrent_across_checkouts_over_external_store_leave_
     assert_eq!(observed, std::collections::BTreeSet::from([settled]));
 }
 
-#[test]
-fn test_worktree_list_from_either_checkout_over_external_store_reports_each_id_and_claims() {
-    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_worktree_list_from_either_checkout_reports_each_id_and_claims(layout: SharedStoreLayout) {
+    let (primary, linked, store) = layout().unwrap();
     let primary_issue = create_issue(&primary, &store, "Leased from the primary");
     let first_linked_issue = create_issue(&linked, &store, "First from the linked checkout");
     let second_linked_issue = create_issue(&linked, &store, "Second from the linked checkout");
@@ -333,9 +376,8 @@ fn test_worktree_list_from_either_checkout_over_external_store_reports_each_id_a
     }
 }
 
-#[test]
-fn test_worktree_list_over_external_store_records_the_id_the_unvisited_sibling_then_reports() {
-    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_worktree_list_records_the_id_the_unvisited_sibling_then_reports(layout: SharedStoreLayout) {
+    let (primary, linked, store) = layout().unwrap();
 
     let listing = json_over(&primary, &store, &["worktree", "list"]);
 
@@ -343,9 +385,8 @@ fn test_worktree_list_over_external_store_records_the_id_the_unvisited_sibling_t
     assert_eq!(identity_over(&linked, &store), (listed_id, 0));
 }
 
-#[test]
-fn test_validate_leases_over_external_store_recognises_a_lease_held_by_a_sibling_checkout() {
-    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_validate_leases_recognises_a_lease_held_by_a_sibling_checkout(layout: SharedStoreLayout) {
+    let (primary, linked, store) = layout().unwrap();
     let issue = create_issue(&linked, &store, "Leased from the linked checkout");
     let acquired = acquire(&linked, &store, &issue, "agent:holder");
     assert!(acquired.status.success(), "{acquired:?}");
@@ -359,9 +400,8 @@ fn test_validate_leases_over_external_store_recognises_a_lease_held_by_a_sibling
 }
 
 /// The identity a shared store once held names whichever checkout wrote last.
-#[test]
-fn test_worktree_info_over_external_store_neither_reads_nor_rewrites_a_stale_store_identity() {
-    let (primary, _linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+fn test_worktree_info_neither_reads_nor_rewrites_a_stale_store_identity(layout: SharedStoreLayout) {
+    let (primary, _linked, store) = layout().unwrap();
     let stale = serde_json::json!({
         "schema_version": 1,
         "worktree_id": "wt:deadbeef",
@@ -378,4 +418,86 @@ fn test_worktree_info_over_external_store_neither_reads_nor_rewrites_a_stale_sto
     assert_ne!(id, "wt:deadbeef");
     assert_eq!(relocated, 0);
     assert_eq!(std::fs::read_to_string(&stale_file).unwrap(), stale);
+}
+
+/// The primary checkout and its subdirectories reach a store kept in its own
+/// repository with no selection, and write to it under the default stance.
+#[test]
+fn test_commands_from_primary_checkout_over_store_repository_need_no_root_selection() {
+    let (primary, _linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let subdirectory = primary.at("main/nested");
+    std::fs::create_dir(subdirectory.root()).unwrap();
+
+    for invoker in [&primary, &subdirectory] {
+        let created = invoker
+            .command(["issue", "create", "--title", "From the primary", "--json"])
+            .output()
+            .unwrap();
+        assert!(created.status.success(), "{created:?}");
+        let info = invoker
+            .command(["worktree", "info", "--json"])
+            .output()
+            .unwrap();
+        assert!(info.status.success(), "{info:?}");
+        let info: Value = serde_json::from_slice(&info.stdout).unwrap();
+        assert_eq!(Path::new(info["data_root"].as_str().unwrap()), store);
+        assert_eq!(
+            Path::new(info["root_path"].as_str().unwrap()),
+            primary.root().canonicalize().unwrap()
+        );
+    }
+}
+
+#[test]
+fn test_worktree_info_over_store_repository_outside_every_code_checkout_names_both_paths() {
+    let (_primary, _linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let outside = JitCli::uninitialised().unwrap();
+
+    let refused = run_over(&outside, &store, &["worktree", "info"]);
+
+    assert!(!refused.status.success(), "{refused:?}");
+    let failure: Value = serde_json::from_slice(&refused.stdout).unwrap();
+    assert_eq!(
+        failure["error"]["code"].as_str(),
+        Some(ErrorCode::RequiresGit.as_str())
+    );
+    assert_eq!(
+        Path::new(failure["error"]["details"]["store"].as_str().unwrap()),
+        store
+    );
+    assert_eq!(
+        Path::new(
+            failure["error"]["details"]["invocation_dir"]
+                .as_str()
+                .unwrap()
+        ),
+        outside.root()
+    );
+}
+
+/// Discovery from inside the store, with no root selection, reaches the typed
+/// refusal rather than a nested `.jit`.
+#[test]
+fn test_issue_list_from_inside_store_repository_without_selection_names_store_and_invocation_dir() {
+    let (primary, _linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let inside = primary.at("main/.jit");
+
+    let refused = inside
+        .command(["issue", "list", "--json"])
+        .output()
+        .unwrap();
+
+    assert!(!refused.status.success(), "{refused:?}");
+    let failure: Value = serde_json::from_slice(&refused.stdout).unwrap();
+    assert_eq!(
+        failure["error"]["code"].as_str(),
+        Some(ErrorCode::RequiresGit.as_str()),
+        "{failure}"
+    );
+    let details = &failure["error"]["details"];
+    assert_eq!(Path::new(details["store"].as_str().unwrap()), store);
+    assert_eq!(
+        Path::new(details["invocation_dir"].as_str().unwrap()),
+        inside.root()
+    );
 }

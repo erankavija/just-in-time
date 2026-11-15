@@ -108,6 +108,32 @@ impl JitCli {
         Ok((primary, linked, store))
     }
 
+    /// A primary checkout with one base commit that ignores `.jit/`, a linked
+    /// checkout of it, and a store `jit init` made at the primary's `.jit`
+    /// that is the top level of its own Git repository with one commit,
+    /// answered as `(primary, linked, store)`.
+    pub fn linked_checkouts_over_store_repository() -> Result<(Self, Self, PathBuf)> {
+        let dir = Arc::new(TempDir::new().context("create temporary checkouts")?);
+        let checkout = |name: &str| Self {
+            _dir: Arc::clone(&dir),
+            root: dir.path().join(name),
+        };
+        let (primary, linked) = (checkout("main"), checkout("feature"));
+        let store = primary.root().join(".jit");
+        std::fs::create_dir_all(&store).context("create the store")?;
+        std::fs::write(primary.root().join(".gitignore"), ".jit/\n").context("ignore the store")?;
+        let linked_root = linked.root().to_str().context("utf-8 checkout path")?;
+        primary
+            .init_git()?
+            .commit("base")?
+            .git(["worktree", "add", "-q", linked_root])?;
+        init_git_repository(&store)?;
+        primary.run(["init"])?;
+        git(&store, ["add", "-A"])?;
+        git(&store, ["commit", "-q", "-m", "store"])?;
+        Ok((primary, linked, store))
+    }
+
     /// The fixture over `path` beneath this one's temporary directory, where a
     /// test moves or nests a checkout.
     pub fn at(&self, path: impl AsRef<Path>) -> Self {

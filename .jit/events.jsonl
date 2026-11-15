@@ -26492,3 +26492,10 @@
 {"fields":["labels"],"id":"c5bc6227-8952-4879-8e9a-6d01fb5fab45","issue_id":"b10b7db1-c4d5-4bd9-a34f-5dd94b374312","timestamp":"2026-11-14T22:45:52.997014031Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["documents"],"id":"44fce871-1ee2-47c7-bcfa-d953f3c5cd90","issue_id":"e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8","timestamp":"2026-11-14T23:30:22.263223672Z","type":"issue_updated","updated_by":"doc-add"}
 {"fields":["documents"],"id":"19e3ce60-b6ae-4620-abcb-4a7024a1a43b","issue_id":"e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8","timestamp":"2026-11-14T23:30:22.297483350Z","type":"issue_updated","updated_by":"doc-add"}
+{"gate_key":"docs-mechanical","id":"156944d1-1ea1-491d-9817-f2ae5f0cf853","issue_id":"851e3d88-aaee-48a0-97a0-3a5c2d3ceb74","timestamp":"2026-11-14T23:21:32.801394090Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"90014da1-ca62-49d3-9bdb-df765e5cccc5","issue_id":"851e3d88-aaee-48a0-97a0-3a5c2d3ceb74","timestamp":"2026-11-14T23:22:07.872238719Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"300d33d2-1216-4546-b1ec-82526c583741","issue_id":"851e3d88-aaee-48a0-97a0-3a5c2d3ceb74","timestamp":"2026-11-14T23:26:15.301271874Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"docs-mechanical","id":"2eff7766-3dd1-4444-91bf-813edc895823","issue_id":"851e3d88-aaee-48a0-97a0-3a5c2d3ceb74","timestamp":"2026-11-15T15:03:23.658219437Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"cd295be5-b61a-4ed1-ad7a-807148fccbba","issue_id":"851e3d88-aaee-48a0-97a0-3a5c2d3ceb74","timestamp":"2026-11-15T15:04:39.127601474Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"7148e0d2-7113-4fdd-a9ae-f6c2ae7d9fb6","issue_id":"851e3d88-aaee-48a0-97a0-3a5c2d3ceb74","timestamp":"2026-11-15T15:08:23.692144053Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"b8d51614-8e65-49bb-a629-3bffc306b97a","issue_id":"851e3d88-aaee-48a0-97a0-3a5c2d3ceb74","timestamp":"2026-11-15T15:08:59.659651565Z","type":"gate_passed","updated_by":"auto:executor"}

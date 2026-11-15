@@ -483,15 +483,22 @@ after adding or changing labels that are subject to uniqueness rules.
 
 ### `[worktree]` Section
 
-This section carries lease enforcement for issue-record writes and the
-write-policy stance governing state-mutating commands run inside a linked
-non-primary checkout. Commands apply both.
+This section carries the code root, lease enforcement for issue-record writes
+and the write-policy stance governing state-mutating commands run inside a
+linked non-primary checkout. Commands apply all three.
 
 ```toml
 [worktree]
+root = ".."                # Code root, relative to the data root
 enforce_leases = "strict"  # Lease enforcement level
 write_policy = "refuse"    # Linked-checkout write-policy stance
 ```
+
+#### `root`
+
+[Data and Worktree Roots](storage-format.md#data-and-worktree-roots) documents
+the code root: its derived default, `JIT_WORKTREE_ROOT` precedence and
+validation.
 
 #### `enforce_leases`
 
@@ -548,8 +555,9 @@ repository write, lock, lease, or event append: that checkout's store and event
 log are left exactly as they were, and the refusal names the checkout, the
 stance that refused it, and both ways to permit the operation. Read-only
 commands, commands in the primary checkout, and commands outside version
-control are unaffected by either stance. A store outside every checkout belongs
-to no linked checkout, so the policy does not govern writes to it.
+control are unaffected by either stance. A
+[relocated store](storage-format.md#data-and-worktree-roots) belongs to no
+linked checkout, so the policy does not govern writes to it.
 
 The classifier is deliberately broader than the divergent-store hazard that
 motivates it: a command that writes only the shared control plane or

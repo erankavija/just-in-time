@@ -282,6 +282,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **A store kept in its own Git repository works from the code checkout that
+  mounts it.** A `.jit/` that is the top level of its own repository resolves
+  as a relocated store, with no `[worktree].root`: the invoking code checkout
+  supplies the code root, branch, worktree identity and lease directory, and
+  the linked-checkout write policy does not refuse writes to it. Opened from a
+  directory in no other checkout, it fails with `REQUIRES_GIT`. With
+  `JIT_DATA_DIR` naming a store outside every checkout, a command run from a
+  checkout subdirectory now takes that checkout's top level as its code root.
+  See [Data and Worktree Roots](docs/reference/storage-format.md#data-and-worktree-roots).
+
 - **An issue's documents include the files under its artifact directories.** A
   file under the directory an issue owns in a declared issue-scoped area is one
   of its documents by location, with no `jit doc add`: `doc list`, `doc show`,

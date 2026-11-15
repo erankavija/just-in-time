@@ -54,7 +54,7 @@ pub use clock::{Clock, SystemClock};
 pub use errors::{
     AmbiguousIdError, GateAlreadyExistsError, GateNotFoundError, GateRunNotFoundError,
     IssueNotFoundError, PresetNotFoundError, RepositoryFormatUnsupportedError,
-    RepositoryNotFoundError,
+    RepositoryNotFoundError, StoreRepositoryWithoutCodeCheckoutError,
 };
 pub use git::PinnedTargetRead;
 pub use json::{

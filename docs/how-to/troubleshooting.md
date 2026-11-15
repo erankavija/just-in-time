@@ -387,7 +387,8 @@ rm .jit/worktree.json
 jit worktree info
 ```
 
-Over a data root outside every checkout, the file is
+Over a [relocated](../reference/storage-format.md#data-and-worktree-roots)
+data root, the file is
 `"$(git rev-parse --absolute-git-dir)/jit/worktree.json"` (see
 [Worktree Identity](../reference/storage-format.md#worktree-identity)).
 
