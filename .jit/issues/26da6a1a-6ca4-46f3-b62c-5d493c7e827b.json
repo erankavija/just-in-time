@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:execution-lead",
+  "claimed_at": "2026-11-15T19:06:36.506728371Z",
   "context": {},
   "created_at": "2026-11-14T22:29:55.239676651Z",
   "dependencies": [
@@ -7,6 +8,7 @@
   ],
   "description": "Make gate evaluation run its checkers in the resolved code root, refuse an invocation from a different checkout, and record the invoking checkout's branch and commit in the shared store.\n\n## Background\n\n- The checker's working directory is the layout's worktree root (`crates/jit/src/commands/gate_check.rs:1033-1040`) joined with the checker's `working_dir` (`gate_check.rs:1702-1709`). For stores that are not file-backed it reads the process working directory instead (`gate_check.rs:1034-1036`). The recorded head comes from the code checkout (`gate_check.rs:1718-1723`). Execution: `crates/jit/src/gate_execution.rs:81-131`, `:194-222`.\n- The repository invocation carries the invocation directory (`crates/jit/src/commands/bootstrap.rs:24`), but `CommandExecutor` does not hold it (`crates/jit/src/commands/mod.rs:2686-2711`), and no check compares it with the code root. The in-memory harness builds executors in `crates/jit/src/commands/test_helpers.rs` (`setup` at `:169`, also `:413`, `:431`, `:509`), which the gate-execution tests use (`crates/jit/src/gate_execution.rs:705`).\n- In the separate-store layout with only `JIT_DATA_DIR` set, a checker started from a linked worktree ran in the primary checkout and recorded `main`. With `JIT_WORKTREE_ROOT` naming the linked worktree, it ran there and recorded its branch (observations E6, E7 in `dev/active/e6a31644-separate-store/investigation.md`). Gate runs are published into the resolved store (E8).\n\n## Success Criteria\n\n- [hard] REQ-01: In the separate-store layout, a gate evaluated from a linked worktree runs its checker in that worktree's top level joined with the checker's working directory. The recorded run, stored in the shared store and visible from the primary checkout, names that worktree's branch and commit.\n- [hard] REQ-02: A gate evaluated from the primary checkout of the same repository records the primary's branch and commit in the same store.\n- [hard] REQ-03: Gate evaluation whose invocation directory lies in a Git checkout other than the code root's checkout fails before any checker starts. The typed error names the invocation directory and the code root, and no gate run is recorded.\n- [hard] REQ-04: The command executor carries the invocation directory from its construction boundary, and the checker working directory derives from it for every store backend, never from the process working directory.\n- [hard] REQ-05: The storage-format reference states where checkers run, which checkout's commit a run records, and when evaluation refuses.\n\n## Notes\n\n- An invocation directory outside every Git checkout is not refused.\n- The refusal is computed in command orchestration from the invocation; domain code stays I/O-free.\n",
   "documents": [],
+  "first_ready_at": "2026-11-15T19:00:37.621026813Z",
   "gates_required": [
     "cargo-ci",
     "code-review",
@@ -27,7 +29,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "in_progress",
   "title": "Gate checkers run in the invoking checkout and record its branch and commit",
-  "updated_at": "2026-11-14T22:45:51.483345600Z"
+  "updated_at": "2026-11-15T19:06:36.506728371Z"
 }
