@@ -44,8 +44,20 @@ git -C .jit add -A -- . ':(exclude,glob).*.lock' ':(exclude)worktree.json' \
 git -C .jit commit -m "chore(jit): sync tracker"
 ```
 
-The exclusions are the store's machine-local files; the next section commits
+The exclusions are the store's machine-local files; the landing script leaves
 them out the same way on every landing.
+
+Existing linked worktrees still track `.jit/` on their branches and keep using
+that local copy. Land or copy into the store any tracker change a branch holds
+only in its own `.jit/`, then bring the untracking commit into the branch
+(`git merge main` or a rebase). The merge removes the branch's tracked copy, and
+the worktree then selects the primary checkout's store. Confirm it:
+
+```bash
+jit worktree info --field data_root   # names the primary checkout's .jit/
+```
+
+A leftover untracked `worktree.json` inside that `.jit/` is machine-local and harmless.
 
 ## Reach the Store From Linked Worktrees
 
@@ -68,7 +80,10 @@ worktree identity. Claims stay in the code repository's `.git/jit/`.
 Commit the store's pending state in the store repository, never in a code
 branch. The `jit-dogfood` package ships a landing script,
 `.agents/skills/jit-execution-lead/scripts/land.sh`, that does both steps of a
-landing under the repository write lock:
+landing under the repository write lock. Plain `jit init` does not install it:
+[obtain the package](../reference/profiles.md#obtaining-a-package) and apply it
+from the primary checkout, with `jit profile apply --profile packages/jit-dogfood`
+for an initialized repository.
 
 ```bash
 .agents/skills/jit-execution-lead/scripts/land.sh my-feature
@@ -90,7 +105,8 @@ becomes ready only once the issue is done, so a required gate whose checker
 passes only after the merge keeps the issue short of done, and its dependents
 blocked, until then.
 
-Commit the checker in the code repository as `landed.sh`, in a `scripts` directory. It matches
+Commit the checker in the code repository as `landed.sh`, in a `scripts`
+directory, executable (`chmod +x scripts/landed.sh`, then `git add` and commit). It matches
 commits by a `jit:<short-id>` tag in the commit message, so commits on the
 issue's branch must carry it:
 
