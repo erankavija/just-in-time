@@ -1,7 +1,7 @@
 {
   "epic_id": "e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8",
   "epic_short_id": "e6a31644",
-  "current_wave": 4,
+  "current_wave": 5,
   "waves": [
     {
       "wave_number": 1,
@@ -80,7 +80,7 @@
           "id": "7b2ed423-7c67-45bc-94e3-ef3f243c88f4",
           "short_id": "7b2ed423",
           "key": "separate-store-guide",
-          "status": "dispatched"
+          "status": "done"
         }
       ]
     },
@@ -103,7 +103,7 @@
           "id": "f3c8a71f-8fb3-4ea5-9fa5-133df387c359",
           "short_id": "f3c8a71f",
           "key": "adopter-guidance",
-          "status": "pending"
+          "status": "done"
         }
       ],
       "note": "stories"
@@ -133,7 +133,8 @@
     "851e3d88": 1,
     "7c78bf8b": 2,
     "1f33e2fd": 1,
-    "ba91c209": 2
+    "ba91c209": 2,
+    "7b2ed423": 1
   },
   "surfaced_pitfalls": [
     {
@@ -280,6 +281,13 @@
       "vendor": "claude",
       "model": "sonnet",
       "reason": "alternation: Claude; adopter how-to plus four link edits and a verified checker, moderate"
+    },
+    {
+      "issue": "7b2ed423",
+      "attempt": "rework 1",
+      "vendor": "claude",
+      "model": "sonnet",
+      "reason": "same tier: three doc-review gaps (checker mode, landing-script install, linked-worktree migration)"
     }
   ]
 }

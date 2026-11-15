@@ -82,7 +82,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-14T23:30:22.297483350Z"
+  "updated_at": "2026-11-15T20:39:18.188688008Z"
 }

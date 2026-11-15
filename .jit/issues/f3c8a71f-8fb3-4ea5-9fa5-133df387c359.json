@@ -7,6 +7,8 @@
   ],
   "description": "Aggregate the charter decision and adopter guide for the separate-store layout.\n\n## Success Criteria\n\n- [hard] REQ-01: The charter records the separate-store layout as its own decision, and an adopter guide describes mounting the store, reaching it from linked worktrees, committing its history at landing and holding dependents with a landing gate.\n",
   "documents": [],
+  "done_at": "2026-11-15T20:39:18.188688008Z",
+  "first_ready_at": "2026-11-15T20:39:01.049131537Z",
   "gates_required": [],
   "gates_status": {},
   "id": "f3c8a71f-8fb3-4ea5-9fa5-133df387c359",
@@ -19,7 +21,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "done",
   "title": "Charter and adopter documentation describe the separate-store layout",
-  "updated_at": "2026-11-14T22:45:51.343236497Z"
+  "updated_at": "2026-11-15T20:39:18.188688008Z"
 }
