@@ -7,6 +7,7 @@
   ],
   "description": "Aggregate the skill changes that let the bundled lead skills land, sweep standards and invoke their scripts in the separate-store layout and from any install location.\n\n## Success Criteria\n\n- [hard] REQ-01: The bundled skills' scripts locate the store the way jit resolves it, run from a linked worktree that carries no `.jit`, land a branch with one neutral store commit, and are invoked by paths that resolve wherever the skill is installed.\n",
   "documents": [],
+  "first_ready_at": "2026-11-15T20:20:32.918372727Z",
   "gates_required": [],
   "gates_status": {},
   "id": "d9b5d47b-b55f-4d0d-b3d1-b8c0b12efbff",
@@ -19,7 +20,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Bundled skills work in the separate-store layout and from any install location",
-  "updated_at": "2026-11-14T22:45:52.453193434Z"
+  "updated_at": "2026-11-15T20:20:32.918372727Z"
 }
