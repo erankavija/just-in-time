@@ -118,6 +118,10 @@
     {
       "at": "2026-11-15T01:18",
       "decision": "gf2 cancelled its benchmark window; owner dropped the jit cargo hold. jit runs at most one cargo-ci at a time; a stuck pool (cargo-pool-run waiters, idle CPU) stops runs rather than retrying."
+    },
+    {
+      "at": "2026-11-15T17:05",
+      "decision": "Owner: choose the subagent model by task difficulty and alternate Claude and Codex per implementation dispatch; no Fable."
     }
   ],
   "rework_counts": {
@@ -139,5 +143,14 @@
   "started_at": "2026-11-14T22:42:18.122627+00:00",
   "completed_lead_actions": [
     "Added per:@/charter/D-28 to the container, every terminal except the charter task, and the three stories (DEC-12), commit 19024bffb."
+  ],
+  "dispatch_log": [
+    {
+      "issue": "851e3d88",
+      "attempt": "rework 1",
+      "vendor": "claude",
+      "model": "opus (inherited)",
+      "reason": "partial wip fix needs critical review; contract-setting discovery change"
+    }
   ]
 }
