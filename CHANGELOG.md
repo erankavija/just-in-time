@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Gate evaluation checks the invoking checkout.** Checkers use the resolved
+  code root and shared-store runs record its branch and commit. Evaluation from
+  a different Git checkout refuses before running a checker or recording a run.
+  See [Data and Worktree Roots](docs/reference/storage-format.md#data-and-worktree-roots).
+
 - **Missing branch documents warn for shared stores.** Validation reports each
   unresolved unpinned document as a warning when the layout records a relocated
   code checkout. Whole-repository and per-issue validation name the issue and

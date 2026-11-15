@@ -210,8 +210,9 @@ impl GateRunField {
                     .to_string()
             }
             GateRunField::Commit => {
-                "Git commit the checker was launched at, when the working directory is a git \
-                 repository. Unset for a run that launched no checker: a verdict taken from an \
+                "Git commit of the resolved code checkout at checker launch, as described in \
+                 [Data and Worktree Roots](storage-format.md#data-and-worktree-roots). \
+                 Unset for a run that launched no checker: a verdict taken from an \
                  earlier run ran at no commit of its own, and `origin` names the run that \
                  carries one."
                     .to_string()

@@ -142,6 +142,14 @@ fn derive_guidance(error: &anyhow::Error) -> Guidance {
             )],
         };
     }
+    if let Some(failure) = error.downcast_ref::<crate::errors::GateCheckoutMismatchError>() {
+        return Guidance {
+            details: Some(serde_json::json!({
+                "invocation_dir": failure.invocation_dir, "code_root": failure.code_root,
+            })),
+            suggestions: Vec::new(),
+        };
+    }
     if let Some(failure) = error.downcast_ref::<crate::errors::InvalidWorktreeRootError>() {
         return Guidance {
             details: Some(serde_json::json!({
@@ -272,7 +280,9 @@ pub(super) fn id_resolution_error(error: &anyhow::Error) -> Option<JsonError> {
 /// The registered code of a failure. Human message text is deliberately absent
 /// from this cascade, and its order is semantic.
 fn classify_code(error: &anyhow::Error) -> ErrorCode {
-    if error.is::<crate::errors::InvalidWorktreeRootError>() {
+    if error.is::<crate::errors::InvalidWorktreeRootError>()
+        || error.is::<crate::errors::GateCheckoutMismatchError>()
+    {
         return ErrorCode::InvalidArgument;
     }
 

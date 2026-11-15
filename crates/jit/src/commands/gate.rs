@@ -779,6 +779,7 @@ impl<S: IssueStore> GateOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
+        self.checker_repo_root()?;
         // Validate the actor through the one `Assignee` path before it is stored
         // on the gate state.
         let by = by
@@ -872,6 +873,7 @@ impl<S: IssueStore> GateOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
+        self.checker_repo_root()?;
         let full_id = issue_id.clone();
         let issue = self.exec.storage.load_issue(&full_id)?;
 

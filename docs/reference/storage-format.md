@@ -359,8 +359,17 @@ Initialization scaffolds worktree merge attributes only when the nested data roo
 and the code root belong to the same Git checkout. An independent data repository
 does not cause initialization to write attributes in the outer code checkout.
 
-Gate checkers run from the code worktree root (or their configured subdirectory),
-and gate runs record that checkout's commit and branch. Explicit branch-drift
+Gate checkers run from the resolved code root joined with the checker's
+`working_dir`, when configured. In a separate-store layout this root is the
+invoking checkout's top level, including when invoked from a subdirectory.
+Before evaluation, JIT compares the Git checkout containing the invocation
+directory with the checkout containing the code root. Different checkout top
+levels refuse evaluation with an invalid-argument error naming the invocation
+directory and code root, before any checker starts or any gate run is recorded.
+An invocation outside every Git checkout is not refused by this check.
+
+Gate runs record the code checkout's commit and branch at checker launch and
+are stored in the resolved data root, shared across its checkouts. Explicit branch-drift
 validation and worktree-relative documents also use the code checkout. The
 history guard for gate-registry mutations uses the data repository's history;
 a relocated data root has none and does not inherit the code checkout's history.
@@ -412,6 +421,8 @@ gate state names its latest run in `run_id`; latest-run views read that record
 without scanning prior runs. A gate state without `run_id` has no latest run.
 The record's fields and serialization are specified in
 [Storage Record Layout](storage-records.md#gate-run-records).
+Checker location, checkout evidence and checkout-mismatch refusal follow
+[Data and Worktree Roots](#data-and-worktree-roots).
 
 ### Verdict records
 

@@ -2685,6 +2685,7 @@ pub(crate) fn configuration_argument_error(
 /// (JSON files, SQLite, in-memory, etc.).
 pub struct CommandExecutor<S: IssueStore> {
     storage: S,
+    invocation_dir: Option<std::path::PathBuf>,
     /// The canonical repository layout every session this executor opens mutates
     /// through.
     ///
@@ -2715,10 +2716,17 @@ impl<S: IssueStore> CommandExecutor<S> {
     pub fn new(storage: S) -> Self {
         Self {
             storage,
+            invocation_dir: None,
             layout: None,
             worktree_paths: OnceLock::new(),
             recovered_records: 0,
         }
+    }
+
+    /// Supply the invocation directory captured by the caller, independently of storage.
+    pub fn with_invocation_dir(mut self, directory: impl Into<std::path::PathBuf>) -> Self {
+        self.invocation_dir = Some(directory.into());
+        self
     }
 
     /// Construct this executor over its canonical [`crate::repository_state::RepositoryLayout`].
@@ -2759,6 +2767,7 @@ impl<S: IssueStore> CommandExecutor<S> {
     {
         Self {
             storage: self.storage.with_declaration_memo(memo),
+            invocation_dir: self.invocation_dir.clone(),
             layout: self.layout.clone(),
             worktree_paths: self.worktree_paths.clone(),
             recovered_records: self.recovered_records,

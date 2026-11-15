@@ -1122,30 +1122,39 @@ fn builtin_fault_run(
 }
 
 impl<S: IssueStore> GateOps<'_, S> {
-    /// Repository root used as the checker working directory and as the `git`
-    /// context for stamping [`GateRunResult::commit`](crate::domain::GateRunResult).
-    ///
-    /// File-backed stores use the explicit repository layout, never the selected
-    /// data-root parent. In-memory tests retain the current-directory fallback.
+    /// Refuse a foreign invoking checkout before resolving the checker directory.
     pub(crate) fn checker_repo_root(&self) -> Result<std::path::PathBuf> {
-        if !self.exec.storage.is_file_backed() {
-            return std::env::current_dir().context("Failed to resolve checker working directory");
+        let invocation_dir =
+            self.exec.invocation_dir.as_deref().ok_or_else(|| {
+                anyhow!("gate evaluation requires an explicit invocation directory")
+            })?;
+        let paths = self.exec.require_worktree_paths()?;
+        if let Some(code_checkout) = paths.code_checkout_top_level() {
+            if paths
+                .checkout_top_level_at(invocation_dir)?
+                .is_some_and(|invoking_checkout| invoking_checkout != code_checkout)
+            {
+                return Err(crate::errors::GateCheckoutMismatchError {
+                    invocation_dir: invocation_dir.to_path_buf(),
+                    code_root: self.exec.require_layout()?.worktree_root().to_path_buf(),
+                }
+                .into());
+            }
         }
-        self.exec
-            .require_layout()
-            .map(|layout| layout.worktree_root().to_path_buf())
+        if self.exec.storage.is_file_backed() {
+            self.exec
+                .require_layout()
+                .map(|layout| layout.worktree_root().to_path_buf())
+        } else {
+            Ok(invocation_dir.to_path_buf())
+        }
     }
 
     /// The explicit on-disk repository layout, or `None` for a non-file-backed
     /// store.
     ///
-    /// Distinct from [`checker_repo_root`](Self::checker_repo_root), which
-    /// falls back to the current working directory so the checker process
-    /// always has SOME directory to run in. A caller that must describe a real
-    /// repository — digesting a gate's declared inputs, for instance — takes
-    /// this instead, so storage naming no real repository yields `None` rather
-    /// than whatever repository the host process happens to be executing
-    /// inside.
+    /// Input digesting needs a real repository even when a memory-backed
+    /// executor supplies an explicit checker directory.
     pub(crate) fn real_repo_layout(&self) -> Option<crate::repository_state::RepositoryLayout> {
         if !self.exec.storage.is_file_backed() {
             return None;
@@ -1315,6 +1324,7 @@ impl<S: IssueStore> GateOps<'_, S> {
     {
         use crate::repository_state::{finalize, MutationIntent};
 
+        self.checker_repo_root()?;
         let requested = issue_id.clone();
         let layout = self.exec.require_layout()?;
         let mutation = super::production_mutation_context();
@@ -1974,6 +1984,12 @@ impl<S: IssueStore> CommandExecutor<S> {
             .filter(|(_, gate)| gate.stage == GateStage::Precheck)
             .collect();
         precheck_gates.sort_by_key(|(_, gate)| gate.priority);
+        if precheck_gates
+            .iter()
+            .any(|(_, gate)| gate.mode == GateMode::Auto)
+        {
+            self.gates().checker_repo_root()?;
+        }
         let mut history = captured.runs.clone();
 
         for (gate_key, gate) in precheck_gates {
@@ -2121,6 +2137,54 @@ mod tests {
             .unwrap();
         let history = crate::commands::validate::RepositoryHistory::read(session.as_mut()).unwrap();
         (bound.image, history)
+    }
+
+    #[test]
+    fn test_check_gate_memory_checker_uses_explicit_invocation_directory() {
+        let invocation = tempfile::tempdir().unwrap();
+        let checks = invocation.path().join("checks");
+        std::fs::create_dir(&checks).unwrap();
+        let harness = crate::test_harness::TestHarness::new();
+        let key: GateKey = "directory".parse().unwrap();
+        harness.add_gate(
+            &key,
+            "Directory",
+            "Directory",
+            GateMode::Auto,
+            Some(GateChecker::Exec {
+                command: "pwd".into(),
+                timeout_seconds: 10,
+                working_dir: Some("checks".into()),
+                env: HashMap::new(),
+                pass_context: false,
+                prompt: None,
+                prompt_file: None,
+            }),
+        );
+        let issue = harness.create_issue_with_gates("Directory", vec![key.clone()]);
+        let executor = harness.executor.with_invocation_dir(invocation.path());
+        let run = executor.gates().check_gate(&issue, &key).unwrap();
+        assert_eq!(run.status, GateRunStatus::Passed);
+        assert_eq!(std::path::Path::new(run.stdout.trim()), checks);
+    }
+
+    #[test]
+    fn test_checker_repo_root_refuses_a_foreign_checkout_with_typed_paths() {
+        let executor = crate::commands::test_helpers::setup_coordinated_with_enforcement("off");
+        let code_root = executor
+            .require_layout()
+            .unwrap()
+            .worktree_root()
+            .to_path_buf();
+        let foreign = tempfile::tempdir().unwrap();
+        crate::test_harness::git::GitRepository::init(foreign.path());
+        let executor = executor.with_invocation_dir(foreign.path());
+        let failure = executor.gates().checker_repo_root().unwrap_err();
+        let mismatch = failure
+            .downcast_ref::<crate::errors::GateCheckoutMismatchError>()
+            .unwrap();
+        assert_eq!(mismatch.invocation_dir, foreign.path());
+        assert_eq!(mismatch.code_root, code_root);
     }
 
     struct FailNthPublication {
@@ -3327,6 +3391,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             fixture.executor.storage.root(),
             racer.clone(),
         ))
+        .with_invocation_dir(layout.worktree_root())
         .with_layout(layout)
         .unwrap();
 
