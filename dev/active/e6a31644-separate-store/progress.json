@@ -46,7 +46,7 @@
           "id": "7c78bf8b-c892-4574-936a-d8040f0d9a82",
           "short_id": "7c78bf8b",
           "key": "landing-store-commit",
-          "status": "dispatched"
+          "status": "rework-dispatched"
         }
       ]
     },
@@ -125,7 +125,8 @@
     }
   ],
   "rework_counts": {
-    "851e3d88": 1
+    "851e3d88": 1,
+    "7c78bf8b": 1
   },
   "surfaced_pitfalls": [
     {
@@ -142,6 +143,16 @@
       "at": "2026-11-15T17:08",
       "kind": "infrastructure",
       "note": "cargo-ci exits 75 (infrastructure fault, mass 2 s test timeouts) when host load from other sessions exceeds 0.17 x CPUs; rerun when quiet. Landing 851e3d88 conflicted on its issue JSON (main label vs branch gate results); resolved by taking the branch file plus the main label."
+    },
+    {
+      "at": "2026-11-15T17:45",
+      "kind": "tooling",
+      "note": "Workers run the installed dogfood jit (test-land.sh takes jit from PATH); reinstall with scripts/install-jit.sh after each engine landing a later worker depends on. Reinstalled from 49c1f5f47."
+    },
+    {
+      "at": "2026-11-15T17:45",
+      "kind": "hygiene",
+      "note": "worker-7c78bf8b ran fixtures with TMPDIR unset and left ~/t1, ~/t2, ~/t3 (test repos); lead deletion was blocked by permissions; owner to remove."
     }
   ],
   "pending_lead_actions": [],
