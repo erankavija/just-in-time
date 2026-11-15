@@ -40,7 +40,7 @@
           "id": "1f33e2fd-8ea7-4c70-83f4-927517f43b58",
           "short_id": "1f33e2fd",
           "key": "pending-document-links",
-          "status": "dispatched"
+          "status": "rework-dispatched"
         },
         {
           "id": "7c78bf8b-c892-4574-936a-d8040f0d9a82",
@@ -126,7 +126,8 @@
   ],
   "rework_counts": {
     "851e3d88": 1,
-    "7c78bf8b": 2
+    "7c78bf8b": 2,
+    "1f33e2fd": 1
   },
   "surfaced_pitfalls": [
     {
@@ -202,6 +203,14 @@
       "vendor": "claude",
       "model": "sonnet",
       "reason": "shell script and its test suite, moderate"
+    },
+    {
+      "issue": "1f33e2fd",
+      "attempt": "rework 1",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "same tier: scoped document capture (history-independent-cost) is within the model; first pass met criteria"
     }
   ]
 }
