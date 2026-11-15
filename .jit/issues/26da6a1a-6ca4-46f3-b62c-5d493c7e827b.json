@@ -14,7 +14,26 @@
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "a544d50e-37ae-4fce-ac5a-e8346fe93890",
+      "status": "passed",
+      "updated_at": "2026-11-15T20:22:10.563303894Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "2d6cc2ce-c18c-435a-a506-0a41aba3c606",
+      "status": "passed",
+      "updated_at": "2026-11-15T20:25:48.276335415Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "89805220-cc4e-4546-8c4e-d831127ffa4a",
+      "status": "passed",
+      "updated_at": "2026-11-15T20:22:27.532911591Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "26da6a1a-6ca4-46f3-b62c-5d493c7e827b",
   "labels": [
     "type:task",
@@ -31,5 +50,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Gate checkers run in the invoking checkout and record its branch and commit",
-  "updated_at": "2026-11-15T19:06:36.506728371Z"
+  "updated_at": "2026-11-15T20:25:48.276335415Z"
 }
