@@ -3320,7 +3320,7 @@ jit validate --branch-drift [--leases]
 
 | Mode | What it does |
 |------|--------------|
-| (no arguments) | Whole repository: integrity checks (broken dependencies, unknown gates, label format, acyclicity, transitive reduction, readiness coherence) plus every local and graph rule. |
+| (no arguments) | Whole repository: integrity checks (broken dependencies, unknown gates, gate states naming an absent run, label format, acyclicity, transitive reduction, readiness coherence) plus every local and graph rule. |
 | `<ID>` | The findings concerning that issue. |
 | `<ID> --rule <RULE>` | Applies exactly one configured graph rule with `<ID>` as its sole firing issue. Repository issues remain graph and identifier-resolution context only. A missing, disabled, non-graph, or non-matching rule is a validation error rather than a vacuous pass. Clean exits `0`; findings use `VALIDATION_FAILED` and exit `4` ([exit-code reference](exit-codes.md#command-specific-mappings)); invalid combinations exit `2`. |
 | `--explain` | Per-rule outcome for one issue: which selectors matched, and `PASS`/`FAIL`/`SKIP` for each rule with the reason a skipped selector did not apply. Requires an issue id. |

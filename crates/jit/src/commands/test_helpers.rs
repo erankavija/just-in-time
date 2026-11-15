@@ -153,6 +153,36 @@ pub(crate) fn seed_issue(storage: &InMemoryStorage, issue: Issue) {
     storage.seed_issue_fixture(&issue);
 }
 
+/// Seed issue `seed` whose gate state of each key names its paired run, with
+/// no run record written: the damage a store ported without its run files has.
+pub(crate) fn seed_issue_naming_absent_runs(
+    storage: &InMemoryStorage,
+    seed: u128,
+    runs: &[(&str, crate::domain::identity::GateRunId)],
+) -> Issue {
+    let mut issue = Issue::draft(
+        crate::test_utils::issue_id(seed),
+        format!("Issue {seed}"),
+        String::new(),
+    );
+    issue.gates_status = runs
+        .iter()
+        .map(|(key, run)| {
+            (
+                key.parse().unwrap(),
+                crate::domain::GateState {
+                    status: crate::domain::GateStatus::Passed,
+                    updated_by: None,
+                    updated_at: chrono::DateTime::default(),
+                    run_id: Some(run.clone()),
+                },
+            )
+        })
+        .collect();
+    seed_issue(storage, issue.clone());
+    issue
+}
+
 /// Seed one exact authored gate-registry precondition.
 pub(crate) fn seed_gate_registry(storage: &InMemoryStorage, registry: &GateRegistry) {
     let bytes = crate::declarations::serialize_gate_registry(registry)

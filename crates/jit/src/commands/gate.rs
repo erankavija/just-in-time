@@ -44,6 +44,20 @@ pub struct GateNotRequiredError {
     pub gate_key: GateKey,
 }
 
+/// Error returned when a gate state names a latest run that has no record,
+/// the store damage whole-repository validation reports as a
+/// `gate-run-reference` finding. A not-found condition (exit code `3`).
+#[derive(Debug, thiserror::Error)]
+#[error("Gate '{gate_key}' of issue {issue_id} names run '{run_id}', which has no record")]
+pub struct NamedGateRunMissingError {
+    /// Issue whose gate state names the run.
+    pub issue_id: IssueId,
+    /// Gate key of that state.
+    pub gate_key: GateKey,
+    /// Run the state names.
+    pub run_id: crate::domain::identity::GateRunId,
+}
+
 /// Error returned by `jit gate status` when its two positionals look swapped:
 /// the first names a registered gate and the second resolves to an issue.
 ///

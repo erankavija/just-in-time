@@ -398,6 +398,7 @@ proptest! {
                 document_references: if history_mode == 3 { vec![super::report::ReportFinding::built_in(
                     BuiltInPass::DocumentReference, Some(case.issues[0].id.clone()), Severity::Error, "document failure".into(),
                 )] } else { Vec::new() },
+                gate_run_references: Vec::new(),
                 now: chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap(),
                 history: (history_mode != 0).then(|| HistoryVerdicts {
                     record_fidelity: if history_mode == 2 { Err("fidelity failure".into()) } else { Ok(()) },

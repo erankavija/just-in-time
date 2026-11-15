@@ -921,6 +921,11 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                 else {
                     return Ok(None);
                 };
+                let Some(gate_run_references) =
+                    capture_gate_run_reference_validation(session, issues)?
+                else {
+                    return Ok(None);
+                };
                 let Some(record_fidelity) = capture_record_fidelity_validation(session, &captured)?
                 else {
                     return Ok(None);
@@ -929,6 +934,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                     &captured,
                     &crate::validation::ReportInputs {
                         document_references,
+                        gate_run_references,
                         now: chrono::Utc::now(),
                         history: Some(crate::validation::HistoryVerdicts { record_fidelity }),
                     },
@@ -1019,7 +1025,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                             std::sync::Arc::clone(issues),
                         );
                         selection
-                            .document_issues(&records, &declarations.config().templates)
+                            .validation_issues(&records, &declarations.config().templates)
                             .unwrap_or_default()
                             .into_iter()
                             .cloned()
@@ -1035,10 +1041,16 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                 else {
                     return Ok(None);
                 };
+                let Some(gate_run_references) =
+                    capture_gate_run_reference_validation(session, &issues)?
+                else {
+                    return Ok(None);
+                };
                 Ok(Some(crate::validation::report(
                     &captured,
                     &crate::validation::ReportInputs {
                         document_references,
+                        gate_run_references,
                         now: chrono::Utc::now(),
                         history: None,
                     },
@@ -1347,6 +1359,36 @@ pub(super) fn discover_document_references<'a>(
     })
 }
 
+/// Request the kind of each record a gate state of `issues` names as its
+/// latest run, the evidence [`gate_run_reference_findings`] reads.
+///
+/// [`gate_run_reference_findings`]: crate::validation::repository::gate_run_reference_findings
+pub(super) fn discover_gate_run_references<'a>(
+    issues: impl IntoIterator<Item = &'a Issue>,
+    spec: &mut crate::repository_state::CaptureSpec,
+) -> Result<()> {
+    Ok(spec.discover_kinds(issues.into_iter().flat_map(|issue| {
+        issue
+            .named_gate_runs()
+            .into_iter()
+            .map(|(_, run)| crate::repository_state::VirtualPath::gate_run_record(&issue.id, run))
+    }))?)
+}
+
+/// Judge the latest run each gate state of `issues` names from one capture of
+/// those records' kinds. `None` restarts the enclosing capture after a read
+/// conflict.
+fn capture_gate_run_reference_validation(
+    session: &mut (dyn crate::storage::RepositoryReadSession + '_),
+    issues: &[Issue],
+) -> Result<Option<Vec<crate::validation::report::ReportFinding>>> {
+    let mut spec = crate::repository_state::CaptureSpec::new([], MUTATION_CAPTURE_BUDGET)?;
+    discover_gate_run_references(issues, &mut spec)?;
+    super::capture_or_retry(session.capture(spec))?
+        .map(|image| crate::validation::repository::gate_run_reference_findings(&image, issues))
+        .transpose()
+}
+
 /// Resolve each reference without retaining the other references' bytes.
 /// `None` restarts the enclosing capture after a read conflict.
 fn capture_document_reference_validation(
@@ -1411,7 +1453,8 @@ impl RepositoryHistory {
 }
 
 /// Add whole-repository evidence to `spec`: every gate-run, verdict and
-/// archive-evidence record, and every document reference of `issues`.
+/// archive-evidence record, and every document reference and named latest
+/// run of `issues`.
 pub(super) fn discover_repository_history(
     image: &crate::repository_state::RepositoryImage,
     spec: &mut crate::repository_state::CaptureSpec,
@@ -1420,6 +1463,7 @@ pub(super) fn discover_repository_history(
     spec.widen_budget(RECORD_FIDELITY_CAPTURE_BUDGET);
     super::discover_gate_records(image, spec)?;
     discover_archive_evidence_records(image, spec)?;
+    discover_gate_run_references(issues, spec)?;
     discover_document_references(issues.iter().flat_map(|issue| &issue.documents), spec)
 }
 
@@ -3054,6 +3098,7 @@ depends_on = ["planning"]
             &crate::validation::CapturedValidation::from_image(&image),
             &crate::validation::ReportInputs {
                 document_references: Vec::new(),
+                gate_run_references: Vec::new(),
                 now: Utc::now(),
                 history: None,
             },
@@ -3092,6 +3137,7 @@ depends_on = ["planning"]
             &crate::validation::CapturedValidation::from_image(&image),
             &crate::validation::ReportInputs {
                 document_references: Vec::new(),
+                gate_run_references: Vec::new(),
                 now: Utc::now(),
                 history: None,
             },
@@ -3582,6 +3628,122 @@ depends_on = ["planning"]
         assert!(
             error.contains("derived-materialization validation pass"),
             "{error}"
+        );
+    }
+
+    /// The `gate-run-reference` findings `report` holds, as wire findings.
+    fn gate_run_reference_findings(
+        report: &crate::validation::RuleReport,
+    ) -> Vec<&crate::validation::ReportedFinding> {
+        report
+            .findings
+            .iter()
+            .filter(|finding| {
+                finding.rule == crate::validation::report::BuiltInPass::GateRunReference.as_str()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn test_validate_repository_report_reports_each_gate_state_naming_an_absent_run() {
+        use crate::commands::test_helpers::{seed_issue_naming_absent_runs, setup};
+        let executor = setup();
+        let runs = [
+            ("tests", crate::test_utils::gate_run_id(1)),
+            ("review", crate::test_utils::gate_run_id(2)),
+        ];
+        let issue = seed_issue_naming_absent_runs(executor.storage(), 1, &runs);
+
+        let report = executor
+            .validation()
+            .validate_repository_report()
+            .unwrap()
+            .rule_report();
+
+        let findings = gate_run_reference_findings(&report);
+        assert_eq!(findings.len(), runs.len(), "{findings:?}");
+        for (key, run) in &runs {
+            assert_eq!(
+                findings
+                    .iter()
+                    .filter(|finding| finding.is_error()
+                        && finding.issue_id.as_ref() == Some(&issue.id)
+                        && finding.message.contains(issue.id.as_str())
+                        && finding.message.contains(&format!("'{key}'"))
+                        && finding.message.contains(run.as_str()))
+                    .count(),
+                1,
+                "{findings:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_selection_report_issue_view_reports_its_issues_absent_run_finding() {
+        use crate::commands::test_helpers::{seed_issue_naming_absent_runs, setup};
+        use crate::validation::report::Selection;
+        let executor = setup();
+        let selected = seed_issue_naming_absent_runs(
+            executor.storage(),
+            1,
+            &[("tests", crate::test_utils::gate_run_id(1))],
+        );
+        seed_issue_naming_absent_runs(
+            executor.storage(),
+            2,
+            &[("tests", crate::test_utils::gate_run_id(2))],
+        );
+        let whole = executor
+            .validation()
+            .validate_repository_report()
+            .unwrap()
+            .rule_report();
+        let selection = Selection::Issue(selected.id.as_str().parse().unwrap());
+
+        let view = executor
+            .validation()
+            .selection_report(&selection)
+            .unwrap()
+            .select(&selection)
+            .unwrap();
+
+        let expected = gate_run_reference_findings(&whole)
+            .into_iter()
+            .filter(|finding| finding.issue_id.as_ref() == Some(&selected.id))
+            .collect::<Vec<_>>();
+        assert_eq!(expected.len(), 1, "{whole:?}");
+        assert_eq!(gate_run_reference_findings(&view), expected);
+    }
+
+    #[test]
+    fn test_validate_repository_report_reports_no_absent_run_when_every_named_run_exists() {
+        use crate::commands::test_helpers::{seed_issue, setup};
+        let executor = setup();
+        let key: GateKey = "tests".parse().unwrap();
+        crate::test_harness::seed_memory_gate_keys(executor.storage(), std::slice::from_ref(&key));
+        let issue = crate::domain::Issue::draft(
+            crate::test_utils::issue_id(1),
+            "Gated".to_string(),
+            String::new(),
+        );
+        seed_issue(executor.storage(), issue.clone());
+        executor.gates().add_gate(&issue.id, &key).unwrap();
+        executor
+            .gates()
+            .pass_gate(&issue.id, &key, Some("human:test".to_string()), false)
+            .unwrap();
+        let stored = executor.storage().load_issue(&issue.id).unwrap();
+        assert!(!stored.named_gate_runs().is_empty());
+
+        let report = executor
+            .validation()
+            .validate_repository_report()
+            .unwrap()
+            .rule_report();
+
+        assert!(
+            gate_run_reference_findings(&report).is_empty(),
+            "{report:?}"
         );
     }
 }

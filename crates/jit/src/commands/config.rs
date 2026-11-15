@@ -381,6 +381,7 @@ impl<S: IssueStore> ConfigOps<'_, S> {
                 &crate::validation::CapturedValidation::from_image(&proposed),
                 &crate::validation::ReportInputs {
                     document_references: Vec::new(),
+                    gate_run_references: Vec::new(),
                     now: chrono::Utc::now(),
                     history: None,
                 },

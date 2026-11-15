@@ -91,7 +91,7 @@ pub use document::{
 pub use gate::{
     FieldEdit, GateNotRequiredError, GateOps, GatePassAllEntry, GatePassFailed, GatePassOutcome,
     GateStatusArgumentsTransposedError, GateUpdate, ManualGateAttestationRequiredError,
-    PassAllOutcome,
+    NamedGateRunMissingError, PassAllOutcome,
 };
 pub use gate_check::VerdictSource;
 pub use graph::{BatchExport, BoundaryEdge, GraphExportFormat, GraphOps};
@@ -3243,7 +3243,7 @@ impl<S: IssueStore> CommandExecutor<S> {
         let repository = std::cell::OnceCell::new();
         let validation = std::sync::Arc::new(
             gate_check::SharedValidation::new(history, Some(records), Some(registry.clone()))
-                .with_document_issues(&documents)
+                .with_validation_issues(&documents)
                 .with_relocated_checkout(
                     self.require_worktree_paths()?.checkout_git_dir().is_some(),
                 ),

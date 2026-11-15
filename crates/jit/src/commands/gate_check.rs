@@ -104,8 +104,9 @@ struct CapturedGateExecution<'a> {
 #[derive(Default)]
 pub(super) struct SharedValidation {
     has_relocated_checkout: bool,
-    /// The document subjects selected by the batch's scoped checkers.
-    document_issues: Vec<Issue>,
+    /// The subjects selected by the batch's scoped checkers, whose document
+    /// references and named latest runs they judge.
+    validation_issues: Vec<Issue>,
     history: Option<super::validate::RepositoryHistory>,
     records: Option<crate::validation::DecodedRecords>,
     /// The registry the caller resolved from the image, when it did.
@@ -127,26 +128,37 @@ impl SharedValidation {
         self
     }
 
-    pub(super) fn with_document_issues(mut self, documents: &DiscoveredDocuments) -> Self {
-        self.document_issues = documents.validation_issues.values().cloned().collect();
+    pub(super) fn with_validation_issues(mut self, documents: &DiscoveredDocuments) -> Self {
+        self.validation_issues = documents.validation_issues.values().cloned().collect();
         self
     }
 
-    fn document_findings(
+    /// The [`ReportInputs`](crate::validation::ReportInputs) of `issues`'
+    /// captured evidence beside `history`.
+    fn evidence_inputs(
         &self,
         captured: &crate::validation::CapturedValidation<'_>,
         issues: &[Issue],
-    ) -> Result<Vec<crate::validation::report::ReportFinding>> {
-        crate::validation::repository::document_reference_findings(
-            &captured.image,
-            issues.iter().flat_map(|issue| {
-                issue
-                    .documents
-                    .iter()
-                    .map(move |document| (issue, document))
-            }),
-            self.has_relocated_checkout,
-        )
+        history: Option<crate::validation::HistoryVerdicts>,
+    ) -> Result<crate::validation::ReportInputs> {
+        Ok(crate::validation::ReportInputs {
+            document_references: crate::validation::repository::document_reference_findings(
+                &captured.image,
+                issues.iter().flat_map(|issue| {
+                    issue
+                        .documents
+                        .iter()
+                        .map(move |document| (issue, document))
+                }),
+                self.has_relocated_checkout,
+            )?,
+            gate_run_references: crate::validation::repository::gate_run_reference_findings(
+                &captured.image,
+                issues,
+            )?,
+            now: chrono::Utc::now(),
+            history,
+        })
     }
 
     /// Reports over a batch's image, whose issue records are `records`, and
@@ -202,12 +214,11 @@ impl SharedValidation {
             self.records.as_ref(),
             self.inputs(image),
         );
-        let inputs = crate::validation::ReportInputs {
-            document_references: self
-                .document_findings(&captured, captured.issues.as_deref().unwrap_or_default())?,
-            now: chrono::Utc::now(),
-            history: Some(super::validate::history_verdicts(&captured, history)?),
-        };
+        let inputs = self.evidence_inputs(
+            &captured,
+            captured.issues.as_deref().unwrap_or_default(),
+            Some(super::validate::history_verdicts(&captured, history)?),
+        )?;
         selected_gate_findings(
             &crate::validation::report(&captured, &inputs),
             &crate::validation::report::Selection::Whole,
@@ -241,11 +252,7 @@ impl SharedValidation {
         );
         Ok(crate::validation::report(
             &captured,
-            &crate::validation::ReportInputs {
-                document_references: self.document_findings(&captured, &self.document_issues)?,
-                now: chrono::Utc::now(),
-                history: None,
-            },
+            &self.evidence_inputs(&captured, &self.validation_issues, None)?,
         ))
     }
 }
@@ -648,6 +655,7 @@ pub(super) fn discover_gate_inputs(
             selected.iter().flat_map(|issue| &issue.documents),
             spec,
         )?;
+        super::validate::discover_gate_run_references(selected.iter().copied(), spec)?;
         documents.validation_issues.extend(
             selected
                 .into_iter()
@@ -1428,7 +1436,7 @@ impl<S: IssueStore> GateOps<'_, S> {
                     records.clone(),
                     Some(registry.clone()),
                 )
-                .with_document_issues(&bound.documents)
+                .with_validation_issues(&bound.documents)
                 .with_relocated_checkout(
                     self.exec
                         .require_worktree_paths()?
@@ -1747,7 +1755,21 @@ impl<S: IssueStore> CommandExecutor<S> {
             .gates_status
             .get(gate_key)
             .and_then(|state| state.run_id.as_ref())
-            .map(|run_id| self.storage.load_gate_run_result(&issue.id, run_id))
+            .map(|run_id| {
+                self.storage
+                    .load_gate_run_result(&issue.id, run_id)
+                    .map_err(
+                        |error| match error.is::<crate::storage::GateRunNotFoundError>() {
+                            true => super::gate::NamedGateRunMissingError {
+                                issue_id: issue.id.clone(),
+                                gate_key: gate_key.clone(),
+                                run_id: run_id.clone(),
+                            }
+                            .into(),
+                            false => error,
+                        },
+                    )
+            })
             .transpose()
             .map(|run| run.filter(|run| &run.gate_key == gate_key))
     }
@@ -4254,6 +4276,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             &crate::validation::CapturedValidation::from_image(&image),
             &crate::validation::ReportInputs {
                 document_references: Vec::new(),
+                gate_run_references: Vec::new(),
                 now: chrono::Utc::now(),
                 history: None,
             },
