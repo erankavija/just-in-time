@@ -2044,6 +2044,8 @@ mod tests {
         assert!(recovered.read_events().unwrap().is_empty());
     }
 
+    /// A preset application interrupted before its commit check leaves the
+    /// registry timeout, the issue's gates, and the event log all prior.
     #[test]
     fn test_gate_preset_apply_failure_recovers_registry_issue_and_events_together() {
         use crate::storage::RepositoryStateStore;
@@ -2057,6 +2059,37 @@ mod tests {
             ".jit/config.toml",
             "[worktree]\nenforce_leases = \"off\"\n",
         );
+        let build: GateKey = "build".parse().unwrap();
+        let mut registry = crate::declarations::GateRegistry::default();
+        registry.gates.insert(
+            build.clone(),
+            GateDefinition {
+                version: 1,
+                key: build.clone(),
+                title: "Build".into(),
+                description: String::new(),
+                stage: GateStage::Postcheck,
+                mode: GateMode::Auto,
+                checker: Some(GateChecker::Exec {
+                    command: "make".into(),
+                    timeout_seconds: 300,
+                    working_dir: None,
+                    env: HashMap::new(),
+                    pass_context: false,
+                    prompt: None,
+                    prompt_file: None,
+                }),
+                inputs: None,
+                priority: 100,
+                reserved: HashMap::new(),
+            },
+        );
+        seed_gate_registry(&storage, &registry);
+        seed_memory_repository_file(
+            &storage,
+            ".jit/config/gate-presets/ci.json",
+            r#"{"name": "ci", "description": "CI bundle", "gates": ["build"]}"#,
+        );
         let issue = crate::test_utils::fixture_issue("Preset target".into(), String::new());
         let issue_id = issue.id.clone();
         seed_issue(&storage, issue);
@@ -2066,16 +2099,20 @@ mod tests {
             .with_layout(layout.clone())
             .unwrap();
 
-        assert!(executor
+        let error = executor
             .gates()
-            .apply_gate_preset(&issue_id, "plan-review", None, false, false, &[])
-            .is_err());
+            .apply_gate_preset(&issue_id, "ci", Some(120), false, false, &[])
+            .expect_err("the injected interruption fails the application");
+        assert!(
+            format!("{error:#}").contains("injected persistence failure"),
+            "the interruption, not a lookup, must be what failed: {error:#}"
+        );
         drop(
             recovered
                 .open_mutation_session(layout)
                 .expect("recovery converges"),
         );
-        assert!(gate_registry_in(&recovered).gates.is_empty());
+        assert_eq!(gate_registry_in(&recovered), registry);
         assert!(recovered
             .load_issue(&issue_id)
             .unwrap()
