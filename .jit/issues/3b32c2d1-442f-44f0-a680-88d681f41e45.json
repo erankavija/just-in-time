@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "Stop the usual Rust CI run from killing tests on a timer, and declare a separate gate that enforces the per-test limits in a run of its own. A test killed on a loaded host says nothing about the test, so the limits belong in a dedicated timing run, not in every task's CI.\n\n## Background\n\n- The default nextest profile terminates a test that is still running at its layer's limit: 2 s for lib and bin targets, 6 s for integration targets (`.config/nextest.toml`; derivation in `dev/benchmarks/per-test-durations-1eb949a5/README.md`).\n- `scripts/cargo-ci.sh` samples the 1-minute load before the run, and reports a run whose only failures are timeouts as an infrastructure fault (exit 75) when that load is at least 0.17 per CPU. Its self-test is `scripts/cargo-ci-selftest.sh`. `dev/TESTING.md` (\"Per-test limits\") describes both.\n- On a host shared by parallel sessions, the load rarely falls below that threshold, so CI runs end in exit 75 instead of a verdict.\n\n## Success Criteria\n\n- [hard] REQ-01: The CI run's test step runs every test to completion: a test past its layer's limit is reported as slow and fails nothing.\n- [hard] REQ-02: A separate nextest profile carries the unchanged per-test limits and terminates a test still running at its layer's limit.\n- [hard] REQ-03: The CI run no longer samples host load or classifies a timeout as an infrastructure fault. Its other exit-75 causes behave as before, and its self-test covers exactly the remaining classification.\n- [hard] REQ-04: The gate registry declares a test-timing gate whose checker runs the workspace tests under the timing profile and fails when any test exceeds its limit. No issue requires the gate.\n- [hard] REQ-05: `dev/TESTING.md`, the nextest configuration comments and the CI script's header describe the split: CI runs without per-test limits, and the timing gate enforces them.\n\n## Notes\n\n- Out of scope: requiring the timing gate on any container, and waiting for a quiet host inside it.\n",
   "documents": [],
+  "done_at": "2026-11-15T21:16:41.883848942Z",
   "first_ready_at": "2026-11-15T21:01:47.882348005Z",
   "gates_required": [
     "cargo-ci",
@@ -33,7 +34,7 @@
     "milestone:v1.1"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "CI runs tests without per-test limits; a separate gate enforces them",
-  "updated_at": "2026-11-15T21:16:29.371616293Z"
+  "updated_at": "2026-11-15T21:16:41.883848942Z"
 }
