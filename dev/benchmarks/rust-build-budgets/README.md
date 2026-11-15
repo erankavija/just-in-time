@@ -26,14 +26,14 @@ host. 24 cores, 31 GiB RAM, `sccache` on PATH, `TMPDIR` on tmpfs; durations in m
 
 Every number below is produced by the code that enforces it rather than by a
 reconstruction of it. One `./scripts/cargo-ci.sh` run reports each budget on its
-`budget` line and each test over its limit on a `TIMEOUT` line; the commands below
-isolate one quantity each.
+`budget` line; a separate `./scripts/cargo-ci.sh --timing` run reports each test over
+its limit on a `TIMEOUT` line. The commands below isolate one quantity each.
 
 | quantity | command |
 | --- | --- |
 | integration-test targets | `cargo metadata --no-deps --format-version=1 \| jq '[.packages[].targets[] \| select(.kind[] == "test")] \| length'` |
 | active test-executable bytes | `cargo test --workspace --no-run --message-format=json \| jq -r 'select(.reason == "compiler-artifact" and .profile.test == true and .executable != null) \| .executable' \| sort -u \| xargs stat -c %s \| awk '{s+=$1} END {print s}'` |
-| per-test limits | `.config/nextest.toml` terminates a test at its layer's limit and `./scripts/cargo-ci.sh` names it on a `TIMEOUT` line; derivation in [../per-test-durations-1eb949a5/README.md](../per-test-durations-1eb949a5/README.md) |
+| per-test limits | `.config/nextest.toml` reports slow tests without terminating them in CI; the separate `test-timing` gate (`./scripts/cargo-ci.sh --timing`) terminates a test at its layer's limit and names it on a `TIMEOUT` line; derivation in [../per-test-durations-1eb949a5/README.md](../per-test-durations-1eb949a5/README.md) |
 | main.rs production lines | `python3 scripts/production-lines.py --file crates/jit/src/main.rs` |
 
 The second command inherits the workspace test-profile policy, as every gate

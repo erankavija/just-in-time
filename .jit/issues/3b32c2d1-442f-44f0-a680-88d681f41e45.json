@@ -11,7 +11,20 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "29b370fe-c649-4b5c-8bf7-3cbde0c1e5d1",
+      "status": "passed",
+      "updated_at": "2026-11-15T21:13:35.028465617Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "d028b203-dd73-4c5f-af8e-d82af7a523fb",
+      "status": "passed",
+      "updated_at": "2026-11-15T21:16:29.371616293Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "3b32c2d1-442f-44f0-a680-88d681f41e45",
   "labels": [
     "type:task",
@@ -22,5 +35,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "CI runs tests without per-test limits; a separate gate enforces them",
-  "updated_at": "2026-11-15T21:04:04.647306624Z"
+  "updated_at": "2026-11-15T21:16:29.371616293Z"
 }

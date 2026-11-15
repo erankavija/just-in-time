@@ -29,10 +29,11 @@ set -uo pipefail
 #                asserts the pre-merge value                    -> step fails
 #   ignored-test a merge holding out a test with #[ignore]       -> excluded-tests fails
 #   ignored-doctest a merge holding out an ```ignore``` doctest  -> excluded-tests fails
-#   over-limit   a test over its layer's per-test limit       -> step fails
+#   slow         a test over its layer's slow-reporting period -> suite passes
+#   over-limit   a test over its layer's per-test limit        -> timing fails
 #
 # The exit-status classifier (0/1/75) is driven through `cargo-ci.sh --classify`
-# over synthetic step output and load samples, one assertion per exit path. A
+# over synthetic step output, one assertion per exit path. A
 # compiler wrapper that cannot run exits 75 before any step, driven through
 # wrappers this self-test owns. The build-lock wait of the
 # profiling and benchmark scripts is driven against a lock it owns, in a repository
@@ -175,10 +176,10 @@ EOF
     test ! -e "$unexpected"
 }
 
-# Runs the gate in --suite mode under a Cargo shim whose nextest run prints
+# Runs the gate under a Cargo shim whose nextest run prints
 # SELFTEST_SUITE_OUTPUT and exits with the given status; sets rc, and leaves
 # the gate output in $suite_out and the Cargo commands it ran in $suite_log.
-suite_gate() { # suite_gate <nextest status> [nextest output]
+suite_gate() { # suite_gate <nextest status> [nextest output] [mode]
   local fixture="$scratch/suite-mode"
   suite_log="$fixture/cargo.log" suite_out="$fixture/out"
   if [ ! -x "$fixture/bin/cargo" ]; then
@@ -189,7 +190,7 @@ case "$*" in
   --version) echo "$SELFTEST_CARGO_VERSION" ;;
   "nextest --version") echo "cargo-nextest 0.9.133 (selftest fixture)" ;;
   check*) ;;
-  "nextest run --workspace")
+  "nextest run --workspace" | "nextest run --workspace --profile timing")
     echo "$*" >>"$SELFTEST_CARGO_LOG"
     printf '%s\n' "$SELFTEST_SUITE_OUTPUT"
     exit "$SELFTEST_SUITE_STATUS"
@@ -211,7 +212,7 @@ EOF2
       SELFTEST_SUITE_STATUS="$1" \
       SELFTEST_SUITE_OUTPUT="${2:-Summary [1s] 1 tests run: 1 passed, 0 skipped}" \
       CARGO_CI_NO_SCCACHE=1 \
-      "$gate" --suite
+      "$gate" "${3:---suite}"
   ) >"$suite_out" 2>&1
   rc=$?
 }
@@ -231,17 +232,29 @@ test_suite_mode_runs_only_the_suite_steps() {
   check "suite mode: a failing suite fails the run" test "$rc" -eq 1
 }
 
-# Fail-fast stops nextest at its first TIMEOUT and reports a partial count
-# ("N/M tests run"). The timeout is then the run's only failing step, so the
-# classifier judges it by load; excluded-tests still reads the skipped count.
-test_fail_fast_timeout_fails_only_the_test_step() {
+# A slow result is informational in CI; the timing entry point uses the timing
+# profile and treats a TIMEOUT as a verdict, even for a fail-fast partial run.
+test_slow_test_passes_the_suite() {
   local rc
-  suite_gate 100 "$TIMEOUT_LINE"$'\n''     Summary [   4.496s] 395/5179 tests run: 393 passed, 2 timed out, 0 skipped'
-  check "fail-fast timeout: the test step fails" step_failed "$suite_out" test
-  check "fail-fast timeout: the excluded-tests step reads the partial run's skipped count" \
-    step_passed "$suite_out" excluded-tests
-  check "fail-fast timeout: the classifier judges the test step alone" \
-    grep -qF "failing steps (test)" "$suite_out"
+  suite_gate 0 '        SLOW [   2.001s] fixture test_slow
+     Summary [   3.000s] 1 tests run: 1 passed, 0 skipped'
+  check "slow suite test: the suite exits 0" test "$rc" -eq 0
+  check "slow suite test: the test step passes" step_passed "$suite_out" test
+  check "slow suite test: the reporter preserves the slow test's identity" \
+    grep -qE 'SLOW .*test_slow' "$suite_out"
+}
+
+test_timing_mode_runs_only_timing_and_timeout_is_a_verdict() {
+  local rc
+  suite_gate 0 '' --timing
+  check "timing mode: a passing run exits 0" test "$rc" -eq 0
+  check "timing mode: Cargo runs only nextest under the timing profile" \
+    test "$(cat "$suite_log")" = "nextest run --workspace --profile timing"
+  suite_gate 100 "$TIMEOUT_LINE"$'\n''     Summary [   4.496s] 395/5179 tests run: 393 passed, 2 timed out, 0 skipped' --timing
+  check "timing timeout: the test step fails" step_failed "$suite_out" test
+  check "timing timeout: the run exits with a verdict" test "$rc" -eq 1
+  check "timing timeout: the reporter preserves the timeout" \
+    grep -qF "$TIMEOUT_LINE" "$suite_out"
 }
 
 # A wrapper that cannot run is the environment, whichever source selects it and
@@ -854,7 +867,7 @@ run_gate_script() { # run_gate_script <script> <repo> <output-file> [VAR=value .
   (
     cd "$repo" || exit 3
     unset CARGO_TARGET_DIR "${!NEXTEST_@}"
-    env CARGO_CI_NO_SCCACHE=1 NEXTEST_TEST_THREADS="$FIXTURE_TEST_THREADS" "$@" "$script"
+    env CARGO_CI_NO_SCCACHE=1 NEXTEST_TEST_THREADS="$FIXTURE_TEST_THREADS" "$@" "$script" ${SELFTEST_GATE_MODE:+"$SELFTEST_GATE_MODE"}
   ) >"$out" 2>&1
 }
 
@@ -966,10 +979,9 @@ test_ignored_doctest_is_rejected() {
 }
 
 # --- the per-test limits -----------------------------------------------------
-# The shipped .config/nextest.toml, copied verbatim into a fixture holding one
-# unit and one integration test that never finish, must terminate each at its
-# own layer's limit and fail the run naming it. The limits are read from the
-# shipped configuration, so the assertions follow it rather than copy it.
+# The shipped .config/nextest.toml runs finite slow tests to completion by
+# default. Its timing profile terminates never-finishing tests at each layer's
+# limit and names them. Limits are read from the shipped configuration.
 over_limit_worker() {
   local repo="$1"
   mkdir -p "$repo/.config" "$repo/tests"
@@ -1007,12 +1019,12 @@ timeout_seconds() { # timeout_seconds <output-file> <name>
     sed -E 's/^[[:space:]]*TIMEOUT \[[[:space:]]*([0-9.]+)s\].*/\1/'
 }
 
-# The shipped limit in seconds for the unit layer (profile default) or the
+# The shipped timing limit in seconds for the unit layer or the
 # integration layer (the `kind(test)` override).
 shipped_limit_seconds() { # shipped_limit_seconds unit|integration
   python3 -I - "$here/../.config/nextest.toml" "$1" <<'EOF'
 import sys, tomllib
-profile = tomllib.load(open(sys.argv[1], "rb"))["profile"]["default"]
+profile = tomllib.load(open(sys.argv[1], "rb"))["profile"]["timing"]
 timeout = profile["slow-timeout"]
 if sys.argv[2] == "integration":
     timeout = next(o["slow-timeout"] for o in profile["overrides"] if o["filter"] == "kind(test)")
@@ -1027,23 +1039,48 @@ seconds_within() { # seconds_within <value> <lower> <upper>
   [ -n "$1" ] && awk -v v="$1" -v lo="$2" -v hi="$3" 'BEGIN { exit !(v >= lo && v < hi) }'
 }
 
-test_test_over_its_layer_limit_fails_the_run() {
+test_default_profile_reports_slow_tests_to_completion() {
+  local repo="$scratch/slow" out="$scratch/slow.gate.out" integration_limit rc
+  seed_base "$repo" || return 1
+  over_limit_worker "$repo"
+  integration_limit=$(shipped_limit_seconds integration) || return 1
+  python3 -I - "$repo" "$((integration_limit + 1))" <<'EOF'
+import pathlib, sys
+repo = pathlib.Path(sys.argv[1])
+unit = repo / "src/omega.rs"
+unit.write_text(unit.read_text().replace(
+    "loop {\n        std::thread::park();\n    }",
+    f"std::thread::sleep(std::time::Duration::from_secs({sys.argv[2]}));",
+))
+for path in [unit, repo / "tests/over_limit.rs"]:
+    path.write_text(path.read_text().replace("never_finishes", "finishes_after_slow_period"))
+EOF
+  SELFTEST_GATE_MODE=--suite run_gate "$repo" "$out"
+  rc=$?
+  check "default profile: tests past both slow periods complete successfully" test "$rc" -eq 0
+  check "default profile: the unit test is reported slow" \
+    grep -qE 'SLOW .*test_unit_layer_test_finishes_after_slow_period' "$out"
+  check "default profile: the integration test is reported slow" \
+    grep -qE 'SLOW .*test_integration_layer_test_finishes_after_slow_period' "$out"
+}
+
+test_timing_profile_enforces_each_layer_limit() {
   local name="over-limit" repo="$scratch/over-limit" out="$scratch/over-limit.gate.out" rc
   local unit_limit integration_limit unit_s integration_s
 
   echo
-  echo "== $name: a test over its layer's per-test limit must fail the test step =="
+  echo "== $name: a test over its layer's per-test limit must fail timing =="
   seed_base "$repo" || return 1
   over_limit_worker "$repo"
   unit_limit=$(shipped_limit_seconds unit) || return 1
   integration_limit=$(shipped_limit_seconds integration) || return 1
-  run_gate "$repo" "$out"
+  SELFTEST_GATE_MODE=--timing run_gate "$repo" "$out"
   rc=$?
   unit_s=$(timeout_seconds "$out" test_unit_layer_test_never_finishes)
   integration_s=$(timeout_seconds "$out" test_integration_layer_test_never_finishes)
 
   check "$name: the test step fails" step_failed "$out" test
-  check "$name: the gate exits nonzero" test "$rc" -ne 0
+  check "$name: timing exits with a verdict" test "$rc" -eq 1
   check "$name: the unit test is named TIMEOUT at the unit limit, before the integration limit" \
     seconds_within "$unit_s" "$unit_limit" "$integration_limit"
   check "$name: the integration test is named TIMEOUT at the integration limit" \
@@ -1051,14 +1088,8 @@ test_test_over_its_layer_limit_fails_the_run() {
 }
 
 # --- the exit-status classifier ----------------------------------------------
-# A failure is an infrastructure fault (75) only when every failing step ran out
-# of disk space (ENOSPC, whatever the load), or is a test TIMEOUT with no FAIL
-# on a host that was loaded before the run started; everything else is a
-# verdict (1). Synthetic nextest and
-# budget output stand in for the steps, so no suite runs.
-readonly LOADED_LOAD1=9.00 QUIET_LOAD1=0.50 FIXTURE_CPUS=4
-# Baselines on each side of the 0.17 x FIXTURE_CPUS = 0.68 threshold.
-readonly JUST_BELOW_LOAD1=0.67 AT_THRESHOLD_LOAD1=0.68
+# Only ENOSPC without another failure marker is an infrastructure fault (75).
+# Synthetic nextest and budget output stand in for the steps, so no suite runs.
 readonly TIMEOUT_LINE='        TIMEOUT [  60.001s] jit commands::slow::test_slow'
 readonly FAIL_LINE='        FAIL [   0.120s] jit commands::x::test_broken'
 readonly ENOSPC_FAIL_BLOCK='        FAIL [   0.200s] jit profile_cli_tests::test_pack
@@ -1083,49 +1114,18 @@ note: run with RUST_BACKTRACE=1 environment variable to display a backtrace
 log: later No space left on device'
 readonly FOOTPRINT_VIOLATION='  - integration-test targets: observed 99, limit 10.'
 
-classify() { # classify <load1> <test-output> <budget-output> <failed-step...>
-  local load="$1" dir="$scratch/classify"
-  shift
+classify() { # classify <test-output> <budget-output> <failed-step...>
+  local dir="$scratch/classify"
   rm -rf "$dir"
   mkdir -p "$dir"
   printf '%s\n' "$1" >"$dir/test.out"
   printf '%s\n' "$2" >"$dir/budget.out"
   shift 2
-  "$gate" --classify "$dir" "$load" "$FIXTURE_CPUS" "$@" >"$dir/diagnosis" 2>&1
+  "$gate" --classify "$dir" "$@" >"$dir/diagnosis" 2>&1
   classify_rc=$?
 }
 
-expect_classification() { # expect_classification <message> <exit> <load1> <test> <budget> <steps...>
-  local msg="$1" want="$2"
-  shift 2
-  classify "$@"
-  check "$msg: exits $want" test "$classify_rc" -eq "$want"
-  grep -q 'failed on repository content' "$scratch/classify/diagnosis" ||
-    check "$msg: the diagnosis records the observed load" \
-      grep -q "baseline load1=${1:-unknown}" "$scratch/classify/diagnosis"
-  [ "$want" -ne 75 ] ||
-    check "$msg: the diagnosis records the classifying threshold" \
-      grep -qF "threshold 0.68 (0.17 x ${FIXTURE_CPUS} CPUs)" "$scratch/classify/diagnosis"
-}
-
-test_classifier_exit_paths() {
-  echo
-  echo "== classifier: only a loaded-host timeout exits 75 =="
-  expect_classification "loaded timeout without FAIL" 75 "$LOADED_LOAD1" "$TIMEOUT_LINE" "" test
-  expect_classification "quiet timeout" 1 "$QUIET_LOAD1" "$TIMEOUT_LINE" "" test
-  expect_classification "loaded timeout with a failing test" 1 "$LOADED_LOAD1" "$TIMEOUT_LINE"$'\n'"$FAIL_LINE" "" test
-  expect_classification "loaded fmt failure" 1 "$LOADED_LOAD1" "" "" fmt
-  expect_classification "loaded clippy failure" 1 "$LOADED_LOAD1" "" "" clippy
-  expect_classification "loaded doctest failure" 1 "$LOADED_LOAD1" "" "" doctest
-  expect_classification "loaded footprint budget failure" 1 "$LOADED_LOAD1" "" "$FOOTPRINT_VIOLATION" budget
-  expect_classification "loaded timeout beside a clippy failure" 1 "$LOADED_LOAD1" "$TIMEOUT_LINE" "" test clippy
-  expect_classification "loaded test step failing without any TIMEOUT result" 1 "$LOADED_LOAD1" "error: could not compile" "" test
-  expect_classification "timeout with a baseline just below the threshold" 1 "$JUST_BELOW_LOAD1" "$TIMEOUT_LINE" "" test
-  expect_classification "timeout with a baseline at the threshold" 75 "$AT_THRESHOLD_LOAD1" "$TIMEOUT_LINE" "" test
-  expect_classification "unknown load" 1 "" "$TIMEOUT_LINE" "" test
-}
-
-expect_enospc_classification() { # expect_enospc_classification <message> <exit> <load1> <test> <budget> <steps...>
+expect_classification() { # expect_classification <message> <exit> <test> <budget> <steps...>
   local msg="$1" want="$2"
   shift 2
   classify "$@"
@@ -1134,26 +1134,35 @@ expect_enospc_classification() { # expect_enospc_classification <message> <exit>
     check "$msg: the diagnosis names ENOSPC as the cause" grep -qF 'ENOSPC' "$scratch/classify/diagnosis"
 }
 
+test_classifier_content_exit_paths() {
+  echo
+  echo "== classifier: content failures exit 1 =="
+  local step
+  for step in fmt clippy doctest excluded-tests; do
+    expect_classification "$step failure" 1 "" "" "$step"
+  done
+  expect_classification "footprint budget failure" 1 "" "$FOOTPRINT_VIOLATION" budget
+  expect_classification "test assertion failure" 1 "$FAIL_LINE" "" test
+  expect_classification "test compile failure" 1 "error: could not compile" "" test
+}
+
 test_classifier_enospc_exit_paths() {
   echo
-  echo "== classifier: ENOSPC exits 75 whatever the load, unless a genuine failure joins it =="
+  echo "== classifier: ENOSPC alone exits 75; any other failure makes a verdict =="
   local beside_fail="$ENOSPC_FAIL_BLOCK"$'\n'"$FAIL_LINE"$'\n'"thread 'x' panicked at a.rs:1:1:"$'\n'"assertion failed"
-  expect_enospc_classification "ENOSPC test failure on a quiet host" 75 "$QUIET_LOAD1" "$ENOSPC_FAIL_BLOCK" "" test
-  expect_enospc_classification "ENOSPC test failure on a loaded host" 75 "$LOADED_LOAD1" "$ENOSPC_FAIL_BLOCK" "" test
-  expect_enospc_classification "ENOSPC test failure with unknown load" 75 "" "$ENOSPC_FAIL_BLOCK" "" test
-  expect_enospc_classification "ENOSPC budget failure on a quiet host" 75 "$QUIET_LOAD1" "" "write failed: No space left on device" budget
-  expect_enospc_classification "ENOSPC clippy-style error alone" 75 "$QUIET_LOAD1" "" "error: failed to write: No space left on device (os error 28)
+  expect_classification "ENOSPC test failure" 75 "$ENOSPC_FAIL_BLOCK" "" test
+  expect_classification "ENOSPC budget failure" 75 "" "write failed: No space left on device" budget
+  expect_classification "ENOSPC clippy-style error alone" 75 "" "error: failed to write: No space left on device (os error 28)
 error: could not compile \`x\` due to 1 previous error" budget
-  expect_enospc_classification "ENOSPC beside a compiler error in a non-test step" 1 "$QUIET_LOAD1" "" "error: failed to write: No space left on device (os error 28)
+  expect_classification "ENOSPC beside a compiler error in a non-test step" 1 "" "error: failed to write: No space left on device (os error 28)
 error[E0308]: mismatched types" budget
-  expect_enospc_classification "ENOSPC beside a footprint violation in a non-test step" 1 "$QUIET_LOAD1" "" "write failed: No space left on device
+  expect_classification "ENOSPC beside a footprint violation in a non-test step" 1 "" "write failed: No space left on device
 $FOOTPRINT_VIOLATION" budget
-  expect_enospc_classification "ENOSPC assert-message failure" 75 "$QUIET_LOAD1" "$ENOSPC_ASSERT_BLOCK" "" test
-  expect_enospc_classification "ENOSPC elsewhere in a block whose panic is an assertion" 1 "$QUIET_LOAD1" "$MIXED_BLOCK" "" test
-  expect_enospc_classification "one ENOSPC panic and one assertion panic in a block" 1 "$QUIET_LOAD1" "$ENOSPC_FAIL_BLOCK"$'\n'"thread 'y' panicked at b.rs:2:2:"$'\n'"assertion failed" "" test
-  expect_enospc_classification "ENOSPC failure beside a genuine test FAIL" 1 "$LOADED_LOAD1" "$beside_fail" "" test
-  expect_enospc_classification "ENOSPC failure beside a genuine FAIL on a quiet host" 1 "$QUIET_LOAD1" "$beside_fail" "" test
-  expect_enospc_classification "ENOSPC test step beside a footprint budget failure" 1 "$QUIET_LOAD1" "$ENOSPC_FAIL_BLOCK" "$FOOTPRINT_VIOLATION" test budget
+  expect_classification "ENOSPC assert-message failure" 75 "$ENOSPC_ASSERT_BLOCK" "" test
+  expect_classification "ENOSPC elsewhere in a block whose panic is an assertion" 1 "$MIXED_BLOCK" "" test
+  expect_classification "one ENOSPC panic and one assertion panic in a block" 1 "$ENOSPC_FAIL_BLOCK"$'\n'"thread 'y' panicked at b.rs:2:2:"$'\n'"assertion failed" "" test
+  expect_classification "ENOSPC failure beside a genuine test FAIL" 1 "$beside_fail" "" test
+  expect_classification "ENOSPC test step beside a footprint budget failure" 1 "$ENOSPC_FAIL_BLOCK" "$FOOTPRINT_VIOLATION" test budget
 }
 
 # Without errexit a test that cannot run, such as a missing function, would only
@@ -1170,8 +1179,9 @@ echo
 echo "== wrong-nextest-version: the gate must fail before its first step =="
 run_test test_wrong_nextest_version_fails_fast
 run_test test_suite_mode_runs_only_the_suite_steps
-run_test test_fail_fast_timeout_fails_only_the_test_step
-run_test test_classifier_exit_paths
+run_test test_slow_test_passes_the_suite
+run_test test_timing_mode_runs_only_timing_and_timeout_is_a_verdict
+run_test test_classifier_content_exit_paths
 run_test test_classifier_enospc_exit_paths
 run_test test_script_build_lock_wait
 run_test test_unrunnable_compiler_wrapper
@@ -1183,7 +1193,8 @@ run_test run_scenario signature "signature_mainline" "signature_worker" fail bui
 run_test run_scenario stale-expect "stale_expect_mainline" "stale_expect_worker" fail build-only-passes runtime-reporter
 run_test test_ignored_test_is_rejected
 run_test test_ignored_doctest_is_rejected
-run_test test_test_over_its_layer_limit_fails_the_run
+run_test test_default_profile_reports_slow_tests_to_completion
+run_test test_timing_profile_enforces_each_layer_limit
 
 echo
 if [ "$fail" -eq 0 ]; then
