@@ -1,0 +1,42 @@
+{
+  "branch": "worktree-agent-7c78bf8b",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "5f43ede93eb517ecc29fc7a40bef7a001f52dd08",
+  "completed_at": "2026-11-15T15:45:36.585000818Z",
+  "duration_ms": 194693,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": ".agents/skills/jit-execution-lead/scripts/land.sh",
+        "id": "F1",
+        "line": 59,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/7c78bf8b/requirement/REQ-01",
+          "@/issue/7c78bf8b/requirement/REQ-02"
+        ],
+        "severity": "high",
+        "summary": "Normalize JIT_DATA_DIR for worktree exec so the lock protects the same store that landing commits."
+      }
+    ],
+    "summary": "Relative JIT_DATA_DIR can select a different store for locking after the script changes directories.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "7c78bf8b-c892-4574-936a-d8040f0d9a82",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "ca31c3ba-d8b0-4a42-bd62-fcc9291edf7f",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-15T15:42:21.891183253Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 3279 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.169.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-7c78bf8b\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1dfdf-b458-7af3-90e3-19315f103831\n--------\nuser\n--- 3266 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: a8f44ac24c75269c32b4a7d73287a9219cdc8ab0, 5f43ede93eb517ecc29fc7a40bef7a001f52dd08\nPolicy sources: AGENTS.md\nResolved items: @/charter/D-1, @/charter/D-28 → dev/vision/9db27a3a-charter.md; @/inv/history-independent-cost, @/inv/essential-code-prose, @/inv/orthogonal-tests, @/inv/shared-test-contracts, @/inv/semantic-test-assertions → .jit/invariants.toml; @/issue/7c78bf8b/requirement/REQ-01, @/issue/7c78bf8b/requirement/REQ-02, @/issue/e6a31644/requirement/REQ-06, @/issue/e6a31644/requirement/REQ-09, @/issue/d9b5d47b/requirement/REQ-01 → respective issue descriptions; @/gate/land-script-test → .jit/gates.toml\nGate evidence: land-script-test passed, exit 0, 2026-11-15T15:42:15.937283780+00:00; wrapper ancestry confirms coverage of both attributable commits; no rerun\nTruncation recovery: narrower configuration, registry, source, test, and document reads recovered relevant omissions; unrelated historical consumer inventories excluded\n\n1. **F1 — High; blocking; issue-impact:** Preserve the resolved store when acquiring the lock. At `.agents/skills/jit-execution-lead/scripts/land.sh:58–59`, the script changes directories before `jit worktree exec` but retains the original relative `JIT_DATA_DIR`. For example, invoking from `/code/sub` with `JIT_DATA_DIR=../.jit` resolves `/code/.jit` initially, then selects `/.jit` for locking after changing to `/code`. `select_data_root` resolves overrides against each invocation’s working directory (`crates/jit/src/commands/bootstrap.rs:230`). Landing consequently refuses a valid store or, if the second location is initialized, commits the intended store while holding another store’s lock. This violates REQ-01 and REQ-02. Set `JIT_DATA_DIR` to the resolved absolute `data` for the locking invocation and add a relative-path invocation test.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Relative JIT_DATA_DIR can select a different store for locking after the script changes directories.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Normalize JIT_DATA_DIR for worktree exec so the lock protects the same store that landing commits.\",\"file\":\".agents/skills/jit-execution-lead/scripts/land.sh\",\"line\":59,\"references\":[\"@/issue/7c78bf8b/requirement/REQ-01\",\"@/issue/7c78bf8b/requirement/REQ-02\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

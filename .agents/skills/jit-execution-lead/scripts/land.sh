@@ -55,6 +55,8 @@ land() { # branch data_root
 [[ $# -eq 1 ]] || refuse "usage: land.sh <branch>"
 root="$(git rev-parse --show-toplevel 2> /dev/null)" || refuse "requires a git repository"
 data="$(jit worktree info --field data_root)" || refuse "cannot resolve the data root"
+# Pin the store so the lock covers exactly the one landed, from any directory.
+export JIT_DATA_DIR="$data"
 cd "$root"
 exec jit worktree exec -- bash -c \
     "set -euo pipefail; $(declare -f refuse land); land \"\$1\" \"\$2\"" land.sh "$1" "$data"

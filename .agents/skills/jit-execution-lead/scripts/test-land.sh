@@ -324,6 +324,25 @@ assert "the nested refusal commits nothing in the code repository" equal "$(git 
 assert "the nested refusal commits nothing in the nested repository" empty "$(git -C sub log --format=%H 2>/dev/null)"
 assert "the nested refusal merges nothing" lacks "$(git log --format=%s)" side
 
+new_repo subdir
+issue Pending > /dev/null
+mkdir -p deep/er
+cd deep/er || exit 2
+OUT="$(JIT_DATA_DIR=../../.jit "$LAND" side 2>&1)"; STATUS=$?
+cd "$FIX/subdir" || exit 2
+assert "a relative JIT_DATA_DIR from a subdirectory lands" equal "$STATUS" 0
+assert "the sync commit is in the intended store" equal "$(git log -1 --format=%s HEAD^1)" 'chore(jit): sync tracker'
+assert "the intended store's pending record is committed" contains "$(git show --stat --format= HEAD^1)" .jit/
+
+new_split subdir-split
+issue Pending > /dev/null
+mkdir -p deep/er
+cd deep/er || exit 2
+OUT="$("$LAND" side 2>&1)"; STATUS=$?
+cd "$FIX/subdir-split" || exit 2
+assert "a split landing from a subdirectory succeeds" equal "$STATUS" 0
+assert "a split landing from a subdirectory commits in the store" equal "$(git -C .jit log -1 --format=%s)" 'chore(jit): sync tracker'
+
 echo
 echo "passed: $PASS failed: $FAIL"
 [[ "$FAIL" -eq 0 ]]
