@@ -16,21 +16,21 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "b62b407f-36ac-4ed2-ac1e-b11ca6a1e918",
+      "run_id": "423dc0d4-2524-4d7e-aba1-98fdb5c6badb",
       "status": "passed",
-      "updated_at": "2026-11-14T23:22:07.872238719Z",
+      "updated_at": "2026-11-15T15:08:59.659651565Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "221a1329-04bf-406b-9030-fa5be72c2612",
-      "status": "failed",
-      "updated_at": "2026-11-14T23:26:15.301271874Z",
+      "run_id": "bc4352eb-ff7a-4d6d-bdc2-8c8a183bd7a0",
+      "status": "passed",
+      "updated_at": "2026-11-15T15:08:23.692144053Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "4a67aeae-16c4-41e6-8386-709c98ceaac5",
+      "run_id": "c66272d7-233a-4b99-85a5-8c1d507558a2",
       "status": "passed",
-      "updated_at": "2026-11-14T23:21:32.801394090Z",
+      "updated_at": "2026-11-15T15:03:23.658219437Z",
       "updated_by": "auto:executor"
     }
   },
@@ -51,5 +51,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "A store kept in its own Git repository resolves as a relocated store",
-  "updated_at": "2026-11-14T23:26:15.301271874Z"
+  "updated_at": "2026-11-15T15:08:59.659651565Z"
 }

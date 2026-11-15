@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-851e3d88",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "2101fa523935d37683f5f1bab01aee322eb79d2f",
+  "completed_at": "2026-11-15T15:08:23.688991745Z",
+  "duration_ms": 224510,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "No unresolved issue-impact defects found; prior F1 is addressed. Cargo validation remains inconclusive because its latest run exited 75.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "851e3d88-aaee-48a0-97a0-3a5c2d3ceb74",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "bc4352eb-ff7a-4d6d-bdc2-8c8a183bd7a0",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-15T15:04:39.178623540Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:851e3d88` commits `0928a94`, `2d5ecbb`, `82f8235`, `edfad8d`, `2101fa5`; individual patches inspected; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`; no applicable subtree policies.\nResolved items: `@/charter/D-1`, `@/charter/D-4`, `@/charter/D-18`, `@/charter/D-21`, `@/charter/D-24` → `dev/vision/9db27a3a-charter.md`; `@/inv/one-computation`, `@/inv/convention-convergence`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/architecture-dependency-direction`, `@/inv/semantic-types`, `@/inv/canonical-cutover`, `@/inv/single-source-prose` → `.jit/invariants.toml`; `@/gate/jit-validate`, `@/gate/cargo-ci`, `@/gate/docs-mechanical` → `.jit/gates.toml`; `@/issue/e6a31644/requirement/REQ-01`, `@/issue/e6a31644/requirement/REQ-04`, `@/issue/578b433d/requirement/REQ-01`, `@/issue/851e3d88/requirement/REQ-08` → respective issue descriptions.\nGate evidence: cargo-ci failed, exit 75 (infrastructure error; ancestry unavailable); docs-mechanical passed, exit 0 (wrapper confirms coverage of all five commits); prior code-review failed, exit 1 (F1 addressed).\nTruncation recovery: narrower configuration and plan/investigation reads recovered relevant omissions; unrelated configuration and sibling work excluded.\n\nNo findings. Prior F1 is addressed by `crates/jit/src/storage/discovery.rs:123`: discovery inside the store selects the actual store and preserves the invocation directory for the typed refusal. Unit coverage checks both the store root and a subdirectory; the CLI regression checks discovery without overrides.\n\nThe implementation, affected callers, tests, and documentation satisfy the issue’s criteria on inspection. Read-only `jit validate 851e3d88 --json` passed. Successful Rust gate coverage remains unestablished; exit 75 does not demonstrate an attributable defect.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"No unresolved issue-impact defects found; prior F1 is addressed. Cargo validation remains inconclusive because its latest run exited 75.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
