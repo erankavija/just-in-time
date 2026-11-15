@@ -1,4 +1,5 @@
 {
+  "archived_from": "done",
   "assignee": null,
   "context": {},
   "created_at": "2026-11-14T21:19:49.898288010Z",
@@ -10,58 +11,24 @@
   "description": "Support a tracker store kept in its own Git repository and shared by every checkout of the code repository, so an adopter can version tracker history apart from code and every linked worktree works against one store.\n\n## Background\n\nToday the store lives inside the code repository, one copy per branch: each linked worktree carries its own `.jit`, gate runs recorded in a worktree reach main only when that branch merges, and every write from the primary checkout leaves `.jit/events.jsonl` modified beside other sessions' lines. An adopter (gf2) is moving its store into an independent Git repository mounted as an ignored checkout at `.jit/` of the primary checkout. Linked worktrees then carry no `.jit` and reach the shared store only through `JIT_DATA_DIR`; the primary checkout works only once `[worktree].root` is declared, and every checkout shares one worktree identity.\n\nThe bundled skills assume the in-repository layout. The landing script commits `.jit` in the code repository and refuses a set `JIT_DATA_DIR`. The standards scan and fix scripts take one root that serves as both the code root and the tracker root, and exit 2 from a linked worktree without `.jit`. Skill documents invoke their scripts at `.agents/skills/...`, a path that resolves only when the skill is installed into the repository, not for a user-level install. Validation fails in every checkout lacking a branch-only document that an unpinned link names.\n\nHolding dependents until code has merged needs no engine change: a required gate whose checker passes only when the issue's commits are on the main branch keeps the issue short of done.\n\n## Success Criteria\n\n- [hard] REQ-01: In the separate-store layout, a command run from the primary checkout or from a linked worktree that carries no `.jit` uses the shared store and takes the invoking checkout as its code root, with neither `JIT_DATA_DIR` nor `[worktree].root` declared.\n- [hard] REQ-02: Gate evaluation runs its checkers in the resolved code root, and refuses, naming both paths, when the invocation directory lies in a different checkout.\n- [hard] REQ-03: `jit worktree info` reports the code root as its own field, beside the coordination checkout it already reports.\n- [hard] REQ-04: Checkouts that share one store each keep their own worktree identity, so claims and leases taken from different checkouts stay distinct.\n- [hard] REQ-05: Gate runs evaluated from any checkout are recorded in the shared store and name the invoking checkout's branch and commit.\n- [hard] REQ-06: In the separate-store layout, landing a branch commits the store repository's pending state, without machine-local files, as one neutral commit under the repository write lock, and makes no tracker commit in the code repository.\n- [hard] REQ-07: Validating the shared store from a checkout that lacks a branch-only document does not fail on a link to that document.\n- [hard] REQ-08: The standards scan and fix scripts take the code root and the store separately and run from a linked worktree that carries no `.jit`.\n- [hard] REQ-09: Every skill script that calls jit or reads tracker files locates the store the way jit resolves it, and never assumes `<checkout>/.jit`.\n- [hard] REQ-10: Every skill document invokes the skill's scripts by a path that resolves wherever the skill is installed.\n- [hard] REQ-11: Adopter documentation describes the separate-store setup: mounting the store, how linked worktrees reach it, committing its history at landing, and holding dependents with a landing gate.\n- [hard] REQ-12: The charter records the separate-store layout as its own decision beside the storage decision, and this container cites it.\n\n## Notes\n\nThe in-repository layout stays supported; the separate store is an additional, declared layout (`@/charter/D-1`, `@/charter/D-4`). Git access stays in the storage-owned git module (`@/charter/D-21`). Store history is one commit per landing: a commit after every mutation was rejected because its cost grows with the store's record count (`@/inv/history-independent-cost`) and it adds a second, interruptible step after the atomic publication. Event-log rotation and an engine-level landing hold are out of scope. The landing script's neutral sync commit in the in-repository layout was decided by issue aeafc378 and stays.\n",
   "documents": [
     {
-      "assets": [
-        {
-          "asset_type": "local",
-          "content_hash": "5d2e6e3e6bd1cc1b5032b741406adf1e5dd28961dbb77a0cadac97821e813acd",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "breakdown.json",
-          "resolved_path": "dev/active/e6a31644-separate-store/breakdown.json"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "875aab81606392ca7fd7e14ea0c37bc64b012c54d1d650e1da697eed2069c2ce",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "progress.json",
-          "resolved_path": "dev/active/e6a31644-separate-store/progress.json"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "0a21c9c46b3fbdb885b83f13e4ae2d44d2ecd6c45b2d7f9ca4088d5eb57ddf51",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "investigation.md",
-          "resolved_path": "dev/active/e6a31644-separate-store/investigation.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "ef404f18fe567d0907142e12fcbb3a2fd4ee4b4208cb565aa69278324e7135d7",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "plan.md",
-          "resolved_path": "dev/active/e6a31644-separate-store/plan.md"
-        }
-      ],
       "commit": null,
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": "dev/active/e6a31644-separate-store/handoff.md"
+      "path": "dev/archive/e6a31644-separate-store/active/handoff.md"
     },
     {
       "commit": null,
       "doc_type": null,
       "label": null,
-      "path": "dev/active/e6a31644-separate-store/progress.json"
+      "path": "dev/archive/e6a31644-separate-store/active/progress.json"
     },
     {
       "commit": null,
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": "dev/active/e6a31644-separate-store/completion-report.md"
+      "path": "dev/archive/e6a31644-separate-store/active/completion-report.md"
     }
   ],
   "done_at": "2026-11-15T20:40:44.749224187Z",
@@ -91,7 +58,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "done",
+  "state": "archived",
   "title": "Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-15T20:40:44.749224187Z"
+  "updated_at": "2026-11-15T20:41:06.855007506Z"
 }

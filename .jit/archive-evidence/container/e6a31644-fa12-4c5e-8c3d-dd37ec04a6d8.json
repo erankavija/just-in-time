@@ -1,0 +1,163 @@
+{
+  "executions": [
+    {
+      "destination_root": "dev/archive/e6a31644-separate-store",
+      "planned_deletions": [
+        {
+          "content_identity": {
+            "byte_size": 51600,
+            "sha256": "5d2e6e3e6bd1cc1b5032b741406adf1e5dd28961dbb77a0cadac97821e813acd"
+          },
+          "source": "dev/active/e6a31644-separate-store/breakdown.json"
+        },
+        {
+          "content_identity": {
+            "byte_size": 3842,
+            "sha256": "f1cc5785f9892c6154f328188c0bddb367ac0949718bd7197347abfce2cc9f0b"
+          },
+          "source": "dev/active/e6a31644-separate-store/completion-report.md"
+        },
+        {
+          "content_identity": {
+            "byte_size": 5505,
+            "sha256": "740b87b39dd900cef2fcdcf61c8a1a3d7a9da9c7dd6a36bb2ce68cdcc7719895"
+          },
+          "source": "dev/active/e6a31644-separate-store/handoff.md"
+        },
+        {
+          "content_identity": {
+            "byte_size": 35115,
+            "sha256": "0a21c9c46b3fbdb885b83f13e4ae2d44d2ecd6c45b2d7f9ca4088d5eb57ddf51"
+          },
+          "source": "dev/active/e6a31644-separate-store/investigation.md"
+        },
+        {
+          "content_identity": {
+            "byte_size": 20807,
+            "sha256": "ef404f18fe567d0907142e12fcbb3a2fd4ee4b4208cb565aa69278324e7135d7"
+          },
+          "source": "dev/active/e6a31644-separate-store/plan.md"
+        },
+        {
+          "content_identity": {
+            "byte_size": 10765,
+            "sha256": "53bf0c992db5eb229cf6c0af6d15f92aea3e1d91e82194ed5139281bb8ac9d0e"
+          },
+          "source": "dev/active/e6a31644-separate-store/progress.json"
+        }
+      ],
+      "publications": [
+        {
+          "adopted": false,
+          "content_identity": {
+            "byte_size": 51600,
+            "sha256": "5d2e6e3e6bd1cc1b5032b741406adf1e5dd28961dbb77a0cadac97821e813acd"
+          },
+          "destination": "dev/archive/e6a31644-separate-store/active/breakdown.json",
+          "source": "dev/active/e6a31644-separate-store/breakdown.json"
+        },
+        {
+          "adopted": false,
+          "content_identity": {
+            "byte_size": 3842,
+            "sha256": "f1cc5785f9892c6154f328188c0bddb367ac0949718bd7197347abfce2cc9f0b"
+          },
+          "destination": "dev/archive/e6a31644-separate-store/active/completion-report.md",
+          "source": "dev/active/e6a31644-separate-store/completion-report.md"
+        },
+        {
+          "adopted": false,
+          "content_identity": {
+            "byte_size": 5505,
+            "sha256": "740b87b39dd900cef2fcdcf61c8a1a3d7a9da9c7dd6a36bb2ce68cdcc7719895"
+          },
+          "destination": "dev/archive/e6a31644-separate-store/active/handoff.md",
+          "source": "dev/active/e6a31644-separate-store/handoff.md"
+        },
+        {
+          "adopted": false,
+          "content_identity": {
+            "byte_size": 35115,
+            "sha256": "0a21c9c46b3fbdb885b83f13e4ae2d44d2ecd6c45b2d7f9ca4088d5eb57ddf51"
+          },
+          "destination": "dev/archive/e6a31644-separate-store/active/investigation.md",
+          "source": "dev/active/e6a31644-separate-store/investigation.md"
+        },
+        {
+          "adopted": false,
+          "content_identity": {
+            "byte_size": 20807,
+            "sha256": "ef404f18fe567d0907142e12fcbb3a2fd4ee4b4208cb565aa69278324e7135d7"
+          },
+          "destination": "dev/archive/e6a31644-separate-store/active/plan.md",
+          "source": "dev/active/e6a31644-separate-store/plan.md"
+        },
+        {
+          "adopted": false,
+          "content_identity": {
+            "byte_size": 10765,
+            "sha256": "53bf0c992db5eb229cf6c0af6d15f92aea3e1d91e82194ed5139281bb8ac9d0e"
+          },
+          "destination": "dev/archive/e6a31644-separate-store/active/progress.json",
+          "source": "dev/active/e6a31644-separate-store/progress.json"
+        },
+        {
+          "adopted": false,
+          "content_identity": {
+            "byte_size": 37,
+            "sha256": "f865606c6fe05ff8e0e10e728ca345295b7cd48e03a5cc4766fe1b8b7e78b3c8"
+          },
+          "destination": "dev/archive/e6a31644-separate-store/.jit-container",
+          "source": null
+        }
+      ],
+      "reconciling": false,
+      "reference_changes": [
+        {
+          "document_index": 0,
+          "from_path": "dev/active/e6a31644-separate-store/investigation.md",
+          "issue": "94bef7ec-d8b6-47e0-a887-2b2af5a4d830",
+          "to_path": "dev/archive/e6a31644-separate-store/active/investigation.md"
+        },
+        {
+          "document_index": 1,
+          "from_path": "dev/active/e6a31644-separate-store/plan.md",
+          "issue": "94bef7ec-d8b6-47e0-a887-2b2af5a4d830",
+          "to_path": "dev/archive/e6a31644-separate-store/active/plan.md"
+        },
+        {
+          "document_index": 2,
+          "from_path": "dev/active/e6a31644-separate-store/breakdown.json",
+          "issue": "94bef7ec-d8b6-47e0-a887-2b2af5a4d830",
+          "to_path": "dev/archive/e6a31644-separate-store/active/breakdown.json"
+        },
+        {
+          "document_index": 0,
+          "from_path": "dev/active/e6a31644-separate-store/handoff.md",
+          "issue": "e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8",
+          "to_path": "dev/archive/e6a31644-separate-store/active/handoff.md"
+        },
+        {
+          "document_index": 1,
+          "from_path": "dev/active/e6a31644-separate-store/progress.json",
+          "issue": "e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8",
+          "to_path": "dev/archive/e6a31644-separate-store/active/progress.json"
+        },
+        {
+          "document_index": 2,
+          "from_path": "dev/active/e6a31644-separate-store/completion-report.md",
+          "issue": "e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8",
+          "to_path": "dev/archive/e6a31644-separate-store/active/completion-report.md"
+        }
+      ],
+      "target": {
+        "id": "e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8",
+        "kind": "container"
+      }
+    }
+  ],
+  "target": {
+    "id": "e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8",
+    "kind": "container"
+  }
+}
