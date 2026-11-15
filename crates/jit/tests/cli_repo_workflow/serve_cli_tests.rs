@@ -1,10 +1,10 @@
 //! Integration tests for `jit serve` CLI command.
 //!
 //! Most cases cover output contracts for `--status`, `--stop`, `--json`, stale
-//! and PID cleanup without starting a server. The two
-//! end-to-end cases at the end — the daemonizing start and the foreground one —
-//! do start a live `jit-server`, and run only when one was built beside the
-//! `jit` binary under test.
+//! and PID cleanup without starting a server. The end-to-end cases at the end
+//! — the daemonizing starts and the foreground one — do start a live
+//! `jit-server`, and run only when one was built beside the `jit` binary under
+//! test.
 
 use jit::test_cli::{jit_binary, JitCli};
 use serde_json::Value;
@@ -517,6 +517,74 @@ fn test_serve_reports_a_started_server_only_once_it_answers() {
         stop_status.is_some_and(|status| status.success()),
         "the reported server must be stoppable through its record, got: \
          {stop_output}"
+    );
+}
+
+/// The body `GET <path>` answers on `port`, or `None` when the server does not.
+#[cfg(unix)]
+fn http_get(port: u16, path: &str) -> Option<String> {
+    use std::io::Write;
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).ok()?;
+    stream.set_read_timeout(Some(REAP_GRACE)).ok()?;
+    write!(stream, "GET {path} HTTP/1.0\r\nHost: localhost\r\n\r\n").ok()?;
+    let mut response = String::new();
+    stream.read_to_string(&mut response).ok()?;
+    Some(response)
+}
+
+/// `jit serve` from a linked checkout with no `.jit` serves the store its
+/// primary checkout mounts as its own Git repository.
+#[test]
+#[cfg(unix)]
+fn test_serve_from_linked_checkout_without_store_serves_the_primary_store_repository() {
+    let Some(_server_bin) = server_binary_beside_jit("`jit serve` from a linked checkout") else {
+        return;
+    };
+    let overall = Instant::now() + DAEMON_BUDGET;
+    let phase = |budget: Duration| (Instant::now() + budget).min(overall);
+    let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let id = primary
+        .create_issue(["--title", "Served from the shared store"])
+        .unwrap();
+    let capture = TempDir::new().unwrap();
+    let (started_capture, stopped_capture) = (
+        capture.path().join("started"),
+        capture.path().join("stopped"),
+    );
+    fs::create_dir_all(&started_capture).unwrap();
+    fs::create_dir_all(&stopped_capture).unwrap();
+
+    let (status, output) = run_jit_capturing(
+        &linked,
+        &["serve", "--port", "0", "--json"],
+        &[("JIT_LOCK_TIMEOUT", "3")],
+        &started_capture,
+        phase(DAEMON_START_BUDGET),
+    );
+    let port = serde_json::from_str::<Value>(&output)
+        .ok()
+        .and_then(|report| report["port"].as_u64())
+        .and_then(|port| u16::try_from(port).ok());
+    let served = port.and_then(|port| http_get(port, &format!("/api/issues/{id}")));
+    let recorded = fs::read_to_string(store.join("server.pid.json")).ok();
+    let (stop_status, stop_output) = run_jit_capturing(
+        &linked,
+        &["serve", "--stop", "--json"],
+        &[],
+        &stopped_capture,
+        phase(DAEMON_STOP_BUDGET),
+    );
+
+    assert!(status.is_some_and(|status| status.success()), "{output}");
+    assert!(
+        served.as_deref().is_some_and(|body| body.contains(&id)),
+        "the server must answer the shared store's issue: {served:?}"
+    );
+    let recorded: Value = serde_json::from_str(&recorded.unwrap()).unwrap();
+    assert_eq!(Path::new(recorded["data_dir"].as_str().unwrap()), store);
+    assert!(
+        stop_status.is_some_and(|status| status.success()),
+        "{stop_output}"
     );
 }
 

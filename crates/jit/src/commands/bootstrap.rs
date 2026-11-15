@@ -9,11 +9,12 @@ use crate::errors::{
     WorktreeRootSource,
 };
 use crate::repository_state::{MutationContextAnnotation, RepositoryLayout};
-use crate::storage::discovery::{discover_jit_dir, discover_recovery_jit_dir, DiscoveredStore};
+use crate::storage::discovery::{discover_jit_dir, Discovery, DiscoveryMode, WithoutGit};
 use crate::storage::repository_state_store::is_leftover_record_failure;
 use crate::storage::{
-    discover_repository_layout, JsonFileStorage, RepositoryStateStore,
-    RetainedMutationSessionGuard, StoreRepositoryWithoutCodeCheckoutError, WorktreePaths,
+    discover_repository_layout, JsonFileStorage, LayoutProbe, RepositoryNotFoundError,
+    RepositoryStateStore, RetainedMutationSessionGuard, StoreRepositoryWithoutCodeCheckoutError,
+    WorktreePaths,
 };
 use anyhow::{Context, Result};
 use std::path::{Component, Path, PathBuf};
@@ -73,7 +74,13 @@ pub struct OpenedRepository {
 /// cannot read or apply the leftover redo record; otherwise the
 /// layout-discovery, session-open or validation failure.
 pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedRepository> {
-    let (data_root, non_git_worktree_root) = select_data_root(&invocation);
+    let selected = select_data_root(&invocation);
+    let SelectedRoots {
+        data_root,
+        worktree_root: non_git_worktree_root,
+        probe,
+        ..
+    } = &selected;
 
     // The invocation's one memo: every attempt's store parses through it.
     let declarations = std::sync::Arc::<crate::declarations::DeclarationMemo>::default();
@@ -84,7 +91,7 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
         || {
             let attempt = (|| -> Result<OpenedRepository> {
                 let storage =
-                    JsonFileStorage::for_command(&data_root, std::sync::Arc::clone(&declarations));
+                    JsonFileStorage::for_command(data_root, std::sync::Arc::clone(&declarations));
                 let recovery_failure = |error: anyhow::Error| {
                     if invocation.is_recover && is_leftover_record_failure(&error) {
                         RecoveryFailedError(error).into()
@@ -100,22 +107,27 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
                 }
                 let observation =
                     crate::storage::repository_state_store::ConfigurationObservation::capture(
-                        &data_root,
+                        data_root,
                         storage.declaration_memo(),
                     )?;
                 let base = match &detected {
                     Some(paths) => paths,
                     None => detected.insert(
-                        WorktreePaths::detect_for_data_root(&data_root, &non_git_worktree_root)
-                            .map_err(|error| {
-                                match error.downcast::<StoreRepositoryWithoutCodeCheckoutError>() {
-                                    Ok(missing) => {
-                                        missing.from_invocation_dir(&invocation.current_dir).into()
-                                    }
-                                    Err(error) => error
-                                        .context("failed to discover repository worktree layout"),
+                        WorktreePaths::detect_for_data_root_with(
+                            probe,
+                            data_root,
+                            non_git_worktree_root,
+                        )
+                        .map_err(|error| {
+                            match error.downcast::<StoreRepositoryWithoutCodeCheckoutError>() {
+                                Ok(missing) => {
+                                    missing.from_invocation_dir(&invocation.current_dir).into()
                                 }
-                            })?,
+                                Err(error) => {
+                                    error.context("failed to discover repository worktree layout")
+                                }
+                            }
+                        })?,
                     ),
                 };
                 let guard_policy = invocation.opens_mutation_session && base.holds_linked_store();
@@ -133,12 +145,12 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
                     });
                 let (worktree_paths, layout) = match selection {
                     Some((setting, supplied)) => {
-                        let layout = validate_worktree_root(&data_root, setting, supplied)?;
+                        let layout = validate_worktree_root(data_root, setting, supplied)?;
                         (base.with_worktree_root(layout.worktree_root())?, layout)
                     }
                     None => (
                         base.clone(),
-                        discover_repository_layout(&base.worktree_root, &data_root)
+                        discover_repository_layout(&base.worktree_root, data_root)
                             .context("failed to construct repository layout")?,
                     ),
                 };
@@ -208,36 +220,84 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
             }
         },
     )
+    .map_err(|error| selected.explain_missing(error))
 }
 
-/// The data root and the worktree root used outside Git.
+/// The roots an invocation selected, with the layout probe that selected them.
+pub(super) struct SelectedRoots {
+    pub data_root: PathBuf,
+    /// The worktree root used outside Git.
+    pub worktree_root: PathBuf,
+    /// The cache the layout detected over these roots reuses.
+    pub probe: LayoutProbe,
+    /// The primary checkout's `.jit` discovery probed from a linked worktree
+    /// and rejected.
+    pub rejected_primary_store: Option<PathBuf>,
+}
+
+impl SelectedRoots {
+    /// `error`, naming the rejected primary store when it reports the
+    /// selected store missing.
+    pub(super) fn explain_missing(&self, error: anyhow::Error) -> anyhow::Error {
+        name_rejected_primary_store(error, self.rejected_primary_store.as_deref())
+    }
+}
+
+/// `error`, naming `rejected` when it reports a store missing.
+pub(super) fn name_rejected_primary_store(
+    mut error: anyhow::Error,
+    rejected: Option<&Path>,
+) -> anyhow::Error {
+    if let (Some(rejected), Some(missing)) =
+        (rejected, error.downcast_mut::<RepositoryNotFoundError>())
+    {
+        missing.set_rejected_primary_store(rejected.to_path_buf());
+    }
+    error
+}
+
+/// Select the data root and the worktree root used outside Git.
 ///
 /// Discovery walks up like git's: it stops at the first ancestor holding
 /// `.jit/` and never crosses a `.git` boundary, selecting the boundary itself
-/// when it is a `.jit/` store kept in its own repository. Absent a match it
+/// when it is a `.jit/` store kept in its own repository. From a linked
+/// worktree without a store it selects the primary checkout's `.jit/` when
+/// that is a store at the top level of its own repository. Absent a match it
 /// falls back to `<current_dir>/.jit`, so validation's "repository not found"
-/// names a sensible path.
-pub(super) fn select_data_root(invocation: &RepositoryInvocation) -> (PathBuf, PathBuf) {
+/// names a sensible path. Selection through `JIT_DATA_DIR` consults no Git.
+pub(super) fn select_data_root(invocation: &RepositoryInvocation) -> SelectedRoots {
     let current_dir = &invocation.current_dir;
-    let discovered_root = |discovered: Option<DiscoveredStore>| {
-        discovered.map_or_else(
-            || (current_dir.join(".jit"), current_dir.clone()),
-            |discovered| (discovered.data_root, discovered.worktree_root),
-        )
+    let probe = LayoutProbe::default();
+    let at =
+        |data_root: PathBuf, worktree_root: PathBuf, rejected: Option<PathBuf>| SelectedRoots {
+            data_root,
+            worktree_root,
+            probe: probe.clone(),
+            rejected_primary_store: rejected,
+        };
+    let discovered = |mode| match discover_jit_dir(current_dir, mode, &probe) {
+        Discovery::Found(store) => at(store.data_root, store.worktree_root, None),
+        Discovery::Missing {
+            rejected_primary_store,
+        } => at(
+            current_dir.join(".jit"),
+            current_dir.clone(),
+            rejected_primary_store,
+        ),
     };
     match &invocation.data_dir_override {
         Some(custom_dir) => {
             let target = normalize_absolute_path(&current_dir.join(custom_dir));
-            let worktree_root = discover_jit_dir(current_dir)
-                .filter(|candidate| candidate.data_root == target)
-                .map_or_else(|| current_dir.clone(), |candidate| candidate.worktree_root);
-            (target, worktree_root)
+            let worktree_root =
+                discover_jit_dir(current_dir, DiscoveryMode::Initialized, &WithoutGit)
+                    .found()
+                    .filter(|candidate| candidate.data_root == target)
+                    .map_or_else(|| current_dir.clone(), |candidate| candidate.worktree_root);
+            at(target, worktree_root, None)
         }
-        None if invocation.is_init => (current_dir.join(".jit"), current_dir.clone()),
-        None if invocation.opens_mutation_session => {
-            discovered_root(discover_recovery_jit_dir(current_dir))
-        }
-        None => discovered_root(discover_jit_dir(current_dir)),
+        None if invocation.is_init => at(current_dir.join(".jit"), current_dir.clone(), None),
+        None if invocation.opens_mutation_session => discovered(DiscoveryMode::Recovery),
+        None => discovered(DiscoveryMode::Initialized),
     }
 }
 
@@ -365,6 +425,112 @@ mod tests {
         }
         GitRepository::init(temp.path().join(".jit"));
         temp
+    }
+
+    /// A code checkout at the first directory's root whose ignored `.jit` is
+    /// an initialised store, the top level of its own Git repository when
+    /// `own_repository`, and a linked checkout of it with no `.jit`, answered
+    /// as `(primary, linked holder, linked checkout)`.
+    fn linked_checkout_over_primary_store(
+        own_repository: bool,
+    ) -> (tempfile::TempDir, tempfile::TempDir, PathBuf) {
+        use crate::test_harness::git::GitRepository;
+        let (primary, _) = setup_test_repo().unwrap();
+        std::fs::remove_dir(primary.path().join(".git")).unwrap();
+        let code = GitRepository::init(primary.path());
+        code.write(".gitignore", ".jit/\n").commit("base");
+        if own_repository {
+            GitRepository::init(primary.path().join(".jit"));
+        }
+        let holder = tempfile::TempDir::new().unwrap();
+        let linked = holder.path().join("feature");
+        code.git(&["worktree", "add", "-q", linked.to_str().unwrap()]);
+        (primary, holder, linked)
+    }
+
+    #[test]
+    fn test_open_repository_from_linked_checkout_without_store_selects_primary_store_repository() {
+        let (primary, _holder, linked) = linked_checkout_over_primary_store(true);
+        let subdirectory = linked.join("sub");
+        std::fs::create_dir(&subdirectory).unwrap();
+
+        for start in [&linked, &subdirectory] {
+            let opened = open_repository(RepositoryInvocation {
+                opens_mutation_session: true,
+                ..invocation(start)
+            })
+            .unwrap();
+
+            assert_eq!(
+                opened.data_root.canonicalize().unwrap(),
+                primary.path().join(".jit").canonicalize().unwrap()
+            );
+            assert_eq!(
+                opened.layout.worktree_root(),
+                linked.canonicalize().unwrap()
+            );
+            assert!(opened.retained_session.is_some());
+            assert!(opened.worktree_paths.is_worktree());
+            assert!(!opened.worktree_paths.holds_linked_store());
+        }
+    }
+
+    #[test]
+    fn test_open_repository_from_linked_checkout_completes_a_pending_record_in_primary_store() {
+        use crate::repository_state::{FileMode, VirtualPath};
+        use crate::storage::{commit_redo_record, DataRoot, PutFile, RedoRecord};
+        let (primary, _holder, linked) = linked_checkout_over_primary_store(true);
+        let data = primary.path().join(".jit");
+        let index = data.join(VirtualPath::INDEX.relative().as_path());
+        let record = RedoRecord::new(
+            Vec::new(),
+            vec![PutFile {
+                path: VirtualPath::INDEX,
+                bytes: std::fs::read(&index).unwrap(),
+                mode: FileMode::Regular,
+            }],
+            Vec::new(),
+            None,
+        )
+        .unwrap();
+        commit_redo_record(&DataRoot::open(&data).unwrap(), &record).unwrap();
+        std::fs::remove_file(&index).unwrap();
+
+        let opened = open_repository(RepositoryInvocation {
+            opens_mutation_session: true,
+            ..invocation(&linked)
+        })
+        .unwrap();
+
+        assert_eq!(opened.recovered_records, 1);
+        assert!(index.is_file());
+    }
+
+    #[test]
+    fn test_open_repository_from_linked_checkout_names_a_rejected_primary_store() {
+        let (primary, _holder, linked) = linked_checkout_over_primary_store(false);
+
+        let error = open_repository(invocation(&linked)).err().unwrap();
+
+        let missing = error
+            .downcast_ref::<RepositoryNotFoundError>()
+            .unwrap_or_else(|| panic!("{error:#}"));
+        let rejected = missing.rejected_primary_store().unwrap();
+        assert_eq!(
+            rejected.canonicalize().unwrap(),
+            primary.path().join(".jit").canonicalize().unwrap()
+        );
+        assert!(error.to_string().contains(&rejected.display().to_string()));
+    }
+
+    #[test]
+    fn test_open_repository_outside_git_without_store_names_no_primary_store() {
+        let outside = tempfile::TempDir::new().unwrap();
+
+        let error = open_repository(invocation(outside.path())).err().unwrap();
+
+        let missing = error.downcast_ref::<RepositoryNotFoundError>().unwrap();
+        assert_eq!(missing.rejected_primary_store(), None);
     }
 
     #[test]

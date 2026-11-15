@@ -79,20 +79,23 @@ fn json_over(cli: &JitCli, store: &std::path::Path, args: &[&str]) -> Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
+/// Run `args` with the store `JIT_DATA_DIR` selects, or the one discovery
+/// finds when `store` is `None`, within `bound` layout probes.
 fn assert_layout_budget(
     cli: &JitCli,
-    store: &std::path::Path,
+    store: Option<&std::path::Path>,
     args: &[&str],
     bound: usize,
 ) -> (Value, usize, usize) {
     let stand_in = GitStandIn::new();
+    let search_path = stand_in.search_path();
     let output = cli
         .command_with_env(
             args,
-            [
-                ("JIT_DATA_DIR", store.as_os_str()),
-                ("PATH", stand_in.search_path().as_os_str()),
-            ],
+            store
+                .map(|store| ("JIT_DATA_DIR", store.as_os_str()))
+                .into_iter()
+                .chain([("PATH", search_path.as_os_str())]),
         )
         .output()
         .unwrap();
@@ -140,7 +143,7 @@ fn test_external_bootstrap_reuses_two_layout_probes_from_primary_and_linked_chec
 
     for viewer in [&primary, &linked] {
         let (read, _, _) =
-            assert_layout_budget(viewer, &store, &["issue", "show", id, "--json"], 2);
+            assert_layout_budget(viewer, Some(&store), &["issue", "show", id, "--json"], 2);
         assert_eq!(read["id"], id);
     }
 }
@@ -156,7 +159,7 @@ fn test_data_root_in_another_checkout_remains_authoritative_with_one_layout_prob
 
     let (read, _, _) = assert_layout_budget(
         &invoking,
-        &selected.root().join(".jit"),
+        Some(&selected.root().join(".jit")),
         &["issue", "show", &id, "--json"],
         1,
     );
@@ -209,7 +212,7 @@ fn test_external_traversal_from_subdirectory_reuses_moved_checkout_layout_regard
             ],
         );
         let (listing, layouts, listings) =
-            assert_layout_budget(&viewer, &store, &["worktree", "list", "--json"], 3);
+            assert_layout_budget(&viewer, Some(&store), &["worktree", "list", "--json"], 3);
         let entries = listing["worktrees"].as_array().unwrap();
         assert_eq!(entries.len(), 2);
         let entry = entries
@@ -220,8 +223,12 @@ fn test_external_traversal_from_subdirectory_reuses_moved_checkout_layout_regard
         assert_eq!(entry["active_claims"], count);
         assert_eq!(listings, 1);
 
-        let (_, validation_layouts, validation_listings) =
-            assert_layout_budget(&viewer, &store, &["validate", "--leases", "--json"], 3);
+        let (_, validation_layouts, validation_listings) = assert_layout_budget(
+            &viewer,
+            Some(&store),
+            &["validate", "--leases", "--json"],
+            3,
+        );
         assert_eq!(validation_listings, 1);
         let counts = (layouts, listings, validation_layouts, validation_listings);
         if let Some(previous) = previous_counts {
@@ -260,4 +267,14 @@ fn test_issue_read_probes_selected_code_and_data_contexts_once() {
         .filter(|call| call.args().iter().any(|arg| arg == "--git-common-dir"))
         .count();
     assert_eq!(layouts, 2, "{calls:#?}");
+}
+
+#[test]
+fn test_linked_checkout_discovering_primary_store_repository_probes_each_directory_once() {
+    let (primary, linked, _store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let id = create_ready_issue(&primary);
+
+    let (read, _, _) = assert_layout_budget(&linked, None, &["issue", "show", &id, "--json"], 2);
+
+    assert_eq!(read["id"], id);
 }

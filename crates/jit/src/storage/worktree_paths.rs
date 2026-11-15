@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use crate::domain::identity::IssueId;
+use crate::storage::discovery::{CheckoutFacts, LinkedCheckout};
 use crate::storage::errors::StoreRepositoryWithoutCodeCheckoutError;
 use crate::storage::git::{Git, GitCheckout, GitError, ProbedCheckout};
 
@@ -72,6 +73,31 @@ impl LayoutContext {
                     .or_insert_with(|| observed.clone());
             });
         observed.map_err(Into::into)
+    }
+}
+
+/// The layout probe's cache of Git checkout facts for one invocation.
+/// Discovery and the layout detected over its result share one, so no
+/// directory is probed twice.
+#[derive(Clone, Debug, Default)]
+pub struct LayoutProbe(Arc<LayoutContext>);
+
+impl CheckoutFacts for LayoutProbe {
+    fn linked_checkout(&self, dir: &Path) -> Option<LinkedCheckout> {
+        let checkout = self.0.probe(dir).ok().flatten()?;
+        let primary_root = primary_checkout_of(&checkout.common_dir)?;
+        (!is_same_directory(primary_root, &checkout.worktree_root)).then(|| LinkedCheckout {
+            top_level: checkout.worktree_root.clone(),
+            primary_root: primary_root.to_path_buf(),
+        })
+    }
+
+    fn is_repository_top_level(&self, dir: &Path) -> bool {
+        self.0
+            .probe(dir)
+            .ok()
+            .flatten()
+            .is_some_and(|checkout| is_top_level_of(dir, &checkout))
     }
 }
 
@@ -155,12 +181,25 @@ impl WorktreePaths {
     /// [`StoreRepositoryWithoutCodeCheckoutError`] when the data root is its own
     /// repository's top level and `non_git_root` lies in no other checkout.
     pub fn detect_for_data_root(selected_data_root: &Path, non_git_root: &Path) -> Result<Self> {
-        let probe = existing_directory_for(selected_data_root);
+        Self::detect_for_data_root_with(&LayoutProbe::default(), selected_data_root, non_git_root)
+    }
+
+    /// [`Self::detect_for_data_root`] through `probe`'s cache, reusing what
+    /// discovery already observed.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::detect_for_data_root`].
+    pub fn detect_for_data_root_with(
+        probe: &LayoutProbe,
+        selected_data_root: &Path,
+        non_git_root: &Path,
+    ) -> Result<Self> {
         Self::detect_with_context(
-            &probe,
+            &existing_directory_for(selected_data_root),
             non_git_root,
             Some(selected_data_root),
-            Arc::default(),
+            Arc::clone(&probe.0),
         )
     }
 
@@ -454,21 +493,14 @@ impl WorktreePaths {
         if !self.is_worktree() {
             return Ok(None);
         }
-        if self.common_dir.file_name().and_then(|name| name.to_str()) != Some(".git") {
-            if !self.git_repository {
-                return Ok(None);
-            }
-            anyhow::bail!(
+        match primary_checkout_of(&self.common_dir) {
+            Some(primary) => Ok(Some(primary)),
+            None if !self.git_repository => Ok(None),
+            None => anyhow::bail!(
                 "git common directory is not a primary-checkout .git directory: {}",
                 self.common_dir.display()
-            );
+            ),
         }
-        self.common_dir.parent().map(Some).ok_or_else(|| {
-            anyhow::anyhow!(
-                "git common directory has no primary-checkout parent: {}",
-                self.common_dir.display()
-            )
-        })
     }
 
     /// Map this checkout's selected data root to the primary checkout's store.
@@ -506,14 +538,27 @@ impl WorktreePaths {
     }
 }
 
+/// The primary checkout of the repository whose Git common directory is
+/// `common_dir`: its parent, when the directory is named `.git`.
+fn primary_checkout_of(common_dir: &Path) -> Option<&Path> {
+    common_dir
+        .parent()
+        .filter(|_| common_dir.file_name() == Some(OsStr::new(".git")))
+}
+
 /// Whether `path` is `checkout`'s top level, which Git reports physically.
 fn is_top_level_of(path: &Path, checkout: &ProbedCheckout) -> bool {
-    path == checkout.worktree_root
-        || path
+    is_same_directory(path, &checkout.worktree_root)
+}
+
+/// Whether `left` and `right` name one directory, lexically or physically.
+fn is_same_directory(left: &Path, right: &Path) -> bool {
+    left == right
+        || left
             .canonicalize()
             .ok()
-            .zip(checkout.worktree_root.canonicalize().ok())
-            .is_some_and(|(path, top_level)| path == top_level)
+            .zip(right.canonicalize().ok())
+            .is_some_and(|(left, right)| left == right)
 }
 
 fn existing_directory_for(path: &Path) -> PathBuf {
@@ -994,6 +1039,42 @@ mod tests {
         let (repository, linked, _) = external_store_layout(dir);
         let store = crate::test_harness::git::GitRepository::init(repository.root().join(".jit"));
         (repository, linked, store.root().to_path_buf())
+    }
+
+    #[test]
+    fn test_layout_probe_maps_only_a_linked_checkout_to_its_primary() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path().canonicalize().unwrap();
+        let (repository, linked, _) = external_store_layout(&dir);
+        let subdirectory = linked.join("sub");
+        std::fs::create_dir(&subdirectory).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let probe = LayoutProbe::default();
+
+        assert_eq!(
+            probe.linked_checkout(&subdirectory),
+            Some(LinkedCheckout {
+                top_level: linked.clone(),
+                primary_root: repository.root().to_path_buf(),
+            })
+        );
+        assert_eq!(probe.linked_checkout(repository.root()), None);
+        assert_eq!(probe.linked_checkout(outside.path()), None);
+    }
+
+    #[test]
+    fn test_layout_probe_reports_only_its_own_repository_top_level() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path().canonicalize().unwrap();
+        let (repository, linked, store) = store_repository_layout(&dir);
+        let tracked = linked.join(".jit");
+        std::fs::create_dir(&tracked).unwrap();
+        let probe = LayoutProbe::default();
+
+        assert!(probe.is_repository_top_level(&store));
+        assert!(probe.is_repository_top_level(repository.root()));
+        assert!(!probe.is_repository_top_level(&tracked));
+        assert!(!probe.is_repository_top_level(&dir));
     }
 
     #[test]

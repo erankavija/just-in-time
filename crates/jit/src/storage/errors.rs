@@ -164,22 +164,50 @@ impl PresetNotFoundError {
 /// Error raised when no `.jit` repository exists at the resolved data directory.
 ///
 /// The CLI downcasts to this type to classify the failure as a not-found
-/// condition (exit code `3`). `Display` reproduces the previous `anyhow!`
-/// phrasing verbatim, including the multi-line initialization guidance.
+/// condition (exit code `3`). The message carries the initialization guidance
+/// and, when discovery from a linked worktree rejected its primary checkout's
+/// `.jit`, names that path.
 #[derive(Debug, Error, PartialEq, Eq, Clone)]
 #[error(
-    "JIT repository not found at '{path}'\n\n\
+    "JIT repository not found at '{path}'{rejected}\n\n\
      Initialize a repository with: jit init\n\
-     Or set JIT_DATA_DIR environment variable to point to an existing repository."
+     Or set JIT_DATA_DIR environment variable to point to an existing repository.\n\
+     A linked worktree without .jit uses its primary checkout's .jit when that \
+     directory is a store at the top level of its own Git repository.",
+    rejected = rejected_primary_store_clause(.rejected_primary_store.as_deref())
 )]
 pub struct RepositoryNotFoundError {
     path: String,
+    rejected_primary_store: Option<PathBuf>,
+}
+
+fn rejected_primary_store_clause(rejected: Option<&Path>) -> String {
+    rejected.map_or_else(String::new, |store| {
+        format!(
+            "\nThe primary checkout's '{}' was probed and is not a store at the \
+             top level of its own Git repository.",
+            store.display()
+        )
+    })
 }
 
 impl RepositoryNotFoundError {
     /// Build a [`RepositoryNotFoundError`] for the given (missing) data-dir path.
     pub fn new(path: impl Into<String>) -> Self {
-        Self { path: path.into() }
+        Self {
+            path: path.into(),
+            rejected_primary_store: None,
+        }
+    }
+
+    /// Record the primary checkout's `.jit` that discovery probed and rejected.
+    pub fn set_rejected_primary_store(&mut self, store: PathBuf) {
+        self.rejected_primary_store = Some(store);
+    }
+
+    /// The primary checkout's `.jit` that discovery probed and rejected.
+    pub fn rejected_primary_store(&self) -> Option<&Path> {
+        self.rejected_primary_store.as_deref()
     }
 }
 

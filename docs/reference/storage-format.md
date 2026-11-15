@@ -127,8 +127,9 @@ serving the command. `jit snapshot export` publishes, so it reads under that
 session's lock. Application is idempotent, so an interrupted application
 converges on the same state when repeated. A leftover record that does not
 parse, including one whose own write was interrupted, is refused: the session
-open fails with an error naming the record. Repository discovery recognizes a
-pending record as well as an initialized `index.json`, so a repository whose
+open fails with an error naming the record. Repository discovery, including
+its fallback from a linked worktree to the primary checkout's store, recognizes
+a pending record as well as an initialized `index.json`, so a repository whose
 index a crash left unwritten still reaches recovery. Recovery completes the
 older committed record before selecting a new worktree root or applying the
 linked-checkout write policy to new work. It preserves the original event and
@@ -305,8 +306,19 @@ A lifecycle timestamp dropped by a writer lacking these fields stays unset.
 ## Data and Worktree Roots
 
 The data root holds issues and configuration. `JIT_DATA_DIR` selects it when
-set; otherwise JIT discovers `.jit/` from the invocation. JIT classifies the
-selected data root by its Git checkout:
+set; otherwise JIT discovers it from the invocation directory. Discovery walks
+up to the nearest `.jit/` holding a store and stops at the first directory
+with a `.git` entry, which a linked worktree has at its top level. When the
+walk stops there without a store, one Git probe asks whether the directory is
+in a linked worktree whose common directory is named `.git`. If so, the
+primary checkout's `.jit/` is selected when it holds a store and is the top
+level of its own Git repository, and the linked worktree's top level is the
+code root. A `.jit/` the primary checkout tracks belongs to its branch and is
+never selected. Without a match, the command fails with
+`REPOSITORY_NOT_FOUND`, naming the primary checkout's `.jit/` when the probe
+reached one. `jit serve` passes the selected store to the server it starts;
+the standalone server takes its store from `--data-dir` and runs no
+discovery. JIT classifies the selected data root by its Git checkout:
 
 - **In a checkout**: the data root lies below the top level of a Git checkout,
   such as a `.jit/` the code repository tracks. That checkout supplies

@@ -14,7 +14,26 @@
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "49c54705-572c-4c83-a6ce-9ad6253036f9",
+      "status": "passed",
+      "updated_at": "2026-11-15T18:56:58.044528543Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "b1b53cf4-1aea-47ae-8f12-03e2d5c35f2f",
+      "status": "passed",
+      "updated_at": "2026-11-15T18:59:30.506333485Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "7e7b27ae-a14f-4148-b8b0-3bd09a1b522f",
+      "status": "passed",
+      "updated_at": "2026-11-15T18:43:09.791688420Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "45f460f5-246e-4921-ad4c-0b89d1059ad5",
   "labels": [
     "type:task",
@@ -33,5 +52,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "A linked worktree without a store finds the store its primary checkout mounts",
-  "updated_at": "2026-11-15T15:35:57.054495671Z"
+  "updated_at": "2026-11-15T18:59:30.506333485Z"
 }
