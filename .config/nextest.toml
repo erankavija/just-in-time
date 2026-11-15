@@ -4,15 +4,26 @@ nextest-version = "0.9.133"
 retries = 0
 
 # Per-test limits by layer, derived in dev/benchmarks/per-test-durations-1eb949a5/README.md.
-# A test still running at its layer's limit is terminated and fails the run as TIMEOUT.
-# The profile default is the unit limit: lib and bin targets, and any other non-test kind.
-slow-timeout = { period = "2s", terminate-after = 1 }
+# CI reports tests past these periods as slow and lets them finish without failing.
+# The separate timing profile below enforces the limits.
+# The profile default is the unit slow-reporting period: lib and bin targets, and any other non-test kind.
+slow-timeout = { period = "2s" }
 
 # Explicitly pins nextest's default leak timeout.
 # Verified from the pinned tag source: https://raw.githubusercontent.com/nextest-rs/nextest/cargo-nextest-0.9.133/nextest-runner/default-config.toml
 leak-timeout = "200ms"
 
-# Integration limit: every `crates/*/tests/*` target.
+# Integration slow-reporting period: every `crates/*/tests/*` target.
 [[profile.default.overrides]]
+filter = "kind(test)"
+slow-timeout = { period = "6s" }
+
+# Custom profiles inherit default settings. Profile-specific overrides take
+# precedence over default overrides (nextest 0.9.133); repeat the integration
+# override so it also terminates after one period in the timing run.
+[profile.timing]
+slow-timeout = { period = "2s", terminate-after = 1 }
+
+[[profile.timing.overrides]]
 filter = "kind(test)"
 slow-timeout = { period = "6s", terminate-after = 1 }

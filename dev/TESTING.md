@@ -294,16 +294,26 @@ checker and derived from a measurement of this tree and a stated headroom rule i
 
 ### Per-test limits
 
-[`.config/nextest.toml`](../.config/nextest.toml) bounds each test by its layer: the unit layer
+[`.config/nextest.toml`](../.config/nextest.toml) declares periods by layer: the unit layer
 is lib and bin targets (inline `#[cfg(test)]` tests), and the integration layer is every
-`crates/*/tests/*` target, selected by nextest's `kind(test)` filter. The limits are derived in
+`crates/*/tests/*` target, selected by nextest's `kind(test)` filter. The periods are derived in
 [dev/benchmarks/per-test-durations-1eb949a5/README.md](benchmarks/per-test-durations-1eb949a5/README.md).
-A test still running at its layer's limit is terminated, named as `TIMEOUT`, and fails the
-`test` step; `scripts/cargo-ci.sh` classifies a timeout on a loaded host as environment-sensitive
-(exit 75) and on a quiet host as a verdict. `scripts/cargo-ci-selftest.sh` runs the shipped
-configuration over fixture tests that never finish. Doctests are outside the limits. A test over
-its limit sheds its waste (explicit signals or injected clocks, never sleeps); the limit is not
-raised. "5. Inherent Test Costs" below attributes what the slowest tests spend their time on.
+
+Ordinary CI (`scripts/cargo-ci.sh`, including `--suite`) uses the default nextest profile.
+A test past its layer's period is reported as `SLOW` and runs to completion; slowness alone
+fails nothing. CI neither samples host load nor classifies timeouts as infrastructure faults.
+Exit 75 remains reserved for a compiler wrapper that cannot run or failing steps caused only
+by ENOSPC; the script header defines that classification.
+
+The separate `test-timing` gate runs `./scripts/cargo-ci.sh --timing`, which invokes
+`cargo nextest run --workspace --profile timing` without waiting for a quiet host. That profile
+keeps the same per-test limits and terminates a test still running at its layer's limit,
+names it as `TIMEOUT`, and fails the timing run (exit 1).
+`scripts/cargo-ci-selftest.sh` checks both profiles using the shipped configuration: finite
+slow tests complete in the default run, and tests that never finish are terminated in the
+timing run. Doctests are outside the limits. A test over its limit sheds its waste (explicit
+signals or injected clocks, never sleeps); the limit is not raised. "5. Inherent Test Costs"
+below attributes what the slowest tests spend their time on.
 
 A separate benchmark threshold — at most 10 GiB for the complete fresh validation target
 directory — is validated by the protocol below once per build-topology
@@ -346,7 +356,7 @@ harness that produces both.
   diagnostic run that must bypass the cache. Opting an existing target directory into a wrapper
   changes Cargo fingerprints, so remove its stale artifacts first if disk headroom is limited.
 - **Concurrent gates** — `scripts/cargo-ci.sh` takes no host lock: concurrent runs on different
-  worktrees share the host's cargo jobserver pool and stay within the per-test limits, measured in
+  worktrees share the host's cargo jobserver pool, measured in
   [dev/benchmarks/cargo-ci-concurrency-fba8d478/README.md](benchmarks/cargo-ci-concurrency-fba8d478/README.md).
   The pool exists only on this host. Benchmark and profiling scripts still queue on
   `${XDG_RUNTIME_DIR:-/tmp}/cargo-ci.lock` (`CARGO_CI_BUILD_LOCK` overrides the path) so their
@@ -408,7 +418,8 @@ per-test duration, `warm_duration_ms`, for every test nextest ran in the default
 state warm, one warmup run ahead of the measured run, `ceil(exec_time_seconds * 1000)`.
 It predates the redo-record cutover and is stale against the current suite: refresh it with
 `./scripts/profile-test-suite.sh` before adding a row below or changing a figure.
-Every test is bounded by its layer's per-test limit (section 4). The tables below attribute cost, not risk: for every test whose
+The separate timing run enforces each layer's per-test limit (section 4). The tables below
+attribute cost, not risk: for every test whose
 measured cost is a direct consequence of the property it proves — a real subprocess, a
 real redo-record round trip through storage, real filesystem publication,
 genuine concurrency, or a property-based search over many generated cases — this names it,
@@ -649,8 +660,9 @@ cargo test --doc --workspace
 ```
 
 The committed nextest policy is documented in
-[`.config/nextest.toml`](../.config/nextest.toml), which also enforces the per-test limits
-(section 4): a test past its layer's limit fails the run rather than slowing it.
+[`.config/nextest.toml`](../.config/nextest.toml): the default profile reports slow tests
+without terminating them. The separate `test-timing` gate enforces the per-test limits
+(section 4).
 
 Lint and format alongside tests. Both must be clean before a commit:
 

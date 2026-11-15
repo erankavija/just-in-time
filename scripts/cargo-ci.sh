@@ -5,7 +5,9 @@ set -euo pipefail
 #
 # Runs the Rust CI pipeline (fmt check, zero-warning clippy, pinned nextest
 # workspace tests, and doctests) and produces CONCISE output: one-line summaries
-# on success, full diagnostics only on failure.
+# on success, slow-test identities, and full diagnostics only on failure.
+# CI uses the default nextest profile: slow tests run to completion and do not
+# fail for exceeding a period. The separate --timing run enforces per-test limits.
 #
 # Why a wrapper instead of the raw `cargo fmt && clippy && test` command:
 # the `code-review` gate ingests this gate's stored stdout as the authoritative
@@ -24,7 +26,7 @@ set -euo pipefail
 # run starts keeps the caller's TMPDIR (scripts/caller-tmpdir-wrapper.sh).
 #
 # The run takes no host-wide lock: concurrent runs on different worktrees share
-# the host's cargo jobserver pool and keep every test within its per-test limit
+# the host's cargo jobserver pool
 # (dev/benchmarks/cargo-ci-concurrency-fba8d478/README.md). The pool exists only
 # on this host; a host without it runs concurrent gates at its own risk.
 #
@@ -33,33 +35,18 @@ set -euo pipefail
 #   1 — one or more steps failed on repository content (a verdict)
 #   2 — environment problem: Cargo prerequisites are missing or mismatched
 #  75 — infrastructure fault (EX_TEMPFAIL): a compiler wrapper Cargo would use
-#       cannot run, so no step ran; or every failing step is
-#       environment-sensitive and either a step ran out of disk space (ENOSPC)
-#       or the host was loaded while the tests ran
+#       cannot run, so no step ran; or every failing step ran out of disk space
+#       (ENOSPC) without another failure
 #
 # Exit 75 is the exec-checker convention that records an `error` gate run
 # instead of `failed`. An `error` run never passes and is never reused through
-# digest reuse, so such a failure is rerun rather than carried to another
-# issue as a verdict. A step is environment-sensitive only when it is
-#   - any step whose output reports ENOSPC ("No space left on device" or
-#     os error 28) and no other failure: no test failing without ENOSPC in its
-#     own output, no compiler error, rustfmt diff or budget violation beyond
-#     the ENOSPC line. ENOSPC makes the run exit 75 whatever the load baseline,
-#   - `test` with at least one nextest TIMEOUT result and no FAIL or ABORT
-#     result: a test over its layer's per-test limit (.config/nextest.toml).
-# Any other failing step (fmt, clippy, doctest, excluded-tests, a test FAIL, a
-# budget violation, a reporter failure) makes the run a verdict.
-# The load rule below applies to the TIMEOUT case only.
-# "Loaded" means the 1-minute load average from /proc/loadavg, sampled before
-# the run's first step, is at least LOAD_THRESHOLD_PER_CPU x `nproc`. The
-# baseline predates the run's own fmt, clippy and build fan-out, so it measures
-# the host alone; a later sample would measure this run. The threshold is the
-# steward's quiet-host bound (load below about 4 on 24 CPUs). A test timeout
-# on a quiet host is a real regression against the change that crossed it and
-# exits 1. The classification line names the
-# baseline sample, the threshold and the classification either way.
+# digest reuse. ENOSPC ("No space left on device" or os error 28) accounts for a
+# failed step only when its output carries no other failure: no test failing
+# without ENOSPC in its own panic, compiler error, rustfmt diff or budget
+# violation beyond the ENOSPC line. All other step failures are verdicts.
+# Host load is neither sampled nor used to classify failures.
 #
-# `./scripts/cargo-ci.sh --classify <work-dir> <load1> <cpus> [failed-step...]`
+# `./scripts/cargo-ci.sh --classify <work-dir> [failed-step...]`
 # runs only the classifier over a directory holding the steps' `<step>.out`
 # files and prints its diagnosis; scripts/cargo-ci-selftest.sh drives every exit
 # path through it.
@@ -71,18 +58,14 @@ set -euo pipefail
 #
 # `./scripts/cargo-ci.sh --suite` runs only the suite steps: pinned nextest,
 # doctests, and the excluded-tests check. CI uses it so CI and the gate share one
-# definition of the suite.
+# definition of the suite, without per-test limits.
+#
+# `./scripts/cargo-ci.sh --timing` runs only the workspace tests under nextest's
+# timing profile. It keeps the same Cargo selection, temporary-directory
+# ownership and concise reporter as --suite. A TIMEOUT is a verdict (exit 1).
 
-readonly LOAD_THRESHOLD_PER_CPU="0.17"
-
-# Steps that failed, in run order, and the pre-run load sample the classifier judges.
+# Steps that failed, in run order.
 failed_steps=()
-baseline_load1=""
-
-# 1-minute load average, empty when the host exposes none.
-sample_load1() {
-  awk 'NR == 1 { print $1 }' /proc/loadavg 2>/dev/null || true
-}
 
 # The output reports the disk was full.
 reports_enospc() {
@@ -141,51 +124,24 @@ step_failed_by_enospc() {
   reports_enospc "$out" && [ "$(count_non_enospc_failures "$out")" -eq 0 ]
 }
 
-# nextest reported a TIMEOUT and nothing that is a verdict on the test itself.
-test_failed_only_by_timeout() {
-  grep -qE '^[[:space:]]*TIMEOUT \[' "$1" &&
-    ! grep -qE '^[[:space:]]*(FAIL|ABORT) \[' "$1"
-}
-
-# Judges the failed steps in $failed_steps against the outputs in $WORK and the
-# baseline load in $baseline_load1 over $cpu_count CPUs; prints the diagnosis and returns
-# the exit status the run takes: 75 for an infrastructure fault, 1 for a verdict.
-# ENOSPC steps need no load; the other environment-sensitive steps do.
+# Judges the failed steps against their outputs in $WORK: only ENOSPC without
+# another failure is an infrastructure fault (75); everything else is a verdict (1).
 classify_failure() {
-  local step threshold
-  local enospc_steps=() load_steps=()
+  local step
   for step in "${failed_steps[@]}"; do
-    if step_failed_by_enospc "$step"; then
-      enospc_steps+=("$step")
-      continue
-    fi
-    case "$step" in
-      test) test_failed_only_by_timeout "$WORK/test.out" ;;
-      *) false ;;
-    esac || {
+    if ! step_failed_by_enospc "$step"; then
       echo "cargo-ci: verdict (exit 1): step '$step' failed on repository content"
       return 1
-    }
-    load_steps+=("$step")
+    fi
   done
-  if [ "${#load_steps[@]}" -eq 0 ]; then
-    echo "cargo-ci: infrastructure fault (exit 75): failing steps (${failed_steps[*]}) ran out of disk space (ENOSPC: No space left on device); free space and rerun"
-    return 75
-  fi
-  threshold=$(awk -v n="$cpu_count" -v r="$LOAD_THRESHOLD_PER_CPU" 'BEGIN { printf "%.2f", n * r }')
-  if [ -n "$baseline_load1" ] &&
-    awk -v l="$baseline_load1" -v t="$threshold" 'BEGIN { exit !(l + 0 >= t + 0) }'; then
-    echo "cargo-ci: infrastructure fault (exit 75): failing steps (${failed_steps[*]}) are environment-sensitive${enospc_steps[*]:+ (ENOSPC: ${enospc_steps[*]})}; baseline load1=${baseline_load1} >= threshold ${threshold} (${LOAD_THRESHOLD_PER_CPU} x ${cpu_count} CPUs); rerun when the host is quiet"
-    return 75
-  fi
-  echo "cargo-ci: verdict (exit 1): failing steps (${load_steps[*]}) are environment-sensitive but baseline load1=${baseline_load1:-unknown} < threshold ${threshold} (${LOAD_THRESHOLD_PER_CPU} x ${cpu_count} CPUs); a quiet-host failure is a real regression to investigate"
-  return 1
+  echo "cargo-ci: infrastructure fault (exit 75): failing steps (${failed_steps[*]}) ran out of disk space (ENOSPC: No space left on device); free space and rerun"
+  return 75
 }
 
 if [ "${1:-}" = "--classify" ]; then
-  [ "$#" -ge 4 ] || { echo "usage: cargo-ci.sh --classify <work-dir> <load1> <cpus> [failed-step...]" >&2; exit 2; }
-  WORK="$2" baseline_load1="$3" cpu_count="$4"
-  shift 4
+  [ "$#" -ge 2 ] || { echo "usage: cargo-ci.sh --classify <work-dir> [failed-step...]" >&2; exit 2; }
+  WORK="$2"
+  shift 2
   failed_steps=("$@")
   rc=0
   classify_failure || rc=$?
@@ -436,6 +392,12 @@ run_step() {
     local passed_summary
     if passed_summary=$(summarize_pass "$name"); then
       summary+="  ✓ $name: $passed_summary (${elapsed_ms} ms)"$'\n'
+      if [ "$name" = test ]; then
+        awk '/^[[:space:]]*SLOW \[/ {
+          name = $0; sub(/^[^]]*][[:space:]]*/, "", name)
+          if (!seen[name]++) print
+        }' "$WORK/$name.out"
+      fi
     else
       summary+="  ✗ $name: REPORTER FAILED (${elapsed_ms} ms)"$'\n'
       summarize_fail "$name"
@@ -517,8 +479,11 @@ if [ -z "${CARGO_CI_NO_NICE:-}" ]; then
   command -v ionice >/dev/null 2>&1 && NICE_PREFIX+=(ionice -c2 -n7)
 fi
 
-# Host load before this run's first step; the classifier judges it.
-baseline_load1=$(sample_load1)
+if [ "${1:-}" = "--timing" ]; then
+  run_step test "${NICE_PREFIX[@]}" cargo nextest run --workspace --profile timing
+  echo "$summary"
+  exit "$failed"
+fi
 
 # Run all steps (continue through failures so every problem is reported, unlike
 # a short-circuiting `&&` chain). Same checks the inline gate ran.
@@ -579,7 +544,6 @@ fi
 echo "$summary"
 
 if [ "$failed" -ne 0 ]; then
-  cpu_count=$(nproc 2>/dev/null || echo 1)
   rc=0
   classify_failure || rc=$?
   exit "$rc"
