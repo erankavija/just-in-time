@@ -62,6 +62,35 @@ new_repo() { # name
     git checkout -q main
 }
 
+# A code repository ignoring .jit/, a store repository at .jit/, and a branch
+# committed in a linked worktree.
+new_split() { # name
+    local dir="$FIX/$1"
+    git init -q -b main "$dir"
+    cd "$dir" || exit 2
+    git config user.email test@example.com
+    git config user.name Test
+    git config commit.gpgsign false
+    echo '.jit/' > .gitignore
+    echo base > base.txt
+    jit init > /dev/null
+    printf '\n[worktree]\nroot = ".."\n' >> .jit/config.toml
+    git add -A
+    git commit -qm base
+    git init -q -b main .jit
+    git -C .jit config user.email test@example.com
+    git -C .jit config user.name Test
+    git -C .jit config commit.gpgsign false
+    printf '.*.lock\ntmp/\nworktree.json\n' > .jit/.git/info/exclude
+    git -C .jit add -A
+    git -C .jit commit -qm base
+    : > .jit/.git/info/exclude
+    git worktree add -q -b side "$FIX/$1-wt"
+    echo side > "$FIX/$1-wt/side.txt"
+    git -C "$FIX/$1-wt" add side.txt
+    git -C "$FIX/$1-wt" commit -qm side
+}
+
 land_status() { # branch; sets OUT and STATUS
     OUT="$("$LAND" "$1" 2>&1)"; STATUS=$?
 }
@@ -182,11 +211,9 @@ assert "an unknown branch makes no sync commit" equal "$(git rev-parse HEAD)" "$
 
 new_repo data-dir
 issue Pending > /dev/null
-prior="$(git rev-parse HEAD)"
 OUT="$(JIT_DATA_DIR="$PWD/.jit" "$LAND" side 2>&1)"; STATUS=$?
-assert "JIT_DATA_DIR refuses" equal "$STATUS" 1
-assert "the refusal names JIT_DATA_DIR" contains "$OUT" JIT_DATA_DIR
-assert "JIT_DATA_DIR commits nothing" equal "$(git rev-parse HEAD)" "$prior"
+assert "a set JIT_DATA_DIR lands" equal "$STATUS" 0
+assert "a set JIT_DATA_DIR still makes the sync commit" equal "$(git log -1 --format=%s HEAD^1)" 'chore(jit): sync tracker'
 
 new_repo no-entry
 issue Pending > /dev/null
@@ -223,6 +250,75 @@ JIT_LOCK_TIMEOUT=1 jit worktree exec -- sh -c \
 assert "a held lock times out loudly" equal "$(cat .git/nested.status)" 11
 assert "the timeout names the lock" contains "$(cat .git/nested.out)" "Lock timeout"
 assert "a timeout commits nothing" equal "$(git rev-parse HEAD)" "$prior"
+
+# --- separate store: one neutral store commit, none in the code repository
+new_split split
+first="$(issue One)"
+jit issue update "$first" --priority high > /dev/null
+mkdir -p .jit/tmp
+echo x > .jit/tmp/redo.tmp
+echo x > .jit/.some.lock
+echo x > .jit/server.log
+store_prior="$(git -C .jit rev-parse HEAD)"
+code_prior="$(git rev-parse HEAD)"
+land_status side
+assert "split land succeeds" equal "$STATUS" 0
+assert "split store gets one neutral commit" equal "$(git -C .jit rev-list --count "$store_prior"..HEAD)" 1
+assert "split store commit message is neutral" equal "$(git -C .jit log -1 --format=%s)" 'chore(jit): sync tracker'
+assert "split store commit holds the pending record" contains \
+    "$(git -C .jit ls-tree --name-only HEAD issues/)" "$first"
+assert "split machine-local files stay uncommitted" empty \
+    "$(git -C .jit ls-tree -r --name-only HEAD | grep -E 'tmp/|\.lock|worktree\.json|server\.log|server\.pid' || true)"
+assert "split machine-local files stay on disk" contains "$(git -C .jit status --short -uall)" .some.lock
+assert "split code repository gets only the merge" equal "$(git rev-list --count --first-parent "$code_prior"..HEAD)" 1
+assert "split merge has the branch as second parent" equal "$(git rev-parse HEAD^2)" "$(git rev-parse side)"
+assert "split code repository commits nothing under .jit" empty "$(git log --format=%H --name-only "$code_prior"..HEAD | grep -c '^\.jit' | grep -v '^0$' || true)"
+
+new_split split-clean
+store_prior="$(git -C .jit rev-parse HEAD)"
+land_status side
+assert "split with nothing pending lands" equal "$STATUS" 0
+assert "split with nothing pending makes no store commit" equal "$(git -C .jit rev-parse HEAD)" "$store_prior"
+
+new_split split-conflict
+issue Pending > /dev/null
+echo main > clash.txt
+git add clash.txt
+git commit -qm main-clash
+echo side > "$FIX/split-conflict-wt/clash.txt"
+git -C "$FIX/split-conflict-wt" add clash.txt
+git -C "$FIX/split-conflict-wt" commit -qm side-clash
+store_prior="$(git -C .jit rev-parse HEAD)"
+code_prior="$(git rev-parse HEAD)"
+land_status side
+assert "split conflict exits nonzero" equal "$STATUS" 1
+assert "split conflict names the path" contains "$OUT" clash.txt
+assert "split conflict keeps the store commit" equal "$(git -C .jit rev-parse HEAD^)" "$store_prior"
+assert "split conflict aborts the merge" equal "$(git rev-parse HEAD)" "$code_prior"
+assert "split conflict leaves no merge in progress" empty "$(git status --short)"
+
+# --- any other store location refuses before any commit
+new_repo elsewhere
+issue Pending > /dev/null
+git rm -rq --cached .jit
+git commit -qm untrack
+mv .jit "$FIX/elsewhere-store"
+prior="$(git rev-parse HEAD)"
+OUT="$(JIT_DATA_DIR="$FIX/elsewhere-store" "$LAND" side 2>&1)"; STATUS=$?
+assert "a store outside any repository refuses" equal "$STATUS" 1
+assert "the refusal names the data root" contains "$OUT" "$FIX/elsewhere-store"
+assert "the location refusal commits nothing" equal "$(git rev-parse HEAD)" "$prior"
+
+new_split nested
+mkdir -p sub
+git -C .jit rev-parse --show-toplevel > /dev/null
+mv .jit sub/store
+git -C sub/store status > /dev/null
+prior="$(git rev-parse HEAD)"
+OUT="$(JIT_DATA_DIR="$PWD/sub/store/issues" "$LAND" side 2>&1)"; STATUS=$?
+assert "a store below its repository top refuses" equal "$STATUS" 1
+assert "the nested refusal names the data root" contains "$OUT" sub/store/issues
+assert "the nested refusal commits nothing" equal "$(git rev-parse HEAD)" "$prior"
 
 echo
 echo "passed: $PASS failed: $FAIL"

@@ -42,9 +42,19 @@ clean result before landing the next:
 .agents/skills/jit-execution-lead/scripts/land.sh worktree-agent-<short-id>
 ```
 
-The script commits pending tracker state and merges under the repository write
-lock. On a conflict it aborts the merge and names the paths; resolve them by
-hand. Repair a failing merge before the next one.
+The script takes the store from the data root `jit worktree info` resolves, and
+under the repository write lock commits its pending state as one
+`chore(jit): sync tracker` commit, then merges. Machine-local files (locks,
+`tmp/`, `worktree.json`, the server log and pid file) are never committed.
+
+- Store inside the code checkout: the commit is in the code repository, covering
+  the store directory.
+- Store that is the top level of its own Git repository: the commit is in the
+  store repository, and the code repository gets only the merge.
+- Any other store location is refused before any commit.
+
+On a conflict it aborts the merge, keeps the store commit, and names the paths;
+resolve them by hand. Repair a failing merge before the next one.
 
 ## 5. Reclaim
 
