@@ -26620,3 +26620,5 @@
 {"id":"0cc337ab-22a3-48d4-aa1d-e2a25d43f9c2","issue_id":"01435977-6d0c-4373-9c58-94021590eede","priority":"normal","timestamp":"2026-11-15T22:48:20.559089329Z","title":"Validation reports gate states whose named run record is absent","type":"issue_created"}
 {"gate_key":"cargo-ci","id":"246ceb0d-1032-4e3a-b43d-11ab6e293f46","issue_id":"01435977-6d0c-4373-9c58-94021590eede","timestamp":"2026-11-15T22:48:25.044309283Z","type":"gate_added"}
 {"gate_key":"code-review","id":"828b600d-716b-4252-8ad2-be30cb76c6e0","issue_id":"01435977-6d0c-4373-9c58-94021590eede","timestamp":"2026-11-15T22:48:25.044309283Z","type":"gate_added"}
+{"from":"ready","id":"aaaab050-4783-404e-a302-481b77e1ef5a","issue_id":"01435977-6d0c-4373-9c58-94021590eede","timestamp":"2026-11-15T22:50:17.197091990Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:worker-01435977","id":"c60494b7-7156-46c6-a23a-67eed4c26677","issue_id":"01435977-6d0c-4373-9c58-94021590eede","timestamp":"2026-11-15T22:50:17.197091990Z","type":"issue_claimed"}
