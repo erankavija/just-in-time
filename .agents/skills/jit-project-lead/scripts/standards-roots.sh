@@ -1,0 +1,54 @@
+# shellcheck shell=bash
+# Sourced by standards-scan.sh and standards-fix.sh (not executable).
+#
+# resolve_roots <code-root|""> <store|"">
+#   Sets and exports the absolute `root` (code root: documents, jit working
+#   directory) and `store` (tracker data root: configuration and issues).
+#   An omitted code root defaults to `jit worktree info --field code_root` in
+#   the invocation directory; an omitted store to `--field data_root` in the
+#   code root. Both work outside Git and before the first commit. Pins the
+#   result with JIT_DATA_DIR and JIT_WORKTREE_ROOT so every jit call agrees.
+#   Exits 2 naming the path tried when either cannot be resolved.
+
+resolve_roots() {
+    local given_root="$1" given_store="$2" err out
+    err="$(mktemp)"
+
+    if [[ -n "$given_root" ]]; then
+        if [[ ! -d "$given_root" ]]; then
+            echo "ERROR: code root $given_root is not a directory." >&2
+            rm -f "$err"
+            exit 2
+        fi
+        root="$(cd "$given_root" && pwd)"
+    elif ! root="$(jit worktree info --field code_root 2> "$err")" || [[ "$root" != /* ]]; then
+        echo "ERROR: cannot resolve the code root from $PWD." >&2
+        cat "$err" >&2
+        rm -f "$err"
+        exit 2
+    fi
+
+    if [[ -n "$given_store" ]]; then
+        if [[ ! -d "$given_store" ]]; then
+            echo "ERROR: store $given_store is not a directory." >&2
+            rm -f "$err"
+            exit 2
+        fi
+        store="$(cd "$given_store" && pwd)"
+        if ! out="$(cd "$root" && JIT_DATA_DIR="$store" jit worktree info --field data_root 2> "$err")" \
+            || [[ "$out" != /* ]]; then
+            echo "ERROR: store $store is not a usable jit store." >&2
+            cat "$err" >&2
+            rm -f "$err"
+            exit 2
+        fi
+    elif ! store="$(cd "$root" && jit worktree info --field data_root 2> "$err")" || [[ "$store" != /* ]]; then
+        echo "ERROR: cannot resolve the store from code root $root." >&2
+        cat "$err" >&2
+        rm -f "$err"
+        exit 2
+    fi
+    rm -f "$err"
+
+    export JIT_DATA_DIR="$store" JIT_WORKTREE_ROOT="$root"
+}

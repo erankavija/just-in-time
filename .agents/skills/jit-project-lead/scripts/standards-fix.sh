@@ -22,7 +22,7 @@
 # Storage boundary:
 #   Every issue mutation is routed through the jit CLI (`jit issue show` to
 #   read the current title/description, `jit issue update` to write the
-#   correction). We never parse or write .jit/issues/*.json directly, so
+#   correction). We never parse or write the store's issue files directly, so
 #   issue writes preserve the CLI's configured event and atomicity contracts.
 #
 #   No mechanical rule in the scanner targets a document — every document
@@ -33,8 +33,12 @@
 #   publication contract.
 #
 # Usage:
-#   .agents/skills/jit-project-lead/scripts/standards-fix.sh [<project-root>] [--findings <file>] [--dry-run]
-#     project-root defaults to the current directory; must contain .jit/.
+#   .agents/skills/jit-project-lead/scripts/standards-fix.sh [<code-root>] [--store <store>] [--findings <file>] [--dry-run]
+#     code-root          checkout the scanner reads documents from; defaults to
+#                        the code root jit resolves in the current directory
+#                        (`jit worktree info --field code_root`).
+#     --store <store>    tracker store whose issues are corrected; defaults to
+#                        the data root jit resolves (`--field data_root`).
 #     --findings <file>  consume this scanner-output file instead of running
 #                        the scanner (also accepted on stdin if piped).
 #     --dry-run          report the corrections without writing them.
@@ -57,17 +61,30 @@
 #
 # Exit codes:
 #   0 — completed (corrections, if any, reported on stdout)
-#   2 — bad invocation (.jit/ missing; python3/base64/gawk/jit unavailable; scan failed)
+#   2 — bad invocation (code root or store unresolvable, the message names the
+#       path tried; python3/base64/gawk/jit unavailable; scan failed)
 
 set -euo pipefail
 
-root="."
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=standards-roots.sh disable=SC1091
+source "$script_dir/standards-roots.sh"
+
+root=""
+store=""
+given_root=""
+given_store=""
 findings_file=""
 dry_run=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --findings)
             findings_file="$2"
+            shift 2
+            ;;
+        --store)
+            [[ $# -ge 2 ]] || { echo "ERROR: --store needs a path." >&2; exit 2; }
+            given_store="$2"
             shift 2
             ;;
         --dry-run)
@@ -79,7 +96,7 @@ while [[ $# -gt 0 ]]; do
             exit 2
             ;;
         *)
-            root="$1"
+            given_root="$1"
             shift
             ;;
     esac
@@ -92,12 +109,8 @@ for tool in python3 base64 gawk jit; do
     fi
 done
 
-if [[ ! -d "$root/.jit" ]]; then
-    echo "ERROR: $root/.jit not found. Run from a jit project root or pass one." >&2
-    exit 2
-fi
+resolve_roots "$given_root" "$given_store"
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 scanner="$script_dir/standards-scan.sh"
 
 # --- Obtain findings ------------------------------------------------------
@@ -114,7 +127,7 @@ if [[ -n "$findings_file" ]]; then
 elif [[ ! -t 0 ]]; then
     cat > "$findings"
 else
-    if ! "$scanner" "$root" > "$findings" 2> /dev/null; then
+    if ! "$scanner" "$root" --store "$store" > "$findings" 2> /dev/null; then
         echo "ERROR: scanner failed against $root." >&2
         exit 2
     fi

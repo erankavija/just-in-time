@@ -33,6 +33,8 @@ FIXER="$SCRIPT_DIR/standards-fix.sh"
 for tool in jit jq gawk; do
     command -v "$tool" > /dev/null 2>&1 || { echo "ERROR: '$tool' not on PATH"; exit 2; }
 done
+# shellcheck source=standards-test-fixtures.sh disable=SC1091
+source "$SCRIPT_DIR/standards-test-fixtures.sh"
 [[ -x "$SCANNER" ]] || { echo "ERROR: scanner not found at $SCANNER"; exit 2; }
 [[ -x "$FIXER" ]]   || { echo "ERROR: fixer not found at $FIXER"; exit 2; }
 
@@ -247,9 +249,61 @@ if [[ "$(labels_of "$LABEL")" == "$LABEL_LABELS_BEFORE" ]] && labels_of "$LABEL"
 if [[ "$(sha256sum "$FIX/docs/math.md" | cut -d' ' -f1)" == "$DOC_SHA_BEFORE" ]]; then pass "REQ-03: judgment-only document left byte-identical"; else fail "document was modified"; fi
 
 # Idempotence: a second run applies nothing (only the excluded skip records).
-"$FIXER" "$FIX" > "$REPORT2" 2>/dev/null
+"$SCANNER" "$FIX" > "$AFTER" 2>/dev/null
+"$FIXER" "$FIX" --findings "$AFTER" > "$REPORT2" 2>/dev/null
 APPLIED2="$(jq -c 'select(.action=="applied")' "$REPORT2" 2>/dev/null | wc -l | tr -d ' ')"
 if [[ "$APPLIED2" -eq 0 ]]; then pass "idempotent: second run applies no correction"; else fail "second run applied $APPLIED2 corrections"; fi
+
+# --- Separate roots: code root and store (REQ-01..REQ-05) ------------------
+SPLIT_ID="$(build_split "$FIX.split")"
+PLAIN_ID="$(build_plain "$FIX.plain")"
+# shellcheck disable=SC2329  # invoked via trap
+cleanup_roots() { rm -rf "$FIX.empty" "$FIX.split" "$FIX.split-wt" "$FIX.plain" "$FIX.plain-store"; }
+trap 'cleanup; cleanup_roots' EXIT
+split_desc() { (cd "$FIX.split" && jit issue show "$1" --field description 2> /dev/null); }
+plain_desc() { (cd "$FIX.plain" && JIT_DATA_DIR="$FIX.plain-store" jit issue show "$1" --field description 2> /dev/null); }
+
+# REQ-03 / REQ-01: from a linked worktree with no .jit, defaults correct the shared store.
+if [[ ! -e "$FIX.split-wt/.jit" ]]; then pass "fixture worktree carries no .jit"; else fail "fixture worktree has a .jit"; fi
+(cd "$FIX.split-wt" && "$SCANNER" > "$BEFORE" 2> /dev/null && "$FIXER" --findings "$BEFORE" > "$REPORT" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]]; then pass "REQ-03: fix from a linked worktree exits 0"; else fail "REQ-03: fix from a linked worktree failed"; fi
+if jq -e --arg t "$SPLIT_ID" 'select(.target==$t and .rule=="STD-CRIT-UNMARKED" and .action=="applied")' "$REPORT" > /dev/null 2>&1; then pass "REQ-03: fix reports the correction"; else fail "REQ-03: correction not reported"; fi
+if [[ "$(split_desc "$SPLIT_ID")" == *"[hard] REQ-01:"* ]]; then pass "REQ-03: correction lands in the shared store"; else fail "REQ-03: shared store issue unchanged"; fi
+if [[ ! -e "$FIX.split-wt/.jit" ]]; then pass "REQ-03: the worktree still carries no .jit"; else fail "REQ-03: fix created a .jit in the worktree"; fi
+
+# REQ-01 / REQ-02 / REQ-05: explicit code root and store outside Git; a decoy
+# .jit in the code root is neither read nor written.
+mkdir -p "$FIX.plain/.jit"
+(cd "$FIX" && "$SCANNER" "$FIX.plain" --store "$FIX.plain-store" > "$BEFORE" 2> /dev/null && "$FIXER" "$FIX.plain" --store "$FIX.plain-store" --findings "$BEFORE" > "$REPORT" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]]; then pass "REQ-05: fix outside Git exits 0"; else fail "REQ-05: fix outside Git failed"; fi
+if [[ "$(plain_desc "$PLAIN_ID")" == *"[hard] REQ-01:"* ]]; then pass "REQ-01: explicit store receives the correction"; else fail "REQ-01: explicit store unchanged"; fi
+if [[ -z "$(ls -A "$FIX.plain/.jit")" ]]; then pass "REQ-02: the code root's .jit is untouched"; else fail "REQ-02: fix wrote into the code root's .jit"; fi
+rmdir "$FIX.plain/.jit" 2> /dev/null
+
+# REQ-01: dry run through the scanner leaves the store unchanged.
+PLAIN2="$(cd "$FIX.plain" && JIT_DATA_DIR="$FIX.plain-store" jit issue create "Second plain issue" -d "$BAD_ISSUE_DESC" --force --json 2> /dev/null | jq -r '.short_id')"
+(cd "$FIX.plain" && JIT_DATA_DIR="$FIX.plain-store" "$SCANNER" > "$BEFORE" 2> /dev/null && JIT_DATA_DIR="$FIX.plain-store" "$FIXER" --dry-run --findings "$BEFORE" > "$REPORT" 2> /dev/null)
+if jq -e --arg t "$PLAIN2" 'select(.target==$t and .action=="dry-run")' "$REPORT" > /dev/null 2>&1 && [[ "$(plain_desc "$PLAIN2")" != *"[hard]"* ]]; then pass "REQ-01: omitted store defaults to the resolved data root"; else fail "REQ-01: default store not used"; fi
+
+# REQ-05: a Git checkout with no commit.
+NOCOMMIT="$FIX.nocommit"
+mkdir -p "$NOCOMMIT" && (cd "$NOCOMMIT" && git init -q && jit init > /dev/null 2>&1)
+NC_ID="$(cd "$NOCOMMIT" && jit issue create "Uncommitted store issue" -d "$BAD_ISSUE_DESC" --force --json 2> /dev/null | jq -r '.short_id')"
+(cd "$NOCOMMIT" && "$SCANNER" > "$BEFORE" 2> /dev/null && "$FIXER" --findings "$BEFORE" > /dev/null 2>&1)
+if [[ "$(cd "$NOCOMMIT" && jit issue show "$NC_ID" --field description 2> /dev/null)" == *"[hard] REQ-01:"* ]]; then pass "REQ-05: fix in a checkout with no commit corrects the issue"; else fail "REQ-05: fix with no commit failed"; fi
+rm -rf "$NOCOMMIT"
+
+# REQ-04: an unresolvable store exits 2 naming the path tried.
+ERR="$("$FIXER" "$FIX.plain" --store "$FIX/missing-store" 2>&1 > /dev/null < /dev/null)"; RC=$?
+if [[ "$RC" -eq 2 && "$ERR" == *"$FIX/missing-store"* ]]; then pass "REQ-04: explicit missing store exits 2 naming the path"; else fail "REQ-04: rc=$RC err=$ERR"; fi
+EMPTY="$FIX.empty"; mkdir -p "$EMPTY"
+ERR="$(cd "$EMPTY" && "$FIXER" 2>&1 > /dev/null < /dev/null)"; RC=$?
+if [[ "$RC" -eq 2 && "$ERR" == *"$EMPTY"* ]]; then pass "REQ-04: unresolvable default store exits 2 naming the path"; else fail "REQ-04: rc=$RC err=$ERR"; fi
+
+# REQ-06: the usage text documents both inputs.
+if grep -q -- '<code-root>' "$FIXER" && grep -q -- '--store <store>' "$FIXER"; then pass "REQ-06: usage documents code root and store"; else fail "REQ-06: usage text incomplete"; fi
 
 # --- Summary --------------------------------------------------------------
 echo
