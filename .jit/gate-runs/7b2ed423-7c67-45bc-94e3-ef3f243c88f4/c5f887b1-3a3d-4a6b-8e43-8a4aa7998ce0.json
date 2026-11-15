@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-7b2ed423",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "182e37cc5a8ca287b538e6bafc52953da6370c92",
+  "completed_at": "2026-11-15T20:38:42.727262254Z",
+  "duration_ms": 102083,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The issue-scoped documentation is accurate and discoverable, and all three prior blocking findings are addressed.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "7b2ed423-7c67-45bc-94e3-ef3f243c88f4",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "c5f887b1-3a3d-4a6b-8e43-8a4aa7998ce0",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-15T20:37:00.643914082Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: configured `task` is a leaf, and the resolved DAG shows no children. I inspected commits `62e6c1b99`, `9cfac9269`, `b7cd2b8e2`, and `182e37cc5` individually with rename detection. Uncommitted tracker changes were excluded.\n\nThe current guide covers setup, migration, shared-store discovery, store commits, and the landing gate, with the required entry links. All three prior blocking findings are addressed: checker executability, landing-script installation, and migration of existing linked worktrees.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The issue-scoped documentation is accurate and discoverable, and all three prior blocking findings are addressed.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

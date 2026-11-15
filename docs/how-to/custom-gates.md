@@ -1182,4 +1182,5 @@ The key insight: **any workflow with quality requirements can use gates**.
 
 - [Core Model - Gates](../concepts/core-model.md#gates) - Conceptual understanding
 - [CLI Reference - Gate Commands](../reference/cli-commands.md#gate-commands) - Complete command syntax
+- [Separate Store Repository](separate-store-repository.md#hold-dependents-until-merge) - A landing gate that holds dependents until merge
 - [First Workflow Tutorial](../tutorials/first-workflow.md) - Gate usage in practice

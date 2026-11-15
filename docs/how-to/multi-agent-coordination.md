@@ -213,6 +213,12 @@ jit issue show <issue-id>
 jit query all
 ```
 
+### Sharing One Store
+
+To share one store across every checkout without committing tracker state to
+code branches, keep it in its own repository: see [Keep the Tracker Store in Its
+Own Git Repository](separate-store-repository.md).
+
 ### Writing Issues
 
 Writing from a linked checkout succeeds only once the repository declares
@@ -639,6 +645,7 @@ git rev-parse --git-common-dir
 
 - [Tutorial: Parallel Work with Git Worktrees](../tutorials/parallel-work-worktrees.md)
 - [jit worktree and jit validate Reference](../reference/worktree-validate.md)
+- [Separate Store Repository](separate-store-repository.md)
 - [Configuration Reference](../reference/configuration.md)
 - [CLI Commands Reference](../reference/cli-commands.md)
 - Design document: `dev/archive/ad601a15-parallel-work/design/worktree-parallel-work.md`

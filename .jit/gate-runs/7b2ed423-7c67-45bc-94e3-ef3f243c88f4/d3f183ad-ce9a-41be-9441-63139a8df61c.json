@@ -1,0 +1,56 @@
+{
+  "branch": "worktree-agent-7b2ed423",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "9cfac9269c34c9870b6978863fcb0a923e26ae90",
+  "completed_at": "2026-11-15T20:35:34.353237596Z",
+  "duration_ms": 109685,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/separate-store-repository.md",
+        "id": "F1",
+        "line": 123,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Make scripts/landed.sh executable before committing it, or invoke it through bash in the gate command."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/separate-store-repository.md",
+        "id": "F2",
+        "line": 69,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Document and link the prerequisite for obtaining and installing the packaged landing script; plain jit init does not install it."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/separate-store-repository.md",
+        "id": "F3",
+        "line": 31,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Explain how existing linked worktrees migrate away from their local stores before claiming every checkout shares the primary store."
+      }
+    ],
+    "summary": "The guide omits checker executability, landing-script installation, and migration of existing linked-worktree stores.",
+    "verdict": "fail"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "7b2ed423-7c67-45bc-94e3-ef3f243c88f4",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "d3f183ad-ce9a-41be-9441-63139a8df61c",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-15T20:33:44.667317143Z",
+  "status": "failed",
+  "stderr": "grep: /tmp/w7b2ed423/tmp.o1XenlNVgp: binary file matches\n--- agent stderr (first 12 of 24614 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.169.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-7b2ed423\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1e0ea-777e-7ed3-a04e-122df6df1e63\n--------\n--- 24602 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `task` is at the maximum configured hierarchy level, and the resolved DAG shows no children. I inspected tagged commits `62e6c1b99` and `9cfac9269` individually with rename detection, then checked their documentation against current sources. Uncommitted tracker changes were excluded.\n\nThe guide covers the intended layout and has the required entry links, but three workflow gaps remain.\n\n1. **F1 — Medium, blocking, issue-impact:** [separate-store-repository.md:123](docs/how-to/separate-store-repository.md#L123) invokes `./scripts/landed.sh` without instructing readers to make it executable. Saving the supplied script normally leaves it non-executable, producing an error run instead of checking landing status. Add `chmod +x scripts/landed.sh` before committing it, or use `--checker-command \"bash scripts/landed.sh\"`.\n\n2. **F2 — Medium, blocking, issue-impact:** [separate-store-repository.md:69](docs/how-to/separate-store-repository.md#L69) requires the packaged landing script without explaining how to install it. The preceding plain `jit init` does not install that asset. Add an explicit prerequisite linking to [obtaining and applying repository profiles](docs/reference/profiles.md#obtaining-a-package), and require the script to be installed before its invocation.\n\n3. **F3 — Medium, blocking, issue-impact:** [separate-store-repository.md:31](docs/how-to/separate-store-repository.md#L31) migrates only the primary checkout’s store, then claims every checkout shares it. Existing linked worktrees retain their local stores, which discovery selects before considering the primary store. Add migration instructions to reconcile outstanding tracker edits, incorporate the code repository’s store-removal commit into existing branches, and confirm each linked checkout has no local initialized store and resolves the shared `data_root`.\n\nTotal findings: 3\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"The guide omits checker executability, landing-script installation, and migration of existing linked-worktree stores.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Make scripts/landed.sh executable before committing it, or invoke it through bash in the gate command.\",\"file\":\"docs/how-to/separate-store-repository.md\",\"line\":123},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Document and link the prerequisite for obtaining and installing the packaged landing script; plain jit init does not install it.\",\"file\":\"docs/how-to/separate-store-repository.md\",\"line\":69},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Explain how existing linked worktrees migrate away from their local stores before claiming every checkout shares the primary store.\",\"file\":\"docs/how-to/separate-store-repository.md\",\"line\":31}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
