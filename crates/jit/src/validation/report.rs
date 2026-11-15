@@ -27,6 +27,7 @@ wire_vocabulary! {
         EnforcementDrift = "enforcement-drift",
         ReviewPlaceholder = "review-placeholder",
         DocumentReference = "document-reference",
+        GateRunReference = "gate-run-reference",
     }
 }
 
@@ -245,8 +246,9 @@ pub enum Selection {
 }
 
 impl Selection {
-    /// The issue records whose document references this view can judge.
-    pub(crate) fn document_issues<'a>(
+    /// The issue records whose document references and named latest runs this
+    /// view can judge.
+    pub(crate) fn validation_issues<'a>(
         &self,
         records: &'a crate::domain::queries::IndexedIssues,
         templates: &TemplateRegistry,

@@ -1,7 +1,7 @@
 # jit worktree and jit validate Command Reference
 
 > **Diátaxis Type:** Reference  
-> **Last Updated:** 2026-08-16
+> **Last Updated:** 2026-11-16
 
 CLI reference for worktree information and repository validation commands.
 
@@ -377,7 +377,9 @@ behavior depends on the arguments.
   uniqueness, type-hierarchy, and any project graph rules) and the built-in
   integrity checks — broken dependency references, gate references absent from
   the registry, DAG cycles, issues isolated from the dependency graph, redundant
-  (transitively-reducible) edges, and record fidelity:
+  (transitively-reducible) edges, gate states whose named latest run has no
+  record (one `gate-run-reference` error per state, naming the issue, gate key,
+  and run id), and record fidelity:
   the index, issue records, gate-run results, verdict records, archive evidence,
   and event log each decode and reproduce what the writer would publish, and no event id appears on
   more than one line. An event log that does not parse is one finding naming its
@@ -413,7 +415,8 @@ Every mode above except whole-repository validation is a view: a selection of
 the one whole-repository report. Rules evaluate over the whole repository, and
 the view keeps the findings its selection admits, so a coverage child or
 dependency target outside the selected issue or scope still counts. Views skip
-the history reads. Selections differ only in what they admit:
+the history reads; a `gate-run-reference` finding needs only the run each gate
+state names, addressed by key. Selections differ only in what they admit:
 
 - **Unloadable rule set.** The per-issue, selected-rule, and scope views report
   it as the `rules-file` finding; `--explain` fails with that finding's message.
@@ -527,8 +530,8 @@ repository its repairs leave). It signals findings by exiting non-zero:
 
 - **Declarative-rule errors** — whole-repo or per-issue.
 - **Repository-integrity failures** — a broken dependency, a DAG cycle, an
-  isolated issue, a redundant edge, an unknown gate reference, or a stored record
-  that fails fidelity checks. A `--scope` error finding reports the same way.
+  isolated issue, a redundant edge, an unknown gate reference, a gate state
+  naming an absent run, or a stored record that fails fidelity checks. A `--scope` error finding reports the same way.
 - **Check failures** under `--explain`, `--branch-drift`, or `--leases`.
 
 It fails as a usage error when `--dry-run` is given without `--fix`, and on the

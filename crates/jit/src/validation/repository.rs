@@ -216,6 +216,9 @@ pub struct ReportInputs {
     pub history: Option<HistoryVerdicts>,
     /// Findings resolved from captured document-reference evidence.
     pub document_references: Vec<ReportFinding>,
+    /// Findings resolved from captured latest-run evidence, from
+    /// [`gate_run_reference_findings`].
+    pub gate_run_references: Vec<ReportFinding>,
 }
 
 /// Verdicts whose evidence lies outside the captured image. Each `Err` holds
@@ -259,6 +262,42 @@ pub(crate) fn document_reference_findings<'a>(
             }
             Ok(findings)
         })
+}
+
+/// One error per gate state of `issues` whose named latest run has no record
+/// in `image`, which must hold each such record path (any read mode).
+pub(crate) fn gate_run_reference_findings<'a>(
+    image: &RepositoryImage,
+    issues: impl IntoIterator<Item = &'a Issue>,
+) -> Result<Vec<ReportFinding>> {
+    use crate::repository_state::RepositoryEntry;
+
+    issues
+        .into_iter()
+        .flat_map(|issue| {
+            issue
+                .named_gate_runs()
+                .into_iter()
+                .map(move |(key, run)| (issue, key, run))
+        })
+        .filter_map(|(issue, key, run)| {
+            let path = VirtualPath::gate_run_record(&issue.id, run);
+            match image.entry(&path) {
+                Ok(RepositoryEntry::File { .. } | RepositoryEntry::FileKind { .. }) => None,
+                Ok(_) => Some(Ok(ReportFinding::built_in(
+                    BuiltInPass::GateRunReference,
+                    Some(issue.id.clone()),
+                    Severity::Error,
+                    format!(
+                        "Gate '{key}' of issue '{}' names run '{run}', which has no record at {}",
+                        issue.id,
+                        path.repository_relative()
+                    ),
+                ))),
+                Err(error) => Some(Err(error.into())),
+            }
+        })
+        .collect()
 }
 
 /// The whole-repository validation report.
@@ -413,6 +452,7 @@ pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> Valid
     let rules = declarations.rules();
     let rules_loaded = declarations.rules_loaded();
     let mut findings = inputs.document_references.clone();
+    findings.extend(inputs.gate_run_references.iter().cloned());
     let rules_file_message = declarations
         .rules_load_error()
         .map(|error| format!("config error: {error:#}"));
@@ -1187,6 +1227,7 @@ mod tests {
                 now: Utc::now(),
                 history: None,
                 document_references: Vec::new(),
+                gate_run_references: Vec::new(),
             },
         )
     }
@@ -1280,6 +1321,7 @@ mod tests {
                     now: Utc::now(),
                     history,
                     document_references: Vec::new(),
+                    gate_run_references: Vec::new(),
                 },
             ))
         };

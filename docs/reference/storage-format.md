@@ -419,6 +419,9 @@ with an error naming the line.
 A recorded gate run lives at `gate-runs/<issue-id>/<run-id>.json`. The issue's
 gate state names its latest run in `run_id`; latest-run views read that record
 without scanning prior runs. A gate state without `run_id` has no latest run.
+A gate state naming a run that has no record is store damage: `jit validate`
+reports it as a `gate-run-reference` error, and reading that issue's latest
+runs, as `jit issue show` does, fails naming the issue, gate key, and run id.
 The record's fields and serialization are specified in
 [Storage Record Layout](storage-records.md#gate-run-records).
 Checker location, checkout evidence and checkout-mismatch refusal follow

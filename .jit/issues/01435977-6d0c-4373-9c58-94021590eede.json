@@ -13,14 +13,16 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "status": "pending",
-      "updated_at": "2026-11-15T22:48:25.044309283Z",
-      "updated_by": null
+      "run_id": "623192b2-7543-4e5b-9a13-8cabe5995bfb",
+      "status": "passed",
+      "updated_at": "2026-11-15T23:06:47.029045240Z",
+      "updated_by": "auto:executor"
     },
     "code-review": {
-      "status": "pending",
-      "updated_at": "2026-11-15T22:48:25.044309283Z",
-      "updated_by": null
+      "run_id": "88c2b12c-a73a-4e3d-a05e-3ed94758c4d7",
+      "status": "passed",
+      "updated_at": "2026-11-15T23:09:24.139440290Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "01435977-6d0c-4373-9c58-94021590eede",
@@ -31,5 +33,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Validation reports gate states whose named run record is absent",
-  "updated_at": "2026-11-15T22:50:17.197091990Z"
+  "updated_at": "2026-11-15T23:09:24.139440290Z"
 }

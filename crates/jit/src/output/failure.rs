@@ -544,8 +544,9 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
     }
 
     // A missing storage-backed resource is a typed not-found condition (exit 3):
-    // an issue or gate key (either backend), a gate-run record, a gate preset, the
-    // repository itself, or a lease. Classified by downcast, not message text.
+    // an issue or gate key (either backend), a gate-run record (also one a gate
+    // state names), a gate preset, the repository itself, or a lease. Classified
+    // by downcast, not message text.
     if error
         .downcast_ref::<crate::storage::IssueNotFoundError>()
         .is_some()
@@ -560,6 +561,9 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         .is_some()
         || error
             .downcast_ref::<crate::storage::GateRunNotFoundError>()
+            .is_some()
+        || error
+            .downcast_ref::<crate::commands::NamedGateRunMissingError>()
             .is_some()
     {
         return ErrorCode::GateNotFound;
@@ -900,6 +904,15 @@ mod exit_code_projection_tests {
             ),
             (
                 crate::storage::IssueNotFoundError::new(crate::test_utils::issue_id(86)).into(),
+                3,
+            ),
+            (
+                crate::commands::NamedGateRunMissingError {
+                    issue_id: crate::test_utils::issue_id(86),
+                    gate_key: "tests".parse().unwrap(),
+                    run_id: crate::test_utils::gate_run_id(1),
+                }
+                .into(),
                 3,
             ),
             (IoError::new(ErrorKind::NotFound, "missing").into(), 3),

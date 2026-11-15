@@ -63,9 +63,8 @@ fn test_gate_status_no_prior_runs_shows_not_run_message() {
 
 #[test]
 fn test_issue_show_errors_on_corrupt_gate_run() {
-    // A corrupt run record must make `issue show --json` fail loudly instead
-    // of silently omitting the run. The deserialize cause and offending path
-    // are in the error's source chain.
+    // A corrupt run record must make `issue show --json` fail loudly, naming
+    // the offending record, instead of silently omitting the run.
     let temp = JitCli::initialised().unwrap();
     let issue_id = add_auto_gate_issue(&temp, "test-gate", "exit 0");
 
@@ -78,11 +77,9 @@ fn test_issue_show_errors_on_corrupt_gate_run() {
     let run_id =
         serde_json::from_value(issue["gates_status"]["test-gate"]["run_id"].clone()).unwrap();
 
-    let result_path = temp.root().join(".jit").join(
-        jit::repository_state::VirtualPath::gate_run_record(&issue_id.parse().unwrap(), &run_id)
-            .relative()
-            .as_path(),
-    );
+    let record =
+        jit::repository_state::VirtualPath::gate_run_record(&issue_id.parse().unwrap(), &run_id);
+    let result_path = temp.root().join(".jit").join(record.relative().as_path());
     fs::create_dir_all(result_path.parent().unwrap()).unwrap();
     fs::write(&result_path, "{ this is not valid json").unwrap();
 
@@ -94,16 +91,14 @@ fn test_issue_show_errors_on_corrupt_gate_run() {
         .stdout
         .clone();
 
-    // The command must fail loudly with the gate-run load context instead of
-    // silently succeeding with an omitted run.
     let envelope: serde_json::Value = serde_json::from_slice(&output)
         .unwrap_or_else(|error| panic!("expected a JSON failure envelope: {error}; {output:?}"));
     let message = envelope["error"]["message"]
         .as_str()
         .expect("failure envelope carries an error message");
     assert!(
-        message.contains("Failed to load gate runs for issue"),
-        "expected a contextual gate-run load error, got: {envelope}"
+        message.contains(&record.repository_relative()),
+        "expected an error naming the corrupt run record, got: {envelope}"
     );
 }
 

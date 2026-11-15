@@ -670,11 +670,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
         S: crate::storage::RepositoryStateStore,
     {
         let enriched_deps = self.get_dependencies_enriched(&issue);
-        let (gate_runs, _) = self
-            .exec
-            .gates()
-            .get_last_gate_runs_for_issue(&issue.id)
-            .with_context(|| format!("Failed to load gate runs for issue {}", issue.id))?;
+        let (gate_runs, _) = self.exec.gates().get_last_gate_runs_for_issue(&issue.id)?;
         let documents = self.exec.documents().issue_documents(&issue)?;
         Ok(crate::commands::IssueShowResponse {
             documents,
@@ -4427,5 +4423,31 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             created.issue,
             executor.storage.load_issue(&created.issue.id).unwrap()
         );
+    }
+
+    #[test]
+    fn test_show_response_fails_naming_the_gate_state_whose_run_is_absent() {
+        use crate::commands::test_helpers::{seed_issue_naming_absent_runs, setup};
+        let executor = setup();
+        let run = crate::test_utils::gate_run_id(1);
+        let issue = seed_issue_naming_absent_runs(executor.storage(), 1, &[("tests", run.clone())]);
+
+        let error = executor.issues().show_response(issue.clone()).unwrap_err();
+
+        let missing = error
+            .downcast_ref::<crate::commands::NamedGateRunMissingError>()
+            .unwrap_or_else(|| panic!("{error:#}"));
+        assert_eq!(
+            (
+                &missing.issue_id,
+                missing.gate_key.as_str(),
+                &missing.run_id
+            ),
+            (&issue.id, "tests", &run)
+        );
+        let message = error.to_string();
+        for named in [issue.id.as_str(), "tests", run.as_str()] {
+            assert!(message.contains(named), "{message}");
+        }
     }
 }

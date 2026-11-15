@@ -577,6 +577,17 @@ impl Issue {
             .collect()
     }
 
+    /// Each gate state's key with the latest run it names, ordered by key.
+    pub fn named_gate_runs(&self) -> Vec<(&GateKey, &GateRunId)> {
+        let mut named = self
+            .gates_status
+            .iter()
+            .filter_map(|(key, state)| Some((key, state.run_id.as_ref()?)))
+            .collect::<Vec<_>>();
+        named.sort_unstable();
+        named
+    }
+
     /// Derive the readiness correction the dependency graph demands for this
     /// issue, or `None` when the stored state already agrees with the graph.
     ///
