@@ -1595,7 +1595,7 @@ jit gate define <KEY> --title <TITLE> --description <DESCRIPTION> [OPTIONS]
 - `--auto` - Convenience flag for `--mode auto` (overrides `--mode` when both are given)
 - `--checker-command <COMMAND>` - Command to run for automated gates
 - `--timeout <SECONDS>` - Checker timeout in seconds (default: 300)
-- `--working-dir <PATH>` - Working directory for checker (relative to repo root)
+- `--working-dir <PATH>` - Checker directory relative to the resolved code root; see [Data and Worktree Roots](storage-format.md#data-and-worktree-roots) for checkout selection and refusal
 - `--pass-context` - Pass structured context (issue data, run history, prompt) to checker via `JIT_CONTEXT_FILE`
 - `--prompt <TEXT>` - Inline prompt/instructions included in context
 - `--prompt-file <PATH>` - Path to prompt file (relative to repo root), read at check time; takes precedence over `--prompt`
@@ -1660,7 +1660,7 @@ jit gate update <KEY> [OPTIONS]
 - `--auto` - Convenience flag for `--mode auto` (overrides `--mode` when both are given)
 - `--checker-command <COMMAND>` - New checker command for automated gates
 - `--timeout <SECONDS>` - New checker timeout in seconds
-- `--working-dir <PATH>` - New checker working directory (relative to repo root)
+- `--working-dir <PATH>` - New checker directory relative to the resolved code root; see [Data and Worktree Roots](storage-format.md#data-and-worktree-roots)
 - `--clear-working-dir` - Clear the checker working directory (mutually exclusive with `--working-dir`)
 - `--pass-context <BOOL>` - Set whether structured context is passed to the checker: `--pass-context true` or `--pass-context false`
 - `--prompt <TEXT>` - New inline prompt/instructions

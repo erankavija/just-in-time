@@ -368,6 +368,14 @@ impl WorktreePaths {
         self.code_git.then_some(self.code_top_level.as_path())
     }
 
+    /// The checkout containing `directory`, reusing this invocation's layout observations.
+    pub(crate) fn checkout_top_level_at(&self, directory: &Path) -> Result<Option<PathBuf>> {
+        Ok(self
+            .layout_context
+            .probe(directory)?
+            .map(|checkout| checkout.worktree_root))
+    }
+
     /// Select a code root while retaining data and coordination authority.
     pub fn with_worktree_root(&self, root: &Path) -> Result<Self> {
         let mut paths = self.clone();

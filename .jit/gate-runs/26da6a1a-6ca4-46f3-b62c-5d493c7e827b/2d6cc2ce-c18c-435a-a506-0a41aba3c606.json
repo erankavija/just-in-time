@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-26da6a1a",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "911d8c82cde75568c7488c6b37dac03633b276a4",
+  "completed_at": "2026-11-15T20:25:48.271815798Z",
+  "duration_ms": 200614,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All five hard success criteria are supported; no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "26da6a1a-6ca4-46f3-b62c-5d493c7e827b",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "2d6cc2ce-c18c-435a-a506-0a41aba3c606",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-15T20:22:27.657723822Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:26da6a1a` — `8ca04d779`, `911d8c82c`; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`, `dev/TESTING.md`, `.jit/config.toml`.\nResolved items: `@/charter/D-4`, `@/charter/D-21`, `@/charter/D-28` → `dev/vision/9db27a3a-charter.md`; `@/issue/e6a31644/requirement/REQ-02`, `@/issue/e6a31644/requirement/REQ-05`, `@/issue/578b433d/requirement/REQ-01` → respective issue descriptions; `@/invariant/orthogonal-tests`, `@/invariant/essential-code-prose`, `@/invariant/architecture-dependency-direction`, `@/invariant/shared-test-contracts`, `@/invariant/semantic-test-assertions` → `.jit/invariants.toml`; `@/gate/jit-validate` → `.jit/gates.toml`.\nGate evidence: cargo-ci passed, exit 0; docs-mechanical passed, exit 0; supplied ancestry confirms both cover both commits. Current code-review projection pending, exit none.\nTruncation recovery: Narrower path and line-range reads recovered all relevant omitted evidence.\n\nNo findings. Current implementation, focused test coverage, and recorded gate evidence support all five hard success criteria.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All five hard success criteria are supported; no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

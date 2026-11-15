@@ -13,6 +13,112 @@ use std::process::Output;
 /// A shared-store fixture, answered as `(primary, linked, store)`.
 type SharedStoreLayout = fn() -> anyhow::Result<(JitCli, JitCli, PathBuf)>;
 
+#[test]
+fn test_gate_evaluation_refuses_an_invocation_from_another_checkout_before_starting_checker() {
+    let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    json_over(
+        &primary,
+        &store,
+        &[
+            "gate",
+            "define",
+            "checkout",
+            "--title",
+            "Checkout",
+            "--description",
+            "Checkout",
+            "--mode",
+            "auto",
+            "--checker-command",
+            "touch checker-started",
+        ],
+    );
+    let issue = create_issue(&primary, &store, "Refused checker");
+    json_over(&primary, &store, &["gate", "add", &issue, "checkout"]);
+    let output = linked
+        .command_with_env(
+            ["gate", "evaluate", &issue, "checkout", "--json"],
+            [("JIT_WORKTREE_ROOT", primary.root())],
+        )
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let failure: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let details = &failure["error"]["details"];
+    assert_eq!(
+        Path::new(details["invocation_dir"].as_str().unwrap()),
+        linked.root()
+    );
+    assert_eq!(
+        Path::new(details["code_root"].as_str().unwrap()),
+        primary.root()
+    );
+    assert!(!primary.root().join("checker-started").exists());
+    let history = json_over(&primary, &store, &["gate", "status", &issue, "--all"]);
+    assert!(
+        history["results"].as_array().unwrap().is_empty(),
+        "{history}"
+    );
+}
+
+#[test]
+fn test_gate_evaluation_over_store_repository_records_each_invoking_checkouts_directory_and_head() {
+    let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    json_over(
+        &primary,
+        &store,
+        &[
+            "gate",
+            "define",
+            "checkout",
+            "--title",
+            "Checkout",
+            "--description",
+            "Checkout",
+            "--mode",
+            "auto",
+            "--checker-command",
+            "pwd",
+            "--working-dir",
+            "checks",
+        ],
+    );
+    std::fs::write(linked.root().join("branch.txt"), "linked commit").unwrap();
+    linked.commit("distinct linked head").unwrap();
+    for checkout in [&primary, &linked] {
+        std::fs::create_dir(checkout.root().join("checks")).unwrap();
+        std::fs::create_dir(checkout.root().join("nested")).unwrap();
+        let invocation = checkout.at(checkout.root().join("nested"));
+        for explicit_store in [false, true] {
+            let issue = create_issue(checkout, &store, "Checkout evidence");
+            json_over(checkout, &store, &["gate", "add", &issue, "checkout"]);
+            let output = invocation
+                .command_with_env(
+                    ["gate", "evaluate", &issue, "checkout", "--json"],
+                    explicit_store.then_some(("JIT_DATA_DIR", store.as_path())),
+                )
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            let history = json_over(&primary, &store, &["gate", "status", &issue, "--all"]);
+            let runs = history["results"].as_array().unwrap();
+            let run = runs.first().unwrap();
+            assert_eq!(
+                Path::new(run["stdout"].as_str().unwrap().trim()),
+                checkout.root().join("checks")
+            );
+            assert_eq!(
+                run["commit"],
+                checkout.git(["rev-parse", "HEAD"]).unwrap().trim()
+            );
+            assert_eq!(
+                run["branch"],
+                checkout.git(["branch", "--show-current"]).unwrap().trim()
+            );
+        }
+    }
+}
+
 /// Run each named contract over both shared-store layouts.
 macro_rules! over_shared_stores {
     ($($contract:ident),* $(,)?) => {$(

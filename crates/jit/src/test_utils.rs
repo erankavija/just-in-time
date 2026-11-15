@@ -921,7 +921,9 @@ fn executor_over(
 ) -> Result<CommandExecutor<JsonFileStorage>> {
     let jit_root = worktree.join(".jit");
     let layout = discover_repository_layout(worktree, &jit_root)?;
-    CommandExecutor::new(storage(&jit_root)).with_layout(layout)
+    CommandExecutor::new(storage(&jit_root))
+        .with_invocation_dir(worktree)
+        .with_layout(layout)
 }
 
 /// Build an initialised file-backed repository whose `.jit/config.toml` is

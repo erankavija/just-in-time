@@ -278,3 +278,21 @@ fn test_linked_checkout_discovering_primary_store_repository_probes_each_directo
 
     assert_eq!(read["id"], id);
 }
+
+#[test]
+fn test_gate_evaluation_reuses_layout_probes_for_the_invoking_checkout() {
+    let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    super::super::cli_gate::define_auto_gate(&primary, "checkout", "true");
+    let issue = super::super::cli_gate::create_issue_requiring(&primary, &["checkout"]);
+
+    for viewer in [&primary, &linked] {
+        for selection in [None, Some(store.as_path())] {
+            assert_layout_budget(
+                viewer,
+                selection,
+                &["gate", "evaluate", &issue, "checkout", "--force", "--json"],
+                2,
+            );
+        }
+    }
+}

@@ -167,6 +167,7 @@ pub(crate) fn seed_gate_registry(storage: &InMemoryStorage, registry: &GateRegis
 /// The gate registry `storage` declares, read through a captured image.
 pub(crate) fn gate_registry_in(storage: &InMemoryStorage) -> GateRegistry {
     CommandExecutor::new(storage.clone())
+        .with_invocation_dir(storage.root())
         .with_layout(storage.repository_layout())
         .expect("the memory layout is accepted")
         .captured_declarations()
@@ -411,6 +412,7 @@ pub fn memory_executor_wrapping<W: IssueStore>(
             .collect();
     }
     CommandExecutor::new(pristine.clone())
+        .with_invocation_dir(layout.worktree_root())
         .with_layout(layout.clone())
         .unwrap()
         .profiles()
@@ -429,6 +431,7 @@ pub fn memory_executor_wrapping<W: IssueStore>(
     }
     declarations.remove_absent(&storage);
     CommandExecutor::new(wrap(storage))
+        .with_invocation_dir(layout.worktree_root())
         .with_layout(layout)
         .unwrap()
 }
@@ -507,6 +510,7 @@ mod tests {
         let reference = InMemoryStorage::rooted_at(storage.root());
         reference.add_data_file("config.toml", declared);
         CommandExecutor::new(reference.clone())
+            .with_invocation_dir(reference.root())
             .with_layout(reference.repository_layout())
             .unwrap()
             .profiles()

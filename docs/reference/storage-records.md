@@ -126,7 +126,7 @@ a `null` one alike.
 | `gate_key` | always | Key of the gate that ran, as registered in `.jit/gates.toml`. |
 | `stage` | always | Stage the gate ran at: `precheck` or `postcheck`. |
 | `issue_id` | always | Full id of the issue the run is about, and the name of the directory under `gate-runs/` that holds the record. |
-| `commit` | `null` when unset | Git commit the checker was launched at, when the working directory is a git repository. Unset for a run that launched no checker: a verdict taken from an earlier run ran at no commit of its own, and `origin` names the run that carries one. |
+| `commit` | `null` when unset | Git commit of the resolved code checkout at checker launch, as described in [Data and Worktree Roots](storage-format.md#data-and-worktree-roots). Unset for a run that launched no checker: a verdict taken from an earlier run ran at no commit of its own, and `origin` names the run that carries one. |
 | `branch` | `null` when unset | Git branch the checker was launched on, under the same conditions as `commit`. |
 | `status` | always | The run's verdict: `passed`, `failed`, `error`, or `pending`. For an executed checker the exit status decides it, as [Checker Exit Codes](../how-to/custom-gates.md#exit-codes) defines. |
 | `started_at` | always | RFC 3339 timestamp taken before the checker is launched. |

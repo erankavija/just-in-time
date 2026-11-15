@@ -1367,3 +1367,10 @@ pub struct InvalidWorktreeRootError {
     pub resolved: std::path::PathBuf,
     pub reason: String,
 }
+
+#[derive(Debug, thiserror::Error)]
+#[error("gate invocation directory {invocation_dir:?} is in a different checkout from code root {code_root:?}")]
+pub struct GateCheckoutMismatchError {
+    pub invocation_dir: std::path::PathBuf,
+    pub code_root: std::path::PathBuf,
+}

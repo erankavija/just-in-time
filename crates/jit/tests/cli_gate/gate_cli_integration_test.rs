@@ -1210,7 +1210,7 @@ fn test_issue_responses_do_not_open_unreferenced_gate_runs() {
 }
 
 #[test]
-fn test_gate_evaluate_uses_selected_code_root_and_head() {
+fn test_gate_evaluate_outside_git_uses_selected_code_root_and_head() {
     let data = JitCli::initialised().unwrap();
     let issue = add_auto_gate_issue(&data, "code-root", "test -f code-marker");
     data.init_git().unwrap().commit("data commit").unwrap();
@@ -1219,7 +1219,10 @@ fn test_gate_evaluate_uses_selected_code_root_and_head() {
     fs::write(code.root().join("code-marker"), "code").unwrap();
     code.commit("code commit").unwrap();
     let head = code.git(["rev-parse", "HEAD"]).unwrap();
-    data.command(["gate", "evaluate", &issue, "code-root"])
+    let invocation = JitCli::uninitialised().unwrap();
+    invocation
+        .command(["gate", "evaluate", &issue, "code-root"])
+        .env("JIT_DATA_DIR", data.root().join(".jit"))
         .env("JIT_WORKTREE_ROOT", code.root())
         .assert()
         .success();
