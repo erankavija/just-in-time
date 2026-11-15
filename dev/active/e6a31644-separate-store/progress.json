@@ -91,13 +91,13 @@
           "id": "578b433d-c4dd-4971-a9df-b269cd3af77d",
           "short_id": "578b433d",
           "key": "store-resolution",
-          "status": "pending"
+          "status": "done"
         },
         {
           "id": "d9b5d47b-b55f-4d0d-b3d1-b8c0b12efbff",
           "short_id": "d9b5d47b",
           "key": "skill-portability",
-          "status": "pending"
+          "status": "done"
         },
         {
           "id": "f3c8a71f-8fb3-4ea5-9fa5-133df387c359",
@@ -188,7 +188,8 @@
   "completed_lead_actions": [
     "Added per:@/charter/D-28 to the container, every terminal except the charter task, and the three stories (DEC-12), commit 19024bffb.",
     "Wave 2 closed: 45f460f5 landed (merge c6c99524f), validate passed, dogfood jit reinstalled.",
-    "Wave 3 closed: 26da6a1a landed (merge 1941d8355) after a quiet-window cargo-ci; lead fixed the executor surface-policy allowlist (911d8c82c). ba91c209 landed earlier (1ead5aad6)."
+    "Wave 3 closed: 26da6a1a landed (merge 1941d8355) after a quiet-window cargo-ci; lead fixed the executor surface-policy allowlist (911d8c82c). ba91c209 landed earlier (1ead5aad6).",
+    "Closed stories 578b433d (REQ-01 via 45f460f5, 26da6a1a, 1f33e2fd, b10b7db1) and d9b5d47b (REQ-01 via 7c78bf8b, ba91c209, 417b8abc) after mapping each criterion to its children."
   ],
   "dispatch_log": [
     {
