@@ -122,6 +122,11 @@
     {
       "at": "2026-11-15T17:05",
       "decision": "Owner: choose the subagent model by task difficulty and alternate Claude and Codex per implementation dispatch; no Fable."
+    },
+    {
+      "at": "2026-11-15T22:20",
+      "kind": "owner-direction",
+      "note": "Owner: jit should move toward timing all tests only at epic level (per-task gates without timing-sensitive runs; the timed full suite as an epic gate). Out of this container's scope; lead to draft a follow-up issue for owner approval after the gf2 steward answers on timeout policy."
     }
   ],
   "rework_counts": {
@@ -166,6 +171,16 @@
       "at": "2026-11-15T20:40",
       "kind": "process",
       "note": "worker-45f460f5 stalled waiting on its own cargo-ci after exit 75; briefs now tell workers to report rather than wait on host load, since the lead runs authoritative gates."
+    },
+    {
+      "at": "2026-11-15T22:15",
+      "kind": "process",
+      "note": "ba91c209 (gates without cargo-ci) added two .agents/skills files that the jit-dogfood profile neither packaged nor excluded; the profile coverage test failed on main. Lead fixed in 60a4a46ba and 6fb20848b. Any task adding files under .agents/skills must run `cargo test -p jit --lib test_unpackaged_files_under_declared_roots`."
+    },
+    {
+      "at": "2026-11-15T22:10",
+      "kind": "infrastructure",
+      "note": "Host never gets quiet with parallel sessions; request a quiet window from the gf2 steward (session gf2-a2) for each cargo-ci run, and message it when the run ends."
     }
   ],
   "pending_lead_actions": [],
