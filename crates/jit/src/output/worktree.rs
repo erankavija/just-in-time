@@ -23,14 +23,22 @@ impl HumanRender for WorktreeInfoOutput {
 
 impl HumanRender for WorktreeInfo {
     fn render_human(&self, _: OutputMode) -> String {
-        let kind = if self.is_main_worktree {
-            "main worktree"
-        } else {
-            "secondary worktree"
+        let kind = match self.is_main_worktree {
+            Some(true) => "main worktree",
+            Some(false) => "secondary worktree",
+            None => "none",
         };
+        let worktree_id = self
+            .worktree_id
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_else(|| "none".to_string());
+        let branch = self.branch.as_deref().unwrap_or("none");
+        let root_path = self.root_path.as_deref().unwrap_or("none");
+        let common_dir = self.common_dir.as_deref().unwrap_or("none");
         format!(
-            "Worktree Information:\n  ID:         {}\n  Branch:     {}\n  Root:       {}\n  Data root:  {}\n  Type:       {kind}\n  Common dir: {}\n",
-            self.worktree_id, self.branch, self.root_path, self.data_root, self.common_dir
+            "Worktree Information:\n  ID:         {worktree_id}\n  Branch:     {branch}\n  Root:       {root_path}\n  Data root:  {}\n  Code root:  {}\n  Type:       {kind}\n  Common dir: {common_dir}\n",
+            self.data_root, self.code_root
         )
     }
 }

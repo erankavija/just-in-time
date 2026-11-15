@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-b10b7db1",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "91632fcd93f6e5b4eda9cc94fe28cb9a80eee903",
+  "completed_at": "2026-11-15T15:34:34.163589285Z",
+  "duration_ms": 155051,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All four hard criteria are supported by current code, schema, tests, and documentation; no issue-impact defects found. Cargo validation remains unconfirmed after an infrastructure error.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "b10b7db1-c4d5-4bd9-a34f-5dd94b374312",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "48384783-1e59-4f20-a171-694dd3a09325",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-15T15:31:59.112438553Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:b10b7db1 — 91632fcd93f6e5b4eda9cc94fe28cb9a80eee903; uncommitted tracker changes excluded.\nPolicy sources: AGENTS.md; no applicable subtree AGENTS.md.\nResolved items: @/charter/D-1, @/charter/D-4, @/charter/D-18, @/charter/D-21, @/charter/D-28 → dev/vision/9db27a3a-charter.md; @/inv/canonical-cutover, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/architecture-dependency-direction, @/inv/one-computation → .jit/invariants.toml; @/issue/e6a31644/requirement/REQ-03, @/issue/e6a31644/requirement/REQ-09, @/issue/578b433d/requirement/REQ-01 → respective .jit/issues descriptions; @/gate/cargo-ci, @/gate/docs-mechanical, @/gate/jit-validate → .jit/gates.toml.\nGate evidence: cargo-ci failed, exit 75, 2026-11-15T15:29:35.314178374+00:00 (infrastructure-error exit; ancestry unavailable); docs-mechanical passed, exit 0, 2026-11-15T15:29:31.323352082+00:00 (contains attributable commit); code-review pending.\nTruncation recovery: narrower reads recovered schema tests, root-resolution helpers, investigation §3.2, and omitted gate evidence; unrelated investigation sections excluded from scope.\n\nNo findings. The implementation, schema, focused tests, and reference documentation support all four hard criteria. Successful cargo validation remains unconfirmed; its recorded infrastructure error establishes no attributable defect. No gates were rerun.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All four hard criteria are supported by current code, schema, tests, and documentation; no issue-impact defects found. Cargo validation remains unconfirmed after an infrastructure error.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

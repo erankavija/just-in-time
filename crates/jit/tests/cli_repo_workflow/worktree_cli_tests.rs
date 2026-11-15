@@ -23,6 +23,7 @@ fn test_worktree_info_field_projection_preserves_value_types_and_raw_paths() {
     fs::rename(cli.root().join(".jit"), &store).unwrap();
     for (field, expected) in [
         ("data_root", Value::from(store.to_str().unwrap())),
+        ("code_root", Value::from(cli.root().to_str().unwrap())),
         ("is_main_worktree", Value::from(true)),
     ] {
         let plain = cli
@@ -109,13 +110,94 @@ fn test_worktree_info_json_output() {
 
     let json: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert!(json["worktree_id"].is_string());
-    assert!(json["branch"].is_string());
-    assert!(json["root_path"].is_string());
+    assert_eq!(
+        json["branch"].as_str(),
+        Some(cli.git(["branch", "--show-current"]).unwrap().trim())
+    );
+    assert_eq!(json["root_path"].as_str(), cli.root().to_str());
     assert_eq!(json["data_root"].as_str(), cli.root().join(".jit").to_str());
+    assert_eq!(json["code_root"].as_str(), cli.root().to_str());
+    assert_eq!(json["is_main_worktree"], true);
+    assert_eq!(
+        json["common_dir"].as_str(),
+        cli.root().join(".git").to_str()
+    );
 
     // Worktree ID should start with "wt:"
     let wt_id = json["worktree_id"].as_str().unwrap();
     assert!(wt_id.starts_with("wt:"), "ID should start with 'wt:'");
+}
+
+#[test]
+fn test_worktree_info_reports_roots_without_git_metadata_outside_git_and_before_first_commit() {
+    let outside_git = JitCli::initialised().unwrap();
+    let unborn = JitCli::initialised().unwrap();
+    unborn.init_git().unwrap();
+
+    for cli in [&outside_git, &unborn] {
+        let data_root = cli.root().join(".jit");
+        let code_root = cli.root();
+        let output = cli
+            .command(["worktree", "info", "--json"])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(json["data_root"].as_str(), data_root.to_str());
+        assert_eq!(json["code_root"].as_str(), code_root.to_str());
+        for field in [
+            "worktree_id",
+            "branch",
+            "root_path",
+            "is_main_worktree",
+            "common_dir",
+        ] {
+            assert!(json[field].is_null(), "{field} should be null: {json}");
+        }
+
+        for (field, expected) in [
+            ("data_root", data_root),
+            ("code_root", code_root.to_path_buf()),
+        ] {
+            let output = cli
+                .command(["worktree", "info", "--field", field])
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            assert_eq!(
+                String::from_utf8(output.stdout).unwrap(),
+                format!("{}\n", expected.display())
+            );
+        }
+    }
+}
+
+#[test]
+fn test_worktree_info_schema_declares_code_root_and_nullable_git_fields() {
+    let schema = jit::schema::CommandSchema::generate();
+    let success = &schema.commands["worktree"].subcommands.as_ref().unwrap()["info"]
+        .output
+        .as_ref()
+        .unwrap()
+        .success_schema
+        .as_ref()
+        .unwrap();
+    let info_schema = &success["definitions"]["WorktreeInfo"];
+    assert!(info_schema["required"]
+        .as_array()
+        .unwrap()
+        .contains(&Value::from("code_root")));
+    assert_eq!(info_schema["properties"]["code_root"]["type"], "string");
+    let without_git = serde_json::json!({
+        "worktree_id": null,
+        "branch": null,
+        "root_path": null,
+        "data_root": "/resolved/store",
+        "code_root": "/resolved/code",
+        "is_main_worktree": null,
+        "common_dir": null
+    });
+    assert!(jsonschema::is_valid(success, &without_git));
 }
 
 #[test]
@@ -300,40 +382,6 @@ fn test_worktree_info_reports_head_when_detached() {
     let info = cli.run_json(["worktree", "info"]).unwrap();
 
     assert_eq!(info["branch"], "HEAD");
-}
-
-fn assert_worktree_info_requires_git(cli: &JitCli, remedy: &str) {
-    let human = cli.command(["worktree", "info"]).output().unwrap();
-    let json = cli
-        .command(["worktree", "info", "--json"])
-        .output()
-        .unwrap();
-    let failure: Value = serde_json::from_slice(&json.stdout).unwrap();
-
-    assert!(String::from_utf8_lossy(&human.stderr).contains(remedy));
-    assert_eq!(
-        failure["error"]["code"],
-        jit::output::ErrorCode::RequiresGit.as_str()
-    );
-    assert!(failure["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains(remedy));
-}
-
-#[test]
-fn test_worktree_info_without_git_checkout_reports_git_init_remedy() {
-    let cli = JitCli::initialised().unwrap();
-
-    assert_worktree_info_requires_git(&cli, "git init");
-}
-
-#[test]
-fn test_worktree_info_on_unborn_branch_reports_initial_commit_remedy() {
-    let cli = JitCli::initialised().unwrap();
-    cli.init_git().unwrap();
-
-    assert_worktree_info_requires_git(&cli, "git commit --allow-empty");
 }
 
 /// Relocation must surface as a shared success warning on the `worktree info` command

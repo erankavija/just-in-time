@@ -2539,13 +2539,14 @@ pub enum ClaimCommands {
 pub enum WorktreeCommands {
     /// Show current worktree information
     ///
-    /// Displays worktree ID, branch, root path, and whether this is the
-    /// main worktree or a secondary one.
+    /// Displays the resolved code and data roots, and Git worktree details when
+    /// the checkout has a commit.
     ///
     /// Examples:
     ///   jit worktree info          # Show current worktree info
     ///   jit worktree info --json   # JSON output
     ///   jit worktree info --field data_root  # Resolved store path without a parser
+    ///   jit worktree info --field code_root  # Resolved code path without a parser
     Info {
         /// Print one top-level field as plain text; --json retains its JSON type.
         #[arg(long, value_name = "NAME")]

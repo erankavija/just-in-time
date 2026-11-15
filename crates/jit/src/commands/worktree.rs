@@ -64,21 +64,23 @@ impl WorktreeExec {
     }
 }
 
-/// Worktree information for display
+/// Resolved roots and, when a commit exists, Git worktree information.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct WorktreeInfo {
-    /// Stable worktree identifier
-    pub worktree_id: WorktreeId,
-    /// Current git branch
-    pub branch: String,
-    /// Absolute path to worktree root
-    pub root_path: String,
+    /// Stable worktree identifier; absent outside Git or before the first commit.
+    pub worktree_id: Option<WorktreeId>,
+    /// Current Git branch; absent outside Git or before the first commit.
+    pub branch: Option<String>,
+    /// Absolute path to the Git worktree root; absent without a commit.
+    pub root_path: Option<String>,
     /// Absolute resolved data root selected for this invocation
     pub data_root: String,
-    /// Whether this is the main worktree
-    pub is_main_worktree: bool,
-    /// Shared .git directory path
-    pub common_dir: String,
+    /// Absolute resolved code root selected for this invocation
+    pub code_root: String,
+    /// Whether this is the main worktree; absent without a commit.
+    pub is_main_worktree: Option<bool>,
+    /// Shared `.git` directory path; absent without a commit.
+    pub common_dir: Option<String>,
 }
 
 /// Entry in worktree list
@@ -127,36 +129,35 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> WorktreeOps<'_, S> {
-    /// Current checkout identity, branch and paths, with relocation warnings.
+    /// Resolved roots and, when available, checkout metadata with relocation warnings.
     pub fn info(&self) -> Result<(WorktreeInfo, Vec<StorageWarning>)> {
         let paths = self.exec.require_worktree_paths()?;
-        let branch = paths
-            .write_checkout()
-            .ok_or_else(|| {
-                crate::errors::RequiresGitError::new(crate::errors::GitRequirementGap::NoRepository)
-            })?
-            .head()?
-            .ok_or_else(|| {
-                crate::errors::RequiresGitError::new(crate::errors::GitRequirementGap::NoCommits)
-            })?
-            .branch_label()
-            .to_string();
-
-        let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
+        let head = match paths.write_checkout() {
+            Some(checkout) => checkout.head()?,
+            None => None,
+        };
+        let branch = head.as_ref().map(|head| head.branch_label().to_string());
+        let (worktree_id, warnings) = match &branch {
+            Some(branch) => {
+                let (identity, warnings) =
+                    load_or_create_worktree_identity_with_warnings(paths, branch)?;
+                (Some(identity.worktree_id), warnings)
+            }
+            None => (None, Vec::new()),
+        };
+        let has_commit = head.is_some();
+        let layout = self.exec.repository_layout()?;
 
         Ok((
             WorktreeInfo {
-                worktree_id: identity.worktree_id,
+                worktree_id,
                 branch,
-                root_path: paths.checkout_top_level().to_string_lossy().to_string(),
-                data_root: self
-                    .exec
-                    .repository_layout()?
-                    .data_root()
-                    .to_string_lossy()
-                    .into_owned(),
-                is_main_worktree: !paths.is_worktree(),
-                common_dir: paths.common_dir.to_string_lossy().to_string(),
+                root_path: has_commit
+                    .then(|| paths.checkout_top_level().to_string_lossy().into_owned()),
+                data_root: layout.data_root().to_string_lossy().into_owned(),
+                code_root: layout.worktree_root().to_string_lossy().into_owned(),
+                is_main_worktree: has_commit.then(|| !paths.is_worktree()),
+                common_dir: has_commit.then(|| paths.common_dir.to_string_lossy().into_owned()),
             },
             warnings,
         ))
@@ -453,17 +454,18 @@ mod tests {
 
         // Just verify the types are correct by constructing manually
         let info = WorktreeInfo {
-            worktree_id: "wt:12345678".parse().unwrap(),
-            branch: "main".to_string(),
-            root_path: "/path/to/worktree".to_string(),
+            worktree_id: Some("wt:12345678".parse().unwrap()),
+            branch: Some("main".to_string()),
+            root_path: Some("/path/to/worktree".to_string()),
             data_root: "/path/to/worktree/.jit".to_string(),
-            is_main_worktree: true,
-            common_dir: "/path/to/.git".to_string(),
+            code_root: "/path/to/worktree".to_string(),
+            is_main_worktree: Some(true),
+            common_dir: Some("/path/to/.git".to_string()),
         };
 
-        assert_eq!(info.worktree_id.as_str(), "wt:12345678");
-        assert_eq!(info.branch, "main");
-        assert!(info.is_main_worktree);
+        assert_eq!(info.worktree_id.as_ref().unwrap().as_str(), "wt:12345678");
+        assert_eq!(info.branch.as_deref(), Some("main"));
+        assert_eq!(info.is_main_worktree, Some(true));
 
         Ok(())
     }
