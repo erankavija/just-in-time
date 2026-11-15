@@ -897,6 +897,11 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
         crate::commands::DivergenceResponse,
     )> {
         let layout = self.exec.require_layout()?;
+        let has_relocated_checkout = self
+            .exec
+            .require_worktree_paths()?
+            .checkout_git_dir()
+            .is_some();
         with_read_session(
             self.exec.storage(),
             &layout,
@@ -912,7 +917,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                     .and_then(|declarations| captured_divergences(issues, declarations.config()))
                     .unwrap_or_else(|_| crate::commands::DivergenceResponse::new(Vec::new()));
                 let Some(document_references) =
-                    capture_document_reference_validation(session, issues)?
+                    capture_document_reference_validation(session, issues, has_relocated_checkout)?
                 else {
                     return Ok(None);
                 };
@@ -923,11 +928,9 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                 let report = crate::validation::report(
                     &captured,
                     &crate::validation::ReportInputs {
+                        document_references,
                         now: chrono::Utc::now(),
-                        history: Some(crate::validation::HistoryVerdicts {
-                            record_fidelity,
-                            document_references,
-                        }),
+                        history: Some(crate::validation::HistoryVerdicts { record_fidelity }),
                     },
                 );
                 Ok(Some((report, divergences)))
@@ -990,24 +993,56 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
         )
     }
 
-    /// Capture the repository once and compute its report without the history
-    /// verdicts, the report every selection but `Whole` reads.
-    pub fn selection_report(&self) -> Result<crate::validation::ValidationReport> {
+    /// Compute a report without history, resolving only `selection`'s documents.
+    pub fn selection_report(
+        &self,
+        selection: &crate::validation::report::Selection,
+    ) -> Result<crate::validation::ValidationReport> {
         let layout = self.exec.require_layout()?;
+        let has_relocated_checkout = self
+            .exec
+            .require_worktree_paths()?
+            .checkout_git_dir()
+            .is_some();
         with_read_session(
             self.exec.storage(),
             &layout,
             "repository validation",
             |session| {
-                Ok(self.capture_validation(session)?.map(|captured| {
-                    crate::validation::report(
-                        &captured,
-                        &crate::validation::ReportInputs {
-                            now: chrono::Utc::now(),
-                            history: None,
-                        },
-                    )
-                }))
+                let Some(captured) = self.capture_validation(session)? else {
+                    return Ok(None);
+                };
+                // Selection retains authority over structural and lookup faults.
+                let issues = match (captured.issues.as_ref(), captured.declarations()) {
+                    (Ok(issues), Ok(declarations)) => {
+                        let records = crate::domain::queries::IndexedIssues::new(
+                            std::sync::Arc::clone(issues),
+                        );
+                        selection
+                            .document_issues(&records, &declarations.config().templates)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .cloned()
+                            .collect::<Vec<_>>()
+                    }
+                    _ => Vec::new(),
+                };
+                let Some(document_references) = capture_document_reference_validation(
+                    session,
+                    &issues,
+                    has_relocated_checkout,
+                )?
+                else {
+                    return Ok(None);
+                };
+                Ok(Some(crate::validation::report(
+                    &captured,
+                    &crate::validation::ReportInputs {
+                        document_references,
+                        now: chrono::Utc::now(),
+                        history: None,
+                    },
+                )))
             },
         )
     }
@@ -1317,9 +1352,11 @@ pub(super) fn discover_document_references<'a>(
 fn capture_document_reference_validation(
     session: &mut (dyn crate::storage::RepositoryReadSession + '_),
     issues: &[Issue],
-) -> Result<Option<std::result::Result<(), String>>> {
+    has_relocated_checkout: bool,
+) -> Result<Option<Vec<crate::validation::report::ReportFinding>>> {
     use crate::repository_state::CaptureSpec;
 
+    let mut findings = Vec::new();
     for issue in issues {
         for document in &issue.documents {
             let mut spec = CaptureSpec::new([], MUTATION_CAPTURE_BUDGET)?;
@@ -1327,32 +1364,14 @@ fn capture_document_reference_validation(
             let Some(image) = super::capture_or_retry(session.capture(spec))? else {
                 return Ok(None);
             };
-            let verdict = document_reference_verdict(&image, [(issue, document)])?;
-            if verdict.is_err() {
-                return Ok(Some(verdict));
-            }
+            findings.extend(crate::validation::repository::document_reference_findings(
+                &image,
+                [(issue, document)],
+                has_relocated_checkout,
+            )?);
         }
     }
-    Ok(Some(Ok(())))
-}
-
-/// Whether each of `references`, an issue and one of its documents, resolves
-/// in `image`; the `Err` names the first that does not.
-fn document_reference_verdict<'a>(
-    image: &crate::repository_state::RepositoryImage,
-    references: impl IntoIterator<Item = (&'a Issue, &'a crate::domain::DocumentReference)>,
-) -> Result<std::result::Result<(), String>> {
-    for (issue, document) in references {
-        if let Some(reason) =
-            crate::document::resolve_document_reference(image, document)?.unresolved()
-        {
-            return Ok(Err(format!(
-                "Invalid document reference in issue '{}': {reason}",
-                issue.id
-            )));
-        }
-    }
-    Ok(Ok(()))
+    Ok(Some(findings))
 }
 
 /// Whether the stored records of `records` and `events`, the event log,
@@ -1391,9 +1410,8 @@ impl RepositoryHistory {
     }
 }
 
-/// Add to `spec` what [`history_verdicts`] reads from an image beside its
-/// validation base: every gate-run, verdict and archive-evidence record, and
-/// the references of every document of `issues`, the image's issues.
+/// Add whole-repository evidence to `spec`: every gate-run, verdict and
+/// archive-evidence record, and every document reference of `issues`.
 pub(super) fn discover_repository_history(
     image: &crate::repository_state::RepositoryImage,
     spec: &mut crate::repository_state::CaptureSpec,
@@ -1411,21 +1429,11 @@ pub(crate) fn history_verdicts(
     captured: &crate::validation::CapturedValidation<'_>,
     history: &RepositoryHistory,
 ) -> Result<crate::validation::HistoryVerdicts> {
-    let issues = captured.issues.as_deref().unwrap_or_default();
     Ok(crate::validation::HistoryVerdicts {
         record_fidelity: record_fidelity_verdict(
             captured,
             &captured.image,
             history.events.as_deref(),
-        )?,
-        document_references: document_reference_verdict(
-            &captured.image,
-            issues.iter().flat_map(|issue| {
-                issue
-                    .documents
-                    .iter()
-                    .map(move |document| (issue, document))
-            }),
         )?,
     })
 }
@@ -2793,10 +2801,13 @@ depends_on = ["planning"]
                 .unwrap(),
             max_bytes: max_bytes as u64,
         };
-        capture_document_reference_validation(&mut session, &[issue])
-            .unwrap()
-            .expect("settled captures")
-            .expect("every reference resolves within its own budget");
+        assert!(
+            capture_document_reference_validation(&mut session, &[issue], false)
+                .unwrap()
+                .expect("settled captures")
+                .is_empty(),
+            "every reference resolves within its own budget"
+        );
     }
 
     /// Preflight reads only the lease configuration and resolved issue.
@@ -3031,12 +3042,18 @@ depends_on = ["planning"]
         )
         .unwrap();
         if overrides.is_empty() {
-            return split(executor.validation().selection_report().unwrap());
+            return split(
+                executor
+                    .validation()
+                    .selection_report(&crate::validation::report::Selection::Whole)
+                    .unwrap(),
+            );
         }
         let image = capture_overlaid_image(executor, &overrides, |proposed| Ok(proposed.clone()));
         split(crate::validation::report(
             &crate::validation::CapturedValidation::from_image(&image),
             &crate::validation::ReportInputs {
+                document_references: Vec::new(),
                 now: Utc::now(),
                 history: None,
             },
@@ -3074,6 +3091,7 @@ depends_on = ["planning"]
         split(crate::validation::report(
             &crate::validation::CapturedValidation::from_image(&image),
             &crate::validation::ReportInputs {
+                document_references: Vec::new(),
                 now: Utc::now(),
                 history: None,
             },

@@ -25,7 +25,7 @@ fn scope_view<S: IssueStore + RepositoryStateStore>(
 ) -> anyhow::Result<RuleReport> {
     executor
         .validation()
-        .selection_report()?
+        .selection_report(&Selection::Scope(IssueIdPrefix::from(container)))?
         .select(&Selection::Scope(IssueIdPrefix::from(container)))
 }
 
@@ -260,7 +260,10 @@ fn test_rule_selection_reports_rules_file_finding_for_unloadable_rules() {
 
     let report = executor
         .validation()
-        .selection_report()
+        .selection_report(&Selection::Rule {
+            issue: IssueIdPrefix::from(&issue),
+            rule: "selected-coverage".to_string(),
+        })
         .expect("the captured validation report is available");
     let selected = report
         .select(&Selection::Rule {

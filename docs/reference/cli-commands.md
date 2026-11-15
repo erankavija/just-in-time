@@ -2761,6 +2761,23 @@ a Git repository: `diff` always, and `show` whenever `--at` is given or the
 reference itself is pinned to a commit. Outside Git, `history` lists no commits.
 See [Git Optional](../concepts/guarantees.md#git-optional).
 
+### Document reference validation
+
+An unpinned reference resolves if its path is a file in the code checkout's
+working tree or at `HEAD`. If neither has the file, validation reports a
+`document-reference` finding naming the issue and path, regardless of the
+issue's state. When the layout records a relocated code checkout because the
+store is not versioned with the code, that finding is a warning: another branch
+may hold the document, even for a done issue or a checkout branched before the
+document landed. The warning appears in human output and JSON and does not fail
+validation; per-issue validation reports the same finding.
+
+Without a relocated code checkout, the missing reference remains an error.
+This includes an in-repository store with or without Git and a `JIT_DATA_DIR`
+store invoked from outside every Git checkout. Pinned references still resolve
+at their named commit and fail validation if unavailable in every layout;
+unsupported artifact types also remain errors.
+
 ### `jit doc add`
 
 Attach a document reference to an issue. Identity is (issue, path): re-running
@@ -3323,6 +3340,10 @@ The per-issue, `--rule`, `--explain`, and `--scope` modes are views: selections
 of the one whole-repository report, with rules evaluated over the whole
 repository. What each view admits and how it fails is specified under
 [views](worktree-validate.md#views).
+
+Document references follow the [layout-dependent validation rule](#document-reference-validation):
+missing unpinned documents warn for a relocated code checkout and fail without
+one; pinned references retain their commit-based validation.
 
 **Mode exclusivity.** `--scope` may not be combined with a positional id or with
 `--fix`/`--branch-drift`/`--leases`/`--explain`/`--rule`. `--rule` requires a

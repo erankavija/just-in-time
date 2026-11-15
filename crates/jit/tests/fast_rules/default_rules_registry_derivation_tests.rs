@@ -146,7 +146,7 @@ fn test_hand_declared_namespace_validates_without_regeneration() {
         .id;
     let report = exec
         .validation()
-        .selection_report()
+        .selection_report(&Selection::Issue(IssueIdPrefix::from(&id)))
         .unwrap()
         .select(&Selection::Issue(IssueIdPrefix::from(&id)))
         .unwrap();

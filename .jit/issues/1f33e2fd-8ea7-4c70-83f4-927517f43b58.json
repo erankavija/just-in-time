@@ -14,7 +14,26 @@
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "0bdd8b8a-41f4-4a2f-ab52-abc4157d7e63",
+      "status": "passed",
+      "updated_at": "2026-11-15T16:21:23.939711827Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "87c64bc1-d313-409d-9727-1181abca3ca1",
+      "status": "passed",
+      "updated_at": "2026-11-15T16:24:56.652847276Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "a301c1bd-ead3-4a17-906a-e8edf52d1c6c",
+      "status": "passed",
+      "updated_at": "2026-11-15T16:06:42.633931804Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "1f33e2fd-8ea7-4c70-83f4-927517f43b58",
   "labels": [
     "type:task",
@@ -30,5 +49,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Unresolved document links warn when the store is not versioned with the code",
-  "updated_at": "2026-11-15T15:35:57.243478792Z"
+  "updated_at": "2026-11-15T16:24:56.652847276Z"
 }

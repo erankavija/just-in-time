@@ -42,7 +42,107 @@ over_shared_stores!(
     test_worktree_list_records_the_id_the_unvisited_sibling_then_reports,
     test_validate_leases_recognises_a_lease_held_by_a_sibling_checkout,
     test_worktree_info_neither_reads_nor_rewrites_a_stale_store_identity,
+    test_validate_warns_for_documents_absent_from_the_validating_checkout,
+    test_validate_pinned_documents_use_shared_code_history,
 );
+
+fn test_validate_pinned_documents_use_shared_code_history(layout: SharedStoreLayout) {
+    let (primary, linked, store) = layout().unwrap();
+    let base = primary.git(["rev-parse", "HEAD"]).unwrap();
+    let issue = create_issue(&linked, &store, "Pinned branch document");
+    let path = "pinned-note.md";
+    std::fs::write(linked.root().join(path), "# Pinned note\n").unwrap();
+    linked.commit("document on linked branch").unwrap();
+    let commit = linked.git(["rev-parse", "HEAD"]).unwrap();
+    let pin = |revision: &str| {
+        json_over(
+            &linked,
+            &store,
+            &[
+                "doc",
+                "add",
+                &issue,
+                path,
+                "--commit",
+                revision.trim(),
+                "--skip-scan",
+            ],
+        )
+    };
+    pin(&commit);
+    assert!(!primary.root().join(path).exists());
+    json_over(&primary, &store, &["validate"]);
+
+    pin(&base);
+    let failed = run_over(&primary, &store, &["validate"]);
+    assert!(!failed.status.success(), "{failed:?}");
+    let report: Value = serde_json::from_slice(&failed.stdout).unwrap();
+    let reason = report["error"]["details"]["integrity_error"]
+        .as_str()
+        .unwrap();
+    assert!(
+        reason.contains(path) && reason.contains(base.trim()),
+        "{report}"
+    );
+}
+
+fn test_validate_warns_for_documents_absent_from_the_validating_checkout(
+    layout: SharedStoreLayout,
+) {
+    for (state, landed) in [("in_progress", false), ("done", false), ("done", true)] {
+        let (primary, linked, store) = layout().unwrap();
+        let (author, validator) = if landed {
+            (&primary, &linked)
+        } else {
+            (&linked, &primary)
+        };
+        let issue = create_issue(author, &store, "Document on another branch");
+        json_over(
+            author,
+            &store,
+            &["issue", "update", &issue, "--state", state],
+        );
+        let paths = ["branch-note.md", "branch-report.md"];
+        for path in paths {
+            std::fs::write(author.root().join(path), "# Branch note\n").unwrap();
+            json_over(author, &store, &["doc", "add", &issue, path]);
+        }
+        author.commit("document on author branch").unwrap();
+        assert!(paths
+            .iter()
+            .all(|path| !validator.root().join(path).exists()));
+
+        let whole = json_over(validator, &store, &["validate"]);
+        let selected = json_over(validator, &store, &["validate", &issue]);
+        let findings = whole["rule_findings"].as_array().unwrap();
+        let warnings: Vec<_> = findings
+            .iter()
+            .filter(|finding| finding["issue_id"] == issue)
+            .collect();
+        assert_eq!(warnings.len(), paths.len(), "{whole}");
+        for path in paths {
+            let warning = warnings
+                .iter()
+                .find(|finding| finding["message"].as_str().unwrap().contains(path))
+                .unwrap();
+            assert_eq!(warning["severity"], "warn", "{whole}");
+            assert!(
+                selected["findings"].as_array().unwrap().contains(warning),
+                "{selected}"
+            );
+        }
+        let human = validator
+            .command_with_env(["validate"], [("JIT_DATA_DIR", &store)])
+            .output()
+            .unwrap();
+        assert!(human.status.success(), "{human:?}");
+        let stdout = String::from_utf8(human.stdout).unwrap();
+        assert!(
+            paths.iter().all(|path| stdout.contains(path)) && stdout.contains(&issue),
+            "{stdout}"
+        );
+    }
+}
 
 fn run_over(cli: &JitCli, store: &Path, args: &[&str]) -> Output {
     cli.command_with_env(
