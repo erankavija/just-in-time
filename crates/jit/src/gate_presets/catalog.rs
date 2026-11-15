@@ -82,8 +82,7 @@ impl GatePresetCatalog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::declarations::{GateMode, GateStage};
-    use crate::gate_presets::{GatePresetDefinition, GateTemplate};
+    use crate::gate_presets::GatePresetDefinition;
     use crate::repository_state::{
         CaptureBudget, CaptureSpec, CapturedBytes, DirectoryListing, EntryIdentity, FileMode,
         RepositoryEntry, RepositoryImage, RepositoryLayout, RepositoryRootEvidence, VirtualPath,
@@ -109,14 +108,7 @@ mod tests {
             name: name.into(),
             description: format!("{name} checks"),
             gates: (0..count)
-                .map(|index| GateTemplate {
-                    key: format!("check-{index}").parse().unwrap(),
-                    title: format!("Check {index}"),
-                    description: String::new(),
-                    stage: GateStage::Postcheck,
-                    mode: GateMode::Manual,
-                    checker: None,
-                })
+                .map(|index| format!("check-{index}").parse().unwrap())
                 .collect(),
         }
     }

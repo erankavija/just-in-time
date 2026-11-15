@@ -70,18 +70,20 @@ impl Fixture {
         )?;
         fs::write(repo.path().join("docs/guide.md"), "![image](image.png)\n")?;
         fs::write(repo.path().join("docs/image.png"), "image")?;
+        executor.gates().define_gate(
+            &"bundled".parse()?,
+            "Bundled".into(),
+            String::new(),
+            GateStage::Postcheck,
+            GateMode::Manual,
+            None,
+            100,
+        )?;
         fs::create_dir_all(repo.path().join(".jit/config/gate-presets"))?;
         let preset = crate::gate_presets::GatePresetDefinition {
             name: "review".into(),
             description: "Review".into(),
-            gates: vec![crate::gate_presets::GateTemplate {
-                key: "review".parse()?,
-                title: "Review".into(),
-                description: String::new(),
-                stage: GateStage::Postcheck,
-                mode: GateMode::Manual,
-                checker: None,
-            }],
+            gates: vec!["bundled".parse()?],
         };
         fs::write(
             repo.path().join(".jit/config/gate-presets/review.json"),

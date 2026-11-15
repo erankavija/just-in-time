@@ -76,7 +76,7 @@ impl IssueNotFoundError {
 /// Error raised when one or more gate keys are absent from the gate registry.
 ///
 /// Returned by the gate-registry membership checks (`jit gate add`, gate-check,
-/// template expansion, `gate show`/`remove`, `gate preset create`). The CLI
+/// template expansion, `gate show`/`remove`, gate preset resolution). The CLI
 /// downcasts to this type to classify the failure as a not-found condition (exit
 /// code `3`) and to render a `GATE_NOT_FOUND` JSON error, rather than scanning the
 /// message text. Each variant preserves one of the distinct phrasings the callers
@@ -98,6 +98,18 @@ pub enum GateNotFoundError {
     /// "Gate not found in registry: `<key>`" (`gate preset create`).
     #[error("Gate not found in registry: {0}")]
     InRegistry(GateKey),
+    /// A preset names keys the registry lacks (`gate preset apply`/`show`,
+    /// template expansion).
+    #[error(
+        "Preset '{preset}' names gates not found in registry: {}",
+        .keys.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
+    )]
+    InPreset {
+        /// The preset naming the absent keys.
+        preset: String,
+        /// Every key of the preset the registry lacks, in preset order.
+        keys: Vec<GateKey>,
+    },
 }
 
 impl GateNotFoundError {
@@ -122,6 +134,15 @@ impl GateNotFoundError {
     /// the `gate preset create` phrasing ("Gate not found in registry: `<key>`").
     pub fn in_registry(key: &GateKey) -> Self {
         Self::InRegistry(key.clone())
+    }
+
+    /// Build a [`GateNotFoundError::InPreset`] for the keys of `preset` the
+    /// registry lacks.
+    pub fn in_preset(preset: impl Into<String>, keys: Vec<GateKey>) -> Self {
+        Self::InPreset {
+            preset: preset.into(),
+            keys,
+        }
     }
 }
 

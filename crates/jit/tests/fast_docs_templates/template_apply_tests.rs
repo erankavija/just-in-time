@@ -849,6 +849,98 @@ applies_to  = ["epic"]
     );
 }
 
+/// A template naming the preset `bundle` on its single node.
+fn bundled_template() -> GraphTemplate {
+    let toml = r#"
+[[template]]
+name        = "bundled"
+applies_to  = ["epic"]
+  [[template.anchors]]
+  name = "container"
+  [[template.nodes]]
+  role        = "breakdown"
+  type        = "breakdown"
+  gates       = ["bundle"]
+  labels      = ["brackets:{container.short_id}"]
+  description = "Break down {container.title}."
+  [[template.anchor_edges]]
+  from = "container"
+  to   = "breakdown"
+"#;
+    TemplateRegistry::from_toml_str(toml, &HIERARCHY)
+        .unwrap()
+        .get("bundled")
+        .unwrap()
+        .clone()
+}
+
+/// Declare the preset `bundle` naming `keys`.
+fn declare_bundle_preset(h: &TestHarness, keys: &[&str]) {
+    h.storage.add_data_file(
+        "config/gate-presets/bundle.json",
+        &serde_json::json!({"name": "bundle", "description": "Bundle", "gates": keys}).to_string(),
+    );
+}
+
+/// A template gate naming a preset attaches each registry key the preset names.
+#[test]
+fn test_apply_attaches_each_registry_key_a_template_preset_names() {
+    let h = TestHarness::new();
+    let epic = create_epic(&h, "Bundled epic");
+    for key in ["lint", "review"] {
+        h.add_gate(&key.parse().unwrap(), key, key, GateMode::Manual, None);
+    }
+    declare_bundle_preset(&h, &["lint", "review"]);
+
+    let (result, _w) = h
+        .executor
+        .templates()
+        .apply_template_with(&bundled_template(), &epic, &container_binding(&epic), false)
+        .unwrap();
+
+    let breakdown = h.get_issue(&result.created_node_ids_by_role["breakdown"]);
+    assert_eq!(
+        breakdown.gates_required,
+        ["lint", "review"].map(|key| key.parse().unwrap())
+    );
+}
+
+/// REQ-03: applying a template whose preset names a key absent from the
+/// registry fails as an unmet prerequisite naming the preset and the key, and
+/// creates nothing.
+#[test]
+fn test_apply_reports_a_template_preset_key_absent_from_the_registry_and_creates_nothing() {
+    let h = TestHarness::new();
+    let epic = create_epic(&h, "Unsupplied bundle epic");
+    h.add_gate(
+        &"lint".parse().unwrap(),
+        "lint",
+        "lint",
+        GateMode::Manual,
+        None,
+    );
+    declare_bundle_preset(&h, &["lint", "absent"]);
+    let before = h.all_issues();
+
+    let error = h
+        .executor
+        .templates()
+        .apply_template_with(&bundled_template(), &epic, &container_binding(&epic), false)
+        .unwrap_err();
+
+    let report = error
+        .downcast_ref::<TemplatePrerequisitesUnmetError>()
+        .unwrap_or_else(|| panic!("expected the prerequisite report, got {error:#}"));
+    assert_eq!(
+        report.unmet(),
+        [jit::templates::TemplateRequirement::PresetGate {
+            preset: "bundle".parse().unwrap(),
+            gate: "absent".parse().unwrap(),
+        }]
+    );
+    assert_eq!(h.all_issues(), before, "no issue may be created or changed");
+}
+
 /// REQ-02 (jit:ff1bbada): a template gate that no preset and no registry entry
 /// supplies is reported by name, whatever that name is.
 ///
