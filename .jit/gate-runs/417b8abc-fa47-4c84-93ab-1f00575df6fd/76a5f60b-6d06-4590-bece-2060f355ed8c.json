@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-417b8abc",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "2dd8546b48b55e3615f26765cbfe90b9569dade6",
+  "completed_at": "2026-11-15T20:20:19.619293778Z",
+  "duration_ms": 175771,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard success criteria are satisfied; no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "417b8abc-fa47-4c84-93ab-1f00575df6fd",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "76a5f60b-6d06-4590-bece-2060f355ed8c",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-15T20:17:23.847882961Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:417b8abc` → `2dd8546b48b55e3615f26765cbfe90b9569dade6`; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`; no closer policy files found.\nResolved items: `@/charter/D-1`, `@/charter/D-4`, `@/charter/D-28` → `dev/vision/9db27a3a-charter.md`; `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions` → `.jit/invariants.toml`; `@/issue/e6a31644/requirement/REQ-09`, `@/issue/e6a31644/requirement/REQ-10`, `@/issue/d9b5d47b/requirement/REQ-01` → respective issue descriptions.\nGate evidence: manifest-tool-test passed (exit 0, 20:17:13Z); worktree-cache-test passed (exit 0, 20:17:15Z); standards-scan-test passed (exit 0, 20:17:17Z); standards-fix-test passed (exit 0, 20:17:19Z), all on 2026-11-15; supplied ancestry confirms coverage of the attributable commit.\nTruncation recovery: Recovered relevant omissions through per-file patches and narrower source reads.\n\nNo findings. All seven hard criteria are satisfied by the current implementation and recorded evidence. Completed dependencies remain integrated; gate commands and profile install paths are unchanged.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard success criteria are satisfied; no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
