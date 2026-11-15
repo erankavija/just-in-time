@@ -302,6 +302,18 @@ EMPTY="$FIX.empty"; mkdir -p "$EMPTY"
 ERR="$(cd "$EMPTY" && "$FIXER" 2>&1 > /dev/null < /dev/null)"; RC=$?
 if [[ "$RC" -eq 2 && "$ERR" == *"$EMPTY"* ]]; then pass "REQ-04: unresolvable default store exits 2 naming the path"; else fail "REQ-04: rc=$RC err=$ERR"; fi
 
+# REQ-01: --store alone from a directory outside every checkout, and a relative
+# JIT_DATA_DIR resolved against the invocation directory.
+PLAIN3="$(cd "$FIX.plain" && JIT_DATA_DIR="$FIX.plain-store" jit issue create "Third plain issue" -d "$BAD_ISSUE_DESC" --force --json 2> /dev/null | jq -r '.short_id')"
+(cd "$FIX.empty" && "$SCANNER" --store "$FIX.plain-store" > "$BEFORE" 2> /dev/null && "$FIXER" --store "$FIX.plain-store" --findings "$BEFORE" > "$REPORT" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 && "$(plain_desc "$PLAIN3")" == *"[hard] REQ-01:"* ]]; then pass "REQ-01: --store alone defaults the code root under that store"; else fail "REQ-01: --store alone rc=$RC"; fi
+PLAIN4="$(cd "$FIX.plain" && JIT_DATA_DIR="$FIX.plain-store" jit issue create "Fourth plain issue" -d "$BAD_ISSUE_DESC" --force --json 2> /dev/null | jq -r '.short_id')"
+REL="$(basename "$FIX.plain-store")"
+(cd "$(dirname "$FIX.plain-store")" && JIT_DATA_DIR="$REL" "$SCANNER" "$FIX.plain" > "$BEFORE" 2> /dev/null && JIT_DATA_DIR="$REL" "$FIXER" "$FIX.plain" --findings "$BEFORE" > "$REPORT" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 && "$(plain_desc "$PLAIN4")" == *"[hard] REQ-01:"* ]]; then pass "REQ-01: relative JIT_DATA_DIR resolves against the invocation directory"; else fail "REQ-01: relative JIT_DATA_DIR rc=$RC"; fi
+
 # REQ-06: the usage text documents both inputs.
 if grep -q -- '<code-root>' "$FIXER" && grep -q -- '--store <store>' "$FIXER"; then pass "REQ-06: usage documents code root and store"; else fail "REQ-06: usage text incomplete"; fi
 

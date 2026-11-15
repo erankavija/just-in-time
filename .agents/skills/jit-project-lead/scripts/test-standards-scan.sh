@@ -273,6 +273,16 @@ EMPTY="$FIX.empty"; mkdir -p "$EMPTY"
 ERR="$(cd "$EMPTY" && "$SCANNER" 2>&1 > /dev/null)"; RC=$?
 if [[ "$RC" -eq 2 && "$ERR" == *"$EMPTY"* ]]; then pass "REQ-04: unresolvable default store exits 2 naming the path"; else fail "REQ-04: rc=$RC err=$ERR"; fi
 
+# REQ-01: --store alone from a directory outside every checkout.
+(cd "$FIX.empty" && "$SCANNER" --store "$FIX.plain-store" > "$FINDINGS" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]] && has_finding "$FINDINGS" STD-CRIT-UNMARKED "$PLAIN_ID"; then pass "REQ-01: --store alone defaults the code root under that store"; else fail "REQ-01: --store alone rc=$RC"; fi
+
+# REQ-01: a relative JIT_DATA_DIR means the invocation directory's path.
+(cd "$(dirname "$FIX.plain-store")" && JIT_DATA_DIR="$(basename "$FIX.plain-store")" "$SCANNER" "$FIX.plain" > "$FINDINGS" 2> /dev/null)
+RC=$?
+if [[ "$RC" -eq 0 ]] && has_finding "$FINDINGS" STD-CRIT-UNMARKED "$PLAIN_ID"; then pass "REQ-01: relative JIT_DATA_DIR resolves against the invocation directory"; else fail "REQ-01: relative JIT_DATA_DIR rc=$RC"; fi
+
 # REQ-06: the usage text documents both inputs.
 if grep -q -- '<code-root>' "$SCANNER" && grep -q -- '--store <store>' "$SCANNER"; then pass "REQ-06: usage documents code root and store"; else fail "REQ-06: usage text incomplete"; fi
 

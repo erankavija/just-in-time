@@ -8,11 +8,26 @@
 #   the invocation directory; an omitted store to `--field data_root` in the
 #   code root. Both work outside Git and before the first commit. Pins the
 #   result with JIT_DATA_DIR and JIT_WORKTREE_ROOT so every jit call agrees.
+#   Inherited relative JIT_DATA_DIR and JIT_WORKTREE_ROOT resolve against the
+#   invocation directory; a given store applies to the code-root lookup too.
 #   Exits 2 naming the path tried when either cannot be resolved.
 
 resolve_roots() {
     local given_root="$1" given_store="$2" err out
     err="$(mktemp)"
+
+    [[ -z "${JIT_DATA_DIR:-}" || "$JIT_DATA_DIR" == /* ]] || export JIT_DATA_DIR="$PWD/$JIT_DATA_DIR"
+    [[ -z "${JIT_WORKTREE_ROOT:-}" || "$JIT_WORKTREE_ROOT" == /* ]] || export JIT_WORKTREE_ROOT="$PWD/$JIT_WORKTREE_ROOT"
+
+    if [[ -n "$given_store" ]]; then
+        if [[ ! -d "$given_store" ]]; then
+            echo "ERROR: store $given_store is not a directory." >&2
+            rm -f "$err"
+            exit 2
+        fi
+        store="$(cd "$given_store" && pwd)"
+        export JIT_DATA_DIR="$store"
+    fi
 
     if [[ -n "$given_root" ]]; then
         if [[ ! -d "$given_root" ]]; then
@@ -29,13 +44,7 @@ resolve_roots() {
     fi
 
     if [[ -n "$given_store" ]]; then
-        if [[ ! -d "$given_store" ]]; then
-            echo "ERROR: store $given_store is not a directory." >&2
-            rm -f "$err"
-            exit 2
-        fi
-        store="$(cd "$given_store" && pwd)"
-        if ! out="$(cd "$root" && JIT_DATA_DIR="$store" jit worktree info --field data_root 2> "$err")" \
+        if ! out="$(cd "$root" && jit worktree info --field data_root 2> "$err")" \
             || [[ "$out" != /* ]]; then
             echo "ERROR: store $store is not a usable jit store." >&2
             cat "$err" >&2
