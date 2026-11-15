@@ -26,7 +26,15 @@ fn info(
             Outcome::from(WorktreeInfoOutput::Projection(projection)).with_warnings(warnings)
         );
     }
-    let message = format!("Worktree {} on branch {}", info.worktree_id, info.branch);
+    let message = match (&info.worktree_id, &info.branch) {
+        (Some(worktree_id), Some(branch)) => {
+            format!("Worktree {worktree_id} on branch {branch}")
+        }
+        _ => format!(
+            "Resolved code root {} and data root {}",
+            info.code_root, info.data_root
+        ),
+    };
     Ok(Outcome::success_with(WorktreeInfoOutput::Info(info), message).with_warnings(warnings))
 }
 
@@ -102,7 +110,7 @@ command_group! {
     command: WorktreeCommands,
     storage: JsonFileStorage,
     leaves: {
-        "worktree_info" => WorktreeCommands::Info { field } => info(field) raises [RequiresGit] -> WorktreeInfoOutput,
+        "worktree_info" => WorktreeCommands::Info { field } => info(field) -> WorktreeInfoOutput,
         "worktree_list" => WorktreeCommands::List => list() raises [RequiresGit] -> WorktreeListResponse,
         "worktree_store-divergence" => WorktreeCommands::StoreDivergence => store_divergence() -> WorktreeStoreDivergenceResponse,
         "worktree_exec" => WorktreeCommands::Exec { command } => exec(command) -> WorktreeExecResponse,

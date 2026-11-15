@@ -37,7 +37,10 @@ jit worktree info [OPTIONS]
 
 #### Description
 
-Displays the current worktree's identity, branch, checkout root, resolved data root, and whether this is the main worktree or a secondary one. Useful for debugging worktree detection and understanding context.
+Displays the resolved code root and data root in every repository. When the
+code checkout has a commit, it also displays the worktree identity, branch,
+checkout root, whether it is the main worktree, and the shared Git directory.
+The Git-dependent fields are `null` outside Git and before the first commit.
 
 #### Options
 
@@ -57,6 +60,9 @@ jit worktree info --json
 
 # Read the resolved store path without a JSON processor
 jit worktree info --field data_root
+
+# Read the resolved code path without a JSON processor
+jit worktree info --field code_root
 ```
 
 #### Output
@@ -67,6 +73,7 @@ Worktree Information:
   Branch:     feature/my-work
   Root:       /home/user/project-wt
   Data root:  /home/user/project-wt/.jit
+  Code root:  /home/user/project-wt
   Type:       secondary worktree
   Common dir: /home/user/project/.git
 ```
@@ -82,8 +89,25 @@ For JSON output (the response envelope also carries `message` and `warnings`):
   "branch": "feature/my-work",
   "root_path": "/home/user/project-wt",
   "data_root": "/home/user/project-wt/.jit",
+  "code_root": "/home/user/project-wt",
   "is_main_worktree": false,
   "common_dir": "/home/user/project/.git"
+}
+```
+
+Outside Git and before the first commit, `worktree_id`, `branch`, `root_path`,
+`is_main_worktree`, and `common_dir` are `null`; `data_root` and `code_root`
+remain absolute paths. For example:
+
+```json
+{
+  "worktree_id": null,
+  "branch": null,
+  "root_path": null,
+  "data_root": "/home/user/project/.jit",
+  "code_root": "/home/user/project",
+  "is_main_worktree": null,
+  "common_dir": null
 }
 ```
 
@@ -94,10 +118,10 @@ usage error.
 
 #### Failure modes
 
-The command requires the `git` executable on `PATH` and a Git repository
-([Git Optional](../concepts/guarantees.md#git-optional)); it also fails when
-worktree detection cannot complete. For the code each failure exits with, see the
-[Exit Codes reference](exit-codes.md).
+Git is optional for resolving the roots
+([Git Optional](../concepts/guarantees.md#git-optional)). The command can still
+fail when Git is present but worktree detection cannot complete. For the code
+each failure exits with, see the [Exit Codes reference](exit-codes.md).
 
 ---
 

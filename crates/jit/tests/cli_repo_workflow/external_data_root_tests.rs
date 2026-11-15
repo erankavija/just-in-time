@@ -116,6 +116,7 @@ fn test_linked_checkouts_share_claims_under_the_repository_common_dir(layout: Sh
     assert_eq!(primary_info["is_main_worktree"], true);
     assert_eq!(linked_info["is_main_worktree"], false);
     for (info, checkout) in [(&primary_info, &primary), (&linked_info, &linked)] {
+        assert_eq!(info["code_root"].as_str(), checkout.root().to_str());
         assert_eq!(
             Path::new(info["root_path"].as_str().unwrap()),
             checkout.root().canonicalize().unwrap()

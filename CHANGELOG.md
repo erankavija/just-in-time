@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **`jit worktree info` reports roots without Git metadata.** Adds the resolved
+  `code_root` alongside `data_root`; both remain available outside Git and
+  before the first commit, while Git-dependent fields are `null`. See the
+  [worktree reference](docs/reference/worktree-validate.md#jit-worktree-info).
+
 - **`jit config set` checks the whole declaration set.** An edit is refused
   as an invalid argument when the edited configuration fails to assemble with
   the repository's other declaration files, such as an invalid
