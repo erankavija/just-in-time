@@ -90,7 +90,7 @@ becomes ready only once the issue is done, so a required gate whose checker
 passes only after the merge keeps the issue short of done, and its dependents
 blocked, until then.
 
-Commit the checker in the code repository, as `scripts/landed.sh`. It matches
+Commit the checker in the code repository as `landed.sh`, in a `scripts` directory. It matches
 commits by a `jit:<short-id>` tag in the commit message, so commits on the
 issue's branch must carry it:
 
