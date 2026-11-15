@@ -26588,3 +26588,5 @@
 {"from":"backlog","id":"f0684a24-e41d-4a2a-afd1-b80bd949c871","issue_id":"e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8","timestamp":"2026-11-15T20:39:18.188688008Z","to":"ready","type":"issue_state_changed"}
 {"from":"ready","id":"7a81eebc-c7da-45a7-bcdc-61791f62e350","issue_id":"f3c8a71f-8fb3-4ea5-9fa5-133df387c359","timestamp":"2026-11-15T20:39:18.188688008Z","to":"done","type":"issue_state_changed"}
 {"id":"81d103fc-cd55-4d39-b35b-8d7a64158964","issue_id":"f3c8a71f-8fb3-4ea5-9fa5-133df387c359","timestamp":"2026-11-15T20:39:18.188688008Z","type":"issue_completed"}
+{"gate_key":"repo-validate","id":"da3793bf-edf5-4a6e-8060-093baaed0774","issue_id":"e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8","timestamp":"2026-11-15T20:39:51.087163071Z","type":"gate_passed","updated_by":"auto:executor"}
+{"fields":["documents"],"id":"22e93305-1c9f-43fa-9c23-b2a13b3a15d8","issue_id":"e6a31644-fa12-4c5e-8c3d-dd37ec04a6d8","timestamp":"2026-11-15T20:40:43.867986173Z","type":"issue_updated","updated_by":"doc-add"}
