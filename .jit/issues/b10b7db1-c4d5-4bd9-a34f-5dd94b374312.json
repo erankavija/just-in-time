@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:execution-lead",
+  "claimed_at": "2026-11-15T15:12:51.174386416Z",
   "context": {},
   "created_at": "2026-11-14T22:29:55.239676651Z",
   "dependencies": [
@@ -29,7 +30,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Worktree information reports the data root and code root without Git",
-  "updated_at": "2026-11-14T22:45:52.997014031Z"
+  "updated_at": "2026-11-15T15:12:51.174386416Z"
 }
