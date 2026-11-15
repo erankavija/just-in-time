@@ -10,7 +10,7 @@
 # A conflict aborts the merge, keeps the sync commit, names the paths, and exits
 # nonzero; resolve it with `git merge` by hand. Commit hooks run.
 #
-# Usage: land.sh <branch>
+# Usage: scripts/land.sh <branch>
 set -euo pipefail
 
 refuse() { echo "land: $*" >&2; exit 1; }
@@ -52,7 +52,7 @@ land() { # branch data_root
     refuse "merging $1 conflicted and was aborted, in:"$'\n'"$conflicts"
 }
 
-[[ $# -eq 1 ]] || refuse "usage: land.sh <branch>"
+[[ $# -eq 1 ]] || refuse "usage: scripts/land.sh <branch>"
 root="$(git rev-parse --show-toplevel 2> /dev/null)" || refuse "requires a git repository"
 data="$(jit worktree info --field data_root)" || refuse "cannot resolve the data root"
 # Pin the store so the lock covers exactly the one landed, from any directory.

@@ -8,7 +8,7 @@ documents its environment variables and exit codes.
 From the main checkout, with no tracked change outside the tracker's data root:
 
 ```bash
-.agents/skills/jit-execution-lead/scripts/dispatch-worker-worktree.sh <short-id>...
+scripts/dispatch-worker-worktree.sh <short-id>...
 ```
 
 The script creates one worktree and branch per issue at the main branch's
@@ -27,7 +27,7 @@ A worker is finished when its branch holds its commits and its worktree is
 clean. When every worker has stopped, run:
 
 ```bash
-.agents/skills/jit-execution-lead/scripts/check-leak-into-main.sh
+scripts/check-leak-into-main.sh
 ```
 
 It lists files the workers wrote into the main checkout, with the command that
@@ -39,7 +39,7 @@ Land one branch at a time, and run the project's build-and-test gate on the
 clean result before landing the next:
 
 ```bash
-.agents/skills/jit-execution-lead/scripts/land.sh worktree-agent-<short-id>
+scripts/land.sh worktree-agent-<short-id>
 ```
 
 The script takes the store from the data root `jit worktree info` resolves, and
@@ -61,7 +61,7 @@ resolve them by hand. Repair a failing merge before the next one.
 When the wave is closed and no build is running:
 
 ```bash
-.agents/skills/jit-execution-lead/scripts/reclaim-worker-worktree.sh <short-id>...
+scripts/reclaim-worker-worktree.sh <short-id>...
 ```
 
 It returns each worktree's build caches to the shared pool and removes the

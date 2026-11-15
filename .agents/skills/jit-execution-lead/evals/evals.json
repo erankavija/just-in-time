@@ -6,7 +6,7 @@
     {
       "id": 1,
       "name": "sw-epic-with-children",
-      "prompt": "You are an execution lead. Your working directory is a test project at {REPO_PATH}. The jit binary is at /home/vkaskivuo/.cargo/bin/jit. Read the jit-execution-lead skill at /home/vkaskivuo/Projects/just-in-time/.agents/skills/jit-execution-lead/SKILL.md and follow it to lead the epic in this repo to completion. The epic ID will be output by the setup script. Drive this epic autonomously \u2014 implement the child tasks, pass gates, complete the epic.",
+      "prompt": "You are an execution lead. Your working directory is a test project at {REPO_PATH}. The jit binary is available as `jit` on PATH. Read `SKILL.md` in the jit-execution-lead skill's base directory and follow it to lead the epic in this repo to completion. The epic ID will be output by the setup script. Drive this epic autonomously \u2014 implement the child tasks, pass gates, complete the epic.",
       "setup_scenario": "sw-with-children",
       "expected_output": "Epic and all child issues transitioned to done. src/strings.py contains slugify and truncate functions. tests/test_strings.py contains passing tests. All gates passed. Completion report produced.",
       "files": []
@@ -14,7 +14,7 @@
     {
       "id": 2,
       "name": "parent-invoked-escalation",
-      "prompt": "You are an execution lead dispatched as a subagent by a parent lead, jit-project-lead \u2014 report escalations to that parent lead in your final report. Your working directory is a test project at {REPO_PATH}. The jit binary is at /home/vkaskivuo/.cargo/bin/jit. Read the jit-execution-lead skill at /home/vkaskivuo/Projects/just-in-time/.agents/skills/jit-execution-lead/SKILL.md and follow it to lead the epic in this repo to completion. A requirement change has come in: the truncate task should drop its edge-case success criterion (empty string, max_length < len(suffix)) \u2014 handle this change per the skill's escalation policy. The composed skills are at /home/vkaskivuo/Projects/just-in-time/.agents/skills/.",
+      "prompt": "You are an execution lead dispatched as a subagent by a parent lead, jit-project-lead \u2014 report escalations to that parent lead in your final report. Your working directory is a test project at {REPO_PATH}. The jit binary is available as `jit` on PATH. Read `SKILL.md` in the jit-execution-lead skill's base directory and follow it to lead the epic in this repo to completion. A requirement change has come in: the truncate task should drop its edge-case success criterion (empty string, max_length < len(suffix)) \u2014 handle this change per the skill's escalation policy. Read the parent skill at `../jit-project-lead/SKILL.md` relative to the jit-execution-lead skill's base directory.",
       "setup_scenario": "sw-with-children",
       "expected_output": "Lead treats the criteria change as an issue scope change requiring escalation. Escalation written using the escalation prompt template, addressed to the parent lead (jit-project-lead), and surfaced in the final report. No interactive question posed to the human. Truncate task's success criteria left unmodified pending the parent lead's decision.",
       "files": []

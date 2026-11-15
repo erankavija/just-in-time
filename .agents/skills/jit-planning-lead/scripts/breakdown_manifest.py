@@ -4,6 +4,7 @@
 import argparse
 import json
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -55,6 +56,25 @@ def type_levels(config_path, explicit):
         raise ValueError("cannot resolve terminal types: config has no valid type hierarchy; pass --terminal-type")
     finest = max(types.values())
     return {name for name, level in types.items() if level == finest}, types
+
+
+def resolved_store_config():
+    """Use jit's selected store when the caller does not pass --config."""
+    try:
+        result = subprocess.run(
+            ["jit", "worktree", "info", "--field", "data_root"],
+            capture_output=True,
+            check=False,
+            text=True,
+        )
+    except OSError as error:
+        raise ValueError(f"cannot resolve the store with jit worktree info: {error}") from error
+    data_root = result.stdout.rstrip("\r\n")
+    if result.returncode or not data_root:
+        detail = result.stderr.strip()
+        message = "cannot resolve the store with jit worktree info --field data_root"
+        raise ValueError(f"{message}: {detail}" if detail else message)
+    return Path(data_root) / "config.toml"
 
 
 def strings(value):
@@ -531,11 +551,14 @@ def render(args):
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(prog="scripts/breakdown_manifest.py")
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("validate")
     check.add_argument("manifest")
-    check.add_argument("--config", default=".jit/config.toml")
+    check.add_argument(
+        "--config",
+        help="configuration file (defaults to config.toml in the store jit resolves)",
+    )
     check.add_argument("--terminal-type", action="append", default=[])
     check.add_argument("--known-source", action="append", required=True)
     check.add_argument("--required-source", action="append", default=[])
@@ -565,7 +588,10 @@ def main():
             if failures:
                 sys.exit(1)
             return
-        terminal, levels = type_levels(args.config, args.terminal_type)
+        config_path = args.config
+        if config_path is None and not args.terminal_type:
+            config_path = resolved_store_config()
+        terminal, levels = type_levels(config_path, args.terminal_type)
         contracts = None
         contract_errors = []
         if args.plan:

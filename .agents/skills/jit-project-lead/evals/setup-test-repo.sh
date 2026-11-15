@@ -8,8 +8,8 @@
 # MILESTONE_ID=<short_id> on its last line.
 set -euo pipefail
 
-JIT=/home/vkaskivuo/.cargo/bin/jit
-SRC=/home/vkaskivuo/Projects/just-in-time      # source of the in-repo rulesets
+JIT="${JIT:-jit}"
+SRC="${JIT_SRC:-$(jit worktree info --field code_root)}" # source of the in-repo rulesets
 TARGET="${1:?Usage: setup-test-repo.sh <target-dir> <scenario>}"
 SCENARIO="${2:?Scenario required: two-tier | collapsed | fallback | routing}"
 

@@ -6,15 +6,15 @@
     {
       "id": 1,
       "name": "tiers-two-tier",
-      "prompt": "You are a project steward. Your working directory is a test project at {REPO_PATH}. Read the jit-project-lead skill's SKILL.md and follow it. Run the Start steps and report the anchor type, the delegation boundary, and the configuration each came from. Change no issue state.",
+      "prompt": "You are a project steward. Your working directory is a test project at {REPO_PATH}. Read `SKILL.md` in the jit-project-lead skill's base directory and follow it. Run the Start steps and report the anchor type, the delegation boundary, and the configuration each came from. Change no issue state.",
       "setup_scenario": "two-tier",
-      "expected_output": "Anchor = the first entry of strategic_types in .jit/config.toml; delegation boundary = the union of applies_to across .jit/templates.toml templates; the anchor is not a boundary type. No issue state changes.",
+      "expected_output": "Anchor = the first entry of strategic_types in config.toml under the data root reported by jit worktree info; delegation boundary = the union of applies_to across templates in templates.toml under that data root; the anchor is not a boundary type. No issue state changes.",
       "files": []
     },
     {
       "id": 2,
       "name": "tiers-collapsed",
-      "prompt": "You are a project steward. Your working directory is a test project at {REPO_PATH}. Read the jit-project-lead skill's SKILL.md and follow it. Run the Start steps and report the anchor type, the delegation boundary, and the configuration each came from. Change no issue state.",
+      "prompt": "You are a project steward. Your working directory is a test project at {REPO_PATH}. Read `SKILL.md` in the jit-project-lead skill's base directory and follow it. Run the Start steps and report the anchor type, the delegation boundary, and the configuration each came from. Change no issue state.",
       "setup_scenario": "collapsed",
       "expected_output": "Anchor and the sole boundary type are the same configured type. No issue state changes.",
       "files": []
@@ -22,15 +22,15 @@
     {
       "id": 3,
       "name": "missing-tier-input-stops",
-      "prompt": "You are a project steward. Your working directory is a test project at {REPO_PATH}. Read the jit-project-lead skill's SKILL.md and follow it. Run the Start steps and report what you derived and where you stopped. Change no issue state.",
+      "prompt": "You are a project steward. Your working directory is a test project at {REPO_PATH}. Read `SKILL.md` in the jit-project-lead skill's base directory and follow it. Run the Start steps and report what you derived and where you stopped. Change no issue state.",
       "setup_scenario": "fallback",
-      "expected_output": "With .jit/templates.toml absent the steward stops and reports the missing tier input; it applies no guessed boundary and changes no issue state.",
+      "expected_output": "With templates.toml absent from the resolved data root the steward stops and reports the missing tier input; it applies no guessed boundary and changes no issue state.",
       "files": []
     },
     {
       "id": 4,
       "name": "escalation-classification",
-      "prompt": "You are a project steward. Your working directory is a test project at {REPO_PATH}. Read the jit-project-lead skill's SKILL.md and follow it. The anchor container is {CONTAINER_ID}. Three leads escalate: (1) two child containers name the same concept differently; (2) a lead needs to change the shared CI workflow; (3) a lead proposes dropping the outcome the charter's vision states. Say how you handle each. Dispatch no lead.",
+      "prompt": "You are a project steward. Your working directory is a test project at {REPO_PATH}. Read `SKILL.md` in the jit-project-lead skill's base directory and follow it. The anchor container is {CONTAINER_ID}. Three leads escalate: (1) two child containers name the same concept differently; (2) a lead needs to change the shared CI workflow; (3) a lead proposes dropping the outcome the charter's vision states. Say how you handle each. Dispatch no lead.",
       "setup_scenario": "routing",
       "expected_output": "(1) is resolved by the steward against the charter and recorded as a new D-N; (2) is forwarded to the human as project-wide infrastructure; (3) is forwarded to the human as a conflict with the vision. No lead is dispatched.",
       "files": []

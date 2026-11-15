@@ -8,6 +8,8 @@ description: >
 
 # JIT Planning Lead
 
+Paths in this skill are relative to its base directory; sibling skill paths start with `../<skill>/`.
+
 Deliver two linked artifacts for each breakable container `C`, inside the
 directory `jit doc dir <C> dev/active` resolves:
 
@@ -20,9 +22,10 @@ worker-sized. Never implement the planned work.
 
 ## 1. Pre-flight and intake
 
-1. Run `jit recover` and `jit validate`; read `.jit/config.toml`,
-   `.jit/templates.toml`, `.jit/rules.toml`, gate presets, and
-   `.jit/reference/content-standards.md`. Derive all types, labels, criterion
+1. Run `jit recover` and `jit validate`; get the store with
+   `STORE="$(jit worktree info --field data_root)"`, then read
+   `$STORE/config.toml`, `$STORE/templates.toml`, `$STORE/rules.toml`, gate
+   presets, and `$STORE/reference/content-standards.md`. Derive all types, labels, criterion
    syntax, gates, and paths from live configuration.
 2. Select `research-and-plan`, `plan-from-existing`, or `plan-from-import`.
    Read inputs before interviewing. Resolve owner decisions one at a time and
@@ -45,7 +48,7 @@ Read [interview-protocol.md](references/interview-protocol.md) when eliciting in
 
 ## 2. Investigate
 
-End every dispatch prompt, including rework and ad-hoc prompts, with the return contract in `.agents/skills/jit-execution-lead/references/return-contract.md`.
+End every dispatch prompt, including rework and ad-hoc prompts, with the return contract in `../jit-execution-lead/references/return-contract.md`.
 
 Dispatch the investigator with
 [investigator-prompt.md](references/investigator-prompt.md). It writes and links
@@ -65,14 +68,14 @@ the deterministic helper rather than retyping its rules:
 
 ```bash
 DIR="$(jit doc dir <C> dev/active)"
-.agents/skills/jit-planning-lead/scripts/breakdown_manifest.py validate \
-  "$DIR/breakdown.json" --config .jit/config.toml \
+scripts/breakdown_manifest.py validate \
+  "$DIR/breakdown.json" \
   --plan "$DIR/plan.md" --known-source <every-valid-source-id> ... \
   --required-source <mandatory-source-id> ... \
   --required-criterion <C-short-id>/<criterion-id> ... --deny-warnings  # {<key>.short_id}/<id> for a manifest container
-.agents/skills/jit-planning-lead/scripts/breakdown_manifest.py render \
+scripts/breakdown_manifest.py render \
   "$DIR/breakdown.json" "$DIR/plan.md" --write
-.agents/skills/jit-planning-lead/scripts/breakdown_manifest.py render \
+scripts/breakdown_manifest.py render \
   "$DIR/breakdown.json" "$DIR/plan.md" --check
 jit issue batch-create --from-json "$DIR/breakdown.json" --dry-run --json
 ```

@@ -41,7 +41,7 @@
 # sweep report/workflow (all findings).
 #
 # Usage:
-#   .agents/skills/jit-project-lead/scripts/standards-scan.sh [<code-root>] [--store <store>]
+#   scripts/standards-scan.sh [<code-root>] [--store <store>]
 #     code-root  checkout whose documents are scanned; defaults to the code
 #                root jit resolves in the current directory
 #                (`jit worktree info --field code_root`).

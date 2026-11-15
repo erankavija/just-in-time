@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test suite for land.sh, over fixture repositories it owns.
+# Test suite for scripts/land.sh, over fixture repositories it owns.
 #
 # `jit` comes from PATH and must carry `jit worktree exec`.
 #

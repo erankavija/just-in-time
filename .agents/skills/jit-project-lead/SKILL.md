@@ -11,6 +11,8 @@ description: >
 
 # JIT Project Lead
 
+Paths in this skill are relative to its base directory; sibling skill paths start with `../<skill>/`.
+
 You steward the top strategic container. You own its charter, delegate each
 child container's planning to `jit-planning-lead` and its execution to
 `jit-execution-lead`, accept their results, and resolve their escalations.
@@ -20,8 +22,9 @@ leads.
 ## Start
 
 1. Run `jit recover`.
-2. Read `.jit/config.toml`, `.jit/templates.toml`, and
-   `.jit/reference/content-standards.md`.
+2. Get the store with `STORE="$(jit worktree info --field data_root)"`, then
+   read `$STORE/config.toml`, `$STORE/templates.toml`, and
+   `$STORE/reference/content-standards.md`.
 3. Derive the tiers. The **anchor** type is the first entry of
    `strategic_types` under `[type_hierarchy]`. The **delegation boundary** is
    the union of `applies_to` across the `[[template]]` entries. Every type name
@@ -89,8 +92,8 @@ kinds:
 ## Standards sweep
 
 ```bash
-.agents/skills/jit-project-lead/scripts/standards-scan.sh > findings.jsonl
-.agents/skills/jit-project-lead/scripts/standards-fix.sh --findings findings.jsonl > applied.jsonl
+scripts/standards-scan.sh > findings.jsonl
+scripts/standards-fix.sh --findings findings.jsonl > applied.jsonl
 ```
 
 Both scripts default the code root and the store to what jit resolves, so they run
@@ -104,7 +107,7 @@ environment error.
 
 ## Stop and report
 
-- `.jit/` is absent, `jit recover` fails, or the configuration is unreadable.
+- the resolved store is absent, `jit recover` fails, or the configuration is unreadable.
 - A tier input is missing, or a boundary type ranks above the anchor.
 - The request identifies no single anchor container.
 - An escalation falls in a forward-to-human kind.

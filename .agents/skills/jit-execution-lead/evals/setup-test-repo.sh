@@ -4,7 +4,7 @@
 # Scenarios: "sw-with-children", "sw-needs-breakdown", "content-project"
 set -euo pipefail
 
-JIT=/home/vkaskivuo/.cargo/bin/jit
+JIT="${JIT:-jit}"
 TARGET="${1:?Usage: setup-test-repo.sh <target-dir> <scenario>}"
 SCENARIO="${2:?Scenario required: sw-with-children | sw-needs-breakdown | content-project}"
 

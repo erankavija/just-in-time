@@ -8,6 +8,8 @@ description: >
 
 # JIT Execution Lead
 
+Paths in this skill are relative to its base directory; sibling skill paths start with `../<skill>/`.
+
 You drive one planned container to done: dispatch workers, review their output,
 land it, and close the container. Decide everything yourself except the
 escalations in `references/escalation-policy.md`.

@@ -11,7 +11,7 @@
 # Reference: references/worktree-dispatch-protocol.md (in this skill).
 #
 # Usage:
-#   .agents/skills/jit-execution-lead/scripts/dispatch-worker-worktree.sh <short-id> [<short-id>...]
+#   scripts/dispatch-worker-worktree.sh <short-id> [<short-id>...]
 #
 # Effects:
 #   - Allows staged/unstaged changes only under the data root reported by
@@ -58,7 +58,7 @@ unshare_mutable_build_state() {
 }
 
 if [[ $# -lt 1 ]]; then
-    echo "usage: $0 <short-id> [<short-id>...]" >&2
+    echo "usage: scripts/dispatch-worker-worktree.sh <short-id> [<short-id>...]" >&2
     exit 2
 fi
 
@@ -192,5 +192,5 @@ EOF
 done
 
 echo
-echo "Post-completion: run .agents/skills/jit-execution-lead/scripts/check-leak-into-main.sh"
+echo "Post-completion: run scripts/check-leak-into-main.sh"
 echo "to verify main's working tree did not absorb any worker output."

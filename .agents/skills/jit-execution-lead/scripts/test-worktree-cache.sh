@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Test suite for the cache seed in dispatch-worker-worktree.sh and the harvest
-# in reclaim-worker-worktree.sh, over a fixture repository and pool it owns.
+# Test suite for the cache seed in scripts/dispatch-worker-worktree.sh and the harvest
+# in scripts/reclaim-worker-worktree.sh, over a fixture repository and pool it owns.
 #
 # Exit 0 when all assertions pass; 1 otherwise; 2 for a missing tool.
 

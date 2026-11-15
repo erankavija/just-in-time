@@ -6,8 +6,9 @@ the approved JSON manifest is authoritative; never reinterpret Markdown.
 ## 1. Discover the contract
 
 1. Run `jit recover` and `jit validate`. Read the parent, linked documents,
-   `.jit/config.toml`, `.jit/templates.toml`, gate registry/presets, rules, and
-   `.jit/reference/content-standards.md`.
+   the store from `jit worktree info --field data_root`; read its `config.toml`,
+   `templates.toml`, gate registry/presets, rules, and
+   `reference/content-standards.md`.
 2. A parent is bracketed only when a live template applies to its configured
    type. Otherwise use the plain path. Derive node types, gate names, membership
    namespaces, and finest-tier types; hardcode none.
@@ -28,11 +29,11 @@ The manifest schema is
 Run all checks without mutation:
 
 ```bash
-.agents/skills/jit-planning-lead/scripts/breakdown_manifest.py validate \
-  <manifest> --config .jit/config.toml --known-source <every-valid-source-id> ... \
+scripts/breakdown_manifest.py validate \
+  <manifest> --known-source <every-valid-source-id> ... \
   --required-source <mandatory-source-id> ... \
   --required-criterion <C-short-id>/<criterion-id> ... --deny-warnings  # {<key>.short_id}/<id> for a manifest container
-.agents/skills/jit-planning-lead/scripts/breakdown_manifest.py render \
+scripts/breakdown_manifest.py render \
   <manifest> <plan> --check                 # bracketed work
 jit issue batch-create --from-json <manifest> --dry-run --json
 ```

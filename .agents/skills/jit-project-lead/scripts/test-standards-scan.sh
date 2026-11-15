@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test suite for standards-scan.sh.
+# Test suite for scripts/standards-scan.sh.
 #
 # Builds a self-contained jit fixture project (temp dir, `jit init`), seeds
 # issues and documents that exercise every asserted behavior, runs the
@@ -16,7 +16,7 @@
 #   - determinism: two runs on the unchanged fixture are byte-identical.
 #
 # Run:
-#   .agents/skills/jit-project-lead/scripts/test-standards-scan.sh
+#   scripts/test-standards-scan.sh
 # Exit 0 when all assertions pass; 1 otherwise. Requires jit, jq, gawk.
 
 # Not `-e`: assertions inspect command output rather than aborting on it.

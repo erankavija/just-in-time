@@ -8,7 +8,48 @@ config="$fixtures/hierarchy.toml"
 conformance="$root/../../../crates/jit/tests/fixtures/batch-structural-conformance.json"
 tmp_plan="$(mktemp)"
 tmp_result="$(mktemp)"
-trap 'rm -f "$tmp_plan" "$tmp_result"' EXIT
+tmp_root="$(mktemp -d)"
+trap 'rm -f "$tmp_plan" "$tmp_result"; rm -rf "$tmp_root"' EXIT
+
+for required_tool in git jit; do
+  command -v "$required_tool" >/dev/null 2>&1 || {
+    echo "missing required tool: $required_tool" >&2
+    exit 2
+  }
+done
+
+# A linked checkout with no local .jit must use the config in the primary
+# checkout's nested store repository.
+primary="$tmp_root/primary"
+linked="$tmp_root/linked"
+mkdir -p "$primary"
+git init -q -b main "$primary"
+git -C "$primary" config user.name Test
+git -C "$primary" config user.email test@example.com
+printf '.jit/\n' > "$primary/.gitignore"
+(cd "$primary" && jit init >/dev/null)
+cp "$config" "$primary/.jit/config.toml"
+git -C "$primary/.jit" init -q -b main
+git -C "$primary/.jit" config user.name Test
+git -C "$primary/.jit" config user.email test@example.com
+git -C "$primary/.jit" add -A
+git -C "$primary/.jit" -c commit.gpgsign=false commit -qm 'store fixture'
+git -C "$primary" add .gitignore
+git -C "$primary" -c commit.gpgsign=false commit -qm 'code fixture'
+git -C "$primary" worktree add -q -b linked "$linked"
+resolved_store="$(cd "$linked" && jit worktree info --field data_root)"
+[[ "$resolved_store" == "$primary/.jit" ]]
+(cd "$linked" && "$tool" validate "$fixtures/manifest-valid.json" --known-source REQ-01 --required-source REQ-01 --required-criterion 0a1b2c3d/REQ-01 --plan "$fixtures/plan-stale.md" --deny-warnings >/dev/null)
+echo "PASS: default config follows jit's store from a linked worktree"
+
+# A fresh non-Git jit init with no commit also resolves its config by data root.
+no_git="$tmp_root/no-git"
+mkdir -p "$no_git"
+(cd "$no_git" && jit init >/dev/null)
+resolved_store="$(cd "$no_git" && jit worktree info --field data_root)"
+cp "$config" "$resolved_store/config.toml"
+(cd "$no_git" && "$tool" validate "$fixtures/manifest-valid.json" --known-source REQ-01 --required-source REQ-01 --required-criterion 0a1b2c3d/REQ-01 --plan "$fixtures/plan-stale.md" --deny-warnings >/dev/null)
+echo "PASS: default config works after non-Git jit init without a commit"
 
 assert_rejects() {
   local expected="$1"

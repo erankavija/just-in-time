@@ -35,7 +35,7 @@ Write `investigation.md` to the path the dispatch names, with:
 Cite `file:line` for every finding and name each construct for what it is.
 State plainly when a claim cannot be verified from the code.
 
-[RETURN CONTRACT — paste `.agents/skills/jit-execution-lead/references/return-contract.md` verbatim]
+[RETURN CONTRACT — paste `../jit-execution-lead/references/return-contract.md` verbatim]
 
 Outcome deliverables: the report path and the claim count per class. List each
 invalid or unverifiable claim under Needs decision.

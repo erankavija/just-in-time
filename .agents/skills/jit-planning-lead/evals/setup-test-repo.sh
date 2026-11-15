@@ -20,8 +20,8 @@
 # so coverage keeps its teeth without a shell or jq dependency.
 set -euo pipefail
 
-JIT="${JIT:-/home/vkaskivuo/.cargo/bin/jit}"
-JIT_SRC="${JIT_SRC:-/home/vkaskivuo/Projects/just-in-time}"
+JIT="${JIT:-jit}"
+JIT_SRC="${JIT_SRC:-$(jit worktree info --field code_root)}"
 TARGET="${1:?Usage: setup-test-repo.sh <target-dir> <scenario>}"
 SCENARIO="${2:?Scenario required: research-and-plan | plan-from-existing | plan-from-import}"
 
