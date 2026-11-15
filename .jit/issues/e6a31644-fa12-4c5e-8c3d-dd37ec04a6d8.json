@@ -64,6 +64,7 @@
       "path": "dev/active/e6a31644-separate-store/completion-report.md"
     }
   ],
+  "done_at": "2026-11-15T20:40:44.749224187Z",
   "first_ready_at": "2026-11-14T21:19:49.898288010Z",
   "gates_required": [
     "repo-validate"
@@ -90,7 +91,7 @@
     "per:@/charter/D-28"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "done",
   "title": "Share one tracker store kept in its own Git repository across checkouts",
-  "updated_at": "2026-11-15T20:40:43.867986173Z"
+  "updated_at": "2026-11-15T20:40:44.749224187Z"
 }
