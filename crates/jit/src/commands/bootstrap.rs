@@ -214,9 +214,9 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
 ///
 /// Discovery walks up like git's: it stops at the first ancestor holding
 /// `.jit/` and never crosses a `.git` boundary, selecting the boundary itself
-/// when it is a `.jit/` store kept in its own repository. Absent a match it falls back to
-/// `<current_dir>/.jit`, so validation's "repository not found" names a
-/// sensible path.
+/// when it is a `.jit/` store kept in its own repository. Absent a match it
+/// falls back to `<current_dir>/.jit`, so validation's "repository not found"
+/// names a sensible path.
 pub(super) fn select_data_root(invocation: &RepositoryInvocation) -> (PathBuf, PathBuf) {
     let current_dir = &invocation.current_dir;
     let discovered_root = |discovered: Option<DiscoveredStore>| {

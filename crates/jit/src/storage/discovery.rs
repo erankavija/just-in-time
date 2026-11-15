@@ -10,9 +10,9 @@
 //! does not cross a `.git` boundary — once an ancestor containing `.git` has
 //! been checked (inclusive) and found not to hold an initialized `.jit`,
 //! discovery halts there rather than escaping into an unrelated ancestor's
-//! `.jit`; a boundary that is itself an initialized `.jit` is a store kept in
-//! its own repository, selected from inside. The walk is naturally bounded: `Path::ancestors` yields a finite
-//! chain that ends at the filesystem root, so there is no unbounded traversal.
+//! `.jit`. A boundary that is itself an initialized `.jit` is a store kept in
+//! its own repository, selected from inside. The walk is naturally bounded:
+//! `Path::ancestors` yields a finite chain that ends at the filesystem root.
 //!
 //! An explicit `JIT_DATA_DIR` override always takes precedence over discovery;
 //! that check lives in the caller (`main.rs`), not here.
@@ -336,18 +336,20 @@ mod tests {
 
     #[test]
     fn test_discover_from_inside_a_store_kept_in_its_own_repository_selects_it_from_the_start() {
-        let set = HashSet::from(own_store_markers("/code"));
-        let start = Path::new("/code/.jit/issues");
+        for start in ["/code/.jit", "/code/.jit/issues"] {
+            let set = HashSet::from(own_store_markers("/code"));
 
-        let found = discover_from(start, exists_in(set));
+            let found = discover_from(Path::new(start), exists_in(set));
 
-        assert_eq!(
-            found,
-            Some(DiscoveredStore {
-                data_root: PathBuf::from("/code/.jit"),
-                worktree_root: start.to_path_buf(),
-            })
-        );
+            assert_eq!(
+                found,
+                Some(DiscoveredStore {
+                    data_root: PathBuf::from("/code/.jit"),
+                    worktree_root: PathBuf::from(start),
+                }),
+                "{start}"
+            );
+        }
     }
 
     #[test]
