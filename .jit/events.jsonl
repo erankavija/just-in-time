@@ -26685,3 +26685,5 @@
 {"gate_key":"code-review","id":"64c617dc-0734-475c-9a5a-4622d752e775","issue_id":"c3fd4ca6-834b-4b4c-ab76-46c14afcda54","timestamp":"2026-11-16T22:41:08.351991695Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"26e99b70-ddba-44b1-9072-5e6bedb7062e","issue_id":"c3fd4ca6-834b-4b4c-ab76-46c14afcda54","timestamp":"2026-11-16T22:41:19.942583837Z","to":"done","type":"issue_state_changed"}
 {"id":"b7c2ffa4-ef4b-4781-afac-8cc83ecdb7f2","issue_id":"c3fd4ca6-834b-4b4c-ab76-46c14afcda54","timestamp":"2026-11-16T22:41:19.942583837Z","type":"issue_completed"}
+{"assignee":"agent:lead-gf2-cutover","id":"b0255b2a-8c70-4daf-8073-037fb079e08e","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:44:32.830287509Z","type":"issue_claimed"}
+{"from":"ready","id":"48f60251-b5eb-4ad8-8e0f-f393e6e45692","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:44:33.000056928Z","to":"in_progress","type":"issue_state_changed"}
