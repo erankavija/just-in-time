@@ -762,28 +762,62 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn test_execute_command_timeout_kills_a_member_that_outlives_its_exited_leader() {
-        let grace = Duration::from_secs(1);
-        let start = Instant::now();
-        let result = run_command(
+    fn test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed() {
+        let state_of = |pid: u32| {
+            std::fs::read_to_string(format!("/proc/{pid}/stat"))
+                .ok()
+                .and_then(|stat| {
+                    let (_, fields) = stat.rsplit_once(')')?;
+                    fields.split_whitespace().next().map(str::to_owned)
+                })
+        };
+        let scratch = tempfile::tempdir().expect("scratch dir");
+        let pid_file = scratch.path().join("leader.pid");
+        let command = format!(
             "(trap '' TERM; exec sleep 30) >/dev/null 2>&1 & \
-             trap 'exit 0' TERM; echo $$; wait",
-            1,
-            grace,
+             echo $$ > '{}'; trap 'exit 0' TERM; wait",
+            pid_file.display()
         );
+        let grace = Duration::from_secs(3);
+        let start = Instant::now();
+        let run = std::thread::spawn(move || run_command(&command, 1, grace));
 
-        let elapsed = start.elapsed();
-        let pgid: u32 = result.stdout.trim().parse().expect("leader pid");
-        assert_eq!(result.exit_code, Some(0), "the leader exits on SIGTERM");
-        assert!(
-            elapsed >= Duration::from_secs(1) + grace,
-            "the member was not given the grace period: {elapsed:?}"
+        // The leader exits on SIGTERM at the timeout; its member ignores it.
+        let leader = std::iter::repeat_with(|| {
+            std::thread::sleep(Duration::from_millis(10));
+            std::fs::read_to_string(&pid_file)
+                .ok()?
+                .trim()
+                .parse::<u32>()
+                .ok()
+        })
+        .take(500)
+        .flatten()
+        .next()
+        .expect("leader pid");
+        let exited = std::iter::repeat_with(|| {
+            std::thread::sleep(Duration::from_millis(10));
+            state_of(leader)
+        })
+        .take(500)
+        .find(|state| state.as_deref() != Some("S") && state.as_deref() != Some("R"));
+        std::thread::sleep(Duration::from_millis(500));
+        let held = state_of(leader);
+        let result = run.join().expect("run thread");
+
+        assert_eq!(
+            exited,
+            Some(Some("Z".to_owned())),
+            "the leader exits unreaped"
         );
-        assert!(
-            elapsed < Duration::from_secs(10),
-            "member not killed: {elapsed:?}"
+        assert_eq!(
+            held.as_deref(),
+            Some("Z"),
+            "the leader was reaped during the grace period"
         );
-        assert!(!crate::process::is_group_running(pgid));
+        assert_eq!(result.exit_code, Some(0));
+        assert!(start.elapsed() >= Duration::from_secs(1) + grace);
+        assert!(!crate::process::is_group_running(leader));
     }
 
     #[test]
