@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::time::{Duration, Instant};
 
+use crate::deadline::Deadline;
 use crate::process;
 use crate::repository_state::{RepositoryLayout, VirtualPath};
 use crate::storage::atomic_write::{publish_control_file, ControlFile};
@@ -349,7 +350,7 @@ pub const STARTUP_SERVE_ALLOWANCE: Duration = Duration::from_secs(30);
 /// continuous-integration jobs to their execution ceiling.
 #[must_use]
 pub fn startup_bound() -> Duration {
-    crate::storage::lock::configured_lock_timeout() + STARTUP_SERVE_ALLOWANCE
+    crate::storage::lock::configured_lock_timeout().saturating_add(STARTUP_SERVE_ALLOWANCE)
 }
 
 /// The request one liveness probe sends.
@@ -476,7 +477,7 @@ fn exit_status(child: &mut Child) -> Result<Option<std::process::ExitStatus>> {
 /// # Errors
 /// Returns an error when the child's exit state cannot be read.
 fn watch_startup(child: &mut Child, port: u16, watch: &StartupWatch<'_>) -> Result<StartupOutcome> {
-    let deadline = watch.clock.now() + watch.bound;
+    let deadline = Deadline::after(watch.clock.now(), watch.bound);
     loop {
         if let Some(status) = exit_status(child)? {
             return Ok(StartupOutcome::Exited(status));
@@ -489,13 +490,15 @@ fn watch_startup(child: &mut Child, port: u16, watch: &StartupWatch<'_>) -> Resu
             // this whole path exists to prevent.
             return Ok(exit_status(child)?.map_or(StartupOutcome::Serving, StartupOutcome::Exited));
         }
-        let remaining = deadline.saturating_duration_since(watch.clock.now());
-        if remaining.is_zero() {
+        let remaining = deadline.remaining(watch.clock.now());
+        if remaining.is_some_and(|remaining| remaining.is_zero()) {
             return Ok(
                 exit_status(child)?.map_or(StartupOutcome::Unreached, StartupOutcome::Exited)
             );
         }
-        watch.clock.sleep(watch.interval.min(remaining));
+        watch
+            .clock
+            .sleep(remaining.map_or(watch.interval, |remaining| watch.interval.min(remaining)));
     }
 }
 
@@ -1389,6 +1392,24 @@ mod tests {
         assert!(
             !test_pid_path(data_dir).exists(),
             "PID file must not be written when the server exits during startup"
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn test_start_server_unrepresentable_bound_still_reports_the_child_exit() {
+        let tmp = TempDir::new().unwrap();
+        let data_dir = tmp.path();
+
+        let result = start_server(
+            opts_for(data_dir, PathBuf::from("/bin/false")),
+            watch_with(&never_serving, Duration::MAX),
+        );
+
+        let msg = result.unwrap_err().to_string();
+        assert!(
+            msg.contains("exited during startup"),
+            "a bound past the clock's range must still end on the child's exit, got: {msg}"
         );
     }
 
