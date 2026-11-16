@@ -494,6 +494,10 @@ roots   = ["Cargo.toml", "crates"]
 exclude = ["crates/*/fixtures/**"]
 ```
 
+`timeout_seconds` bounds an `exec` checker's run;
+[Timeouts](../how-to/custom-gates.md#timeouts) describes how jit ends a checker
+that reaches it.
+
 `[gates.inputs]` is optional. It names the repository files the checker reads,
 as roots minus glob exclusions; an evaluation digests them and reuses a prior
 run's verdict over the same digest instead of executing the checker again. A

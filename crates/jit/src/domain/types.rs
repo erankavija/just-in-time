@@ -878,6 +878,11 @@ pub struct GateRunResult {
     pub duration_ms: Option<u64>,
     /// Exit code (for command execution)
     pub exit_code: Option<i32>,
+    /// What ended the checker, when jit ended it rather than the checker
+    /// exiting on its own. A run jit ended is an `error` run whatever its exit
+    /// code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub termination: Option<GateRunTermination>,
     /// Standard output
     pub stdout: String,
     /// Standard error
@@ -986,6 +991,7 @@ impl GateRunResult {
             completed_at: None,
             duration_ms: None,
             exit_code: None,
+            termination: None,
             stdout: String::new(),
             stderr: String::new(),
             command: String::new(),
@@ -1038,6 +1044,27 @@ pub enum GateEvaluationStability {
     Stable,
     /// The evaluation inputs moved while the checker ran.
     InputsMoved,
+}
+
+/// Why jit ended a checker run before the checker exited on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "cause", rename_all = "snake_case")]
+pub enum GateRunTermination {
+    /// The checker was still running at its declared timeout.
+    Timeout {
+        /// The checker's declared timeout.
+        timeout_seconds: u64,
+    },
+}
+
+impl std::fmt::Display for GateRunTermination {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Timeout { timeout_seconds } => {
+                write!(f, "ended by its {timeout_seconds}s timeout")
+            }
+        }
+    }
 }
 
 impl GateVerdictOrigin {

@@ -7,7 +7,7 @@ set -euo pipefail
 # Target:
 #   docs/reference/runtime-defaults.md
 #
-# WHERE THE VALUES COME FROM. The lock, recovery-cleanup, claim lease,
+# WHERE THE VALUES COME FROM. The lock, recovery-cleanup, claim lease, gate checker,
 # worktree policy, and validation defaults are declared once as named constants, in
 # crates/jit/src/runtime_defaults.rs or as their config type's DEFAULT, which every call site reads,
 # so the page cannot state a default the code does not use

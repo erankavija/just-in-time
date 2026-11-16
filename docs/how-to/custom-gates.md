@@ -337,6 +337,36 @@ A timeout or a checker killed by a signal also records an `error` run. If the
 `jit` process itself is killed during an evaluation, no run is recorded and no
 verdict is fabricated.
 
+### Timeouts
+
+An `exec` checker runs in a process group of its own. When it is still running
+at its `timeout_seconds`, jit ends it in three steps:
+
+1. jit sends `SIGTERM` to the checker's process group.
+2. jit waits up to the gate checker termination grace period
+   ([Runtime Defaults](../reference/runtime-defaults.md)) for every process in
+   the group to exit.
+3. jit sends `SIGKILL` to the group only if a process in it is still alive when
+   the grace period ends.
+
+A descendant the checker moved into a process group of its own (some test
+runners isolate each test this way) receives neither signal. Stop such
+descendants from a `SIGTERM` handler in the checker, or they outlive the run:
+
+```bash
+#!/bin/bash
+./run-tests &  # starts processes in groups of their own
+runner=$!
+trap 'kill "$runner"; wait "$runner"; exit 143' TERM
+wait "$runner"
+```
+
+The run record of a timed-out checker has status `error` whatever its exit
+code, and its `termination` field names the timeout that ended it, as
+`{"cause": "timeout", "timeout_seconds": <seconds>}`. `jit gate status` prints
+it as a `Terminated` line. On platforms without process groups, jit kills the
+checker process alone, with no grace period.
+
 ```bash
 #!/bin/bash
 # Example checker script

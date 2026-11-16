@@ -553,6 +553,10 @@ fn render_run_details(run: &GateRunSummary) -> String {
             let _ = writeln!(text, "  {label}: {value}");
         }
     };
+    line(
+        "Terminated",
+        run.termination.map(|termination| termination.to_string()),
+    );
     line("Duration", run.duration_ms.map(|ms| format!("{ms}ms")));
     line(
         "Command",
@@ -812,6 +816,7 @@ mod tests {
                 completed_at: None,
                 duration_ms: None,
                 exit_code: Some(1),
+                termination: None,
                 stdout: String::new(),
                 stderr: String::new(),
                 command: "review".to_string(),
@@ -907,6 +912,7 @@ mod tests {
             completed_at: None,
             duration_ms: None,
             exit_code: None,
+            termination: None,
             stdout: String::new(),
             stderr: String::new(),
             command: String::new(),
@@ -925,5 +931,50 @@ mod tests {
             started_at.to_rfc3339()
         )));
         assert!(text.contains("at 2026-11-04T12:30:05+00:00\n"));
+    }
+
+    /// A run that jit ended at its timeout.
+    fn timed_out_run(timeout_seconds: u64) -> crate::domain::GateRunResult {
+        crate::domain::GateRunResult {
+            status: crate::domain::GateRunStatus::Error,
+            origin: GateVerdictOrigin::Executed,
+            termination: Some(crate::domain::GateRunTermination::Timeout { timeout_seconds }),
+            ..crate::domain::GateRunResult::attestation(
+                &crate::test_utils::gate_run_id(1),
+                &crate::test_utils::issue_id(7),
+                &"build".parse().unwrap(),
+                crate::declarations::GateStage::Postcheck,
+                crate::domain::GateStatus::Failed,
+                None,
+            )
+        }
+    }
+
+    #[test]
+    fn test_render_run_details_names_the_timeout_that_ended_the_checker() {
+        let text = render_run_details(&GateRunSummary::full(&timed_out_run(900)));
+
+        let line = text
+            .lines()
+            .find(|line| line.contains("timeout"))
+            .expect("a line states the timeout ended the checker");
+        assert!(line.contains("900"), "{line}");
+    }
+
+    #[test]
+    fn test_gate_run_summary_json_carries_the_termination_of_a_timed_out_run() {
+        let run = timed_out_run(900);
+
+        let json = serde_json::to_value(GateRunSummary::full(&run)).unwrap();
+
+        let termination: crate::domain::GateRunTermination =
+            serde_json::from_value(json["termination"].clone()).unwrap();
+        assert_eq!(Some(termination), run.termination);
+        let exited = crate::domain::GateRunResult {
+            termination: None,
+            ..run
+        };
+        let json = serde_json::to_value(GateRunSummary::full(&exited)).unwrap();
+        assert!(json.get("termination").is_none());
     }
 }

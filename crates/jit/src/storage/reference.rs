@@ -95,6 +95,8 @@ pub enum GateRunField {
     DurationMs,
     /// `exit_code`
     ExitCode,
+    /// `termination`
+    Termination,
     /// `stdout`
     Stdout,
     /// `stderr`
@@ -132,7 +134,7 @@ fn code_alternatives(tokens: &[&str]) -> String {
 
 impl GateRunField {
     /// Every field of the record, in [`GateRunResult`] declaration order.
-    pub const ALL: [GateRunField; 21] = [
+    pub const ALL: [GateRunField; 22] = [
         GateRunField::SchemaVersion,
         GateRunField::RunId,
         GateRunField::GateKey,
@@ -145,6 +147,7 @@ impl GateRunField {
         GateRunField::CompletedAt,
         GateRunField::DurationMs,
         GateRunField::ExitCode,
+        GateRunField::Termination,
         GateRunField::Stdout,
         GateRunField::Stderr,
         GateRunField::Command,
@@ -171,6 +174,7 @@ impl GateRunField {
             GateRunField::CompletedAt => "completed_at",
             GateRunField::DurationMs => "duration_ms",
             GateRunField::ExitCode => "exit_code",
+            GateRunField::Termination => "termination",
             GateRunField::Stdout => "stdout",
             GateRunField::Stderr => "stderr",
             GateRunField::Command => "command",
@@ -237,8 +241,14 @@ impl GateRunField {
                 "Wall-clock duration of the checker, in milliseconds.".to_string()
             }
             GateRunField::ExitCode => {
-                "Exit code the checker returned; unset when it was killed by a signal or by its \
-                 timeout."
+                "Exit code the checker returned; unset when a signal ended it.".to_string()
+            }
+            GateRunField::Termination => {
+                "What ended the checker when jit ended it. `{\"cause\": \"timeout\", \
+                 \"timeout_seconds\": <seconds>}` records a checker still running at its \
+                 declared timeout, ended as [Timeouts](../how-to/custom-gates.md#timeouts) \
+                 describes; such a run records `error` whatever its exit code. Unset when \
+                 the checker exited on its own or a signal jit did not send ended it."
                     .to_string()
             }
             GateRunField::Stdout => {
@@ -470,6 +480,9 @@ fn sample_gate_run() -> GateRunResult {
         completed_at: Some(sample_timestamp()),
         duration_ms: Some(12_480),
         exit_code: Some(0),
+        termination: Some(crate::domain::GateRunTermination::Timeout {
+            timeout_seconds: 900,
+        }),
         stdout: "test result: ok. 812 passed; 0 failed".to_string(),
         stderr: String::new(),
         command: "cargo test --workspace".to_string(),
@@ -516,6 +529,7 @@ fn sample_gate_run_minimal() -> GateRunResult {
         completed_at: None,
         duration_ms: None,
         exit_code: None,
+        termination: None,
         by: None,
         message: None,
         findings: None,

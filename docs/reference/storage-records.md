@@ -109,7 +109,11 @@ updates.
   "started_at": "2026-01-09T23:06:40Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "test result: ok. 812 passed; 0 failed"
+  "stdout": "test result: ok. 812 passed; 0 failed",
+  "termination": {
+    "cause": "timeout",
+    "timeout_seconds": 900
+  }
 }
 ```
 
@@ -132,7 +136,8 @@ a `null` one alike.
 | `started_at` | always | RFC 3339 timestamp taken before the checker is launched. |
 | `completed_at` | `null` when unset | RFC 3339 timestamp taken once the checker has returned. |
 | `duration_ms` | `null` when unset | Wall-clock duration of the checker, in milliseconds. |
-| `exit_code` | `null` when unset | Exit code the checker returned; unset when it was killed by a signal or by its timeout. |
+| `exit_code` | `null` when unset | Exit code the checker returned; unset when a signal ended it. |
+| `termination` | omitted when unset | What ended the checker when jit ended it. `{"cause": "timeout", "timeout_seconds": <seconds>}` records a checker still running at its declared timeout, ended as [Timeouts](../how-to/custom-gates.md#timeouts) describes; such a run records `error` whatever its exit code. Unset when the checker exited on its own or a signal jit did not send ended it. |
 | `stdout` | always | The checker's captured standard output, kept verbatim — including any findings block, which `findings` carries in parsed form. |
 | `stderr` | always | The checker's captured standard error, kept verbatim. |
 | `command` | always | The command line that was executed. |
