@@ -1,0 +1,20 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-16T20:11:59.308562446Z",
+  "dependencies": [],
+  "description": "A store kept in its own Git repository keeps its claims, leases and locks with the store, so jit writes no control state into the code repository's Git directory.\n\n## Background\n\nThe storage-format reference places the claims control plane (`leases/`, `claims.seq`, `claims.jsonl`, `locks/claims.lock`) under `.git/jit/` of the Git common directory. For a relocated data root it names the code repository holding the invoking directory, never the store repository. A relocated data root's per-checkout identity (`worktree.json`, `worktree.lock`) sits in each checkout's own Git directory.\n\nA store kept in its own Git repository is mounted at `.jit/` of the code repository's primary checkout and shared by every checkout. Its machine-local coordination state is still written into the code repository's `.git/jit/`. One adopter runs this layout with `.jit/` as its own repository and finds `claims.lock`, `claims.jsonl`, `claims.seq`, `leases/<issue>.json`, `worktree.json` and `worktree.lock` under the code repository's `.git/jit/`. That adopter's owner states that jit's lock state has no business in the code repository's `.git`.\n\nLeases coordinate the checkouts that share one store, so the store is their natural scope. The per-checkout identity names a checkout rather than the store, so its home needs a decision.\n\n## Success Criteria\n\n- [hard] REQ-01: With a store kept in its own Git repository, claim, heartbeat, release, recover and force-evict create and change lease records, the claim sequence, the claim log and the claims lock only in a machine-local location owned by the store, shared by every checkout that mounts it\n- [hard] REQ-02: With a store kept in its own Git repository, no jit command creates or writes anything under the code repository's Git directory\n- [hard] REQ-03: Two checkouts mounting the same store contend for one lease per issue: a claim held from one checkout blocks a claim of the same issue from the other\n- [hard] REQ-04: The per-checkout worktree identity has one stated home under that layout, chosen by a recorded charter decision, and every lease names the identity of the checkout that took it\n- [hard] REQ-05: Live leases, the claim sequence and the claim log found in the code repository's Git directory move to the store-owned location without losing a lease or reusing a sequence number, and the code repository's Git directory holds no jit control state afterwards\n- [hard] REQ-06: The in-repository layout and a relocated data root outside every repository keep their current control-plane location\n- [hard] REQ-07: The storage-format reference, the separate-store adopter guide and the worktree information report state the control-plane location for each layout\n\n## Notes\n\nReported by the gf2 project steward with the gf2 owner's statement, observed with the 2026-11-16 01:10 binary. gf2 takes the change in one step with its other pending store changes, including the lease migration. The change revises the current contract: the storage-format reference says a relocated data root's control plane is the code repository's, never a store repository's. It needs the project owner's decision before planning.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-16T20:11:59.308562446Z",
+  "gates_required": [],
+  "gates_status": {},
+  "id": "166a32c0-9555-488b-a53d-beda83b0332f",
+  "labels": [
+    "component:storage",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "A separate store keeps its claims and leases out of the code repository's Git directory",
+  "updated_at": "2026-11-16T20:15:59.927934687Z"
+}
