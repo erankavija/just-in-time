@@ -135,12 +135,14 @@ impl SharedValidation {
     }
 
     /// The [`ReportInputs`](crate::validation::ReportInputs) of `issues`'
-    /// captured evidence beside `history`.
+    /// captured evidence beside `history`, gate run records judged under
+    /// `residence`.
     fn evidence_inputs(
         &self,
         captured: &crate::validation::CapturedValidation<'_>,
         issues: &[Issue],
         history: Option<crate::validation::HistoryVerdicts>,
+        residence: crate::config::RecordResidence,
     ) -> Result<crate::validation::ReportInputs> {
         Ok(crate::validation::ReportInputs {
             document_references: crate::validation::repository::document_reference_findings(
@@ -155,6 +157,7 @@ impl SharedValidation {
             )?,
             gate_run_references: crate::validation::repository::gate_run_reference_findings(
                 &captured.image,
+                residence,
                 issues,
             )?,
             now: chrono::Utc::now(),
@@ -219,6 +222,7 @@ impl SharedValidation {
             &captured,
             captured.issues.as_deref().unwrap_or_default(),
             Some(super::validate::history_verdicts(&captured, history)?),
+            config.gate_run_records(),
         )?;
         selected_gate_findings(
             &crate::validation::report(&captured, &inputs),
@@ -253,7 +257,12 @@ impl SharedValidation {
         );
         Ok(crate::validation::report(
             &captured,
-            &self.evidence_inputs(&captured, &self.validation_issues, None)?,
+            &self.evidence_inputs(
+                &captured,
+                &self.validation_issues,
+                None,
+                config.gate_run_records(),
+            )?,
         ))
     }
 }
@@ -618,7 +627,12 @@ pub(super) fn discover_gate_inputs(
         .iter()
         .any(|checker| matches!(checker, GateChecker::RepositoryValidation))
     {
-        super::validate::discover_repository_history(image, spec, issues)?;
+        super::validate::discover_repository_history(
+            image,
+            spec,
+            issues,
+            config.gate_run_records(),
+        )?;
     }
     documents.reset_for(image);
     let records = std::cell::OnceCell::new();
@@ -656,7 +670,11 @@ pub(super) fn discover_gate_inputs(
             selected.iter().flat_map(|issue| &issue.documents),
             spec,
         )?;
-        super::validate::discover_gate_run_references(selected.iter().copied(), spec)?;
+        super::validate::discover_gate_run_references(
+            config.gate_run_records(),
+            selected.iter().copied(),
+            spec,
+        )?;
         documents.validation_issues.extend(
             selected
                 .into_iter()
@@ -1740,11 +1758,44 @@ impl<S: IssueStore> GateOps<'_, S> {
         &self,
         issue_id: &IssueId,
         gate_key: &GateKey,
-    ) -> Result<Option<GateRunResult>> {
-        let full_id = issue_id.clone();
-        let issue = self.exec.storage.load_issue(&full_id)?;
+    ) -> Result<Option<NamedGateRun>> {
+        let issue = self.exec.storage.load_issue(issue_id)?;
         self.exec.projected_gate_run(&issue, gate_key)
     }
+}
+
+/// The latest run a gate state names, as its reader found it.
+#[derive(Debug)]
+pub enum NamedGateRun {
+    Recorded(Box<GateRunResult>),
+    /// The state records `status` from `run_id`, whose record is absent.
+    Absent {
+        run_id: GateRunId,
+        status: GateStatus,
+    },
+}
+
+impl NamedGateRun {
+    /// The run's record, when present.
+    pub fn into_recorded(self) -> Option<GateRunResult> {
+        match self {
+            Self::Recorded(run) => Some(*run),
+            Self::Absent { .. } => None,
+        }
+    }
+}
+
+/// Each gate's latest run on one issue, from
+/// [`GateOps::get_last_gate_runs_for_issue`], in gate order.
+#[derive(Debug, Default)]
+pub struct LatestGateRuns {
+    /// The recorded latest runs.
+    pub recorded: Vec<GateRunResult>,
+    /// Each gate whose state names a run whose record is absent, with that run.
+    pub absent: Vec<(GateKey, GateRunId)>,
+    /// Each gate with no latest run: its state names none, or names another
+    /// gate's run.
+    pub not_run: Vec<GateKey>,
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
@@ -1753,28 +1804,26 @@ impl<S: IssueStore> CommandExecutor<S> {
         &self,
         issue: &Issue,
         gate_key: &GateKey,
-    ) -> Result<Option<GateRunResult>> {
-        issue
+    ) -> Result<Option<NamedGateRun>> {
+        let Some((run_id, status)) = issue
             .gates_status
             .get(gate_key)
-            .and_then(|state| state.run_id.as_ref())
-            .map(|run_id| {
-                self.storage
-                    .load_gate_run_result(&issue.id, run_id)
-                    .map_err(
-                        |error| match error.is::<crate::storage::GateRunNotFoundError>() {
-                            true => super::gate::NamedGateRunMissingError {
-                                issue_id: issue.id.clone(),
-                                gate_key: gate_key.clone(),
-                                run_id: run_id.clone(),
-                            }
-                            .into(),
-                            false => error,
-                        },
-                    )
-            })
-            .transpose()
-            .map(|run| run.filter(|run| &run.gate_key == gate_key))
+            .and_then(|state| state.run_id.as_ref().map(|run| (run, state.status)))
+        else {
+            return Ok(None);
+        };
+        match self.storage.load_gate_run_result(&issue.id, run_id) {
+            Ok(run) => {
+                Ok((&run.gate_key == gate_key).then(|| NamedGateRun::Recorded(Box::new(run))))
+            }
+            Err(error) if error.is::<crate::storage::GateRunNotFoundError>() => {
+                Ok(Some(NamedGateRun::Absent {
+                    run_id: run_id.clone(),
+                    status,
+                }))
+            }
+            Err(error) => Err(error),
+        }
     }
 
     fn build_captured_gate_context(
@@ -1886,13 +1935,9 @@ impl<S: IssueStore> GateOps<'_, S> {
     /// Load the run named by every gate state, without listing run history.
     ///
     /// Registered required gates come first on priority ties; unregistered
-    /// states sort last. The second vector includes states and registered
-    /// required gates with no run id, or whose named run belongs to another
-    /// gate.
-    pub fn get_last_gate_runs_for_issue(
-        &self,
-        issue_id: &IssueId,
-    ) -> Result<(Vec<GateRunResult>, Vec<GateKey>)>
+    /// states sort last. [`LatestGateRuns::not_run`] includes registered
+    /// required gates with no state.
+    pub fn get_last_gate_runs_for_issue(&self, issue_id: &IssueId) -> Result<LatestGateRuns>
     where
         S: crate::storage::RepositoryStateStore,
     {
@@ -1917,16 +1962,18 @@ impl<S: IssueStore> GateOps<'_, S> {
             (priority.is_none(), priority)
         });
 
-        gates.into_iter().try_fold(
-            (Vec::new(), Vec::new()),
-            |(mut results, mut not_run), gate_key| {
+        gates
+            .into_iter()
+            .try_fold(LatestGateRuns::default(), |mut runs, gate_key| {
                 match self.exec.projected_gate_run(&issue, gate_key)? {
-                    Some(result) => results.push(result),
-                    None => not_run.push(gate_key.clone()),
+                    Some(NamedGateRun::Recorded(run)) => runs.recorded.push(*run),
+                    Some(NamedGateRun::Absent { run_id, .. }) => {
+                        runs.absent.push((gate_key.clone(), run_id))
+                    }
+                    None => runs.not_run.push(gate_key.clone()),
                 }
-                Ok((results, not_run))
-            },
-        )
+                Ok(runs)
+            })
     }
 
     /// Return the per-issue readiness status of every REQUIRED gate on an issue
@@ -2105,7 +2152,7 @@ impl<S: IssueStore> CommandExecutor<S> {
 mod tests {
     use super::{
         compact_run_history_for_context, omit_current_gate_projection, replace_named_run,
-        IssueIdPrefix,
+        IssueIdPrefix, LatestGateRuns, NamedGateRun,
     };
     use crate::commands::test_helpers::gate_reuse::{seed_gate_issue, ReuseFixture};
     use crate::commands::test_helpers::{seed_gate_registry, seed_issue, setup};
@@ -2940,6 +2987,49 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
     }
 
     #[test]
+    fn test_validation_checkers_judge_an_absent_named_run_by_the_declared_residence() {
+        use crate::commands::test_helpers::setup_with_gate_run_records;
+        use crate::config::RecordResidence;
+        let absent = crate::test_utils::gate_run_id(1);
+        let names_absent_run = |checker: GateChecker, residence| {
+            let executor = setup_with_gate_run_records(residence);
+            let key: GateKey = "validation".parse().unwrap();
+            let issue_id = add_builtin_gate(&executor, &key, checker, vec!["type:task".into()]);
+            let mut issue = executor.storage.load_issue(&issue_id).unwrap();
+            issue.gates_status.insert(
+                key.clone(),
+                crate::domain::GateState {
+                    status: GateStatus::Passed,
+                    updated_by: None,
+                    updated_at: chrono::DateTime::default(),
+                    run_id: Some(absent.clone()),
+                },
+            );
+            seed_issue(executor.storage(), issue);
+            let run = executor.gates().check_gate(&issue_id, &key).unwrap();
+            run.findings
+                .expect("a validation checker reports findings")
+                .findings
+                .iter()
+                .any(|finding| finding.summary.contains(absent.as_str()))
+        };
+
+        for checker in [
+            GateChecker::IssueValidation,
+            GateChecker::RepositoryValidation,
+        ] {
+            assert!(
+                names_absent_run(checker.clone(), RecordResidence::Repository),
+                "{checker:?}"
+            );
+            assert!(
+                !names_absent_run(checker.clone(), RecordResidence::MachineLocal),
+                "{checker:?}"
+            );
+        }
+    }
+
+    #[test]
     fn test_repository_validation_runs_in_process_under_arbitrary_gate_key() {
         let executor = setup();
         let issue_id = add_builtin_gate(
@@ -3057,17 +3147,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// the checker.
     #[test]
     fn test_check_gate_reuses_a_recorded_verdict_over_identical_declared_inputs() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 0);
         let first_issue = fixture.issue("Test", "Test");
         let second_issue = fixture.issue("Test", "Test");
@@ -3095,21 +3175,63 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_ne!(reused.run_id, executed.run_id);
     }
 
+    #[test]
+    fn test_check_gate_executes_when_the_verdict_record_names_an_absent_run() {
+        let fixture = ReuseFixture::workspace_check();
+        fixture.seed(Some((&["workspace"], &[])), 0);
+        let first_issue = fixture.issue("Test", "Test");
+        let second_issue = fixture.issue("Test", "Test");
+        fixture.evaluate(&first_issue);
+        std::fs::remove_dir_all(
+            fixture.repo.path().join(".jit").join(
+                VirtualPath::gate_run_issue_directory(&first_issue)
+                    .relative()
+                    .as_path(),
+            ),
+        )
+        .unwrap();
+
+        let second = fixture.evaluate(&second_issue);
+
+        assert!(second.origin.is_executed(), "{:?}", second.origin);
+        assert_eq!(fixture.executions(), 2);
+    }
+
+    #[test]
+    fn test_check_gate_records_a_run_when_the_run_record_directory_is_absent() {
+        let fixture = ReuseFixture::workspace_check();
+        fixture.seed(Some((&["workspace"], &[])), 0);
+        let issue = fixture.issue("Test", "Test");
+        fixture.evaluate(&issue);
+        std::fs::remove_dir_all(
+            fixture
+                .repo
+                .path()
+                .join(".jit")
+                .join(VirtualPath::GATE_RUNS.relative().as_path()),
+        )
+        .unwrap();
+
+        let rerun = fixture.evaluate(&issue);
+
+        assert!(rerun.origin.is_executed(), "{:?}", rerun.origin);
+        assert_eq!(
+            fixture
+                .executor
+                .gates()
+                .get_last_gate_run(&issue, &fixture.gate_key)
+                .unwrap()
+                .and_then(NamedGateRun::into_recorded)
+                .map(|run| run.run_id),
+            Some(rerun.run_id)
+        );
+    }
+
     /// REQ-04: a reused verdict carries the source run's status whether it
     /// passed or failed — a recorded failure is not quietly dropped.
     #[test]
     fn test_check_gate_reuses_a_recorded_failure_and_names_its_run() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 1);
         let first_issue = fixture.issue("Test", "Test");
         let second_issue = fixture.issue("Test", "Test");
@@ -3127,17 +3249,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// change the digest, so the next evaluation executes the checker.
     #[test]
     fn test_check_gate_executes_again_after_declared_inputs_change() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 0);
         let first = fixture.evaluate(&fixture.issue("Test", "Test"));
         assert_eq!(fixture.executions(), 1);
@@ -3164,17 +3276,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// produced it.
     #[test]
     fn test_check_gate_reuses_after_declared_inputs_return_to_a_verified_state() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 0);
         let original = fixture.evaluate(&fixture.issue("Test", "Test"));
 
@@ -3193,17 +3295,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// Reuse reads only the verdict record for its key and the run it names.
     #[test]
     fn test_check_gate_reuses_while_every_other_run_and_verdict_record_is_unparseable() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 0);
         let source = fixture.evaluate(&fixture.issue("Test", "Test"));
         fixture.write("workspace/src/lib.rs", "fn main() { /* edited */ }\n");
@@ -3251,17 +3343,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// alone, so the next evaluation reuses instead of re-executing.
     #[test]
     fn test_check_gate_reuses_after_a_change_no_declared_root_covers() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 0);
         let executed = fixture.evaluate(&fixture.issue("Test", "Test"));
 
@@ -3277,17 +3359,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// so changing it reuses.
     #[test]
     fn test_check_gate_reuses_after_a_change_a_declared_exclusion_matches() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &["workspace/notes/**"])), 0);
         fixture.write("workspace/notes/scratch.md", "before\n");
         let executed = fixture.evaluate(&fixture.issue("Test", "Test"));
@@ -3303,17 +3375,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// every evaluation executes its checker and records no digest.
     #[test]
     fn test_check_gate_executes_every_time_for_a_gate_declaring_no_inputs() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(None, 0);
 
         let first = fixture.evaluate(&fixture.issue("Test", "Test"));
@@ -3328,17 +3390,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// declared inputs would otherwise license reuse.
     #[test]
     fn test_check_gate_with_execute_source_ignores_a_reusable_verdict() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 0);
         let executed = fixture.evaluate(&fixture.issue("Test", "Test"));
 
@@ -3382,17 +3434,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
 
     #[test]
     fn test_check_gate_with_retries_a_verdict_record_replaced_by_a_racing_evaluation() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 0);
         let first = fixture.evaluate(&fixture.issue("Test", "Test"));
         let layout = fixture.executor.require_layout().unwrap();
@@ -3452,17 +3494,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// run rather than claiming a verification of its own.
     #[test]
     fn test_check_gate_executes_once_across_a_wave_over_one_unchanged_tree() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 0);
         let wave: Vec<GateRunResult> = (0..5)
             .map(|_| fixture.evaluate(&fixture.issue("Test", "Test")))
@@ -3490,17 +3522,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     fn test_check_gate_never_reuses_a_run_that_errored() {
         // Exit 127 is the shell's "command not found": a runner error, not a
         // checker verdict.
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 127);
 
         let errored = fixture.evaluate(&fixture.issue("Test", "Test"));
@@ -3516,17 +3538,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// verdict the edited checker never produced.
     #[test]
     fn test_check_gate_executes_again_after_the_checker_declaration_changes() {
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let fixture = ReuseFixture {
-            repo,
-            executor,
-            gate_key: "workspace-check".parse().unwrap(),
-        };
+        let fixture = ReuseFixture::workspace_check();
         fixture.seed(Some((&["workspace"], &[])), 0);
         let before = fixture.evaluate(&fixture.issue("Test", "Test"));
 
@@ -4730,6 +4742,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .gates()
             .get_last_gate_run(&issue_id, &"review".parse().unwrap())
             .unwrap()
+            .and_then(NamedGateRun::into_recorded)
             .expect("an attestation is a recorded gate run");
         assert_eq!(run.status, GateRunStatus::Passed);
         assert_eq!(
@@ -4878,7 +4891,11 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .fail_gate(&issue_id, &"manual-fail".parse().unwrap(), attestor)
             .unwrap();
 
-        let (runs, not_run) = executor
+        let LatestGateRuns {
+            recorded: runs,
+            not_run,
+            ..
+        } = executor
             .gates()
             .get_last_gate_runs_for_issue(&issue_id)
             .unwrap();
@@ -5002,7 +5019,11 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             ],
             "each A published last"
         );
-        let (latest, not_run) = base
+        let LatestGateRuns {
+            recorded: latest,
+            not_run,
+            ..
+        } = base
             .gates()
             .get_last_gate_runs_for_issue(&issue_id)
             .unwrap();
@@ -5054,7 +5075,11 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         issue.gates_required.push("required".parse().unwrap());
         seed_issue(executor.storage(), issue.clone());
 
-        let (runs, not_run) = executor
+        let LatestGateRuns {
+            recorded: runs,
+            not_run,
+            ..
+        } = executor
             .gates()
             .get_last_gate_runs_for_issue(&issue.id)
             .unwrap();
@@ -5089,7 +5114,11 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .insert(own.clone(), super::gate_state_from_run(&run));
         seed_issue(executor.storage(), issue.clone());
 
-        let (runs, not_run) = executor
+        let LatestGateRuns {
+            recorded: runs,
+            not_run,
+            ..
+        } = executor
             .gates()
             .get_last_gate_runs_for_issue(&issue.id)
             .unwrap();
@@ -5121,7 +5150,11 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         issue.gates_status.insert(key.clone(), state);
         seed_issue(executor.storage(), issue.clone());
 
-        let (runs, not_run) = executor
+        let LatestGateRuns {
+            recorded: runs,
+            not_run,
+            ..
+        } = executor
             .gates()
             .get_last_gate_runs_for_issue(&issue.id)
             .unwrap();
@@ -5186,7 +5219,11 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .check_gate(&issue_id, &"gate-2".parse().unwrap())
             .unwrap();
 
-        let (results, warnings) = executor
+        let LatestGateRuns {
+            recorded: results,
+            not_run: warnings,
+            ..
+        } = executor
             .gates()
             .get_last_gate_runs_for_issue(&issue_id)
             .unwrap();
@@ -5225,7 +5262,11 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .check_gate(&issue_id, &"gate-1".parse().unwrap())
             .unwrap();
 
-        let (results, not_run) = executor
+        let LatestGateRuns {
+            recorded: results,
+            not_run,
+            ..
+        } = executor
             .gates()
             .get_last_gate_runs_for_issue(&issue_id)
             .unwrap();
@@ -7651,7 +7692,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .check_gate(&issue_id, &"gate-p20".parse().unwrap())
             .unwrap();
 
-        let (results, _) = executor
+        let LatestGateRuns {
+            recorded: results, ..
+        } = executor
             .gates()
             .get_last_gate_runs_for_issue(&issue_id)
             .unwrap();
@@ -7726,7 +7769,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .check_gate(&issue_id, &"gamma".parse().unwrap())
             .unwrap();
 
-        let (results, _) = executor
+        let LatestGateRuns {
+            recorded: results, ..
+        } = executor
             .gates()
             .get_last_gate_runs_for_issue(&issue_id)
             .unwrap();
@@ -7833,6 +7878,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .gates()
             .get_last_gate_run(&issue_id, &"g".parse().unwrap())
             .unwrap()
+            .and_then(NamedGateRun::into_recorded)
             .unwrap();
         assert_eq!(last.run_id, second.run_id);
         assert_ne!(last.run_id, first.run_id);
@@ -7877,11 +7923,13 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .gates()
             .get_last_gate_run(&issue_id, &"gate-a".parse().unwrap())
             .unwrap()
+            .and_then(NamedGateRun::into_recorded)
             .unwrap();
         let last_b = executor
             .gates()
             .get_last_gate_run(&issue_id, &"gate-b".parse().unwrap())
             .unwrap()
+            .and_then(NamedGateRun::into_recorded)
             .unwrap();
 
         assert_eq!(last_a.gate_key, "gate-a".parse().unwrap());
@@ -7917,6 +7965,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .gates()
             .get_last_gate_run(&issue_id, &"fail-gate".parse().unwrap())
             .unwrap()
+            .and_then(NamedGateRun::into_recorded)
             .unwrap();
         assert_eq!(last.status, GateRunStatus::Failed);
         assert_eq!(last.exit_code, Some(1));

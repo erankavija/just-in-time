@@ -29,10 +29,11 @@
   "id": "01435977-6d0c-4373-9c58-94021590eede",
   "labels": [
     "type:bug",
-    "component:validation"
+    "component:validation",
+    "milestone:v1.0"
   ],
   "priority": "normal",
   "state": "done",
   "title": "Validation reports gate states whose named run record is absent",
-  "updated_at": "2026-11-15T23:09:35.604335738Z"
+  "updated_at": "2026-11-16T21:57:34.869518710Z"
 }

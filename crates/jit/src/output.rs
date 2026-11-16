@@ -2784,6 +2784,34 @@ mod tests {
         assert_eq!(gate["status"], "pending");
         assert!(gate["last_run_at"].is_null(), "last_run_at must be null");
         assert!(gate["exit_code"].is_null(), "exit_code must be null");
+        assert!(gate.get("absent_run_id").is_none(), "{gate}");
+    }
+
+    #[test]
+    fn test_show_and_status_json_name_the_run_whose_record_is_absent() {
+        let run = crate::test_utils::gate_run_id(1);
+        let show = crate::test_utils::show_response_naming_absent_run(&run);
+
+        let shown = serde_json::to_value(&show).unwrap();
+        let status = serde_json::to_value(IssueStatusResponse::from_show(&show)).unwrap();
+
+        for gate in [&shown["gates"][0], &status["gates"][0]] {
+            assert_eq!(gate["status"], "passed", "{gate}");
+            assert_eq!(gate["absent_run_id"], run.as_str(), "{gate}");
+        }
+    }
+
+    #[test]
+    fn test_issue_status_line_marks_a_gate_whose_run_record_is_absent() {
+        let show =
+            crate::test_utils::show_response_naming_absent_run(&crate::test_utils::gate_run_id(1));
+
+        let line = IssueStatusResponse::from_show(&show).to_line();
+
+        assert!(
+            line.contains("gates: tests=passed(run-record-absent) "),
+            "{line}"
+        );
     }
 
     #[test]
@@ -3416,14 +3444,22 @@ impl IssueStatusResponse {
     ///
     /// The `gates:` and `unmet:` sections each render `none` when empty, so the
     /// field order and separators are fixed regardless of content. `state` and
-    /// each gate `status` use their canonical snake_case names.
+    /// each gate `status` use their canonical snake_case names; a gate whose
+    /// named run record is absent renders `<key>=<status>(run-record-absent)`.
     pub fn to_line(&self) -> String {
         let gates = if self.gates.is_empty() {
             "none".to_string()
         } else {
             self.gates
                 .iter()
-                .map(|g| format!("{}={}", g.key, g.status.as_str()))
+                .map(|g| {
+                    let absent = if g.absent_run_id.is_some() {
+                        "(run-record-absent)"
+                    } else {
+                        ""
+                    };
+                    format!("{}={}{absent}", g.key, g.status.as_str())
+                })
                 .collect::<Vec<_>>()
                 .join(",")
         };

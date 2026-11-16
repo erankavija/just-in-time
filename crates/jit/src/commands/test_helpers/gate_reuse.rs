@@ -38,6 +38,23 @@ pub(crate) struct ReuseFixture {
 }
 
 impl ReuseFixture {
+    /// A file repository of the test taxonomy, with lease enforcement off,
+    /// whose gate under test is `workspace-check`.
+    pub(crate) fn workspace_check() -> Self {
+        let taxonomy = crate::test_taxonomy::test_taxonomy();
+        let config = format!(
+            "[worktree]\nenforce_leases = \"off\"\n\n{}",
+            taxonomy.config_fragment()
+        );
+        let (repo, executor) =
+            crate::test_utils::setup_test_repo_with_config(&config).expect("a test repository");
+        Self {
+            repo,
+            executor,
+            gate_key: "workspace-check".parse().unwrap(),
+        }
+    }
+
     pub(crate) fn seed(&self, declaration: Option<(&[&str], &[&str])>, verdict_exit: u8) {
         std::fs::create_dir_all(self.repo.path().join("workspace/src")).expect("create workspace");
         std::fs::write(

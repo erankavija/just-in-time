@@ -11,10 +11,11 @@
   "id": "166a32c0-9555-488b-a53d-beda83b0332f",
   "labels": [
     "component:storage",
-    "type:task"
+    "type:task",
+    "milestone:v1.0"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "A separate store keeps its claims and leases out of the code repository's Git directory",
-  "updated_at": "2026-11-16T20:15:59.927934687Z"
+  "updated_at": "2026-11-16T21:57:45.809327952Z"
 }

@@ -76,7 +76,11 @@ impl HumanRender for IssueShowResponse {
         } else {
             text.push_str("Gates:\n");
             for gate in &self.gates {
-                let last_run = gate.last_run_at.as_deref().unwrap_or("never run");
+                let last_run = match (&gate.absent_run_id, &gate.last_run_at) {
+                    (Some(run), _) => format!("{run}, record absent"),
+                    (None, Some(at)) => at.clone(),
+                    (None, None) => "never run".to_string(),
+                };
                 let _ = writeln!(
                     text,
                     "  - {} [{}] (last run: {last_run})",
@@ -547,6 +551,24 @@ mod tests {
         )
         .unwrap();
         String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn test_issue_show_render_human_names_the_absent_run_record_of_a_gate() {
+        let run = crate::test_utils::gate_run_id(1);
+        let show = crate::test_utils::show_response_naming_absent_run(&run);
+
+        let text = show.render_human(OutputMode {
+            json: false,
+            quiet: false,
+        });
+
+        assert!(
+            text.contains(&format!(
+                "  - tests [passed] (last run: {run}, record absent)\n"
+            )),
+            "{text}"
+        );
     }
 
     #[test]

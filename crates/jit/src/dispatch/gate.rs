@@ -5,10 +5,10 @@ use super::{
     HandlerResult, HandlerStore, Outcome,
 };
 use crate::cli::{GateCommands, PresetCommands};
-use crate::commands::GateStatusEntry;
 use crate::commands::{FieldEdit, GateStatusArgumentsTransposedError, GateUpdate};
+use crate::commands::{GateStatusEntry, NamedGateRun};
 use crate::declarations::{GateChecker, GateMode, GateStage};
-use crate::domain::identity::{GateKey, IssueId};
+use crate::domain::identity::{GateKey, GateRunId, IssueId};
 use crate::domain::{GateRunResult, GateRunStatus, GateStatus};
 use crate::errors::InvalidArgumentError;
 use crate::output::failure::classify;
@@ -16,7 +16,7 @@ use crate::output::gate::{
     ForIssue, GateAddResponse, GateDefinitionResponse, GateEvaluateAllResponse,
     GateEvaluateResponse, GateFailResponse, GateMutationResponse, GateNeverRun,
     GatePresetApplyResponse, GatePresetCreateResponse, GatePresetError, GatePresetShowResponse,
-    GatePresetSuccess, GateStatusOutput,
+    GatePresetSuccess, GateRunAbsent, GateStatusOutput,
 };
 use crate::output::{
     BatchTarget, ErrorCode, GateCheckAllResponse, GateCheckSummary, GateDefinition,
@@ -369,6 +369,22 @@ fn never_run(key: GateKey, issue_id: IssueId) -> Outcome<GateStatusOutput> {
     Outcome::success_with(GateStatusOutput::NeverRun(never_run), message)
 }
 
+fn absent_run(
+    key: GateKey,
+    issue_id: IssueId,
+    status: GateStatus,
+    absent_run_id: GateRunId,
+) -> Outcome<GateStatusOutput> {
+    let absent = GateRunAbsent {
+        key,
+        issue_id,
+        status,
+        absent_run_id,
+    };
+    let message = absent.text();
+    Outcome::success_with(GateStatusOutput::Absent(absent), message)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn gate_status<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
@@ -444,11 +460,14 @@ fn gate_status<S: HandlerStore>(
         let issue_id = resolve_issue(ctx.executor, &id)?;
         return Ok(match gates.get_last_gate_run(&issue_id, &key)? {
             None => never_run(key, issue_id),
-            Some(run) if findings => {
+            Some(NamedGateRun::Absent { run_id, status }) => {
+                absent_run(key, issue_id, status, run_id)
+            }
+            Some(NamedGateRun::Recorded(run)) if findings => {
                 GateStatusOutput::Findings(GateFindingsResponse::of_run(&run)).into()
             }
             // `--stderr` alone shows only stderr; the tail-only form includes stdout.
-            Some(run) => GateStatusOutput::Report(GateFlatReportResponse {
+            Some(NamedGateRun::Recorded(run)) => GateStatusOutput::Report(GateFlatReportResponse {
                 key,
                 run_id: run.run_id.clone(),
                 stdout: (stdout || !stderr).then(|| tail_lines(&run.stdout, tail)),
@@ -462,7 +481,8 @@ fn gate_status<S: HandlerStore>(
     let key: GateKey = key.parse()?;
     Ok(match gates.get_last_gate_run(&issue_id, &key)? {
         None => never_run(key, issue_id),
-        Some(run) => {
+        Some(NamedGateRun::Absent { run_id, status }) => absent_run(key, issue_id, status, run_id),
+        Some(NamedGateRun::Recorded(run)) => {
             let message = format!("Gate '{key}': {}", run.status);
             Outcome::success_with(
                 GateStatusOutput::Latest(Box::new(GateRunSummary::full(&run))),
@@ -479,7 +499,7 @@ fn status_all<S: HandlerStore>(
 ) -> HandlerResult<ForIssue<GateCheckAllResponse>> {
     let issue_id = resolve_issue(ctx.executor, &id)?;
     let gates = ctx.executor.gates();
-    let (results, _) = gates.get_last_gate_runs_for_issue(&issue_id)?;
+    let runs = gates.get_last_gate_runs_for_issue(&issue_id)?;
     // Readiness across every required gate, automated and manual.
     let statuses = gates.get_required_gate_statuses_for_issue(&issue_id)?;
     let total = statuses.len();
@@ -515,10 +535,18 @@ fn status_all<S: HandlerStore>(
         response: GateCheckAllResponse::with_extras(
             statuses
                 .into_iter()
-                .map(|(key, status)| GateStatusEntry { key, status })
+                .map(|(key, status)| GateStatusEntry {
+                    absent_run_id: runs
+                        .absent
+                        .iter()
+                        .find(|(absent, _)| absent == &key)
+                        .map(|(_, run)| run.clone()),
+                    key,
+                    status,
+                })
                 .collect(),
             GateCheckSummary {
-                results: results.iter().map(summarize).collect(),
+                results: runs.recorded.iter().map(summarize).collect(),
                 passed,
                 total,
                 not_run,
@@ -695,8 +723,8 @@ command_group! {
             findings PresetError "One or more preset targets failed; the findings report retains successful targets and per-target errors." -> GatePresetApplyResponse,
         "gate_preset_create" => GateCommands::Preset(PresetCommands::Create { from_issue, name }) => preset_create(from_issue, name) -> GatePresetCreateResponse,
         "gate_status" => GateCommands::Status { id, gate_key, gate_flag, all, limit, status, stdout, stderr, tail, findings } => gate_status(id, gate_key, gate_flag, all, limit, status, stdout, stderr, tail, findings) -> GateStatusOutput
-            as union [GateRunSummary, GateRunHistoryResponse, GateFlatReportResponse, GateFindingsResponse, GateNeverRun]
-            "Default shape: the gate's latest run. With --all or --limit: the count-wrapped run history. With --stdout, --stderr or --tail: the stored report text. With --findings: the structured findings and verdict. GateNeverRun when the selected gate has not run.",
+            as union [GateRunSummary, GateRunHistoryResponse, GateFlatReportResponse, GateFindingsResponse, GateNeverRun, GateRunAbsent]
+            "Default shape: the gate's latest run. With --all or --limit: the count-wrapped run history. With --stdout, --stderr or --tail: the stored report text. With --findings: the structured findings and verdict. GateNeverRun when the selected gate has not run. GateRunAbsent when its state names a run whose record is absent.",
         "gate_status-all" => GateCommands::StatusAll { id, full } => status_all(id, full)
             findings GateFailed "One or more required gates have not passed." -> ForIssue<GateCheckAllResponse>,
         "gate_evaluate" => GateCommands::Evaluate { id, gate_key, gate_flag, by, force } => evaluate(id, gate_key, gate_flag, by, force)
@@ -796,6 +824,53 @@ mod tests {
         assert_eq!(details["all_passed"], false);
         assert_eq!(details["not_run"], serde_json::json!(["tests"]));
         assert_eq!(details["gates"][0]["status"], "pending");
+    }
+
+    #[test]
+    fn test_dispatch_status_all_names_the_run_whose_record_is_absent() {
+        let executor = memory_executor(InMemoryStorage::new());
+        crate::test_harness::seed_memory_gate_keys(executor.storage(), &["tests".parse().unwrap()]);
+        let absent = crate::test_utils::gate_run_id(1);
+        let issue = crate::commands::test_helpers::seed_issue_naming_absent_runs(
+            executor.storage(),
+            1,
+            &[("tests", absent.clone())],
+        );
+
+        let (status, printed) = run(
+            &executor,
+            GateCommands::StatusAll {
+                id: issue.id.to_string(),
+                full: false,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(status, ExitCode::Success.into(), "{printed}");
+        assert_eq!(printed["gates"][0]["absent_run_id"], absent.as_str());
+    }
+
+    #[test]
+    fn test_dispatch_status_reports_the_recorded_verdict_and_absent_run_of_a_gate() {
+        let executor = memory_executor(InMemoryStorage::new());
+        crate::test_harness::seed_memory_gate_keys(executor.storage(), &["tests".parse().unwrap()]);
+        let absent = crate::test_utils::gate_run_id(1);
+        let issue = crate::commands::test_helpers::seed_issue_naming_absent_runs(
+            executor.storage(),
+            1,
+            &[("tests", absent.clone())],
+        );
+
+        let (status, printed) =
+            run(&executor, status_args(issue.id.as_ref(), Some("tests"))).unwrap();
+
+        assert_eq!(status, ExitCode::Success.into(), "{printed}");
+        assert_eq!(
+            printed["status"],
+            serde_json::to_value(issue.gates_status[&"tests".parse::<GateKey>().unwrap()].status)
+                .unwrap()
+        );
+        assert_eq!(printed["absent_run_id"], absent.as_str());
     }
 
     #[test]

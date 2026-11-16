@@ -30,10 +30,11 @@
   "labels": [
     "type:task",
     "component:core",
-    "per:@/charter/D-18"
+    "per:@/charter/D-18",
+    "milestone:v1.0"
   ],
   "priority": "normal",
   "state": "done",
   "title": "Gate presets reference registry gates by key",
-  "updated_at": "2026-11-15T22:01:03.431243957Z"
+  "updated_at": "2026-11-16T21:57:35.050111155Z"
 }

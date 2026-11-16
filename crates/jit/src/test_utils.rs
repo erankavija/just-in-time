@@ -166,6 +166,28 @@ pub fn archive_execution(
     }
 }
 
+/// The show response of an issue requiring `tests`, whose passed state names
+/// `run`, a run whose record is absent.
+#[cfg(test)]
+pub(crate) fn show_response_naming_absent_run(
+    run: &crate::domain::identity::GateRunId,
+) -> crate::commands::IssueShowResponse {
+    let key: crate::domain::identity::GateKey = "tests".parse().unwrap();
+    let mut issue = fixture_issue("Gated".to_string(), String::new());
+    issue.gates_required = vec![key.clone()];
+    issue.gates_status.insert(
+        key.clone(),
+        crate::domain::GateState {
+            status: crate::domain::GateStatus::Passed,
+            updated_by: None,
+            updated_at: chrono::DateTime::default(),
+            run_id: Some(run.clone()),
+        },
+    );
+    crate::commands::IssueShowResponse::from_issue(issue, Vec::new(), &[])
+        .with_absent_runs(&[(key, run.clone())])
+}
+
 #[cfg(test)]
 mod fixture_issue_tests {
     use super::fixture_issue;
@@ -844,7 +866,7 @@ pub fn setup_test_repo() -> Result<(TempDir, JsonFileStorage)> {
 }
 
 /// Seed the data root's engine-owned ignore file at `data_root` with the exact
-/// bytes its producer composes.
+/// bytes its producer composes for a repository that declares no `[storage]`.
 ///
 /// A fixture that assembles a data root by hand rather than through
 /// initialization is missing derived state every real repository carries, which
@@ -852,7 +874,10 @@ pub fn setup_test_repo() -> Result<(TempDir, JsonFileStorage)> {
 /// own rendering keeps the fixture free of a hand-maintained copy
 /// (`@/inv/single-source-prose`).
 pub fn seed_data_root_ignore(data_root: &Path) -> Result<()> {
-    let bytes = crate::repository_state::render_data_root_ignore(b"")?;
+    let bytes = crate::repository_state::render_data_root_ignore(
+        b"",
+        crate::config::RecordResidence::default(),
+    )?;
     fs::write(data_root.join(".gitignore"), bytes)?;
     Ok(())
 }

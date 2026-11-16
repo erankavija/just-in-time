@@ -421,27 +421,37 @@ pub(crate) fn compose_configured_projections(
 const DATA_ROOT_IGNORE_REGION: &str = "data-root-ignore";
 
 /// The engine-owned region claim over the data root's ignore file: the scratch
-/// directory this engine reserves, delimited by the region identity in the
-/// file's own comment syntax.
-fn data_root_ignore_claim() -> ManagedDocumentClaim {
+/// directory this engine reserves and, when `gate_runs` makes them
+/// machine-local, the gate run records, delimited by the region identity in
+/// the file's own comment syntax.
+fn data_root_ignore_claim(gate_runs: crate::config::RecordResidence) -> ManagedDocumentClaim {
+    let local_runs = (gate_runs == crate::config::RecordResidence::MachineLocal)
+        .then(|| format!("/{}/\n", VirtualPath::GATE_RUNS.relative().as_str()));
     ManagedDocumentClaim::Region {
         owner: RepositoryActionOwner::DataRootIgnore.to_string(),
         region_id: DATA_ROOT_IGNORE_REGION.to_string(),
         begin: format!("# jit:{DATA_ROOT_IGNORE_REGION}:begin").into_bytes(),
         end: format!("# jit:{DATA_ROOT_IGNORE_REGION}:end").into_bytes(),
-        content: format!("/{RECORD_SCRATCH_DIR}/\n").into_bytes(),
+        content: std::iter::once(format!("/{RECORD_SCRATCH_DIR}/\n"))
+            .chain(local_runs)
+            .collect::<String>()
+            .into_bytes(),
         placement: RegionPlacement::AppendIfAbsent,
     }
 }
 
 /// The data root's ignore file as `compose_data_root_ignore` composes it over
-/// `existing`, without an image to capture it from.
+/// `existing` for a repository whose gate run records are `gate_runs`, without
+/// an image to capture it from.
 ///
 /// A repository fixture seeds the bytes the producer would publish through this
 /// rendering rather than a hand-maintained copy of them
 /// (`@/inv/single-source-prose`).
-pub fn render_data_root_ignore(existing: &[u8]) -> Result<Vec<u8>, super::ManagedDocumentError> {
-    super::render_managed_document(existing, &[data_root_ignore_claim()])
+pub fn render_data_root_ignore(
+    existing: &[u8],
+    gate_runs: crate::config::RecordResidence,
+) -> Result<Vec<u8>, super::ManagedDocumentError> {
+    super::render_managed_document(existing, &[data_root_ignore_claim(gate_runs)])
 }
 
 /// Materialize the data root's ignore file, whose engine-owned region names the
@@ -452,8 +462,9 @@ pub fn render_data_root_ignore(existing: &[u8]) -> Result<Vec<u8>, super::Manage
 /// the mutation, and a merge would collide over it. The file is composed from
 /// what the repository itself states: its path is the data root the repository
 /// declared, its body is the scratch directory that data root reserves
-/// ([`RECORD_SCRATCH_DIR`]), and the lines it keeps are the ones the captured
-/// file already holds. Nothing here is a vocabulary a repository has to declare,
+/// ([`RECORD_SCRATCH_DIR`]) plus the gate run records when `gate_runs` makes
+/// them machine-local, and the lines it keeps are the ones the captured file
+/// already holds. Nothing here is a vocabulary a repository has to declare,
 /// so one that declares none still gets the file.
 ///
 /// The region composes through the ONE managed-document primitive, so every
@@ -467,12 +478,13 @@ pub fn render_data_root_ignore(existing: &[u8]) -> Result<Vec<u8>, super::Manage
 /// writes it owns, and the worktree's ignore file is authored.
 pub(crate) fn compose_data_root_ignore(
     image: &RepositoryImage,
+    gate_runs: crate::config::RecordResidence,
 ) -> Result<Vec<RepositoryAction>, super::ManagedDocumentError> {
     let path = VirtualPath::DATA_IGNORE;
     if !image.capture_spec().contains_path(&path) {
         return Ok(Vec::new());
     }
-    compose_managed_documents(image, [(path.clone(), data_root_ignore_claim())])?
+    compose_managed_documents(image, [(path.clone(), data_root_ignore_claim(gate_runs))])?
         .into_iter()
         .map(|(path, expected)| {
             let entry = image.entry(&path)?;
@@ -1868,6 +1880,43 @@ kind = "advisory"
         );
     }
 
+    #[test]
+    fn test_initialization_lists_the_run_record_directory_its_configuration_declares_machine_local()
+    {
+        let scaffold = InitializationScaffold::render(
+            "",
+            "ignore-test".parse::<ProjectName>().unwrap(),
+            None,
+            &Default::default(),
+        )
+        .unwrap();
+        let config = config_with_gate_runs(crate::config::RecordResidence::MachineLocal);
+        let image = scaffold
+            .delta_paths()
+            .unwrap()
+            .into_iter()
+            .fold(ImageBuilder::new(), |builder, path| {
+                builder.entry(path, RepositoryEntry::Absent)
+            })
+            .files(&[(".jit/config.toml", Some(config.as_str()))])
+            .build();
+        let plan = derive_materialization(
+            &image,
+            &MutationContext::preview(),
+            MaterializationRequest::Initialize {
+                scaffold: &scaffold,
+            },
+        )
+        .unwrap();
+
+        let composed = written(&plan, &VirtualPath::DATA_IGNORE)
+            .expect("initialization publishes the data root's ignore file");
+        assert!(
+            engine_region_lines(&composed).contains(&gate_runs_entry().as_str()),
+            "{composed:?}"
+        );
+    }
+
     /// REQ-01 (repair half) and REQ-02: repair of a data root lacking the file
     /// produces it, and a second repair over the produced content acts again.
     #[test]
@@ -1889,6 +1938,63 @@ kind = "advisory"
             ),
             None,
             "repairing a repository that already carries the composed file must act again"
+        );
+    }
+
+    /// The run-record directory entry, spelled as the ignore file's own
+    /// directory addresses it.
+    fn gate_runs_entry() -> String {
+        format!("/{}/", VirtualPath::GATE_RUNS.relative().as_str())
+    }
+
+    /// The lines inside the engine-owned region of `ignore`.
+    fn engine_region_lines(ignore: &str) -> Vec<&str> {
+        ignore
+            .lines()
+            .skip_while(|line| !line.ends_with(":begin"))
+            .skip(1)
+            .take_while(|line| !line.ends_with(":end"))
+            .collect()
+    }
+
+    /// `CONFIG` declaring its gate run records `residence`.
+    fn config_with_gate_runs(residence: crate::config::RecordResidence) -> String {
+        format!(
+            "{}\n[storage]\ngate_run_records = \"{residence}\"\n",
+            CONFIG.as_str()
+        )
+    }
+
+    #[test]
+    fn test_repair_restores_the_run_record_directory_to_the_ignore_region_only_when_run_records_are_machine_local(
+    ) {
+        use crate::config::RecordResidence;
+        let (g, r) = (gates(), rules());
+        let without_runs =
+            String::from_utf8(render_data_root_ignore(b"", RecordResidence::Repository).unwrap())
+                .unwrap();
+        let repaired = |residence| {
+            let cfg = config_decls(&config_with_gate_runs(residence));
+            derive_declared(
+                &image_with_ignore(Some(&without_runs)),
+                declarations(&cfg, &g, &r),
+                TestIntent::RepairDerivedState,
+            )
+            .map(|plan| written(&plan, &VirtualPath::DATA_IGNORE))
+            .unwrap()
+        };
+
+        let restored = repaired(RecordResidence::MachineLocal)
+            .expect("repair restores the region a machine-local declaration extends");
+        assert_eq!(
+            engine_region_lines(&restored),
+            [scratch_entry(), gate_runs_entry()],
+            "{restored:?}"
+        );
+        assert_eq!(
+            repaired(RecordResidence::Repository),
+            None,
+            "repository-data run records leave the region without them"
         );
     }
 

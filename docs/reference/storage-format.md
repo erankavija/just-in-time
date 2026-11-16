@@ -4,6 +4,9 @@
 
 JIT stores its issue and configuration data in a data root, normally `.jit/`
 at the repository root. Machine-local runtime state lives there too, gitignored.
+Every record is repository data, committed with the store, except gate run
+records under `gate-runs/`, which a repository may declare machine-local (see
+[Gate Run Records](#gate-run-records)).
 Multi-agent lease coordination lives under `.git/jit/` (see
 [The `.git/jit/` Control Plane](#the-gitjit-control-plane)).
 
@@ -57,9 +60,9 @@ for a data root inside a checkout, `worktree.json` (see
 are each replaced by a synced, uniquely named `*.tmp` stage file renamed over
 them, followed by a directory sync, through a data root reached without
 following symlinks. The data root's own `.gitignore` is derived state, not
-authored: the engine composes its delimited engine-owned region, whose single
-entry is the scratch directory `tmp/`, so a repository never commits a pending
-redo record. Initialization writes it and `jit validate --fix` restores it,
+authored: the engine composes its delimited engine-owned region, which lists
+the scratch directory `tmp/`, so a repository never commits a pending redo
+record, and `gate-runs/` when gate run records are declared machine-local. Initialization writes it and `jit validate --fix` restores it,
 each preserving every line outside that region, and the repository's root
 ignore file is neither read nor written. The store's fixed lock set under
 `.jit/` is
@@ -419,9 +422,19 @@ with an error naming the line.
 A recorded gate run lives at `gate-runs/<issue-id>/<run-id>.json`. The issue's
 gate state names its latest run in `run_id`; latest-run views read that record
 without scanning prior runs. A gate state without `run_id` has no latest run.
-A gate state naming a run that has no record is store damage: `jit validate`
-reports it as a `gate-run-reference` error, and reading that issue's latest
-runs, as `jit issue show` does, fails naming the issue, gate key, and run id.
+The gate state is the verdict and is repository data; the run record is the
+evidence behind it. Run records are repository data unless
+[`[storage].gate_run_records`](configuration.md#storage-section) declares them
+`machine-local`; then `gate-runs/`, the verdict records under it included, is
+listed in the data root's ignore region and stays on the machine that wrote it.
+A reader of latest runs, such as `jit issue show`, `jit issue status` and
+`jit gate status-all`, reports a gate whose named run has no record with the
+verdict from its gate state and that run id as `absent_run_id`. Whether the
+absence is a defect is validation's decision: for repository-data run records
+`jit validate` reports each such gate state as a `gate-run-reference` error,
+and for machine-local ones it reports nothing and reads no record for it. Run
+history, verdict reuse and gate evaluation treat an absent run record as no
+recorded run.
 The record's fields and serialization are specified in
 [Storage Record Layout](storage-records.md#gate-run-records).
 Checker location, checkout evidence and checkout-mismatch refusal follow

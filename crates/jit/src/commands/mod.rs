@@ -91,9 +91,9 @@ pub use document::{
 pub use gate::{
     FieldEdit, GateNotRequiredError, GateOps, GatePassAllEntry, GatePassFailed, GatePassOutcome,
     GateStatusArgumentsTransposedError, GateUpdate, ManualGateAttestationRequiredError,
-    NamedGateRunMissingError, PassAllOutcome,
+    PassAllOutcome,
 };
-pub use gate_check::VerdictSource;
+pub use gate_check::{LatestGateRuns, NamedGateRun, VerdictSource};
 pub use graph::{BatchExport, BoundaryEdge, GraphExportFormat, GraphOps};
 pub use graph::{
     DependencySummary, DependencyTreeNode, DependencyTreeScope, DivergenceResponse, DivergenceView,
