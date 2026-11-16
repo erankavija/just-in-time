@@ -30,10 +30,11 @@
   "labels": [
     "type:task",
     "component:storage",
-    "component:validation"
+    "component:validation",
+    "milestone:v1.0"
   ],
   "priority": "normal",
   "state": "done",
   "title": "Gate run records may be declared machine-local",
-  "updated_at": "2026-11-16T21:48:09.154095067Z"
+  "updated_at": "2026-11-16T21:57:34.114501614Z"
 }

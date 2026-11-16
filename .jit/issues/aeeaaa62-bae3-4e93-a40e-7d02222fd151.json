@@ -37,10 +37,11 @@
   "labels": [
     "type:task",
     "component:tooling",
-    "component:docs"
+    "component:docs",
+    "milestone:v1.0"
   ],
   "priority": "normal",
   "state": "done",
   "title": "The execution lead follows a project's own landing flow and tracker entry point",
-  "updated_at": "2026-11-16T21:07:45.555716604Z"
+  "updated_at": "2026-11-16T21:57:34.300580472Z"
 }

@@ -15,10 +15,11 @@
   "id": "3b1666da-2f94-45fa-b27d-ed3d1646c61a",
   "labels": [
     "component:gates",
-    "type:task"
+    "type:task",
+    "milestone:v1.0"
   ],
   "priority": "normal",
   "state": "in_progress",
   "title": "A timed-out gate checker is terminated with a grace period, and its run record says so",
-  "updated_at": "2026-11-16T21:40:25.871813450Z"
+  "updated_at": "2026-11-16T21:57:34.486969012Z"
 }

@@ -26658,3 +26658,11 @@
 {"gate_key":"code-review","id":"879030f2-ad4e-4ed1-85ea-9c9165346f12","issue_id":"f25d6fda-946c-4fe4-a558-b376698f6841","timestamp":"2026-11-16T21:47:47.424401548Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"80cf8281-81d4-47f7-a9cc-7061fca93d71","issue_id":"f25d6fda-946c-4fe4-a558-b376698f6841","timestamp":"2026-11-16T21:48:09.154095067Z","to":"done","type":"issue_state_changed"}
 {"id":"e781f8b1-d714-4265-8d52-a9bb6cb6c457","issue_id":"f25d6fda-946c-4fe4-a558-b376698f6841","timestamp":"2026-11-16T21:48:09.154095067Z","type":"issue_completed"}
+{"fields":["dependencies"],"id":"f9fba225-5f1e-48a1-b08c-3ae5fb2b5467","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-16T21:57:33.919971496Z","type":"issue_updated","updated_by":"dependency-add"}
+{"fields":["labels"],"id":"ca01f65b-2b8f-4eef-8885-6b0bf4293f47","issue_id":"f25d6fda-946c-4fe4-a558-b376698f6841","timestamp":"2026-11-16T21:57:34.114501614Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["labels"],"id":"75904390-4f98-41db-8e53-34ffe4bac77e","issue_id":"aeeaaa62-bae3-4e93-a40e-7d02222fd151","timestamp":"2026-11-16T21:57:34.300580472Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["labels"],"id":"a2a5341b-684a-4da9-89db-42388cebcbd9","issue_id":"3b1666da-2f94-45fa-b27d-ed3d1646c61a","timestamp":"2026-11-16T21:57:34.486969012Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["labels"],"id":"77d6bb85-3e2d-42eb-b728-157306522be7","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-16T21:57:34.673373801Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["labels"],"id":"f8052736-32cf-4c73-b431-49a42ad7892d","issue_id":"01435977-6d0c-4373-9c58-94021590eede","timestamp":"2026-11-16T21:57:34.869518710Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["labels"],"id":"91f4bedd-0ec6-4c7b-b194-d35a1957ec19","issue_id":"5e3bee43-0429-4d8f-99a2-156fbe9f1f29","timestamp":"2026-11-16T21:57:35.050111155Z","type":"issue_updated","updated_by":"issue-update"}
+{"from":"backlog","id":"a6e4e967-40fa-4f66-9dc4-f031934a340a","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-16T21:57:45.809327952Z","to":"ready","type":"issue_state_changed"}
