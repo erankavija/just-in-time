@@ -1,0 +1,24 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-16T23:06:47.155740386Z",
+  "dependencies": [],
+  "description": "`jit --version` identifies the source a binary was built from, so two binaries with different behavior never report the same version.\n\n## Background\n\nEvery build from the main branch reports `jit 1.0.0 (profile release)`, the crate version, because the v1.0 tag is not cut yet. An adopter that installs successive builds from main cannot tell from the version which fixes a binary carries; it tracks the install commit by hand.\n\n## Success Criteria\n\n- [hard] REQ-01: A binary built from a Git checkout reports, in `jit --version`, the commit it was built from and whether the working tree had uncommitted changes\n- [hard] REQ-02: A binary built at a commit carrying the release tag for its crate version reports that version without a development marker\n- [hard] REQ-03: A binary built from a source tree without Git reports the crate version and states that the source commit is unknown\n- [hard] REQ-04: A build stays reproducible: the same commit and tree produce the same reported version\n- [hard] REQ-05: The machine-readable version or schema output carries the same source identification\n\n## Notes\n\nRequested by the gf2 project steward during the gf2 tracker cutover; accepted by the project owner. Git is reached only through the git CLI (@/charter/D-21), and a build without Git still succeeds (@/charter/D-4).\n",
+  "documents": [],
+  "first_ready_at": "2026-11-16T23:06:47.155740386Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "b6a367bc-8e88-4f3f-b279-d8ef356c141b",
+  "labels": [
+    "component:cli",
+    "milestone:v1.0",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "jit --version identifies the source commit of the build",
+  "updated_at": "2026-11-16T23:06:47.155740386Z"
+}

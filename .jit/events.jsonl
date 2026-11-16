@@ -26691,3 +26691,10 @@
 {"gate_key":"code-review","id":"905733c3-500f-458f-9cbe-ac77fb9f194a","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:55:11.851866282Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"defac084-490e-46ba-a78f-b5cd0fd01a54","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:55:25.757013783Z","to":"done","type":"issue_state_changed"}
 {"id":"a61a76bc-5da9-4977-bce4-6e214d7c81c8","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:55:25.757013783Z","type":"issue_completed"}
+{"fields":["description"],"id":"8c3e8cd1-ba10-4d0b-9358-6a3de5224e94","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-16T23:06:21.171900845Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"cargo-ci","id":"dd61bca1-4de1-4f0f-81fd-2a4082761a58","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-16T23:06:28.101099775Z","type":"gate_added"}
+{"gate_key":"code-review","id":"1e9854e2-30f7-48e7-ae67-5e5ee7c96fbe","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-16T23:06:28.101099775Z","type":"gate_added"}
+{"id":"d0c4f90f-30c5-4463-97d4-745c780a6046","issue_id":"4f31ca03-4e70-48aa-a9ce-22eac7e2dd6e","priority":"normal","timestamp":"2026-11-16T23:06:47.020896976Z","title":"Refuse a --type that contradicts an explicit type label","type":"issue_created"}
+{"id":"a853092a-ef5a-445d-9292-8fef08999847","issue_id":"b6a367bc-8e88-4f3f-b279-d8ef356c141b","priority":"normal","timestamp":"2026-11-16T23:06:47.155740386Z","title":"jit --version identifies the source commit of the build","type":"issue_created"}
+{"id":"916d7c70-7974-4eaf-8def-d4cfbb334714","issue_id":"a5901d24-b9e3-4e89-ae0b-7f852154722a","priority":"normal","timestamp":"2026-11-16T23:06:47.288566715Z","title":"A last gate pass completes an issue in progress","type":"issue_created"}
+{"fields":["dependencies"],"id":"efee6f82-85a5-4644-abfe-13cc5af03ae7","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-16T23:06:47.890006381Z","type":"issue_updated","updated_by":"dependency-add"}

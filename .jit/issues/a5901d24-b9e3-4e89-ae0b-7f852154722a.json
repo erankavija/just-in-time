@@ -1,0 +1,24 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-16T23:06:47.288566715Z",
+  "dependencies": [],
+  "description": "A gate pass that clears the last unpassed gate of an issue in progress moves it to done, so finished work completes without a separate state request.\n\n## Background\n\nToday a pass that clears an issue's last unpassed gate completes the issue only when the issue is already in `gated`. An issue in `in_progress` whose gates all pass stays in progress until someone requests done. An adopter's leads assumed the last pass completes the work and found issues left in progress after every gate passed.\n\n## Success Criteria\n\n- [hard] REQ-01: A pass that clears the last unpassed gate of an `in_progress` issue moves it to `done`, applying the same completion rules, readiness corrections for dependents and events as a requested completion\n- [hard] REQ-02: An enforcing rule that blocks the move is reported and leaves the issue in `in_progress`\n- [hard] REQ-03: A pass on an issue in `backlog` or `ready`, and a failed gate in any state, leave the state unchanged\n- [hard] REQ-04: The issue lifecycle concept, the gate reference and the CLI reference state the transition, and a charter decision records the contract change\n\n## Notes\n\nRequested by the gf2 project steward during the gf2 tracker cutover; accepted by the project owner. The current contract is stated in the CLI reference under gate evaluation.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-16T23:06:47.288566715Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "a5901d24-b9e3-4e89-ae0b-7f852154722a",
+  "labels": [
+    "component:gates",
+    "milestone:v1.0",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "A last gate pass completes an issue in progress",
+  "updated_at": "2026-11-16T23:06:47.288566715Z"
+}
