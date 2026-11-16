@@ -1897,8 +1897,12 @@ name = "NAME"
             .expect("the declared asset is listed");
 
         std::fs::remove_file(root.join("assets/workflow.txt")).unwrap();
+        // A socket address holds about 100 bytes, so bind through a short
+        // symlink to `assets` rather than through the temporary directory path.
+        let short = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+        std::os::unix::fs::symlink(root.join("assets"), short.path().join("a")).unwrap();
         let _listener =
-            std::os::unix::net::UnixListener::bind(root.join("assets/workflow.txt")).unwrap();
+            std::os::unix::net::UnixListener::bind(short.path().join("a/workflow.txt")).unwrap();
 
         let read_root = root.clone();
         let outcome = read_within(std::time::Duration::from_secs(10), move || {
