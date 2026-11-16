@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "The profile package test that replaces a listed asset with a Unix socket passes whatever the length of the temporary directory path.\n\n## Background\n\n`profile::package::tests::test_read_regular_entry_refuses_a_name_replaced_by_a_socket_after_it_was_listed` binds a Unix socket at `<temp dir>/package/assets/workflow.txt`. A socket address holds at most 108 bytes on Linux. Under the temporary directory the execution lead's dispatch script gives each worker, `/tmp/lead-worker-tmp/<checkout path>/agent-<short-id>`, that path is about 111 bytes, so the bind fails and the test panics before it checks anything. Every worker in a dispatched worktree sees the test fail; it passes only where the temporary directory path is short.\n\n## Success Criteria\n\n- [hard] REQ-01: The test passes under a temporary directory whose path alone is 100 bytes long, and under the default temporary directory\n- [hard] REQ-02: The test still proves that reading a listed name which a socket has replaced is refused\n- [hard] REQ-03: No other test in the workspace binds a Unix socket at a path whose length depends on the temporary directory path\n\n## Notes\n\nObserved by three workers in dispatched worktrees during the gf2 tracker cutover fixes. The gate run passes because its checker uses a shorter temporary directory.\n",
   "documents": [],
+  "done_at": "2026-11-16T22:55:25.757013783Z",
   "first_ready_at": "2026-11-16T22:38:59.027060717Z",
   "gates_required": [
     "cargo-ci",
@@ -32,7 +33,7 @@
     "component:testing"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "A socket-replacement test passes under a long temporary directory path",
-  "updated_at": "2026-11-16T22:55:11.851866282Z"
+  "updated_at": "2026-11-16T22:55:25.757013783Z"
 }

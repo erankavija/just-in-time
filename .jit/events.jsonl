@@ -26689,3 +26689,5 @@
 {"from":"ready","id":"48f60251-b5eb-4ad8-8e0f-f393e6e45692","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:44:33.000056928Z","to":"in_progress","type":"issue_state_changed"}
 {"gate_key":"cargo-ci","id":"56a7af17-89f4-474a-8ddf-f34ea8b339e1","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:54:14.942616473Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"code-review","id":"905733c3-500f-458f-9cbe-ac77fb9f194a","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:55:11.851866282Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"defac084-490e-46ba-a78f-b5cd0fd01a54","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:55:25.757013783Z","to":"done","type":"issue_state_changed"}
+{"id":"a61a76bc-5da9-4977-bce4-6e214d7c81c8","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:55:25.757013783Z","type":"issue_completed"}
