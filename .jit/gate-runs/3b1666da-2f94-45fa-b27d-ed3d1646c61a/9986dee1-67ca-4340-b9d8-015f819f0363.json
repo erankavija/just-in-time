@@ -1,0 +1,50 @@
+{
+  "branch": "worktree-agent-3b1666da",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "a7b6a84e6f100bfc0c895fce79ecfe992356d188",
+  "completed_at": "2026-11-16T22:06:04.525831452Z",
+  "duration_ms": 221908,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/gate_execution.rs",
+        "id": "F1",
+        "line": 387,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/3b1666da/requirement/REQ-01"
+        ],
+        "severity": "high",
+        "summary": "Reaping the leader before final group signalling permits PGID reuse and can SIGKILL an unrelated group; preserve the identity reservation through cleanup."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/gate_execution.rs",
+        "id": "F2",
+        "line": 322,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "An accepted oversized timeout overflows Instant addition after spawning, panicking without recording or cleaning up the checker; validate before spawning or use overflow-safe accounting."
+      }
+    ],
+    "summary": "Two attributable defects remain: process-group ID reuse during cleanup and overflowing timeout arithmetic after checker launch.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "3b1666da-2f94-45fa-b27d-ed3d1646c61a",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "9986dee1-67ca-4340-b9d8-015f819f0363",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-16T22:02:22.617467825Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 5524 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.169.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-3b1666da\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1e661-fa0c-7c21-833d-d09e4a9516ad\n--------\nuser\n--- 5511 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:3b1666da` → `2489e2fbfad23111fd0de688b8fadf8a90c15a9a`; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md` (sole applicable agent policy); `dev/TESTING.md`.\nResolved items: `.jit/invariants.toml` → @/inv/pid-safety, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/semantic-types, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/single-source-prose, @/inv/architecture-dependency-direction, @/inv/canonical-cutover, @/inv/one-computation, @/inv/no-ignored-tests, @/inv/bounded-rust-build-footprint; `.jit/gates.toml` → @/gate/cargo-ci, @/gate/jit-validate; issue description → @/issue/3b1666da/requirement/REQ-01, @/issue/3b1666da/requirement/REQ-02, @/issue/3b1666da/requirement/REQ-03, @/issue/3b1666da/requirement/REQ-04.\nGate evidence: cargo-ci passed, exit 0, 2026-11-16T21:59:21.943418984+00:00; wrapper confirms run commit `a7b6a84e6f100bfc0c895fce79ecfe992356d188` contains the attributable commit; current code-review pending; no prior review.\nTruncation recovery: domain/output patches and storage-reference ranges reread separately; toolchain search narrowed to stable standard-library sources; omitted unrelated documentation and other toolchains excluded.\n\n1. **F1 — High · blocking · issue-impact:** Preserve the group’s identity until signalling finishes. In [gate_execution.rs:387](/mnt/nvme/jit/agents/worktrees/agent-3b1666da/crates/jit/src/gate_execution.rs:387), `wait_until` uses `try_wait`, reaping a leader that exits during grace. If the last remaining member subsequently exits between a liveness probe and SIGKILL, the now-unreserved PGID can be reused for an unrelated group. The later numeric probe and signal cannot distinguish that replacement. Keep the leader unreaped through the final group signal, and cover the leader-exits-first path. Reference: @/issue/3b1666da/requirement/REQ-01.\n\n2. **F2 — Medium · blocking · issue-impact:** Avoid overflowing deadline arithmetic after spawning the checker. [gate_execution.rs:322](/mnt/nvme/jit/agents/worktrees/agent-3b1666da/crates/jit/src/gate_execution.rs:322) adds an unrestricted configured duration to `Instant::now()`. An accepted `timeout_seconds = 9223372036854775807` overflows on Linux and panics. This happens after spawning the child; dropping `Child` neither kills nor reaps it, so evaluation crashes without a run record and can leave the checker running. Validate representability before spawning or use overflow-safe timeout accounting. This also violates `AGENTS.md`’s prohibition on library panics.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Two attributable defects remain: process-group ID reuse during cleanup and overflowing timeout arithmetic after checker launch.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Reaping the leader before final group signalling permits PGID reuse and can SIGKILL an unrelated group; preserve the identity reservation through cleanup.\",\"file\":\"crates/jit/src/gate_execution.rs\",\"line\":387,\"references\":[\"@/issue/3b1666da/requirement/REQ-01\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"An accepted oversized timeout overflows Instant addition after spawning, panicking without recording or cleaning up the checker; validate before spawning or use overflow-safe accounting.\",\"file\":\"crates/jit/src/gate_execution.rs\",\"line\":322,\"references\":[]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
