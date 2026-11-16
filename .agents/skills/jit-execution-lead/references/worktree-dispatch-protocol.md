@@ -35,6 +35,9 @@ restores or moves each. Repeat until it reports none.
 
 ## 4. Land
 
+When the project's agent guidance or development index documents a landing
+flow, land by that flow instead of `land.sh`. Otherwise land with `land.sh`.
+
 Land one branch at a time, and run the project's build-and-test gate on the
 clean result before landing the next:
 

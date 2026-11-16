@@ -184,6 +184,8 @@ Hard rules for path discipline (worktree-dispatch-protocol):
   Checkout-specific absolute paths are forbidden — they leak
   files into main's checkout.
 - Before every build and test command, export TMPDIR="$worker_tmp_dir".
+- When the project's guidance documents a tracker entry point, make
+  every tracker call through it, not through jit directly.
 - Never run 'git checkout', 'git switch', 'git worktree add/remove'.
 - Commit on your worktree branch only. Do not push.
 - Keep build/dependency caches at their in-worktree defaults; they may
