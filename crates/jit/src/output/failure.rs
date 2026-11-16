@@ -839,6 +839,7 @@ mod exit_code_projection_tests {
             completed_at: None,
             duration_ms: None,
             exit_code: Some(1),
+            termination: None,
             stdout: String::new(),
             stderr: String::new(),
             command: "false".to_string(),

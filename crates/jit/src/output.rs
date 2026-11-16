@@ -1759,6 +1759,7 @@ impl From<&Issue> for IssueShowSummaryResponse {
 ///     completed_at: None,
 ///     duration_ms: None,
 ///     exit_code: Some(0),
+///     termination: None,
 ///     stdout: "lots of output".into(),
 ///     stderr: String::new(),
 ///     command: "cargo test".into(),
@@ -1789,6 +1790,10 @@ pub struct GateRunSummary {
     pub duration_ms: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i32>,
+    /// What ended the checker when jit ended it; omitted when the checker
+    /// exited on its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub termination: Option<crate::domain::GateRunTermination>,
     pub command: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commit: Option<String>,
@@ -1851,6 +1856,7 @@ impl GateRunSummary {
             completed_at: r.completed_at.map(|t| t.to_rfc3339()),
             duration_ms: r.duration_ms,
             exit_code: r.exit_code,
+            termination: r.termination,
             command: r.command.clone(),
             commit: r.commit.clone(),
             branch: r.branch.clone(),
@@ -2843,6 +2849,7 @@ mod tests {
             completed_at: Some(run_at),
             duration_ms: Some(42),
             exit_code: Some(0),
+            termination: None,
             stdout: String::new(),
             stderr: String::new(),
             command: "cargo test".to_string(),

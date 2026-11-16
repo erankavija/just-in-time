@@ -4595,6 +4595,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
             completed_at: Some(chrono::Utc::now()),
             duration_ms: Some(1),
             exit_code: Some(0),
+            termination: None,
             stdout: String::new(),
             stderr: String::new(),
             command: "true".to_string(),

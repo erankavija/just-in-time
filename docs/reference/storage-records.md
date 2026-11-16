@@ -69,47 +69,49 @@ updates.
 ```json
 {
   "branch": "main",
-  "by": "agent:worker-1",
+  "by": "auto:executor",
   "command": "cargo test --workspace",
   "commit": "9f1c0f0a2b3c4d5e6f708192a3b4c5d6e7f80910",
-  "completed_at": "2026-01-09T23:06:40Z",
-  "duration_ms": 12480,
+  "completed_at": "2026-01-09T23:21:50.480Z",
+  "duration_ms": 910480,
   "evaluation_stability": "inputs_moved",
-  "exit_code": 0,
+  "exit_code": 143,
   "findings": {
     "findings": [
       {
         "disposition": "advisory",
-        "file": "crates/jit/src/storage/json.rs",
+        "file": "crates/jit/tests/cli_repo_workflow/main.rs",
         "id": "F1",
-        "line": 793,
+        "line": 12,
         "origin": "issue-impact",
         "references": [
-          "@/inv/atomic-writes"
+          "@/inv/no-ignored-tests"
         ],
         "severity": "low",
-        "summary": "the temp path deserves a name"
+        "summary": "172 tests did not run"
       }
     ],
-    "summary": "no blocking findings",
-    "verdict": "pass"
+    "summary": "suite interrupted by the gate timeout",
+    "verdict": "error"
   },
   "gate_key": "tests",
   "inputs_digest": "105438fba9bc6384d757de31311105b5ea4839a5d519b14fcf59af7307567ef4",
   "issue_id": "9d1f6c02-4a77-4f2b-8f3d-5e0b7a1c8e64",
-  "message": "all suites green",
+  "message": "interrupted at the gate timeout",
   "origin": {
-    "derivation": "reused",
-    "source_issue": "6a2b8c40-9d15-4f37-8e62-0b3c7d5e1f90",
-    "source_run": "1c4e8a90-3d2b-4f61-9a07-5b8c2d1e6f34"
+    "derivation": "executed"
   },
   "run_id": "7b2b0a4c-2f5a-4d3e-9b1a-6c8f0d5e4a21",
   "schema_version": 1,
   "stage": "postcheck",
   "started_at": "2026-01-09T23:06:40Z",
-  "status": "passed",
+  "status": "error",
   "stderr": "",
-  "stdout": "test result: ok. 812 passed; 0 failed"
+  "stdout": "test result: interrupted. 640 passed; 0 failed; 172 not run\n<<<JIT-FINDINGS-JSON\n{\"verdict\": \"error\", \"summary\": \"suite interrupted by the gate timeout\", \"findings\": [{\"id\": \"F1\", \"severity\": \"low\", \"disposition\": \"advisory\", \"origin\": \"issue-impact\", \"summary\": \"172 tests did not run\", \"file\": \"crates/jit/tests/cli_repo_workflow/main.rs\", \"line\": 12, \"references\": [\"@/inv/no-ignored-tests\"]}]}\nJIT-FINDINGS-JSON>>>",
+  "termination": {
+    "cause": "timeout",
+    "timeout_seconds": 900
+  }
 }
 ```
 
@@ -132,7 +134,8 @@ a `null` one alike.
 | `started_at` | always | RFC 3339 timestamp taken before the checker is launched. |
 | `completed_at` | `null` when unset | RFC 3339 timestamp taken once the checker has returned. |
 | `duration_ms` | `null` when unset | Wall-clock duration of the checker, in milliseconds. |
-| `exit_code` | `null` when unset | Exit code the checker returned; unset when it was killed by a signal or by its timeout. |
+| `exit_code` | `null` when unset | Exit code the checker returned; unset when a signal ended it. |
+| `termination` | omitted when unset | What ended the checker when jit ended it. `{"cause": "timeout", "timeout_seconds": <seconds>}` records a checker still running at its declared timeout, ended as [Timeouts](../how-to/custom-gates.md#timeouts) describes; such a run records `error` whatever its exit code. Unset when the checker exited on its own or a signal jit did not send ended it. |
 | `stdout` | always | The checker's captured standard output, kept verbatim — including any findings block, which `findings` carries in parsed form. |
 | `stderr` | always | The checker's captured standard error, kept verbatim. |
 | `command` | always | The command line that was executed. |

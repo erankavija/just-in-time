@@ -36,7 +36,6 @@ use crate::declarations::GateStage;
 use crate::domain::artifact_execution::ArchiveEvidenceRecord;
 use crate::domain::artifact_plan::PlanTarget;
 use crate::domain::event_catalog::EventTag;
-use crate::domain::gate_findings::{GateFinding, GateFindings};
 use crate::domain::identity::{GateKey, GateRunId, IssueId, IssueIdPrefix};
 use crate::domain::repository_inputs::InputsDigest;
 use crate::domain::{
@@ -95,6 +94,8 @@ pub enum GateRunField {
     DurationMs,
     /// `exit_code`
     ExitCode,
+    /// `termination`
+    Termination,
     /// `stdout`
     Stdout,
     /// `stderr`
@@ -132,7 +133,7 @@ fn code_alternatives(tokens: &[&str]) -> String {
 
 impl GateRunField {
     /// Every field of the record, in [`GateRunResult`] declaration order.
-    pub const ALL: [GateRunField; 21] = [
+    pub const ALL: [GateRunField; 22] = [
         GateRunField::SchemaVersion,
         GateRunField::RunId,
         GateRunField::GateKey,
@@ -145,6 +146,7 @@ impl GateRunField {
         GateRunField::CompletedAt,
         GateRunField::DurationMs,
         GateRunField::ExitCode,
+        GateRunField::Termination,
         GateRunField::Stdout,
         GateRunField::Stderr,
         GateRunField::Command,
@@ -171,6 +173,7 @@ impl GateRunField {
             GateRunField::CompletedAt => "completed_at",
             GateRunField::DurationMs => "duration_ms",
             GateRunField::ExitCode => "exit_code",
+            GateRunField::Termination => "termination",
             GateRunField::Stdout => "stdout",
             GateRunField::Stderr => "stderr",
             GateRunField::Command => "command",
@@ -237,8 +240,14 @@ impl GateRunField {
                 "Wall-clock duration of the checker, in milliseconds.".to_string()
             }
             GateRunField::ExitCode => {
-                "Exit code the checker returned; unset when it was killed by a signal or by its \
-                 timeout."
+                "Exit code the checker returned; unset when a signal ended it.".to_string()
+            }
+            GateRunField::Termination => {
+                "What ended the checker when jit ended it. `{\"cause\": \"timeout\", \
+                 \"timeout_seconds\": <seconds>}` records a checker still running at its \
+                 declared timeout, ended as [Timeouts](../how-to/custom-gates.md#timeouts) \
+                 describes; such a run records `error` whatever its exit code. Unset when \
+                 the checker exited on its own or a signal jit did not send ended it."
                     .to_string()
             }
             GateRunField::Stdout => {
@@ -452,11 +461,25 @@ fn sample_timestamp() -> DateTime<Utc> {
 }
 
 /// A gate run with every optional field set: the widest record the encoding can
-/// write.
+/// write, here an exec checker that jit ended at its timeout and that reported
+/// its interruption from a `SIGTERM` handler.
 ///
 /// The struct literal is exhaustive, so a field added to [`GateRunResult`] fails
-/// to compile until it is sampled here.
+/// to compile until it is sampled here. The status and findings are derived the
+/// way execution derives them, so the sample is a record jit could write.
 fn sample_gate_run() -> GateRunResult {
+    let termination = Some(crate::domain::GateRunTermination::Timeout {
+        timeout_seconds: 900,
+    });
+    // 128 + SIGTERM: the checker's handler exits the way the default action reports.
+    let exit_code = Some(143);
+    let stdout = [
+        "test result: interrupted. 640 passed; 0 failed; 172 not run",
+        "<<<JIT-FINDINGS-JSON",
+        r#"{"verdict": "error", "summary": "suite interrupted by the gate timeout", "findings": [{"id": "F1", "severity": "low", "disposition": "advisory", "origin": "issue-impact", "summary": "172 tests did not run", "file": "crates/jit/tests/cli_repo_workflow/main.rs", "line": 12, "references": ["@/inv/no-ignored-tests"]}]}"#,
+        "JIT-FINDINGS-JSON>>>",
+    ]
+    .join("\n");
     GateRunResult {
         schema_version: GATE_RUN_SCHEMA_VERSION,
         run_id: sample_run_id(),
@@ -465,41 +488,22 @@ fn sample_gate_run() -> GateRunResult {
         issue_id: sample_issue_id(),
         commit: Some("9f1c0f0a2b3c4d5e6f708192a3b4c5d6e7f80910".to_string()),
         branch: Some("main".to_string()),
-        status: GateRunStatus::Passed,
+        status: crate::gate_execution::exec_run_status(termination, exit_code),
         started_at: sample_timestamp(),
-        completed_at: Some(sample_timestamp()),
-        duration_ms: Some(12_480),
-        exit_code: Some(0),
-        stdout: "test result: ok. 812 passed; 0 failed".to_string(),
+        completed_at: Some(sample_timestamp() + chrono::TimeDelta::milliseconds(910_480)),
+        duration_ms: Some(910_480),
+        exit_code,
+        termination,
+        findings: crate::domain::gate_findings::parse_gate_findings(&stdout),
+        stdout,
         stderr: String::new(),
         command: "cargo test --workspace".to_string(),
-        by: Some("agent:worker-1".parse().unwrap()),
-        message: Some("all suites green".to_string()),
-        findings: Some(GateFindings {
-            verdict: "pass".to_string(),
-            summary: "no blocking findings".to_string(),
-            findings: vec![GateFinding {
-                id: "F1".to_string(),
-                severity: "low".to_string(),
-                disposition: Some("advisory".to_string()),
-                origin: Some("issue-impact".to_string()),
-                summary: "the temp path deserves a name".to_string(),
-                file: Some("crates/jit/src/storage/json.rs".to_string()),
-                line: Some(793),
-                references: vec!["@/inv/atomic-writes".to_string()],
-            }],
-        }),
+        by: Some(crate::domain::Assignee::AUTO_EXECUTOR),
+        message: Some("interrupted at the gate timeout".to_string()),
         // Produced by the same builder the evaluator digests with, so the
         // sample cannot show a value the encoding could not have written.
         inputs_digest: Some(sample_inputs_digest()),
-        origin: crate::domain::GateVerdictOrigin::Reused {
-            source_issue: crate::domain::identity::IssueId::from_uuid(uuid::Uuid::from_u128(
-                0x6a2b8c40_9d15_4f37_8e62_0b3c7d5e1f90,
-            )),
-            source_run: GateRunId::from_uuid(uuid::Uuid::from_u128(
-                0x1c4e8a90_3d2b_4f61_9a07_5b8c2d1e6f34,
-            )),
-        },
+        origin: crate::domain::GateVerdictOrigin::Executed,
         evaluation_stability: crate::domain::GateEvaluationStability::InputsMoved,
     }
 }
@@ -516,6 +520,7 @@ fn sample_gate_run_minimal() -> GateRunResult {
         completed_at: None,
         duration_ms: None,
         exit_code: None,
+        termination: None,
         by: None,
         message: None,
         findings: None,

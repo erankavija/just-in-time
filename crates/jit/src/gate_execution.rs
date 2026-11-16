@@ -11,7 +11,8 @@ use crate::domain::identity::{GateKey, GateRunId, IssueId};
 use crate::domain::relative_path::RootRelativePath;
 use crate::domain::repository_inputs::{InputsDigest, InputsDigestBuilder, RepositoryInputs};
 use crate::domain::{
-    Assignee, DocumentReference, GateContext, GateRunResult, GateRunStatus, GATE_RUN_SCHEMA_VERSION,
+    Assignee, DocumentReference, GateContext, GateRunResult, GateRunStatus, GateRunTermination,
+    GATE_RUN_SCHEMA_VERSION,
 };
 use crate::storage::git::Head;
 use anyhow::{Context, Result};
@@ -128,7 +129,14 @@ pub fn execute_gate_checker_with_context(
             timeout_seconds,
             env,
             ..
-        } => execute_command(command, *timeout_seconds, env, &base_env, working_dir)?,
+        } => execute_command(
+            command,
+            *timeout_seconds,
+            Duration::from_secs(crate::runtime_defaults::GATE_CHECKER_TERMINATION_GRACE_SECS),
+            env,
+            &base_env,
+            working_dir,
+        )?,
         _ => anyhow::bail!("built-in gate checkers must be executed through GateOps::check_gate"),
     };
 
@@ -140,16 +148,7 @@ pub fn execute_gate_checker_with_context(
     // re-grepping stdout. Absent or malformed blocks degrade to `None`.
     let findings = crate::domain::gate_findings::parse_gate_findings(&execution_result.stdout);
 
-    let status = match execution_result.exit_code {
-        Some(0) => GateRunStatus::Passed,
-        // Shell could not execute the command: 127 = command not found,
-        // 126 = found but not executable. Runner/infra error, not a checker verdict.
-        Some(126) | Some(127) => GateRunStatus::Error,
-        // The checker reports it could not judge (EX_TEMPFAIL).
-        Some(CHECKER_TEMPFAIL_EXIT) => GateRunStatus::Error,
-        Some(_) => GateRunStatus::Failed,
-        None => GateRunStatus::Error, // killed by signal / timeout
-    };
+    let status = exec_run_status(execution_result.termination, execution_result.exit_code);
 
     Ok(GateRunResult {
         schema_version: GATE_RUN_SCHEMA_VERSION,
@@ -164,6 +163,7 @@ pub fn execute_gate_checker_with_context(
         completed_at: Some(completed_at),
         duration_ms: Some(duration.as_millis() as u64),
         exit_code: execution_result.exit_code,
+        termination: execution_result.termination,
         stdout: execution_result.stdout,
         stderr: execution_result.stderr,
         command: execution_result.command,
@@ -178,6 +178,27 @@ pub fn execute_gate_checker_with_context(
     })
 }
 
+/// The status an exec checker run records, from what ended it and its exit
+/// code (`None` when a signal ended it).
+pub(crate) fn exec_run_status(
+    termination: Option<GateRunTermination>,
+    exit_code: Option<i32>,
+) -> GateRunStatus {
+    match (termination, exit_code) {
+        // jit ended the checker before it reached a verdict.
+        (Some(_), _) => GateRunStatus::Error,
+        (None, Some(0)) => GateRunStatus::Passed,
+        // Shell could not execute the command: 127 = command not found,
+        // 126 = found but not executable. Runner/infra error, not a checker verdict.
+        (None, Some(126) | Some(127)) => GateRunStatus::Error,
+        // The checker reports it could not judge (EX_TEMPFAIL).
+        (None, Some(CHECKER_TEMPFAIL_EXIT)) => GateRunStatus::Error,
+        (None, Some(_)) => GateRunStatus::Failed,
+        // Killed by a signal jit did not send.
+        (None, None) => GateRunStatus::Error,
+    }
+}
+
 /// Exit status (`EX_TEMPFAIL`) by which an exec checker reports an
 /// infrastructure fault instead of a verdict on the repository.
 pub(crate) const CHECKER_TEMPFAIL_EXIT: i32 = 75;
@@ -185,15 +206,19 @@ pub(crate) const CHECKER_TEMPFAIL_EXIT: i32 = 75;
 /// Result of command execution
 struct CommandExecutionResult {
     exit_code: Option<i32>,
+    termination: Option<GateRunTermination>,
     stdout: String,
     stderr: String,
     command: String,
 }
 
-/// Execute a shell command with timeout and capture output
+/// Execute a shell command with timeout and capture output. A command still
+/// running at its timeout is ended by [`terminate_process_group`], which gives
+/// it `grace` to stop.
 fn execute_command(
     command: &str,
     timeout_seconds: u64,
+    grace: Duration,
     env: &std::collections::HashMap<String, String>,
     base_env: &std::collections::HashMap<String, String>,
     working_dir: &Path,
@@ -206,8 +231,8 @@ fn execute_command(
         let mut c = Command::new("sh");
         c.arg("-c").arg(command);
         // Place the child in its own process group (PGID = child PID) so that
-        // on timeout we can kill all descendants (e.g. test binaries spawned by
-        // `cargo test`) as a group, not just the immediate shell process.
+        // on timeout we can signal all descendants (e.g. test binaries spawned
+        // by `cargo test`) as a group, not just the immediate shell process.
         c.process_group(0);
         c
     };
@@ -239,6 +264,10 @@ fn execute_command(
         cmd.env(key, value);
     }
 
+    // Taken before spawning, so an unrepresentable deadline (`None`: wait
+    // without one) is known before a checker runs.
+    let deadline = Instant::now().checked_add(timeout);
+
     // Spawn the process
     let mut child = cmd.spawn().context("Failed to spawn command")?;
 
@@ -264,14 +293,11 @@ fn execute_command(
         })
     });
 
-    // Wait with timeout. On timeout the helper kills the entire process GROUP
-    // (PGID == child PID, set via `process_group(0)` above) BEFORE reaping the
-    // leader, so any grandchildren still holding pipe ends (e.g. test binaries
-    // that outlived the killed `cargo` process) release them and the reader
-    // threads above can reach EOF. Killing the group before the leader is reaped
-    // is essential: once the leader is reaped its PID/PGID can be recycled, and a
-    // later group-kill could then signal an unrelated process group.
-    let wait_result = wait_with_timeout(&mut child, timeout)?;
+    // On timeout the whole process GROUP (PGID == child PID, set via
+    // `process_group(0)` above) is ended, so grandchildren still holding pipe
+    // ends (e.g. test binaries that outlived `cargo`) release them and the
+    // reader threads above can reach EOF.
+    let wait_result = wait_with_timeout(&mut child, deadline, grace)?;
 
     let stdout = stdout_thread
         .and_then(|h| h.join().ok())
@@ -282,65 +308,104 @@ fn execute_command(
 
     Ok(CommandExecutionResult {
         exit_code: wait_result.exit_code,
+        termination: wait_result
+            .timed_out
+            .then_some(GateRunTermination::Timeout { timeout_seconds }),
         stdout,
         stderr,
         command: command.to_string(),
     })
 }
 
-/// Wait for a child process with timeout. `exit_code` is `None` on timeout
-/// (the child was killed) and otherwise the process exit code.
+/// How waiting on a checker ended: its exit code (`None` when a signal ended
+/// it) and whether it reached its timeout.
 struct WaitResult {
     exit_code: Option<i32>,
+    timed_out: bool,
 }
 
-fn wait_with_timeout(child: &mut std::process::Child, timeout: Duration) -> Result<WaitResult> {
-    let start = Instant::now();
+/// Interval between polls of a running checker.
+const CHECKER_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
+/// Wait for `child` until `deadline` (`None`: no deadline), then end it with
+/// [`terminate_process_group`].
+fn wait_with_timeout(
+    child: &mut std::process::Child,
+    deadline: Option<Instant>,
+    grace: Duration,
+) -> Result<WaitResult> {
+    Ok(match poll_until(deadline, || Ok(child.try_wait()?))? {
+        Some(status) => WaitResult {
+            exit_code: status.code(),
+            timed_out: false,
+        },
+        None => WaitResult {
+            exit_code: terminate_process_group(child, grace)?,
+            timed_out: true,
+        },
+    })
+}
+
+/// Call `probe` once per poll interval until it yields a value or `deadline`
+/// passes (`None`: never); `probe` runs at least once.
+fn poll_until<T>(
+    deadline: Option<Instant>,
+    mut probe: impl FnMut() -> Result<Option<T>>,
+) -> Result<Option<T>> {
     loop {
-        match child.try_wait()? {
-            Some(status) => {
-                return Ok(WaitResult {
-                    exit_code: status.code(),
-                })
-            }
-            None => {
-                if start.elapsed() >= timeout {
-                    // Signal the whole process GROUP first, then reap the leader
-                    // exactly once. The group MUST be signaled before the leader
-                    // is reaped: once reaped, the PID/PGID can be recycled by the
-                    // OS and a later group-kill could hit an unrelated group.
-                    kill_process_group(child);
-                    let _ = child.wait();
-                    return Ok(WaitResult { exit_code: None });
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            }
+        if let Some(value) = probe()? {
+            return Ok(Some(value));
         }
+        let remaining = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
+        if remaining.is_some_and(|remaining| remaining.is_zero()) {
+            return Ok(None);
+        }
+        std::thread::sleep(remaining.map_or(CHECKER_POLL_INTERVAL, |remaining| {
+            CHECKER_POLL_INTERVAL.min(remaining)
+        }));
     }
 }
 
-/// On unix, send `SIGKILL` to the child's process GROUP (negative PGID) so all
-/// descendants in the group die, not just the leader. PGID == child PID because
-/// the child was spawned with `process_group(0)`. On other platforms, fall back
-/// to killing just the leader.
+/// End a timed-out checker and reap its leader, returning the leader's exit
+/// code. On unix the process GROUP (PGID == child PID, from `process_group(0)`)
+/// receives `SIGTERM`, and receives `SIGKILL` only if a member is still running
+/// once `grace` has passed ([`crate::process::is_group_running`]).
+///
+/// The leader stays unreaped until after the last group signal, so its PID,
+/// which is the group ID, cannot be recycled into an unrelated group while jit
+/// still signals it. Other platforms kill the leader alone.
 #[cfg(unix)]
-fn kill_process_group(child: &mut std::process::Child) {
+fn terminate_process_group(
+    child: &mut std::process::Child,
+    grace: Duration,
+) -> Result<Option<i32>> {
     use nix::sys::signal::{kill, Signal};
     use nix::unistd::Pid;
-    match crate::process::process_group_target(child.id()) {
-        Some(target) => {
-            let _ = kill(Pid::from_raw(target), Signal::SIGKILL);
+    let pgid = child.id();
+    if let Some(target) = crate::process::process_group_target(pgid) {
+        let signal_group = |signal| {
+            let _ = kill(Pid::from_raw(target), signal);
+        };
+        signal_group(Signal::SIGTERM);
+        let drained = poll_until(Instant::now().checked_add(grace), || {
+            Ok((!crate::process::is_group_running(pgid)).then_some(()))
+        })?;
+        if drained.is_none() {
+            signal_group(Signal::SIGKILL);
         }
-        _ => {
-            let _ = child.kill();
-        }
+    } else {
+        let _ = child.kill();
     }
+    Ok(child.wait().ok().and_then(|status| status.code()))
 }
 
 #[cfg(not(unix))]
-fn kill_process_group(child: &mut std::process::Child) {
+fn terminate_process_group(
+    child: &mut std::process::Child,
+    _grace: Duration,
+) -> Result<Option<i32>> {
     let _ = child.kill();
+    Ok(child.wait().ok().and_then(|status| status.code()))
 }
 
 /// Digest the working-tree content of every repository file `inputs` covers.
@@ -623,7 +688,7 @@ mod tests {
     }
 
     #[test]
-    fn test_execute_command_timeout() {
+    fn test_execute_gate_checker_records_a_timeout_as_its_termination() {
         let checker = GateChecker::Exec {
             command: "sleep 10".to_string(),
             timeout_seconds: 1,
@@ -645,13 +710,177 @@ mod tests {
             &[],
         );
 
-        assert!(result.is_ok());
         let result = result.unwrap();
         assert_eq!(result.status, GateRunStatus::Error);
-        assert_eq!(result.exit_code, None); // No exit code on timeout
+        assert_eq!(
+            result.termination,
+            Some(GateRunTermination::Timeout { timeout_seconds: 1 })
+        );
+    }
+
+    #[test]
+    fn test_exec_run_status_is_error_for_a_terminated_run_whatever_its_exit_code() {
+        let termination = Some(GateRunTermination::Timeout { timeout_seconds: 1 });
+        [None, Some(0), Some(1), Some(143)]
+            .into_iter()
+            .for_each(|exit_code| {
+                assert_eq!(
+                    exec_run_status(termination, exit_code),
+                    GateRunStatus::Error,
+                    "exit code {exit_code:?}"
+                );
+            });
+    }
+
+    /// Run `command` through [`execute_command`] with no extra environment.
+    fn run_command(command: &str, timeout_seconds: u64, grace: Duration) -> CommandExecutionResult {
+        execute_command(
+            command,
+            timeout_seconds,
+            grace,
+            &HashMap::new(),
+            &HashMap::new(),
+            &std::env::temp_dir(),
+        )
+        .expect("command runs")
+    }
+
+    // Linux: elsewhere a group is held for the whole grace period.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_execute_command_timeout_sends_a_termination_signal_the_checker_can_handle() {
+        let start = Instant::now();
+        let result = run_command(
+            "trap 'echo terminated; exit 0' TERM; sleep 30 & wait $!",
+            1,
+            Duration::from_secs(30),
+        );
+
+        assert!(result.stdout.contains("terminated"), "{}", result.stdout);
+        assert_eq!(result.exit_code, Some(0));
+        assert!(result.termination.is_some());
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "a checker that stops on the termination signal is not held for the grace period"
+        );
     }
 
     #[cfg(unix)]
+    #[test]
+    fn test_execute_command_timeout_kills_a_group_still_alive_after_the_grace_period() {
+        let (timeout, grace) = (Duration::from_secs(1), Duration::from_secs(1));
+        let start = Instant::now();
+        // The ignored disposition is inherited by `sleep`, so only SIGKILL ends either.
+        let result = run_command("trap '' TERM; sleep 30", 1, grace);
+
+        let elapsed = start.elapsed();
+        assert!(
+            elapsed >= timeout + grace,
+            "killed before the grace period: {elapsed:?}"
+        );
+        assert!(elapsed < Duration::from_secs(10), "not killed: {elapsed:?}");
+        assert_eq!(result.exit_code, None);
+        assert!(result.termination.is_some());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed() {
+        let state_of = |pid: u32| {
+            std::fs::read_to_string(format!("/proc/{pid}/stat"))
+                .ok()
+                .and_then(|stat| {
+                    let (_, fields) = stat.rsplit_once(')')?;
+                    fields.split_whitespace().next().map(str::to_owned)
+                })
+        };
+        let scratch = tempfile::tempdir().expect("scratch dir");
+        let pid_file = scratch.path().join("leader.pid");
+        let command = format!(
+            "(trap '' TERM; exec sleep 30) >/dev/null 2>&1 & \
+             echo $$ > '{}'; trap 'exit 0' TERM; wait",
+            pid_file.display()
+        );
+        let grace = Duration::from_secs(3);
+        let start = Instant::now();
+        let run = std::thread::spawn(move || run_command(&command, 1, grace));
+
+        // The leader exits on SIGTERM at the timeout; its member ignores it.
+        let leader = std::iter::repeat_with(|| {
+            std::thread::sleep(Duration::from_millis(10));
+            std::fs::read_to_string(&pid_file)
+                .ok()?
+                .trim()
+                .parse::<u32>()
+                .ok()
+        })
+        .take(500)
+        .flatten()
+        .next()
+        .expect("leader pid");
+        let exited = std::iter::repeat_with(|| {
+            std::thread::sleep(Duration::from_millis(10));
+            state_of(leader)
+        })
+        .take(500)
+        .find(|state| state.as_deref() != Some("S") && state.as_deref() != Some("R"));
+        std::thread::sleep(Duration::from_millis(500));
+        let held = state_of(leader);
+        let result = run.join().expect("run thread");
+
+        assert_eq!(
+            exited,
+            Some(Some("Z".to_owned())),
+            "the leader exits unreaped"
+        );
+        assert_eq!(
+            held.as_deref(),
+            Some("Z"),
+            "the leader was reaped during the grace period"
+        );
+        assert_eq!(result.exit_code, Some(0));
+        assert!(start.elapsed() >= Duration::from_secs(1) + grace);
+        assert!(!crate::process::is_group_running(leader));
+    }
+
+    #[test]
+    fn test_execute_command_unrepresentable_timeout_waits_without_a_deadline() {
+        let result = run_command("exit 0", u64::MAX, Duration::from_secs(1));
+
+        assert_eq!(result.exit_code, Some(0));
+        assert!(result.termination.is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_execute_command_timeout_lets_the_checker_stop_a_descendant_in_its_own_group() {
+        let result = run_command(
+            "setsid sleep 30 >/dev/null 2>&1 & descendant=$!; \
+             trap 'kill $descendant; wait $descendant; exit 143' TERM; \
+             echo $descendant; wait $descendant",
+            1,
+            Duration::from_secs(10),
+        );
+
+        let descendant: u32 = result.stdout.trim().parse().expect("descendant pid");
+        let survived = crate::process::is_alive(descendant);
+        if let Some(pid) = survived
+            .then(|| crate::process::checked_pid(descendant))
+            .flatten()
+        {
+            let _ = nix::sys::signal::kill(
+                nix::unistd::Pid::from_raw(pid),
+                nix::sys::signal::Signal::SIGKILL,
+            );
+        }
+        assert!(
+            !survived,
+            "descendant {descendant} outlived the timed-out run"
+        );
+        assert!(result.termination.is_some());
+    }
+
+    #[cfg(target_os = "linux")]
     #[test]
     fn test_timeout_kills_process_group_and_does_not_deadlock() {
         // The command spawns a long-lived BACKGROUND grandchild that inherits the
@@ -1459,6 +1688,7 @@ mod tests {
             completed_at: Some(chrono::Utc::now()),
             duration_ms: Some(100),
             exit_code: Some(1),
+            termination: None,
             stdout: "Previous review feedback".to_string(),
             stderr: String::new(),
             command: "review-checker".to_string(),

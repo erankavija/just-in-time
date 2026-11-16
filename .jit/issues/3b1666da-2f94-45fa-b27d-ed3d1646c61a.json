@@ -11,7 +11,20 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "0fb867eb-2623-44b3-a267-b5acdb3565ac",
+      "status": "passed",
+      "updated_at": "2026-11-16T22:25:29.410626539Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "8e16967a-7eaa-47c8-8e22-f65bad49d66d",
+      "status": "passed",
+      "updated_at": "2026-11-16T22:27:49.713647840Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "3b1666da-2f94-45fa-b27d-ed3d1646c61a",
   "labels": [
     "component:gates",
@@ -21,5 +34,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "A timed-out gate checker is terminated with a grace period, and its run record says so",
-  "updated_at": "2026-11-16T21:57:34.486969012Z"
+  "updated_at": "2026-11-16T22:27:49.713647840Z"
 }

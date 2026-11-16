@@ -57,6 +57,7 @@ fn reused_gate_run(
         completed_at: Some(started_at),
         duration_ms: Some(0),
         exit_code: None,
+        termination: None,
         stdout: String::new(),
         stderr: String::new(),
         command: source.command.clone(),
@@ -1135,6 +1136,7 @@ fn builtin_fault_run(
         completed_at: Some(chrono::Utc::now()),
         duration_ms: Some(start.elapsed().as_millis() as u64),
         exit_code: Some(gate_execution::CHECKER_TEMPFAIL_EXIT),
+        termination: None,
         stdout: String::new(),
         stderr: summary,
         command: command.to_string(),
@@ -1722,6 +1724,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             } else {
                 4
             }),
+            termination: None,
             stdout,
             stderr: String::new(),
             command: command.to_string(),
@@ -2481,6 +2484,7 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
             completed_at: Some(Utc.timestamp_opt(started_at + 1, 0).unwrap()),
             duration_ms: Some(1_000),
             exit_code: Some(1),
+            termination: None,
             stdout: format!("stdout-{run_id}"),
             stderr: format!("stderr-{run_id}"),
             command: "review".to_string(),

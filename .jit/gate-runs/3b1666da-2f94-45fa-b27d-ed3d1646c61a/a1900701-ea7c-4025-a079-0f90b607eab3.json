@@ -1,0 +1,50 @@
+{
+  "branch": "worktree-agent-3b1666da",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "3f5df4230d84e3cd467171049c199dbe6f109393",
+  "completed_at": "2026-11-16T22:19:35.837949099Z",
+  "duration_ms": 206572,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/gate_execution.rs",
+        "id": "F1",
+        "line": 382,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/3b1666da/requirement/REQ-01"
+        ],
+        "severity": "high",
+        "summary": "Current grace polling reaps the leader before the final group signal, reopening the PGID-reuse race; recorded CI confirms the reservation regression."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/storage/reference.rs",
+        "id": "F2",
+        "line": 483,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "The synthetic storage example combines timeout termination with passed status; correct its source builder and regenerate the reference."
+      }
+    ],
+    "summary": "The current cleanup path reintroduces early reaping and the generated storage example contradicts timeout status semantics; prior timeout-overflow finding is resolved.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "3b1666da-2f94-45fa-b27d-ed3d1646c61a",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "a1900701-ea7c-4025-a079-0f90b607eab3",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-16T22:16:09.265085303Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 6158 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.169.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-3b1666da\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1e66e-95f4-7882-b448-9db8ae95ea73\n--------\nuser\n--- 6145 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:3b1666da` commits `2489e2fbfad23111fd0de688b8fadf8a90c15a9a`, `3f5df4230d84e3cd467171049c199dbe6f109393`; current cleanup regression independently corroborated by recorded CI failure; unrelated dirty tracker changes excluded.\nPolicy sources: `AGENTS.md`.\nResolved items: `@/issue/3b1666da/requirement/REQ-01`, `@/issue/3b1666da/requirement/REQ-02`, `@/issue/3b1666da/requirement/REQ-03`, `@/issue/3b1666da/requirement/REQ-04` → issue description; `@/invariant/pid-safety`, `@/invariant/orthogonal-tests`, `@/invariant/essential-code-prose`, `@/invariant/shared-test-contracts`, `@/invariant/semantic-test-assertions`, `@/invariant/semantic-types`, `@/invariant/architecture-dependency-direction`, `@/invariant/single-source-prose`, `@/invariant/convention-convergence`, `@/invariant/one-computation`, `@/invariant/canonical-cutover` → `.jit/invariants.toml`; `@/gate/cargo-ci`, `@/gate/jit-validate` → `.jit/gates.toml`.\nGate evidence: cargo-ci failed, exit 1, started `2026-11-16T22:12:21.412240319+00:00`; wrapper ancestry confirms coverage of both tagged commits; no gate rerun.\nTruncation recovery: narrower commit/path patches and line-range reads recovered all relevant omissions; unrelated gate-registry entries were outside the impact cone.\n\nPrior finding F2 is resolved by overflow-safe deadline calculation before spawning. The implementation, focused tests, and documentation cover REQ-02–04; the current cleanup regression leaves F1 unresolved.\n\n1. **F1 — High, blocking, issue-impact:** Preserve the leader until the final group signal. At [gate_execution.rs:382](/mnt/nvme/jit/agents/worktrees/agent-3b1666da/crates/jit/src/gate_execution.rs:382), the uncommitted `child.try_wait()` reaps an exited leader during grace polling. If its remaining group drains and the PGID is reused between probes, cleanup can SIGKILL an unrelated group. Commit `3f5df423` fixed this, but the current tree reintroduces it. The latest cargo-ci run confirms the regression: the leader-reservation test fails because the leader disappeared during grace. Remove the early reap and retain the reservation through the last signal. Reference: `@/issue/3b1666da/requirement/REQ-01`.\n\n2. **F2 — Medium, blocking, issue-impact:** Correct the generated timeout example. [reference.rs:483](/mnt/nvme/jit/agents/worktrees/agent-3b1666da/crates/jit/src/storage/reference.rs:483) adds timeout termination to a synthetic sample that remains `status: passed`. Consequently, `docs/reference/storage-records.md:110–115` contradicts the new contract that timed-out runs always record `error`. Update the sample builder and regenerate the reference so the timeout example demonstrates a valid run. This concerns an authored example, not a historical run record.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"The current cleanup path reintroduces early reaping and the generated storage example contradicts timeout status semantics; prior timeout-overflow finding is resolved.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Current grace polling reaps the leader before the final group signal, reopening the PGID-reuse race; recorded CI confirms the reservation regression.\",\"file\":\"crates/jit/src/gate_execution.rs\",\"line\":382,\"references\":[\"@/issue/3b1666da/requirement/REQ-01\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The synthetic storage example combines timeout termination with passed status; correct its source builder and regenerate the reference.\",\"file\":\"crates/jit/src/storage/reference.rs\",\"line\":483,\"references\":[]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

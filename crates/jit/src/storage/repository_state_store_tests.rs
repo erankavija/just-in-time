@@ -1516,6 +1516,7 @@ fn test_backends_publish_prebuilt_gate_run_and_event_bytes() {
         completed_at: Some(timestamp),
         duration_ms: Some(1500),
         exit_code: Some(0),
+        termination: None,
         stdout: "ok".to_string(),
         stderr: String::new(),
         command: "cargo test".to_string(),

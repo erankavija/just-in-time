@@ -32,6 +32,7 @@ export interface GateRunSummary {
   completed_at?: string;
   duration_ms?: number;
   exit_code?: number;
+  termination?: GateRunTermination;
   command: string;
   commit?: string;
   branch?: string;
@@ -40,6 +41,12 @@ export interface GateRunSummary {
   inputs_digest?: string;
   origin: GateVerdictOrigin;
   evaluation_stability: GateEvaluationStability;
+}
+
+/** What ended a checker when jit ended it: its declared timeout. */
+export interface GateRunTermination {
+  cause: 'timeout';
+  timeout_seconds: number;
 }
 
 /** Where a recorded gate verdict came from: this run's own checker execution,
