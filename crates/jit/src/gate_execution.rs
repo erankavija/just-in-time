@@ -148,19 +148,7 @@ pub fn execute_gate_checker_with_context(
     // re-grepping stdout. Absent or malformed blocks degrade to `None`.
     let findings = crate::domain::gate_findings::parse_gate_findings(&execution_result.stdout);
 
-    let status = match (execution_result.termination, execution_result.exit_code) {
-        // jit ended the checker before it reached a verdict.
-        (Some(_), _) => GateRunStatus::Error,
-        (None, Some(0)) => GateRunStatus::Passed,
-        // Shell could not execute the command: 127 = command not found,
-        // 126 = found but not executable. Runner/infra error, not a checker verdict.
-        (None, Some(126) | Some(127)) => GateRunStatus::Error,
-        // The checker reports it could not judge (EX_TEMPFAIL).
-        (None, Some(CHECKER_TEMPFAIL_EXIT)) => GateRunStatus::Error,
-        (None, Some(_)) => GateRunStatus::Failed,
-        // Killed by a signal jit did not send.
-        (None, None) => GateRunStatus::Error,
-    };
+    let status = exec_run_status(execution_result.termination, execution_result.exit_code);
 
     Ok(GateRunResult {
         schema_version: GATE_RUN_SCHEMA_VERSION,
@@ -188,6 +176,27 @@ pub fn execute_gate_checker_with_context(
         origin: crate::domain::GateVerdictOrigin::Executed,
         evaluation_stability: crate::domain::GateEvaluationStability::Stable,
     })
+}
+
+/// The status an exec checker run records, from what ended it and its exit
+/// code (`None` when a signal ended it).
+pub(crate) fn exec_run_status(
+    termination: Option<GateRunTermination>,
+    exit_code: Option<i32>,
+) -> GateRunStatus {
+    match (termination, exit_code) {
+        // jit ended the checker before it reached a verdict.
+        (Some(_), _) => GateRunStatus::Error,
+        (None, Some(0)) => GateRunStatus::Passed,
+        // Shell could not execute the command: 127 = command not found,
+        // 126 = found but not executable. Runner/infra error, not a checker verdict.
+        (None, Some(126) | Some(127)) => GateRunStatus::Error,
+        // The checker reports it could not judge (EX_TEMPFAIL).
+        (None, Some(CHECKER_TEMPFAIL_EXIT)) => GateRunStatus::Error,
+        (None, Some(_)) => GateRunStatus::Failed,
+        // Killed by a signal jit did not send.
+        (None, None) => GateRunStatus::Error,
+    }
 }
 
 /// Exit status (`EX_TEMPFAIL`) by which an exec checker reports an
@@ -707,6 +716,20 @@ mod tests {
             result.termination,
             Some(GateRunTermination::Timeout { timeout_seconds: 1 })
         );
+    }
+
+    #[test]
+    fn test_exec_run_status_is_error_for_a_terminated_run_whatever_its_exit_code() {
+        let termination = Some(GateRunTermination::Timeout { timeout_seconds: 1 });
+        [None, Some(0), Some(1), Some(143)]
+            .into_iter()
+            .for_each(|exit_code| {
+                assert_eq!(
+                    exec_run_status(termination, exit_code),
+                    GateRunStatus::Error,
+                    "exit code {exit_code:?}"
+                );
+            });
     }
 
     /// Run `command` through [`execute_command`] with no extra environment.
