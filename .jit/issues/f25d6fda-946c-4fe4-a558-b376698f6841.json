@@ -1,5 +1,5 @@
 {
-  "assignee": "agent:worker-f25d6fda",
+  "assignee": "agent:lead-gf2-cutover",
   "claimed_at": "2026-11-15T23:14:10.078579666Z",
   "context": {},
   "created_at": "2026-11-15T23:14:02.223822981Z",
@@ -13,14 +13,16 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "status": "pending",
-      "updated_at": "2026-11-15T23:14:09.919942274Z",
-      "updated_by": null
+      "run_id": "188a32ae-bb54-407b-84fd-90dc98519c39",
+      "status": "passed",
+      "updated_at": "2026-11-16T21:44:48.333427273Z",
+      "updated_by": "auto:executor"
     },
     "code-review": {
-      "status": "pending",
-      "updated_at": "2026-11-15T23:14:09.919942274Z",
-      "updated_by": null
+      "run_id": "d6e387cf-eeb4-4198-a4c7-005e58a8063e",
+      "status": "passed",
+      "updated_at": "2026-11-16T21:47:47.424401548Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "f25d6fda-946c-4fe4-a558-b376698f6841",
@@ -32,5 +34,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Gate run records may be declared machine-local",
-  "updated_at": "2026-11-15T23:14:10.078579666Z"
+  "updated_at": "2026-11-16T21:47:47.424401548Z"
 }

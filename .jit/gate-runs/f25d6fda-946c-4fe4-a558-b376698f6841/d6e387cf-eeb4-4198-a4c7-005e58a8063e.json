@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-f25d6fda",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "f345123dd5a736af98e8ea14596b1c79968f2ea7",
+  "completed_at": "2026-11-16T21:47:47.421110758Z",
+  "duration_ms": 178868,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All six hard criteria are supported by the attributable implementation and tests; no unresolved findings. Cargo-ci is recorded passing, with commit coverage unavailable.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "f25d6fda-946c-4fe4-a558-b376698f6841",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "d6e387cf-eeb4-4198-a4c7-005e58a8063e",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-16T21:44:48.553064356Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:f25d6fda` commits `673b5f1e71678c1205062cddd5f4136fd58c5f2b`, `f345123dd5a736af98e8ea14596b1c79968f2ea7`; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`; no applicable subtree policies.\nResolved items: `dev/vision/9db27a3a-charter.md`: @/charter/D-1, @/charter/D-6, @/charter/D-18, @/charter/D-20, @/charter/D-29; `.jit/invariants.toml`: @/inv/canonical-cutover, @/inv/gate-semantics, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/single-source-prose, @/inv/one-computation, @/inv/semantic-types, @/inv/architecture-dependency-direction, @/inv/derived-state-coherence, @/inv/atomic-writes, @/inv/history-independent-cost; `.jit/gates.toml`: @/gate/jit-validate.\nGate evidence: cargo-ci passed, exit code none, recorded 2026-11-16T21:44:48.329265308+00:00; ancestry unavailable, coverage undetermined, stdout unavailable, not rerun. Latest prior code-review passed, exit code 0, structured findings none.\nTruncation recovery: recovered the gate-check patch in bounded ranges and narrowed charter and configuration-source reads; no relevant truncated evidence remains.\n\nNo findings. Current implementation and focused tests support all six hard criteria. The latest prior structured review contains no unresolved blocking findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All six hard criteria are supported by the attributable implementation and tests; no unresolved findings. Cargo-ci is recorded passing, with commit coverage unavailable.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
