@@ -1,0 +1,24 @@
+{
+  "assignee": "agent:lead-gf2-cutover",
+  "claimed_at": "2026-11-16T21:40:25.517119952Z",
+  "context": {},
+  "created_at": "2026-11-16T21:40:10.074251950Z",
+  "dependencies": [],
+  "description": "A gate checker that reaches its timeout leaves no surviving descendant, and its run record states that the timeout ended it.\n\n## Background\n\nAn exec checker runs in its own process group. At the timeout, jit sends SIGKILL to that group and reaps the leader. A descendant in a process group of its own survives: a test runner that isolates each test in its own group is one such descendant. Because SIGKILL reaches the runner with no warning, it gets no chance to stop the processes it started. One adopter twice found 24 orphaned test processes after a timed-out build gate. They held leases on the host's shared build-token pool, drained it, and hung every later build on the host until they were killed by hand.\n\nThe run record of a timed-out checker has no exit code and the status `error`. It does not say that the timeout ended the checker, so the record does not tell a timeout apart from any other signal death.\n\n## Success Criteria\n\n- [hard] REQ-01: At the timeout, the checker's process group receives a termination signal it can handle, and the group receives SIGKILL only if it is still alive after a bounded grace period\n- [hard] REQ-02: A checker whose descendant runs in a process group of its own, and stops that descendant when it receives the termination signal, leaves no process alive after the timed-out run returns\n- [hard] REQ-03: The run record of a timed-out checker states that the timeout ended it, and names the timeout, in human and JSON gate status output\n- [hard] REQ-04: The gate reference documents the timeout sequence and the grace period\n\n## Notes\n\nReported by the gf2 project steward during the gf2 tracker cutover, with evidence from two gf2 leads whose build gate has a 900-second timeout. gf2 is separately making its checker script stop its children on the termination signal.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-16T21:40:10.074251950Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "3b1666da-2f94-45fa-b27d-ed3d1646c61a",
+  "labels": [
+    "component:gates",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "in_progress",
+  "title": "A timed-out gate checker is terminated with a grace period, and its run record says so",
+  "updated_at": "2026-11-16T21:40:25.871813450Z"
+}

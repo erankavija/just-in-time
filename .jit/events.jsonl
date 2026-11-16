@@ -26645,3 +26645,6 @@
 {"gate_key":"code-review","id":"4145669b-b901-41a5-a5f9-4ca633600969","issue_id":"aeeaaa62-bae3-4e93-a40e-7d02222fd151","timestamp":"2026-11-16T21:07:34.573403482Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"cd12ecca-e5ae-4192-83b5-f2c66d9daf9a","issue_id":"aeeaaa62-bae3-4e93-a40e-7d02222fd151","timestamp":"2026-11-16T21:07:45.555716604Z","to":"done","type":"issue_state_changed"}
 {"id":"f5e0385f-622f-40d1-b211-c13e22414206","issue_id":"aeeaaa62-bae3-4e93-a40e-7d02222fd151","timestamp":"2026-11-16T21:07:45.555716604Z","type":"issue_completed"}
+{"id":"e08c05f7-2dca-430d-a033-f3c4be9c1987","issue_id":"3b1666da-2f94-45fa-b27d-ed3d1646c61a","priority":"normal","timestamp":"2026-11-16T21:40:10.074251950Z","title":"A timed-out gate checker is terminated with a grace period, and its run record says so","type":"issue_created"}
+{"assignee":"agent:lead-gf2-cutover","id":"231c38b1-f588-4f9a-ad89-5cadd8b71e7f","issue_id":"3b1666da-2f94-45fa-b27d-ed3d1646c61a","timestamp":"2026-11-16T21:40:25.517119952Z","type":"issue_claimed"}
+{"from":"ready","id":"795425de-6c67-4850-9f0a-e5acc331cebe","issue_id":"3b1666da-2f94-45fa-b27d-ed3d1646c61a","timestamp":"2026-11-16T21:40:25.871813450Z","to":"in_progress","type":"issue_state_changed"}
