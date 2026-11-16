@@ -364,8 +364,11 @@ wait "$runner"
 The run record of a timed-out checker has status `error` whatever its exit
 code, and its `termination` field names the timeout that ended it, as
 `{"cause": "timeout", "timeout_seconds": <seconds>}`. `jit gate status` prints
-it as a `Terminated` line. On platforms without process groups, jit kills the
-checker process alone, with no grace period.
+it as a `Terminated` line. Outside Linux, jit cannot tell an exited checker
+from a running one until it reaps it, so it holds the group for the whole grace
+period and then sends `SIGKILL`. On platforms without process groups, jit kills
+the checker process alone, with no grace period. A `timeout_seconds` too large
+to schedule leaves the checker without a deadline.
 
 ```bash
 #!/bin/bash

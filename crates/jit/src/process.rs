@@ -26,6 +26,40 @@ pub fn is_group_alive(pgid: u32) -> bool {
     process_group_target(pgid).is_some_and(probe)
 }
 
+/// Returns whether a process that has not exited belongs to the group `pgid` leads. Unlike
+/// [`is_group_alive`], an exited but unreaped member (a zombie) does not count, so a caller that
+/// holds the leader unreaped can watch the rest of its group exit. Linux reads `/proc`; elsewhere,
+/// and when `/proc` is unreadable, a zombie cannot be told apart and this is [`is_group_alive`].
+pub(crate) fn is_group_running(pgid: u32) -> bool {
+    #[cfg(target_os = "linux")]
+    if let Ok(entries) = std::fs::read_dir("/proc") {
+        return process_group_target(pgid).is_some()
+            && entries
+                .flatten()
+                .filter(|entry| {
+                    entry
+                        .file_name()
+                        .to_str()
+                        .is_some_and(|name| name.parse::<u32>().is_ok())
+                })
+                .filter_map(|entry| std::fs::read_to_string(entry.path().join("stat")).ok())
+                .any(|stat| is_running_in_group(&stat, pgid));
+    }
+    is_group_alive(pgid)
+}
+
+/// Whether a `/proc/<pid>/stat` line describes a process in group `pgid` that has not exited.
+/// The command name is parenthesised and may itself contain `)`, so fields are read after the last.
+#[cfg(any(target_os = "linux", test))]
+fn is_running_in_group(stat: &str, pgid: u32) -> bool {
+    stat.rsplit_once(')').is_some_and(|(_, fields)| {
+        let mut fields = fields.split_whitespace();
+        let state = fields.next();
+        let group = fields.nth(1).and_then(|group| group.parse::<u32>().ok());
+        state.is_some_and(|state| !matches!(state, "Z" | "X" | "x")) && group == Some(pgid)
+    })
+}
+
 /// The module's only signal-zero probe over an already-guarded `kill(2)` target.
 fn probe(target: i32) -> bool {
     #[cfg(unix)]
@@ -53,7 +87,10 @@ fn probe_result_is_alive(result: Result<(), nix::errno::Errno>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{checked_pid, is_alive, is_group_alive, process_group_target};
+    use super::{
+        checked_pid, is_alive, is_group_alive, is_group_running, is_running_in_group,
+        process_group_target,
+    };
 
     #[cfg(unix)]
     use super::probe_result_is_alive;
@@ -93,6 +130,38 @@ mod tests {
     fn test_is_group_alive_reports_own_group_alive() {
         use nix::unistd::getpgrp;
         assert!(is_group_alive(getpgrp().as_raw() as u32));
+    }
+
+    #[test]
+    fn test_is_running_in_group_reads_state_and_group_after_the_command_name() {
+        let stat = |state: &str, group: u32| format!("42 (a) b) {state} 1 {group} 42 0");
+        assert!(is_running_in_group(&stat("S", 42), 42));
+        assert!(!is_running_in_group(&stat("S", 7), 42));
+        assert!(!is_running_in_group(&stat("Z", 42), 42));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_is_group_running_ignores_an_exited_unreaped_leader() {
+        use std::os::unix::process::CommandExt;
+        let mut child = std::process::Command::new("true")
+            .process_group(0)
+            .spawn()
+            .expect("failed to spawn 'true'");
+        let pgid = child.id();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while is_group_running(pgid) && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        let running = is_group_running(pgid);
+        let signal_reachable = is_group_alive(pgid);
+        child.wait().expect("failed to wait on child");
+        assert!(!running, "an exited leader counts as running");
+        assert!(
+            signal_reachable,
+            "the unreaped leader still reserves its group"
+        );
     }
 
     #[test]

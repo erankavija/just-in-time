@@ -255,6 +255,10 @@ fn execute_command(
         cmd.env(key, value);
     }
 
+    // Taken before spawning, so an unrepresentable deadline (`None`: wait
+    // without one) is known before a checker runs.
+    let deadline = Instant::now().checked_add(timeout);
+
     // Spawn the process
     let mut child = cmd.spawn().context("Failed to spawn command")?;
 
@@ -284,7 +288,7 @@ fn execute_command(
     // `process_group(0)` above) is ended, so grandchildren still holding pipe
     // ends (e.g. test binaries that outlived `cargo`) release them and the
     // reader threads above can reach EOF.
-    let wait_result = wait_with_timeout(&mut child, timeout, grace)?;
+    let wait_result = wait_with_timeout(&mut child, deadline, grace)?;
 
     let stdout = stdout_thread
         .and_then(|h| h.join().ok())
@@ -314,12 +318,14 @@ struct WaitResult {
 /// Interval between polls of a running checker.
 const CHECKER_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
+/// Wait for `child` until `deadline` (`None`: no deadline), then end it with
+/// [`terminate_process_group`].
 fn wait_with_timeout(
     child: &mut std::process::Child,
-    timeout: Duration,
+    deadline: Option<Instant>,
     grace: Duration,
 ) -> Result<WaitResult> {
-    Ok(match wait_until(child, Instant::now() + timeout)? {
+    Ok(match poll_until(deadline, || Ok(child.try_wait()?))? {
         Some(status) => WaitResult {
             exit_code: status.code(),
             timed_out: false,
@@ -331,43 +337,34 @@ fn wait_with_timeout(
     })
 }
 
-/// Poll `child` until it exits, reaping it, or `deadline` passes; `None` when
-/// it is still running at the deadline.
-fn wait_until(
-    child: &mut std::process::Child,
-    deadline: Instant,
-) -> Result<Option<std::process::ExitStatus>> {
-    poll_until(deadline, || Ok(child.try_wait()?))
-}
-
 /// Call `probe` once per poll interval until it yields a value or `deadline`
-/// passes; `probe` runs at least once.
+/// passes (`None`: never); `probe` runs at least once.
 fn poll_until<T>(
-    deadline: Instant,
+    deadline: Option<Instant>,
     mut probe: impl FnMut() -> Result<Option<T>>,
 ) -> Result<Option<T>> {
     loop {
         if let Some(value) = probe()? {
             return Ok(Some(value));
         }
-        let now = Instant::now();
-        if now >= deadline {
+        let remaining = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
+        if remaining.is_some_and(|remaining| remaining.is_zero()) {
             return Ok(None);
         }
-        std::thread::sleep(CHECKER_POLL_INTERVAL.min(deadline - now));
+        std::thread::sleep(remaining.map_or(CHECKER_POLL_INTERVAL, |remaining| {
+            CHECKER_POLL_INTERVAL.min(remaining)
+        }));
     }
 }
 
 /// End a timed-out checker and reap its leader, returning the leader's exit
 /// code. On unix the process GROUP (PGID == child PID, from `process_group(0)`)
-/// receives `SIGTERM`, and receives `SIGKILL` only if a member is still alive
-/// once `grace` has passed.
+/// receives `SIGTERM`, and receives `SIGKILL` only if a member is still running
+/// once `grace` has passed ([`crate::process::is_group_running`]).
 ///
-/// The leader is signalled before it is reaped, so its PID, which is the group
-/// ID, cannot have been recycled into an unrelated group. A leader that exits
-/// within the grace period is reaped; the group ID then stays reserved for as
-/// long as any member lives, so probing and signalling it reaches only this
-/// group. Other platforms kill the leader alone.
+/// The leader stays unreaped until after the last group signal, so its PID,
+/// which is the group ID, cannot be recycled into an unrelated group while jit
+/// still signals it. Other platforms kill the leader alone.
 #[cfg(unix)]
 fn terminate_process_group(
     child: &mut std::process::Child,
@@ -375,31 +372,22 @@ fn terminate_process_group(
 ) -> Result<Option<i32>> {
     use nix::sys::signal::{kill, Signal};
     use nix::unistd::Pid;
-    let Some(target) = crate::process::process_group_target(child.id()) else {
-        let _ = child.kill();
-        return Ok(child.wait().ok().and_then(|status| status.code()));
-    };
-    let signal_group = |signal| {
-        let _ = kill(Pid::from_raw(target), signal);
-    };
-    let deadline = Instant::now() + grace;
-    signal_group(Signal::SIGTERM);
-    match wait_until(child, deadline)? {
-        Some(status) => {
-            let pgid = child.id();
-            let group_gone = poll_until(deadline, || {
-                Ok((!crate::process::is_group_alive(pgid)).then_some(()))
-            })?;
-            if group_gone.is_none() {
-                signal_group(Signal::SIGKILL);
-            }
-            Ok(status.code())
-        }
-        None => {
+    let pgid = child.id();
+    if let Some(target) = crate::process::process_group_target(pgid) {
+        let signal_group = |signal| {
+            let _ = kill(Pid::from_raw(target), signal);
+        };
+        signal_group(Signal::SIGTERM);
+        let drained = poll_until(Instant::now().checked_add(grace), || {
+            Ok((!crate::process::is_group_running(pgid)).then_some(()))
+        })?;
+        if drained.is_none() {
             signal_group(Signal::SIGKILL);
-            Ok(child.wait().ok().and_then(|status| status.code()))
         }
+    } else {
+        let _ = child.kill();
     }
+    Ok(child.wait().ok().and_then(|status| status.code()))
 }
 
 #[cfg(not(unix))]
@@ -734,7 +722,8 @@ mod tests {
         .expect("command runs")
     }
 
-    #[cfg(unix)]
+    // Linux: elsewhere a group is held for the whole grace period.
+    #[cfg(target_os = "linux")]
     #[test]
     fn test_execute_command_timeout_sends_a_termination_signal_the_checker_can_handle() {
         let start = Instant::now();
@@ -773,6 +762,40 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
+    fn test_execute_command_timeout_kills_a_member_that_outlives_its_exited_leader() {
+        let grace = Duration::from_secs(1);
+        let start = Instant::now();
+        let result = run_command(
+            "(trap '' TERM; exec sleep 30) >/dev/null 2>&1 & \
+             trap 'exit 0' TERM; echo $$; wait",
+            1,
+            grace,
+        );
+
+        let elapsed = start.elapsed();
+        let pgid: u32 = result.stdout.trim().parse().expect("leader pid");
+        assert_eq!(result.exit_code, Some(0), "the leader exits on SIGTERM");
+        assert!(
+            elapsed >= Duration::from_secs(1) + grace,
+            "the member was not given the grace period: {elapsed:?}"
+        );
+        assert!(
+            elapsed < Duration::from_secs(10),
+            "member not killed: {elapsed:?}"
+        );
+        assert!(!crate::process::is_group_running(pgid));
+    }
+
+    #[test]
+    fn test_execute_command_unrepresentable_timeout_waits_without_a_deadline() {
+        let result = run_command("exit 0", u64::MAX, Duration::from_secs(1));
+
+        assert_eq!(result.exit_code, Some(0));
+        assert!(result.termination.is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
     fn test_execute_command_timeout_lets_the_checker_stop_a_descendant_in_its_own_group() {
         let result = run_command(
             "setsid sleep 30 >/dev/null 2>&1 & descendant=$!; \
@@ -800,7 +823,7 @@ mod tests {
         assert!(result.termination.is_some());
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     #[test]
     fn test_timeout_kills_process_group_and_does_not_deadlock() {
         // The command spawns a long-lived BACKGROUND grandchild that inherits the
