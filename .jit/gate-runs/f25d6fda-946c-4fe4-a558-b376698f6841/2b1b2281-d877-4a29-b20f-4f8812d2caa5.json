@@ -1,0 +1,24 @@
+{
+  "branch": "worktree-agent-f25d6fda",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "011f846669daf535a8b6fa1795d84dffb0f27f0e",
+  "completed_at": "2026-11-16T20:19:18.397517170Z",
+  "duration_ms": 83491,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "cargo-ci",
+  "inputs_digest": "78ed7d30c094a2a4cef4d0c382f42e0a5e3ff66af780046d0cad493c9202bc12",
+  "issue_id": "f25d6fda-946c-4fe4-a558-b376698f6841",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "2b1b2281-d877-4a29-b20f-4f8812d2caa5",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-16T20:17:54.906273470Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "  ✓ fmt: ok (3644 ms)\n  ✓ clippy: ok (51316 ms)\n  ✓ suite-build: built in 386 ms (388 ms)\n  ✓ test: 5255 passed, 0 failed, 0 skipped (24253 ms)\n  ✓ doctest: 25 passed, 0 failed, 0 ignored (3101 ms)\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (8 ms)\n  ✓ budget: integration-targets=3/3 active-executables=7 bytes=660258640/740294656 profile=line-tables-only dep-features=pruned dynamic-dependencies=checked main-rs-lines=37/40 (149 ms)\n\n"
+}

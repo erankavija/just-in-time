@@ -48,6 +48,7 @@ one that adds it (D-18).
 - D-26: Redo records bind worktree writes to their original root
 - D-27: Recovery completes committed work before write policy governs new work
 - D-28: A tracker store may live in its own Git repository, shared by every checkout of the code repository
+- D-29: A gate verdict is repository data; its run record is evidence a repository may declare machine-local
 
 ## Decision Details
 
@@ -544,3 +545,29 @@ one that adds it (D-18).
   to keep, and its history costs one commit per landing instead of one per
   mutation.
 - **Date:** 2026-11-15
+
+### D-29: A gate verdict is repository data; its run record is evidence a repository may declare machine-local
+
+- **Chosen:** The gate state in an issue record (status, latest run id,
+  updater, timestamp) is the verdict and is always repository data. The run
+  record under `gate-runs/` is the evidence behind it: repository data by
+  default, machine-local when `[storage].gate_run_records = "machine-local"`
+  declares it so, in which case the data root's engine-owned ignore region lists
+  `gate-runs/`. Readers report a gate whose named run record is absent with the
+  verdict from its gate state and mark the record absent; validation, not
+  readers, decides whether the absence is a defect, reporting a
+  `gate-run-reference` error for repository-data run records and nothing for
+  machine-local ones. Run history, verdict reuse and gate evaluation treat an
+  absent run record as no recorded run. This replaces the rule that showing an
+  issue whose gate state names an absent run fails.
+- **Rejected:** Keeping every run record as repository data, which forces an
+  adopter that classes run output as execution logs to commit it or to see every
+  gated issue fail to show and validate in a fresh clone. Moving the verdict out
+  of the issue record with its run, which makes gating depend on evidence a
+  checkout may lack. Readers that fail on absent evidence, which makes a
+  machine-local declaration unusable.
+- **Reasoning:** Run records grow with every run and rerun, and adopters class
+  them as execution logs that are never committed. The verdict in the issue
+  record carries what gating needs, so a store that commits verdicts but not run
+  output stays complete for readiness and completion in every checkout.
+- **Date:** 2026-11-16

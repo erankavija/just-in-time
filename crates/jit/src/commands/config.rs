@@ -599,6 +599,7 @@ mod tests {
             "projection",
             "worktree",
             "coordination",
+            "storage",
         ] {
             let outcome = executor.config().get_config(section).unwrap();
             assert!(

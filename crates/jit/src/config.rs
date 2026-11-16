@@ -58,6 +58,8 @@ pub struct JitConfig {
     pub worktree: Option<WorktreeConfig>,
     /// Coordination settings for leases and agents (optional).
     pub coordination: Option<CoordinationConfig>,
+    /// Record classification of the data root (optional).
+    pub storage: Option<StorageConfig>,
     /// Graph templates loaded and validated from `.jit/templates.toml`.
     ///
     /// Not read from `config.toml`: populated by
@@ -1140,6 +1142,28 @@ impl WorktreeConfig {
     }
 }
 
+/// Record classification of the data root.
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct StorageConfig {
+    /// Where gate run records belong; resolved by [`JitConfig::gate_run_records`].
+    pub gate_run_records: Option<RecordResidence>,
+}
+
+wire_vocabulary! {
+    /// Where a class of records belongs.
+    #[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+    pub enum RecordResidence {
+        /// Repository data: committed with the store, and validation reports a
+        /// record a repository record names but the store lacks.
+        #[default]
+        Repository = "repository",
+        /// Evidence local to one machine: ignored by the data root, and its
+        /// absence is no finding.
+        MachineLocal = "machine-local",
+    }
+}
+
 /// Coordination settings for leases and multi-agent work.
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -1201,6 +1225,15 @@ impl JitConfig {
     /// config decides them.
     pub fn coordination(&self) -> EffectiveCoordination {
         resolve_coordination(self.coordination.as_ref())
+    }
+
+    /// Where gate run records belong: [`RecordResidence::Repository`] unless
+    /// `[storage]` declares otherwise.
+    pub fn gate_run_records(&self) -> RecordResidence {
+        self.storage
+            .as_ref()
+            .and_then(|storage| storage.gate_run_records)
+            .unwrap_or_default()
     }
 
     /// The repo-level content format, resolved by [`ValidationConfig::content_format`].
@@ -1318,8 +1351,9 @@ impl EffectiveConfig {
     /// `jit config show` renders this same snapshot. Two resolution
     /// strategies, matching how the rest of the codebase already reads these
     /// sections — this method does not invent a THIRD merge policy:
-    /// - `worktree`, `coordination`: [`Self::enforcement_mode`] and
-    ///   [`Self::coordination`] (both repo-only, default-filled).
+    /// - `worktree`, `coordination`, `storage`: [`Self::enforcement_mode`],
+    ///   [`Self::coordination`] and [`JitConfig::gate_run_records`] (repo-only,
+    ///   default-filled).
     /// - every other section (`version`, `project`, `type_hierarchy`,
     ///   `validation`, `documentation`, `namespaces`, `item_kinds`,
     ///   `projection`): read from the
@@ -1389,6 +1423,17 @@ impl EffectiveConfig {
         map.insert(
             "coordination".to_string(),
             serde_json::to_value(self.coordination())?,
+        );
+        map.insert(
+            "storage".to_string(),
+            serde_json::to_value(StorageConfig {
+                gate_run_records: Some(
+                    self.repo_config
+                        .as_ref()
+                        .map(JitConfig::gate_run_records)
+                        .unwrap_or_default(),
+                ),
+            })?,
         );
 
         Ok(serde_json::Value::Object(map))
@@ -1709,6 +1754,26 @@ default_type = "task"
     }
 
     #[test]
+    fn test_gate_run_records_resolves_absent_table_absent_key_and_declared_value() {
+        use RecordResidence::{MachineLocal, Repository};
+
+        [
+            ("", Repository),
+            ("[storage]", Repository),
+            ("[storage]\ngate_run_records = \"repository\"", Repository),
+            (
+                "[storage]\ngate_run_records = \"machine-local\"",
+                MachineLocal,
+            ),
+        ]
+        .into_iter()
+        .for_each(|(source, expected)| {
+            let config: JitConfig = toml::from_str(source).unwrap();
+            assert_eq!(config.gate_run_records(), expected, "{source:?}");
+        });
+    }
+
+    #[test]
     fn test_each_strictness_level_deserializes() {
         for expected in crate::validation::Strictness::ALL {
             let level = expected.as_str();
@@ -1755,6 +1820,7 @@ default_type = "task"
             format!("[projection.view]\n{key} = 1\n"),
             format!("[worktree]\n{key} = 1\n"),
             format!("[coordination]\n{key} = 1\n"),
+            format!("[storage]\n{key} = 1\n"),
         ] {
             let message = toml::from_str::<JitConfig>(&fragment)
                 .expect_err("an unknown key must fail to deserialize")
