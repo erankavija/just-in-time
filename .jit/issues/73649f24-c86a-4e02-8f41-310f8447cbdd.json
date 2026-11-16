@@ -11,7 +11,20 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "898d7de2-f895-418e-8511-87ab6ad2987d",
+      "status": "passed",
+      "updated_at": "2026-11-16T22:54:14.942616473Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "023ddddf-e754-44b0-9c23-95dd592be2c8",
+      "status": "passed",
+      "updated_at": "2026-11-16T22:55:11.851866282Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "73649f24-c86a-4e02-8f41-310f8447cbdd",
   "labels": [
     "milestone:v1.0",
@@ -21,5 +34,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "A socket-replacement test passes under a long temporary directory path",
-  "updated_at": "2026-11-16T22:44:33.000056928Z"
+  "updated_at": "2026-11-16T22:55:11.851866282Z"
 }

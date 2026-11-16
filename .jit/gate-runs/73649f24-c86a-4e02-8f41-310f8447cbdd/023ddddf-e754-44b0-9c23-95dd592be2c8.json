@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-73649f24",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "181efe4068ba0c7cc8aaf9d96d9bef0d2d43892c",
+  "completed_at": "2026-11-16T22:55:11.848744325Z",
+  "duration_ms": 56773,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The short bind path removes temporary-directory length dependence while preserving the socket-replacement rejection test; no other workspace socket bindings were found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "73649f24-c86a-4e02-8f41-310f8447cbdd",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "023ddddf-e754-44b0-9c23-95dd592be2c8",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-16T22:54:15.075518043Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:73649f24 — 181efe4068ba0c7cc8aaf9d96d9bef0d2d43892c, a314ebf37721a005fddd35311843b88275e25aab\nPolicy sources: AGENTS.md\nResolved items: @/inv/orthogonal-tests, @/inv/shared-test-contracts, @/inv/semantic-test-assertions, @/inv/essential-code-prose → .jit/invariants.toml; @/gate/cargo-ci → .jit/gates.toml\nGate evidence: cargo-ci passed, exit 0, 2026-11-16T22:52:55.575265071+00:00; supplied ancestry confirms coverage of both commits; code-review pending, exit none\nTruncation recovery: none\n\nNo findings. Inspection supports all three hard criteria:\n\n- REQ-01: `crates/jit/src/profile/package.rs:1902–1905` constructs the bind address beneath a unique `/tmp` directory, independently of the package temporary directory’s length.\n- REQ-02: The symlink places the socket at the original listed asset name; lines 1909–1915 still assert that reading it returns a non-regular-file error.\n- REQ-03: Workspace searches found no other Unix socket bindings.\n\nThe 100-byte case was assessed through inspection; no tests or gates were rerun.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The short bind path removes temporary-directory length dependence while preserving the socket-replacement rejection test; no other workspace socket bindings were found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
