@@ -11,7 +11,20 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "00941ba0-fae8-4049-9d13-93a5b82e3189",
+      "status": "passed",
+      "updated_at": "2026-11-16T22:39:51.983830068Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "8836663b-c7f3-488c-b4eb-e63abc16859f",
+      "status": "passed",
+      "updated_at": "2026-11-16T22:41:08.351991695Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "c3fd4ca6-834b-4b4c-ab76-46c14afcda54",
   "labels": [
     "component:storage",
@@ -21,5 +34,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "A lock wait with an unrepresentable timeout waits without a deadline instead of panicking",
-  "updated_at": "2026-11-16T22:31:38.460931081Z"
+  "updated_at": "2026-11-16T22:41:08.351991695Z"
 }

@@ -26681,3 +26681,5 @@
 {"id":"5e523a9f-ec21-40a0-bd60-a4d94614817f","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","priority":"normal","timestamp":"2026-11-16T22:38:59.027060717Z","title":"A socket-replacement test passes under a long temporary directory path","type":"issue_created"}
 {"fields":["dependencies"],"id":"08873785-e492-4823-93b6-c5e391ed5566","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-16T22:38:59.460338811Z","type":"issue_updated","updated_by":"dependency-add"}
 {"fields":["labels"],"id":"7466056f-39db-42d4-be66-3686477680c3","issue_id":"73649f24-c86a-4e02-8f41-310f8447cbdd","timestamp":"2026-11-16T22:39:09.897625836Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"cargo-ci","id":"e7764df3-ad1f-47f9-9218-078114c731da","issue_id":"c3fd4ca6-834b-4b4c-ab76-46c14afcda54","timestamp":"2026-11-16T22:39:51.983830068Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"64c617dc-0734-475c-9a5a-4622d752e775","issue_id":"c3fd4ca6-834b-4b4c-ab76-46c14afcda54","timestamp":"2026-11-16T22:41:08.351991695Z","type":"gate_passed","updated_by":"auto:executor"}

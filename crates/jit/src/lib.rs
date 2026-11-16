@@ -11,6 +11,7 @@ pub mod config;
 pub mod config_manager;
 #[cfg(test)]
 mod crate_source_digest;
+pub mod deadline;
 pub mod declarations;
 pub mod dispatch;
 pub mod document;

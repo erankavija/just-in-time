@@ -6,6 +6,7 @@
 //! - Git commit/branch tracking
 //! - Result storage for audit trail
 
+use crate::deadline::Deadline;
 use crate::declarations::{GateChecker, GateStage};
 use crate::domain::identity::{GateKey, GateRunId, IssueId};
 use crate::domain::relative_path::RootRelativePath;
@@ -264,9 +265,8 @@ fn execute_command(
         cmd.env(key, value);
     }
 
-    // Taken before spawning, so an unrepresentable deadline (`None`: wait
-    // without one) is known before a checker runs.
-    let deadline = Instant::now().checked_add(timeout);
+    // Taken before spawning, so the checker's whole run counts against it.
+    let deadline = Deadline::after(Instant::now(), timeout);
 
     // Spawn the process
     let mut child = cmd.spawn().context("Failed to spawn command")?;
@@ -327,11 +327,11 @@ struct WaitResult {
 /// Interval between polls of a running checker.
 const CHECKER_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
-/// Wait for `child` until `deadline` (`None`: no deadline), then end it with
+/// Wait for `child` until `deadline`, then end it with
 /// [`terminate_process_group`].
 fn wait_with_timeout(
     child: &mut std::process::Child,
-    deadline: Option<Instant>,
+    deadline: Deadline,
     grace: Duration,
 ) -> Result<WaitResult> {
     Ok(match poll_until(deadline, || Ok(child.try_wait()?))? {
@@ -347,16 +347,16 @@ fn wait_with_timeout(
 }
 
 /// Call `probe` once per poll interval until it yields a value or `deadline`
-/// passes (`None`: never); `probe` runs at least once.
+/// passes; `probe` runs at least once.
 fn poll_until<T>(
-    deadline: Option<Instant>,
+    deadline: Deadline,
     mut probe: impl FnMut() -> Result<Option<T>>,
 ) -> Result<Option<T>> {
     loop {
         if let Some(value) = probe()? {
             return Ok(Some(value));
         }
-        let remaining = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
+        let remaining = deadline.remaining(Instant::now());
         if remaining.is_some_and(|remaining| remaining.is_zero()) {
             return Ok(None);
         }
@@ -387,7 +387,7 @@ fn terminate_process_group(
             let _ = kill(Pid::from_raw(target), signal);
         };
         signal_group(Signal::SIGTERM);
-        let drained = poll_until(Instant::now().checked_add(grace), || {
+        let drained = poll_until(Deadline::after(Instant::now(), grace), || {
             Ok((!crate::process::is_group_running(pgid)).then_some(()))
         })?;
         if drained.is_none() {

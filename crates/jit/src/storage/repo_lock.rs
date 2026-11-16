@@ -30,13 +30,14 @@
 
 use super::errors::RepositoryNotFoundError;
 use super::lock::{FileLocker, LockGuard, LockMode, LockTimeout};
+use crate::deadline::Deadline;
 use crate::repository_state::REPO_WRITE_LOCK_FILE;
 use anyhow::Result;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::ThreadId;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Process-wide registry of file-backed locks keyed by canonical lock-file path.
 ///
@@ -247,9 +248,12 @@ impl RepoWriteLock {
                 path: path.clone(),
                 waited: timeout,
             };
-            let deadline = std::time::Instant::now() + timeout;
+            let deadline = Deadline::after(Instant::now(), timeout);
             while state.owner.is_some() {
-                let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+                let Some(remaining) = deadline.remaining(Instant::now()) else {
+                    state = self.wait_for_release(state);
+                    continue;
+                };
                 if remaining.is_zero() {
                     return Err(expired().into());
                 }
@@ -264,10 +268,7 @@ impl RepoWriteLock {
             }
         } else {
             while state.owner.is_some() {
-                state = self
-                    .released
-                    .wait(state)
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                state = self.wait_for_release(state);
             }
         }
 
@@ -301,6 +302,13 @@ impl RepoWriteLock {
             drop(state);
             self.released.notify_all();
         }
+    }
+
+    /// Wait, without a deadline, for the next release signal.
+    fn wait_for_release<'a>(&self, state: MutexGuard<'a, LockState>) -> MutexGuard<'a, LockState> {
+        self.released
+            .wait(state)
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// The state mutex, recovering from a panic in a lock holder: the guard is
@@ -418,6 +426,51 @@ mod tests {
         drop(guard);
 
         waiter.join().unwrap();
+    }
+
+    /// The waiter's contention is established, not timed: it sleeps only in
+    /// the owner wait, so the holder releases once `/proc` reports it asleep.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_acquire_unrepresentable_timeout_waits_for_the_holder_without_a_deadline() {
+        use crate::storage::contention_probe::ProgressWatch;
+
+        let temp = TempDir::new().unwrap();
+        let lock =
+            RepoWriteLock::for_storage_root(temp.path(), Duration::from_secs(i64::MAX as u64));
+        let guard = lock.acquire().unwrap();
+
+        let (tid_sender, tid) = std::sync::mpsc::channel();
+        let waiter = {
+            let lock = Arc::clone(&lock);
+            std::thread::spawn(move || {
+                tid_sender.send(nix::unistd::gettid()).unwrap();
+                lock.acquire().map(drop)
+            })
+        };
+        let tid = tid.recv().unwrap();
+        let is_sleeping = || {
+            std::fs::read_to_string(format!("/proc/self/task/{tid}/stat"))
+                .ok()
+                .and_then(|stat| Some(stat.rsplit_once(')')?.1.trim_start().starts_with('S')))
+                .unwrap_or(false)
+        };
+        let mut watch = ProgressWatch::new();
+        while !waiter.is_finished() && !is_sleeping() {
+            watch.observe(false, |still| {
+                format!("the waiter never queued in {still:?}")
+            });
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        drop(guard);
+
+        assert!(
+            waiter
+                .join()
+                .expect("an unrepresentable timeout must not panic the waiter")
+                .is_ok(),
+            "a waiter without a deadline is admitted once the holder releases"
+        );
     }
 
     #[test]
