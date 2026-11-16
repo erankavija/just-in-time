@@ -1,0 +1,24 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-16T22:12:38.756228706Z",
+  "dependencies": [],
+  "description": "A lock wait configured with a timeout too large to represent as a deadline waits without one, so a large `JIT_LOCK_TIMEOUT` never crashes a command.\n\n## Background\n\n`JIT_LOCK_TIMEOUT` accepts any whole number of seconds. The in-process owner wait of the repository lock adds the configured timeout to the current instant to form its deadline. A value whose sum the platform's monotonic clock cannot represent, such as `9223372036854775807`, makes that addition panic while the command holds or queues on the repository lock. Library code must report errors rather than panic.\n\n## Success Criteria\n\n- [hard] REQ-01: Every lock wait whose timeout cannot be represented as a deadline waits without a deadline instead of panicking\n- [hard] REQ-02: A command run with `JIT_LOCK_TIMEOUT=9223372036854775807` that contends for the repository lock inside one process completes or reports a lock outcome, and never panics\n- [hard] REQ-03: No production code path forms a deadline by unchecked addition of a configured duration to the current instant\n\n## Notes\n\nFound by the worker fixing the gate checker timeout during the gf2 tracker cutover, while it audited the same overflow pattern.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-16T22:12:38.756228706Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "c3fd4ca6-834b-4b4c-ab76-46c14afcda54",
+  "labels": [
+    "component:storage",
+    "milestone:v1.0",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "A lock wait with an unrepresentable timeout waits without a deadline instead of panicking",
+  "updated_at": "2026-11-16T22:12:38.756228706Z"
+}

@@ -26666,3 +26666,5 @@
 {"fields":["labels"],"id":"f8052736-32cf-4c73-b431-49a42ad7892d","issue_id":"01435977-6d0c-4373-9c58-94021590eede","timestamp":"2026-11-16T21:57:34.869518710Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["labels"],"id":"91f4bedd-0ec6-4c7b-b194-d35a1957ec19","issue_id":"5e3bee43-0429-4d8f-99a2-156fbe9f1f29","timestamp":"2026-11-16T21:57:35.050111155Z","type":"issue_updated","updated_by":"issue-update"}
 {"from":"backlog","id":"a6e4e967-40fa-4f66-9dc4-f031934a340a","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-16T21:57:45.809327952Z","to":"ready","type":"issue_state_changed"}
+{"id":"6a1e77b5-d7d6-427c-a0ab-66389a691bb7","issue_id":"c3fd4ca6-834b-4b4c-ab76-46c14afcda54","priority":"normal","timestamp":"2026-11-16T22:12:38.756228706Z","title":"A lock wait with an unrepresentable timeout waits without a deadline instead of panicking","type":"issue_created"}
+{"fields":["dependencies"],"id":"f88b275b-7455-44c9-90b3-269c3d4bfef0","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-16T22:12:39.810504567Z","type":"issue_updated","updated_by":"dependency-add"}
