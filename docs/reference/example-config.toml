@@ -175,6 +175,16 @@ examples = ["resolution:wont-fix", "resolution:duplicate", "resolution:obsolete"
 # style = "full"
 
 # =============================================================================
+# STORAGE
+# =============================================================================
+# Gate run records (`gate-runs/`) are repository data unless declared
+# machine-local: the data root's ignore region then lists `gate-runs/`, and
+# validation reports no absent run record. Gate verdicts stay in issue records.
+#
+# [storage]
+# gate_run_records = "machine-local"
+
+# =============================================================================
 # EXAMPLES: Alternative Configurations
 # =============================================================================
 

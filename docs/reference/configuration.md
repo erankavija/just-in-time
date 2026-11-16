@@ -15,6 +15,7 @@ or customize individual settings.
 - [Schema Configuration](#schema-configuration) - Issue types, validation, namespaces
 - [`[documentation]`](#documentation) - Development-area classification and issue artifact directories
 - [Runtime Configuration](#runtime-configuration) - Lease enforcement, linked-checkout write policy, and claim coordination limits
+- [`[storage]`](#storage-section) - Whether gate run records are repository data or machine-local
 
 ## Configuration Files
 
@@ -626,6 +627,27 @@ the built-in claim lease TTL, and an indefinite lease becomes stale once its
 last `jit claim heartbeat` is older than the built-in claim stale threshold.
 Both values are listed under
 [Runtime coordination defaults](#runtime-coordination-defaults).
+
+### `[storage]` Section
+
+```toml
+[storage]
+gate_run_records = "machine-local"
+```
+
+#### `gate_run_records`
+
+| Value | Description |
+|-------|-------------|
+| `"repository"` | Gate run records are repository data. `jit validate` reports a gate state naming an absent run record as a `gate-run-reference` error |
+| `"machine-local"` | Gate run records are evidence local to the machine that wrote them. The data root's ignore region lists `gate-runs/`, and validation reports no absent run record |
+
+An absent section or key means `"repository"`. Gate verdicts in issue records
+are repository data under either value. The declaration is read from
+`.jit/config.toml` alone; `jit config get storage.gate_run_records` reports
+it. Initialization, `jit config set` and `jit validate --fix` compose the
+ignore region from it. [Gate Run Records](storage-format.md#gate-run-records)
+states how readers and validation treat an absent run record.
 
 ### Runtime coordination defaults
 

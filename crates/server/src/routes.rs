@@ -1323,6 +1323,7 @@ mod tests {
             .gates()
             .get_last_gate_run(&id, &gate_key)
             .unwrap()
+            .and_then(jit::commands::NamedGateRun::into_recorded)
             .unwrap();
         let result = temp.path().join(".jit").join(
             jit::repository_state::VirtualPath::gate_run_record(&id, &run.run_id)
@@ -1581,6 +1582,7 @@ mod tests {
             .gates()
             .get_last_gate_run(&owner, &gate_key)
             .unwrap()
+            .and_then(jit::commands::NamedGateRun::into_recorded)
             .unwrap();
         let server = test_app(harness.executor);
 

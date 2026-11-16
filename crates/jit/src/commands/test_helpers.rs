@@ -153,8 +153,9 @@ pub(crate) fn seed_issue(storage: &InMemoryStorage, issue: Issue) {
     storage.seed_issue_fixture(&issue);
 }
 
-/// Seed issue `seed` whose gate state of each key names its paired run, with
-/// no run record written: the damage a store ported without its run files has.
+/// Seed issue `seed` requiring each key, whose passed gate state names its
+/// paired run, with no run record written: a store whose run records stayed on
+/// another machine.
 pub(crate) fn seed_issue_naming_absent_runs(
     storage: &InMemoryStorage,
     seed: u128,
@@ -165,6 +166,7 @@ pub(crate) fn seed_issue_naming_absent_runs(
         format!("Issue {seed}"),
         String::new(),
     );
+    issue.gates_required = runs.iter().map(|(key, _)| key.parse().unwrap()).collect();
     issue.gates_status = runs
         .iter()
         .map(|(key, run)| {
@@ -484,6 +486,21 @@ pub fn setup_with_enforcement(mode: &str) -> CommandExecutor<InMemoryStorage> {
 /// Create an executor with enforcement disabled (for backward compatibility tests).
 pub fn setup() -> CommandExecutor<InMemoryStorage> {
     setup_with_enforcement("off")
+}
+
+/// [`setup`] whose configuration declares its gate run records `residence`.
+pub(crate) fn setup_with_gate_run_records(
+    residence: crate::config::RecordResidence,
+) -> CommandExecutor<InMemoryStorage> {
+    memory_executor_declaring(
+        InMemoryStorage::new(),
+        MemoryDeclarations {
+            config: Some(&format!(
+                "[worktree]\nenforce_leases = \"off\"\n\n[storage]\ngate_run_records = \"{residence}\"\n"
+            )),
+            ..MemoryDeclarations::default()
+        },
+    )
 }
 
 /// [`setup_with_enforcement`] in a Git checkout at the store's root, whose

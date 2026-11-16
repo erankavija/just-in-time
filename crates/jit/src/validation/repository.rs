@@ -10,8 +10,8 @@ use crate::declarations::rules::{RuleSet, Severity};
 use crate::declarations::GateChecker;
 use crate::declarations::GateRegistry;
 use crate::document::{content_parser_for, UnresolvedDocumentReference};
-use crate::domain::identity::GateKey;
 use crate::domain::identity::IssueId;
+use crate::domain::identity::{GateKey, GateRunId};
 use crate::domain::item::{
     index_items, index_project_sources, is_qualified_reference, load_toml_scope_items,
     unqualified_link_message, ItemAddressIndex, ItemError, ItemKind, ProjectSource, RawScopeItem,
@@ -264,38 +264,51 @@ pub(crate) fn document_reference_findings<'a>(
         })
 }
 
-/// One error per gate state of `issues` whose named latest run has no record
-/// in `image`, which must hold each such record path (any read mode).
+/// Each gate state of `issues` with the latest run it names and that run's
+/// record path, when `residence` makes the record repository data; none when
+/// run records are machine-local, so validation neither reads nor judges them.
+pub(crate) fn required_gate_run_records<'a>(
+    residence: crate::config::RecordResidence,
+    issues: impl IntoIterator<Item = &'a Issue>,
+) -> impl Iterator<Item = (&'a Issue, &'a GateKey, &'a GateRunId, VirtualPath)> {
+    issues
+        .into_iter()
+        .filter(move |_| residence == crate::config::RecordResidence::Repository)
+        .flat_map(|issue| {
+            issue.named_gate_runs().into_iter().map(move |(key, run)| {
+                (
+                    issue,
+                    key,
+                    run,
+                    VirtualPath::gate_run_record(&issue.id, run),
+                )
+            })
+        })
+}
+
+/// One error per [`required_gate_run_records`] entry with no record in
+/// `image`, which must hold each such path (any read mode).
 pub(crate) fn gate_run_reference_findings<'a>(
     image: &RepositoryImage,
+    residence: crate::config::RecordResidence,
     issues: impl IntoIterator<Item = &'a Issue>,
 ) -> Result<Vec<ReportFinding>> {
     use crate::repository_state::RepositoryEntry;
 
-    issues
-        .into_iter()
-        .flat_map(|issue| {
-            issue
-                .named_gate_runs()
-                .into_iter()
-                .map(move |(key, run)| (issue, key, run))
-        })
-        .filter_map(|(issue, key, run)| {
-            let path = VirtualPath::gate_run_record(&issue.id, run);
-            match image.entry(&path) {
-                Ok(RepositoryEntry::File { .. } | RepositoryEntry::FileKind { .. }) => None,
-                Ok(_) => Some(Ok(ReportFinding::built_in(
-                    BuiltInPass::GateRunReference,
-                    Some(issue.id.clone()),
-                    Severity::Error,
-                    format!(
-                        "Gate '{key}' of issue '{}' names run '{run}', which has no record at {}",
-                        issue.id,
-                        path.repository_relative()
-                    ),
-                ))),
-                Err(error) => Some(Err(error.into())),
-            }
+    required_gate_run_records(residence, issues)
+        .filter_map(|(issue, key, run, path)| match image.entry(&path) {
+            Ok(RepositoryEntry::File { .. } | RepositoryEntry::FileKind { .. }) => None,
+            Ok(_) => Some(Ok(ReportFinding::built_in(
+                BuiltInPass::GateRunReference,
+                Some(issue.id.clone()),
+                Severity::Error,
+                format!(
+                    "Gate '{key}' of issue '{}' names run '{run}', which has no record at {}",
+                    issue.id,
+                    path.repository_relative()
+                ),
+            ))),
+            Err(error) => Some(Err(error.into())),
         })
         .collect()
 }

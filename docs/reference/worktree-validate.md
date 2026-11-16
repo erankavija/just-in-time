@@ -379,7 +379,9 @@ behavior depends on the arguments.
   the registry, DAG cycles, issues isolated from the dependency graph, redundant
   (transitively-reducible) edges, gate states whose named latest run has no
   record (one `gate-run-reference` error per state, naming the issue, gate key,
-  and run id), and record fidelity:
+  and run id; none when
+  [`[storage].gate_run_records`](configuration.md#storage-section) declares run
+  records machine-local), and record fidelity:
   the index, issue records, gate-run results, verdict records, archive evidence,
   and event log each decode and reproduce what the writer would publish, and no event id appears on
   more than one line. An event log that does not parse is one finding naming its
@@ -416,7 +418,8 @@ the one whole-repository report. Rules evaluate over the whole repository, and
 the view keeps the findings its selection admits, so a coverage child or
 dependency target outside the selected issue or scope still counts. Views skip
 the history reads; a `gate-run-reference` finding needs only the run each gate
-state names, addressed by key. Selections differ only in what they admit:
+state names, addressed by key, and machine-local run records need no read.
+Selections differ only in what they admit:
 
 - **Unloadable rule set.** The per-issue, selected-rule, and scope views report
   it as the `rules-file` finding; `--explain` fails with that finding's message.
@@ -531,7 +534,8 @@ repository its repairs leave). It signals findings by exiting non-zero:
 - **Declarative-rule errors** — whole-repo or per-issue.
 - **Repository-integrity failures** — a broken dependency, a DAG cycle, an
   isolated issue, a redundant edge, an unknown gate reference, a gate state
-  naming an absent run, or a stored record that fails fidelity checks. A `--scope` error finding reports the same way.
+  naming an absent repository-data run record, or a stored record that fails
+  fidelity checks. A `--scope` error finding reports the same way.
 - **Check failures** under `--explain`, `--branch-drift`, or `--leases`.
 
 It fails as a usage error when `--dry-run` is given without `--fix`, and on the

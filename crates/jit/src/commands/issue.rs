@@ -1,7 +1,7 @@
 //! Issue CRUD operations and lifecycle management
 
 use super::*;
-use crate::domain::identity::{GateKey, IssueIdPrefix};
+use crate::domain::identity::{GateKey, GateRunId, IssueIdPrefix};
 use crate::domain::list_envelope::{collection_keys, ListEnvelope};
 use crate::domain::{GateRunResult, MinimalIssue};
 use crate::errors::{DeletionNotConfirmedError, TransitionBlocker};
@@ -19,7 +19,8 @@ collection_keys! {
 /// gate's [`GateState`] (or `pending` when none exists). `last_run_at` and
 /// `exit_code` come from the gate's latest [`GateRunResult`] and are both
 /// `null` when no run has been recorded; a manual gate's attestation is a run
-/// whose `exit_code` is `null`.
+/// whose `exit_code` is `null`. A gate whose state names a run with no record
+/// keeps its status and carries that run as `absent_run_id`.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct GateView {
     /// Gate key.
@@ -30,6 +31,9 @@ pub struct GateView {
     pub last_run_at: Option<String>,
     /// Exit code of the gate's latest run, or `null` when never run.
     pub exit_code: Option<i32>,
+    /// The run the gate state names, when that run's record is absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub absent_run_id: Option<GateRunId>,
 }
 
 impl GateView {
@@ -50,6 +54,7 @@ impl GateView {
             status,
             last_run_at: latest.map(|r| r.started_at.to_rfc3339()),
             exit_code: latest.and_then(|r| r.exit_code),
+            absent_run_id: None,
         }
     }
 }
@@ -139,9 +144,10 @@ pub struct IssueShowResponse {
 impl IssueShowResponse {
     /// Create from Issue with enriched dependencies and the issue's gate runs.
     ///
-    /// `gate_runs` contains one latest run per gate, supplied by
-    /// [`GateOps::get_last_gate_runs_for_issue`](crate::commands::GateOps::get_last_gate_runs_for_issue).
-    /// Pass an empty slice when no gate state names a run.
+    /// `gate_runs` contains one latest run per gate, the
+    /// [`LatestGateRuns::recorded`](crate::commands::LatestGateRuns::recorded)
+    /// runs; [`Self::with_absent_runs`] marks the gates whose run is absent.
+    /// Pass an empty slice when no gate state names a recorded run.
     ///
     /// `enriched_deps` normally holds one [`MinimalIssue`] per entry in
     /// `issue.dependencies`, but an id that no longer resolves to a stored
@@ -216,6 +222,18 @@ impl IssueShowResponse {
             done_at: issue.done_at.map(|t| t.to_rfc3339()),
         }
     }
+
+    /// Mark each gate of `absent` with the run its state names, whose record
+    /// is absent.
+    pub fn with_absent_runs(mut self, absent: &[(GateKey, GateRunId)]) -> Self {
+        self.gates.iter_mut().for_each(|gate| {
+            gate.absent_run_id = absent
+                .iter()
+                .find(|(key, _)| key == &gate.key)
+                .map(|(_, run)| run.clone());
+        });
+        self
+    }
 }
 
 /// Compact orchestration status for one issue: where it stands in one glance.
@@ -281,6 +299,7 @@ impl IssueStatusResponse {
                 .map(|g| GateStatusEntry {
                     key: g.key.clone(),
                     status: g.status,
+                    absent_run_id: g.absent_run_id.clone(),
                 })
                 .collect(),
             unmet_dependencies: show
@@ -376,6 +395,10 @@ pub struct ContainerProgressResponse {
 pub struct GateStatusEntry {
     pub key: GateKey,
     pub status: GateStatus,
+    /// The run the gate state names, when the view read that run's record and
+    /// found it absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub absent_run_id: Option<GateRunId>,
 }
 
 impl GateStatusEntry {
@@ -389,6 +412,7 @@ impl GateStatusEntry {
         Self {
             key: key.clone(),
             status: state.map(|s| s.status).unwrap_or(GateStatus::Pending),
+            absent_run_id: None,
         }
     }
 }
@@ -669,13 +693,26 @@ impl<S: IssueStore> IssueOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        let enriched_deps = self.get_dependencies_enriched(&issue);
-        let (gate_runs, _) = self.exec.gates().get_last_gate_runs_for_issue(&issue.id)?;
         let documents = self.exec.documents().issue_documents(&issue)?;
         Ok(crate::commands::IssueShowResponse {
             documents,
-            ..crate::commands::IssueShowResponse::from_issue(issue, enriched_deps, &gate_runs)
+            ..self.gate_projected_response(issue)?
         })
+    }
+
+    /// The [`IssueShowResponse`](crate::commands::IssueShowResponse) of
+    /// `issue` with its enriched dependencies and latest gate runs, marking
+    /// each gate whose named run record is absent.
+    fn gate_projected_response(&self, issue: Issue) -> Result<crate::commands::IssueShowResponse>
+    where
+        S: crate::storage::RepositoryStateStore,
+    {
+        let enriched_deps = self.get_dependencies_enriched(&issue);
+        let runs = self.exec.gates().get_last_gate_runs_for_issue(&issue.id)?;
+        Ok(
+            crate::commands::IssueShowResponse::from_issue(issue, enriched_deps, &runs.recorded)
+                .with_absent_runs(&runs.absent),
+        )
     }
 
     /// Build the compact [`IssueStatusResponse`]
@@ -694,10 +731,9 @@ impl<S: IssueStore> IssueOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        let enriched_deps = self.get_dependencies_enriched(&issue);
-        let (gate_runs, _) = self.exec.gates().get_last_gate_runs_for_issue(&issue.id)?;
-        let show = crate::commands::IssueShowResponse::from_issue(issue, enriched_deps, &gate_runs);
-        Ok(crate::commands::IssueStatusResponse::from_show(&show))
+        Ok(crate::commands::IssueStatusResponse::from_show(
+            &self.gate_projected_response(issue)?,
+        ))
     }
 
     /// Resolve a container's direct dependency edges (its depth-1 children) into
@@ -4426,28 +4462,40 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     }
 
     #[test]
-    fn test_show_response_fails_naming_the_gate_state_whose_run_is_absent() {
+    fn test_show_response_reports_the_recorded_verdict_and_marks_a_gate_whose_named_run_is_absent()
+    {
+        use crate::commands::test_helpers::{seed_issue_naming_absent_runs, setup};
+        let executor = setup();
+        let run = crate::test_utils::gate_run_id(1);
+        let issue = seed_issue_naming_absent_runs(executor.storage(), 1, &[("tests", run.clone())]);
+        let state = &issue.gates_status[&"tests".parse::<GateKey>().unwrap()];
+
+        let shown = executor.issues().show_response(issue.clone()).unwrap();
+
+        let [gate] = shown.gates.as_slice() else {
+            panic!("{:?}", shown.gates)
+        };
+        assert_eq!(gate.status, state.status);
+        assert_eq!(gate.absent_run_id.as_ref(), Some(&run));
+        assert_eq!((&gate.last_run_at, gate.exit_code), (&None, None));
+    }
+
+    #[test]
+    fn test_issue_status_response_marks_a_gate_whose_named_run_is_absent() {
         use crate::commands::test_helpers::{seed_issue_naming_absent_runs, setup};
         let executor = setup();
         let run = crate::test_utils::gate_run_id(1);
         let issue = seed_issue_naming_absent_runs(executor.storage(), 1, &[("tests", run.clone())]);
 
-        let error = executor.issues().show_response(issue.clone()).unwrap_err();
+        let status = executor.issues().issue_status_response(issue).unwrap();
 
-        let missing = error
-            .downcast_ref::<crate::commands::NamedGateRunMissingError>()
-            .unwrap_or_else(|| panic!("{error:#}"));
         assert_eq!(
-            (
-                &missing.issue_id,
-                missing.gate_key.as_str(),
-                &missing.run_id
-            ),
-            (&issue.id, "tests", &run)
+            status
+                .gates
+                .iter()
+                .map(|gate| gate.absent_run_id.as_ref())
+                .collect::<Vec<_>>(),
+            [Some(&run)]
         );
-        let message = error.to_string();
-        for named in [issue.id.as_str(), "tests", run.as_str()] {
-            assert!(message.contains(named), "{message}");
-        }
     }
 }

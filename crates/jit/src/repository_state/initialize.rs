@@ -578,6 +578,13 @@ pub(super) fn derive_initialization(
         .into_iter()
         .filter(|file| !compose_rules || !generated_paths.contains(&file.path))
         .collect::<Vec<_>>();
+    // An unloadable configuration is refused by the caller's validation of
+    // the proposed repository, so its residence here is never published.
+    let gate_runs = super::apply_overlay(base, final_authority.clone())
+        .ok()
+        .and_then(|proposed| super::materialize::assemble_config(&proposed).ok())
+        .map(|config| config.gate_run_records())
+        .unwrap_or_default();
     push_file_actions(base, &publishable, &mut actions)?;
     if compose_rules {
         compose_existing_default_rules(base, final_authority, &mut actions)?;
@@ -586,7 +593,9 @@ pub(super) fn derive_initialization(
         actions.push(action);
     }
     push_gitattributes_action(base, scaffold, &mut actions)?;
-    actions.extend(super::materialize::compose_data_root_ignore(base)?);
+    actions.extend(super::materialize::compose_data_root_ignore(
+        base, gate_runs,
+    )?);
     let mut all = directory_actions(base, &actions, &scaffold.explicit_dirs()?)?;
     all.extend(actions);
     let delta = RepositoryDelta::new(base.layout(), all)?;

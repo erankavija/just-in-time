@@ -921,8 +921,11 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                 else {
                     return Ok(None);
                 };
-                let Some(gate_run_references) =
-                    capture_gate_run_reference_validation(session, issues)?
+                let Some(gate_run_references) = capture_gate_run_reference_validation(
+                    session,
+                    captured_gate_run_residence(&captured),
+                    issues,
+                )?
                 else {
                     return Ok(None);
                 };
@@ -1041,8 +1044,11 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                 else {
                     return Ok(None);
                 };
-                let Some(gate_run_references) =
-                    capture_gate_run_reference_validation(session, &issues)?
+                let Some(gate_run_references) = capture_gate_run_reference_validation(
+                    session,
+                    captured_gate_run_residence(&captured),
+                    &issues,
+                )?
                 else {
                     return Ok(None);
                 };
@@ -1359,33 +1365,50 @@ pub(super) fn discover_document_references<'a>(
     })
 }
 
-/// Request the kind of each record a gate state of `issues` names as its
-/// latest run, the evidence [`gate_run_reference_findings`] reads.
+/// Request the kind of each record [`required_gate_run_records`] names, the
+/// evidence [`gate_run_reference_findings`] reads.
 ///
+/// [`required_gate_run_records`]: crate::validation::repository::required_gate_run_records
 /// [`gate_run_reference_findings`]: crate::validation::repository::gate_run_reference_findings
 pub(super) fn discover_gate_run_references<'a>(
+    residence: crate::config::RecordResidence,
     issues: impl IntoIterator<Item = &'a Issue>,
     spec: &mut crate::repository_state::CaptureSpec,
 ) -> Result<()> {
-    Ok(spec.discover_kinds(issues.into_iter().flat_map(|issue| {
-        issue
-            .named_gate_runs()
-            .into_iter()
-            .map(|(_, run)| crate::repository_state::VirtualPath::gate_run_record(&issue.id, run))
-    }))?)
+    Ok(spec.discover_kinds(
+        crate::validation::repository::required_gate_run_records(residence, issues)
+            .map(|(_, _, _, path)| path),
+    )?)
+}
+
+/// Where `captured`'s configuration puts gate run records; repository data
+/// when the configuration does not load, which validation reports itself.
+fn captured_gate_run_residence(
+    captured: &crate::validation::CapturedValidation<'_>,
+) -> crate::config::RecordResidence {
+    captured
+        .declarations()
+        .map(|declarations| declarations.config().gate_run_records())
+        .unwrap_or_default()
 }
 
 /// Judge the latest run each gate state of `issues` names from one capture of
-/// those records' kinds. `None` restarts the enclosing capture after a read
-/// conflict.
+/// those records' kinds, capturing nothing when no record is required. `None`
+/// restarts the enclosing capture after a read conflict.
 fn capture_gate_run_reference_validation(
     session: &mut (dyn crate::storage::RepositoryReadSession + '_),
+    residence: crate::config::RecordResidence,
     issues: &[Issue],
 ) -> Result<Option<Vec<crate::validation::report::ReportFinding>>> {
     let mut spec = crate::repository_state::CaptureSpec::new([], MUTATION_CAPTURE_BUDGET)?;
-    discover_gate_run_references(issues, &mut spec)?;
+    discover_gate_run_references(residence, issues, &mut spec)?;
+    if spec.paths().next().is_none() {
+        return Ok(Some(Vec::new()));
+    }
     super::capture_or_retry(session.capture(spec))?
-        .map(|image| crate::validation::repository::gate_run_reference_findings(&image, issues))
+        .map(|image| {
+            crate::validation::repository::gate_run_reference_findings(&image, residence, issues)
+        })
         .transpose()
 }
 
@@ -1454,16 +1477,17 @@ impl RepositoryHistory {
 
 /// Add whole-repository evidence to `spec`: every gate-run, verdict and
 /// archive-evidence record, and every document reference and named latest
-/// run of `issues`.
+/// run of `issues` validation requires under `residence`.
 pub(super) fn discover_repository_history(
     image: &crate::repository_state::RepositoryImage,
     spec: &mut crate::repository_state::CaptureSpec,
     issues: &[Issue],
+    residence: crate::config::RecordResidence,
 ) -> Result<()> {
     spec.widen_budget(RECORD_FIDELITY_CAPTURE_BUDGET);
     super::discover_gate_records(image, spec)?;
     discover_archive_evidence_records(image, spec)?;
-    discover_gate_run_references(issues, spec)?;
+    discover_gate_run_references(residence, issues, spec)?;
     discover_document_references(issues.iter().flat_map(|issue| &issue.documents), spec)
 }
 
@@ -3713,6 +3737,56 @@ depends_on = ["planning"]
             .collect::<Vec<_>>();
         assert_eq!(expected.len(), 1, "{whole:?}");
         assert_eq!(gate_run_reference_findings(&view), expected);
+    }
+
+    #[test]
+    fn test_validation_reports_no_absent_run_in_any_view_when_run_records_are_machine_local() {
+        use crate::commands::test_helpers::{
+            seed_issue_naming_absent_runs, setup_with_gate_run_records,
+        };
+        use crate::validation::report::Selection;
+        let executor = setup_with_gate_run_records(crate::config::RecordResidence::MachineLocal);
+        let issue = seed_issue_naming_absent_runs(
+            executor.storage(),
+            1,
+            &[("tests", crate::test_utils::gate_run_id(1))],
+        );
+        let selection = Selection::Issue(issue.id.as_str().parse().unwrap());
+
+        let whole = executor
+            .validation()
+            .validate_repository_report()
+            .unwrap()
+            .rule_report();
+        let view = executor
+            .validation()
+            .selection_report(&selection)
+            .unwrap()
+            .select(&selection)
+            .unwrap();
+
+        for report in [&whole, &view] {
+            assert!(gate_run_reference_findings(report).is_empty(), "{report:?}");
+        }
+    }
+
+    #[test]
+    fn test_discover_gate_run_references_requests_no_record_when_run_records_are_machine_local() {
+        use crate::config::RecordResidence;
+        let issue = crate::commands::test_helpers::seed_issue_naming_absent_runs(
+            &crate::storage::InMemoryStorage::new(),
+            1,
+            &[("tests", crate::test_utils::gate_run_id(1))],
+        );
+        let requested = |residence| {
+            let mut spec =
+                crate::repository_state::CaptureSpec::new([], MUTATION_CAPTURE_BUDGET).unwrap();
+            discover_gate_run_references(residence, [&issue], &mut spec).unwrap();
+            spec.paths().count()
+        };
+
+        assert_eq!(requested(RecordResidence::MachineLocal), 0);
+        assert_eq!(requested(RecordResidence::Repository), 1);
     }
 
     #[test]

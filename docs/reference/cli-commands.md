@@ -1314,8 +1314,11 @@ jit issue status abc123 def456 --json
   (`backlog`/`ready`/…, `pending`/`passed`/`failed`).
 - The `gates:` and `unmet:` sections render `none` when empty, so the separators
   stay constant regardless of content.
+- A gate whose state names a run with no record renders
+  `<key>=<status>(run-record-absent)`.
 
-**JSON shape:** `{short_id, state, gates:[{key,status}], unmet_dependencies:[short_id,...], title}`.
+**JSON shape:** `{short_id, state, gates:[{key,status,absent_run_id?}], unmet_dependencies:[short_id,...], title}`,
+where `absent_run_id` is present only for a gate whose named run has no record.
 Note `unmet_dependencies` here is an array of **short ids** (the compact view),
 whereas the full `issue show --json` carries the richer `{id, short_id, title,
 state}` objects. Both use the same readiness-consistent unmet filter (terminal =
@@ -1838,6 +1841,16 @@ The history view (`--all` / `--limit`) emits the list envelope
 `{"count": N, "results": [...]}`, where `count` is the number of runs returned
 after filtering. (The latest-run and flat views return a single run object.)
 
+**Absent run record.** When the gate state names a run whose record is absent,
+as in a checkout of a store whose
+[run records are machine-local](storage-format.md#gate-run-records), the
+latest-run, flat, and findings views report the verdict the gate state records
+instead of a run: `--json` emits `{"key", "issue_id", "status",
+"absent_run_id"}` and the text view prints
+`Gate '<key>' status: <status> (run <run-id>: record absent)`. `status-all`
+prints the same line for such a gate and carries `absent_run_id` on its
+`gates` entry.
+
 **Structured findings.** When a run's checker emitted a machine-readable
 findings block (see
 [Structured Findings](../how-to/custom-gates.md#structured-findings-machine-readable-output)),
@@ -2163,7 +2176,12 @@ jit issue update abc123 --remove-gate tests --remove-gate clippy
 gate, enriched from that gate's latest run. `status` is `pending`, `passed`, or
 `failed`; `last_run_at` and `exit_code` come from the gate's latest run and are
 both `null` when no run has been recorded. A manual gate's attestation is a run
-with a `null` `exit_code`.
+with a `null` `exit_code`. When the gate state names a run whose record is
+absent, as in a checkout of a store whose
+[run records are machine-local](storage-format.md#gate-run-records), the entry
+keeps the status the gate state records, its `last_run_at` and `exit_code` are
+`null`, and `absent_run_id` names that run; the human view prints
+`(last run: <run-id>, record absent)`. `absent_run_id` is omitted otherwise.
 
 ```bash
 # Show all gate information for issue

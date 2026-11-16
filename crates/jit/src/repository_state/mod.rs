@@ -1068,7 +1068,10 @@ fn compose_complete(
     declarations: &RepositoryDeclarations<'_>,
 ) -> Result<Vec<RepositoryAction>, RepositoryStateError> {
     let mut actions = materialize::compose_default_ruleset(image, declarations.config)?;
-    actions.extend(materialize::compose_data_root_ignore(image)?);
+    actions.extend(materialize::compose_data_root_ignore(
+        image,
+        declarations.config.gate_run_records(),
+    )?);
     actions.extend(
         // A semantic mutation is complete over EVERY declared projection.
         materialize::compose_configured_projections(image, declarations, None)?.actions,

@@ -6,7 +6,7 @@ use super::{
     GateRunHistoryResponse, GateRunLine, GateRunSummary, HumanRender, OutputMode,
 };
 use crate::declarations::GateChecker;
-use crate::domain::identity::{GateKey, IssueId};
+use crate::domain::identity::{GateKey, GateRunId, IssueId};
 use crate::domain::{GateStatus, GateVerdictOrigin};
 use crate::gate_presets::ResolvedGatePreset;
 use schemars::gen::SchemaGenerator;
@@ -517,6 +517,32 @@ impl HumanRender for GateNeverRun {
     }
 }
 
+/// Payload of `jit gate status` when the gate's state names a run whose record
+/// is absent: the recorded verdict and that run.
+#[derive(Serialize, JsonSchema)]
+pub struct GateRunAbsent {
+    pub key: GateKey,
+    pub issue_id: IssueId,
+    pub status: GateStatus,
+    pub absent_run_id: GateRunId,
+}
+
+impl GateRunAbsent {
+    /// The one-line explanation, as the `--json` message and the human text.
+    pub fn text(&self) -> String {
+        format!(
+            "Gate '{}' status: {} (run {}: record absent)",
+            self.key, self.status, self.absent_run_id
+        )
+    }
+}
+
+impl HumanRender for GateRunAbsent {
+    fn render_human(&self, _: OutputMode) -> String {
+        format!("{}\n", self.text())
+    }
+}
+
 /// Response of `jit gate status`: the shape follows the selected view.
 #[derive(Serialize, JsonSchema)]
 #[serde(untagged)]
@@ -526,6 +552,7 @@ pub enum GateStatusOutput {
     Report(GateFlatReportResponse),
     Findings(GateFindingsResponse),
     NeverRun(GateNeverRun),
+    Absent(GateRunAbsent),
 }
 
 impl HumanRender for GateStatusOutput {
@@ -536,6 +563,7 @@ impl HumanRender for GateStatusOutput {
             Self::Report(report) => report.render_human(mode),
             Self::Findings(findings) => findings.render_human(mode),
             Self::NeverRun(never_run) => never_run.render_human(mode),
+            Self::Absent(absent) => absent.render_human(mode),
         }
     }
 }
@@ -643,17 +671,23 @@ impl HumanRender for ForIssue<GateCheckAllResponse> {
         let unrun = gates
             .iter()
             .filter(|gate| summary.results.iter().all(|run| run.key != gate.key))
-            .map(|gate| match gate.status {
-                GateStatus::Pending => {
-                    GateNeverRun {
+            .map(|gate| {
+                let line = match (&gate.absent_run_id, gate.status) {
+                    (Some(run), status) => GateRunAbsent {
+                        key: gate.key.clone(),
+                        issue_id: issue.clone(),
+                        status,
+                        absent_run_id: run.clone(),
+                    }
+                    .text(),
+                    (None, GateStatus::Pending) => GateNeverRun {
                         key: gate.key.clone(),
                         issue_id: issue.clone(),
                     }
-                    .text()
-                        + "\n"
-                }
-                GateStatus::Passed => format!("Gate '{}' status: passed\n", gate.key),
-                GateStatus::Failed => format!("Gate '{}' status: failed\n", gate.key),
+                    .text(),
+                    (None, status) => format!("Gate '{}' status: {status}", gate.key),
+                };
+                line + "\n"
             });
         heading + &runs.chain(unrun).collect::<String>()
     }
@@ -720,6 +754,67 @@ mod tests {
     use super::*;
     use crate::declarations::{GateMode, GateStage};
     use serde_json::json;
+
+    #[test]
+    fn test_gate_status_all_render_human_names_the_absent_run_record_of_a_gate_in_any_status() {
+        let run = crate::test_utils::gate_run_id(1);
+        let issue_id = crate::test_utils::issue_id(1);
+        [GateStatus::Passed, GateStatus::Pending]
+            .into_iter()
+            .for_each(|status| {
+                let response = ForIssue {
+                    issue_id: issue_id.clone(),
+                    response: GateCheckAllResponse::with_extras(
+                        vec![crate::commands::GateStatusEntry {
+                            key: "tests".parse().unwrap(),
+                            status,
+                            absent_run_id: Some(run.clone()),
+                        }],
+                        crate::output::GateCheckSummary {
+                            results: Vec::new(),
+                            passed: 0,
+                            total: 1,
+                            not_run: Vec::new(),
+                            all_passed: false,
+                        },
+                    ),
+                };
+
+                let text = response.render_human(OutputMode {
+                    json: false,
+                    quiet: true,
+                });
+
+                assert_eq!(
+                    text,
+                    format!("Gate 'tests' status: {status} (run {run}: record absent)\n")
+                );
+            });
+    }
+
+    #[test]
+    fn test_gate_run_absent_render_human_names_the_status_and_absent_run() {
+        let absent = GateRunAbsent {
+            key: "tests".parse().unwrap(),
+            issue_id: crate::test_utils::issue_id(1),
+            status: GateStatus::Failed,
+            absent_run_id: crate::test_utils::gate_run_id(1),
+        };
+
+        let text = GateStatusOutput::Absent(absent).render_human(OutputMode {
+            json: false,
+            quiet: false,
+        });
+
+        assert_eq!(
+            text,
+            format!(
+                "Gate 'tests' status: {} (run {}: record absent)\n",
+                GateStatus::Failed,
+                crate::test_utils::gate_run_id(1)
+            )
+        );
+    }
 
     #[test]
     fn test_gate_preset_apply_response_names_the_preset_when_every_target_failed() {
