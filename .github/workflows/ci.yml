@@ -137,7 +137,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ripgrep
 
       - name: Install cargo-nextest
-        run: cargo install cargo-nextest --locked --version 0.9.133
+        run: cargo install cargo-nextest --locked --version 0.9.152
 
       - name: Validate nextest configuration
         run: cargo nextest show-config test-groups

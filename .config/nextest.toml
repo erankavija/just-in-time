@@ -1,4 +1,4 @@
-nextest-version = "0.9.133"
+nextest-version = "0.9.152"
 
 [profile.default]
 retries = 0
@@ -10,7 +10,7 @@ retries = 0
 slow-timeout = { period = "2s" }
 
 # Explicitly pins nextest's default leak timeout.
-# Verified from the pinned tag source: https://raw.githubusercontent.com/nextest-rs/nextest/cargo-nextest-0.9.133/nextest-runner/default-config.toml
+# Verified from the pinned tag source: https://raw.githubusercontent.com/nextest-rs/nextest/cargo-nextest-0.9.152/nextest-runner/default-config.toml
 leak-timeout = "200ms"
 
 # Integration slow-reporting period: every `crates/*/tests/*` target.
@@ -19,7 +19,7 @@ filter = "kind(test)"
 slow-timeout = { period = "6s" }
 
 # Custom profiles inherit default settings. Profile-specific overrides take
-# precedence over default overrides (nextest 0.9.133); repeat the integration
+# precedence over default overrides (nextest 0.9.152); repeat the integration
 # override so it also terminates after one period in the timing run.
 [profile.timing]
 slow-timeout = { period = "2s", terminate-after = 1 }
