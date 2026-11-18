@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "Give every issue one document directory inside the data root, named by its short id and a slug stored at creation, and reduce the document commands to resolving that directory, listing it, and managing external references.\n\n## Background\n\nThe directory an issue owns is currently resolved per declared area: the caller names an area from `[documentation] issue_scoped_areas`, and the name is the short id suffixed with a membership-label slug when one is unambiguous (`crates/jit/src/domain/artifact_directory.rs`). Tasks therefore get bare short-id directories, and one issue can own a directory in each of several areas.\n\nTarget behaviour:\n\n- The directory is `<data root>/docs/<short_id>-<slug>`, or `<data root>/docs/<short_id>` for an issue without a slug. One optional configuration key replaces `<data root>/docs` with another repository-relative root.\n- The slug is an optional input to single and batch issue creation, validated as lowercase kebab-case, and stored on the issue record. It is stored because git does not track an empty directory, so the directory itself cannot carry the choice to other checkouts.\n- Creating an issue without a slug succeeds; its output carries a hint naming the option.\n- `doc dir` takes the issue alone and stays a pure read. The data root's `docs` directory is a declared part of the storage layout that the engine names and never writes.\n- `doc list` reports the files in the directory and the issue's external references, each labelled.\n- `doc add` and `doc remove` manage references to documents outside the issue's own directory only.\n\n## Success Criteria\n\n- [hard] REQ-01: Directory resolution returns `<data root>/docs/<short_id>-<slug>` for an issue with a slug and `<data root>/docs/<short_id>` for one without, for a data root inside a checkout and for a relocated one.\n- [hard] REQ-02: With the relocation key set, resolution returns the same directory name under the configured root; a root that is absolute or escapes the repository is rejected at configuration load.\n- [hard] REQ-03: Single and batch issue creation accept a slug, reject one that is not lowercase kebab-case without writing anything, and persist an accepted one on the issue record.\n- [hard] REQ-04: Creating an issue without a slug succeeds, and both human and JSON output carry a hint to supply one.\n- [hard] REQ-05: Changing an issue's title, labels, dependencies or state leaves its resolved directory unchanged.\n- [hard] REQ-06: The directory command takes one issue and no area, writes nothing to disk, and resolves the same path whether or not the directory exists.\n- [hard] REQ-07: The document listing returns directory files and external references in one list envelope, each entry labelled as owned or external; an issue with neither returns an empty list.\n- [hard] REQ-08: Adding a reference whose path lies inside the issue's own directory fails with an error naming the directory, and writes nothing.\n- [hard] REQ-09: Validation and recovery accept a data root that contains a populated `docs` directory, and the storage format reference documents it.\n- [hard] REQ-10: The server and web UI show an issue's owned documents and external references from the same listing computation the CLI uses.\n- [hard] REQ-11: `issue_scoped_areas` is absent from the configuration schema, the shipped profiles and the user documentation.\n\n## Notes\n\nThe slug and the directory name are constrained tokens and take one semantic type each (`@/inv/semantic-types`). Listing reads only the named issue's directory (`@/inv/history-independent-cost`).\n",
   "documents": [],
+  "done_at": "2026-11-18T23:39:13.218891382Z",
   "first_ready_at": "2026-11-18T21:11:13.497888495Z",
   "gates_required": [
     "cargo-ci",
@@ -14,10 +15,29 @@
     "docs-mechanical"
   ],
   "gates_status": {
+    "cargo-ci": {
+      "run_id": "3bb11c5e-b1ca-4719-9da9-62357e59afc5",
+      "status": "passed",
+      "updated_at": "2026-11-18T23:33:15.872327337Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "fbbf11be-3d58-441c-a7d0-602c3c68a0b8",
+      "status": "passed",
+      "updated_at": "2026-11-18T23:38:59.801620677Z",
+      "updated_by": "auto:executor"
+    },
     "docs-mechanical": {
-      "status": "pending",
-      "updated_at": "2026-11-18T21:38:56.290600883Z",
-      "updated_by": null
+      "run_id": "96e3c141-b4e6-4ff8-badd-b353bf880160",
+      "status": "passed",
+      "updated_at": "2026-11-18T23:33:32.568773788Z",
+      "updated_by": "auto:executor"
+    },
+    "npm-ci": {
+      "run_id": "4bd5f841-9045-4378-9c3a-6a6c2ee86d55",
+      "status": "passed",
+      "updated_at": "2026-11-18T23:33:30.289708216Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "ed7f6f5f-ffb0-4172-99c4-1003e3531a4d",
@@ -39,7 +59,7 @@
     "satisfies:bba2903f/REQ-12"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Each issue owns one document directory in the data root",
-  "updated_at": "2026-11-18T21:39:07.217687386Z"
+  "updated_at": "2026-11-18T23:39:13.218891382Z"
 }

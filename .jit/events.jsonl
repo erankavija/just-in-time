@@ -26731,3 +26731,11 @@
 {"gate_key":"cargo-ci","id":"6c1e72e6-23e4-462c-ae72-66c16cb7fe2c","issue_id":"88ab2dd2-829e-42fe-893f-21a17e5b9c32","timestamp":"2026-11-18T22:31:51.450232087Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"669afcb1-7d40-436b-8183-61fbf3d3c274","issue_id":"88ab2dd2-829e-42fe-893f-21a17e5b9c32","timestamp":"2026-11-18T22:31:57.286010157Z","to":"done","type":"issue_state_changed"}
 {"id":"cab6def6-df61-4609-9cde-f4a295709991","issue_id":"88ab2dd2-829e-42fe-893f-21a17e5b9c32","timestamp":"2026-11-18T22:31:57.286010157Z","type":"issue_completed"}
+{"gate_key":"cargo-ci","id":"7e7ac42d-f3e2-40ed-acef-f38cebeb9602","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T23:33:15.872327337Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"npm-ci","id":"429a6916-81ec-4f7f-80da-98758435fbb3","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T23:33:30.289708216Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"docs-mechanical","id":"be5fe33d-93ed-4486-bfd9-f95c92b465c9","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T23:33:32.568773788Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"13408149-9dae-418c-a605-a72cd9f7fc2e","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T23:38:59.801620677Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"backlog","id":"c6e8a17e-d02e-437f-9b40-44ba1bc48608","issue_id":"0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0","timestamp":"2026-11-18T23:39:13.218891382Z","to":"ready","type":"issue_state_changed"}
+{"from":"in_progress","id":"90d7fae4-22df-4af7-a270-577da91ae249","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T23:39:13.218891382Z","to":"done","type":"issue_state_changed"}
+{"id":"5dd203a5-3b2f-415c-8eae-dfa456fd7384","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T23:39:13.218891382Z","type":"issue_completed"}
+{"fields":["dependencies"],"id":"90fa9edc-e068-4278-92a1-24de75b3bebb","issue_id":"bba2903f-10ea-4721-ac0d-18c611b9d9de","timestamp":"2026-11-18T23:41:33.140353243Z","type":"issue_updated","updated_by":"dependency-add"}
