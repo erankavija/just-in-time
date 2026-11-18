@@ -158,6 +158,33 @@ fn test_doc_add_references_another_issues_owned_document() {
 }
 
 #[test]
+fn test_doc_add_pins_another_issues_owned_document_with_its_local_asset() {
+    let cli = JitCli::initialised().unwrap();
+    cli.init_git().unwrap();
+    let container = create_issue(&cli, "Container", Some("container"));
+    let planning = create_issue(&cli, "Planning", None);
+    let (directory, path) = document_directory(&cli, container.short_id());
+    write_file(&path.join("plan.md"), "![figure](figure.svg)\n");
+    write_file(&path.join("figure.svg"), "<svg/>\n");
+    cli.commit("plan").unwrap();
+    let plan = format!("{directory}/plan.md");
+
+    let added = json_output(
+        &cli,
+        &["doc", "add", planning.short_id(), &plan, "--commit", "HEAD"],
+    );
+
+    let assets = added["document"]["assets"]
+        .as_array()
+        .unwrap_or_else(|| panic!("the pinned reference records its asset: {added}"));
+    assert_eq!(
+        assets[0]["resolved_path"],
+        format!("{directory}/figure.svg")
+    );
+    assert_eq!(assets[0]["asset_type"], "local", "{added}");
+}
+
+#[test]
 fn test_document_history_reads_an_owned_document_from_its_store_repository() {
     let (primary, _linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
     let issue = create_issue(&primary, "Owner", None);

@@ -141,10 +141,9 @@ the code checkout root:
 root = "notes/issues"
 ```
 
-An absolute `root`, or one that climbs out of the repository, fails
-configuration load with an error naming it. `root` names a code checkout
-directory; one inside the data root fails when an issue's directory is
-resolved. `root` is the only
+`root` names a code checkout directory: an absolute `root`, one that climbs
+out of the repository, or one whose first component is the data-root prefix
+`.jit` fails configuration load with an error naming it. `root` is the only
 `[documentation]` key that places issue documents.
 
 `jit doc dir <id>` prints the directory, which is how a caller obtains the

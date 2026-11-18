@@ -5,13 +5,14 @@
 //! the [`DocumentsRoot`] configured in its place. The name reads only the short
 //! id and the slug stored at creation, so no later edit to the issue moves it.
 
-use crate::domain::relative_path::{enters, RootRelativePath};
+use crate::domain::relative_path::{enters, RootRelativePath, DATA_ROOT_PREFIX};
 use crate::domain::{DocumentReference, Issue};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// A configured documents root: a normalized path below the code checkout
-/// root, so an absolute path or one escaping the repository is rejected at
+/// root outside the logical data-root prefix, so an absolute path, one
+/// escaping the repository, or one spelled under `.jit` is rejected at
 /// configuration load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(try_from = "String", into = "String")]
@@ -20,7 +21,7 @@ pub struct DocumentsRoot(String);
 
 /// A documents root that is not a path below the repository root.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("documents root '{0}' must be a relative path inside the repository")]
+#[error("documents root '{0}' must be a relative path inside the code checkout, outside '.jit'")]
 pub struct InvalidDocumentsRootError(String);
 
 impl DocumentsRoot {
@@ -35,7 +36,11 @@ impl TryFrom<String> for DocumentsRoot {
 
     fn try_from(input: String) -> Result<Self, Self::Error> {
         match RootRelativePath::parse(&input) {
-            Ok(RootRelativePath::Descendant(_)) => Ok(Self(input)),
+            Ok(path @ RootRelativePath::Descendant(_))
+                if path.segments().next() != Some(DATA_ROOT_PREFIX) =>
+            {
+                Ok(Self(input))
+            }
             _ => Err(InvalidDocumentsRootError(input)),
         }
     }
@@ -189,9 +194,16 @@ mod tests {
     }
 
     #[test]
-    fn test_documents_root_rejects_absolute_and_escaping_paths() {
+    fn test_documents_root_rejects_absolute_escaping_and_data_root_paths() {
         assert!(DocumentsRoot::try_from("notes/issues".to_string()).is_ok());
-        for rejected in ["", "/abs/docs", "../outside", "notes/../../outside", "./"] {
+        for rejected in [
+            "",
+            "/abs/docs",
+            "../outside",
+            "notes/../../outside",
+            "./",
+            ".jit/docs",
+        ] {
             assert!(
                 DocumentsRoot::try_from(rejected.to_string()).is_err(),
                 "{rejected}"

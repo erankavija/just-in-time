@@ -1594,7 +1594,7 @@ fn discover_scan_assets(
         DocumentScanSource::Pinned { revision, path } => {
             spec.discover_pinned(revision, path)?;
             for asset_path in asset_paths {
-                spec.discover_pinned(revision, asset_path.relative().as_path().to_string_lossy())?;
+                spec.discover_pinned(revision, asset_path.repository_relative())?;
             }
         }
     }

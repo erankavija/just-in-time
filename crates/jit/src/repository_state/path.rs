@@ -461,7 +461,7 @@ impl VirtualPath {
             ));
         }
         let path = Path::new(normalized);
-        match path.strip_prefix(".jit") {
+        match path.strip_prefix(crate::domain::relative_path::DATA_ROOT_PREFIX) {
             Ok(relative) if !relative.as_os_str().is_empty() => Self::data(relative),
             Ok(_) => Err(RepositoryLayoutError::LexicalEscape(
                 original.display().to_string(),
@@ -507,7 +507,12 @@ impl VirtualPath {
 pub fn repository_relative_path(root: RepositoryRootClass, relative: &RootRelativePath) -> String {
     let relative = relative.as_str();
     match root {
-        RepositoryRootClass::Data => format!(".jit/{relative}"),
+        RepositoryRootClass::Data => {
+            format!(
+                "{}/{relative}",
+                crate::domain::relative_path::DATA_ROOT_PREFIX
+            )
+        }
         RepositoryRootClass::Worktree => relative.to_string(),
     }
 }

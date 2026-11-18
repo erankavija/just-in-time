@@ -4,6 +4,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Cow;
 use std::path::{Component, Path};
 
+/// The first component of a repository-relative spelling that addresses the
+/// selected data root rather than the code checkout.
+pub const DATA_ROOT_PREFIX: &str = ".jit";
+
 /// A path that is not a normalized descendant of the selected root.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("path '{0}' is not lexically confined")]
