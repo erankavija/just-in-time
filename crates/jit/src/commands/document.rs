@@ -422,7 +422,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                 if skip_scan {
                     return Ok(());
                 }
-                let scan = scan_document_source(&layout, image, path, &source)?;
+                let scan = scan_document_source(image, path, &source)?;
                 discover_scan_assets(spec, &source, &scan.required_paths)
             })?
             else {
@@ -439,9 +439,9 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             let scan = if skip_scan {
                 CapturedDocumentScan::empty()
             } else {
-                scan_document_source(&layout, &image, path, &source)?
+                scan_document_source(&image, path, &source)?
             };
-            let scan = hydrate_document_scan(&layout, &image, &source, scan)?;
+            let scan = hydrate_document_scan(&image, &source, scan)?;
 
             let derived = derive_document_add(
                 issue,
@@ -743,7 +743,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                     &Default::default(),
                 )?;
                 let Some(image) = capture_discovering(session, initial, |image, spec| {
-                    let scan = scan_document_source(&layout, image, path, &source)?;
+                    let scan = scan_document_source(image, path, &source)?;
                     discover_scan_assets(spec, &source, &scan.required_paths)
                 })?
                 else {
@@ -760,7 +760,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                     .iter_mut()
                     .find(|document| document.path == path)
                     .ok_or_else(|| anyhow!("document '{path}' changed during rescan"))?;
-                let scan = scan_document_source(&layout, &image, path, &source)?;
+                let scan = scan_document_source(&image, path, &source)?;
                 if let Some(warning) = scan.warning {
                     warnings.push(warning.message().to_string());
                     return Ok(SessionStep::Done(match warning {
@@ -768,7 +768,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                         DocumentScanWarning::Failed(_) => Vec::new(),
                     }));
                 }
-                let scanned = hydrate_document_scan(&layout, &image, &source, scan)?.assets;
+                let scanned = hydrate_document_scan(&image, &source, scan)?.assets;
                 if document.assets == scanned {
                     return Ok(SessionStep::Done(scanned));
                 }
@@ -1629,7 +1629,6 @@ fn captured_issue(
 /// Discover one document exclusively from the supplied image.
 /// The returned paths are the complete local closure observed in that image.
 fn scan_document_from_image(
-    layout: &crate::repository_state::RepositoryLayout,
     image: &crate::repository_state::RepositoryImage,
     path: &str,
     document_path: &crate::repository_state::VirtualPath,
@@ -1642,18 +1641,17 @@ fn scan_document_from_image(
             ..CapturedDocumentScan::empty()
         });
     };
-    scan_document_bytes(layout, path, bytes)
+    scan_document_bytes(path, bytes)
 }
 
 fn scan_document_source(
-    layout: &crate::repository_state::RepositoryLayout,
     image: &crate::repository_state::RepositoryImage,
     path: &str,
     source: &DocumentScanSource,
 ) -> Result<CapturedDocumentScan> {
     match source {
         DocumentScanSource::Worktree(document_path) => {
-            scan_document_from_image(layout, image, path, document_path)
+            scan_document_from_image(image, path, document_path)
         }
         DocumentScanSource::Pinned { revision, path } => {
             let evidence = image
@@ -1668,16 +1666,12 @@ fn scan_document_source(
                     ..CapturedDocumentScan::empty()
                 });
             };
-            scan_document_bytes(layout, path, bytes)
+            scan_document_bytes(path, bytes)
         }
     }
 }
 
-fn scan_document_bytes(
-    layout: &crate::repository_state::RepositoryLayout,
-    path: &str,
-    bytes: &[u8],
-) -> Result<CapturedDocumentScan> {
+fn scan_document_bytes(path: &str, bytes: &[u8]) -> Result<CapturedDocumentScan> {
     use crate::document::{AdapterRegistry, AssetScanner};
     use crate::repository_state::VirtualPath;
     use std::collections::BTreeSet;
@@ -1692,7 +1686,7 @@ fn scan_document_bytes(
     let Some(_) = format else {
         return Ok(CapturedDocumentScan::empty());
     };
-    let scanner = AssetScanner::new(registry, layout.worktree_root());
+    let scanner = AssetScanner::new(registry);
     let discovered = match scanner.discover_assets(Path::new(path), content) {
         Ok(discovered) => discovered,
         Err(error) => {
@@ -1719,7 +1713,6 @@ fn scan_document_bytes(
 }
 
 fn hydrate_document_scan(
-    layout: &crate::repository_state::RepositoryLayout,
     image: &crate::repository_state::RepositoryImage,
     source: &DocumentScanSource,
     mut scan: CapturedDocumentScan,
@@ -1729,7 +1722,6 @@ fn hydrate_document_scan(
             DocumentScanSource::Worktree(_) => {
                 let scanner = crate::document::AssetScanner::new(
                     crate::document::AdapterRegistry::with_builtins(),
-                    layout.worktree_root(),
                 );
                 scan.assets = scanner
                     .hydrate_assets_from_image(scan.assets, image)
@@ -2059,6 +2051,46 @@ mod tests {
         plan.delta().appended_event_bytes().unwrap().to_vec()
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn test_document_rescan_classifies_a_symlinked_asset_unsupported_without_following_it() {
+        let (repo, executor) = crate::test_utils::setup_test_repo_with_config("").unwrap();
+        std::fs::create_dir_all(repo.path().join("docs")).unwrap();
+        std::fs::write(repo.path().join("docs/guide.md"), "![Linked](linked.png)\n").unwrap();
+        std::fs::write(repo.path().join("docs/actual.png"), "png bytes").unwrap();
+        std::os::unix::fs::symlink("actual.png", repo.path().join("docs/linked.png")).unwrap();
+        let id = executor
+            .issues()
+            .create_issue(
+                "Docs".into(),
+                String::new(),
+                crate::domain::Priority::Normal,
+                vec![],
+                vec![],
+                None,
+                None,
+                None,
+                false,
+            )
+            .unwrap()
+            .issue
+            .id;
+        executor
+            .documents()
+            .add_document_reference(&id, "docs/guide.md", None, None, None, true)
+            .unwrap();
+
+        let (assets, _) = executor
+            .documents()
+            .list_document_assets(&id, "docs/guide.md", true)
+            .unwrap();
+
+        assert_eq!(
+            assets.items[0].asset_type,
+            crate::document::AssetType::Unsupported
+        );
+    }
+
     #[test]
     fn test_document_rescan_uses_image_and_identical_inventory_is_noop() {
         let storage = InMemoryStorage::new();
@@ -2080,6 +2112,8 @@ mod tests {
         let first = first.0;
         assert_eq!(first.items.len(), 1);
         assert_eq!(first.items[0].asset_type, crate::document::AssetType::Local);
+        assert_eq!(first.items[0].mime_type.as_deref(), Some("image/png"));
+        assert!(first.items[0].content_hash.is_some());
         let event_count = storage.read_events().unwrap().len();
         let updated_at = storage.load_issue(&id).unwrap().updated_at;
 
@@ -2221,13 +2255,12 @@ mod tests {
             ]))
             .unwrap();
         let first_scan =
-            scan_document_from_image(&layout, &first_image, "docs/guide.md", &document_path)
-                .unwrap();
+            scan_document_from_image(&first_image, "docs/guide.md", &document_path).unwrap();
         assert!(first_scan
             .required_paths
             .contains(&VirtualPath::worktree("docs/old.png").unwrap()));
         let source = DocumentScanSource::Worktree(document_path.clone());
-        let first_scan = hydrate_document_scan(&layout, &first_image, &source, first_scan).unwrap();
+        let first_scan = hydrate_document_scan(&first_image, &source, first_scan).unwrap();
         let first = derive_document_add(
             captured_issue(&first_image, &issue_path, &id).unwrap(),
             "docs/guide.md",
@@ -2259,12 +2292,11 @@ mod tests {
             ]))
             .unwrap();
         let retry_scan =
-            scan_document_from_image(&layout, &retry_image, "docs/guide.md", &document_path)
-                .unwrap();
+            scan_document_from_image(&retry_image, "docs/guide.md", &document_path).unwrap();
         assert!(retry_scan
             .required_paths
             .contains(&VirtualPath::worktree("docs/new.png").unwrap()));
-        let retry_scan = hydrate_document_scan(&layout, &retry_image, &source, retry_scan).unwrap();
+        let retry_scan = hydrate_document_scan(&retry_image, &source, retry_scan).unwrap();
         let retry = derive_document_add(
             captured_issue(&retry_image, &issue_path, &id).unwrap(),
             "docs/guide.md",
