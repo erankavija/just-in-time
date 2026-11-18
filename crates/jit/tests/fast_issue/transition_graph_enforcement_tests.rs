@@ -37,6 +37,7 @@ fn seed_issue(
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()

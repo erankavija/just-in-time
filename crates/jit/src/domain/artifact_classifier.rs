@@ -46,7 +46,9 @@ pub struct ArtifactClassificationPolicy {
     pub managed_paths: Vec<String>,
     /// Repository-relative roots whose sources must remain available.
     pub permanent_paths: Vec<String>,
-    /// Exact repository-relative areas that organize one owner directory per issue.
+    /// Exact repository-relative areas that organize one owner directory per
+    /// issue; configuration declares none
+    /// ([`with_issue_scoped_areas`](Self::with_issue_scoped_areas)).
     pub issue_scoped_areas: Vec<String>,
     /// Repository-relative destination root.
     pub archive_root: String,
@@ -66,9 +68,7 @@ impl ArtifactClassificationPolicy {
             permanent_paths: documentation
                 .map(DocumentationConfig::permanent_paths)
                 .unwrap_or_default(),
-            issue_scoped_areas: documentation
-                .map(DocumentationConfig::issue_scoped_areas)
-                .unwrap_or_default(),
+            issue_scoped_areas: Vec::new(),
             archive_root: documentation
                 .map(DocumentationConfig::archive_root)
                 .unwrap_or_default(),
@@ -1744,7 +1744,7 @@ mod tests {
             managed_paths: Some(vec!["dev/generated".to_string()]),
             archive_root: Some("dev/archive".to_string()),
             permanent_paths: Some(Vec::new()),
-            issue_scoped_areas: Some(vec!["dev/team/active".to_string()]),
+            root: None,
             citation_scan_roots: Some(Vec::new()),
         }));
         let plan = classify_artifacts(
@@ -1772,44 +1772,6 @@ mod tests {
             entry(&plan, source).destination(),
             Some("dev/archive/abcdef12-platform/generated/abcdef12-platform/report.md"),
             "a matching-looking directory in a flat managed area is artifact structure",
-        );
-    }
-
-    #[test]
-    fn test_container_destination_strips_owner_in_normalized_nested_issue_scoped_area() {
-        let source = "dev/team/active/abcdef12-platform/plan.md";
-        let policy = ArtifactClassificationPolicy::from_documentation(Some(&DocumentationConfig {
-            development_root: Some("./dev/".to_string()),
-            managed_paths: Some(vec!["dev/team/active".to_string()]),
-            archive_root: Some("dev/archive".to_string()),
-            permanent_paths: Some(Vec::new()),
-            issue_scoped_areas: Some(vec!["./dev/team/active/".to_string()]),
-            citation_scan_roots: Some(Vec::new()),
-        }));
-        let plan = classify_artifacts(
-            ArtifactClassificationInventory::new(
-                PlanTarget::Container {
-                    id: crate::test_utils::issue_id(0x3456_7890_abcd_ef12_3456_7890_abcd_ef12),
-                },
-                vec![explicit(
-                    source,
-                    vec![owner(crate::test_utils::issue_id(176), State::Done, true)],
-                )],
-                Vec::new(),
-            ),
-            "dev/archive/abcdef12-platform",
-            policy,
-            locations(&[(
-                source,
-                ArtifactLocation::Regular(identity(b"nested")),
-                ArtifactLocation::Missing,
-            )]),
-        )
-        .unwrap();
-
-        assert_eq!(
-            entry(&plan, source).destination(),
-            Some("dev/archive/abcdef12-platform/team/active/plan.md"),
         );
     }
 

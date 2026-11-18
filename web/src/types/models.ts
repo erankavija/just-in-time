@@ -8,6 +8,14 @@ export interface DocumentReference {
   doc_type?: string;
 }
 
+/** Where a listed document sits: inside the issue's own directory, or outside it. */
+export type DocumentOrigin = 'owned' | 'external';
+
+/** One entry of an issue's document listing, the one `jit doc list` reports. */
+export interface ListedDocument extends DocumentReference {
+  origin: DocumentOrigin;
+}
+
 export interface GateState {
   status: 'pending' | 'passed' | 'failed';
   updated_by?: string;
@@ -82,7 +90,7 @@ export interface Issue {
   assignee?: string;
   dependencies: DependencyRef[];
   labels: string[];
-  documents: DocumentReference[];
+  documents: ListedDocument[];
   gates_required: string[];
   gates_status: Record<string, GateState>;
   created_at: string;

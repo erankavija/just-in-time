@@ -274,7 +274,6 @@ applies_to = ["epic"]
   type     = "planning"
   gates    = ["plan-review"]
   doc      = "{container.dir}/plan.md"
-  doc_area = "plans"
   labels   = ["brackets:{container.short_id}"]
 "#;
     std::fs::write(cli.root().join(".jit/templates.toml"), templates).unwrap();
@@ -317,5 +316,5 @@ applies_to = ["epic"]
         .iter()
         .map(|entry| entry["kind"].as_str().unwrap())
         .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(kinds.len(), 4, "{json}");
+    assert_eq!(kinds.len(), 3, "{json}");
 }

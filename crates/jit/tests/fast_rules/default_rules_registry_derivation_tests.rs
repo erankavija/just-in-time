@@ -139,6 +139,7 @@ fn test_hand_declared_namespace_validates_without_regeneration() {
             issue.labels,
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -200,6 +201,7 @@ fn test_create_issue_in_new_namespace_then_validate_label_clean() {
             Priority::Normal,
             vec![],
             vec!["enforces:atomic-writes".to_string()],
+            None,
             None,
             None,
             false,

@@ -10,7 +10,7 @@ use crate::commands::{
 use crate::commands::{
     ContainerProgressResponse, IssueChildrenResponse, IssueShowResponse, IssueStatusResponse,
 };
-use crate::domain::identity::{GateKey, IssueIdPrefix};
+use crate::domain::identity::{GateKey, IssueIdPrefix, IssueSlug};
 use crate::domain::{Assignee, ContentFormat, Issue, MinimalIssue, Priority, State};
 use crate::errors::InvalidArgumentError;
 use crate::output::{
@@ -221,6 +221,10 @@ fn read_description_source(path: &str) -> anyhow::Result<String> {
     }
 }
 
+/// The hint a creation without a slug carries.
+const SLUG_HINT: &str = "no slug given: the issue's document directory is its bare short id; \
+pass --slug <lowercase-kebab> (batch entry field `slug`) at creation to name it";
+
 fn parse_gate_keys(keys: Vec<String>) -> anyhow::Result<Vec<GateKey>> {
     Ok(keys
         .iter()
@@ -239,9 +243,16 @@ fn create<S: HandlerStore>(
     gate: Vec<String>,
     label: Vec<String>,
     content_format: Option<String>,
+    slug: Option<String>,
     force: bool,
 ) -> HandlerResult<IssueCreateResponse> {
     let gate = parse_gate_keys(gate)?;
+    let slug = slug
+        .map(|slug| {
+            slug.parse::<IssueSlug>()
+                .map_err(|error| InvalidArgumentError::new(error.to_string()))
+        })
+        .transpose()?;
     let priority = priority.parse::<Priority>()?;
     let content_format = content_format
         .map(|format| format.parse::<ContentFormat>())
@@ -260,14 +271,17 @@ fn create<S: HandlerStore>(
         label,
         content_format,
         issue_type,
+        slug,
         force,
     )?;
     let issue = creation.issue;
     let message = format!("Created issue {} - {}", issue.short_id(), issue.title);
+    let hint = issue.slug.is_none().then(|| SLUG_HINT.to_string());
     // A new issue has no dependencies and no gate runs.
     let response = IssueCreateResponse {
         issue: IssueShowResponse::from_issue(issue, vec![], &[]),
         findings: creation.findings,
+        hint,
     };
     Ok(Outcome::success_with(response, message))
 }
@@ -279,18 +293,21 @@ fn batch_create<S: HandlerStore>(
 ) -> HandlerResult<IssueBatchCreateOutput> {
     let contents = std::fs::read_to_string(&from_json)
         .with_context(|| format!("Failed to read batch file {}", from_json.display()))?;
-    let defs: Vec<BatchIssueDef> = serde_json::from_str(&contents).with_context(|| {
-        format!(
-            "Failed to parse batch file {} as a JSON array of issue definitions",
+    let defs: Vec<BatchIssueDef> = serde_json::from_str(&contents).map_err(|error| {
+        let message = format!(
+            "Failed to parse batch file {} as a JSON array of issue definitions: {error}",
             from_json.display()
-        )
+        );
+        anyhow::Error::new(error).context(message)
     })?;
     let issues = ctx.executor.issues();
     if dry_run {
         let outcome: BatchDryRunOutcome = issues.validate_batch_from_json(&defs)?;
         return Ok(IssueBatchCreateOutput::DryRun(outcome).into());
     }
-    let created = BatchCreateResponse::from(issues.batch_create_from_json(defs)?);
+    let slugless = defs.iter().any(|def| def.slug.is_none());
+    let created = BatchCreateResponse::from(issues.batch_create_from_json(defs)?)
+        .with_hint(slugless.then(|| SLUG_HINT.to_string()));
     let message = format!("Created {} issue(s)", created.ids.len());
     Ok(Outcome::success_with(
         IssueBatchCreateOutput::Created(created),
@@ -607,7 +624,7 @@ command_group! {
             "Single id: a bare IssueStatusResponse. Multiple ids: the {count, issues} envelope of IssueStatusResponse objects in argument order.",
         "issue_children" => IssueCommands::Children { id } => children(id) -> IssueChildrenResponse,
         "issue_progress" => IssueCommands::Progress { id } => progress(id) -> ContainerProgressResponse,
-        "issue_create" => IssueCommands::Create { positional_title, title, description, description_file, priority, issue_type, gate, label, content_format, force } => create(positional_title.or(title).unwrap_or_default(), description, description_file, priority, issue_type, gate, label, content_format, force)
+        "issue_create" => IssueCommands::Create { positional_title, title, description, description_file, priority, issue_type, gate, label, content_format, slug, force } => create(positional_title.or(title).unwrap_or_default(), description, description_file, priority, issue_type, gate, label, content_format, slug, force)
             raises [ValidationFailed] -> IssueCreateResponse,
         "issue_batch-create" => IssueCommands::BatchCreate { from_json, dry_run } => batch_create(from_json, dry_run) raises [RetryableConflict] -> IssueBatchCreateOutput
             as union [BatchCreateResponse, BatchDryRunOutcome]

@@ -83,11 +83,8 @@ pub use config::{
     resolve_dotted_key, ConfigGetOutcome, ConfigKeyError, ConfigOps, ConfigSetOutcome,
     ConfigValidationReport,
 };
+pub use document::DocumentDirectoryResponse;
 pub use document::DocumentOps;
-pub use document::{
-    ArtifactConformanceEntry, ArtifactConformanceResponse, ArtifactDirectoryResponse, ArtifactsKey,
-    ConformanceScope,
-};
 pub use gate::{
     FieldEdit, GateNotRequiredError, GateOps, GatePassAllEntry, GatePassFailed, GatePassOutcome,
     GateStatusArgumentsTransposedError, GateUpdate, ManualGateAttestationRequiredError,
@@ -897,7 +894,7 @@ fn captured_precheck_evidence(
     issue: &Issue,
     config: &crate::config::JitConfig,
     registry: &crate::declarations::GateRegistry,
-    documents: Option<Vec<crate::domain::DocumentReference>>,
+    documents: Option<Vec<crate::domain::issue_documents::ListedDocument>>,
 ) -> Result<gate_check::CapturedGateEvidence> {
     gate_check::captured_gate_evidence(
         image,
@@ -2343,9 +2340,9 @@ impl CollectionKey for DocumentsKey {
     const SCHEMA_NAME: Option<&'static str> = Some("DocumentListResult");
 }
 
-/// Result of listing document references for an issue
+/// An issue's document listing: owned files and external references.
 pub type DocumentListResult =
-    ListEnvelope<DocumentsKey, crate::domain::DocumentReference, DocumentListScope>;
+    ListEnvelope<DocumentsKey, crate::domain::issue_documents::ListedDocument, DocumentListScope>;
 
 /// The issue a [`DocumentListResult`] lists documents of.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -3901,6 +3898,7 @@ mod tests {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
         };
@@ -4288,6 +4286,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
                 vec![crate::test_taxonomy::type_label(&taxonomy, 4)],
                 None,
                 None,
+                None,
                 false,
             )
         })
@@ -4571,8 +4570,13 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
             .find(|issue| &issue.id == issue_id)
             .unwrap();
         let declarations = base.declarations().unwrap();
+        let image = grow_discovering(session.as_mut(), base.image.clone(), |image, spec| {
+            document::discover_issue_documents(image, spec, issue, declarations.config()).map(drop)
+        })
+        .unwrap()
+        .unwrap();
         captured_precheck_evidence(
-            &base.image,
+            &image,
             issue,
             declarations.config(),
             &declarations.gates,

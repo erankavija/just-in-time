@@ -13,7 +13,7 @@ or customize individual settings.
 **Quick links:**
 - [Example config.toml](example-config.toml) - Full annotated example with all options
 - [Schema Configuration](#schema-configuration) - Issue types, validation, namespaces
-- [`[documentation]`](#documentation) - Development-area classification and issue artifact directories
+- [`[documentation]`](#documentation) - Development-area classification and issue document directories
 - [Runtime Configuration](#runtime-configuration) - Lease enforcement, linked-checkout write policy, and claim coordination limits
 - [`[storage]`](#storage-section) - Whether gate run records are repository data or machine-local
 
@@ -52,7 +52,6 @@ development_root = "dev"
 archive_root = "dev/archive"
 managed_paths = ["dev/active", "dev/studies", "dev/sessions", "dev/plans", "dev/presentations", "dev/design", "dev/benchmarks", "dev/experiments"]
 permanent_paths = ["dev/architecture", "dev/eval", "dev/vision", "dev/index.md", "dev/TESTING.md", "dev/authoring-conventions.md"]
-issue_scoped_areas = ["dev/active", "dev/studies", "dev/plans", "dev/presentations"]
 ```
 <!-- jit:shipped-documentation-policy:end -->
 
@@ -124,65 +123,44 @@ declared development root and permanent paths. Archive planning and execution
 never use an unauthored policy to claim eligibility. This prevents a partial
 policy from silently authorizing mutation.
 
-#### Issue artifact directories
+#### Issue document directories
 
-`issue_scoped_areas` declares which areas organize their artifacts one directory
-per issue; every other area keeps its artifacts flat. An area is named whole:
-membership is exact-area equality under lexical path normalization, so `<area>`,
-`./<area>`, and `<area>/` name the same area while a path *inside* a declared
-area is not itself one. An absent key declares no issue-scoped areas; an authored
-list replaces that empty declaration whole, so an empty list also opts every area
-out of the convention. Adoption is independent of the archival
-classification — an area may be managed and issue-scoped, managed and flat,
-permanent and issue-scoped, or neither — and the two shapes classify the same
-way. During container archival, a matching owner directory immediately beneath
-the complete normalized issue-scoped area is omitted because the destination
-container root already records that owner. The owner directory is kept instead
-when omitting it would break a relative link between archived artifacts, such as
-a sibling issue's document linking into the container's directory. Areas may
-contain multiple path components. A matching-looking directory in a managed area
-absent from this registry remains artifact-relative structure. Document archival
-has no container root and retains the owner directory. The key is not part of the three-key
-completeness that authorizes archival mutation.
-
-The directory an issue owns inside a declared area is `<area>/<short-id>-<slug>`
-when the issue resolves a single membership value, and `<area>/<short-id>`
-otherwise. The membership value resolves in three steps: the issue's single
-`type:` label, that type's membership namespace from
-[`[type_hierarchy].label_associations`](#type_hierarchy), then a single value of
-that namespace on the issue; the slug is that value normalized, the same suffix
-form an archive destination directory carries. Normalizing lowercases the
-value's alphanumeric characters, collapses each run of everything else into a
-single `-`, bounds the result at 48 characters, and drops a trailing separator.
-Every other shape — no type label, several of them, a type the mapping does not
-name, no membership value, several of them, or a value that normalizes to
-nothing — names the bare short-id directory. The name comes from labels and the
-short id alone, so renaming an issue leaves its directory where it is. Filenames carry no short-id prefix:
-the directory already names the issue, so each file names its own artifact
+Each issue owns one document directory, `<data root>/docs/<short-id>-<slug>`,
+or `<data root>/docs/<short-id>` for an issue created without a slug. The slug
+is chosen at creation (`jit issue create --slug`, or a batch entry's `slug`)
+and stored on the issue, so a later change to its title, labels, dependencies,
+or state leaves the directory where it is. Filenames carry no short-id prefix:
+the directory already names the issue, so each file names its own document
 (`plan.md`, `breakdown.json`).
 
-`jit doc dir <id> <area>` prints that directory, which is how a caller obtains
-the path instead of composing the name itself; it substitutes straight into a
-command, as in `mkdir -p "$(jit doc dir <id> <area>)"`. The answer is a name
-rather than a reading of the tree, so it resolves the same before anything is
-written there, and an area the repository does not declare is rejected rather
-than resolved.
+`root` replaces `<data root>/docs` with another directory, a path relative to
+the code checkout root:
 
-Every file under that directory is one of the issue's documents by location,
-with no `jit doc add`: `jit doc list`, `jit issue show`, the `JIT_ISSUE_DOCS` value gates receive,
-`jit doc show`, `history`, `diff`, `jit doc check-links`, and the server's
-document routes, search, and single-issue read treat it as tracked. A derived document carries no commit pin, type, or label. An explicit
-link attaches a path outside the directory, or metadata such as a label to any
-path; a path both linked and derived is listed once, as its link. A repository
-declaring no issue-scoped area derives nothing.
+```toml
+[documentation]
+root = "notes/issues"
+```
 
-The convention governs artifacts as they are created. Artifacts already sitting
-flat in a declared area stay resolvable and are never restructured in place;
-`jit doc conformance` lists them as advice, mutating nothing and blocking no
-state transition.
+An absolute `root`, or one that climbs out of the repository, fails
+configuration load with an error naming it. `root` is the only
+`[documentation]` key that places issue documents.
 
-A template node names its document inside its container's directory by declaring
-an area — see [Node document fields](#node-document-fields).
+`jit doc dir <id>` prints the directory, which is how a caller obtains the
+path instead of composing the name; it substitutes straight into a command, as
+in `mkdir -p "$(jit doc dir <id>)"`. The answer is a name rather than a reading
+of the tree, so it resolves the same before anything is written there, and the
+engine never writes into the directory itself.
+
+Every file under the directory is one of the issue's documents, with no
+`jit doc add`: `jit doc list` reports it labelled `owned` beside the issue's
+`external` references, and `jit issue show`, the `JIT_ISSUE_DOCS` value gates
+receive, `jit doc show`, `history`, `diff`, `jit doc check-links`, and the
+server's document routes and single-issue read report the same listing. An
+explicit reference names a document outside the directory; `jit doc add`
+refuses a path inside it.
+
+A template node places its document in its container's directory through the
+`{container.dir}` token — see [Node document fields](#node-document-fields).
 
 #### Citation scan roots
 
@@ -202,7 +180,7 @@ resolves to the development root together with `permanent_paths` (both shown
 above). An authored list replaces that default outright rather than extending it,
 and its entries need not lie under
 the development root, since a citation a move can break may live wherever the
-repository writes it. Like `issue_scoped_areas`, the key is not part of the
+repository writes it. Like `root`, the key is not part of the
 three-key completeness that authorizes archival mutation, so omitting it
 leaves archive eligibility unchanged.
 
@@ -405,18 +383,13 @@ dependencies onto whichever declared role that entry names.
 
 #### Node document fields
 
-A `[[template.nodes]]` entry's `doc` names the document the created node carries,
-and `doc_area` names the issue-scoped area that document belongs in. With an area
-declared, the `{container.dir}` token inside `doc` interpolates to the canonical
-artifact directory the container owns in that area
-([Issue artifact directories](#issue-artifact-directories)), so
-`doc = "{container.dir}/plan.md"` writes the plan into the container's own
-directory with the filename naming the artifact alone. The declared area is
-matched against `issue_scoped_areas`, and an area the registry does not declare
-fails the apply rather than producing a path outside the convention. A node that
-declares no `doc_area` leaves `{container.dir}` out of scope: the token stays
-verbatim in the interpolated path, so such a node's `doc` names its own location.
-`jit doc dir <container> <area>` prints the directory the token resolves to.
+A `[[template.nodes]]` entry's `doc` names the document the created node carries.
+The `{container.dir}` token inside `doc` interpolates to the repository-relative
+document directory the container owns
+([Issue document directories](#issue-document-directories)), so
+`doc = "{container.dir}/plan.md"` names the plan inside the container's own
+directory with the filename naming the document alone.
+`jit doc dir <container>` prints the directory the token resolves to.
 
 ### Rule selectors (`.jit/rules.toml` `when`)
 

@@ -98,6 +98,7 @@ impl TestHarness {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -119,6 +120,7 @@ impl TestHarness {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -138,6 +140,7 @@ impl TestHarness {
                 priority,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,
@@ -181,6 +184,7 @@ impl TestHarness {
                 Priority::Normal,
                 gates,
                 vec![],
+                None,
                 None,
                 None,
                 false,

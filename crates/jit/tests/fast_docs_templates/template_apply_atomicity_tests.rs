@@ -442,6 +442,7 @@ fn fixture<S: IssueStore + RepositoryStateStore>(
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -464,6 +465,7 @@ fn fixture<S: IssueStore + RepositoryStateStore>(
                         .expect("the test taxonomy associates the container type with a namespace")
                 ),
             ],
+            None,
             None,
             None,
             false,
@@ -649,6 +651,7 @@ fn test_concurrent_writer_observes_failed_apply_preimage_then_publishes() {
                     Priority::Normal,
                     vec![],
                     vec![],
+                    None,
                     None,
                     None,
                     false,

@@ -1344,10 +1344,20 @@ impl IssueStore for JsonFileStorage {
                 }
                 Ok((blob.bytes().to_vec(), commit_id[..7].to_string()))
             } else {
-                crate::storage::capability_fs::read_repository_file_confined(repo_root, &relative)
-                    .map_err(|error| map_confined_read_error(error, path))?
-                    .map(|bytes| (bytes, "working-tree".to_string()))
-                    .ok_or_else(|| PathReadError::NotFound(path.to_string()))
+                let target = layout
+                    .classify_repository_relative(path)
+                    .map_err(|error| PathReadError::InvalidPath(error.to_string()))?;
+                let root = match target.root_class() {
+                    crate::repository_state::RepositoryRootClass::Worktree => repo_root,
+                    crate::repository_state::RepositoryRootClass::Data => layout.data_root(),
+                };
+                crate::storage::capability_fs::read_repository_file_confined(
+                    root,
+                    target.relative(),
+                )
+                .map_err(|error| map_confined_read_error(error, path))?
+                .map(|bytes| (bytes, "working-tree".to_string()))
+                .ok_or_else(|| PathReadError::NotFound(path.to_string()))
             }
         })();
         if let Some(selection) = selection {
@@ -2166,6 +2176,7 @@ mod tests {
                             vec![],
                             None,
                             None,
+                            None,
                             false,
                         )
                         .unwrap();
@@ -2198,6 +2209,7 @@ mod tests {
                             crate::domain::Priority::Normal,
                             vec![],
                             vec![],
+                            None,
                             None,
                             None,
                             false,
@@ -2329,6 +2341,7 @@ mod tests {
                             crate::domain::Priority::Normal,
                             vec![],
                             vec![],
+                            None,
                             None,
                             None,
                             false,

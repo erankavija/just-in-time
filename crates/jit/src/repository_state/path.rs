@@ -302,6 +302,9 @@ mod identity {
         /// Project-defined gate-preset directory under the data root
         /// (`.jit/config/gate-presets`).
         GATE_PRESETS: Data = "config/gate-presets";
+        /// Issue document directories under the data root (`.jit/docs`); the
+        /// engine names them and never writes beneath them.
+        DOCS: Data = "docs";
         /// Version-control ignore file under the data root (`.jit/.gitignore`),
         /// naming what version control must not carry from the data root.
         DATA_IGNORE: Data = ".gitignore";
@@ -435,6 +438,43 @@ impl VirtualPath {
     /// Re-apply the reserved-namespace guard to an existing identity.
     pub(crate) fn ensure_semantic(&self) -> Result<(), RepositoryLayoutError> {
         Self::from_parts(self.root_class(), self.relative().clone()).map(drop)
+    }
+
+    /// The identity an adopter-facing repository-relative spelling names: a
+    /// logical `.jit/...` path addresses the selected data root, wherever
+    /// `JIT_DATA_DIR` places it, and every other spelling the worktree root. The inverse of
+    /// [`repository_relative`](Self::repository_relative); the layout-aware
+    /// [`RepositoryLayout::classify_repository_relative`] adds the nested
+    /// data-root alias check.
+    pub fn from_repository_relative(path: impl AsRef<Path>) -> Result<Self, RepositoryLayoutError> {
+        let original = path.as_ref();
+        let original_text = original.to_str().ok_or_else(|| {
+            RepositoryLayoutError::LexicalEscape(original.to_string_lossy().into())
+        })?;
+        let mut normalized = original_text;
+        while let Some(rest) = normalized.strip_prefix("./") {
+            normalized = rest;
+        }
+        if normalized.is_empty() {
+            return Err(RepositoryLayoutError::LexicalEscape(
+                original.display().to_string(),
+            ));
+        }
+        let path = Path::new(normalized);
+        match path.strip_prefix(".jit") {
+            Ok(relative) if !relative.as_os_str().is_empty() => Self::data(relative),
+            Ok(_) => Err(RepositoryLayoutError::LexicalEscape(
+                original.display().to_string(),
+            )),
+            Err(_) => Self::worktree(path),
+        }
+    }
+
+    /// Whether this identity lies in the data root's issue document
+    /// directories ([`DOCS`](Self::DOCS)).
+    pub fn is_in_data_documents(&self) -> bool {
+        self.root_class() == RepositoryRootClass::Data
+            && Self::DOCS.relative().contains(self.relative().as_str())
     }
 
     /// The adopter-facing repository-relative spelling of this identity.
@@ -639,41 +679,14 @@ impl RepositoryLayout {
         }
     }
 
-    /// Classify an adopter-facing repository-relative spelling.
-    ///
-    /// Logical `.jit/...` paths always address the selected data root, including
-    /// when `JIT_DATA_DIR` selects a disjoint or differently named directory.
-    /// Every other spelling addresses the worktree root. Keeping this conversion
-    /// on the layout prevents consumers from maintaining competing `.jit` prefix
-    /// adapters.
+    /// Classify an adopter-facing repository-relative spelling
+    /// ([`VirtualPath::from_repository_relative`]), rejecting a worktree
+    /// spelling beneath a nested data root.
     pub fn classify_repository_relative(
         &self,
         path: impl AsRef<Path>,
     ) -> Result<VirtualPath, RepositoryLayoutError> {
-        let original = path.as_ref();
-        let original_text = original.to_str().ok_or_else(|| {
-            RepositoryLayoutError::LexicalEscape(original.to_string_lossy().into())
-        })?;
-        let mut normalized = original_text;
-        while let Some(rest) = normalized.strip_prefix("./") {
-            normalized = rest;
-        }
-        if normalized.is_empty() {
-            return Err(RepositoryLayoutError::LexicalEscape(
-                original.display().to_string(),
-            ));
-        }
-        let path = Path::new(normalized);
-        let data_prefix = Path::new(".jit");
-        let virtual_path = match path.strip_prefix(data_prefix) {
-            Ok(relative) if !relative.as_os_str().is_empty() => VirtualPath::data(relative)?,
-            Ok(_) => {
-                return Err(RepositoryLayoutError::LexicalEscape(
-                    original.display().to_string(),
-                ));
-            }
-            Err(_) => VirtualPath::worktree(path)?,
-        };
+        let virtual_path = VirtualPath::from_repository_relative(path)?;
         self.ensure_canonical(&virtual_path)?;
         Ok(virtual_path)
     }

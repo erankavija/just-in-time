@@ -112,6 +112,7 @@ fn test_default_ruleset_does_not_emit_workflow_graph_warnings() {
             vec![format!("type:{}", taxonomy.default_type)],
             None,
             None,
+            None,
             false,
         )
         .unwrap();

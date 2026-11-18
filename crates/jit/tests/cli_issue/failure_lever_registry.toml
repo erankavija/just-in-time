@@ -206,15 +206,6 @@ expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
-path = "doc conformance"
-argv = ["doc", "conformance", "--json"]
-setup = ["init", "malformed-config-toml"]
-expected_failure = "PARSE_ERROR"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-setup_notes = "Replace the [version] table header in .jit/config.toml with the malformed `[version` before invoking."
-
-[[arms]]
 path = "doc diff"
 argv = ["doc", "diff", "deadbeef", ".jit/config.toml", "--from", "HEAD", "--json"]
 setup = ["init"]
@@ -224,7 +215,7 @@ confirmation = "invoked"
 
 [[arms]]
 path = "doc dir"
-argv = ["doc", "dir", "deadbeef", "dev", "--json"]
+argv = ["doc", "dir", "deadbeef", "--json"]
 setup = ["init"]
 expected_failure = "ISSUE_NOT_FOUND"
 expected_code = "ISSUE_NOT_FOUND"

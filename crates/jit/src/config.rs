@@ -294,9 +294,9 @@ pub struct DocumentationConfig {
     /// Paths inside the development root whose artifacts archive by copy while
     /// the source is retained. Absent declares no permanent area.
     pub permanent_paths: Option<Vec<String>>,
-    /// Areas that organize their artifacts one directory per issue. Absent
-    /// declares no such area, exactly as an authored empty list does.
-    pub issue_scoped_areas: Option<Vec<String>>,
+    /// Repository-relative root holding one document directory per issue.
+    /// Absent places the directories in the data root's `docs` directory.
+    pub root: Option<crate::domain::issue_documents::DocumentsRoot>,
     /// Roots an in-content citation scan reads. Absent falls back to the
     /// development root together with the configured permanent paths.
     pub citation_scan_roots: Option<Vec<String>>,
@@ -323,15 +323,6 @@ impl DocumentationConfig {
         self.permanent_paths.clone().unwrap_or_default()
     }
 
-    /// The areas that organize their artifacts one directory per issue, empty
-    /// when unauthored.
-    ///
-    /// An authored list is the whole registry, so an empty list and an absent
-    /// key alike opt every area out of the convention.
-    pub fn issue_scoped_areas(&self) -> Vec<String> {
-        self.issue_scoped_areas.clone().unwrap_or_default()
-    }
-
     /// The repository-relative roots an in-content citation scan reads, falling
     /// back to the development root together with the configured permanent
     /// paths when unauthored (`@/issue/8e071e18/decision/D-16`).
@@ -351,25 +342,6 @@ impl DocumentationConfig {
                 .chain(self.permanent_paths())
                 .collect()
         })
-    }
-
-    /// Whether `area` is one of the declared issue-scoped areas.
-    ///
-    /// Membership is exact-area matching under lexical path normalization, so
-    /// `dev/x`, `./dev/x` and `dev/x/` all name the same area while a path
-    /// *inside* a declared area does not. This is deliberately narrower than
-    /// the prefix containment the archival classifier applies to its own path
-    /// lists ([`contains_path`](crate::domain::artifact_classifier::contains_path)):
-    /// a caller names one area and receives the issue-scoped directory inside
-    /// it, so accepting a path beneath a declared area would accept an
-    /// already-resolved directory as an area and defeat the rejection of
-    /// undeclared ones.
-    pub fn is_issue_scoped_area(&self, area: &str) -> bool {
-        let area = crate::domain::artifact_plan::normalize_artifact_path(area);
-        !area.is_empty()
-            && self.issue_scoped_areas().iter().any(|declared| {
-                crate::domain::artifact_plan::normalize_artifact_path(declared) == area
-            })
     }
 }
 
@@ -1454,11 +1426,6 @@ mod tests {
         assert!(unauthored.archive_root().is_empty());
         assert!(unauthored.managed_paths().is_empty());
         assert!(unauthored.permanent_paths().is_empty());
-        assert!(unauthored.issue_scoped_areas().is_empty());
-        // The membership query answers from the same empty registry, so an area
-        // an adopter might plausibly name is rejected rather than accepted by a
-        // declaration they never wrote.
-        assert!(!unauthored.is_issue_scoped_area("dev/active"));
     }
 
     #[test]
@@ -1470,7 +1437,7 @@ mod tests {
             managed_paths: Some(vec!["workspace/drafts".to_string()]),
             archive_root: Some("workspace/attic".to_string()),
             permanent_paths: Some(vec!["workspace/handbook".to_string()]),
-            issue_scoped_areas: Some(vec!["workspace/drafts".to_string()]),
+            root: None,
             citation_scan_roots: None,
         };
 
@@ -1478,73 +1445,11 @@ mod tests {
         assert_eq!(authored.archive_root(), "workspace/attic");
         assert_eq!(authored.managed_paths(), vec!["workspace/drafts"]);
         assert_eq!(authored.permanent_paths(), vec!["workspace/handbook"]);
-        assert!(authored.is_issue_scoped_area("workspace/drafts"));
         // The unauthored scan universe derives from this table's own values.
         assert_eq!(
             authored.citation_scan_roots(),
             vec!["workspace", "workspace/handbook"]
         );
-    }
-
-    #[test]
-    fn test_is_issue_scoped_area_matches_a_declared_area_exactly_rather_than_by_prefix() {
-        use crate::domain::artifact_classifier::contains_path;
-
-        let declared = "workspace/drafts".to_string();
-        let authored = DocumentationConfig {
-            issue_scoped_areas: Some(vec![declared.clone()]),
-            ..DocumentationConfig::default()
-        };
-        assert!(authored.is_issue_scoped_area(&declared));
-
-        // The same area written with redundant path syntax names the same area.
-        assert!(authored.is_issue_scoped_area(&format!("./{declared}/")));
-
-        // Exact-area matching: a path *inside* a declared area is not itself a
-        // declared area, so a caller cannot pass an issue's own directory where
-        // an area is expected. Not vacuous — prefix containment, which the
-        // archival classifier applies to its own path lists, does accept it.
-        let inside = format!("{declared}/abcd1234-example");
-        assert!(!authored.is_issue_scoped_area(&inside));
-        assert!(contains_path(&declared, &inside));
-
-        // A sibling whose name merely starts with a declared area's name is not
-        // that area either.
-        assert!(!authored.is_issue_scoped_area(&format!("{declared}-other")));
-    }
-
-    #[test]
-    fn test_is_issue_scoped_area_follows_the_registry_the_repository_authored() {
-        // A registry is exactly what a repository wrote: the engine supplies no
-        // area of its own to extend or be replaced
-        // (`@/invariant/domain-agnostic`).
-        let first_area = "workspace/notes".to_string();
-        let authored = DocumentationConfig {
-            issue_scoped_areas: Some(vec![first_area.clone()]),
-            ..DocumentationConfig::default()
-        };
-        assert_eq!(authored.issue_scoped_areas(), vec![first_area.clone()]);
-        assert!(authored.is_issue_scoped_area(&first_area));
-
-        // Reauthoring the registry replaces it rather than extending it, so an
-        // area the new declaration omits stops being one.
-        let second_area = "workspace/drafts".to_string();
-        let reauthored = DocumentationConfig {
-            issue_scoped_areas: Some(vec![second_area.clone()]),
-            ..DocumentationConfig::default()
-        };
-        assert!(reauthored.is_issue_scoped_area(&second_area));
-        assert!(!reauthored.is_issue_scoped_area(&first_area));
-
-        // An authored empty registry and an absent key both declare that no
-        // area adopts the convention.
-        let opted_out = DocumentationConfig {
-            issue_scoped_areas: Some(Vec::new()),
-            ..DocumentationConfig::default()
-        };
-        assert!(opted_out.issue_scoped_areas().is_empty());
-        assert!(!opted_out.is_issue_scoped_area(&first_area));
-        assert!(!DocumentationConfig::default().is_issue_scoped_area(&first_area));
     }
 
     #[test]
@@ -1671,7 +1576,6 @@ mod tests {
         // rather than how much the table says.
         let partly_authored = DocumentationConfig {
             development_root: Some("dev".to_string()),
-            issue_scoped_areas: Some(vec!["dev/active".to_string()]),
             citation_scan_roots: Some(vec!["dev".to_string()]),
             ..DocumentationConfig::default()
         };
@@ -1680,6 +1584,22 @@ mod tests {
             PolicyStatus::Incomplete
         );
         assert!(!partly_authored.development_root().is_empty());
+    }
+
+    #[test]
+    fn test_parse_config_rejects_a_documents_root_outside_the_repository() {
+        let parse = |root: &str| {
+            toml::from_str::<JitConfig>(&format!("[documentation]\nroot = {root:?}\n"))
+        };
+        let accepted = parse("notes/issues").unwrap();
+        assert_eq!(
+            accepted.documentation.unwrap().root.unwrap().as_str(),
+            "notes/issues"
+        );
+        for rejected in ["/srv/docs", "../outside"] {
+            let error = parse(rejected).unwrap_err().to_string();
+            assert!(error.contains(rejected), "{error}");
+        }
     }
 
     #[test]

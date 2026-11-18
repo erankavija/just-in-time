@@ -18,6 +18,7 @@ use tokio_util::sync::CancellationToken;
 use jit::commands::CommandExecutor;
 use jit::declarations::GateDefinition;
 use jit::domain::identity::{GateKey, GateRunId, IssueId, IssueIdPrefix};
+use jit::domain::issue_documents::ListedDocument;
 use jit::domain::{Issue, Priority, State as IssueState};
 use jit::errors::InvalidArgumentError;
 use jit::graph::hierarchy::NodeHierarchy;
@@ -240,8 +241,9 @@ async fn health_check<S: IssueStore + RepositoryStateStore>(
 }
 
 /// An issue as served by the API: the stored record's fields, plus its
-/// `short_id`, with each `dependencies` entry expanded to a [`DependencyRef`].
-/// The stored record keeps its own shape.
+/// `short_id`, with each `dependencies` entry expanded to a [`DependencyRef`]
+/// and `documents` holding the issue's document listing, the one `jit doc
+/// list` reports. The stored record keeps its own shape.
 #[derive(Clone, Debug, Serialize)]
 pub struct IssueResponse {
     #[serde(flatten)]
@@ -249,6 +251,7 @@ pub struct IssueResponse {
     /// Domain-derived short id ([`IssueId::short_id`]).
     short_id: String,
     dependencies: Vec<DependencyRef>,
+    documents: Vec<ListedDocument>,
 }
 
 /// A dependency entry: the id and its short id, as `issue show --json` pairs them.
@@ -272,13 +275,19 @@ impl From<Issue> for IssueResponse {
         Self {
             short_id: issue.id.short_id().to_string(),
             dependencies: issue.dependencies.iter().map(DependencyRef::from).collect(),
+            documents: issue
+                .documents
+                .iter()
+                .cloned()
+                .map(ListedDocument::external)
+                .collect(),
             issue: IssueBody(issue),
         }
     }
 }
 
-/// An [`Issue`] serialized without its `dependencies`, which [`IssueResponse`]
-/// serves expanded.
+/// An [`Issue`] serialized without its `dependencies` and `documents`, which
+/// [`IssueResponse`] serves expanded.
 #[derive(Clone, Debug)]
 struct IssueBody(Issue);
 
@@ -288,6 +297,7 @@ impl Serialize for IssueBody {
         match serde_json::to_value(&self.0).map_err(Ser::Error::custom)? {
             serde_json::Value::Object(mut fields) => {
                 fields.remove("dependencies");
+                fields.remove("documents");
                 fields.serialize(serializer)
             }
             _ => Err(Ser::Error::custom("issue did not serialize as an object")),
@@ -295,7 +305,7 @@ impl Serialize for IssueBody {
     }
 }
 
-/// List all issues, each `documents` explicit and derived from one shared listing of the declared areas.
+/// List all issues, each with its document listing.
 async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
 ) -> Result<Json<Vec<IssueResponse>>, StatusCode> {
@@ -303,9 +313,9 @@ async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
     let issues = snapshot.issues.clone();
     let mut responses = snapshot.responses.clone();
     execute_blocking(&state, move |executor| {
-        let issues = executor.documents().with_reported_documents(issues)?;
-        for (response, issue) in responses.iter_mut().zip(issues) {
-            response.issue.0.documents = issue.documents;
+        let listings = executor.documents().with_issue_documents(issues)?;
+        for (response, (_, documents)) in responses.iter_mut().zip(listings) {
+            response.documents = documents;
         }
         Ok(Json(responses))
     })
@@ -320,16 +330,19 @@ fn resolve_issue_path_id<S: IssueStore + RepositoryStateStore>(
     executor.issues().resolve_issue_id(&prefix)
 }
 
-/// Get single issue by ID, its `documents` explicit and derived.
+/// Get single issue by ID, with its document listing.
 async fn get_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path(id): Path<String>,
     RequestState(state): RequestState<S>,
 ) -> Result<Json<IssueResponse>, StatusCode> {
     execute_blocking(&state, move |executor| {
         let id = resolve_issue_path_id(executor, &id)?;
-        let mut issue = executor.issues().show_issue(&id)?;
-        issue.documents = executor.documents().issue_documents(&issue)?;
-        Ok(Json(IssueResponse::from(issue)))
+        let issue = executor.issues().show_issue(&id)?;
+        let documents = executor.documents().issue_documents(&issue)?;
+        Ok(Json(IssueResponse {
+            documents,
+            ..IssueResponse::from(issue)
+        }))
     })
     .await
 }
@@ -508,12 +521,14 @@ async fn search_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'sta
             .into_iter()
             .filter(|path| {
                 let candidate = layout.worktree_root().join(path);
-                !candidate.starts_with(layout.data_root())
-                    && !candidate
-                        .canonicalize()
-                        .ok()
-                        .zip(data_root.as_ref())
-                        .is_some_and(|(resolved, root)| resolved.starts_with(root))
+                jit::repository_state::VirtualPath::from_repository_relative(path)
+                    .is_ok_and(|path| path.is_in_data_documents())
+                    || (!candidate.starts_with(layout.data_root())
+                        && !candidate
+                            .canonicalize()
+                            .ok()
+                            .zip(data_root.as_ref())
+                            .is_some_and(|(resolved, root)| resolved.starts_with(root)))
             })
             .collect::<Vec<_>>();
         let mut results = if params.limit == 0 {
@@ -1310,6 +1325,7 @@ mod tests {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -1515,6 +1531,7 @@ mod tests {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -1635,9 +1652,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_list_and_graph_share_snapshot_while_artifacts_remain_live() {
-        let (temp, executor) =
-            setup_test_repo_with_config("[documentation]\nissue_scoped_areas = [\"notes\"]\n")
-                .unwrap();
+        let (temp, executor) = setup_test_repo_with_config("").unwrap();
         let id = executor
             .issues()
             .create_issue(
@@ -1648,6 +1663,7 @@ mod tests {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -1655,7 +1671,7 @@ mod tests {
             .id;
         let dir = executor
             .documents()
-            .resolve_issue_artifact_directory(&id, "notes")
+            .resolve_issue_document_directory(&id)
             .unwrap()
             .directory;
         std::fs::create_dir_all(temp.path().join(&dir)).unwrap();
@@ -1679,6 +1695,7 @@ mod tests {
                 Priority::Normal,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,
@@ -1761,6 +1778,7 @@ mod tests {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -1774,6 +1792,7 @@ mod tests {
                 Priority::High,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,
@@ -1816,6 +1835,7 @@ mod tests {
                     Priority::Normal,
                     vec![],
                     vec![],
+                    None,
                     None,
                     None,
                     false,
@@ -1912,6 +1932,7 @@ mod tests {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -1925,6 +1946,7 @@ mod tests {
                 Priority::Normal,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,
@@ -1994,6 +2016,7 @@ mod tests {
                     vec![],
                     None,
                     None,
+                    None,
                     false,
                 )
                 .unwrap()
@@ -2043,6 +2066,7 @@ mod tests {
                     Priority::Normal,
                     vec![],
                     labels,
+                    None,
                     None,
                     None,
                     false,
@@ -2448,6 +2472,7 @@ unique = false
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -2675,6 +2700,7 @@ unique = false
                 Priority::Normal,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,
@@ -2936,6 +2962,7 @@ unique = false
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -2971,17 +2998,15 @@ unique = false
         assert_eq!(response.text(), "");
     }
 
-    /// Every surface reporting an issue's documents reports one set: explicit
-    /// links, then files under the issue's artifact directory.
+    /// Every surface reporting an issue's documents reports one listing: the
+    /// files in the issue's document directory, then its external references.
     #[tokio::test]
     async fn test_every_issue_surface_reports_the_same_documents() {
         use jit::declarations::{GateChecker, GateMode, GateStage};
         use jit::domain::Priority;
         use std::collections::HashMap;
 
-        let (temp, executor) =
-            setup_test_repo_with_config("[documentation]\nissue_scoped_areas = [\"notes\"]\n")
-                .unwrap();
+        let (temp, executor) = setup_test_repo_with_config("").unwrap();
         let id = executor
             .issues()
             .create_issue(
@@ -2992,6 +3017,7 @@ unique = false
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -2999,7 +3025,7 @@ unique = false
             .id;
         let directory = executor
             .documents()
-            .resolve_issue_artifact_directory(&id, "notes")
+            .resolve_issue_document_directory(&id)
             .unwrap()
             .directory;
         let derived = format!("{directory}/plan.md");
@@ -3086,20 +3112,32 @@ unique = false
         ] {
             assert_eq!(entries(&documents), expected, "{surface}");
         }
+        let origins = |documents: &serde_json::Value| {
+            documents
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|document| (document["path"].to_string(), document["origin"].to_string()))
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        for documents in [&single["documents"], &listed[0]["documents"]] {
+            assert_eq!(
+                origins(documents),
+                origins(&listed_by_doc_list["documents"])
+            );
+        }
     }
 
-    /// Every issue-scoped document read, and the search universe, accept a
-    /// file under the issue's artifact directory that no link names.
+    /// Every issue document read, and the search universe, accept a file in
+    /// the issue's document directory that no reference names.
     #[tokio::test]
-    async fn test_document_reads_serve_a_derived_document_without_a_link() {
+    async fn test_document_reads_serve_an_owned_document_without_a_reference() {
         use jit::domain::Priority;
         use std::fs;
         use std::process::Command;
 
-        let (temp, executor) = setup_test_repo_with_config(
-            "[worktree]\nenforce_leases = \"off\"\n\n[documentation]\nissue_scoped_areas = [\"notes\"]\n",
-        )
-        .unwrap();
+        let (temp, executor) =
+            setup_test_repo_with_config("[worktree]\nenforce_leases = \"off\"\n").unwrap();
         jit::test_cli::init_git_repository(temp.path()).unwrap();
         let paths = jit::storage::WorktreePaths::detect_for_data_root(
             executor.storage().root(),
@@ -3125,6 +3163,7 @@ unique = false
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -3132,7 +3171,7 @@ unique = false
             .id;
         let directory = executor
             .documents()
-            .resolve_issue_artifact_directory(&id, "notes")
+            .resolve_issue_document_directory(&id)
             .unwrap()
             .directory;
         let doc_rel = format!("{directory}/plan.md");
@@ -3176,6 +3215,19 @@ unique = false
             .assert_status_ok();
         let history: serde_json::Value = server.get(&format!("{base}/history")).await.json();
         assert_eq!(history["commits"].as_array().unwrap().len(), 2);
+        let found: serde_json::Value = server
+            .get("/search")
+            .add_query_param("q", "second")
+            .await
+            .json();
+        assert!(
+            found["results"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|result| result["path"] == doc_rel.as_str()),
+            "search reaches the owned document: {found}"
+        );
     }
 
     #[tokio::test]
@@ -3200,6 +3252,7 @@ unique = false
                 Priority::Normal,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,
@@ -3256,6 +3309,7 @@ unique = false
                 Priority::Normal,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,
@@ -3627,6 +3681,7 @@ unique = false
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -3790,6 +3845,7 @@ unique = false
                 Priority::Normal,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,

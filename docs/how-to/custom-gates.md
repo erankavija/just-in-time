@@ -263,10 +263,12 @@ Every gate checker receives these environment variables:
 ### `JIT_ISSUE_DOCS`
 
 Every gate checker receives `JIT_ISSUE_DOCS`, a JSON array describing the
-issue's documents, explicit and [derived](../reference/configuration.md#issue-artifact-directories)
-(the set `jit doc list <issue>` shows), so a checker script can inline a plan,
-design doc, or amendment into its review prompt instead of relying on the
-description alone. A derived document carries `null` for both `doc_type` and `label`.
+issue's documents, the files in its [document
+directory](../reference/configuration.md#issue-document-directories) and its
+external references (the set `jit doc list <issue>` shows), so a checker script
+can inline a plan, design doc, or amendment into its review prompt instead of
+relying on the description alone. An owned file no reference names carries
+`null` for both `doc_type` and `label`.
 
 Each element has three fields, all string or `null`:
 

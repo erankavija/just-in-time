@@ -291,12 +291,8 @@ jit archive container <container-id>
 The planner discovers supported Markdown, HTML, and CSS dependencies, classifies
 each artifact from reference ownership and the class of the area holding it, and
 reports blockers and warnings. Destinations mirror source paths relative to the
-configured development root beneath the plan's destination root. A container
-archive also removes a matching `<issue-scoped-area>/<container-owner>/` prefix
-when the complete, possibly nested area is declared in `issue_scoped_areas`,
-because the destination root already names that owner. The area and
-artifact-relative path remain, preserving relative links without repeating
-ownership; matching-looking directories in flat managed areas remain. Execution
+configured development root beneath the plan's destination root, preserving
+relative links. Execution
 rechecks the plan under the repository write guard, publishes without
 overwriting, updates exact issue references, records the durable archive event,
 and only then attempts identity-guarded source deletion.
@@ -404,7 +400,7 @@ Use issue-scoped validation when archiving specific features or epics.
 
 ### During Development
 
-1. **Create the document where its issue owns it** — `mkdir -p "$(jit doc dir <issue-id> <area>)"`, then `jit doc add <issue-id> <path>`
+1. **Create the document where its issue owns it** — `mkdir -p "$(jit doc dir <issue-id>)"`; `jit doc list <issue-id>` reports it without a reference
 2. **Follow per-doc assets pattern** for new documents
 3. **Name asset directory after document** (e.g., `my-design.md` → `my-design/`)
 4. **Use relative links** for per-doc assets

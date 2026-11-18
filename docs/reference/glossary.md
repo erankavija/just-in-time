@@ -78,4 +78,4 @@ by C
 
 **Development area**: A component root under the development root, classified managed or permanent by the [`[documentation]` table](configuration.md#development-area-classification), which decides whether archiving moves its artifacts or copies them
 
-**Issue artifact directory**: The directory an issue owns inside a [declared issue-scoped area](configuration.md#issue-artifact-directories), named from the issue's short id and printed by `jit doc dir`
+**Issue document directory**: The directory an issue owns in the data root's `docs` directory, [named](configuration.md#issue-document-directories) from its short id and the slug stored at creation, and printed by `jit doc dir`

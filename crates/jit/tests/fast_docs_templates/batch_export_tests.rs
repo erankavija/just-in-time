@@ -102,6 +102,7 @@ fn new_issue(
             labels.iter().map(|s| s.to_string()).collect(),
             None,
             None,
+            None,
             false,
         )
         .unwrap()

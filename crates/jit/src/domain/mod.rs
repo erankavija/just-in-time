@@ -25,8 +25,6 @@
 
 pub mod archive_advisory;
 pub mod artifact_classifier;
-pub mod artifact_conformance;
-pub mod artifact_directory;
 pub mod artifact_discovery;
 pub mod artifact_execution;
 pub mod artifact_inventory;
@@ -36,6 +34,7 @@ pub mod event_log;
 pub mod gate_findings;
 pub mod id_pattern;
 pub mod identity;
+pub mod issue_documents;
 pub mod issue_scope;
 pub mod item;
 pub mod key_reference;

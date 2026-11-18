@@ -25,6 +25,7 @@ fn batch_def(key: &str, title: &str, depends_on: &[&str]) -> BatchIssueDef {
         labels: Vec::new(),
         gates: Vec::new(),
         depends_on: depends_on.iter().map(|key| key.to_string()).collect(),
+        slug: None,
         planning: None,
     }
 }

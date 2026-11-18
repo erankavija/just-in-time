@@ -36,6 +36,7 @@ fn create_labeled(
             labels.iter().map(|s| s.to_string()).collect(),
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -103,6 +104,7 @@ unique = true
         Priority::Normal,
         vec![],
         vec!["priority:high".to_string(), "priority:low".to_string()],
+        None,
         None,
         None,
         false,

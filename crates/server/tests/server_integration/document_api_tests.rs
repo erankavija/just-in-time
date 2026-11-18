@@ -47,6 +47,7 @@ async fn test_get_document_content_missing_document() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .expect("Failed to create issue")
@@ -75,6 +76,7 @@ async fn test_get_document_content_not_yet_implemented() {
             Priority::High,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,
@@ -151,6 +153,7 @@ fn serve_two_document_versions(
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,

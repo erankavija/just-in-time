@@ -692,6 +692,18 @@ export function IssueDetail({ issueId, issueTitles, onNavigate, onFocusInGraph, 
                   }}>
                     📄 {doc.label || doc.path}
                   </span>
+                  <span
+                    data-testid="document-origin"
+                    style={{
+                      fontSize: '10px',
+                      padding: '2px 6px',
+                      borderRadius: '3px',
+                      color: 'var(--text-muted)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    {doc.origin}
+                  </span>
                   {doc.commit && (
                     <span style={{ 
                       fontSize: '10px',

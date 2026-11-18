@@ -36,13 +36,12 @@ const HIERARCHY: [&str; 3] = ["epic", "planning", "breakdown"];
 /// `container` anchor (REQ-13). A fresh apply wires the `depends_on` edge (B→P),
 /// the `anchor_edge` (C→B), and runs the `move-upstream-to-role` transform onto P.
 fn plan_template() -> GraphTemplate {
-    plan_template_document("{container.dir}/plan.md", Some(DOCUMENT_AREA))
+    plan_template_document("{container.dir}/plan.md")
 }
 
-/// The same `plan`-shaped template with its planning node's document
-/// declaration supplied: the `doc` path template, and the issue-scoped area it
-/// is resolved in (absent for a declaration that names no area).
-fn plan_template_document(doc: &str, doc_area: Option<&str>) -> GraphTemplate {
+/// The same `plan`-shaped template with its planning node's `doc` path
+/// template supplied.
+fn plan_template_document(doc: &str) -> GraphTemplate {
     let toml = r#"
 [[template]]
 name        = "plan"
@@ -57,7 +56,7 @@ applies_to  = ["epic"]
   type        = "planning"
   gates       = ["plan-review"]
   doc         = "@DOC@"
-@AREA@  description = "Planning node for {container.title} ({container.short_id}). Doc: {doc}. Cover: {container.hard_criteria}."
+  description = "Planning node for {container.title} ({container.short_id}). Doc: {doc}. Cover: {container.hard_criteria}."
 
   [[template.nodes]]
   role        = "breakdown"
@@ -75,33 +74,12 @@ applies_to  = ["epic"]
   kind = "move-upstream-to-role"
   role = "planning"
 "#
-    .replace("@DOC@", doc)
-    .replace(
-        "@AREA@",
-        &doc_area
-            .map(|area| format!("  doc_area    = \"{area}\"\n"))
-            .unwrap_or_default(),
-    );
+    .replace("@DOC@", doc);
     TemplateRegistry::from_toml_str(&toml, &HIERARCHY)
         .unwrap()
         .get("plan")
         .unwrap()
         .clone()
-}
-
-/// The issue-scoped area this suite's document declarations name. Unrelated to
-/// the shipped vocabulary, so an area the engine assumed rather than read from
-/// the registry fails these tests.
-const DOCUMENT_AREA: &str = "workspace/notes";
-
-/// Declare [`DOCUMENT_AREA`] as this repository's one issue-scoped area, in both
-/// the captured aggregate the apply engine reads and the config file the query
-/// paths load, so the two views of the registry agree.
-fn declare_document_area(h: &TestHarness) {
-    declare_config(
-        h,
-        &format!("[documentation]\nissue_scoped_areas = [\"{DOCUMENT_AREA}\"]\n"),
-    );
 }
 
 /// Install `config` as this repository's `config.toml`, in both the captured
@@ -122,9 +100,6 @@ fn type_of(issue: &jit::domain::Issue) -> Option<String> {
 }
 
 fn create_epic(h: &TestHarness, title: &str) -> IssueId {
-    // The area a document declaration names is one the repository declares, so
-    // the fixture declares it before a template that names it is applied.
-    declare_document_area(h);
     // A template's gate entries resolve against the repository's own presets
     // and its own gate registry, so the fixture declares every key the `plan`
     // template names — the `container` anchor's `repo-validate` and the bracket
@@ -147,6 +122,7 @@ fn create_epic(h: &TestHarness, title: &str) -> IssueId {
             Priority::Normal,
             vec![],
             vec!["type:epic".to_string(), "area:auth".to_string()],
+            None,
             None,
             None,
             false,
@@ -257,14 +233,12 @@ fn test_apply_resolves_node_doc_location() {
 
     let planning = h.get_issue(&result.created_node_ids_by_role["planning"]);
     // The `{doc}` token resolves into the planning node's DESCRIPTION as an
-    // instruction (where to author and link the plan). REQ-01/REQ-04: the path
-    // sits inside the container's canonical artifact directory — the same
-    // directory the domain resolver reports for the declared area, not a
-    // hand-composed `area/id` path.
+    // instruction (where to author and link the plan): the path sits inside
+    // the directory `jit doc dir` reports for the container.
     let directory = h
         .executor
         .documents()
-        .resolve_issue_artifact_directory(&epic, DOCUMENT_AREA)
+        .resolve_issue_document_directory(&epic)
         .unwrap()
         .directory;
     assert!(
@@ -299,54 +273,13 @@ fn test_apply_resolves_node_doc_location() {
         .any(|d| d.label.as_deref() == Some("plan")));
 }
 
-#[test]
-fn test_apply_resolves_the_declared_document_area_into_the_node_doc_location() {
-    let h = TestHarness::new();
-    declare_document_area(&h);
-    let template = plan_template_document("{container.dir}/plan.md", Some(DOCUMENT_AREA));
-    let epic = create_epic(&h, "Area epic");
-
-    let (result, _w) = h
-        .executor
-        .templates()
-        .apply_template_with(&template, &epic, &container_binding(&epic), false)
-        .unwrap();
-
-    // `jit doc dir` reports the same resolver's answer, so the applied document
-    // path is that canonical directory plus the declared filename — a filename
-    // that repeats no short id, because the directory already names the issue.
-    let directory = h
-        .executor
-        .documents()
-        .resolve_issue_artifact_directory(&epic, DOCUMENT_AREA)
-        .unwrap()
-        .directory;
-    let planning = h.get_issue(&result.created_node_ids_by_role["planning"]);
-    assert!(
-        planning
-            .description
-            .contains(&format!("{directory}/plan.md")),
-        "planning description must carry the document path inside {directory}: {}",
-        planning.description
-    );
-    assert!(
-        directory.starts_with(&format!("{DOCUMENT_AREA}/")) && directory != DOCUMENT_AREA,
-        "the declared area holds a directory the container owns: {directory}"
-    );
-    assert!(
-        !planning.description.contains("{container."),
-        "no declaration field may survive interpolation: {}",
-        planning.description
-    );
-}
-
 /// REQ-01/REQ-06 (jit:0723860e): a repository missing prerequisites of several
 /// kinds learns every one of them from a single failed application.
 #[test]
 fn test_apply_reports_every_unmet_prerequisite_in_one_failure_and_creates_nothing() {
     let h = TestHarness::new();
     // The repository declares a vocabulary of its own and none of the template's
-    // types, its bracket namespace, its gates, or its document area.
+    // types, its bracket namespace, or its gates.
     declare_config(
         &h,
         "[type_hierarchy]\ntypes = { epic = 1 }\n\
@@ -362,6 +295,7 @@ fn test_apply_reports_every_unmet_prerequisite_in_one_failure_and_creates_nothin
             Priority::Normal,
             vec![],
             vec!["type:epic".to_string()],
+            None,
             None,
             None,
             false,
@@ -385,7 +319,7 @@ fn test_apply_reports_every_unmet_prerequisite_in_one_failure_and_creates_nothin
         .iter()
         .map(std::mem::discriminant)
         .collect::<std::collections::HashSet<_>>();
-    assert_eq!(kinds.len(), 4, "every unmet kind in one failure: {error}");
+    assert_eq!(kinds.len(), 3, "every unmet kind in one failure: {error}");
     assert_eq!(h.all_issues().len(), before, "no node may be created");
 }
 
@@ -455,6 +389,7 @@ fn test_apply_rejects_wrong_container_type_and_creates_nothing() {
             Priority::Normal,
             vec![],
             vec!["type:task".to_string()],
+            None,
             None,
             None,
             false,
@@ -555,6 +490,7 @@ fn test_apply_rejects_legacy_planning_only_bracket() {
             Priority::Normal,
             vec![],
             vec!["type:planning".to_string()],
+            None,
             None,
             None,
             false,
@@ -1001,6 +937,7 @@ applies_to  = ["epic"]
                 vec!["type:epic".to_string()],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -1128,6 +1065,7 @@ applies_to  = ["epic"]
             Priority::Normal,
             vec![],
             vec!["type:epic".to_string()],
+            None,
             None,
             None,
             false,

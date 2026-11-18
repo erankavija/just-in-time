@@ -5,10 +5,9 @@
 //! AI agents and automation tools.
 
 use crate::commands::{
-    ArtifactConformanceResponse, ArtifactDirectoryResponse, ContainerProgressResponse,
-    DivergenceResponse, DivergenceView, GateStatusEntry, GraphDepsTreeResponse, GraphRootsResponse,
-    GraphTreeResponse, IssueChildrenResponse, IssueShowResponse, IssueStatusResponse, StateRollup,
-    UpstreamMoveReport,
+    ContainerProgressResponse, DivergenceResponse, DivergenceView, DocumentDirectoryResponse,
+    GateStatusEntry, GraphDepsTreeResponse, GraphRootsResponse, GraphTreeResponse,
+    IssueChildrenResponse, IssueShowResponse, IssueStatusResponse, StateRollup, UpstreamMoveReport,
 };
 use crate::domain::identity::GateKey;
 use crate::domain::Assignee;
@@ -1554,6 +1553,9 @@ pub struct IssueCreateResponse {
     #[serde(flatten)]
     pub issue: IssueShowResponse,
     pub findings: Vec<crate::validation::ReportedFinding>,
+    /// Advice for a creation that omitted an optional input, such as a slug.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
 }
 
 /// Render a single top-level field of a serialized issue value as plain text.

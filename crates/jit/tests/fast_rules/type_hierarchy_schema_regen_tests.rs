@@ -41,6 +41,7 @@ fn create_typed(worktree: &std::path::Path, type_label: &str) -> Vec<String> {
             vec![type_label.to_string()],
             None,
             None,
+            None,
             false,
         )
         .unwrap()

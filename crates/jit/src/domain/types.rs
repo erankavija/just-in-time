@@ -5,7 +5,7 @@
 
 use crate::declarations::GateStage;
 use crate::domain::gate_findings::GateFindings;
-use crate::domain::identity::{GateKey, GateRunId, IssueId, ProfileId};
+use crate::domain::identity::{GateKey, GateRunId, IssueId, IssueSlug, ProfileId};
 use crate::domain::vocabulary::wire_vocabulary;
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
@@ -336,6 +336,11 @@ pub struct Issue {
     pub id: IssueId,
     /// Short summary of the issue
     pub title: String,
+    /// Name its document directory carries after the short id, chosen at
+    /// creation ([`DocumentDirectoryName`](crate::domain::issue_documents::DocumentDirectoryName)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<String>")]
+    pub slug: Option<IssueSlug>,
     /// Detailed description and acceptance criteria
     pub description: String,
     /// Current lifecycle state
@@ -414,6 +419,8 @@ pub struct Issue {
 struct IssueWire {
     id: IssueId,
     title: String,
+    #[serde(default)]
+    slug: Option<IssueSlug>,
     description: String,
     state: State,
     priority: Priority,
@@ -453,6 +460,7 @@ impl TryFrom<IssueWire> for Issue {
         Ok(Self {
             id: wire.id,
             title: wire.title,
+            slug: wire.slug,
             description: wire.description,
             state: wire.state,
             priority: wire.priority,
@@ -502,6 +510,7 @@ impl Issue {
         Self {
             id,
             title,
+            slug: None,
             description,
             state: State::Backlog,
             priority: Priority::Normal,

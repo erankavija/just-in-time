@@ -42,7 +42,7 @@ const UNPINNED_REVISION: &str = "HEAD";
 /// Failure to derive or resolve a document reference's evidence.
 #[derive(Debug, Error)]
 pub enum DocumentReferenceError {
-    /// The reference's path is not a repository-relative worktree path.
+    /// The reference's path is not a repository-relative path.
     #[error(transparent)]
     Path(#[from] RepositoryLayoutError),
     /// The image does not carry the requested evidence.
@@ -76,7 +76,7 @@ impl DocumentReferenceRequests {
                 pinned: (commit.to_string(), document.path.clone()),
             },
             None => Self {
-                worktree: Some(VirtualPath::worktree(&document.path)?),
+                worktree: Some(VirtualPath::from_repository_relative(&document.path)?),
                 pinned: (UNPINNED_REVISION.to_string(), document.path.clone()),
             },
         })

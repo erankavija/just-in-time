@@ -36,6 +36,7 @@ fn create_labeled(
             labels.iter().map(|l| l.to_string()).collect(),
             None,
             None,
+            None,
             false,
         )
         .unwrap()

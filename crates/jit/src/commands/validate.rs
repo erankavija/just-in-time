@@ -1569,7 +1569,7 @@ pub(super) fn plan_document_paths(
     issues
         .iter()
         .filter_map(|issue| crate::templates::plan_document_ref(issue, &by_id, &config.templates))
-        .map(|plan| Ok(crate::repository_state::VirtualPath::worktree(&plan.path)?))
+        .map(|plan| Ok(crate::repository_state::VirtualPath::from_repository_relative(&plan.path)?))
         .collect()
 }
 
@@ -2452,6 +2452,7 @@ mod tests {
                 vec!["type:taks".to_string()],
                 None,
                 None,
+                None,
                 true,
             )
             .unwrap()
@@ -2518,6 +2519,7 @@ mod tests {
                 Priority::Normal,
                 Vec::new(),
                 vec!["type:taks".to_string()],
+                None,
                 None,
                 None,
                 true,
@@ -3038,6 +3040,7 @@ depends_on = ["planning"]
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 labels,
+                None,
                 None,
                 None,
                 false,

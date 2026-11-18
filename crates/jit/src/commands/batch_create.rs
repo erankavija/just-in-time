@@ -90,6 +90,9 @@ pub struct BatchIssueDef {
     /// Symbolic `key`s of other entries in the same file this issue depends on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub depends_on: Vec<String>,
+    /// Document directory slug stored on the issue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slug: Option<crate::domain::identity::IssueSlug>,
     /// Opaque authoring metadata accepted from planning manifests. It is never
     /// interpreted, stored on an issue, or included in batch export.
     #[serde(default, skip_serializing)]
@@ -261,6 +264,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     ///         labels: vec![],
     ///         gates: vec![],
     ///         depends_on: vec![],
+    ///         slug: None,
     ///         planning: None,
     ///     },
     ///     BatchIssueDef {
@@ -272,6 +276,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     ///         labels: vec![],
     ///         gates: vec![],
     ///         depends_on: vec!["spec".into()],
+    ///         slug: None,
     ///         planning: None,
     ///     },
     /// ];
@@ -553,6 +558,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
         issue.priority = def.priority.unwrap_or(Priority::Normal);
         issue.gates_required = def.gates.clone();
         issue.labels = labels;
+        issue.slug = def.slug.clone();
         issue
     }
 
@@ -676,6 +682,7 @@ mod tests {
             labels: vec![],
             gates: vec![],
             depends_on: deps.iter().map(|s| s.to_string()).collect(),
+            slug: None,
             planning: None,
         }
     }

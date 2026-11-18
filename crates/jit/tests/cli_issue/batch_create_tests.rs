@@ -458,3 +458,70 @@ fn test_batch_create_dry_run_human_output_and_validation_error_match_creation() 
     assert_eq!(dry.stderr, create.stderr);
     assert_eq!(count_issues(&temp), 0);
 }
+
+#[test]
+fn test_batch_create_stores_each_entry_slug_and_hints_when_one_is_absent() {
+    let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
+    let temp = JitCli::with_repository(taxonomy.temp);
+    let leaf = leaf_type(&taxonomy.taxonomy);
+    let file = write_batch(
+        &temp,
+        &format!(
+            r#"[
+          {{ "key": "named", "title": "Named", "type": "{leaf}", "slug": "named-work" }},
+          {{ "key": "bare", "title": "Bare", "type": "{leaf}" }}
+        ]"#
+        ),
+    );
+
+    let created = temp
+        .run_json([
+            "issue",
+            "batch-create",
+            "--from-json",
+            file.to_str().unwrap(),
+        ])
+        .unwrap();
+    assert!(created["hint"]
+        .as_str()
+        .is_some_and(|hint| hint.contains("slug")));
+    let show = |key: &str| {
+        temp.run_json(["issue", "show", created["ids"][key].as_str().unwrap()])
+            .unwrap()
+    };
+    assert_eq!(show("named")["slug"], "named-work");
+    assert!(show("bare").get("slug").is_none());
+}
+
+#[test]
+fn test_batch_create_rejects_an_entry_slug_that_is_not_lowercase_kebab_and_creates_nothing() {
+    let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
+    let temp = JitCli::with_repository(taxonomy.temp);
+    let leaf = leaf_type(&taxonomy.taxonomy);
+    let file = write_batch(
+        &temp,
+        &format!(
+            r#"[
+          {{ "key": "good", "title": "Good", "type": "{leaf}", "slug": "good" }},
+          {{ "key": "bad", "title": "Bad", "type": "{leaf}", "slug": "Not_Kebab" }}
+        ]"#
+        ),
+    );
+
+    let output = temp
+        .command([
+            "issue",
+            "batch-create",
+            "--from-json",
+            file.to_str().unwrap(),
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("Not_Kebab"),
+        "{output:?}"
+    );
+    assert_eq!(count_issues(&temp), 0);
+}

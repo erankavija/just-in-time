@@ -61,6 +61,7 @@ fn test_create_enforce_rule_blocks_without_force() {
         vec!["type:epic".to_string()],
         None,
         None,
+        None,
         false,
     );
     assert!(result.is_err(), "enforce rule must block the create");
@@ -95,6 +96,7 @@ fn test_create_satisfying_issue_passes() {
         vec!["type:epic".to_string(), "req:REQ-01".to_string()],
         None,
         None,
+        None,
         false,
     );
     assert!(result.is_ok(), "a satisfying epic must be created");
@@ -122,6 +124,7 @@ fn test_create_force_bypasses_and_logs_event() {
             Priority::Normal,
             vec![],
             vec!["type:epic".to_string()],
+            None,
             None,
             None,
             true, // --force
@@ -175,6 +178,7 @@ assert = { require-label = { label = "req:*", min = 1 } }
             vec!["type:epic".to_string()],
             None,
             None,
+            None,
             false,
         )
         .expect("a warn rule must not block");
@@ -225,6 +229,7 @@ assert = { json-schema = "schemas/needs-sections.json" }
         vec!["type:epic".to_string()],
         None,
         None,
+        None,
         false,
     );
     assert!(
@@ -260,6 +265,7 @@ assert = { label-coverage = { child-state = "done" } }
         Priority::Normal,
         vec![],
         vec!["type:epic".to_string()],
+        None,
         None,
         None,
         false,
@@ -298,6 +304,7 @@ assert = { type-hierarchy = { kind = "orphan-leaf" } }
             Priority::Normal,
             vec![],
             labels,
+            None,
             None,
             None,
             false,
@@ -736,6 +743,7 @@ fn test_create_evaluates_rules_against_post_autopromote_shape() {
         vec!["type:task".to_string()], // no req: label
         None,
         None,
+        None,
         false,
     );
     assert!(
@@ -754,6 +762,7 @@ fn test_create_evaluates_rules_against_post_autopromote_shape() {
             Priority::Normal,
             vec![],
             vec!["type:task".to_string(), "req:REQ-1".to_string()],
+            None,
             None,
             None,
             false,
@@ -860,6 +869,7 @@ fn test_force_bypass_event_emitted_after_successful_create_publication() {
             vec!["type:epic".to_string()],
             None,
             None,
+            None,
             true, // --force
         )
         .expect("force must allow the create");
@@ -904,6 +914,7 @@ fn test_no_bypass_event_when_publication_fails() {
         vec!["type:epic".to_string()],
         None,
         None,
+        None,
         true, // --force: would bypass, but the save will fail
     );
     assert!(result.is_err(), "the failing save must surface an error");
@@ -941,6 +952,7 @@ fn test_ordinary_rejection_is_not_logged() {
         Priority::Normal,
         vec![],
         vec!["type:epic".to_string()],
+        None,
         None,
         None,
         false,

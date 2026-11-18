@@ -69,6 +69,7 @@ fn test_check_gate_records_its_run_evidence_with_the_issue_verdict_it_explains()
             vec![format!("type:{}", taxonomy.type_at_level(4))],
             None,
             None,
+            None,
             false,
         )
         .expect("create issue requiring durability gate")

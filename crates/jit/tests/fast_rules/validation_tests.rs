@@ -25,6 +25,7 @@ fn test_validation_detects_broken_dependency() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -39,6 +40,7 @@ fn test_validation_detects_broken_dependency() {
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,
@@ -82,6 +84,7 @@ fn test_validation_detects_cycle() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -95,6 +98,7 @@ fn test_validation_detects_cycle() {
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,
@@ -135,6 +139,7 @@ fn test_validation_passes_with_valid_graph() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -150,6 +155,7 @@ fn test_validation_passes_with_valid_graph() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -163,6 +169,7 @@ fn test_validation_passes_with_valid_graph() {
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,
@@ -191,6 +198,7 @@ fn test_validation_detects_multiple_broken_dependencies() {
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,
@@ -236,6 +244,7 @@ fn test_validation_detects_invalid_gate_reference() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -268,6 +277,7 @@ fn test_validation_detects_isolated_issues() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -282,6 +292,7 @@ fn test_validation_detects_isolated_issues() {
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,
@@ -301,6 +312,7 @@ fn test_validation_detects_isolated_issues() {
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,
@@ -333,6 +345,7 @@ fn test_validation_passes_with_all_connected_issues() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -349,6 +362,7 @@ fn test_validation_passes_with_all_connected_issues() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()
@@ -363,6 +377,7 @@ fn test_validation_passes_with_all_connected_issues() {
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,
@@ -393,6 +408,7 @@ fn test_validation_passes_with_single_issue() {
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,

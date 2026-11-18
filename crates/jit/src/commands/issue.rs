@@ -97,6 +97,10 @@ pub struct IssueShowResponse {
     /// Short ID (first 8 chars of the full UUID), for human-readable references.
     pub short_id: String,
     pub title: String,
+    /// Document directory slug chosen at creation; absent when none was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<String>")]
+    pub slug: Option<crate::domain::identity::IssueSlug>,
     pub description: String,
     pub state: State,
     pub priority: Priority,
@@ -123,7 +127,8 @@ pub struct IssueShowResponse {
     /// latest run.
     pub gates: Vec<GateView>,
     pub context: std::collections::HashMap<String, String>,
-    pub documents: Vec<crate::domain::DocumentReference>,
+    /// The issue's document listing ([`DocumentOps::issue_documents`]).
+    pub documents: Vec<crate::domain::issue_documents::ListedDocument>,
     pub labels: Vec<String>,
     /// Per-issue content format override; absent means the repo default applies.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -200,6 +205,7 @@ impl IssueShowResponse {
             short_id: issue.short_id(),
             id: issue.id,
             title: issue.title,
+            slug: issue.slug,
             description: issue.description,
             state: issue.state,
             priority: issue.priority,
@@ -212,7 +218,12 @@ impl IssueShowResponse {
             unmet_dependencies,
             gates,
             context: issue.context,
-            documents: issue.documents,
+            // The stored references alone; `show_response` lists the directory.
+            documents: issue
+                .documents
+                .into_iter()
+                .map(crate::domain::issue_documents::ListedDocument::external)
+                .collect(),
             labels: issue.labels,
             content_format: issue.content_format,
             created_at: issue.created_at.to_rfc3339(),
@@ -587,6 +598,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
         mut labels: Vec<String>,
         content_format: Option<crate::domain::ContentFormat>,
         issue_type: Option<String>,
+        slug: Option<crate::domain::identity::IssueSlug>,
         force: bool,
     ) -> Result<IssueCreation>
     where
@@ -610,6 +622,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
         issue.gates_required = gates;
         issue.labels = labels;
         issue.content_format = content_format;
+        issue.slug = slug;
 
         // REQ-02: when `--type` was explicitly provided, hard-reject an undeclared
         // kind through the SAME rule engine the write uses
@@ -784,7 +797,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// let new = |title: &str| {
     ///     executor
     ///         .issues().create_issue(title.into(), String::new(), Priority::Normal,
-    ///             vec![], vec![], None, None, false)
+    ///             vec![], vec![], None, None, None, false)
     ///         .unwrap()
     ///         .issue.id
     /// };
@@ -849,7 +862,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// let new = |title: &str| {
     ///     executor
     ///         .issues().create_issue(title.into(), String::new(), Priority::Normal,
-    ///             vec![], vec![], None, None, false)
+    ///             vec![], vec![], None, None, None, false)
     ///         .unwrap()
     ///         .issue.id
     /// };
@@ -3172,6 +3185,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                     vec![],
                     None,
                     None,
+                    None,
                     false,
                 )
                 .unwrap()
@@ -3226,6 +3240,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                     crate::domain::Priority::Normal,
                     vec![],
                     vec![],
+                    None,
                     None,
                     None,
                     false,
@@ -3453,6 +3468,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .unwrap()
@@ -3466,6 +3482,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 crate::domain::Priority::Normal,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,
@@ -3601,6 +3618,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 vec![],
                 None,
                 Some(declared.clone()),
+                None,
                 false,
             )
             .expect("a declared --type kind must be accepted")
@@ -3643,6 +3661,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 vec![],
                 None,
                 Some("xyzzy-unknown-type".to_string()),
+                None,
                 false,
             )
             .expect_err("an undeclared --type kind must be rejected");
@@ -4449,6 +4468,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 crate::domain::Priority::High,
                 vec![],
                 vec!["type:task".to_string()],
+                None,
                 None,
                 None,
                 false,
