@@ -8,9 +8,16 @@
   "first_ready_at": "2026-11-18T21:11:13.497888495Z",
   "gates_required": [
     "cargo-ci",
-    "code-review"
+    "code-review",
+    "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "docs-mechanical": {
+      "status": "pending",
+      "updated_at": "2026-11-18T21:38:56.674330947Z",
+      "updated_by": null
+    }
+  },
   "id": "a69e3988-5fe2-44b5-9817-81dedc25e431",
   "labels": [
     "type:task",
@@ -30,5 +37,5 @@
   "priority": "normal",
   "state": "ready",
   "title": "Registries are edited as TOML and checked by one validation command",
-  "updated_at": "2026-11-18T21:11:20.056138281Z"
+  "updated_at": "2026-11-18T21:38:56.674330947Z"
 }

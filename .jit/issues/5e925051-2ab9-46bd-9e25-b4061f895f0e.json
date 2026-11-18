@@ -8,9 +8,16 @@
   "first_ready_at": "2026-11-18T21:11:13.497888495Z",
   "gates_required": [
     "cargo-ci",
-    "code-review"
+    "code-review",
+    "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "docs-mechanical": {
+      "status": "pending",
+      "updated_at": "2026-11-18T21:38:56.578805601Z",
+      "updated_by": null
+    }
+  },
   "id": "5e925051-2ab9-46bd-9e25-b4061f895f0e",
   "labels": [
     "type:task",
@@ -29,5 +36,5 @@
   "priority": "normal",
   "state": "ready",
   "title": "Each issue, dependency and gate capability has one command spelling",
-  "updated_at": "2026-11-18T21:11:19.801648536Z"
+  "updated_at": "2026-11-18T21:38:56.578805601Z"
 }

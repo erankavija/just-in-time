@@ -9,9 +9,16 @@
   "gates_required": [
     "cargo-ci",
     "code-review",
-    "npm-ci"
+    "npm-ci",
+    "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "docs-mechanical": {
+      "status": "pending",
+      "updated_at": "2026-11-18T21:38:56.485014004Z",
+      "updated_by": null
+    }
+  },
   "id": "f8077672-fac7-4112-9f61-8256de02fae4",
   "labels": [
     "type:task",
@@ -31,5 +38,5 @@
   "priority": "normal",
   "state": "ready",
   "title": "Commands that wrap git, cat, tail and jq are removed",
-  "updated_at": "2026-11-18T21:11:19.494868216Z"
+  "updated_at": "2026-11-18T21:38:56.485014004Z"
 }

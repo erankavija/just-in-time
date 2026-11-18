@@ -26716,3 +26716,12 @@
 {"fields":["labels"],"id":"9a84b92b-6aef-48a3-830f-9b888879de26","issue_id":"47f1f24a-191b-4d44-9e8f-0fba46a64440","timestamp":"2026-11-18T21:11:20.359981964Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["dependencies"],"id":"e175de53-d13b-4585-b94e-3ad0024712e5","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-18T21:11:21.373320767Z","type":"issue_updated","updated_by":"dependency-add"}
 {"fields":["documents"],"id":"38f433a4-6f2b-4e45-b804-e1af4614f9dd","issue_id":"bba2903f-10ea-4721-ac0d-18c611b9d9de","timestamp":"2026-11-18T21:12:06.147257752Z","type":"issue_updated","updated_by":"doc-add"}
+{"gate_key":"docs-mechanical","id":"265ab6fc-3932-4aa7-a44e-99924009b4db","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T21:38:56.290600883Z","type":"gate_added"}
+{"gate_key":"docs-mechanical","id":"ba6578ec-29c7-40d7-bb59-c83380f06cea","issue_id":"0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0","timestamp":"2026-11-18T21:38:56.384759582Z","type":"gate_added"}
+{"gate_key":"docs-mechanical","id":"dbd9ba26-1838-4d8f-b6c9-61dc26a172bc","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-18T21:38:56.485014004Z","type":"gate_added"}
+{"gate_key":"docs-mechanical","id":"642070bf-e2bc-45c4-8c22-592be6587b9b","issue_id":"5e925051-2ab9-46bd-9e25-b4061f895f0e","timestamp":"2026-11-18T21:38:56.578805601Z","type":"gate_added"}
+{"gate_key":"docs-mechanical","id":"1d587926-0172-499d-9bd8-8a9a0ac21f9c","issue_id":"a69e3988-5fe2-44b5-9817-81dedc25e431","timestamp":"2026-11-18T21:38:56.674330947Z","type":"gate_added"}
+{"gate_key":"npm-ci","id":"b50f794a-2d36-443d-b774-e7571ef85ec0","issue_id":"0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0","timestamp":"2026-11-18T21:38:56.769631781Z","type":"gate_added"}
+{"assignee":"agent:lead-bba2903f","id":"30500cda-1f79-48f6-ade6-fe7c7249bdda","issue_id":"bba2903f-10ea-4721-ac0d-18c611b9d9de","timestamp":"2026-11-18T21:39:07.058353205Z","type":"issue_claimed"}
+{"from":"ready","id":"8d45eeab-f973-4c60-938c-8c54c4d42921","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T21:39:07.217687386Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:worker-ed7f6f5f","id":"ed29809b-ebf4-448e-ab58-b91aff7f1011","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T21:39:07.217687386Z","type":"issue_claimed"}

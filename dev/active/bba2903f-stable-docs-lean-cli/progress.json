@@ -1,0 +1,89 @@
+{
+  "epic_id": "bba2903f-10ea-4721-ac0d-18c611b9d9de",
+  "epic_short_id": "bba2903f",
+  "current_wave": 1,
+  "wave_policy": "Serial: every code task edits crates/jit/src/cli.rs, output.rs, docs/reference/cli-commands.md and skills (plan RISK-1); 47f1f24a last because it moves dev/ trees the others' docs cite.",
+  "baseline": {
+    "rev": "7728baa911f7c369c3e722c6378f4f9a2dfa3176",
+    "production_lines_crates_jit": 78983,
+    "command": "python3 scripts/production-lines.py <rev>"
+  },
+  "waves": [
+    {
+      "wave_number": 1,
+      "issues": [
+        {
+          "id": "ed7f6f5f-ffb0-4172-99c4-1003e3531a4d",
+          "short_id": "ed7f6f5f",
+          "title": "Each issue owns one document directory in the data root",
+          "status": "in_progress"
+        }
+      ]
+    },
+    {
+      "wave_number": 2,
+      "issues": [
+        {
+          "id": "0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0",
+          "short_id": "0efc3ea2",
+          "title": "Archival and artifact relocation machinery is removed",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "wave_number": 3,
+      "issues": [
+        {
+          "id": "f8077672-fac7-4112-9f61-8256de02fae4",
+          "short_id": "f8077672",
+          "title": "Commands that wrap git, cat, tail and jq are removed",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "wave_number": 4,
+      "issues": [
+        {
+          "id": "5e925051-2ab9-46bd-9e25-b4061f895f0e",
+          "short_id": "5e925051",
+          "title": "Each issue, dependency and gate capability has one command spelling",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "wave_number": 5,
+      "issues": [
+        {
+          "id": "a69e3988-5fe2-44b5-9817-81dedc25e431",
+          "short_id": "a69e3988",
+          "title": "Registries are edited as TOML and checked by one validation command",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "wave_number": 6,
+      "issues": [
+        {
+          "id": "47f1f24a-191b-4d44-9e8f-0fba46a64440",
+          "short_id": "47f1f24a",
+          "title": "This repository's issue documents live in the data root",
+          "status": "pending"
+        }
+      ]
+    }
+  ],
+  "created_during_execution": [],
+  "escalations": [
+    {
+      "kind": "gate change",
+      "decision": "User approved: docs-mechanical added to ed7f6f5f, 0efc3ea2, f8077672, 5e925051, a69e3988; npm-ci added to 0efc3ea2."
+    }
+  ],
+  "rework_counts": {},
+  "surfaced_pitfalls": [],
+  "started_at": "2026-11-18T21:39:17.224620+00:00"
+}

@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:worker-ed7f6f5f",
+  "claimed_at": "2026-11-18T21:39:07.217687386Z",
   "context": {},
   "created_at": "2026-11-18T21:11:13.497888495Z",
   "dependencies": [],
@@ -9,9 +10,16 @@
   "gates_required": [
     "cargo-ci",
     "code-review",
-    "npm-ci"
+    "npm-ci",
+    "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "docs-mechanical": {
+      "status": "pending",
+      "updated_at": "2026-11-18T21:38:56.290600883Z",
+      "updated_by": null
+    }
+  },
   "id": "ed7f6f5f-ffb0-4172-99c4-1003e3531a4d",
   "labels": [
     "type:task",
@@ -31,7 +39,7 @@
     "satisfies:bba2903f/REQ-12"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Each issue owns one document directory in the data root",
-  "updated_at": "2026-11-18T21:11:18.916257584Z"
+  "updated_at": "2026-11-18T21:39:07.217687386Z"
 }

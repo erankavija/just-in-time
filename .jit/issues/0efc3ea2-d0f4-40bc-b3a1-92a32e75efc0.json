@@ -9,9 +9,22 @@
   "documents": [],
   "gates_required": [
     "cargo-ci",
-    "code-review"
+    "code-review",
+    "docs-mechanical",
+    "npm-ci"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "docs-mechanical": {
+      "status": "pending",
+      "updated_at": "2026-11-18T21:38:56.384759582Z",
+      "updated_by": null
+    },
+    "npm-ci": {
+      "status": "pending",
+      "updated_at": "2026-11-18T21:38:56.769631781Z",
+      "updated_by": null
+    }
+  },
   "id": "0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0",
   "labels": [
     "type:task",
@@ -31,5 +44,5 @@
   "priority": "normal",
   "state": "backlog",
   "title": "Archival and artifact relocation machinery is removed",
-  "updated_at": "2026-11-18T21:11:19.170478687Z"
+  "updated_at": "2026-11-18T21:38:56.769631781Z"
 }
