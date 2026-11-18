@@ -86,8 +86,7 @@ applies_to  = ["epic"]           # container types that require a bracket
   role        = "planning"       # node P
   type        = "planning"       # P's issue type (must exist in [type_hierarchy])
   gates       = ["plan-review"]  # review checkpoint applied to P
-  doc_area    = "dev/active"     # issue-scoped area {container.dir} resolves in
-  doc         = "{container.dir}/plan.md"
+  doc         = "{container.dir}/plan.md"  # inside the directory C owns
 
   [[template.nodes]]
   role        = "breakdown"      # node B
@@ -112,10 +111,9 @@ The research example is identical in shape, with `goal` substituted for `epic`
 The engine hardcodes **none** of these names — `epic`/`goal`, `planning`,
 `breakdown`, and the gate names are all read from the template.
 
-`doc_area` and `doc` place `P`'s plan in the canonical artifact directory `C` owns
-in `dev/active` — the directory `jit doc dir <C> dev/active` prints — so the
-filename beside it is the artifact's own name, `plan.md`. Both fields are
-specified under
+`doc` places `P`'s plan in the document directory `C` owns — the directory
+`jit doc dir <C>` prints — so the filename beside it is the document's own
+name, `plan.md`. The field is specified under
 [Node document fields](../reference/configuration.md#node-document-fields).
 To make `P`'s plan an inline body rather than an external file, omit the `doc`
 field.
@@ -334,7 +332,7 @@ the `brackets:` label all come from `.jit/templates.toml`) and in one step:
   the pure closure node).
 
 If the repository lacks any declaration the template names (a node type, a
-label namespace, a gate, or the `doc_area`), apply creates nothing and one
+label namespace, or a gate), apply creates nothing and one
 failure lists every unmet requirement by kind; see
 [`jit apply`](../reference/cli-commands.md#jit-apply).
 
@@ -349,7 +347,7 @@ jit graph deps epic-123
 ## Step 6 — Write and review the plan
 
 Author and link two artifacts to `P`, both inside the directory
-`jit doc dir <C> dev/active` resolves:
+`jit doc dir <C>` resolves:
 
 - `plan.md`: concise shared architecture, decisions, risks, sources, and a
   generated overview;
@@ -360,7 +358,7 @@ Validate the manifest, check the generated region, and run native validation
 without allocating ids or writing issues/events:
 
 ```bash
-DIR="$(jit doc dir <C> dev/active)"
+DIR="$(jit doc dir <C>)"
 .agents/skills/jit-planning-lead/scripts/breakdown_manifest.py validate \
   "$DIR/breakdown.json" --config .jit/config.toml \
   --plan "$DIR/plan.md" \

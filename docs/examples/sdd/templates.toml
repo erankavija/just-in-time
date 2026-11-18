@@ -24,8 +24,7 @@ applies_to  = ["epic"]           # container types this template may be applied 
   role        = "planning"
   type        = "planning"       # must exist in [type_hierarchy] at apply
   gates       = ["plan-review"]  # gate names: a project preset, or a registry key
-  doc_area    = "dev/active"     # issue-scoped area {container.dir} resolves in
-  doc         = "{container.dir}/plan.md"
+  doc         = "{container.dir}/plan.md"  # inside the directory the container owns
   description = "Planning node for {container.title} ({container.short_id}). Produce the plan that decomposes this container before fan-out: address its [hard] success criteria and make it concrete enough to break into well-ordered work. Author the plan at {doc} and link it to this node once written."
 
   [[template.nodes]]

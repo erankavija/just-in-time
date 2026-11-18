@@ -673,7 +673,7 @@ fn test_init_documentation_block_is_active_configuration_naming_only_typed_keys(
         managed_paths: Some(Vec::new()),
         archive_root: Some(String::new()),
         permanent_paths: Some(Vec::new()),
-        issue_scoped_areas: Some(Vec::new()),
+        root: Some("docs".to_string().try_into().unwrap()),
         citation_scan_roots: Some(Vec::new()),
     })
     .unwrap();
@@ -772,10 +772,6 @@ fn test_init_documentation_policy_is_the_default_package_declaration() {
         policy.permanent_paths(),
         declared_set(manifest, SetStringTarget::DocumentationPermanentPaths),
     );
-    assert_eq!(
-        policy.issue_scoped_areas(),
-        declared_set(manifest, SetStringTarget::DocumentationIssueScopedAreas),
-    );
 }
 
 /// The one scalar value a manifest contributes to `target`.
@@ -808,46 +804,6 @@ fn declared_set(manifest: &ProfilePackageModel, target: SetStringTarget) -> Vec<
         .collect::<Vec<_>>();
     assert!(!declared.is_empty(), "the package declares {target:?}");
     declared
-}
-
-#[test]
-fn test_init_with_the_default_package_authors_an_issue_scoped_registry_the_query_accepts() {
-    let cli = JitCli::uninitialised().unwrap();
-    let package = jit::test_utils::stage_repository_packages(cli.root(), DEFAULT_PACKAGE);
-    let out = cli
-        .command(["init", "--profile"])
-        .arg(&package)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "profiled init failed: {out:?}");
-
-    let policy = packaged_documentation_policy(cli.root());
-    // Active configuration, not commented-out guidance: the application writes
-    // the registry into the file, so the accessor reads it rather than answering
-    // from an absent key.
-    let registry = policy
-        .issue_scoped_areas
-        .clone()
-        .expect("the applied policy should author its issue-scoped area registry");
-    assert!(!registry.is_empty());
-
-    // Every declared entry is a distinct area beneath the development root, and
-    // the membership query accepts exactly what the package declared.
-    let development_root = policy.development_root();
-    for area in &registry {
-        assert!(
-            contains_path(&development_root, area) && *area != development_root,
-            "{area} should be a distinct area under {development_root}"
-        );
-        assert!(
-            policy.is_issue_scoped_area(area),
-            "the membership query should accept the declared area {area}"
-        );
-    }
-
-    // An area the registry does not declare is rejected, so a caller naming one
-    // can be refused rather than silently handed a path.
-    assert!(!policy.is_issue_scoped_area(&format!("{development_root}/undeclared-area")));
 }
 
 #[test]

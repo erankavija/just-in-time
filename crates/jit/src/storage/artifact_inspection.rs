@@ -50,12 +50,7 @@ pub(crate) fn scan_citation_index<S: IssueStore>(
             .iter()
             .any(|outer| outer != *root && contains_path(outer, root))
     }) {
-        match inspect_artifact_evidence_with_policy(
-            storage,
-            root,
-            ArtifactListingScope::RecursiveFiles,
-            PermissionDeniedPolicy::Skip,
-        )? {
+        match inspect_artifact_evidence(storage, root, ArtifactListingScope::RecursiveFiles)? {
             ArtifactEvidence::File(bytes) => record(root, &bytes),
             ArtifactEvidence::Directory { entries, .. } => {
                 for entry in entries {
@@ -75,26 +70,9 @@ fn read_scanned_file<S: IssueStore>(
     storage: &S,
     path: String,
 ) -> Result<Option<(String, Vec<u8>)>, PathReadError> {
-    match inspect_artifact_evidence_with_policy(
-        storage,
-        &path,
-        ArtifactListingScope::MetadataOnly,
-        PermissionDeniedPolicy::Skip,
-    )? {
+    match inspect_artifact_evidence(storage, &path, ArtifactListingScope::MetadataOnly)? {
         ArtifactEvidence::File(bytes) => Ok(Some((path, bytes))),
         _ => Ok(None),
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PermissionDeniedPolicy {
-    Hard,
-    Skip,
-}
-
-impl PermissionDeniedPolicy {
-    fn skips(self, error: &(dyn std::error::Error + 'static)) -> bool {
-        self == Self::Skip && is_permission_denied(error)
     }
 }
 
@@ -121,25 +99,12 @@ fn is_permission_denied(error: &(dyn std::error::Error + 'static)) -> bool {
     false
 }
 
-/// Inspect one repository-relative path without following any symlink component.
-pub(crate) fn inspect_artifact_evidence<S: IssueStore>(
+/// Inspect one repository-relative path without following any symlink
+/// component; a permission-denied entry is unsupported or skipped.
+fn inspect_artifact_evidence<S: IssueStore>(
     storage: &S,
     path: &str,
     listing_scope: ArtifactListingScope,
-) -> Result<ArtifactEvidence, PathReadError> {
-    inspect_artifact_evidence_with_policy(
-        storage,
-        path,
-        listing_scope,
-        PermissionDeniedPolicy::Hard,
-    )
-}
-
-fn inspect_artifact_evidence_with_policy<S: IssueStore>(
-    storage: &S,
-    path: &str,
-    listing_scope: ArtifactListingScope,
-    permission_denied: PermissionDeniedPolicy,
 ) -> Result<ArtifactEvidence, PathReadError> {
     let relative = match RootRelativePath::parse(path) {
         Ok(relative) if !relative.is_root() => relative,
@@ -147,7 +112,7 @@ fn inspect_artifact_evidence_with_policy<S: IssueStore>(
     };
     let layout = storage.repository_layout().map_err(PathReadError::Other)?;
     let root = open_absolute_dir_nofollow(layout.worktree_root()).map_err(other)?;
-    inspect_artifact_from_root(&root, path, &relative, listing_scope, permission_denied)
+    inspect_artifact_from_root(&root, path, &relative, listing_scope)
 }
 
 fn inspect_artifact_from_root(
@@ -155,7 +120,6 @@ fn inspect_artifact_from_root(
     path: &str,
     relative: &RootRelativePath,
     listing_scope: ArtifactListingScope,
-    permission_denied: PermissionDeniedPolicy,
 ) -> Result<ArtifactEvidence, PathReadError> {
     let components = relative
         .as_path()
@@ -172,9 +136,7 @@ fn inspect_artifact_from_root(
             Err(error) if error.kind() == ErrorKind::NotFound => {
                 return Ok(ArtifactEvidence::Missing)
             }
-            Err(error) if permission_denied.skips(&error) => {
-                return Ok(ArtifactEvidence::Unsupported)
-            }
+            Err(error) if is_permission_denied(&error) => return Ok(ArtifactEvidence::Unsupported),
             Err(error) => return Err(error.into()),
         };
         if metadata.is_symlink() {
@@ -182,16 +144,14 @@ fn inspect_artifact_from_root(
         }
         parent = match open_child_dir_nofollow(&parent, component) {
             Ok(parent) => parent,
-            Err(error) if permission_denied.skips(&error) => {
-                return Ok(ArtifactEvidence::Unsupported)
-            }
+            Err(error) if is_permission_denied(&error) => return Ok(ArtifactEvidence::Unsupported),
             Err(error) => return Err(other(error)),
         };
     }
     let metadata = match parent.symlink_metadata(leaf) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(ArtifactEvidence::Missing),
-        Err(error) if permission_denied.skips(&error) => return Ok(ArtifactEvidence::Unsupported),
+        Err(error) if is_permission_denied(&error) => return Ok(ArtifactEvidence::Unsupported),
         Err(error) => return Err(error.into()),
     };
     if metadata.is_symlink() {
@@ -200,14 +160,12 @@ fn inspect_artifact_from_root(
     if metadata.is_file() {
         let mut file = match open_regular_file_nofollow(&parent, &leaf.to_string_lossy()) {
             Ok(file) => file,
-            Err(error) if permission_denied.skips(&error) => {
-                return Ok(ArtifactEvidence::Unsupported)
-            }
+            Err(error) if is_permission_denied(&error) => return Ok(ArtifactEvidence::Unsupported),
             Err(error) => return Err(other(error)),
         };
         let mut bytes = Vec::new();
         if let Err(error) = file.read_to_end(&mut bytes) {
-            if permission_denied.skips(&error) {
+            if is_permission_denied(&error) {
                 return Ok(ArtifactEvidence::Unsupported);
             }
             return Err(error.into());
@@ -219,18 +177,14 @@ fn inspect_artifact_from_root(
     }
     let directory = match open_child_dir_nofollow(&parent, leaf) {
         Ok(directory) => directory,
-        Err(error) if permission_denied.skips(&error) => return Ok(ArtifactEvidence::Unsupported),
+        Err(error) if is_permission_denied(&error) => return Ok(ArtifactEvidence::Unsupported),
         Err(error) => return Err(other(error)),
     };
     let entries = match listing_scope {
         ArtifactListingScope::MetadataOnly => Vec::new(),
         ArtifactListingScope::ImmediateChildren => list_immediate_children(&directory, path)?,
-        ArtifactListingScope::RecursiveFiles => {
-            list_recursive(&directory, path, false, permission_denied)?
-        }
-        ArtifactListingScope::RecursiveEntries => {
-            list_recursive(&directory, path, true, permission_denied)?
-        }
+        ArtifactListingScope::RecursiveFiles => list_recursive(&directory, path, false)?,
+        ArtifactListingScope::RecursiveEntries => list_recursive(&directory, path, true)?,
     };
     Ok(ArtifactEvidence::Directory {
         scope: listing_scope,
@@ -263,33 +217,32 @@ fn list_recursive(
     directory: &Dir,
     relative: &str,
     name_directories: bool,
-    permission_denied: PermissionDeniedPolicy,
 ) -> Result<Vec<String>, PathReadError> {
     let mut pending = vec![(directory.try_clone()?, relative.to_string())];
     let mut listed = Vec::new();
     while let Some((current, prefix)) = pending.pop() {
         let entries = match current.entries() {
             Ok(entries) => entries,
-            Err(error) if permission_denied.skips(&error) => continue,
+            Err(error) if is_permission_denied(&error) => continue,
             Err(error) => return Err(error.into()),
         };
         for entry in entries {
             let entry = match entry {
                 Ok(entry) => entry,
-                Err(error) if permission_denied.skips(&error) => continue,
+                Err(error) if is_permission_denied(&error) => continue,
                 Err(error) => return Err(error.into()),
             };
             let name = entry.file_name();
             let path = child_path(&prefix, name.clone())?;
             let metadata = match current.symlink_metadata(&name) {
                 Ok(metadata) => metadata,
-                Err(error) if permission_denied.skips(&error) => continue,
+                Err(error) if is_permission_denied(&error) => continue,
                 Err(error) => return Err(error.into()),
             };
             if metadata.is_dir() && !metadata.is_symlink() {
                 let child = match open_child_dir_nofollow(&current, &name) {
                     Ok(child) => child,
-                    Err(error) if permission_denied.skips(&error) => continue,
+                    Err(error) if is_permission_denied(&error) => continue,
                     Err(error) => return Err(other(error)),
                 };
                 pending.push((child, path.clone()));

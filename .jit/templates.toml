@@ -37,7 +37,6 @@ role = "planning"
 type = "planning"
 gates = ["plan-review"]
 doc = "{container.dir}/plan.md"
-doc_area = "dev/active"
 description = "Plan {container.title} ({container.short_id}) against every hard success criterion, write the concise design at {doc} and its authoritative sibling breakdown manifest, and link both to this planning issue."
 labels = []
 depends_on = []

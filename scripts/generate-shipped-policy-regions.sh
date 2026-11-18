@@ -107,7 +107,7 @@ table=$(awk '
   inside { print }
 ' "$scaffold_config")
 
-for key in development_root archive_root managed_paths permanent_paths issue_scoped_areas; do
+for key in development_root archive_root managed_paths permanent_paths; do
   printf '%s\n' "$table" | grep -q "^$key = " ||
     die "the written [documentation] table carries no '$key' — the extraction no longer matches what applying $package writes"
 done

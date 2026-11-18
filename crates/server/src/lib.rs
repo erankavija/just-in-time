@@ -167,6 +167,7 @@ mod repository_startup_tests {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )
             .expect("an issue to serve")

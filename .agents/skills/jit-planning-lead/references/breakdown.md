@@ -13,7 +13,7 @@ the approved JSON manifest is authoritative; never reinterpret Markdown.
    type. Otherwise use the plain path. Derive node types, gate names, membership
    namespaces, and finest-tier types; hardcode none.
 3. For bracketed work, locate scaffold nodes `P` and `B`, require P's plan gate
-   passed, and resolve the artifact directory with `jit doc dir <C> dev/active`, then
+   passed, and resolve the artifact directory with `jit doc dir <C>`, then
    locate `breakdown.json` in it. If the approved work has only Markdown, stop with:
    “Missing authoritative breakdown manifest; author and review
    `breakdown.json` first.” There is no compatibility fallback or automated backfill.

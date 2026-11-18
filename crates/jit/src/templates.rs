@@ -2,10 +2,7 @@
 //! Repository configuration supplies the node types, roles, and bindings.
 //! Application checks declared prerequisites through [`GraphTemplate::requirements`].
 
-use crate::config::DocumentationConfig;
-use crate::domain::artifact_directory::{resolve_artifact_directory, ArtifactDirectoryError};
 use crate::domain::identity::{GateKey, IssueId};
-use crate::domain::type_taxonomy::HierarchyConfig;
 use crate::domain::{Issue, State};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -138,8 +135,6 @@ pub enum TemplateRequirement {
         /// The key the gate registry must declare.
         gate: GateKey,
     },
-    /// A node's `doc_area`, declared in `[documentation] issue_scoped_areas`.
-    DocumentationArea(String),
 }
 
 impl Serialize for TemplateRequirement {
@@ -156,7 +151,6 @@ impl Serialize for TemplateRequirement {
             Self::LabelNamespace(name) => ("label-namespace", name.as_str(), None),
             Self::Gate(key) => ("gate", key.as_str(), None),
             Self::PresetGate { preset, gate } => ("gate", gate.as_str(), Some(preset)),
-            Self::DocumentationArea(area) => ("documentation-area", area.as_str(), None),
         };
         Wire { kind, name, preset }.serialize(serializer)
     }
@@ -171,10 +165,6 @@ impl std::fmt::Display for TemplateRequirement {
             Self::PresetGate { preset, gate } => write!(
                 f,
                 "gate '{gate}' in the gate registry, named by gate preset '{preset}'"
-            ),
-            Self::DocumentationArea(area) => write!(
-                f,
-                "documentation area '{area}' in [documentation] issue_scoped_areas"
             ),
         }
     }
@@ -376,24 +366,10 @@ pub struct TemplateNode {
     #[serde(default)]
     pub gates: Vec<GateKey>,
     /// Plan-doc location template for the node, with `{...}` interpolation
-    /// tokens resolved at apply time.
-    ///
-    /// A node that declares a [`doc_area`](Self::doc_area) names its document
-    /// relative to `{container.dir}`, the canonical artifact directory the
-    /// container owns in that area (e.g. `"{container.dir}/plan.md"`). Without an
-    /// area declaration that token is left verbatim, so such a node's path names
-    /// its own location.
+    /// tokens resolved at apply time; `{container.dir}` is the document
+    /// directory the container owns (e.g. `"{container.dir}/plan.md"`).
     #[serde(default)]
     pub doc: Option<String>,
-    /// Issue-scoped area the node's document belongs in (e.g. `"dev/active"`),
-    /// selecting the area `{container.dir}` resolves in at apply time.
-    ///
-    /// The area is matched against the repository's issue-scoped area registry
-    /// ([`DocumentationConfig::issue_scoped_areas`](crate::config::DocumentationConfig::issue_scoped_areas)),
-    /// so an undeclared area fails the apply rather than producing a path
-    /// outside the convention. Absent leaves `{container.dir}` out of scope.
-    #[serde(default)]
-    pub doc_area: Option<String>,
     /// Interpolated description seeded onto the created node.
     #[serde(default)]
     pub description: Option<String>,
@@ -547,12 +523,6 @@ impl GraphTemplate {
             std::iter::once(TemplateRequirement::Type(node.type_name.clone()))
                 .chain(namespaces)
                 .chain(node.gates.iter().cloned().map(TemplateRequirement::Gate))
-                .chain(
-                    node.doc_area
-                        .iter()
-                        .cloned()
-                        .map(TemplateRequirement::DocumentationArea),
-                )
         });
         let anchor_gates = self
             .anchors
@@ -578,7 +548,6 @@ impl GraphTemplate {
     ) -> Vec<TemplateRequirement> {
         let namespaces = crate::config_manager::namespaces_from_config(config);
         let types = namespaces.declared_type_hierarchy();
-        let documentation = config.documentation.clone().unwrap_or_default();
         let unmet = |requirement: TemplateRequirement| -> Vec<TemplateRequirement> {
             let is_declared = match &requirement {
                 TemplateRequirement::Type(name) => types.is_empty() || types.contains_key(name),
@@ -599,9 +568,6 @@ impl GraphTemplate {
                     None => registry.gates.contains_key(key),
                 },
                 TemplateRequirement::PresetGate { gate, .. } => registry.gates.contains_key(gate),
-                TemplateRequirement::DocumentationArea(area) => {
-                    documentation.is_issue_scoped_area(area)
-                }
             };
             if is_declared {
                 Vec::new()
@@ -832,20 +798,10 @@ pub(crate) struct InterpolationContext {
 }
 
 impl InterpolationContext {
-    /// Resolve container tokens, the node's artifact directory, and its own `{doc}`.
-    /// Returns an error when the node's area is not configured as issue-scoped.
-    pub(crate) fn for_node(
-        container: &Issue,
-        node: &TemplateNode,
-        documentation: &DocumentationConfig,
-        hierarchy: &HierarchyConfig,
-    ) -> std::result::Result<Self, ArtifactDirectoryError> {
-        let directory = node
-            .doc_area
-            .as_deref()
-            .map(|area| resolve_artifact_directory(container, area, documentation, hierarchy))
-            .transpose()?;
-        Ok(Self::for_container(container).with_doc(node, directory))
+    /// Resolve container tokens, `container_dir` (the directory the container
+    /// owns), and the node's own `{doc}`.
+    pub(crate) fn for_node(container: &Issue, node: &TemplateNode, container_dir: &str) -> Self {
+        Self::for_container(container).with_doc(node, Some(container_dir.to_string()))
     }
 
     /// Build the container-derived context (the `{container.dir}` and `{doc}`
@@ -879,9 +835,9 @@ impl InterpolationContext {
 
     /// Substitute every supported `{token}` in `template` with its context value.
     ///
-    /// A token this context does not carry — `{container.dir}` for a node that
-    /// declares no area, `{doc}` before a node is selected — is left verbatim,
-    /// like any unknown `{...}` text.
+    /// A token this context does not carry — `{container.dir}` and `{doc}`
+    /// before a node is selected — is left verbatim, like any unknown `{...}`
+    /// text.
     pub(crate) fn interpolate(&self, template: &str) -> String {
         let mut out = template
             .replace("{container.id}", self.id.as_str())
@@ -1050,7 +1006,6 @@ depends_on = ["planning"]
             type_name: "planning".to_string(),
             gates: vec![],
             doc: Some("dev/active/{container.id}-plan.md".to_string()),
-            doc_area: None,
             description: Some(
                 "Plan {container.title} ({container.short_id}). Doc: {doc}. Cover: {container.hard_criteria}."
                     .to_string(),
@@ -1197,31 +1152,6 @@ applies_to  = ["epic"]
                 .map(|key| key.parse::<GateKey>().unwrap())
                 .collect::<Vec<_>>()
         );
-    }
-
-    #[test]
-    fn test_node_doc_area_parses_and_defaults_to_absent() {
-        // A node states the area its document belongs in; the shared fixture's
-        // node declares none, so the declaration is the node's own choice.
-        let toml = r#"
-[[template]]
-name        = "plan"
-applies_to  = ["epic"]
-
-  [[template.nodes]]
-  role     = "planning"
-  type     = "planning"
-  doc_area = "workspace/notes"
-  doc      = "{container.dir}/plan.md"
-"#;
-        let reg = TemplateRegistry::from_toml_str(toml, &HIERARCHY).unwrap();
-        assert_eq!(
-            reg.get("plan").unwrap().nodes[0].doc_area.as_deref(),
-            Some("workspace/notes")
-        );
-
-        let undeclared = TemplateRegistry::from_toml_str(plan_template_toml(), &HIERARCHY).unwrap();
-        assert!(undeclared.get("plan").unwrap().nodes[0].doc_area.is_none());
     }
 
     #[test]
@@ -1435,7 +1365,6 @@ applies_to = ["epic"]
   type     = "first-type"
   gates    = ["node-gate"]
   doc      = "{container.dir}/x.md"
-  doc_area = "some/area"
   labels   = ["static-ns:{container.short_id}", "{dynamic}:value", "no-separator"]
   [[template.nodes]]
   role   = "second"
@@ -1458,7 +1387,6 @@ applies_to = ["epic"]
             TemplateRequirement::LabelNamespace("static-ns".to_string()),
             gate("node-gate"),
             gate("anchor-gate"),
-            TemplateRequirement::DocumentationArea("some/area".to_string()),
         ]);
         assert_eq!(template.requirements(), expected);
     }

@@ -36,6 +36,7 @@ impl Fixture {
                 vec![],
                 None,
                 None,
+                None,
                 false,
             )?
             .issue

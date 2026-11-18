@@ -17,19 +17,14 @@
 //! Node types, gates, doc locations, descriptions, and labels all come from the
 //! template. The only interpretation this module applies is the fixed `{token}`
 //! substitution of `InterpolationContext`, whose `{container.dir}` value is
-//! the domain resolver's own answer
-//! ([`resolve_artifact_directory`](crate::domain::artifact_directory::resolve_artifact_directory))
-//! for the area the node declares.
+//! the document directory the container owns, resolved by the caller.
 
 use crate::domain::identity::GateKey;
 use std::collections::BTreeMap;
 
 use anyhow::{anyhow, Result};
 
-use crate::config::DocumentationConfig;
-use crate::domain::artifact_directory::ArtifactDirectoryError;
 use crate::domain::identity::IssueId;
-use crate::domain::type_taxonomy::HierarchyConfig;
 use crate::domain::{Issue, Priority};
 use crate::labels as label_utils;
 use crate::templates::{GraphTemplate, InterpolationContext, TemplateNode, TransformKind};
@@ -121,17 +116,13 @@ pub struct TemplateDelta {
 /// container's ORIGINAL upstream deps, never the scaffold edges the same delta
 /// adds.
 ///
-/// `documentation` and `hierarchy` are the repository declarations the
-/// `{container.dir}` field is resolved against: a node declaring a
-/// [`doc_area`](crate::templates::TemplateNode::doc_area) resolves that area
-/// through [`crate::domain::artifact_directory::resolve_artifact_directory`], so the directory the container owns
-/// is composed in one place.
+/// `container_dir` is the repository-relative document directory the
+/// container owns, the value of `{container.dir}`.
 ///
 /// # Errors
 ///
-/// Returns an error when a node declares a document area the configured
-/// registry does not declare (naming the template, the node, and the area), or
-/// when the template references an unbound anchor or a role no node declares
+/// Returns an error when the template references an unbound anchor or a role
+/// no node declares
 /// (the registry loader rejects both, so this is the defensive gate for
 /// hand-built templates).
 ///
@@ -139,8 +130,6 @@ pub struct TemplateDelta {
 ///
 /// ```
 /// use jit::commands::expand_template;
-/// use jit::config::DocumentationConfig;
-/// use jit::domain::type_taxonomy::HierarchyConfig;
 /// use jit::domain::Issue;
 /// use jit::templates::TemplateRegistry;
 /// use std::collections::BTreeMap;
@@ -173,8 +162,7 @@ pub struct TemplateDelta {
 ///     &container,
 ///     &bindings,
 ///     &snapshots,
-///     &DocumentationConfig::default(),
-///     &HierarchyConfig::empty(),
+///     ".jit/docs/00000000",
 /// )
 /// .unwrap();
 /// assert_eq!(delta.creates.len(), 1);
@@ -186,8 +174,7 @@ pub fn expand_template(
     container: &Issue,
     resolved_bindings: &BTreeMap<String, IssueId>,
     anchor_dependency_snapshots: &BTreeMap<String, Vec<IssueId>>,
-    documentation: &DocumentationConfig,
-    hierarchy: &HierarchyConfig,
+    container_dir: &str,
 ) -> Result<TemplateDelta> {
     let inherited = inherited_membership_labels(container);
 
@@ -195,19 +182,17 @@ pub fn expand_template(
         .nodes
         .iter()
         .map(|node| {
-            let node_context =
-                InterpolationContext::for_node(container, node, documentation, hierarchy)
-                    .map_err(|error| located_document_area_error(template, node, error))?;
-            Ok(PlannedNode {
+            let node_context = InterpolationContext::for_node(container, node, container_dir);
+            PlannedNode {
                 role: node.role.clone(),
                 title: node_title(node, container),
                 description: node_description(node, &node_context),
                 labels: node_labels(node, &inherited, &node_context),
                 gates: node.gates.clone(),
                 priority: container.priority,
-            })
+            }
         })
-        .collect::<Result<_>>()?;
+        .collect();
 
     let declared_role = |role: &str| template.nodes.iter().any(|n| n.role == role);
 
@@ -315,38 +300,16 @@ pub fn expand_template(
 /// the same per-node context ([`InterpolationContext::for_node`]), so a
 /// derivation that pre-declares or reconciles the document names the file the
 /// apply produces instead of substituting the declaration a second time.
-///
-/// # Errors
-///
-/// [`ArtifactDirectoryError`] when the node's declared area is absent from the
-/// configured issue-scoped registry.
 pub(super) fn node_document_path(
     node: &TemplateNode,
     container: &Issue,
-    documentation: &DocumentationConfig,
-    hierarchy: &HierarchyConfig,
-) -> std::result::Result<Option<String>, ArtifactDirectoryError> {
-    node.doc
-        .is_some()
-        .then(|| {
-            InterpolationContext::for_node(container, node, documentation, hierarchy)
-                .map(|context| context.doc.unwrap_or_default())
-        })
-        .transpose()
-}
-
-/// Locate an artifact-directory failure at the declaration that produced it.
-///
-/// The reported message names the template, the node, the area, and the registry
-/// the area was matched against, so it is actionable on its own, while the typed
-/// cause stays in the chain for callers that match on it.
-pub(super) fn located_document_area_error(
-    template: &GraphTemplate,
-    node: &TemplateNode,
-    error: ArtifactDirectoryError,
-) -> anyhow::Error {
-    let located = format!("template '{}' node '{}': {error}", template.name, node.role);
-    anyhow::Error::new(error).context(located)
+    container_dir: &str,
+) -> Option<String> {
+    node.doc.is_some().then(|| {
+        InterpolationContext::for_node(container, node, container_dir)
+            .doc
+            .unwrap_or_default()
+    })
 }
 
 /// The full id bound to `anchor_name`, or an error naming the unbound anchor.
@@ -502,40 +465,27 @@ pub(super) fn node_description(node: &TemplateNode, context: &InterpolationConte
 /// template document declaration: the apply engine here, and the capture-path
 /// and refresh derivations in [`super::template`].
 ///
-/// One area registry, one taxonomy, one container, and one bracket template for
-/// all of them, so a test comparing two derivations compares their answers to
+/// One container, its document directory, and one bracket template for all
+/// of them, so a test comparing two derivations compares their answers to
 /// the same declaration rather than to a copied string
 /// (`@/inv/shared-test-contracts`).
 #[cfg(test)]
 pub(crate) mod test_declarations {
     use super::*;
     use crate::templates::TemplateRegistry;
-    use std::collections::HashMap;
 
     /// The type vocabulary the shared templates are loaded against.
     pub(crate) const HIERARCHY: [&str; 3] = ["epic", "planning", "breakdown"];
 
-    /// The one area these declarations name. Unrelated to the shipped
-    /// vocabulary, so a `dev/`-shaped assumption in a derivation fails here
-    /// rather than passing by coincidence.
-    pub(crate) const AREA: &str = "workspace/notes";
-
-    /// The area registry the `{container.dir}` field is resolved against.
-    pub(crate) fn documentation() -> DocumentationConfig {
-        DocumentationConfig {
-            issue_scoped_areas: Some(vec![AREA.to_string()]),
-            ..Default::default()
-        }
-    }
-
-    /// The type taxonomy the resolver reads the membership namespace from: the
-    /// container fixture's single `area:` value names its directory's slug.
-    pub(crate) fn hierarchy() -> HierarchyConfig {
-        HierarchyConfig::new(
-            HashMap::from([("epic".to_string(), 1)]),
-            HashMap::from([("epic".to_string(), "area".to_string())]),
+    /// The document directory `container` owns under the default
+    /// configuration, the `{container.dir}` every shared expansion resolves.
+    pub(crate) fn container_dir(container: &Issue) -> String {
+        super::super::document::issue_document_directory(
+            container,
+            &crate::config::JitConfig::default(),
         )
         .unwrap()
+        .repository_relative()
     }
 
     /// The container every derivation resolves its declarations for.
@@ -558,14 +508,13 @@ pub(crate) mod test_declarations {
             .clone()
     }
 
-    /// A bracket template whose planning node declares `doc` (resolved in
-    /// `doc_area`, absent for a declaration naming no area) and whose
+    /// A bracket template whose planning node declares `doc` and whose
     /// description is exactly its interpolated document path, so a delta reports
     /// the path the declaration produces ([`planned_document`]).
     ///
     /// The breakdown node carries its declared container label, which locates an
     /// applied bracket, so the same template drives a fresh apply and a refresh.
-    pub(crate) fn document_template(doc: &str, doc_area: Option<&str>) -> GraphTemplate {
+    pub(crate) fn document_template(doc: &str) -> GraphTemplate {
         let toml = r#"
 [[template]]
 name       = "doc"
@@ -576,7 +525,7 @@ applies_to = ["epic"]
   role        = "planning"
   type        = "planning"
   doc         = "@DOC@"
-@AREA@  description = "{doc}"
+  description = "{doc}"
   [[template.nodes]]
   role        = "breakdown"
   type        = "breakdown"
@@ -586,13 +535,7 @@ applies_to = ["epic"]
   from = "container"
   to   = "breakdown"
 "#
-        .replace("@DOC@", doc)
-        .replace(
-            "@AREA@",
-            &doc_area
-                .map(|area| format!("  doc_area    = \"{area}\"\n"))
-                .unwrap_or_default(),
-        );
+        .replace("@DOC@", doc);
         template_from(&toml, "doc")
     }
 
@@ -628,8 +571,7 @@ applies_to = ["epic"]
             container,
             resolved_bindings,
             anchor_dependency_snapshots,
-            &documentation(),
-            &hierarchy(),
+            &container_dir(container),
         )
     }
 }
@@ -638,7 +580,6 @@ applies_to = ["epic"]
 mod tests {
     use super::test_declarations::*;
     use super::*;
-    use crate::domain::artifact_directory::resolve_artifact_directory;
 
     fn plan_template() -> GraphTemplate {
         template_from(
@@ -820,146 +761,21 @@ applies_to = ["epic"]
         assert!(err.to_string().contains("container"), "{err}");
     }
 
-    /// A one-node template whose node's description is exactly its interpolated
-    /// `doc`, so the delta reports the document path the declaration produces.
-    fn document_template(doc: &str, doc_area: Option<&str>) -> GraphTemplate {
-        let toml = r#"
-[[template]]
-name       = "doc"
-applies_to = ["epic"]
-  [[template.anchors]]
-  name = "container"
-  [[template.nodes]]
-  role        = "planning"
-  type        = "planning"
-  doc         = "@DOC@"
-@AREA@  description = "{doc}"
-"#
-        .replace("@DOC@", doc)
-        .replace(
-            "@AREA@",
-            &doc_area
-                .map(|area| format!("  doc_area    = \"{area}\"\n"))
-                .unwrap_or_default(),
-        );
-        template_from(&toml, "doc")
-    }
-
-    /// The document path the single node of a [`document_template`] resolved.
-    fn planned_document(delta: &TemplateDelta) -> &str {
-        &delta.creates[0].description
-    }
-
     #[test]
-    fn test_expand_template_resolves_a_declared_document_area_into_the_document_path() {
-        let container = container(&crate::test_utils::issue_id(
-            0x9129512fbefc1e8508dc79631590ce6c,
-        ));
-        let template = document_template("{container.dir}/plan.md", Some(AREA));
-
+    fn test_expand_template_resolves_container_dir_into_the_document_path() {
+        let id = crate::test_utils::issue_id(0x9129512fbefc1e8508dc79631590ce6c);
+        let container = container(&id);
         let delta = expand(
-            &template,
+            &document_template("{container.dir}/plan.md"),
             &container,
-            &bindings(&crate::test_utils::issue_id(
-                0x9129512fbefc1e8508dc79631590ce6c,
-            )),
-            &snapshots(&[]),
-        )
-        .unwrap();
-
-        // The interpolated directory is the domain resolver's own answer for the
-        // declared area, so the composition rule is not derived a second time;
-        // the declared filename rides along verbatim, inside that directory.
-        let directory =
-            resolve_artifact_directory(&container, AREA, &documentation(), &hierarchy()).unwrap();
-        assert_eq!(planned_document(&delta), format!("{directory}/plan.md"));
-        assert!(
-            directory.starts_with(&format!("{AREA}/")),
-            "the declared area selects where the directory is resolved: {directory}"
-        );
-    }
-
-    #[test]
-    fn test_expand_template_rejects_a_document_area_the_registry_does_not_declare() {
-        let container = container(&crate::test_utils::issue_id(
-            0x9129512fbefc1e8508dc79631590ce6c,
-        ));
-        // A sibling of the declared area: close enough that only the registry
-        // distinguishes it.
-        let undeclared = format!("{AREA}-drafts");
-        let template = document_template("{container.dir}/plan.md", Some(&undeclared));
-
-        let error = expand(
-            &template,
-            &container,
-            &bindings(&crate::test_utils::issue_id(
-                0x9129512fbefc1e8508dc79631590ce6c,
-            )),
-            &snapshots(&[]),
-        )
-        .unwrap_err();
-
-        match error.downcast_ref::<ArtifactDirectoryError>() {
-            Some(ArtifactDirectoryError::UndeclaredArea { area, declared }) => {
-                assert_eq!(area, &undeclared);
-                assert_eq!(declared, &documentation().issue_scoped_areas());
-            }
-            other => panic!("expected the resolver's undeclared-area rejection, got {other:?}"),
-        }
-        // The reported message locates the declaration that failed and names
-        // the registry the area was matched against, without reading the chain.
-        let message = error.to_string();
-        assert!(message.contains("planning"), "{message}");
-        assert!(message.contains(&undeclared), "{message}");
-        assert!(message.contains(AREA), "{message}");
-
-        // The rejection is the registry's doing: the same declaration naming a
-        // declared area expands.
-        assert!(expand(
-            &document_template("{container.dir}/plan.md", Some(AREA)),
-            &container,
-            &bindings(&crate::test_utils::issue_id(
-                0x9129512fbefc1e8508dc79631590ce6c
-            )),
-            &snapshots(&[]),
-        )
-        .is_ok());
-    }
-
-    #[test]
-    fn test_expand_template_resolves_a_node_that_declares_no_document_area_without_a_directory() {
-        let container = container(&crate::test_utils::issue_id(
-            0x9129512fbefc1e8508dc79631590ce6c,
-        ));
-
-        // A flat area-plus-prefix declaration resolves from the container tokens
-        // alone.
-        let flat = expand(
-            &document_template("dev/active/{container.short_id}-plan.md", None),
-            &container,
-            &bindings(&crate::test_utils::issue_id(
-                0x9129512fbefc1e8508dc79631590ce6c,
-            )),
+            &bindings(&id),
             &snapshots(&[]),
         )
         .unwrap();
         assert_eq!(
-            planned_document(&flat),
-            format!("dev/active/{}-plan.md", container.short_id())
+            planned_document(&delta),
+            format!("{}/plan.md", container_dir(&container))
         );
-
-        // With no area to resolve in, the directory field is a token this context
-        // does not carry, and stays verbatim like any other.
-        let unscoped = expand(
-            &document_template("{container.dir}/plan.md", None),
-            &container,
-            &bindings(&crate::test_utils::issue_id(
-                0x9129512fbefc1e8508dc79631590ce6c,
-            )),
-            &snapshots(&[]),
-        )
-        .unwrap();
-        assert_eq!(planned_document(&unscoped), "{container.dir}/plan.md");
     }
 
     #[test]
@@ -1122,13 +938,11 @@ applies_to = ["epic"]
             type_name: "breakdown".to_string(),
             gates: vec![],
             doc: None,
-            doc_area: None,
             description: None,
             labels: vec![],
             depends_on: vec![],
         };
-        let ctx =
-            InterpolationContext::for_node(&issue, &node, &documentation(), &hierarchy()).unwrap();
+        let ctx = InterpolationContext::for_node(&issue, &node, &container_dir(&issue));
         let rendered = node_description(&node, &ctx);
         assert!(!rendered.is_empty());
         assert!(rendered.contains("Epic X"));
@@ -1145,13 +959,11 @@ applies_to = ["epic"]
                 type_name: "planning".to_string(),
                 gates: vec![],
                 doc: None,
-                doc_area: None,
                 description: Some(desc.to_string()),
                 labels: vec![],
                 depends_on: vec![],
             };
-            let ctx = InterpolationContext::for_node(&issue, &node, &documentation(), &hierarchy())
-                .unwrap();
+            let ctx = InterpolationContext::for_node(&issue, &node, &container_dir(&issue));
             let rendered = node_description(&node, &ctx);
             assert!(!rendered.trim().is_empty(), "desc {desc:?} yielded empty");
             assert!(rendered.contains("Epic Y"));
@@ -1174,14 +986,12 @@ applies_to = ["epic"]
             type_name: "breakdown".to_string(),
             gates: vec![],
             doc: None,
-            doc_area: None,
             description: None,
             labels: vec!["brackets:{container.short_id}".to_string()],
             depends_on: vec![],
         };
         let inherited = inherited_membership_labels(&container);
-        let ctx = InterpolationContext::for_node(&container, &node, &documentation(), &hierarchy())
-            .unwrap();
+        let ctx = InterpolationContext::for_node(&container, &node, &container_dir(&container));
         let labels = node_labels(&node, &inherited, &ctx);
 
         // Inherited non-type label is carried; the container's `type:epic` is not.

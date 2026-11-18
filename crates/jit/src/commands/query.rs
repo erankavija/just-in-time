@@ -260,11 +260,11 @@ impl<S: IssueStore> QueryOps<'_, S> {
     /// let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();
     /// let done = executor
     ///     .issues().create_issue("Shipped".into(), String::new(), Priority::Normal,
-    ///         vec![], vec![], None, None, false)
+    ///         vec![], vec![], None, None, None, false)
     ///     .unwrap().issue.id;
     /// executor
     ///     .issues().create_issue("Todo".into(), String::new(), Priority::Normal,
-    ///         vec![], vec![], None, None, false)
+    ///         vec![], vec![], None, None, None, false)
     ///     .unwrap();
     /// executor
     ///     .issues().update_issue(&done, None, None, None, Some(State::Done),

@@ -22,6 +22,7 @@ pub(crate) fn seed_gate_issue(
             vec![format!("type:{}", taxonomy.type_at_level(4))],
             None,
             None,
+            None,
             false,
         )
         .unwrap()

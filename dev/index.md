@@ -12,39 +12,34 @@ Development documentation for Just-In-Time (JIT), written for contributors worki
 
 ## Areas Inside the Development Root
 
-`dev/` is this repository's development root. Which areas it holds, which of them
-organize their artifacts one directory per issue, and what archival does to the
+`dev/` is this repository's development root. Which areas it holds and what archival does to the
 artifacts in each are declared in the `[documentation]` table of this
 repository's `.jit/config.toml` — this project's own policy rather than a
 shipped default. `jit config get documentation` prints the table in force, and
 the configuration reference defines what its declarations mean:
 
 - [Development-area classification](../docs/reference/configuration.md#development-area-classification) — what an area's managed or permanent class states about archival.
-- [Issue artifact directories](../docs/reference/configuration.md#issue-artifact-directories) — how the directory an issue owns inside an issue-scoped area is derived.
+- [Issue document directories](../docs/reference/configuration.md#issue-document-directories) — the directory each issue owns for its documents.
 
 ## Adding a Document
 
-1. Pick the area from the configured table.
-2. In an issue-scoped area, let the tool name the issue's directory instead of
-   composing it ([`jit doc dir`](../docs/reference/cli-commands.md#jit-doc-dir)):
+1. Save an issue's document in the directory it owns, which the tool names
+   ([`jit doc dir`](../docs/reference/cli-commands.md#jit-doc-dir)):
 
    ```bash
-   mkdir -p "$(jit doc dir <issue-id> <area>)"
+   mkdir -p "$(jit doc dir <issue-id>)"
    ```
 
-3. Link the document to its issue, which is what puts it in reach of archival:
+   `jit doc list <issue-id>` reports the files there without a reference.
+
+2. Reference a document outside that directory from its issue:
 
    ```bash
    jit doc add <issue-id> <path>
    ```
 
-4. Keep assets and links portable — [authoring-conventions.md](authoring-conventions.md)
+3. Keep assets and links portable — [authoring-conventions.md](authoring-conventions.md)
    gives the patterns, and `jit doc check-links` validates them.
-
-[`jit doc conformance`](../docs/reference/cli-commands.md#jit-doc-conformance)
-reports artifacts sitting outside the directory their owning issue owns. It is
-advice: it writes nothing, blocks no transition, and a listed artifact stays
-resolvable where it is.
 
 ## Archival
 

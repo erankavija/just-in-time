@@ -379,7 +379,6 @@ pub enum SetStringTarget {
     StrategicTypes,
     DocumentationManagedPaths,
     DocumentationPermanentPaths,
-    DocumentationIssueScopedAreas,
 }
 
 impl SetStringTarget {
@@ -389,7 +388,6 @@ impl SetStringTarget {
             Self::StrategicTypes => ("type_hierarchy", "strategic_types"),
             Self::DocumentationManagedPaths => ("documentation", "managed_paths"),
             Self::DocumentationPermanentPaths => ("documentation", "permanent_paths"),
-            Self::DocumentationIssueScopedAreas => ("documentation", "issue_scoped_areas"),
         }
     }
 
@@ -398,7 +396,6 @@ impl SetStringTarget {
             Self::StrategicTypes => "strategic-types",
             Self::DocumentationManagedPaths => "documentation-managed-paths",
             Self::DocumentationPermanentPaths => "documentation-permanent-paths",
-            Self::DocumentationIssueScopedAreas => "documentation-issue-scoped-areas",
         }
     }
 }
@@ -2702,10 +2699,6 @@ mod tests {
                 "workspace/design",
             ),
             (SetStringTarget::DocumentationPermanentPaths, "README.md"),
-            (
-                SetStringTarget::DocumentationIssueScopedAreas,
-                "workspace/active",
-            ),
         ] {
             render_contribution(
                 &mut document,
@@ -2725,10 +2718,6 @@ mod tests {
         assert_eq!(
             json["documentation"]["permanent_paths"],
             serde_json::json!(["README.md"])
-        );
-        assert_eq!(
-            json["documentation"]["issue_scoped_areas"],
-            serde_json::json!(["workspace/active"])
         );
     }
 

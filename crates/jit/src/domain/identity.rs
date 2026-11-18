@@ -414,129 +414,97 @@ fn normalise(id: &str) -> String {
         .collect()
 }
 
-/// Error raised when a profile id is not a lowercase-kebab token.
-#[derive(Debug, Error, PartialEq, Eq, Clone)]
-#[error("invalid profile id '{input}'; expected lowercase-kebab")]
-pub struct InvalidProfileIdError {
-    input: String,
+/// Declare a lowercase-kebab token type `$name` and its parse error `$error`:
+/// it parses through `TryFrom`/`FromStr` and serializes as a plain string.
+macro_rules! lowercase_kebab_token {
+    ($(#[$meta:meta])* $name:ident, $error:ident, $what:literal) => {
+        #[doc = concat!("Error raised when a ", $what, " is not a lowercase-kebab token.")]
+        #[derive(Debug, Error, PartialEq, Eq, Clone)]
+        #[error("invalid {} '{input}'; expected lowercase-kebab", $what)]
+        pub struct $error {
+            input: String,
+        }
+
+        #[derive(
+            Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+        )]
+        #[serde(try_from = "String", into = "String")]
+        $(#[$meta])*
+        pub struct $name(String);
+
+        impl $name {
+            /// Borrow the token.
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl TryFrom<&str> for $name {
+            type Error = $error;
+
+            fn try_from(input: &str) -> Result<Self, Self::Error> {
+                is_lowercase_kebab(input)
+                    .then(|| Self(input.to_string()))
+                    .ok_or_else(|| $error {
+                        input: input.to_string(),
+                    })
+            }
+        }
+
+        impl TryFrom<String> for $name {
+            type Error = $error;
+
+            fn try_from(input: String) -> Result<Self, Self::Error> {
+                Self::try_from(input.as_str())
+            }
+        }
+
+        impl FromStr for $name {
+            type Err = $error;
+
+            fn from_str(input: &str) -> Result<Self, Self::Err> {
+                Self::try_from(input)
+            }
+        }
+
+        impl From<$name> for String {
+            fn from(token: $name) -> Self {
+                token.0
+            }
+        }
+
+        impl fmt::Display for $name {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.fmt(formatter)
+            }
+        }
+    };
 }
 
-/// Stable lowercase-kebab identifier used to name a profile package.
-#[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
-#[serde(try_from = "String", into = "String")]
-#[schemars(with = "String")]
-pub struct ProfileId(String);
+lowercase_kebab_token!(
+    /// Stable lowercase-kebab identifier used to name a profile package.
+    #[schemars(with = "String")]
+    ProfileId,
+    InvalidProfileIdError,
+    "profile id"
+);
 
-impl ProfileId {
-    /// Borrow the canonical package identifier.
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
+lowercase_kebab_token!(
+    /// A lowercase-kebab gate key.
+    #[schemars(with = "String", description = "")]
+    GateKey,
+    InvalidGateKeyError,
+    "gate key"
+);
 
-impl TryFrom<&str> for ProfileId {
-    type Error = InvalidProfileIdError;
-
-    fn try_from(input: &str) -> Result<Self, Self::Error> {
-        is_lowercase_kebab(input)
-            .then(|| Self(input.to_string()))
-            .ok_or_else(|| InvalidProfileIdError {
-                input: input.to_string(),
-            })
-    }
-}
-
-impl TryFrom<String> for ProfileId {
-    type Error = InvalidProfileIdError;
-
-    fn try_from(input: String) -> Result<Self, Self::Error> {
-        Self::try_from(input.as_str())
-    }
-}
-
-impl FromStr for ProfileId {
-    type Err = InvalidProfileIdError;
-
-    fn from_str(input: &str) -> Result<Self, Self::Err> {
-        Self::try_from(input)
-    }
-}
-
-impl From<ProfileId> for String {
-    fn from(id: ProfileId) -> Self {
-        id.0
-    }
-}
-
-impl fmt::Display for ProfileId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(formatter)
-    }
-}
-
-/// Error raised when a gate key is not a lowercase-kebab token.
-#[derive(Debug, Error, PartialEq, Eq, Clone)]
-#[error("invalid gate key '{input}'; expected lowercase-kebab")]
-pub struct InvalidGateKeyError {
-    input: String,
-}
-
-/// A lowercase-kebab gate key.
-#[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
-)]
-#[serde(try_from = "String", into = "String")]
-#[schemars(with = "String", description = "")]
-pub struct GateKey(String);
-
-impl GateKey {
-    /// Borrow the key.
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl TryFrom<&str> for GateKey {
-    type Error = InvalidGateKeyError;
-
-    fn try_from(input: &str) -> Result<Self, Self::Error> {
-        is_lowercase_kebab(input)
-            .then(|| Self(input.to_string()))
-            .ok_or_else(|| InvalidGateKeyError {
-                input: input.to_string(),
-            })
-    }
-}
-
-impl TryFrom<String> for GateKey {
-    type Error = InvalidGateKeyError;
-
-    fn try_from(input: String) -> Result<Self, Self::Error> {
-        Self::try_from(input.as_str())
-    }
-}
-
-impl FromStr for GateKey {
-    type Err = InvalidGateKeyError;
-
-    fn from_str(input: &str) -> Result<Self, Self::Err> {
-        Self::try_from(input)
-    }
-}
-
-impl From<GateKey> for String {
-    fn from(key: GateKey) -> Self {
-        key.0
-    }
-}
-
-impl fmt::Display for GateKey {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(formatter)
-    }
-}
+lowercase_kebab_token!(
+    /// The lowercase-kebab name an issue's document directory carries after
+    /// its short id, chosen at creation and stored on the issue.
+    #[schemars(with = "String")]
+    IssueSlug,
+    InvalidIssueSlugError,
+    "slug"
+);
 
 pub(crate) fn is_lowercase_kebab(value: &str) -> bool {
     let mut segments = value.split('-');

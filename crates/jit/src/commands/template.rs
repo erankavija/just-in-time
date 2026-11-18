@@ -12,10 +12,10 @@
 use crate::domain::identity::GateKey;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::document::DocumentDeclarations;
+use super::document::issue_document_directory;
 use super::template_expand::{
-    expand_template, located_document_area_error, node_description, node_document_path,
-    validate_delta_acyclic, DeltaEndpoint, PlannedNode, TemplateDelta,
+    expand_template, node_description, node_document_path, validate_delta_acyclic, DeltaEndpoint,
+    PlannedNode, TemplateDelta,
 };
 use super::*;
 use crate::gate_presets::GatePresetCatalog;
@@ -509,15 +509,14 @@ fn template_operation_capture_paths(
         GatePresetCatalog::from_image(image)?.definitions(),
     )
     .is_ok();
-    let declarations = DocumentDeclarations::from_config(config)?;
     let documents = if prerequisites_met {
-        template_document_paths(&template, &config.templates.roles, container, &declarations)?
+        template_document_paths(&template, &config.templates.roles, container, config)?
     } else {
         Vec::new()
     };
     let mut paths = documents
         .into_iter()
-        .map(|document| VirtualPath::worktree(document).map_err(Into::into))
+        .map(|document| VirtualPath::from_repository_relative(document).map_err(Into::into))
         .collect::<Result<Vec<_>>>()?;
     let already_applied =
         find_captured_breakdown(&template, &config.templates.roles, container, &issues)?.is_some();
@@ -536,56 +535,39 @@ fn template_operation_capture_paths(
 }
 
 /// The repository-relative document paths applying `template` to `container`
-/// writes: the interpolated document of every planning-role node that declares
+/// reads: the interpolated document of every planning-role node that declares
 /// one.
 ///
 /// Each path is the apply engine's own answer for the node's declaration
 /// ([`node_document_path`]), so the files an operation pre-declares are the
-/// files it writes.
-///
-/// # Errors
-///
-/// Names the template, the node, the area, and the declared registry when a
-/// node's document area is absent from the configured issue-scoped registry.
+/// files it reads.
 fn template_document_paths(
     template: &GraphTemplate,
     roles: &RoleBindings,
     container: &Issue,
-    declarations: &DocumentDeclarations,
+    config: &crate::config::JitConfig,
 ) -> Result<Vec<String>> {
-    template
+    let container_dir = issue_document_directory(container, config)?.repository_relative();
+    Ok(template
         .nodes
         .iter()
         .filter(|node| node.role == roles.planning_role())
-        .filter_map(|node| {
-            node_document_path(
-                node,
-                container,
-                &declarations.documentation,
-                &declarations.hierarchy,
-            )
-            .map_err(|error| located_document_area_error(template, node, error))
-            .transpose()
-        })
-        .collect()
+        .filter_map(|node| node_document_path(node, container, &container_dir))
+        .collect())
 }
 
 fn template_document_parent_paths(paths: &[VirtualPath]) -> Result<Vec<VirtualPath>> {
-    let mut parents = Vec::new();
-    for path in paths
+    Ok(paths
         .iter()
-        .filter(|path| path.root_class() == crate::repository_state::RepositoryRootClass::Worktree)
-    {
-        let mut parent = path.relative().as_path().parent();
-        while let Some(relative) = parent {
-            if relative.as_os_str().is_empty() {
-                break;
-            }
-            parents.push(VirtualPath::worktree(relative)?);
-            parent = relative.parent();
-        }
-    }
-    Ok(parents)
+        .filter(|path| {
+            path.root_class() == crate::repository_state::RepositoryRootClass::Worktree
+                || path.is_in_data_documents()
+        })
+        .map(VirtualPath::ancestor_directories)
+        .collect::<std::result::Result<Vec<_>, _>>()?
+        .into_iter()
+        .flatten()
+        .collect())
 }
 
 fn parse_template_issues(image: &RepositoryImage) -> Result<Vec<Issue>> {
@@ -697,10 +679,10 @@ fn derive_template_apply(
         }
     }
 
-    // The declarations a node's document area is resolved against, read from the
-    // same captured configuration as the rest of the derivation, so a fresh
-    // application and a refresh resolve one declaration to one path.
-    let declarations = DocumentDeclarations::from_config(config)?;
+    // The container's directory, resolved from the same captured configuration
+    // as the rest of the derivation, so a fresh application and a refresh
+    // resolve one declaration to one path.
+    let container_dir = issue_document_directory(&container, config)?.repository_relative();
     let mut events = Vec::new();
     let (
         FreshTemplateDerivation {
@@ -718,7 +700,7 @@ fn derive_template_apply(
             &breakdown_id,
             &container,
             issues,
-            &declarations,
+            &container_dir,
             &mut events,
         )?;
         (
@@ -737,8 +719,7 @@ fn derive_template_apply(
             &container,
             &resolved_bindings,
             &anchor_dependency_snapshots,
-            &declarations.documentation,
-            &declarations.hierarchy,
+            &container_dir,
         )?;
         prevalidate_captured_delta(template, &delta, issues)?;
         let derivation = derive_fresh_template(
@@ -857,7 +838,7 @@ fn derive_template_refresh(
     breakdown_id: &IssueId,
     container: &Issue,
     issues: &[Issue],
-    declarations: &DocumentDeclarations,
+    container_dir: &str,
     events: &mut Vec<(u8, EventBody)>,
 ) -> Result<(BTreeMap<String, IssueId>, BTreeMap<IssueId, Issue>)> {
     let mut mapping = BTreeMap::from([(roles.breakdown_role().to_string(), breakdown_id.clone())]);
@@ -898,13 +879,7 @@ fn derive_template_refresh(
             )
         })?;
         let mut issue = template_issue(issues, id)?.clone();
-        let context = InterpolationContext::for_node(
-            container,
-            node,
-            &declarations.documentation,
-            &declarations.hierarchy,
-        )
-        .map_err(|error| located_document_area_error(template, node, error))?;
+        let context = InterpolationContext::for_node(container, node, container_dir);
         let description = node_description(node, &context);
         if issue.description == description {
             continue;
@@ -1268,7 +1243,6 @@ fn project_planned_issue(planned: &PlannedNode, id: IssueId) -> Issue {
 mod tests {
     use super::*;
     use crate::commands::template_expand::test_declarations as declared;
-    use crate::domain::artifact_directory::ArtifactDirectoryError;
     use crate::templates::TemplateRequirement;
 
     #[test]
@@ -1287,35 +1261,11 @@ mod tests {
         );
     }
 
-    /// The declarations the shared fixtures resolve their document areas
-    /// against.
-    fn declarations() -> DocumentDeclarations {
-        DocumentDeclarations {
-            documentation: declared::documentation(),
-            hierarchy: declared::hierarchy(),
-        }
-    }
-
-    #[test]
-    fn test_document_declarations_preserve_invalid_hierarchy_error() {
-        let config_text = crate::test_taxonomy::invalid_hierarchy_config_fragment();
-        let config: crate::config::JitConfig = toml::from_str(&config_text).unwrap();
-
-        let error = DocumentDeclarations::from_config(&config)
-            .err()
-            .expect("invalid hierarchy must fail declaration construction");
-
-        assert_eq!(
-            error.downcast_ref::<crate::domain::type_taxonomy::ConfigError>(),
-            Some(&crate::domain::type_taxonomy::ConfigError::InvalidLevel(0))
-        );
-    }
-
-    /// The document path a fresh apply writes for `declaration` resolved in
-    /// `area` — the answer every derivation around the apply must agree with.
-    fn applied_document(container: &Issue, declaration: &str, area: Option<&str>) -> String {
+    /// The document path a fresh apply writes for `declaration` — the answer
+    /// every derivation around the apply must agree with.
+    fn applied_document(container: &Issue, declaration: &str) -> String {
         let delta = declared::expand(
-            &declared::document_template(declaration, area),
+            &declared::document_template(declaration),
             container,
             &declared::bindings(&container.id),
             &declared::snapshots(&[]),
@@ -1353,33 +1303,30 @@ mod tests {
         let container = declared::container(&crate::test_utils::issue_id(
             0x9129512fbefc1e8508dc79631590ce6c,
         ));
-        // Declarations spanning what a capture path has to resolve: the artifact
-        // directory alone, the directory beside another container field, and a
-        // flat declaration naming no area at all.
+        // Declarations spanning what a capture path has to resolve: the
+        // container's directory alone, beside another container field, and a
+        // flat declaration naming no directory.
         let cases = [
-            ("{container.dir}/plan.md", Some(declared::AREA)),
-            (
-                "{container.dir}/{container.short_id}-notes.md",
-                Some(declared::AREA),
-            ),
-            ("dev/active/{container.id}-plan.md", None),
+            "{container.dir}/plan.md",
+            "{container.dir}/{container.short_id}-notes.md",
+            "dev/active/{container.id}-plan.md",
         ];
 
-        for (declaration, area) in cases {
+        for declaration in cases {
             let derived = template_document_paths(
-                &declared::document_template(declaration, area),
+                &declared::document_template(declaration),
                 &RoleBindings::default(),
                 &container,
-                &declarations(),
+                &crate::config::JitConfig::default(),
             )
             .unwrap();
 
-            // The files the operation pre-declares are the files it writes, so
+            // The files the operation pre-declares are the files it reads, so
             // the capture set cannot miss the document the apply resolves.
             assert_eq!(
                 derived,
-                vec![applied_document(&container, declaration, area)],
-                "{declaration} must be pre-declared as the path the apply writes"
+                vec![applied_document(&container, declaration)],
+                "{declaration} must be pre-declared as the path the apply resolves"
             );
             assert!(
                 !derived[0].contains('{'),
@@ -1390,76 +1337,26 @@ mod tests {
     }
 
     #[test]
-    fn test_template_document_paths_reject_an_area_the_registry_does_not_declare() {
-        let container = declared::container(&crate::test_utils::issue_id(
-            0x9129512fbefc1e8508dc79631590ce6c,
-        ));
-        // A sibling of the declared area: close enough that only the registry
-        // distinguishes it.
-        let undeclared = format!("{}-drafts", declared::AREA);
-        let template = declared::document_template("{container.dir}/plan.md", Some(&undeclared));
-
-        let error = template_document_paths(
-            &template,
-            &RoleBindings::default(),
-            &container,
-            &declarations(),
-        )
-        .unwrap_err();
-
-        // The typed cause survives for callers that match on it, and the message
-        // locates the declaration and names the registry it was matched against.
-        assert!(
-            matches!(
-                error.downcast_ref::<ArtifactDirectoryError>(),
-                Some(ArtifactDirectoryError::UndeclaredArea { area, .. }) if area == &undeclared
-            ),
-            "expected the resolver's undeclared-area rejection, got {error:?}"
-        );
-        let message = error.to_string();
-        assert!(message.contains("planning"), "{message}");
-        assert!(message.contains(&undeclared), "{message}");
-        assert!(message.contains(declared::AREA), "{message}");
-
-        // The rejection is the registry's doing, and the apply engine refuses the
-        // same declaration: the two derivations agree on what is resolvable.
-        assert!(template_document_paths(
-            &declared::document_template("{container.dir}/plan.md", Some(declared::AREA)),
-            &RoleBindings::default(),
-            &container,
-            &declarations(),
-        )
-        .is_ok());
-        assert!(declared::expand(
-            &template,
-            &container,
-            &declared::bindings(&container.id),
-            &declared::snapshots(&[]),
-        )
-        .is_err());
-    }
-
-    #[test]
     fn test_derive_template_refresh_reconciles_prose_to_the_apply_engine_description() {
         let container = declared::container(&crate::test_utils::issue_id(
             0x9129512fbefc1e8508dc79631590ce6c,
         ));
         let roles = RoleBindings::default();
 
-        for (declaration, area) in [
-            ("{container.dir}/plan.md", Some(declared::AREA)),
-            ("dev/active/{container.id}-plan.md", None),
+        for declaration in [
+            "{container.dir}/plan.md",
+            "dev/active/{container.id}-plan.md",
         ] {
             let (issues, planning_id, breakdown_id) = applied_bracket(&container);
             let mut events = Vec::new();
 
             let (mapping, updates) = derive_template_refresh(
-                &declared::document_template(declaration, area),
+                &declared::document_template(declaration),
                 &roles,
                 &breakdown_id,
                 &container,
                 &issues,
-                &declarations(),
+                &declared::container_dir(&container),
                 &mut events,
             )
             .unwrap();
@@ -1474,7 +1371,7 @@ mod tests {
                 .description;
             assert_eq!(
                 refreshed,
-                &applied_document(&container, declaration, area),
+                &applied_document(&container, declaration),
                 "{declaration} must reconcile to the description a fresh apply writes"
             );
             assert!(
@@ -1484,40 +1381,10 @@ mod tests {
         }
     }
 
-    #[test]
-    fn test_derive_template_refresh_rejects_an_area_the_registry_does_not_declare() {
-        let container = declared::container(&crate::test_utils::issue_id(
-            0x9129512fbefc1e8508dc79631590ce6c,
-        ));
-        let undeclared = format!("{}-drafts", declared::AREA);
-        let (issues, _planning_id, breakdown_id) = applied_bracket(&container);
-
-        let refresh = |area: &str| {
-            derive_template_refresh(
-                &declared::document_template("{container.dir}/plan.md", Some(area)),
-                &RoleBindings::default(),
-                &breakdown_id,
-                &container,
-                &issues,
-                &declarations(),
-                &mut Vec::new(),
-            )
-        };
-
-        // Reconciliation refuses rather than rewriting the applied prose to an
-        // unsubstituted path, naming the area and the registry.
-        let message = refresh(&undeclared).unwrap_err().to_string();
-        assert!(message.contains("planning"), "{message}");
-        assert!(message.contains(&undeclared), "{message}");
-        assert!(message.contains(declared::AREA), "{message}");
-        assert!(refresh(declared::AREA).is_ok());
-    }
-
     /// The shared bracket template with a gate on each of its nodes, so it
     /// requires every requirement kind.
     fn gated_template() -> GraphTemplate {
-        let mut template =
-            declared::document_template("{container.dir}/plan.md", Some(declared::AREA));
+        let mut template = declared::document_template("{container.dir}/plan.md");
         template
             .nodes
             .iter_mut()
@@ -1536,8 +1403,7 @@ mod tests {
         // namespace and nothing else the template needs.
         let config = config_from(&format!(
             "[type_hierarchy]\ntypes = {{ epic = 1 }}\n\
-             [namespaces.{}]\ndescription = \"Issue type\"\nunique = true\n\
-             [documentation]\nissue_scoped_areas = [\"elsewhere\"]\n",
+             [namespaces.{}]\ndescription = \"Issue type\"\nunique = true\n",
             crate::labels::TYPE_NAMESPACE
         ));
 
@@ -1561,7 +1427,7 @@ mod tests {
             .iter()
             .map(std::mem::discriminant)
             .collect::<HashSet<_>>();
-        assert_eq!(kinds.len(), 4, "every requirement kind is reported");
+        assert_eq!(kinds.len(), 3, "every requirement kind is reported");
         let message = error.to_string();
         assert!(
             expected
@@ -1577,10 +1443,8 @@ mod tests {
         let config = config_from(&format!(
             "[type_hierarchy]\ntypes = {{ epic = 1, planning = 2, breakdown = 2 }}\n\
              [namespaces.{}]\ndescription = \"Issue type\"\nunique = true\n\
-             [namespaces.brackets]\ndescription = \"Bracketed container\"\nunique = false\n\
-             [documentation]\nissue_scoped_areas = [\"{}\"]\n",
+             [namespaces.brackets]\ndescription = \"Bracketed container\"\nunique = false\n",
             crate::labels::TYPE_NAMESPACE,
-            declared::AREA
         ));
         let registry = crate::test_harness::manual_gate_registry(
             &crate::test_harness::template_gate_keys(&template),
@@ -1594,10 +1458,7 @@ mod tests {
     #[test]
     fn test_require_template_prerequisites_reports_each_preset_key_absent_from_the_registry() {
         let template = gated_template();
-        let config = config_from(&format!(
-            "[documentation]\nissue_scoped_areas = [\"{}\"]\n",
-            declared::AREA
-        ));
+        let config = config_from("");
         let names = crate::test_harness::template_gate_keys(&template);
         let (preset_name, registry_names) = names.split_first().unwrap();
         let present: GateKey = "present".parse().unwrap();
@@ -1631,7 +1492,7 @@ mod tests {
 
     #[test]
     fn test_require_template_prerequisites_requires_no_vocabulary_of_an_empty_registry() {
-        let template = declared::document_template("{container.dir}/plan.md", None);
+        let template = declared::document_template("{container.dir}/plan.md");
         // No type hierarchy and no namespace registry: the repository declares
         // no vocabulary, so the template's types and namespaces require none.
         let unmet = require_template_prerequisites(
@@ -1656,7 +1517,7 @@ mod tests {
         let container = declared::container(&crate::test_utils::issue_id(
             0x345600000000000000000000abcdef12,
         ));
-        let mut template = declared::document_template("dev/active/{container.id}-plan.md", None);
+        let mut template = declared::document_template("dev/active/{container.id}-plan.md");
         let breakdown_node = template
             .nodes
             .iter_mut()
@@ -1688,7 +1549,7 @@ mod tests {
         let container = declared::container(&crate::test_utils::issue_id(
             0x345600000000000000000000abcdef12,
         ));
-        let mut template = declared::document_template("dev/active/{container.id}-plan.md", None);
+        let mut template = declared::document_template("dev/active/{container.id}-plan.md");
         let breakdown_node = template
             .nodes
             .iter_mut()

@@ -376,35 +376,22 @@ re-emit the transition.
 
 For a container target, the preferred destination root is
 `<archive_root>/<container-short-id>-<slug>/`, where `<archive_root>` is the
-repository-authored policy value rather than a built-in path. A membership
-label supplies `<slug>`, normalized into the same suffix an issue's artifact
-directory carries; [Issue artifact
-directories](configuration.md#issue-artifact-directories) specifies how a
-container's `type:*` label, that type's membership namespace, and that
-namespace's value on the container resolve to one slug. Every other shape,
-including a membership value that normalizes to nothing, gives the bare
-`<archive_root>/<container-short-id>/`. Labels and the short id are the whole
-input to that name, so a container's title has no part in it and retitling one
-leaves its destination where it is.
+repository-authored policy value rather than a built-in path. `<slug>` is the
+value of the container's single membership label — its single `type:*` label's
+membership namespace from `[type_hierarchy].label_associations` — lowercased,
+with each run of non-alphanumeric characters collapsed to `-` and the result
+bounded at 48 characters. Every other shape, including a membership value that
+normalizes to nothing, gives the bare `<archive_root>/<container-short-id>/`.
+Labels and the short id are the whole input to that name, so retitling a
+container leaves its destination where it is.
 
 Every archived artifact beneath that container root keeps its path relative to
-the configured `development_root`. When the source begins with a complete area
-declared in `issue_scoped_areas` followed by the matching
-`<container-short-id>-<slug>/` owner prefix, container archival removes that
-owner directory too: the destination container root already expresses the same
-ownership. Configured areas may contain multiple path components. For example,
-with `development_root = "dev"`, archiving
-`dev/active/<container-short-id>-<slug>/plan.md` publishes
-`<archive_root>/<container-short-id>-<slug>/active/plan.md`. The result contains
-the development-root boundary zero times and the container owner once.
-
-Only that matching owner component immediately below the complete configured
-issue-scoped area is removed. A matching-looking directory in a flat managed
-area remains artifact-relative structure, as do nonmatching owner directories
-and deeper names such as `vendor/reveal.js/reveal.js`. Document archival has no
-container root, so it strips only `development_root` and retains every component
-beneath it. A source outside the development-root boundary remains at its source
-and receives no archive destination.
+the configured `development_root`. For example, with `development_root = "dev"`,
+archiving `dev/active/<name>.md` publishes
+`<archive_root>/<container-short-id>-<slug>/active/<name>.md`. Document archival
+has no container root, so it strips only `development_root` and retains every
+component beneath it. A source outside the development-root boundary remains at
+its source and receives no archive destination.
 
 Execution creates a `.jit-container` marker containing the resolved full
 container ID followed by a newline. The short ID and marker-recorded full ID
@@ -923,6 +910,7 @@ jit issue create --title <TITLE> [OPTIONS]
 | `-g`, `--gate <GATE>` | Gate keys the issue requires. Repeatable. Keys are persisted as given without a registry lookup; `jit validate` later flags any that no gate defines. |
 | `-l`, `--label <LABEL>` | Labels in `namespace:value` form. Repeatable. |
 | `--content-format <FORMAT>` | Parser for the description body during validation: `markdown`, `html`, or `xml`. Omitted, the repository default (`[validation].content_format`) applies, falling back to the default content format in [Runtime Defaults](runtime-defaults.md). `html`/`xml` require the matching cargo feature. |
+| `--slug <SLUG>` | Lowercase kebab-case name of the issue's [document directory](configuration.md#issue-document-directories), `<short-id>-<slug>`. Stored on the issue and fixed for its lifetime. A slug that is not lowercase kebab-case is refused with exit code `2` and nothing is created. |
 | `--force` | Create the issue despite blocking (`enforce = true`) rule failures; each bypassed failure is recorded as a `local_rule_bypassed` event, not reported in `findings`. Non-blocking findings are reported either way. |
 | `--json` | Emit the created issue as the `issue show` object, plus `findings` and a `message` field. |
 
@@ -948,6 +936,9 @@ blocking rule failure refuses it unless `--force` bypasses that failure, which i
 then recorded as an event rather than reported. JSON carries the findings as
 `findings`; human output prints one `<severity> [<rule>] <message>` line per
 finding after the created id.
+
+**Slug hint.** Creating an issue without `--slug` succeeds; JSON then carries a
+`hint` naming the option, and human output ends with a `Hint:` line.
 
 Under `--quiet` the command prints only the new issue's id, which is what
 scripts capture.
@@ -1089,6 +1080,7 @@ jit issue batch-create --from-json plan.json --dry-run --json
 | `labels`      | no       | `[]`                 | Each must be `namespace:value`; see key references |
 | `gates`       | no       | `[]`                 | Each must be a registered gate key                 |
 | `depends_on`  | no       | `[]`                 | Symbolic `key`s of other entries in the same file  |
+| `slug`        | no       | —                    | Lowercase kebab-case [document directory](configuration.md#issue-document-directories) name, stored on the issue |
 | `planning`    | no       | —                    | Opaque authoring metadata; accepted but not stored or exported |
 
 Example `plan.json`:
@@ -1135,6 +1127,9 @@ at the first) and, on any failure, creates **zero** issues and exits with code
 - labels that are not `namespace:value`,
 - gates not present in the gate registry.
 
+A `slug` that is not lowercase kebab-case fails parsing the file, naming the
+value, before any validation runs; nothing is created.
+
 On success, issues, events, and dependency edges publish as one
 redo record.
 
@@ -1148,7 +1143,9 @@ events, or edges. Human output reports counts. JSON returns:
 
 **Output.** On success the command returns the `{key: full_id}` map. With
 `--json` the success envelope carries it as `ids`, mapping each symbolic key to
-the created issue's full id. Human output lists each `key -> id`.
+the created issue's full id. Human output lists each `key -> id`. When an entry
+carries no `slug`, JSON adds a `hint` naming the field and human output ends
+with a `Hint:` line.
 
 ```json
 {
@@ -2796,7 +2793,10 @@ unsupported artifact types also remain errors.
 
 ### `jit doc add`
 
-Attach a document reference to an issue. Identity is (issue, path): re-running
+Attach a reference to a document outside the issue's own directory (`jit doc
+dir`). A path inside that directory is refused with code `INVALID_ARGUMENT`,
+naming the directory, and nothing is written: its files are listed without a
+reference. Identity is (issue, path): re-running
 `doc add` for a path already linked to the issue updates that reference in
 place rather than appending a duplicate — `jit doc list` still shows one entry
 for the path. The commit pin always reflects the invocation, exactly as on a
@@ -2831,21 +2831,24 @@ jit doc add abc123 docs/design/auth.md --commit 9c2d1a7 --json
 
 ### `jit doc list`
 
-List an issue's documents: its explicit references, then the files under the
-directories it owns in the declared issue-scoped areas ([derived
-documents](configuration.md#issue-artifact-directories)).
+List an issue's documents: each file in the directory it owns ([issue document
+directories](configuration.md#issue-document-directories)), then its external
+references. Every entry carries `origin`, `owned` or `external`; an owned file
+carries its path alone.
 
 ```bash
 jit doc list <ID>
 ```
 
 JSON returns the list envelope with the issue id alongside it:
-`{"issue_id": <id>, "count": N, "documents": [...]}`.
+`{"issue_id": <id>, "count": N, "documents": [...]}`. An issue with neither
+owned files nor references returns an empty list.
 
 ### `jit doc show`
 
-Print one of an issue's documents: an explicit reference or a [derived
-document](configuration.md#issue-artifact-directories).
+Print one of an issue's documents: a file in its [document
+directory](configuration.md#issue-document-directories) or an external
+reference.
 
 ```bash
 jit doc show <ID> <PATH> [--at <COMMIT>]
@@ -2853,7 +2856,7 @@ jit doc show <ID> <PATH> [--at <COMMIT>]
 
 `--at <COMMIT>` reads the document as it stood at that commit. Without it, a
 pinned reference reads at its pinned commit, and any other document reads from
-the working tree, including uncommitted edits and derived files.
+the working tree, including uncommitted edits and owned files.
 
 ### `jit doc history`
 
@@ -2868,7 +2871,7 @@ jit doc history <ID> <PATH>
 
 ### `jit doc diff`
 
-Diff one of an issue's documents, explicit or derived, between two commits.
+Diff one of an issue's documents, owned or referenced, between two commits.
 
 ```bash
 jit doc diff <ID> <PATH> --from <COMMIT> [--to <COMMIT>]
@@ -2878,7 +2881,8 @@ jit doc diff <ID> <PATH> --from <COMMIT> [--to <COMMIT>]
 
 ### `jit doc remove`
 
-Detach a document reference from an issue. The file on disk is untouched.
+Detach an external document reference from an issue. The file on disk is
+untouched.
 
 ```bash
 jit doc remove <ID> <PATH>
@@ -2924,8 +2928,8 @@ reachable; any other status, a transport failure, or no answer within the
 request timeout is an `unreachable_url` error. Probes run concurrently over a
 bounded pool of workers.
 
-The documents in scope include each issue's derived documents, which are also
-tracked link targets. Each reference is checked at the version it names, the same version `jit
+The documents in scope include the files in each issue's document directory,
+which are also tracked link targets. Each reference is checked at the version it names, the same version `jit
 validate` resolves it against. A reference pinned to a commit is read at that
 commit — its file, its assets, and its internal links alike — so it stays valid
 after the working tree moves past it, and stays invalid when its file is absent
@@ -2936,84 +2940,29 @@ unresolved, carrying the reason, while unpinned references resolve as usual.
 
 ### `jit doc dir`
 
-Print the repository-relative directory an issue owns in a declared
-issue-scoped area.
+Print the directory an issue owns: `<data root>/docs/<short-id>-<slug>`, or
+`<data root>/docs/<short-id>` for an issue created without a slug, under
+`[documentation] root` when configured ([Issue document
+directories](configuration.md#issue-document-directories)).
 
 ```bash
-jit doc dir <ID> <AREA>
+jit doc dir <ID>
 ```
 
-`<AREA>` is one of the issue-scoped areas the repository declares under
-`[documentation]`; naming it is the caller's whole contribution, because the
-directory name inside it is derived from the issue ([Issue artifact
-directories](configuration.md#issue-artifact-directories)). The answer is a
-name rather than a reading of the tree: it resolves the same whether or not
-anything has been written there, and the command creates nothing.
-
-Human output is the bare directory, so it composes straight into a shell
+The answer is a name rather than a reading of the tree: it resolves the same
+whether or not the directory exists, and the command writes nothing. Human
+output is the bare absolute path, so it composes straight into a shell
 substitution:
 
 ```bash
-mkdir -p "$(jit doc dir abc12345 <AREA>)"
+mkdir -p "$(jit doc dir abc12345)"
 ```
 
-JSON is a flat object naming the issue, the area, and the directory —
-`{"issue_id": <id>, "short_id": <short id>, "area": <area>, "directory": <path>}`.
-
-An area the repository does not declare is rejected with code
-`INVALID_ARGUMENT` and exit code `2`, and the message lists the declared areas.
-An id naming no issue is `ISSUE_NOT_FOUND`, exit code `3`.
-
-### `jit doc conformance`
-
-Report the artifacts sitting outside the directory their owning issue owns.
-
-```bash
-jit doc conformance
-```
-
-The report walks every declared issue-scoped area and resolves each artifact's
-owner in one of two ways. A name opening with a short id is owned by the issue
-that short id answers to. A name carrying none is owned by the issue whose
-document reference (`jit doc add`) names that path, which is how an artifact
-filed inside an issue directory states its owner — the directory already names
-the issue, so the file need not repeat it.
-
-An artifact outside the directory its owner owns (`jit doc dir`) is
-`nonconforming` and carries both the owner and that directory. An ownership
-neither rule settles is `unattributed` and carries neither: a short-id prefix
-no single issue answers to, and a prefix-less name several issues reference. A
-prefix-less name no issue references is passed over, since nothing states who
-owns it. The topmost offending path component is the one named, so a misplaced
-directory is a single entry rather than one per file inside it, and an artifact
-anywhere beneath its owner's directory conforms.
-
-Advice rather than enforcement: the command writes nothing, blocks no state
-transition, and exits `0` whatever it finds. A listed artifact is left exactly
-where it is, and acting on the report is the adopter's call.
-
-Human output names the areas walked, then each reported artifact with its
-verdict:
-
-```
-Scanned areas: <area>, <area>
-Artifacts (3):
-  <area>/abc12345-plan.md
-    nonconforming -> <area>/abc12345-auth (issue abc12345-49b1-4b0f-9a1e-6c2f0d3a7e55)
-  <area>/abc12345-auth/review.md
-    nonconforming -> <area>/def67890-search (issue def67890-7c3d-4a11-b58e-2f9a1c40d6b3)
-  <area>/deadbeef-notes.md
-    unattributed (no issue answers to deadbeef)
-```
-
-The second entry is a name carrying no short id: `review.md` sits in one
-issue's directory while another issue's document reference names it.
-
-JSON is the list envelope over `artifacts` alongside the `areas` walked:
-`{"areas": [...], "count": N, "artifacts": [...]}`. Each entry carries `path`,
-`area`, `short_id`, and `status`; a `nonconforming` entry adds `issue_id` and
-`canonical_directory`. `short_id` is the short id the artifact's own name opens
-with, and is empty for an artifact a document reference attributed.
+JSON is a flat object naming the issue, the repository-relative directory, and
+the absolute path —
+`{"issue_id": <id>, "short_id": <short id>, "directory": <path>, "path": <absolute path>}`.
+`directory` is the spelling `jit doc list` uses for the files inside it. An id
+naming no issue is `ISSUE_NOT_FOUND`, exit code `3`.
 
 ## Graph Commands
 
@@ -3440,8 +3389,9 @@ identifies a Git repository ([Git Optional](../concepts/guarantees.md#git-option
 clear claim locks left by dead processes (checked by PID), evict expired leases,
 reclaim indefinite leases whose
 heartbeat is [stale](claim.md#staleness), and remove interrupted lease
-operations' stage files; and remove orphaned `*.tmp` files under `.jit/` and
-under `.git/jit/leases/` older than the [cleanup threshold](runtime-defaults.md).
+operations' stage files; and remove orphaned `*.tmp` files under `.jit/`,
+outside its issue document directories `.jit/docs/`, and under
+`.git/jit/leases/` older than the [cleanup threshold](runtime-defaults.md).
 
 ```bash
 jit recover
@@ -3479,8 +3429,7 @@ The container's `type:` label must be one of the template's `applies_to` types.
 Applying a template requires the repository declarations it names: each node
 `type` in `[type_hierarchy].types`, each namespace of a label a node writes in
 `[namespaces]`, each node or anchor gate as a gate preset or in the gate
-registry, each key such a preset names in the gate registry, and each node
-`doc_area` in `[documentation] issue_scoped_areas`. An empty type hierarchy or
+registry, and each key such a preset names in the gate registry. An empty type hierarchy or
 namespace registry requires nothing. Apply checks every requirement before it
 creates anything, and one failure (`VALIDATION_FAILED`) names all the unmet
 ones. `--json` puts them in `details`; a gate key a preset names also carries

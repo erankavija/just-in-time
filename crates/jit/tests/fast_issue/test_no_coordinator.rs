@@ -23,6 +23,7 @@ fn test_issue_lifecycle_works_without_coordinator() {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .unwrap()

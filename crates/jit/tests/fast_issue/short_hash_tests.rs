@@ -86,7 +86,7 @@ fn test_cli_every_issue_id_argument_rejects_a_short_prefix_before_reading_record
         &["doc", "list", SHORT],
         &["doc", "remove", SHORT, "d.md"],
         &["doc", "show", SHORT, "d.md"],
-        &["doc", "dir", SHORT, "a"],
+        &["doc", "dir", SHORT],
         &["doc", "history", SHORT, "d.md"],
         &["doc", "diff", SHORT, "d.md", "--from", "HEAD"],
         &["doc", "assets", "list", SHORT, "d.md"],

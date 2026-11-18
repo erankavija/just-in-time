@@ -56,6 +56,7 @@ impl ScopeFixtureStore for jit::storage::JsonFileStorage {
                 issue.labels,
                 issue.content_format,
                 None,
+                None,
                 false,
             )
             .unwrap()

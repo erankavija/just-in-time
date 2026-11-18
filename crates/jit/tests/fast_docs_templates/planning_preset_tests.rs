@@ -39,6 +39,7 @@ fn test_preset_readers_agree_across_backends_and_apply_the_shown_gates() {
                         vec![],
                         None,
                         None,
+                        None,
                         false,
                     )
                     .unwrap()
@@ -155,6 +156,7 @@ fn preset_captured_from_gates(
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,
@@ -333,6 +335,7 @@ fn test_project_defined_preset_save_list_show_apply_in_process() {
             Priority::Normal,
             vec![],
             vec![],
+            None,
             None,
             None,
             false,

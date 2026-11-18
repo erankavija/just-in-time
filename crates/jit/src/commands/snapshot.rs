@@ -314,7 +314,7 @@ impl SnapshotExporter {
         // Scan for assets if not already in doc_ref
         // Create new adapter registry for scanning
         let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, &self.worktree_root);
+        let scanner = AssetScanner::new(registry);
         let content_str = String::from_utf8_lossy(&content);
         let assets = scanner
             .discover_assets(Path::new(&doc_ref.path), &content_str)

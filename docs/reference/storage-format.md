@@ -37,9 +37,14 @@ in [Storage Record Layout](storage-records.md).
 │   ├── container/<issue-id>.json
 │   └── document/<sha256-of-normalized-path>.json
 ├── schemas/          # JSON Schema files referenced by rules.toml
+├── docs/             # Issue documents: one directory per issue
+│   └── <short-id>-<slug>/
 └── tmp/              # Machine-local scratch directory
     └── redo.record   # The pending redo record, while a mutation leaves one
 ```
+
+`docs/` holds the documents issues own, one directory per issue (see
+[Issue Document Directories](#issue-document-directories)).
 
 The declaration files are `config.toml`, `gates.toml`, `templates.toml`,
 `rules.toml`, `invariants.toml`, and each `*.json` file under
@@ -93,6 +98,28 @@ runtime state, not part of the versioned data format.
 
 Lease records live under `.git/jit/`, not `.jit/`. See
 [The `.git/jit/` control plane](#the-gitjit-control-plane) below.
+
+### Issue Document Directories
+
+`docs/<short-id>-<slug>/` is the directory an issue owns, or
+`docs/<short-id>/` for an issue stored without a `slug`;
+[`[documentation] root`](configuration.md#issue-document-directories) moves the
+`docs/` root to a directory of the code checkout. The engine names these
+directories and lists their files; it never writes, moves, or deletes anything
+under `docs/`, and validation, recovery (including its sweep of stale `*.tmp`
+files), and the engine-owned `.gitignore` region leave a populated `docs/` as
+it is, so its files are repository data versioned with the store.
+
+Document paths are spelled repository-relative: a path inside the data root
+takes the logical `.jit/` prefix (`.jit/docs/<short-id>-<slug>/plan.md`)
+wherever the data root lies, and every other path is relative to the code
+checkout root. A relative link inside a document resolves against that
+document's own location on disk. A document's file, and the
+Git checkout its history and committed versions are read from, are those of
+the root it lies in: with a data root in its own Git repository (see [Data and
+Worktree Roots](#data-and-worktree-roots)), the default `docs/` lies in the
+store repository, so a document's relative link resolves within the store
+while a code path is reached through its checkout-relative spelling.
 
 ## Publication and Recovery
 
@@ -160,7 +187,7 @@ commands read through the driver:
 - the declarations of `jit graph tree`, `jit graph export`, `jit query
   strategic`, `jit query divergence`, `jit item list`, `jit item search`,
   `jit item show`, `jit item resolve`, `jit issue show`, `jit doc list`,
-  `jit doc show`, `jit doc dir`, `jit doc conformance`, `jit doc history`,
+  `jit doc show`, `jit doc dir`, `jit doc history`,
   `jit doc diff`, `jit label namespaces` and `jit config show-hierarchy`
 - the declarations of the server's `/graph`, `/config/hierarchy`,
   `/config/namespaces`, issue and document routes
@@ -178,6 +205,7 @@ Each issue is stored as `issues/<uuid>.json`:
 {
   "id": "003f9f83-4e8a-4a5f-8e48-44f6f48a7c17",
   "title": "Issue title",
+  "slug": "issue-title",
   "description": "Detailed description",
   "state": "ready",
   "priority": "normal",
@@ -215,6 +243,7 @@ Each issue is stored as `issues/<uuid>.json`:
 |-------|------|-------------|
 | `id` | UUID | Unique identifier; its shape and prefix resolution are specified in [Storage Record Layout](storage-records.md#issue-identifiers) |
 | `title` | string | Short issue title |
+| `slug` | string? | Lowercase kebab-case name of the issue's [document directory](#issue-document-directories), set at creation. Omitted from JSON when unset |
 | `description` | string | Full description body; parsed per `content_format` |
 | `state` | enum | `backlog`, `ready`, `in_progress`, `gated`, `done`, `rejected`, `archived` |
 | `priority` | enum | `critical`, `high`, `normal`, `low` |
@@ -224,7 +253,7 @@ Each issue is stored as `issues/<uuid>.json`:
 | `gates_status` | object | Per-gate status with timestamps; `run_id` names the gate run the status was projected from, the run every latest-run view shows, and is absent until a run is recorded |
 | `labels` | string[] | Format: `namespace:value` |
 | `content_format` | enum? | `markdown`, `html`, or `xml`; selects the parser for `description`. Absent inherits `[validation].content_format`, falling back to `markdown`. Omitted from JSON when unset |
-| `documents` | object[] | Linked document references |
+| `documents` | object[] | Explicit references to documents outside the issue's own directory |
 | `context` | object | Arbitrary metadata |
 | `created_at` | timestamp | When the issue was created (RFC 3339) |
 | `updated_at` | timestamp | When the issue was last modified (RFC 3339) |

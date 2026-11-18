@@ -15,6 +15,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Each issue owns one document directory in the data root.** The directory
+  is `<data root>/docs/<short-id>-<slug>`, or `<short-id>` alone, where the
+  slug is chosen at creation (`jit issue create --slug`, batch entry `slug`) and
+  stored on the issue; `[documentation] root` relocates the `docs` root.
+  `jit doc dir <id>` takes no area and prints the absolute path; `jit doc list`
+  labels each entry `owned` or `external`; `jit doc add` refuses a path inside
+  the issue's own directory. Removed: `[documentation] issue_scoped_areas`, the
+  `documentation-issue-scoped-areas` profile target, the template node
+  `doc_area` field (`{container.dir}` always names the container's directory),
+  and `jit doc conformance`.
+  See [Issue document directories](docs/reference/configuration.md#issue-document-directories).
+
 - **Gate evaluation checks the invoking checkout.** Checkers use the resolved
   code root and shared-store runs record its branch and commit. Evaluation from
   a different Git checkout refuses before running a checker or recording a run.

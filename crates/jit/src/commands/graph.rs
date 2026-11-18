@@ -683,6 +683,7 @@ impl<S: IssueStore> GraphOps<'_, S> {
                     labels,
                     gates: issue.gates_required.clone(),
                     depends_on,
+                    slug: issue.slug.clone(),
                     planning: None,
                 }
             })
@@ -722,7 +723,7 @@ impl<S: IssueStore> GraphOps<'_, S> {
     /// let new = |title: &str, labels: Vec<String>| {
     ///     executor
     ///         .issues().create_issue(title.into(), String::new(), Priority::Normal,
-    ///             vec![], labels, None, None, false)
+    ///             vec![], labels, None, None, None, false)
     ///         .unwrap()
     ///         .issue.id
     /// };
@@ -823,11 +824,11 @@ impl<S: IssueStore> GraphOps<'_, S> {
     /// let membership = format!("{membership_namespace}:auth");
     /// executor
     ///     .issues().create_issue("Auth".into(), String::new(), Priority::Normal, vec![],
-    ///         vec![format!("type:{container_type}"), membership.clone()], None, None, false)
+    ///         vec![format!("type:{container_type}"), membership.clone()], None, None, None, false)
     ///     .unwrap();
     /// executor
     ///     .issues().create_issue("Stray".into(), String::new(), Priority::Normal, vec![],
-    ///         vec![format!("type:{leaf_type}"), membership.clone()], None, None, false)
+    ///         vec![format!("type:{leaf_type}"), membership.clone()], None, None, None, false)
     ///     .unwrap();
     ///
     /// let report = executor.graph().detect_divergences().unwrap();

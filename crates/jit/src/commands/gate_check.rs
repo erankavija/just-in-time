@@ -88,7 +88,7 @@ struct CapturedGateExecution<'a> {
     gate: &'a crate::declarations::GateDefinition,
     runs: &'a [GateRunResult],
     /// The issue's documents as the evidence capture resolved them from `image`.
-    documents: &'a [crate::domain::DocumentReference],
+    documents: &'a [crate::domain::issue_documents::ListedDocument],
     prompt: Option<&'a str>,
     /// The validation reports of `image` its built-in checkers share.
     validation: &'a SharedValidation,
@@ -372,7 +372,10 @@ impl<'i> EvidenceComparison<'i> {
     }
 
     /// `issue`'s documents as discovery derived them from the image, if it did.
-    pub(super) fn documents(&self, issue: &Issue) -> Option<Vec<crate::domain::DocumentReference>> {
+    pub(super) fn documents(
+        &self,
+        issue: &Issue,
+    ) -> Option<Vec<crate::domain::issue_documents::ListedDocument>> {
         self.documents.of(self.image, issue)
     }
 
@@ -417,7 +420,7 @@ impl GateEvidence {
 /// documents resolved from the image for an exec checker.
 pub(super) struct CapturedGateEvidence {
     pub(super) evidence: GateEvidence,
-    pub(super) documents: Vec<crate::domain::DocumentReference>,
+    pub(super) documents: Vec<crate::domain::issue_documents::ListedDocument>,
     pub(super) prompts: HashMap<GateKey, String>,
     pub(super) runs: Vec<GateRunResult>,
 }
@@ -430,7 +433,7 @@ pub(super) struct CapturedGateEvidence {
 #[derive(Default)]
 pub(crate) struct DiscoveredDocuments {
     token: Option<crate::repository_state::ImageToken>,
-    sets: Vec<(Issue, Vec<crate::domain::DocumentReference>)>,
+    sets: Vec<(Issue, Vec<crate::domain::issue_documents::ListedDocument>)>,
     validation_issues: std::collections::BTreeMap<IssueId, Issue>,
 }
 
@@ -447,7 +450,7 @@ impl DiscoveredDocuments {
         &mut self,
         image: &crate::repository_state::RepositoryImage,
         issue: &Issue,
-        documents: Vec<crate::domain::DocumentReference>,
+        documents: Vec<crate::domain::issue_documents::ListedDocument>,
     ) {
         self.reset_for(image);
         self.sets.retain(|(derived, _)| derived != issue);
@@ -459,7 +462,7 @@ impl DiscoveredDocuments {
         &self,
         image: &crate::repository_state::RepositoryImage,
         issue: &Issue,
-    ) -> Option<Vec<crate::domain::DocumentReference>> {
+    ) -> Option<Vec<crate::domain::issue_documents::ListedDocument>> {
         (self.token == Some(image.token()))
             .then(|| self.sets.iter().find(|(derived, _)| derived == issue))
             .flatten()
@@ -859,7 +862,7 @@ pub(super) fn captured_gate_evidence(
     issue: &Issue,
     config: &crate::config::JitConfig,
     gates: &[&crate::declarations::GateDefinition],
-    documents: Option<Vec<crate::domain::DocumentReference>>,
+    documents: Option<Vec<crate::domain::issue_documents::ListedDocument>>,
 ) -> Result<CapturedGateEvidence> {
     captured_gate_evidence_sharing(
         image,
@@ -878,7 +881,7 @@ pub(super) fn captured_gate_evidence_sharing(
     issue: &Issue,
     config: &crate::config::JitConfig,
     gates: &[&crate::declarations::GateDefinition],
-    discovered: Option<Vec<crate::domain::DocumentReference>>,
+    discovered: Option<Vec<crate::domain::issue_documents::ListedDocument>>,
     repository: &std::cell::OnceCell<std::sync::Arc<RepositoryEvidence>>,
 ) -> Result<CapturedGateEvidence> {
     use crate::declarations::GateChecker;
@@ -912,7 +915,7 @@ pub(super) fn captured_gate_evidence_sharing(
     };
     let document_requests = documents
         .iter()
-        .map(crate::document::DocumentReferenceRequests::for_reference)
+        .map(|listed| crate::document::DocumentReferenceRequests::for_reference(&listed.document))
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let prompts = checkers
         .iter()
@@ -1830,7 +1833,7 @@ impl<S: IssueStore> CommandExecutor<S> {
         &self,
         checker: &crate::declarations::GateChecker,
         input: &CapturedGateExecution<'_>,
-        documents: &[crate::domain::DocumentReference],
+        documents: &[crate::domain::issue_documents::ListedDocument],
     ) -> Result<Option<GateContext>> {
         let (pass_context, inline_prompt, prompt_file) = match checker {
             crate::declarations::GateChecker::Exec {
@@ -1909,6 +1912,11 @@ impl<S: IssueStore> CommandExecutor<S> {
                     .map(|git| git.head())
                     .transpose()?
                     .flatten();
+                let documents = input
+                    .documents
+                    .iter()
+                    .map(|listed| listed.document.clone())
+                    .collect::<Vec<_>>();
                 self.storage.run_external_process(|| {
                     gate_execution::execute_gate_checker_with_context(
                         subject,
@@ -1916,7 +1924,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                         &working_dir,
                         head.as_ref(),
                         context.as_ref(),
-                        input.documents,
+                        &documents,
                     )
                 })
             }
@@ -5912,8 +5920,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
     }
 
-    /// A file repository declaring one issue-scoped area, with an issue owning
-    /// one document there by location; returns that document's path.
+    /// A file repository with an issue owning one document in its directory;
+    /// returns that document's repository-relative path.
     fn seed_owned_document_repository() -> (
         tempfile::TempDir,
         CommandExecutor<JsonFileStorage>,
@@ -5922,20 +5930,23 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     ) {
         let taxonomy = crate::test_taxonomy::test_taxonomy();
         let config = format!(
-            "[worktree]\nenforce_leases = \"off\"\n\n{}\n[documentation]\nissue_scoped_areas = [\"dev/active\"]\n",
+            "[worktree]\nenforce_leases = \"off\"\n\n{}",
             taxonomy.config_fragment()
         );
         let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
         let issue_id = seed_file_repository(&executor, &taxonomy, "Test", "Test");
         let directory = executor
             .documents()
-            .resolve_issue_artifact_directory(&issue_id, "dev/active")
-            .unwrap()
-            .directory;
-        let document = format!("{directory}/notes.md");
-        std::fs::create_dir_all(repo.path().join(&directory)).unwrap();
-        std::fs::write(repo.path().join(&document), "# Notes\n").unwrap();
-        (repo, executor, issue_id, document)
+            .resolve_issue_document_directory(&issue_id)
+            .unwrap();
+        std::fs::create_dir_all(&directory.path).unwrap();
+        std::fs::write(directory.path.join("notes.md"), "# Notes\n").unwrap();
+        (
+            repo,
+            executor,
+            issue_id,
+            format!("{}/notes.md", directory.directory),
+        )
     }
 
     #[test]
@@ -5969,7 +5980,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         )
         .unwrap()
         .into_iter()
-        .map(|document| document.path)
+        .map(|listed| listed.document.path)
         .collect::<Vec<_>>();
 
         assert_eq!(paths, vec![document]);
@@ -6018,7 +6029,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         )
         .unwrap()
         .into_iter()
-        .map(|document| document.path)
+        .map(|listed| listed.document.path)
         .collect::<std::collections::BTreeSet<_>>();
         let expected = wide
             .into_iter()
@@ -6656,6 +6667,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,

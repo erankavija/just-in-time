@@ -96,7 +96,8 @@ impl HumanRender for IssueShowResponse {
         }
         if !self.documents.is_empty() {
             text.push_str("Documents:\n");
-            for doc in &self.documents {
+            for listed in &self.documents {
+                let doc = &listed.document;
                 let _ = write!(text, "  - {}", doc.path);
                 if let Some(label) = &doc.label {
                     let _ = write!(text, " ({label})");
@@ -386,7 +387,14 @@ impl HumanRender for IssueCreateResponse {
         }
         format!("Created issue: {}\n", self.issue.id)
             + &super::render_validation_findings(&self.findings, None).stdout
+            + &render_hint(self.hint.as_deref())
     }
+}
+
+/// A creation hint as one trailing line, or nothing.
+fn render_hint(hint: Option<&str>) -> String {
+    hint.map(|hint| format!("Hint: {hint}\n"))
+        .unwrap_or_default()
 }
 
 /// Response of `jit issue update`: one issue's confirmation, or the
@@ -501,15 +509,26 @@ pub enum IssueBatchCreateOutput {
 pub struct BatchCreateResponse {
     /// Each entry's symbolic key mapped to its created issue's full id.
     pub ids: BTreeMap<String, IssueId>,
+    /// Advice when an entry omitted an optional input, such as a slug.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
     #[serde(skip)]
     #[schemars(skip)]
     in_input_order: Vec<(String, IssueId)>,
+}
+
+impl BatchCreateResponse {
+    /// This response carrying `hint`.
+    pub fn with_hint(self, hint: Option<String>) -> Self {
+        Self { hint, ..self }
+    }
 }
 
 impl From<BatchCreateOutcome> for BatchCreateResponse {
     fn from(outcome: BatchCreateOutcome) -> Self {
         Self {
             ids: outcome.key_to_id.iter().cloned().collect(),
+            hint: None,
             in_input_order: outcome.key_to_id,
         }
     }
@@ -522,10 +541,12 @@ impl HumanRender for IssueBatchCreateOutput {
                 "Valid batch: {} issue(s), {} dependency edge(s); no changes made.\n",
                 outcome.issue_count, outcome.dependency_count
             ),
-            Self::Created(created) => created.in_input_order.iter().fold(
-                confirmation(format!("Created {} issue(s):", created.ids.len()), mode),
-                |text, (key, id)| text + &format!("  {key} -> {id}\n"),
-            ),
+            Self::Created(created) => {
+                created.in_input_order.iter().fold(
+                    confirmation(format!("Created {} issue(s):", created.ids.len()), mode),
+                    |text, (key, id)| text + &format!("  {key} -> {id}\n"),
+                ) + &render_hint(created.hint.as_deref())
+            }
         }
     }
 }

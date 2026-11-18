@@ -93,6 +93,7 @@ fn record_repository_change(executor: &CommandExecutor<JsonFileStorage>) {
             vec![],
             None,
             None,
+            None,
             false,
         )
         .expect("create an issue in the fixture repository");

@@ -87,7 +87,6 @@ fn invocations(seeded: &Seeded) -> Vec<Invocation> {
         invocation("events query", &[], "events"),
         invocation("doc list", &[container], "documents"),
         invocation("doc assets list", &[container, DOCUMENT], "assets"),
-        invocation("doc conformance", &[], "artifacts"),
         invocation("claim list", &[], "leases"),
         invocation("claim status", &[], "leases"),
         invocation("label namespaces", &[], "namespaces"),

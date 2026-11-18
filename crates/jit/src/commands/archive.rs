@@ -19,8 +19,7 @@ use crate::domain::artifact_discovery::{
 };
 use crate::domain::artifact_execution::{ArchiveEvidenceRecord, ArchiveExecution};
 use crate::domain::artifact_inventory::{
-    inventory_explicit_roots, member_derived_documents, member_document_directories,
-    pinned_root_requests, ExplicitRootTarget, PinnedRootEvidence,
+    inventory_explicit_roots, pinned_root_requests, ExplicitRootTarget, PinnedRootEvidence,
 };
 use crate::domain::artifact_plan::{
     normalize_artifact_path, ArchiveCandidates, ArtifactPlan, BlockerCode, PlanBlocker, PlanTarget,
@@ -577,7 +576,7 @@ impl<S: IssueStore + RepositoryStateStore> ArchiveOps<'_, S> {
             hierarchy,
             issues,
             policy,
-            documentation,
+            documentation: _,
         } = base;
         let root_id = match target {
             ArchiveTarget::Document(_) => None,
@@ -711,37 +710,6 @@ impl<S: IssueStore + RepositoryStateStore> ArchiveOps<'_, S> {
             })
             .collect::<Result<_>>()?;
         let inventory = inventory_explicit_roots(&inventory_issues, resolution, explicit, &pinned)?;
-        let inventory = match root_id.as_ref() {
-            Some(root) => {
-                let mut files = Vec::new();
-                for directory in member_document_directories(
-                    &inventory_issues,
-                    hierarchy,
-                    resolution,
-                    root,
-                    documentation,
-                ) {
-                    let Some(next) = capture_directory_tree(session, image, &directory)? else {
-                        return Ok(None);
-                    };
-                    image = next;
-                    if let ArtifactEvidence::Directory { entries, .. } =
-                        image_evidence(&image, &directory, ArtifactListingScope::RecursiveFiles)?
-                    {
-                        files.extend(entries);
-                    }
-                }
-                inventory.with_unlinked_roots(member_derived_documents(
-                    &inventory_issues,
-                    hierarchy,
-                    resolution,
-                    root,
-                    &files,
-                    documentation,
-                ))?
-            }
-            None => inventory,
-        };
         let roots = inventory
             .artifacts()
             .iter()
@@ -801,7 +769,7 @@ impl<S: IssueStore + RepositoryStateStore> ArchiveOps<'_, S> {
             }
         }
         let artifacts = discovered.artifacts;
-        let layout = ArchiveLayout::new(&plan_target, &destination, policy, &artifacts);
+        let layout = ArchiveLayout::new(&destination, policy);
         let mut paths = artifacts
             .iter()
             .filter(|a| !a.version().is_pinned())
@@ -2489,144 +2457,6 @@ mod tests {
                     .collect::<BTreeSet<_>>()
             );
         }
-    }
-
-    #[test]
-    fn test_container_preview_and_execution_share_owner_relative_destinations_across_areas() {
-        let taxonomy = test_taxonomy();
-        let config = format!(
-            "{}\n[documentation]\ndevelopment_root = \"workspace\"\nmanaged_paths = [\"workspace/active\", \"workspace/presentations\"]\nissue_scoped_areas = [\"workspace/active\", \"workspace/presentations\"]\npermanent_paths = []\narchive_root = \"workspace/archive\"\n",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-
-        let mut container =
-            crate::test_utils::fixture_issue("Owned archive layout".into(), String::new());
-        container.state = State::Done;
-        let container_type = taxonomy.type_at_level(1);
-        let container_namespace = taxonomy
-            .label_associations
-            .get(container_type)
-            .expect("taxonomy declares a membership namespace for level one");
-        container.labels = vec![
-            format!("type:{container_type}"),
-            format!("{container_namespace}:platform-archive"),
-        ];
-        let owner = format!("{}-platform-archive", container.short_id());
-        let sources = [
-            format!("workspace/active/{owner}/plan.md"),
-            format!("workspace/presentations/{owner}/vendor/reveal.js/reveal.js"),
-            "workspace/presentations/another-owner/notes.md".to_string(),
-        ];
-        sources.iter().for_each(|source| {
-            let path = repo.path().join(source);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, source).unwrap();
-        });
-        container.documents = sources.iter().map(document_reference).collect();
-        let id = container.id.clone();
-        seed_archive_issue_precondition(&executor.storage, container);
-        let destination_root = format!("workspace/archive/{owner}");
-        let expected = [
-            (
-                sources[0].as_str(),
-                format!("{destination_root}/active/plan.md"),
-            ),
-            (
-                sources[1].as_str(),
-                format!("{destination_root}/presentations/vendor/reveal.js/reveal.js"),
-            ),
-            (
-                sources[2].as_str(),
-                format!("{destination_root}/presentations/another-owner/notes.md"),
-            ),
-        ];
-
-        let preview = executor
-            .archive()
-            .preview_archive_container(&id)
-            .unwrap()
-            .plan;
-        expected.iter().for_each(|(source, destination)| {
-            let artifact = preview
-                .artifacts()
-                .iter()
-                .find(|artifact| artifact.source() == *source)
-                .unwrap();
-            assert_eq!(artifact.destination(), Some(destination.as_str()));
-        });
-
-        let execution = executor
-            .archive()
-            .execute_archive_container(&id)
-            .unwrap()
-            .result;
-        expected.iter().for_each(|(source, destination)| {
-            assert!(execution.publications.iter().any(|publication| {
-                publication.source.as_deref() == Some(*source)
-                    && publication.destination == *destination
-            }));
-            assert!(repo.path().join(destination).exists());
-            assert!(!repo.path().join(source).exists());
-        });
-    }
-
-    #[test]
-    fn test_container_archive_moves_derived_documents_beside_linked_documents() {
-        let taxonomy = test_taxonomy();
-        let config = format!(
-            "{}\n[documentation]\ndevelopment_root = \"workspace\"\nmanaged_paths = [\"workspace/active\"]\nissue_scoped_areas = [\"workspace/active\"]\npermanent_paths = []\narchive_root = \"workspace/archive\"\n",
-            taxonomy.config_fragment()
-        );
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
-        let mut container = crate::test_utils::fixture_issue("Derived".into(), String::new());
-        container.state = State::Done;
-        container.labels = vec![format!("type:{}", taxonomy.type_at_level(1))];
-        let owned = format!("workspace/active/{}", container.short_id());
-        let linked = format!("{owned}/linked.md");
-        let derived = format!("{owned}/nested/derived.md");
-        [&linked, &derived].iter().for_each(|source| {
-            let path = repo.path().join(source);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, source).unwrap();
-        });
-        container.documents = vec![document_reference(&linked)];
-        let id = container.id.clone();
-        seed_archive_issue_precondition(&executor.storage, container.clone());
-        let destination_root = format!("workspace/archive/{}", container.short_id());
-
-        let preview = executor
-            .archive()
-            .preview_archive_container(&id)
-            .unwrap()
-            .plan;
-        for (source, destination) in [
-            (&linked, format!("{destination_root}/active/linked.md")),
-            (
-                &derived,
-                format!("{destination_root}/active/nested/derived.md"),
-            ),
-        ] {
-            let matching = preview
-                .artifacts()
-                .iter()
-                .filter(|artifact| artifact.source() == source.as_str())
-                .collect::<Vec<_>>();
-            assert_eq!(matching.len(), 1, "{source} is listed once");
-            assert_eq!(matching[0].destination(), Some(destination.as_str()));
-        }
-
-        executor.archive().execute_archive_container(&id).unwrap();
-        assert!(!repo.path().join(&derived).exists());
-        assert!(repo
-            .path()
-            .join(format!("{destination_root}/active/nested/derived.md"))
-            .exists());
-        assert_eq!(
-            executor.storage.load_issue(&id).unwrap().documents.len(),
-            1,
-            "a derived document never becomes a link"
-        );
     }
 
     #[cfg(unix)]

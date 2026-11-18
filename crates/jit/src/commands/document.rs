@@ -1,108 +1,23 @@
 //! Document reference operations
 
 use super::*;
-use crate::domain::list_envelope::{collection_keys, ListEnvelope};
+use crate::domain::issue_documents::{list_issue_documents, DocumentDirectoryName, ListedDocument};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-collection_keys! {
-    /// Collection key of [`ArtifactConformanceResponse`].
-    ArtifactsKey = "artifacts" as "ArtifactConformanceResponse";
-}
-
-/// Response for `doc dir` command.
-///
-/// One resolved value rather than a collection, so the shape is a flat named
-/// object: the issue whose directory this is, the area the caller named, and
-/// the repository-relative directory
-/// ([`resolve_artifact_directory`](crate::domain::artifact_directory::resolve_artifact_directory)
-/// derives the name inside the area). `area` echoes the caller's spelling
-/// rather than a normalized one, so a response is readable against the request
-/// that produced it, while `directory` is normalized.
-///
-/// The directory is a name: it is reported whether or not anything has been
-/// written there, and producing this response creates nothing.
+/// Response for `doc dir`: the directory an issue owns, named whether or not
+/// it exists ([`issue_document_directory`]).
 #[derive(Debug, Serialize, JsonSchema)]
-pub struct ArtifactDirectoryResponse {
+pub struct DocumentDirectoryResponse {
     /// Full identifier of the issue the directory belongs to.
     pub issue_id: IssueId,
-    /// Short identifier the directory name is built from.
+    /// Short identifier the directory name opens with.
     pub short_id: String,
-    /// Issue-scoped area the caller named.
-    pub area: String,
-    /// Repository-relative directory the issue owns in that area.
+    /// Repository-relative spelling, the one document paths use.
     pub directory: String,
-}
-
-/// Response for `doc conformance`, the advisory artifact-location report.
-///
-/// `count` is the length of `artifacts`, which are ordered by area and then by
-/// path. `areas` states the registry that was walked, which is exactly
-/// [`DocumentationConfig::issue_scoped_areas`](crate::config::DocumentationConfig::issue_scoped_areas),
-/// so a machine caller reads the scanned set instead of assuming one.
-///
-/// The report is advice (`@/issue/8e071e18/decision/D-7`): an entry states
-/// where an artifact sits and where its owner's directory is, and blocks
-/// nothing.
-pub type ArtifactConformanceResponse =
-    ListEnvelope<ArtifactsKey, ArtifactConformanceEntry, ConformanceScope>;
-
-/// Fields of [`ArtifactConformanceResponse`] beside its `artifacts`.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct ConformanceScope {
-    /// Declared issue-scoped areas the report walked.
-    pub areas: Vec<String>,
-}
-
-/// One artifact `doc conformance` names.
-///
-/// `status` is `nonconforming` when the owning issue is known and the artifact
-/// sits outside the directory that issue owns, and `unattributed` when the
-/// report's inputs settle no single owner. `issue_id` and
-/// `canonical_directory` are carried by a `nonconforming` entry and absent from
-/// an `unattributed` one, which claims no owner and no destination.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct ArtifactConformanceEntry {
-    /// Repository-relative path of the artifact, which is a directory when a
-    /// whole directory sits outside its owner's.
-    pub path: String,
-    /// Declared issue-scoped area the artifact was found under.
-    pub area: String,
-    /// Short identifier the artifact's own name opens with, empty when the name
-    /// carries none and a document reference resolved the owner instead.
-    pub short_id: String,
-    /// `nonconforming` or `unattributed`.
-    pub status: String,
-    /// Full identifier of the owning issue, for a `nonconforming` entry.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub issue_id: Option<IssueId>,
-    /// Repository-relative directory the owner owns in that area, for a
-    /// `nonconforming` entry.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub canonical_directory: Option<String>,
-}
-
-impl From<crate::domain::artifact_conformance::ReportedArtifact> for ArtifactConformanceEntry {
-    fn from(artifact: crate::domain::artifact_conformance::ReportedArtifact) -> Self {
-        use crate::domain::artifact_conformance::ArtifactDisposition;
-
-        let status = artifact.disposition.as_str().to_string();
-        let (issue_id, canonical_directory) = match artifact.disposition {
-            ArtifactDisposition::Nonconforming {
-                issue_id,
-                canonical_directory,
-            } => (Some(issue_id), Some(canonical_directory)),
-            ArtifactDisposition::Unattributed => (None, None),
-        };
-        Self {
-            path: artifact.path,
-            area: artifact.area,
-            short_id: artifact.short_id,
-            status,
-            issue_id,
-            canonical_directory,
-        }
-    }
+    /// Absolute path on disk.
+    #[schemars(with = "String")]
+    pub path: std::path::PathBuf,
 }
 
 /// An issue document's bytes at its selected version.
@@ -228,34 +143,16 @@ impl DocumentScanWarning {
 }
 
 fn render_document_diff(
-    checkout: &crate::storage::git::GitCheckout,
-    checkout_top_level: &std::path::Path,
-    repository_root: &std::path::Path,
+    git: &crate::storage::document_location::GitPath,
     path: &str,
     from: &str,
     to: &str,
 ) -> Result<String> {
     use similar::{ChangeTag, TextDiff};
 
-    let relative = crate::domain::relative_path::RootRelativePath::parse(path)
-        .map_err(|error| crate::storage::PathReadError::InvalidPath(error.to_string()))?;
-    if relative.is_root() {
-        return Err(crate::storage::PathReadError::InvalidPath(
-            "repository root is not a document path".to_string(),
-        )
-        .into());
-    }
-    let relative_root = repository_root
-        .strip_prefix(checkout_top_level)
-        .unwrap_or(std::path::Path::new(""));
-    let relative_path = relative_root.join(relative.as_path());
-    let relative_path = relative_path
-        .to_str()
-        .ok_or_else(|| anyhow!("document path is not valid UTF-8"))?;
-
-    let mut reader = checkout.object_reader()?;
-    let from_content = read_document_diff_version(&mut reader, relative_path, from)?;
-    let to_content = read_document_diff_version(&mut reader, relative_path, to)?;
+    let mut reader = git.checkout().object_reader()?;
+    let from_content = read_document_diff_version(&mut reader, &git.path, from)?;
+    let to_content = read_document_diff_version(&mut reader, &git.path, to)?;
 
     let mut diff_output = format!("diff --git a/{path} b/{path}\n");
     diff_output.push_str(&format!("--- a/{path} ({from})\n"));
@@ -338,152 +235,67 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        let full_id = issue_id.clone();
-        self.publish_document_add(&full_id, path, commit, label, doc_type, skip_scan)
+        self.publish_document_add(issue_id, path, commit, label, doc_type, skip_scan)
     }
 
-    /// The no-follow listing of the tree rooted at `root` at `scope`; a root
-    /// that is absent, a file, or a symlink lists nothing.
-    fn list_artifact_tree(
-        &self,
-        root: &str,
-        scope: crate::domain::artifact_discovery::ArtifactListingScope,
-    ) -> Result<Vec<String>> {
-        use crate::domain::artifact_discovery::ArtifactEvidence;
-
-        Ok(
-            match crate::storage::artifact_inspection::inspect_artifact_evidence(
-                &self.exec.storage,
-                root,
-                scope,
-            )? {
-                ArtifactEvidence::Directory { entries, .. } => entries,
-                _ => Vec::new(),
-            },
-        )
-    }
-
-    /// Each declared issue-scoped area paired with its no-follow recursive
-    /// listing at `scope`.
-    ///
-    /// The registry is read through the accessor that decides area membership
-    /// everywhere else: a declared entry that normalizes to nothing names no
-    /// area, so it is neither walked nor named. Each surviving area is named in
-    /// its normalized spelling.
-    fn list_issue_scoped_areas(
-        &self,
-        documentation: &crate::config::DocumentationConfig,
-        scope: crate::domain::artifact_discovery::ArtifactListingScope,
-    ) -> Result<Vec<(String, Vec<String>)>> {
-        documentation
-            .issue_scoped_areas()
-            .into_iter()
-            .filter(|area| documentation.is_issue_scoped_area(area))
-            .map(|area| {
-                let area = crate::domain::artifact_plan::normalize_artifact_path(&area);
-                let entries = self.list_artifact_tree(&area, scope)?;
-                Ok((area, entries))
-            })
-            .collect()
-    }
-
-    /// Each of `issues` paired with its documents: its explicit links followed
-    /// by the documents it owns by location
-    /// ([`derive_issue_documents`](crate::domain::artifact_directory::derive_issue_documents)).
-    ///
-    /// One issue lists only the directories it owns; several share one listing
-    /// of the declared areas. A repository declaring none reads no tree.
-    fn with_issue_documents(
+    /// Each of `issues` paired with its document listing, read from one image
+    /// that holds the directories they own.
+    pub fn with_issue_documents(
         &self,
         issues: Vec<crate::domain::Issue>,
-    ) -> Result<Vec<(crate::domain::Issue, Vec<crate::domain::DocumentReference>)>>
+    ) -> Result<Vec<(crate::domain::Issue, Vec<ListedDocument>)>>
     where
         S: crate::storage::RepositoryStateStore,
     {
-        use crate::domain::artifact_discovery::ArtifactListingScope;
+        use crate::repository_state::{CaptureSpec, VirtualPath};
 
-        let declarations = self.exec.captured_declarations()?;
-        let declarations = DocumentDeclarations {
-            documentation: declarations
-                .config()
-                .documentation
-                .clone()
-                .unwrap_or_default(),
-            hierarchy: declarations.hierarchy()?,
-        };
-        let files = match issues.as_slice() {
-            [issue] => crate::domain::artifact_directory::owned_artifact_directories(
-                issue,
-                &declarations.documentation,
-                &declarations.hierarchy,
-            )
-            .iter()
-            .map(|directory| {
-                self.list_artifact_tree(directory, ArtifactListingScope::RecursiveFiles)
-            })
-            .collect::<Result<Vec<_>>>()?
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>(),
-            _ => self
-                .list_issue_scoped_areas(
-                    &declarations.documentation,
-                    ArtifactListingScope::RecursiveFiles,
-                )?
-                .into_iter()
-                .flat_map(|(_, files)| files)
-                .collect::<Vec<_>>(),
-        };
-        Ok(issues
-            .into_iter()
-            .map(|issue| {
-                let documents = declarations.issue_documents(&issue, &files);
-                (issue, documents)
-            })
-            .collect())
+        let layout = self.exec.require_layout()?;
+        with_read_session(&self.exec.storage, &layout, "document listing", |session| {
+            let spec = CaptureSpec::new([VirtualPath::CONFIG], super::DECLARATION_CAPTURE_BUDGET)?;
+            let Some(image) = capture_discovering(session, spec, |image, spec| {
+                let config = crate::repository_state::assemble_config(image)?;
+                issues.iter().try_for_each(|issue| {
+                    discover_owned_files(&derive_owned_files(image, issue, &config)?, spec)
+                })
+            })?
+            else {
+                return Ok(None);
+            };
+            let config = crate::repository_state::assemble_config(&image)?;
+            issues
+                .iter()
+                .map(|issue| {
+                    Ok((
+                        issue.clone(),
+                        captured_issue_documents(&image, issue, &config)?,
+                    ))
+                })
+                .collect::<Result<Vec<_>>>()
+                .map(Some)
+        })
     }
 
-    /// `issues` with `documents` replaced by the set every reader reports:
-    /// explicit links, then the files each owns by location. For display only;
-    /// nothing derived is stored.
-    pub fn with_reported_documents(
-        &self,
-        issues: Vec<crate::domain::Issue>,
-    ) -> Result<Vec<crate::domain::Issue>>
+    /// `issue`'s document listing: the files in its own directory, then its
+    /// explicit references.
+    pub fn issue_documents(&self, issue: &crate::domain::Issue) -> Result<Vec<ListedDocument>>
     where
         S: crate::storage::RepositoryStateStore,
     {
         Ok(self
-            .with_issue_documents(issues)?
+            .with_issue_documents(vec![issue.clone()])?
             .into_iter()
-            .map(|(issue, documents)| crate::domain::Issue { documents, ..issue })
+            .flat_map(|(_, documents)| documents)
             .collect())
     }
 
-    /// `issue`'s documents as every reader reports them
-    /// ([`with_reported_documents`](Self::with_reported_documents)).
-    pub fn issue_documents(
-        &self,
-        issue: &crate::domain::Issue,
-    ) -> Result<Vec<crate::domain::DocumentReference>>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        Ok(self
-            .with_reported_documents(vec![issue.clone()])?
-            .into_iter()
-            .flat_map(|issue| issue.documents)
-            .collect())
-    }
-
-    /// The document of `issue` at `path`, explicit or derived.
+    /// The document of `issue` at `path`, owned or referenced.
     ///
     /// # Errors
     ///
     /// [`PathReadError::NotFound`](crate::storage::PathReadError::NotFound)
     /// when the issue has no document at `path`, and
-    /// [`PathReadError::Other`](crate::storage::PathReadError::Other) when the
-    /// declared areas cannot be listed.
+    /// [`PathReadError::Other`](crate::storage::PathReadError::Other) when its
+    /// directory cannot be listed.
     fn find_issue_document(
         &self,
         issue: crate::domain::Issue,
@@ -495,10 +307,10 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         use crate::storage::PathReadError;
 
         let issue_id = issue.id.clone();
-        self.with_issue_documents(vec![issue])
+        self.issue_documents(&issue)
             .map_err(PathReadError::Other)?
             .into_iter()
-            .flat_map(|(_, documents)| documents)
+            .map(|listed| listed.document)
             .find(|document| document.path == path)
             .ok_or_else(|| {
                 PathReadError::NotFound(format!(
@@ -507,8 +319,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             })
     }
 
-    /// List `issue_id`'s documents: its explicit links, then the files it owns
-    /// by location under its artifact directories.
+    /// List `issue_id`'s documents ([`issue_documents`](Self::issue_documents)).
     pub fn list_document_references(
         &self,
         issue_id: &IssueId,
@@ -516,138 +327,34 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        let full_id = issue_id.clone();
-        let issue = self.exec.storage.load_issue(&full_id)?;
+        let issue = self.exec.storage.load_issue(issue_id)?;
         let documents = self.issue_documents(&issue)?;
-
         Ok(crate::commands::DocumentListResult::with_extras(
             documents,
-            crate::commands::DocumentListScope { issue_id: full_id },
-        ))
-    }
-
-    /// Resolve the canonical artifact directory `issue_id` owns in `area`.
-    ///
-    /// The caller names the area; the directory inside it is derived by
-    /// [`resolve_artifact_directory`](crate::domain::artifact_directory::resolve_artifact_directory)
-    /// from the issue's labels and the repository's configured type-to-namespace
-    /// mapping, so no caller composes the name itself. The answer is a name:
-    /// nothing is read from or written to the directory, and an issue whose
-    /// artifacts still sit flat in the area resolves the same directory.
-    ///
-    /// # Errors
-    ///
-    /// An [`InvalidArgumentError`](crate::errors::InvalidArgumentError)
-    /// carrying [`ArtifactDirectoryError`](crate::domain::artifact_directory::ArtifactDirectoryError)'s
-    /// message when `area` is absent from the configured issue-scoped registry,
-    /// so an undeclared area is an argument failure rather than a path. Also
-    /// errors when `issue_id` resolves to no issue, when the issue cannot be
-    /// loaded, or when the repository's configuration cannot be read.
-    pub fn resolve_issue_artifact_directory(
-        &self,
-        issue_id: &IssueId,
-        area: &str,
-    ) -> Result<crate::commands::ArtifactDirectoryResponse>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let full_id = issue_id.clone();
-        let issue = self.exec.storage.load_issue(&full_id)?;
-        let declarations = self.exec.captured_declarations()?;
-        let documentation = declarations
-            .config()
-            .documentation
-            .clone()
-            .unwrap_or_default();
-        let hierarchy = declarations.hierarchy()?;
-
-        let directory = crate::domain::artifact_directory::resolve_artifact_directory(
-            &issue,
-            area,
-            &documentation,
-            &hierarchy,
-        )
-        .map_err(|error| crate::errors::InvalidArgumentError::new(error.to_string()))?;
-
-        Ok(crate::commands::ArtifactDirectoryResponse {
-            short_id: issue.short_id(),
-            issue_id: issue.id,
-            area: area.to_string(),
-            directory,
-        })
-    }
-
-    /// Report the artifacts under the declared issue-scoped areas whose
-    /// location disagrees with their owning issue's canonical directory.
-    ///
-    /// The walked registry is
-    /// [`DocumentationConfig::issue_scoped_areas`](crate::config::DocumentationConfig::issue_scoped_areas)
-    /// and nothing else, so a repository that declares no issue-scoped area is
-    /// reported over no areas at all. Each area is listed with the archival
-    /// planner's no-follow recursive walk at
-    /// [`ArtifactListingScope::RecursiveEntries`](crate::domain::artifact_discovery::ArtifactListingScope::RecursiveEntries),
-    /// which names the directories it descends through: a misplaced directory
-    /// is an artifact whether or not it holds a file, and one holding nothing
-    /// but further directories is reported the same way. The verdicts come from
-    /// [`report_area_artifacts`](crate::domain::artifact_conformance::report_area_artifacts),
-    /// which names the topmost offending component, so naming a directory and
-    /// the files beneath it still reports that directory once.
-    ///
-    /// Read-only and advisory (`@/issue/8e071e18/decision/D-7`): the findings
-    /// are the return value rather than a status a caller could gate on, and
-    /// the run publishes, rewrites, and unlinks no repository content. The
-    /// issue set the report resolves owners against — both the short ids those
-    /// issues answer to and the document references they hold — is read through
-    /// [`IssueStore::list_issues`]. A
-    /// declared area that does not exist yet contributes no findings.
-    ///
-    /// # Errors
-    ///
-    /// An unreadable declared area, which is a failure of the walk rather than
-    /// a finding, and the usual configuration and storage read failures.
-    pub fn report_artifact_conformance(
-        &self,
-    ) -> Result<crate::commands::ArtifactConformanceResponse>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        use crate::domain::artifact_discovery::ArtifactListingScope;
-
-        let declarations = self.exec.captured_declarations()?;
-        let documentation = declarations
-            .config()
-            .documentation
-            .clone()
-            .unwrap_or_default();
-        let hierarchy = declarations.hierarchy()?;
-        let issues = self.exec.storage.list_issues()?;
-        let listings =
-            self.list_issue_scoped_areas(&documentation, ArtifactListingScope::RecursiveEntries)?;
-
-        let artifacts = listings
-            .iter()
-            .map(|(area, paths)| {
-                crate::domain::artifact_conformance::report_area_artifacts(
-                    area,
-                    paths,
-                    &issues,
-                    &documentation,
-                    &hierarchy,
-                )
-                .map_err(anyhow::Error::from)
-            })
-            .collect::<Result<Vec<_>>>()?
-            .into_iter()
-            .flatten()
-            .map(crate::commands::ArtifactConformanceEntry::from)
-            .collect::<Vec<_>>();
-
-        Ok(crate::commands::ArtifactConformanceResponse::with_extras(
-            artifacts,
-            crate::commands::ConformanceScope {
-                areas: listings.into_iter().map(|(area, _)| area).collect(),
+            crate::commands::DocumentListScope {
+                issue_id: issue_id.clone(),
             },
         ))
+    }
+
+    /// Resolve the directory `issue_id` owns. A pure name: nothing is read
+    /// from or written to the directory.
+    pub fn resolve_issue_document_directory(
+        &self,
+        issue_id: &IssueId,
+    ) -> Result<DocumentDirectoryResponse>
+    where
+        S: crate::storage::RepositoryStateStore,
+    {
+        let issue = self.exec.storage.load_issue(issue_id)?;
+        let declarations = self.exec.captured_declarations()?;
+        let directory = issue_document_directory(&issue, declarations.config())?;
+        Ok(DocumentDirectoryResponse {
+            short_id: issue.short_id(),
+            issue_id: issue.id,
+            directory: directory.repository_relative(),
+            path: self.exec.require_layout()?.resolve(&directory)?,
+        })
     }
 
     pub fn remove_document_reference(
@@ -678,7 +385,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        use crate::repository_state::{finalize, RepositoryRootClass, VirtualPath};
+        use crate::repository_state::{finalize, VirtualPath};
         use std::collections::BTreeSet;
 
         let relative = crate::domain::relative_path::RootRelativePath::parse(path)
@@ -692,14 +399,15 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         let layout = self.exec.require_layout()?;
         let claims_guard = super::claims_mutation_guard(self.exec.require_worktree_paths()?)?;
         let issue_path = VirtualPath::issue_record(issue_id);
-        let document_path = VirtualPath::from_root(RepositoryRootClass::Worktree, relative)
+        let document_path = layout
+            .classify_repository_relative(path)
             .map_err(|error| crate::storage::PathReadError::InvalidPath(error.to_string()))?;
         let source = match commit {
             Some(revision) => DocumentScanSource::Pinned {
                 revision: revision.to_string(),
                 path: path.to_string(),
             },
-            None => DocumentScanSource::Worktree(document_path),
+            None => DocumentScanSource::Worktree(document_path.clone()),
         };
         let context = super::production_mutation_context();
 
@@ -714,25 +422,27 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                 if skip_scan {
                     return Ok(());
                 }
-                let scan = scan_document_source(&layout, image, path, &source)?;
+                let scan = scan_document_source(image, path, &source)?;
                 discover_scan_assets(spec, &source, &scan.required_paths)
             })?
             else {
                 return Ok(SessionStep::Retry);
             };
+            let config = crate::repository_state::assemble_config(&image)?;
             let lease_warnings = super::refuse_foreign_leases_held(
-                crate::repository_state::assemble_config(&image)?.enforcement_mode(),
+                config.enforcement_mode(),
                 std::slice::from_ref(issue_id),
                 claims_guard.as_ref(),
             )?;
+            let issue = captured_issue(&image, &issue_path, issue_id)?;
+            refuse_owned_reference(&issue, &config, &document_path)?;
             let scan = if skip_scan {
                 CapturedDocumentScan::empty()
             } else {
-                scan_document_source(&layout, &image, path, &source)?
+                scan_document_source(&image, path, &source)?
             };
-            let scan = hydrate_document_scan(&layout, &image, &source, scan)?;
+            let scan = hydrate_document_scan(&image, &source, scan)?;
 
-            let issue = captured_issue(&image, &issue_path, issue_id)?;
             let derived = derive_document_add(
                 issue,
                 path,
@@ -790,7 +500,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         })
     }
 
-    /// `issue_id`'s document at `path`, explicit or derived.
+    /// `issue_id`'s document at `path`, owned or referenced.
     ///
     /// # Errors
     ///
@@ -808,15 +518,16 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         Ok(self.find_issue_document(issue, path)?)
     }
 
-    /// The code checkout diff reads through.
-    fn require_code_checkout(&self) -> Result<crate::storage::git::GitCheckout> {
-        use crate::errors::{GitRequirementGap, RequiresGitError};
-
-        Ok(self
-            .exec
-            .require_worktree_paths()?
-            .code_checkout()
-            .ok_or_else(|| RequiresGitError::new(GitRequirementGap::NoRepository))?)
+    /// Where the document `path` lives ([`locate_document`](crate::storage::document_location::locate_document)).
+    pub fn locate_document(
+        &self,
+        path: &str,
+    ) -> Result<crate::storage::document_location::DocumentLocation> {
+        crate::storage::document_location::locate_document(
+            &self.exec.require_layout()?,
+            self.exec.require_worktree_paths()?,
+            path,
+        )
     }
 
     /// Read a document's bytes at `at_commit`, else its pinned commit, else
@@ -850,12 +561,12 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         S: crate::storage::RepositoryStateStore,
     {
         self.require_issue_document(issue_id, path)?;
-        let commits = match self.exec.require_worktree_paths()?.code_checkout() {
+        let commits = match self.locate_document(path)?.git {
             None => Vec::new(),
-            Some(checkout) => match checkout.file_history(path) {
+            Some(git) => match git.checkout().file_history(&git.path) {
                 Ok(commits) => commits,
                 // `git log` fails on an unborn branch; only then is a failure empty history.
-                Err(error) => match checkout.head() {
+                Err(error) => match git.checkout().head() {
                     Ok(None) => Vec::new(),
                     _ => return Err(error.into()),
                 },
@@ -881,22 +592,15 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
+        use crate::errors::{GitRequirementGap, RequiresGitError};
+
         self.require_issue_document(issue_id, path)?;
-        let checkout = self.require_code_checkout()?;
-        let layout = self.exec.require_layout()?;
-        let paths = self.exec.require_worktree_paths()?;
+        let git = self
+            .locate_document(path)?
+            .git
+            .ok_or_else(|| RequiresGitError::new(GitRequirementGap::NoRepository))?;
         let to_ref = to.unwrap_or("HEAD");
-        let checkout_top_level = paths
-            .code_checkout_top_level()
-            .unwrap_or(layout.worktree_root());
-        let diff = render_document_diff(
-            &checkout,
-            checkout_top_level,
-            layout.worktree_root(),
-            path,
-            from,
-            to_ref,
-        )?;
+        let diff = render_document_diff(&git, path, from, to_ref)?;
         Ok(DocumentDiffResult {
             path: path.to_string(),
             from_commit: from.to_string(),
@@ -905,7 +609,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         })
     }
 
-    /// Every issue's document paths, explicit or derived, sorted and
+    /// Every issue's document paths, owned or referenced, sorted and
     /// deduplicated.
     pub fn get_issue_document_paths(&self) -> Result<Vec<String>>
     where
@@ -915,7 +619,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             .with_issue_documents(self.exec.storage.list_issues()?)?
             .into_iter()
             .flat_map(|(_, documents)| documents)
-            .map(|document| document.path)
+            .map(|listed| listed.document.path)
             .collect::<std::collections::BTreeSet<_>>()
             .into_iter()
             .collect())
@@ -1022,7 +726,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         let layout = self.exec.require_layout()?;
         let claims_guard = super::claims_mutation_guard(self.exec.require_worktree_paths()?)?;
         let issue_path = VirtualPath::issue_record(issue_id);
-        let document_path = VirtualPath::worktree(path)?;
+        let document_path = layout.classify_repository_relative(path)?;
         let source = DocumentScanSource::Worktree(document_path);
 
         // Operation-scoped so a fresh-session retry cannot resample the update
@@ -1039,7 +743,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                     &Default::default(),
                 )?;
                 let Some(image) = capture_discovering(session, initial, |image, spec| {
-                    let scan = scan_document_source(&layout, image, path, &source)?;
+                    let scan = scan_document_source(image, path, &source)?;
                     discover_scan_assets(spec, &source, &scan.required_paths)
                 })?
                 else {
@@ -1056,7 +760,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                     .iter_mut()
                     .find(|document| document.path == path)
                     .ok_or_else(|| anyhow!("document '{path}' changed during rescan"))?;
-                let scan = scan_document_source(&layout, &image, path, &source)?;
+                let scan = scan_document_source(&image, path, &source)?;
                 if let Some(warning) = scan.warning {
                     warnings.push(warning.message().to_string());
                     return Ok(SessionStep::Done(match warning {
@@ -1064,7 +768,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                         DocumentScanWarning::Failed(_) => Vec::new(),
                     }));
                 }
-                let scanned = hydrate_document_scan(&layout, &image, &source, scan)?.assets;
+                let scanned = hydrate_document_scan(&image, &source, scan)?.assets;
                 if document.assets == scanned {
                     return Ok(SessionStep::Done(scanned));
                 }
@@ -1121,7 +825,6 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         use std::path::PathBuf;
 
         let layout = self.exec.require_layout()?;
-        let repo_root = layout.worktree_root();
 
         // Read only the named issue for a single-issue scope.
         let issues = match scope {
@@ -1129,14 +832,14 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             IssueScope::Issue(issue_id) => vec![self.exec.storage.load_issue(issue_id)?],
         };
 
-        // Every document in scope, explicit or derived, is checked and tracked.
+        // Every document in scope, owned or referenced, is checked and tracked.
         let documented = self.with_issue_documents(select_issues(&issues, scope))?;
         let all_documents = documented
             .iter()
             .flat_map(|(issue, documents)| {
                 documents
                     .iter()
-                    .map(move |document| (issue.id.clone(), document))
+                    .map(move |listed| (issue.id.clone(), &listed.document))
             })
             .collect::<Vec<_>>();
         let all_document_paths = all_documents
@@ -1160,38 +863,71 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         }
 
         // Create link validator
-        let link_validator = LinkValidator::new(repo_root.to_path_buf(), all_document_paths);
+        let link_validator = LinkValidator::new(
+            {
+                let paths = self.exec.require_worktree_paths()?.clone();
+                let layout = layout.clone();
+                Box::new(move |path| {
+                    let path = path.to_str()?;
+                    crate::storage::document_location::locate_document(&layout, &paths, path)
+                        .ok()
+                        .map(|location| location.file)
+                })
+            },
+            all_document_paths,
+        );
 
         // Read every reference at the version it names, before any classification.
         let readings =
             self.read_documents_at_named_versions(&layout, &all_documents, &link_validator)?;
 
-        let missing_worktree_assets = all_documents
+        let in_worktree = |path: &std::path::Path| {
+            path.to_str()
+                .and_then(|path| self.locate_document(path).ok())
+                .is_some_and(|location| location.file.exists())
+        };
+        let committed_assets = all_documents
             .iter()
             .zip(&readings)
             .filter(|(_, reading)| matches!(reading, CheckedDocument::WorkingTree))
             .flat_map(|((_, document), _)| &document.assets)
             .filter(|asset| asset.asset_type == AssetType::Local)
             .filter_map(|asset| asset.resolved_path.as_ref())
-            .filter(|path| !repo_root.join(path).exists())
-            .collect::<std::collections::BTreeSet<_>>();
-        let committed_assets = match self.exec.require_worktree_paths()?.code_checkout() {
-            Some(checkout) if !missing_worktree_assets.is_empty() => {
-                let names = missing_worktree_assets
+            .filter(|path| !in_worktree(path))
+            .filter_map(|path| {
+                let git = self.locate_document(path.to_str()?).ok()?.git?;
+                Some((git, path))
+            })
+            .fold(
+                std::collections::BTreeMap::<_, Vec<_>>::new(),
+                |mut by_checkout, (git, path)| {
+                    by_checkout
+                        .entry(git.top_level.clone())
+                        .or_default()
+                        .push((git, path));
+                    by_checkout
+                },
+            )
+            .into_values()
+            .map(|group| {
+                let names = group
                     .iter()
-                    .map(|path| format!("HEAD:./{}", path.to_string_lossy()))
+                    .map(|(git, _)| format!("HEAD:{}", git.path))
                     .collect::<Vec<_>>();
-                missing_worktree_assets
+                let types = group[0].0.checkout().object_types(names)?;
+                Ok(group
                     .into_iter()
-                    .zip(checkout.object_types(names)?)
-                    .filter_map(|(path, object_type)| {
+                    .zip(types)
+                    .filter_map(|((_, path), object_type)| {
                         matches!(object_type, Some(GitObjectType::Blob | GitObjectType::Tree))
                             .then_some(path)
                     })
-                    .collect::<std::collections::BTreeSet<_>>()
-            }
-            _ => std::collections::BTreeSet::new(),
-        };
+                    .collect::<Vec<_>>())
+            })
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .flatten()
+            .collect::<std::collections::BTreeSet<_>>();
 
         let mut urls = all_documents
             .iter()
@@ -1253,8 +989,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                             let present = match pinned {
                                 Some(pinned) => pinned.target_kind(resolved).is_file(),
                                 None => {
-                                    repo_root.join(resolved).exists()
-                                        || committed_assets.contains(resolved)
+                                    in_worktree(resolved) || committed_assets.contains(resolved)
                                 }
                             };
 
@@ -1428,54 +1163,51 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     }
 }
 
-/// The repository declarations a document location is resolved against: the
-/// issue-scoped area registry and the type taxonomy an artifact directory is
-/// composed from.
-pub(super) struct DocumentDeclarations {
-    pub(super) documentation: crate::config::DocumentationConfig,
-    pub(super) hierarchy: crate::domain::type_taxonomy::HierarchyConfig,
+/// Refuse a reference to `path` when it lies inside the directory `issue`
+/// owns under `config`, whose files the listing reports without one.
+fn refuse_owned_reference(
+    issue: &crate::domain::Issue,
+    config: &crate::config::JitConfig,
+    path: &crate::repository_state::VirtualPath,
+) -> Result<()> {
+    let directory = issue_document_directory(issue, config)?;
+    if path.root_class() == directory.root_class()
+        && directory.relative().contains(path.relative().as_str())
+    {
+        return Err(crate::errors::InvalidArgumentError::new(format!(
+            "'{}' lies inside the directory issue {} owns ({}); its files are listed without a reference",
+            path.repository_relative(),
+            issue.short_id(),
+            directory.repository_relative()
+        ))
+        .into());
+    }
+    Ok(())
 }
 
-impl DocumentDeclarations {
-    /// The declarations `config` carries: its documentation section (defaulted
-    /// when absent) and the taxonomy its namespace registry defines.
-    ///
-    /// # Errors
-    ///
-    /// Returns the hierarchy constructor's error for malformed declarations.
-    pub(super) fn from_config(config: &crate::config::JitConfig) -> Result<Self> {
-        let namespaces = crate::config_manager::namespaces_from_config(config);
-        Ok(Self {
-            documentation: config.documentation.clone().unwrap_or_default(),
-            hierarchy: crate::domain::type_taxonomy::HierarchyConfig::from_declarations(
-                &namespaces,
-            )?,
-        })
-    }
+/// The directory `issue` owns: its [`DocumentDirectoryName`] under the
+/// configured documents root, a code checkout path, else under the data root's
+/// `docs` directory.
+/// Pure: reads the issue record and `config` alone.
+pub(crate) fn issue_document_directory(
+    issue: &crate::domain::Issue,
+    config: &crate::config::JitConfig,
+) -> Result<crate::repository_state::VirtualPath> {
+    use crate::repository_state::VirtualPath;
 
-    /// `issue`'s documents: its explicit links, then the files of `files` it
-    /// owns by location.
-    fn issue_documents(
-        &self,
-        issue: &crate::domain::Issue,
-        files: &[String],
-    ) -> Vec<crate::domain::DocumentReference> {
-        issue
-            .documents
-            .iter()
-            .cloned()
-            .chain(crate::domain::artifact_directory::derive_issue_documents(
-                issue,
-                files,
-                &self.documentation,
-                &self.hierarchy,
-            ))
-            .collect()
-    }
+    let name = DocumentDirectoryName::of(issue);
+    Ok(
+        match config.documentation.as_ref().and_then(|d| d.root.as_ref()) {
+            Some(root) => {
+                VirtualPath::worktree(std::path::Path::new(root.as_str()).join(name.as_str()))?
+            }
+            None => VirtualPath::data(VirtualPath::DOCS.relative().as_path().join(name.as_str()))?,
+        },
+    )
 }
 
-/// What a captured image holds of the directory trees an issue owns: the files
-/// they list, and the kinds and listings a capture must add to read the rest.
+/// What a captured image holds of the directory an issue owns: the files it
+/// lists, and the kinds and listings a capture must add to read the rest.
 #[derive(Default)]
 struct OwnedTreeWalk {
     files: Vec<String>,
@@ -1483,25 +1215,28 @@ struct OwnedTreeWalk {
     listings: Vec<crate::repository_state::VirtualPath>,
 }
 
-/// Walk the trees `issue` owns under `declarations` as far as `image` captured
-/// them, without following a symbolic link: a root that is absent or not a
-/// directory lists nothing, and every listed occupant that is not a directory
-/// is a file.
-fn walk_owned_trees(
+impl OwnedTreeWalk {
+    fn is_complete(&self) -> bool {
+        self.kinds.is_empty() && self.listings.is_empty()
+    }
+}
+
+/// Walk the directory `issue` owns as far as `image` captured it, without
+/// following a symbolic link: a root that is absent or not a directory lists
+/// nothing, and every listed occupant that is not a directory is a file.
+fn derive_owned_files(
     image: &crate::repository_state::RepositoryImage,
     issue: &crate::domain::Issue,
-    declarations: &DocumentDeclarations,
+    config: &crate::config::JitConfig,
 ) -> Result<OwnedTreeWalk> {
     use crate::repository_state::{RepositoryEntry, VirtualPath};
 
-    let mut pending = crate::domain::artifact_directory::owned_artifact_directories(
-        issue,
-        &declarations.documentation,
-        &declarations.hierarchy,
-    )
-    .iter()
-    .map(|directory| Ok((VirtualPath::worktree(directory)?, true)))
-    .collect::<Result<Vec<_>>>()?;
+    #[cfg(test)]
+    crate::resolution_counts::count_in_image(
+        crate::resolution_counts::Resolution::Documents,
+        image,
+    );
+    let mut pending = vec![(issue_document_directory(issue, config)?, true)];
     let mut walk = OwnedTreeWalk::default();
     while let Some((path, is_root)) = pending.pop() {
         if !image.capture_spec().contains_path(&path) {
@@ -1516,7 +1251,10 @@ fn walk_owned_trees(
                         .iter()
                         .map(|name| {
                             Ok((
-                                VirtualPath::worktree(path.relative().as_path().join(name))?,
+                                VirtualPath::from_root(
+                                    path.root_class(),
+                                    path.relative().join(name),
+                                )?,
                                 false,
                             ))
                         })
@@ -1526,44 +1264,19 @@ fn walk_owned_trees(
             },
             RepositoryEntry::Absent => {}
             _ if is_root => {}
-            _ => walk.files.push(path.relative().as_str().to_string()),
+            _ => walk.files.push(path.repository_relative()),
         }
     }
     Ok(walk)
 }
 
-/// `issue`'s owned-tree walk of `image` and the documents derived from it
-/// under `config`; the one place the document set is derived.
-fn derive_issue_documents(
-    image: &crate::repository_state::RepositoryImage,
-    issue: &crate::domain::Issue,
-    config: &crate::config::JitConfig,
-) -> Result<(OwnedTreeWalk, Vec<crate::domain::DocumentReference>)> {
-    #[cfg(test)]
-    crate::resolution_counts::count_in_image(
-        crate::resolution_counts::Resolution::Documents,
-        image,
-    );
-    let declarations = DocumentDeclarations::from_config(config)?;
-    let walk = walk_owned_trees(image, issue, &declarations)?;
-    let documents = declarations.issue_documents(issue, &walk.files);
-    Ok((walk, documents))
-}
-
-/// Add to `spec` what [`captured_issue_documents`] reads of `issue` from
-/// `image`: the trees it owns and the references of every document it has.
-///
-/// Returns the document set when `image` already holds every tree `issue`
-/// owns, which is then what [`captured_issue_documents`] returns for `image`.
-pub(super) fn discover_issue_documents(
-    image: &crate::repository_state::RepositoryImage,
+/// Add to `spec` the kinds and listings `walk` still lacks, widening its
+/// budget to the walk's depth.
+fn discover_owned_files(
+    walk: &OwnedTreeWalk,
     spec: &mut crate::repository_state::CaptureSpec,
-    issue: &crate::domain::Issue,
-    config: &crate::config::JitConfig,
-) -> Result<Option<Vec<crate::domain::DocumentReference>>> {
-    let (walk, documents) = derive_issue_documents(image, issue, config)?;
-    // The walk reads as many listings, as deep, as the owned trees hold; a
-    // listing's children are one level below it.
+) -> Result<()> {
+    // A listing's children are one level below it.
     spec.widen_budget(crate::repository_state::CaptureBudget {
         max_listings: spec.listings().len() + walk.listings.len(),
         max_bytes: 0,
@@ -1575,15 +1288,40 @@ pub(super) fn discover_issue_documents(
             .max()
             .unwrap_or(0),
     });
-    let complete = walk.kinds.is_empty() && walk.listings.is_empty();
-    spec.discover_kinds(walk.kinds)?;
-    spec.discover_listings(walk.listings)?;
-    super::validate::discover_document_references(&documents, spec)?;
-    Ok(complete.then_some(documents))
+    spec.discover_kinds(walk.kinds.clone())?;
+    spec.discover_listings(walk.listings.clone())?;
+    Ok(())
 }
 
-/// `issue`'s documents as `image` holds them under `config`, the image's own
-/// configuration: its explicit links, then the files it owns by location.
+/// Add to `spec` what [`captured_issue_documents`] reads of `issue` from
+/// `image`: the directory it owns and the references of every document it has.
+///
+/// Returns the documents when `image` already holds that directory, which is
+/// then what [`captured_issue_documents`] returns for `image`.
+pub(super) fn discover_issue_documents(
+    image: &crate::repository_state::RepositoryImage,
+    spec: &mut crate::repository_state::CaptureSpec,
+    issue: &crate::domain::Issue,
+    config: &crate::config::JitConfig,
+) -> Result<Option<Vec<ListedDocument>>> {
+    let walk = derive_owned_files(image, issue, config)?;
+    discover_owned_files(&walk, spec)?;
+    if !walk.is_complete() {
+        return Ok(None);
+    }
+    let documents = listing_of_walk(issue, config, walk)?;
+    super::validate::discover_document_references(
+        &documents
+            .iter()
+            .map(|listed| listed.document.clone())
+            .collect::<Vec<_>>(),
+        spec,
+    )?;
+    Ok(Some(documents))
+}
+
+/// `issue`'s document listing in `image`, under `config`, the image's own
+/// configuration.
 ///
 /// # Errors
 ///
@@ -1592,15 +1330,29 @@ pub(super) fn captured_issue_documents(
     image: &crate::repository_state::RepositoryImage,
     issue: &crate::domain::Issue,
     config: &crate::config::JitConfig,
-) -> Result<Vec<crate::domain::DocumentReference>> {
-    let (walk, documents) = derive_issue_documents(image, issue, config)?;
-    if !walk.kinds.is_empty() || !walk.listings.is_empty() {
+) -> Result<Vec<ListedDocument>> {
+    let walk = derive_owned_files(image, issue, config)?;
+    if !walk.is_complete() {
         anyhow::bail!(
-            "the captured image does not hold the artifact directories issue {} owns",
+            "the captured image does not hold the document directory issue {} owns",
             issue.id
         );
     }
-    Ok(documents)
+    listing_of_walk(issue, config, walk)
+}
+
+/// `issue`'s document listing over a complete `walk` of its directory; the one
+/// place the listing is computed.
+fn listing_of_walk(
+    issue: &crate::domain::Issue,
+    config: &crate::config::JitConfig,
+    walk: OwnedTreeWalk,
+) -> Result<Vec<ListedDocument>> {
+    Ok(list_issue_documents(
+        issue,
+        &issue_document_directory(issue, config)?.repository_relative(),
+        walk.files,
+    ))
 }
 
 /// Capture and read every document reference at the version it names, in one
@@ -1842,7 +1594,7 @@ fn discover_scan_assets(
         DocumentScanSource::Pinned { revision, path } => {
             spec.discover_pinned(revision, path)?;
             for asset_path in asset_paths {
-                spec.discover_pinned(revision, asset_path.relative().as_path().to_string_lossy())?;
+                spec.discover_pinned(revision, asset_path.repository_relative())?;
             }
         }
     }
@@ -1877,7 +1629,6 @@ fn captured_issue(
 /// Discover one document exclusively from the supplied image.
 /// The returned paths are the complete local closure observed in that image.
 fn scan_document_from_image(
-    layout: &crate::repository_state::RepositoryLayout,
     image: &crate::repository_state::RepositoryImage,
     path: &str,
     document_path: &crate::repository_state::VirtualPath,
@@ -1890,18 +1641,17 @@ fn scan_document_from_image(
             ..CapturedDocumentScan::empty()
         });
     };
-    scan_document_bytes(layout, path, bytes)
+    scan_document_bytes(path, bytes)
 }
 
 fn scan_document_source(
-    layout: &crate::repository_state::RepositoryLayout,
     image: &crate::repository_state::RepositoryImage,
     path: &str,
     source: &DocumentScanSource,
 ) -> Result<CapturedDocumentScan> {
     match source {
         DocumentScanSource::Worktree(document_path) => {
-            scan_document_from_image(layout, image, path, document_path)
+            scan_document_from_image(image, path, document_path)
         }
         DocumentScanSource::Pinned { revision, path } => {
             let evidence = image
@@ -1916,16 +1666,12 @@ fn scan_document_source(
                     ..CapturedDocumentScan::empty()
                 });
             };
-            scan_document_bytes(layout, path, bytes)
+            scan_document_bytes(path, bytes)
         }
     }
 }
 
-fn scan_document_bytes(
-    layout: &crate::repository_state::RepositoryLayout,
-    path: &str,
-    bytes: &[u8],
-) -> Result<CapturedDocumentScan> {
+fn scan_document_bytes(path: &str, bytes: &[u8]) -> Result<CapturedDocumentScan> {
     use crate::document::{AdapterRegistry, AssetScanner};
     use crate::repository_state::VirtualPath;
     use std::collections::BTreeSet;
@@ -1940,7 +1686,7 @@ fn scan_document_bytes(
     let Some(_) = format else {
         return Ok(CapturedDocumentScan::empty());
     };
-    let scanner = AssetScanner::new(registry, layout.worktree_root());
+    let scanner = AssetScanner::new(registry);
     let discovered = match scanner.discover_assets(Path::new(path), content) {
         Ok(discovered) => discovered,
         Err(error) => {
@@ -1956,7 +1702,7 @@ fn scan_document_bytes(
     let required_paths = discovered
         .iter()
         .filter_map(|asset| asset.resolved_path.as_ref())
-        .map(VirtualPath::worktree)
+        .map(VirtualPath::from_repository_relative)
         .collect::<Result<BTreeSet<_>, _>>()?;
     Ok(CapturedDocumentScan {
         format,
@@ -1967,7 +1713,6 @@ fn scan_document_bytes(
 }
 
 fn hydrate_document_scan(
-    layout: &crate::repository_state::RepositoryLayout,
     image: &crate::repository_state::RepositoryImage,
     source: &DocumentScanSource,
     mut scan: CapturedDocumentScan,
@@ -1977,7 +1722,6 @@ fn hydrate_document_scan(
             DocumentScanSource::Worktree(_) => {
                 let scanner = crate::document::AssetScanner::new(
                     crate::document::AdapterRegistry::with_builtins(),
-                    layout.worktree_root(),
                 );
                 scan.assets = scanner
                     .hydrate_assets_from_image(scan.assets, image)
@@ -2180,6 +1924,7 @@ mod tests {
                     vec![],
                     None,
                     None,
+                    None,
                     false,
                 )
                 .unwrap()
@@ -2225,6 +1970,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 vec![],
                 vec![],
+                None,
                 None,
                 None,
                 false,
@@ -2297,30 +2043,52 @@ mod tests {
         });
     }
 
-    #[test]
-    fn test_report_artifact_conformance_propagates_invalid_hierarchy_error() {
-        let (repo, storage, _) = crate::test_utils::setup_test_repo_with_taxonomy().unwrap();
-        let config = crate::test_taxonomy::invalid_hierarchy_config_fragment();
-        std::fs::write(storage.root().join("config.toml"), config).unwrap();
-        let executor = crate::test_utils::file_executor(repo.path()).unwrap();
-
-        let error = executor
-            .documents()
-            .report_artifact_conformance()
-            .expect_err("invalid hierarchy must fail artifact conformance reporting");
-
-        assert_eq!(
-            error.downcast_ref::<crate::domain::type_taxonomy::ConfigError>(),
-            Some(&crate::domain::type_taxonomy::ConfigError::InvalidLevel(0))
-        );
-    }
-
     fn capture_spec(paths: impl IntoIterator<Item = VirtualPath>) -> CaptureSpec {
         document_capture_spec(paths.into_iter().collect::<BTreeSet<_>>()).unwrap()
     }
 
     fn event_bytes(plan: &crate::repository_state::MaterializationPlan) -> Vec<u8> {
         plan.delta().appended_event_bytes().unwrap().to_vec()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_document_rescan_classifies_a_symlinked_asset_unsupported_without_following_it() {
+        let (repo, executor) = crate::test_utils::setup_test_repo_with_config("").unwrap();
+        std::fs::create_dir_all(repo.path().join("docs")).unwrap();
+        std::fs::write(repo.path().join("docs/guide.md"), "![Linked](linked.png)\n").unwrap();
+        std::fs::write(repo.path().join("docs/actual.png"), "png bytes").unwrap();
+        std::os::unix::fs::symlink("actual.png", repo.path().join("docs/linked.png")).unwrap();
+        let id = executor
+            .issues()
+            .create_issue(
+                "Docs".into(),
+                String::new(),
+                crate::domain::Priority::Normal,
+                vec![],
+                vec![],
+                None,
+                None,
+                None,
+                false,
+            )
+            .unwrap()
+            .issue
+            .id;
+        executor
+            .documents()
+            .add_document_reference(&id, "docs/guide.md", None, None, None, true)
+            .unwrap();
+
+        let (assets, _) = executor
+            .documents()
+            .list_document_assets(&id, "docs/guide.md", true)
+            .unwrap();
+
+        assert_eq!(
+            assets.items[0].asset_type,
+            crate::document::AssetType::Unsupported
+        );
     }
 
     #[test]
@@ -2344,6 +2112,8 @@ mod tests {
         let first = first.0;
         assert_eq!(first.items.len(), 1);
         assert_eq!(first.items[0].asset_type, crate::document::AssetType::Local);
+        assert_eq!(first.items[0].mime_type.as_deref(), Some("image/png"));
+        assert!(first.items[0].content_hash.is_some());
         let event_count = storage.read_events().unwrap().len();
         let updated_at = storage.load_issue(&id).unwrap().updated_at;
 
@@ -2372,8 +2142,9 @@ mod tests {
             .iter()
             .map(|document| (issue.id.clone(), document))
             .collect::<Vec<_>>();
+        let root = layout.worktree_root().to_path_buf();
         let link_validator = crate::document::LinkValidator::new(
-            layout.worktree_root().to_path_buf(),
+            Box::new(move |path| Some(root.join(path))),
             vec!["receipts/large.log".into()],
         );
         let mut session = crate::commands::test_helpers::LimitedCaptureSession {
@@ -2484,13 +2255,12 @@ mod tests {
             ]))
             .unwrap();
         let first_scan =
-            scan_document_from_image(&layout, &first_image, "docs/guide.md", &document_path)
-                .unwrap();
+            scan_document_from_image(&first_image, "docs/guide.md", &document_path).unwrap();
         assert!(first_scan
             .required_paths
             .contains(&VirtualPath::worktree("docs/old.png").unwrap()));
         let source = DocumentScanSource::Worktree(document_path.clone());
-        let first_scan = hydrate_document_scan(&layout, &first_image, &source, first_scan).unwrap();
+        let first_scan = hydrate_document_scan(&first_image, &source, first_scan).unwrap();
         let first = derive_document_add(
             captured_issue(&first_image, &issue_path, &id).unwrap(),
             "docs/guide.md",
@@ -2522,12 +2292,11 @@ mod tests {
             ]))
             .unwrap();
         let retry_scan =
-            scan_document_from_image(&layout, &retry_image, "docs/guide.md", &document_path)
-                .unwrap();
+            scan_document_from_image(&retry_image, "docs/guide.md", &document_path).unwrap();
         assert!(retry_scan
             .required_paths
             .contains(&VirtualPath::worktree("docs/new.png").unwrap()));
-        let retry_scan = hydrate_document_scan(&layout, &retry_image, &source, retry_scan).unwrap();
+        let retry_scan = hydrate_document_scan(&retry_image, &source, retry_scan).unwrap();
         let retry = derive_document_add(
             captured_issue(&retry_image, &issue_path, &id).unwrap(),
             "docs/guide.md",
@@ -2629,6 +2398,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,

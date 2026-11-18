@@ -2,7 +2,7 @@
 
 use super::{count_message, resolve_issue, CommandContext, HandlerResult, HandlerStore, Outcome};
 use crate::cli::{AssetCommands, DocCommands};
-use crate::commands::{ArtifactConformanceResponse, ArtifactDirectoryResponse};
+use crate::commands::DocumentDirectoryResponse;
 use crate::commands::{
     AssetListResult, DocumentAddResult, DocumentContentResult, DocumentDiffResult, DocumentHistory,
     DocumentListResult, DocumentRemoveResult, LinkCheckResult,
@@ -84,23 +84,12 @@ fn show<S: HandlerStore>(
 fn dir<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     id: &str,
-    area: &str,
-) -> HandlerResult<ArtifactDirectoryResponse> {
+) -> HandlerResult<DocumentDirectoryResponse> {
     let directory = ctx
         .executor
         .documents()
-        .resolve_issue_artifact_directory(&issue(ctx, id)?, area)?;
+        .resolve_issue_document_directory(&issue(ctx, id)?)?;
     Ok(directory.into())
-}
-
-fn conformance<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-) -> HandlerResult<ArtifactConformanceResponse> {
-    Ok(ctx
-        .executor
-        .documents()
-        .report_artifact_conformance()?
-        .into())
 }
 
 fn history<S: HandlerStore>(
@@ -184,8 +173,7 @@ command_group! {
         "doc_remove" => DocCommands::Remove { id, path } => remove(&id, &path) -> DocumentRemoveResult,
         "doc_show" => DocCommands::Show { id, path, at }
             => show(&id, &path, at.as_deref()) raises [RetryableConflict] -> DocumentContentResult,
-        "doc_dir" => DocCommands::Dir { id, area } => dir(&id, &area) raises [RetryableConflict] -> ArtifactDirectoryResponse,
-        "doc_conformance" => DocCommands::Conformance => conformance() raises [RetryableConflict] -> ArtifactConformanceResponse,
+        "doc_dir" => DocCommands::Dir { id } => dir(&id) raises [RetryableConflict] -> DocumentDirectoryResponse,
         "doc_history" => DocCommands::History { id, path } => history(&id, &path) raises [RetryableConflict] -> DocumentHistory,
         "doc_diff" => DocCommands::Diff { id, path, from, to }
             => diff(&id, &path, &from, to.as_deref()) raises [RetryableConflict] -> DocumentDiffResult,

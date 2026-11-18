@@ -843,6 +843,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -880,6 +881,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -913,6 +915,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -997,6 +1000,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1028,6 +1032,7 @@ mod tests {
                     Vec::new(),
                     None,
                     None,
+                    None,
                     false,
                 )?
                 .issue
@@ -1056,6 +1061,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1089,6 +1095,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1113,6 +1120,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1143,6 +1151,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1195,6 +1204,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1260,6 +1270,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1289,6 +1300,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1325,6 +1337,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1372,6 +1385,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1404,6 +1418,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1416,6 +1431,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1448,6 +1464,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1499,6 +1516,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1513,6 +1531,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1525,6 +1544,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1566,6 +1586,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1578,6 +1599,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1698,6 +1720,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1755,6 +1778,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1845,6 +1869,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -1878,6 +1903,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1930,6 +1956,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,
@@ -1993,6 +2020,7 @@ mod tests {
                 Vec::new(),
                 None,
                 None,
+                None,
                 false,
             )?
             .issue
@@ -2033,6 +2061,7 @@ mod tests {
                 crate::domain::Priority::Normal,
                 Vec::new(),
                 Vec::new(),
+                None,
                 None,
                 None,
                 false,

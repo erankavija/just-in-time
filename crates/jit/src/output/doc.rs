@@ -1,11 +1,12 @@
 //! Human rendering of the `jit doc` responses.
 
-use super::{ArtifactConformanceResponse, ArtifactDirectoryResponse, HumanRender, OutputMode};
+use super::{DocumentDirectoryResponse, HumanRender, OutputMode};
 use crate::commands::{
     AssetListResult, DocumentAddResult, DocumentContentResult, DocumentDiffResult, DocumentHistory,
     DocumentListResult, DocumentRemoveResult, LinkCheckResult,
 };
 use crate::document::{Asset, AssetType};
+use crate::domain::issue_documents::DocumentOrigin;
 use std::fmt::Write;
 
 impl HumanRender for DocumentAddResult {
@@ -38,19 +39,21 @@ impl HumanRender for DocumentListResult {
     fn render_human(&self, _: OutputMode) -> String {
         let issue = &self.extras.issue_id;
         if self.items.is_empty() {
-            return format!("No document references for issue {issue}\n");
+            return format!("No documents for issue {issue}\n");
         }
-        let mut rendered = format!("Document references for issue {issue}:\n");
-        for doc in &self.items {
-            let _ = write!(rendered, "  - {}", doc.path);
+        let mut rendered = format!("Documents for issue {issue}:\n");
+        for listed in &self.items {
+            let doc = &listed.document;
+            let origin = match listed.origin {
+                DocumentOrigin::Owned => "owned",
+                DocumentOrigin::External => "external",
+            };
+            let _ = write!(rendered, "  - [{origin}] {}", doc.path);
             if let Some(label) = &doc.label {
                 let _ = write!(rendered, " ({label})");
             }
-            match &doc.commit {
-                Some(commit) => {
-                    let _ = write!(rendered, " [{}]", &commit[..7.min(commit.len())]);
-                }
-                None => rendered.push_str(" [HEAD]"),
+            if let Some(commit) = &doc.commit {
+                let _ = write!(rendered, " @{}", &commit[..7.min(commit.len())]);
             }
             if let Some(doc_type) = &doc.doc_type {
                 let _ = write!(rendered, " <{doc_type}>");
@@ -86,52 +89,10 @@ impl HumanRender for DocumentContentResult {
     }
 }
 
-/// The bare path, so the command composes into a shell substitution.
-impl HumanRender for ArtifactDirectoryResponse {
+/// The bare absolute path, so the command composes into a shell substitution.
+impl HumanRender for DocumentDirectoryResponse {
     fn render_human(&self, _: OutputMode) -> String {
-        format!("{}\n", self.directory)
-    }
-}
-
-impl HumanRender for ArtifactConformanceResponse {
-    fn render_human(&self, _: OutputMode) -> String {
-        let areas = &self.extras.areas;
-        let mut rendered = format!(
-            "Scanned areas: {}\n",
-            if areas.is_empty() {
-                "none declared".to_owned()
-            } else {
-                areas.join(", ")
-            }
-        );
-        if self.items.is_empty() {
-            rendered.push_str("No artifact sits outside its owning issue's canonical directory.\n");
-        } else {
-            let _ = writeln!(rendered, "Artifacts ({}):", self.items.len());
-        }
-        for artifact in &self.items {
-            let _ = writeln!(rendered, "  {}", artifact.path);
-            let _ = match (&artifact.canonical_directory, &artifact.issue_id) {
-                (Some(directory), Some(issue_id)) => writeln!(
-                    rendered,
-                    "    {} -> {directory} (issue {issue_id})",
-                    artifact.status
-                ),
-                // A name without a short id reached the report through the
-                // references naming it, so the owner is what stayed unsettled.
-                _ if artifact.short_id.is_empty() => writeln!(
-                    rendered,
-                    "    {} (several issues reference it)",
-                    artifact.status
-                ),
-                _ => writeln!(
-                    rendered,
-                    "    {} (no issue answers to {})",
-                    artifact.status, artifact.short_id
-                ),
-            };
-        }
-        rendered
+        format!("{}\n", self.path.display())
     }
 }
 

@@ -11,7 +11,7 @@ description: >
 Paths in this skill are relative to its base directory; sibling skill paths start with `../<skill>/`.
 
 Deliver two linked artifacts for each breakable container `C`, inside the
-directory `jit doc dir <C> dev/active` resolves:
+directory `jit doc dir <C>` resolves:
 
 - `plan.md`: shared design, decisions, risks, and a generated overview.
 - `breakdown.json`: the complete authoritative issue graph, directly consumable by `jit issue batch-create`.
@@ -52,7 +52,7 @@ End every dispatch prompt, including rework and ad-hoc prompts, with the return 
 
 Dispatch the investigator with
 [investigator-prompt.md](references/investigator-prompt.md). It writes and links
-`investigation.md`, inside the directory `jit doc dir <C> dev/active` resolves, to
+`investigation.md`, inside the directory `jit doc dir <C>` resolves, to
 `P`. Consumer and file inventories live there; the plan only cites them. Dispatch
 [researcher-prompt.md](references/researcher-prompt.md) only for external
 dependencies, real option selection, or unfamiliar architectural work.
@@ -67,7 +67,7 @@ first, then the concise plan. The manifest contract is
 the deterministic helper rather than retyping its rules:
 
 ```bash
-DIR="$(jit doc dir <C> dev/active)"
+DIR="$(jit doc dir <C>)"
 scripts/breakdown_manifest.py validate \
   "$DIR/breakdown.json" \
   --plan "$DIR/plan.md" --known-source <every-valid-source-id> ... \

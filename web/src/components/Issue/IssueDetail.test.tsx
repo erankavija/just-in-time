@@ -45,6 +45,20 @@ describe('IssueDetail request ordering', () => {
   beforeEach(() => getIssue.mockReset());
   afterEach(() => vi.restoreAllMocks());
 
+  it('test_issue_detail_labels_each_listed_document_with_its_origin', async () => {
+    const selected = issue('docs', 'Documented issue');
+    selected.documents = [
+      { path: '.jit/docs/docs-slug/plan.md', origin: 'owned' },
+      { path: 'docs/design.md', origin: 'external' },
+    ];
+    getIssue.mockResolvedValue(selected);
+
+    render(<IssueDetail issueId="docs" issueTitles={new Map()} />);
+
+    const origins = await screen.findAllByTestId('document-origin');
+    expect(origins.map((origin) => origin.textContent)).toEqual(['owned', 'external']);
+  });
+
   it('test_issue_detail_displays_dependency_title_from_full_graph_summary', async () => {
     const selected = issue('parent', 'Parent issue');
     selected.dependencies = [{ id: 'dependency', short_id: 'dep' }];

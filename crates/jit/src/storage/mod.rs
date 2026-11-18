@@ -17,6 +17,7 @@ pub mod configuration_store;
 #[cfg(test)]
 pub(crate) mod contention_probe;
 pub mod discovery;
+pub mod document_location;
 pub mod errors;
 pub(crate) mod external_publish;
 pub(crate) mod gate_run_reader;

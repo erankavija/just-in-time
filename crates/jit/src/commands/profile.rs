@@ -2646,9 +2646,6 @@ mod tests {
                         SetStringTarget::DocumentationPermanentPaths => {
                             ("documentation", "permanent_paths")
                         }
-                        SetStringTarget::DocumentationIssueScopedAreas => {
-                            ("documentation", "issue_scoped_areas")
-                        }
                     };
                     assert!(
                         produced[table][key]

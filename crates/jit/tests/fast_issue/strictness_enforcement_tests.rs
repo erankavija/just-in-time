@@ -50,6 +50,7 @@ fn create_violating_epic(
         vec!["type:epic".to_string()],
         None,
         None,
+        None,
         false,
     )
 }

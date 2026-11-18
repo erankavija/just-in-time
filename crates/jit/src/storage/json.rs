@@ -529,9 +529,12 @@ impl JsonFileStorage {
         storage
     }
 
+    /// Read each `(revision, path)` request in the Git checkout its document
+    /// path lies in ([`locate_document`](crate::storage::document_location::locate_document));
+    /// a path in no checkout answers an error.
     pub(crate) fn inspect_pinned_targets(
         &self,
-        repo_root: &Path,
+        layout: &crate::repository_state::RepositoryLayout,
         requests: &BTreeSet<(String, String)>,
         kind_only: &BTreeSet<(String, String)>,
     ) -> BTreeMap<(String, String), Result<crate::storage::PinnedTargetRead, GitError>> {
@@ -539,45 +542,43 @@ impl JsonFileStorage {
             .pinned_target_cache
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        // A selected code root outside Git reads no history, not the data
-        // checkout's; an unselected one reads the repository root's.
-        let selected = self
-            .worktree_paths
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone();
-        let top = selected.as_ref().map_or(repo_root, |paths| {
-            paths
-                .code_checkout_top_level()
-                .unwrap_or(&paths.worktree_root)
-        });
-        let prefix = repo_root
-            .strip_prefix(top)
-            .unwrap_or_else(|_| Path::new(""));
-        let translate = |request: &(String, String)| {
-            let path = if prefix.as_os_str().is_empty()
-                || !matches!(
-                    RootRelativePath::parse(&request.1),
-                    Ok(RootRelativePath::Descendant(_))
-                ) {
-                request.1.clone()
-            } else {
-                prefix.join(&request.1).to_string_lossy().replace('\\', "/")
-            };
-            (request.0.clone(), path)
-        };
-        let mapped = requests.iter().map(translate).collect();
-        let kinds = kind_only.iter().map(translate).collect();
-        let mut answers = GitCheckout::new(self.git.clone(), top.to_path_buf())
-            .inspect_pinned_targets(&mapped, &kinds, &mut cache);
-        requests
-            .iter()
-            .filter_map(|request| {
-                answers
-                    .remove(&translate(request))
-                    .map(|answer| (request.clone(), answer))
-            })
-            .collect()
+        let paths = self.configured_worktree_paths();
+        let mut by_checkout = BTreeMap::<PathBuf, Vec<((String, String), (String, String))>>::new();
+        let mut answers = BTreeMap::new();
+        for request in requests {
+            let located = paths
+                .as_ref()
+                .map_err(|error| error.to_string())
+                .and_then(|paths| {
+                    crate::storage::document_location::locate_document(layout, paths, &request.1)
+                        .map_err(|error| error.to_string())?
+                        .git
+                        .ok_or_else(|| format!("{} lies in no Git checkout", request.1))
+                });
+            match located {
+                Ok(git) => by_checkout
+                    .entry(git.top_level)
+                    .or_default()
+                    .push((request.clone(), (request.0.clone(), git.path))),
+                Err(reason) => {
+                    answers.insert(request.clone(), Err(GitError::InvalidPath(reason)));
+                }
+            }
+        }
+        for (top_level, group) in by_checkout {
+            let mapped = group.iter().map(|(_, mapped)| mapped.clone()).collect();
+            let kinds = group
+                .iter()
+                .filter(|(request, _)| kind_only.contains(request))
+                .map(|(_, mapped)| mapped.clone())
+                .collect();
+            let mut read = GitCheckout::new(self.git.clone(), top_level)
+                .inspect_pinned_targets(&mapped, &kinds, &mut cache);
+            answers.extend(group.into_iter().filter_map(|(request, mapped)| {
+                read.remove(&mapped).map(|answer| (request, answer))
+            }));
+        }
+        answers
     }
 
     /// Exclusive access to the pinned-evidence cache for one capture.
@@ -1282,18 +1283,21 @@ impl IssueStore for JsonFileStorage {
         }
 
         let layout = self.configured_layout().map_err(PathReadError::Other)?;
-        let repo_root = layout.worktree_root();
+        let paths = self
+            .configured_worktree_paths()
+            .map_err(PathReadError::Other)?;
+        let location = crate::storage::document_location::locate_document(&layout, &paths, path)
+            .map_err(|error| PathReadError::InvalidPath(error.to_string()))?;
 
         let selection = self
             .selection_observation(false)
             .map_err(|error| PathReadError::Other(error.into()))?;
         let result = (|| {
             if let Some(commit_ref) = at_commit {
-                let paths = self
-                    .configured_worktree_paths()
-                    .map_err(PathReadError::Other)?;
-                let top = paths.code_checkout_top_level().unwrap_or(repo_root);
-                let checkout = GitCheckout::new(self.git.clone(), top.to_path_buf());
+                let git_path = location.git.as_ref().ok_or_else(|| {
+                    PathReadError::Other(anyhow!("{path} lies in no Git checkout"))
+                })?;
+                let checkout = GitCheckout::new(self.git.clone(), git_path.top_level.clone());
                 let mut reader = checkout
                     .object_reader()
                     .map_err(|error| PathReadError::Other(error.into()))?;
@@ -1322,15 +1326,8 @@ impl IssueStore for JsonFileStorage {
                     }
                 };
                 let commit_id = commit.as_str();
-                let tree_path = repo_root
-                    .strip_prefix(top)
-                    .unwrap_or_else(|_| Path::new(""))
-                    .join(relative.as_path());
-                let tree_path = tree_path.to_str().ok_or_else(|| {
-                    PathReadError::InvalidPath("Git path is not valid UTF-8".to_string())
-                })?;
                 let blob = reader
-                    .read(&format!("{commit_id}:{tree_path}"))
+                    .read(&format!("{commit_id}:{}", git_path.path))
                     .map_err(|error| match error {
                         GitError::InvalidPath(message) => PathReadError::InvalidPath(message),
                         error => PathReadError::Other(error.into()),
@@ -1344,10 +1341,13 @@ impl IssueStore for JsonFileStorage {
                 }
                 Ok((blob.bytes().to_vec(), commit_id[..7].to_string()))
             } else {
-                crate::storage::capability_fs::read_repository_file_confined(repo_root, &relative)
-                    .map_err(|error| map_confined_read_error(error, path))?
-                    .map(|bytes| (bytes, "working-tree".to_string()))
-                    .ok_or_else(|| PathReadError::NotFound(path.to_string()))
+                crate::storage::capability_fs::read_repository_file_confined(
+                    &location.root,
+                    location.identity.relative(),
+                )
+                .map_err(|error| map_confined_read_error(error, path))?
+                .map(|bytes| (bytes, "working-tree".to_string()))
+                .ok_or_else(|| PathReadError::NotFound(path.to_string()))
             }
         })();
         if let Some(selection) = selection {
@@ -2166,6 +2166,7 @@ mod tests {
                             vec![],
                             None,
                             None,
+                            None,
                             false,
                         )
                         .unwrap();
@@ -2198,6 +2199,7 @@ mod tests {
                             crate::domain::Priority::Normal,
                             vec![],
                             vec![],
+                            None,
                             None,
                             None,
                             false,
@@ -2329,6 +2331,7 @@ mod tests {
                             crate::domain::Priority::Normal,
                             vec![],
                             vec![],
+                            None,
                             None,
                             None,
                             false,
@@ -2781,7 +2784,7 @@ mod tests {
         );
         let request = ("HEAD".to_string(), "note.md".to_string());
         let pinned = storage.inspect_pinned_targets(
-            &selected,
+            &storage.configured_layout().unwrap(),
             &BTreeSet::from([request.clone()]),
             &BTreeSet::new(),
         );

@@ -196,7 +196,11 @@ fn test_issue_create_forced_reports_same_findings_in_json_and_human_output() {
         human_stderr.is_empty(),
         "create findings use the shared renderer on stdout: {human_stderr}"
     );
-    let human_findings = human_stdout.lines().skip(1).collect::<Vec<_>>();
+    let human_findings = human_stdout
+        .lines()
+        .skip(1)
+        .filter(|line| !line.starts_with("Hint: "))
+        .collect::<Vec<_>>();
     assert_eq!(human_findings.len(), findings.len());
     for (index, finding) in findings.iter().enumerate() {
         let expected = finding["message"]
@@ -223,4 +227,72 @@ fn test_issue_create_forced_reports_same_findings_in_json_and_human_output() {
         jit::domain::identity::IssueId::try_from(quiet_stdout.trim()).is_ok(),
         "quiet create prints only the full issue id: {quiet_stdout}"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Slug: accepted, validated before any write, and hinted at when absent
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_issue_create_without_a_slug_succeeds_and_hints_in_json_and_human_output() {
+    let repo = JitCli::initialised().unwrap();
+
+    let json = repo.run_json(["issue", "create", "Unnamed"]).unwrap();
+    assert!(json.get("slug").is_none(), "{json}");
+    assert!(
+        json["hint"]
+            .as_str()
+            .is_some_and(|hint| hint.contains("--slug")),
+        "{json}"
+    );
+
+    let human = repo
+        .command(["issue", "create", "Unnamed too"])
+        .output()
+        .unwrap();
+    assert!(human.status.success());
+    assert!(
+        String::from_utf8_lossy(&human.stdout)
+            .lines()
+            .any(|line| line.starts_with("Hint: ") && line.contains("--slug")),
+        "{human:?}"
+    );
+}
+
+#[test]
+fn test_issue_create_with_a_slug_stores_it_and_carries_no_hint() {
+    let repo = JitCli::initialised().unwrap();
+
+    let json = repo
+        .run_json(["issue", "create", "Named", "--slug", "stable-docs"])
+        .unwrap();
+    assert!(json.get("hint").is_none(), "{json}");
+    let shown = repo
+        .run_json(["issue", "show", json["id"].as_str().unwrap()])
+        .unwrap();
+    assert_eq!(shown["slug"], "stable-docs");
+}
+
+#[test]
+fn test_issue_create_rejects_a_slug_that_is_not_lowercase_kebab_and_writes_nothing() {
+    let repo = JitCli::initialised().unwrap();
+    let before = repo.run_json(["issue", "list"]).unwrap()["count"].clone();
+
+    let out = repo
+        .command([
+            "issue",
+            "create",
+            "Bad slug",
+            "--slug",
+            "Not_Kebab",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("Not_Kebab"),
+        "{out:?}"
+    );
+    assert_eq!(repo.run_json(["issue", "list"]).unwrap()["count"], before);
 }

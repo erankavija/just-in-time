@@ -739,6 +739,12 @@ pub enum IssueCommands {
         #[arg(long, value_name = "FORMAT")]
         content_format: Option<String>,
 
+        /// Lowercase kebab-case name for the issue's document directory,
+        /// `<short_id>-<slug>` (`jit doc dir`). Stored on the issue and fixed
+        /// for its lifetime.
+        #[arg(long, value_name = "SLUG")]
+        slug: Option<String>,
+
         /// Bypass validation warnings
         #[arg(long)]
         force: bool,
@@ -763,6 +769,7 @@ pub enum IssueCommands {
     ///   labels      (optional, array of "namespace:value")
     ///   gates       (optional, array of registered gate keys)
     ///   depends_on  (optional, array of symbolic keys in the same file)
+    ///   slug        (optional, lowercase kebab-case document directory name)
     ///   planning    (optional opaque authoring metadata; never persisted/exported)
     ///
     /// Example file:
@@ -1745,9 +1752,10 @@ pub enum PresetCommands {
 
 #[derive(Subcommand)]
 pub enum DocCommands {
-    /// Add a document reference to an issue
+    /// Add a reference to a document outside the issue's own directory
     ///
-    /// Idempotent on path: re-running this for a path already linked to the
+    /// A path inside the directory `jit doc dir` names is refused: files there
+    /// are listed without a reference. Idempotent on path: re-running this for a path already linked to the
     /// issue updates that reference in place instead of appending a
     /// duplicate. The commit pin always reflects this invocation — supplied
     /// `--commit` pins, omitted `--commit` records the reference unpinned
@@ -1782,15 +1790,17 @@ pub enum DocCommands {
         skip_scan: bool,
     },
 
-    /// List document references for an issue
+    /// List an issue's documents: the files in its own directory and its
+    /// external references
     ///
-    /// JSON output uses the list envelope `{"count": N, "documents": [...]}`.
+    /// Each entry carries `origin`, `owned` or `external`. JSON output uses the
+    /// list envelope `{"count": N, "documents": [...]}`.
     List {
         /// Issue ID
         id: String,
     },
 
-    /// Remove a document reference from an issue
+    /// Remove an external document reference from an issue
     ///
     /// To verify what was recorded, see `jit events query --issue-id <id>` or
     /// `jit events tail`.
@@ -1815,47 +1825,21 @@ pub enum DocCommands {
         at: Option<String>,
     },
 
-    /// Print the canonical artifact directory an issue owns in an area
+    /// Print the document directory an issue owns
     ///
-    /// `<area>` is one of the issue-scoped areas the repository declares under
-    /// `[documentation]`; naming the area is the caller's whole contribution to
-    /// the path, since the directory name inside it is derived from the issue.
-    /// An area the registry does not declare is rejected rather than resolved.
+    /// The directory is `<data root>/docs/<short_id>-<slug>`, or
+    /// `<short_id>` alone for an issue created without a slug, under
+    /// `[documentation] root` when configured. It is a name: it resolves the
+    /// same whether or not the directory exists, and this command creates
+    /// nothing. Save the issue's documents there; `jit doc list` reports them.
     ///
-    /// The directory is a name, not a location on disk: it resolves the same
-    /// whether or not anything has been written there yet, and this command
-    /// creates nothing.
-    ///
-    /// Human output is the bare repository-relative directory, so it composes
-    /// directly: `mkdir -p "$(jit doc dir <id> <area>)"`. JSON output is a flat
-    /// object naming the issue, the area, and the directory; `jit --schema`
-    /// declares its exact shape.
+    /// Human output is the bare absolute path, so it composes directly:
+    /// `mkdir -p "$(jit doc dir <id>)"`. JSON output is a flat object naming
+    /// the issue, the repository-relative directory, and the absolute path.
     Dir {
         /// Issue ID
         id: String,
-
-        /// Declared issue-scoped area to resolve the directory in
-        area: String,
     },
-
-    /// Report artifacts sitting outside their owning issue's canonical directory
-    ///
-    /// Walks the issue-scoped areas the repository declares under
-    /// `[documentation]`, resolves each artifact's owning issue, and lists the
-    /// artifacts whose location differs from the directory that issue owns
-    /// (`jit doc dir`). The short id a name opens with resolves the owner; a
-    /// name carrying none is resolved from the document references naming it,
-    /// where exactly one referencing issue owns the artifact. An artifact whose
-    /// owner no single issue answers for is listed as unattributed instead, and
-    /// a prefix-less name no issue references is passed over.
-    ///
-    /// Advice, not enforcement: legacy flat artifacts are tolerated, so this
-    /// command only prints. It exits successfully whatever it finds, writes
-    /// nothing, and blocks no state transition.
-    ///
-    /// JSON output is the standard list envelope over `artifacts`, alongside
-    /// the `areas` it walked; `jit --schema` declares its exact shape.
-    Conformance,
 
     /// List commit history for a document
     History {
@@ -2919,7 +2903,6 @@ impl DocCommands {
             Self::List { .. }
             | Self::Show { .. }
             | Self::Dir { .. }
-            | Self::Conformance { .. }
             | Self::History { .. }
             | Self::Diff { .. }
             | Self::CheckLinks { .. } => false,
@@ -3091,7 +3074,6 @@ impl DocCommands {
             Self::List { .. }
             | Self::Show { .. }
             | Self::Dir { .. }
-            | Self::Conformance { .. }
             | Self::History { .. }
             | Self::Diff { .. }
             | Self::CheckLinks { .. } => false,
@@ -3255,7 +3237,6 @@ mod recovery_dispatch_tests {
         "doc add",
         "doc assets list",
         "doc check-links",
-        "doc conformance",
         "doc diff",
         "doc dir",
         "doc history",

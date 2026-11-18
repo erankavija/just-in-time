@@ -9,7 +9,6 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Asset reference discovered in a document
@@ -51,7 +50,6 @@ pub enum AssetType {
 /// resolves paths, and computes metadata.
 pub struct AssetScanner {
     registry: AdapterRegistry,
-    repo_root: PathBuf,
 }
 
 impl AssetScanner {
@@ -105,8 +103,9 @@ impl AssetScanner {
                 let Some(path) = asset.resolved_path.as_ref() else {
                     return Ok(asset);
                 };
-                let virtual_path = crate::repository_state::VirtualPath::worktree(path)
-                    .map_err(|error| error.to_string())?;
+                let virtual_path =
+                    crate::repository_state::VirtualPath::from_repository_relative(path)
+                        .map_err(|error| error.to_string())?;
                 match crate::document::DocumentTargetKind::from_entry(
                     image
                         .entry(&virtual_path)
@@ -141,17 +140,9 @@ impl AssetScanner {
             .collect()
     }
 
-    /// Create a new asset scanner
-    ///
-    /// # Arguments
-    ///
-    /// * `registry` - Format adapter registry for document scanning
-    /// * `repo_root` - Repository root path for resolving relative paths
-    pub fn new(registry: AdapterRegistry, repo_root: &Path) -> Self {
-        Self {
-            registry,
-            repo_root: repo_root.to_path_buf(),
-        }
+    /// A scanner discovering assets with `registry`'s format adapters.
+    pub fn new(registry: AdapterRegistry) -> Self {
+        Self { registry }
     }
 
     /// Detect the MIME type represented by a supported asset extension.
@@ -172,88 +163,12 @@ impl AssetScanner {
         })
     }
 
-    /// Scan a document for asset references
-    ///
-    /// Returns a list of assets discovered in the document.
-    /// Path resolution is relative to the document's directory.
-    ///
-    /// # Arguments
-    ///
-    /// * `doc_path` - Path to the document (relative to repo root)
-    /// * `content` - Document content
-    pub fn scan_document(&self, doc_path: &Path, content: &str) -> Result<Vec<Asset>, String> {
-        let doc_path_str = doc_path.to_string_lossy().to_string();
-
-        // Resolve adapter for this document
-        let adapter = self
-            .registry
-            .resolve(&doc_path_str, content)
-            .ok_or_else(|| format!("No adapter found for document: {}", doc_path_str))?;
-
-        // Scan for asset references
-        let asset_paths = adapter.scan_assets(content);
-
-        // Resolve and classify each asset
-        let mut assets = Vec::new();
-        for asset_path in asset_paths {
-            let asset = self.resolve_asset(&asset_path, doc_path)?;
-            assets.push(asset);
-        }
-
-        Ok(assets)
-    }
-
-    /// Resolve an asset reference to absolute path and metadata
-    fn resolve_asset(&self, asset_path: &str, doc_path: &Path) -> Result<Asset, String> {
-        // Check for external URLs
-        if is_external_reference(asset_path) {
-            return Ok(Asset {
-                original_path: asset_path.to_string(),
-                resolved_path: None,
-                asset_type: AssetType::External,
-                mime_type: None,
-                content_hash: None,
-                is_shared: false,
-            });
-        }
-
-        // Resolve path
-        let resolved = self.resolve_path(asset_path, doc_path)?;
-
-        // Check if file exists
-        let full_path = self.repo_root.join(&resolved);
-        let (asset_type, mime_type, content_hash) =
-            match crate::document::classify_filesystem_target(&full_path) {
-                crate::document::DocumentTargetKind::File => {
-                    let mime = Self::detect_mime_type(&resolved);
-                    let hash = compute_file_hash(&full_path).ok();
-                    (AssetType::Local, mime, hash)
-                }
-                crate::document::DocumentTargetKind::Directory => {
-                    (AssetType::Directory, None, None)
-                }
-                crate::document::DocumentTargetKind::Missing => (AssetType::Missing, None, None),
-                crate::document::DocumentTargetKind::Unsupported => {
-                    (AssetType::Unsupported, None, None)
-                }
-            };
-
-        Ok(Asset {
-            original_path: asset_path.to_string(),
-            resolved_path: Some(resolved),
-            asset_type,
-            mime_type,
-            content_hash,
-            is_shared: false, // Will be updated by classify_assets
-        })
-    }
-
-    /// Resolve an asset link to its worktree-relative path.
+    /// Resolve an asset link to its repository-relative path.
     ///
     /// Refuses a link that climbs above the repository root or resolves to
     /// anything other than a descendant
-    /// [`VirtualPath::worktree`](crate::repository_state::VirtualPath::worktree)
-    /// can represent. A destination the worktree identity rejects therefore
+    /// [`VirtualPath::from_repository_relative`](crate::repository_state::VirtualPath::from_repository_relative)
+    /// can represent. A destination the identity rejects therefore
     /// fails here, where the caller degrades it to a scan warning, rather than
     /// failing the mutation that consumes the resolved paths.
     fn resolve_path(&self, asset_path: &str, doc_path: &Path) -> Result<PathBuf, String> {
@@ -273,7 +188,7 @@ impl AssetScanner {
                 directory.depth()
             )
         })?;
-        match crate::repository_state::VirtualPath::worktree(&resolved)
+        match crate::repository_state::VirtualPath::from_repository_relative(&resolved)
             .map_err(|error| error.to_string())?
             .relative()
         {
@@ -333,152 +248,29 @@ impl AssetScanner {
     }
 }
 
-/// Compute SHA256 hash of file content
-fn compute_file_hash(path: &Path) -> Result<String, std::io::Error> {
-    let content = fs::read(path)?;
-    let mut hasher = Sha256::new();
-    hasher.update(&content);
-    Ok(format!("{:x}", hasher.finalize()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::document::AdapterRegistry;
-    use std::fs;
-    use tempfile::TempDir;
 
     #[test]
-    fn test_asset_scanner_scan_document_basic() {
-        let temp = TempDir::new().unwrap();
-        let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
-
-        let content = r#"
-# Document
-
-![Logo](./logo.png)
-[Guide](../docs/guide.md)
-        "#;
-
-        let assets = scanner
-            .scan_document(Path::new("dev/active/doc.md"), content)
-            .unwrap();
-        assert_eq!(assets.len(), 2);
-
-        // Find assets by original path (order may vary)
-        let logo = assets
-            .iter()
-            .find(|a| a.original_path == "./logo.png")
-            .unwrap();
-        let guide = assets
-            .iter()
-            .find(|a| a.original_path == "../docs/guide.md")
-            .unwrap();
-
-        assert_eq!(logo.original_path, "./logo.png");
-        assert_eq!(guide.original_path, "../docs/guide.md");
-    }
-
-    #[test]
-    fn test_asset_scanner_external_urls() {
-        let temp = TempDir::new().unwrap();
-        let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
+    fn test_discover_assets_leaves_an_external_url_unresolved() {
+        let scanner = AssetScanner::new(AdapterRegistry::with_builtins());
 
         let content = r#"![External](https://example.com/image.png)"#;
 
-        let assets = scanner.scan_document(Path::new("doc.md"), content).unwrap();
+        let assets = scanner
+            .discover_assets(Path::new("doc.md"), content)
+            .unwrap();
         assert_eq!(assets.len(), 1);
         assert_eq!(assets[0].asset_type, AssetType::External);
         assert!(assets[0].resolved_path.is_none());
     }
 
     #[test]
-    fn test_asset_scanner_scan_document_skips_a_demangled_rust_symbol_autolink() {
-        let temp = TempDir::new().unwrap();
-        let scanner = AssetScanner::new(AdapterRegistry::with_builtins(), temp.path());
-        let content =
-            "# Attribution\n\nHot symbol: <memchr::arch::x86_64::memchr::count_raw::find_avx2>\n";
-
-        assert!(scanner
-            .scan_document(Path::new("report.txt"), content)
-            .unwrap()
-            .is_empty());
-    }
-
-    #[test]
-    fn test_asset_scanner_missing_files() {
-        let temp = TempDir::new().unwrap();
-        let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
-
-        let content = r#"![Missing](./missing.png)"#;
-
-        let assets = scanner.scan_document(Path::new("doc.md"), content).unwrap();
-        assert_eq!(assets.len(), 1);
-        assert_eq!(assets[0].asset_type, AssetType::Missing);
-        assert!(assets[0].content_hash.is_none());
-    }
-
-    #[test]
-    fn test_asset_scanner_existing_file() {
-        let temp = TempDir::new().unwrap();
-        let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
-
-        // Create a test file
-        let asset_path = temp.path().join("logo.png");
-        fs::write(&asset_path, b"fake png content").unwrap();
-
-        let content = r#"![Logo](./logo.png)"#;
-
-        let assets = scanner.scan_document(Path::new("doc.md"), content).unwrap();
-        assert_eq!(assets.len(), 1);
-        assert_eq!(assets[0].asset_type, AssetType::Local);
-        assert!(assets[0].content_hash.is_some());
-        assert_eq!(assets[0].mime_type, Some("image/png".to_string()));
-    }
-
-    #[test]
-    fn test_asset_scanner_existing_directory_is_navigation_not_missing() {
-        let temp = TempDir::new().unwrap();
-        let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
-        fs::create_dir_all(temp.path().join("studies")).unwrap();
-
-        let assets = scanner
-            .scan_document(Path::new("notes/guide.md"), "[Studies](../studies)")
-            .unwrap();
-
-        assert_eq!(assets.len(), 1);
-        assert_eq!(assets[0].asset_type, AssetType::Directory);
-        assert_eq!(assets[0].resolved_path, Some(PathBuf::from("studies")));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn test_asset_scanner_symlink_is_unsupported_without_following_it() {
-        use std::os::unix::fs::symlink;
-
-        let temp = TempDir::new().unwrap();
-        let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
-        fs::write(temp.path().join("actual.png"), b"png bytes").unwrap();
-        symlink("actual.png", temp.path().join("linked.png")).unwrap();
-
-        let assets = scanner
-            .scan_document(Path::new("guide.md"), "![Linked](linked.png)")
-            .unwrap();
-
-        assert_eq!(assets[0].asset_type, AssetType::Unsupported);
-    }
-
-    #[test]
     fn test_resolve_path_relative() {
-        let temp = TempDir::new().unwrap();
         let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
+        let scanner = AssetScanner::new(registry);
 
         let resolved = scanner
             .resolve_path("./logo.png", Path::new("dev/active/doc.md"))
@@ -493,9 +285,8 @@ mod tests {
 
     #[test]
     fn test_resolve_path_root_relative() {
-        let temp = TempDir::new().unwrap();
         let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
+        let scanner = AssetScanner::new(registry);
 
         let resolved = scanner
             .resolve_path("/assets/logo.png", Path::new("dev/doc.md"))
@@ -505,9 +296,8 @@ mod tests {
 
     #[test]
     fn test_resolve_path_escape_detection() {
-        let temp = TempDir::new().unwrap();
         let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
+        let scanner = AssetScanner::new(registry);
 
         // Going up 3 levels from dev/active/ (depth 2) would escape
         let result = scanner.resolve_path("../../../etc/passwd", Path::new("dev/active/doc.md"));
@@ -522,8 +312,7 @@ mod tests {
 
     #[test]
     fn test_resolve_path_keeps_a_double_dot_inside_a_file_name() {
-        let temp = TempDir::new().unwrap();
-        let scanner = AssetScanner::new(AdapterRegistry::with_builtins(), temp.path());
+        let scanner = AssetScanner::new(AdapterRegistry::with_builtins());
 
         let resolved = scanner.resolve_path("a..b..c.png", Path::new("doc.md"));
 
@@ -532,8 +321,7 @@ mod tests {
 
     #[test]
     fn test_resolve_path_rejects_a_path_the_worktree_identity_cannot_represent() {
-        let temp = TempDir::new().unwrap();
-        let scanner = AssetScanner::new(AdapterRegistry::with_builtins(), temp.path());
+        let scanner = AssetScanner::new(AdapterRegistry::with_builtins());
 
         let result = scanner.resolve_path("memchr::symbol", Path::new("report.txt"));
 
@@ -567,9 +355,8 @@ mod tests {
 
     #[test]
     fn test_classify_assets_single_reference() {
-        let temp = TempDir::new().unwrap();
         let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
+        let scanner = AssetScanner::new(registry);
 
         let mut assets_by_doc = HashMap::new();
         assets_by_doc.insert(
@@ -591,9 +378,8 @@ mod tests {
 
     #[test]
     fn test_classify_assets_multiple_references() {
-        let temp = TempDir::new().unwrap();
         let registry = AdapterRegistry::with_builtins();
-        let scanner = AssetScanner::new(registry, temp.path());
+        let scanner = AssetScanner::new(registry);
 
         let shared_asset = PathBuf::from("shared/logo.png");
         let mut assets_by_doc = HashMap::new();
@@ -628,16 +414,5 @@ mod tests {
 
         assert!(assets1[0].is_shared);
         assert!(assets2[0].is_shared);
-    }
-
-    #[test]
-    fn test_compute_file_hash() {
-        let temp = TempDir::new().unwrap();
-        let file_path = temp.path().join("test.txt");
-        fs::write(&file_path, b"test content").unwrap();
-
-        let hash = compute_file_hash(&file_path).unwrap();
-        assert!(!hash.is_empty());
-        assert_eq!(hash.len(), 64); // SHA256 hex string length
     }
 }

@@ -91,6 +91,7 @@ mod tests {
             first_ready_at: None,
             claimed_at: None,
             done_at: None,
+            slug: None,
             archived_from: None,
         }
     }

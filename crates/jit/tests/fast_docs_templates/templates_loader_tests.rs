@@ -201,7 +201,6 @@ applies_to = ["epic"]
 role     = "planning"
 type     = "bogus"
 gates    = ["undeclared-gate"]
-doc_area = "undeclared/area"
 "#;
     std::fs::write(temp.path().join(".jit/templates.toml"), template).unwrap();
 

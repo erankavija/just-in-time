@@ -309,12 +309,6 @@ source-of-truth = "registry-first"
 # below are named one at a time because an entry for the root itself would
 # cover every area under it.
 #
-# The issue-scoped areas are a separate question: an area listed there
-# organizes its artifacts one directory per issue, and every other area stays
-# flat. An area is named whole — a path inside one is not itself an area — and
-# adoption is independent of the classification above, so a flat managed area
-# still archives its artifacts normally and only the naming differs.
-#
 # Reclassify freely: these are the adopter's areas, not engine policy.
 
 [[contribution]]
@@ -404,30 +398,6 @@ value = "dev/TESTING.md"
 kind = "set-string"
 target = "documentation-permanent-paths"
 value = "dev/authoring-conventions.md"
-
-# Areas whose contents are per-issue work products, so one issue owns a whole
-# directory. The remaining areas hold living documentation, dated records, or
-# generated output that no single issue owns, and stay flat.
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-issue-scoped-areas"
-value = "dev/active"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-issue-scoped-areas"
-value = "dev/studies"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-issue-scoped-areas"
-value = "dev/plans"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-issue-scoped-areas"
-value = "dev/presentations"
 
 # =============================================================================
 # WHAT THIS PACKAGE LEAVES TO THE ADOPTER
