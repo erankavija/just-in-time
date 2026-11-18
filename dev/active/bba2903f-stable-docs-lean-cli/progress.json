@@ -16,7 +16,7 @@
           "id": "ed7f6f5f-ffb0-4172-99c4-1003e3531a4d",
           "short_id": "ed7f6f5f",
           "title": "Each issue owns one document directory in the data root",
-          "status": "in_progress"
+          "status": "rework-2"
         }
       ]
     },
@@ -91,10 +91,15 @@
       "decision": "User approved absolute path as `doc dir` human output; JSON keeps `directory` (repo-relative) and `path`."
     }
   ],
-  "rework_counts": {},
+  "rework_counts": {
+    "ed7f6f5f": 2
+  },
   "surfaced_pitfalls": [],
   "started_at": "2026-11-18T21:39:17.224620+00:00",
   "owner_directives": [
     "Workers delete or rewrite tests of removed behaviour instead of patching them; new contracts get a small new test set; fixtures that served only removed behaviour are simplified. Every brief states this."
+  ],
+  "traps": [
+    "generate-template-region.sh refuses symlinked worktree paths (.agents/worktrees -> /mnt/nvme/jit/agents/worktrees); run generators from the real path."
   ]
 }
