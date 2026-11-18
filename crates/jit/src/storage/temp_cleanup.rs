@@ -11,7 +11,9 @@ use std::time::{Duration, SystemTime};
 /// Clean up orphaned temporary files older than the threshold.
 ///
 /// Scans the given directory recursively for `*.tmp` files and removes those
-/// that are older than `threshold_secs`. This handles cases where atomic write
+/// that are older than `threshold_secs`, never entering the data root's issue
+/// document directories ([`VirtualPath::DOCS`](crate::repository_state::VirtualPath::DOCS)),
+/// which hold repository content rather than engine state. This handles cases where atomic write
 /// operations were interrupted (process crash, kill -9, power failure).
 ///
 /// # Arguments
@@ -64,13 +66,18 @@ fn find_temp_files(root: &Path) -> Result<Vec<std::path::PathBuf>> {
         return Ok(temp_files);
     }
 
-    visit_dir(root, &mut temp_files)?;
+    let documents = root.join(
+        crate::repository_state::VirtualPath::DOCS
+            .relative()
+            .as_path(),
+    );
+    visit_dir(root, &documents, &mut temp_files)?;
     Ok(temp_files)
 }
 
 /// Recursively visit directory and collect .tmp files
-fn visit_dir(dir: &Path, temp_files: &mut Vec<std::path::PathBuf>) -> Result<()> {
-    if !dir.is_dir() {
+fn visit_dir(dir: &Path, excluded: &Path, temp_files: &mut Vec<std::path::PathBuf>) -> Result<()> {
+    if !dir.is_dir() || dir == excluded {
         return Ok(());
     }
 
@@ -81,7 +88,7 @@ fn visit_dir(dir: &Path, temp_files: &mut Vec<std::path::PathBuf>) -> Result<()>
         let path = entry.path();
 
         if path.is_dir() {
-            visit_dir(&path, temp_files)?;
+            visit_dir(&path, excluded, temp_files)?;
         } else if path.extension().and_then(|s| s.to_str()) == Some("tmp") {
             temp_files.push(path);
         }
@@ -153,6 +160,24 @@ mod tests {
         assert!(!tmp1.exists());
         assert!(!tmp2.exists());
         assert!(!tmp3.exists());
+    }
+
+    #[test]
+    fn test_cleanup_orphaned_temp_files_leaves_an_aged_tmp_document_in_the_docs_directory() {
+        let dir = TempDir::new().unwrap();
+        let document = dir
+            .path()
+            .join(
+                crate::repository_state::VirtualPath::DOCS
+                    .relative()
+                    .as_path(),
+            )
+            .join("abcd1234-notes/draft.tmp");
+        fs::create_dir_all(document.parent().unwrap()).unwrap();
+        File::create(&document).unwrap();
+
+        assert_eq!(cleanup_orphaned_temp_files(dir.path(), 0).unwrap(), 0);
+        assert!(document.exists());
     }
 
     #[test]

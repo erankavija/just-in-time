@@ -2032,8 +2032,7 @@ fn capture_capability_image(
         .filter(|request| spec.pinned_read_mode(request) == Some(ReadMode::Kind))
         .cloned()
         .collect();
-    let pinned_reads =
-        storage.inspect_pinned_targets(layout.worktree_root(), &unanswered, &kind_only);
+    let pinned_reads = storage.inspect_pinned_targets(layout, &unanswered, &kind_only);
     let mut evidence_cache = storage.pinned_evidence_cache();
     let pinned = spec
         .pinned()

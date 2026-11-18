@@ -106,16 +106,18 @@ Lease records live under `.git/jit/`, not `.jit/`. See
 [`[documentation] root`](configuration.md#issue-document-directories) moves the
 `docs/` root to a directory of the code checkout. The engine names these
 directories and lists their files; it never writes, moves, or deletes anything
-under `docs/`, and validation, recovery, and the engine-owned `.gitignore`
-region leave a populated `docs/` as it is, so its files are repository data
-versioned with the store.
+under `docs/`, and validation, recovery (including its sweep of stale `*.tmp`
+files), and the engine-owned `.gitignore` region leave a populated `docs/` as
+it is, so its files are repository data versioned with the store.
 
 Document paths are spelled repository-relative: a path inside the data root
 takes the logical `.jit/` prefix (`.jit/docs/<short-id>-<slug>/plan.md`)
 wherever the data root lies, and every other path is relative to the code
 checkout root. A relative link inside a document resolves against that
-document's own location on disk. With a data root in its own Git repository
-(see [Data and Worktree Roots](#data-and-worktree-roots)), the default `docs/` lies in the
+document's own location on disk. A document's file, and the
+Git checkout its history and committed versions are read from, are those of
+the root it lies in: with a data root in its own Git repository (see [Data and
+Worktree Roots](#data-and-worktree-roots)), the default `docs/` lies in the
 store repository, so a document's relative link resolves within the store
 while a code path is reached through its checkout-relative spelling.
 

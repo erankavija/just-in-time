@@ -3389,8 +3389,9 @@ identifies a Git repository ([Git Optional](../concepts/guarantees.md#git-option
 clear claim locks left by dead processes (checked by PID), evict expired leases,
 reclaim indefinite leases whose
 heartbeat is [stale](claim.md#staleness), and remove interrupted lease
-operations' stage files; and remove orphaned `*.tmp` files under `.jit/` and
-under `.git/jit/leases/` older than the [cleanup threshold](runtime-defaults.md).
+operations' stage files; and remove orphaned `*.tmp` files under `.jit/`,
+outside its issue document directories `.jit/docs/`, and under
+`.git/jit/leases/` older than the [cleanup threshold](runtime-defaults.md).
 
 ```bash
 jit recover

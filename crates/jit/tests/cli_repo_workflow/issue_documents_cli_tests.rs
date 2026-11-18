@@ -110,33 +110,82 @@ fn test_doc_add_refuses_a_path_inside_the_issue_directory_and_writes_nothing() {
     );
 }
 
-#[test]
-fn test_doc_check_links_checks_an_owned_document() {
-    let cli = JitCli::initialised().unwrap();
-    let issue = create_issue(&cli, "Owner", None);
-    let (directory, path) = document_directory(&cli, issue.short_id());
-    write_file(
-        &path.join("plan.md"),
-        "[design](design.md)\n[gone](missing.md)\n",
-    );
-    write_file(&path.join("design.md"), "# design\n");
+/// Run `args --json` in `cli` over the store at `store`, parsing stdout.
+fn json_over_store(cli: &JitCli, store: &Path, args: &[&str]) -> Value {
+    let args = args.iter().copied().chain(["--json"]).collect::<Vec<_>>();
+    let output = cli
+        .command_with_env(&args, [("JIT_DATA_DIR", store)])
+        .output()
+        .unwrap();
+    serde_json::from_slice(&output.stdout)
+        .unwrap_or_else(|error| panic!("jit {args:?} prints JSON ({error}): {output:?}"))
+}
 
-    let scope = format!("issue:{}", issue.short_id());
-    // A broken link makes the command fail, carrying the report as `error.details`.
-    let envelope = json_output(&cli, &["doc", "check-links", "--scope", &scope]);
-    let report = envelope
-        .pointer("/error/details")
-        .cloned()
-        .unwrap_or(envelope);
-    let plan = format!("{directory}/plan.md");
+#[test]
+fn test_doc_check_links_reads_an_owned_document_of_a_relocated_store() {
+    let (primary, _linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+    let created = json_over_store(&primary, &store, &["issue", "create", "Owner"]);
+    let id = created["short_id"].as_str().unwrap();
+    let resolved = json_over_store(&primary, &store, &["doc", "dir", id]);
+    let path = Path::new(resolved["path"].as_str().unwrap());
+    write_file(&path.join("plan.md"), "[gone](missing.md)\n");
+
+    let scope = format!("issue:{id}");
+    let envelope = json_over_store(&primary, &store, &["doc", "check-links", "--scope", &scope]);
+    let plan = format!("{}/plan.md", resolved["directory"].as_str().unwrap());
     assert!(
-        report["errors"]
+        envelope["error"]["details"]["errors"]
             .as_array()
-            .unwrap()
-            .iter()
-            .any(|error| error["document"] == plan.as_str() && error["link"] == "missing.md"),
-        "the owned document's links are checked: {report}"
+            .is_some_and(|errors| errors
+                .iter()
+                .any(|error| error["document"] == plan.as_str() && error["link"] == "missing.md")),
+        "the owned document is read where the store keeps it: {envelope}"
     );
+}
+
+#[test]
+fn test_doc_add_references_another_issues_owned_document() {
+    let cli = JitCli::initialised().unwrap();
+    let container = create_issue(&cli, "Container", Some("container"));
+    let planning = create_issue(&cli, "Planning", None);
+    let (directory, path) = document_directory(&cli, container.short_id());
+    write_file(&path.join("plan.md"), "# plan\n");
+    let plan = format!("{directory}/plan.md");
+
+    cli.run(["doc", "add", planning.short_id(), &plan]).unwrap();
+
+    assert!(listed(&cli, planning.short_id()).contains(&(plan, "external".to_string())));
+}
+
+#[test]
+fn test_document_history_reads_an_owned_document_from_its_store_repository() {
+    let (primary, _linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let issue = create_issue(&primary, "Owner", None);
+    let (directory, path) = document_directory(&primary, issue.short_id());
+    write_file(&path.join("plan.md"), "first\n");
+    let git = |args: &[&str]| {
+        let status = primary
+            .program_command("git", args)
+            .current_dir(&store)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    };
+    git(&["add", "-A"]);
+    git(&["commit", "-qm", "plan"]);
+    let plan = format!("{directory}/plan.md");
+
+    let history = json_output(&primary, &["doc", "history", issue.short_id(), &plan]);
+    assert_eq!(
+        history["commits"].as_array().map(Vec::len),
+        Some(1),
+        "{history}"
+    );
+    let shown = json_output(
+        &primary,
+        &["doc", "show", issue.short_id(), &plan, "--at", "HEAD"],
+    );
+    assert_eq!(shown["content"], "first\n", "{shown}");
 }
 
 #[test]

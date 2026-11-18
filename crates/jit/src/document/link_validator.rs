@@ -8,25 +8,31 @@ use anyhow::Result;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+/// Where a repository-relative path lies on disk, `None` when it names no
+/// location.
+pub type LocateFile = Box<dyn Fn(&Path) -> Option<PathBuf> + Send + Sync>;
+
 /// Validates internal document links
 pub struct LinkValidator {
-    repo_root: PathBuf,
+    locate: LocateFile,
     all_document_paths: HashSet<PathBuf>,
 }
 
 impl LinkValidator {
-    /// Create a new link validator
-    pub fn new(repo_root: PathBuf, document_paths: Vec<PathBuf>) -> Self {
+    /// A validator reading working-tree paths where `locate` places them.
+    pub fn new(locate: LocateFile, document_paths: Vec<PathBuf>) -> Self {
         let all_document_paths = document_paths.into_iter().collect();
         Self {
-            repo_root,
+            locate,
             all_document_paths,
         }
     }
 
     /// Scan a document in the working tree for internal links to other documents
     pub fn scan_document_links(&self, doc_path: &Path) -> Result<Vec<InternalLink>> {
-        let content = std::fs::read_to_string(self.repo_root.join(doc_path))?;
+        let file = (self.locate)(doc_path)
+            .ok_or_else(|| anyhow::anyhow!("'{}' names no location", doc_path.display()))?;
+        let content = std::fs::read_to_string(file)?;
         Ok(Self::scan_links(&content))
     }
 
@@ -98,7 +104,9 @@ impl LinkValidator {
             if self.all_document_paths.contains(target) {
                 crate::document::DocumentTargetKind::File
             } else {
-                crate::document::classify_filesystem_target(&self.repo_root.join(target))
+                (self.locate)(target).map_or(crate::document::DocumentTargetKind::Missing, |file| {
+                    crate::document::classify_filesystem_target(&file)
+                })
             }
         })
     }
@@ -279,13 +287,18 @@ pub enum LinkValidationResult {
 mod tests {
     use super::*;
 
+    /// A validator over paths under `root`.
+    fn rooted(root: PathBuf, document_paths: Vec<PathBuf>) -> LinkValidator {
+        LinkValidator::new(Box::new(move |path| Some(root.join(path))), document_paths)
+    }
+
     #[test]
     fn test_scan_simple_markdown_link() {
         let temp_dir = tempfile::tempdir().unwrap();
         let doc_path = temp_dir.path().join("test.md");
         std::fs::write(&doc_path, "See [other doc](other.md) for details.").unwrap();
 
-        let validator = LinkValidator::new(temp_dir.path().to_path_buf(), vec![]);
+        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
         let links = validator.scan_document_links(Path::new("test.md")).unwrap();
 
         assert_eq!(links.len(), 1);
@@ -303,7 +316,7 @@ mod tests {
         )
         .unwrap();
 
-        let validator = LinkValidator::new(temp_dir.path().to_path_buf(), vec![]);
+        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
         let links = validator.scan_document_links(Path::new("test.md")).unwrap();
 
         assert_eq!(links.len(), 1);
@@ -316,7 +329,7 @@ mod tests {
         let doc1 = PathBuf::from("docs/doc1.md");
         let doc2 = PathBuf::from("docs/doc2.md");
 
-        let validator = LinkValidator::new(
+        let validator = rooted(
             temp_dir.path().to_path_buf(),
             vec![doc1.clone(), doc2.clone()],
         );
@@ -341,7 +354,7 @@ mod tests {
         let temp_dir = tempfile::tempdir().unwrap();
         let doc1 = PathBuf::from("docs/doc1.md");
 
-        let validator = LinkValidator::new(temp_dir.path().to_path_buf(), vec![doc1.clone()]);
+        let validator = rooted(temp_dir.path().to_path_buf(), vec![doc1.clone()]);
 
         let link = InternalLink {
             target: "nonexistent.md".to_string(),
@@ -363,7 +376,7 @@ mod tests {
         let temp_dir = tempfile::tempdir().unwrap();
         let doc = PathBuf::from("docs/guide.md");
         std::fs::create_dir_all(temp_dir.path().join("docs/studies")).unwrap();
-        let validator = LinkValidator::new(temp_dir.path().to_path_buf(), vec![doc.clone()]);
+        let validator = rooted(temp_dir.path().to_path_buf(), vec![doc.clone()]);
         let link = InternalLink {
             target: "studies".to_string(),
             line_number: 1,
@@ -383,7 +396,7 @@ mod tests {
         let temp_dir = tempfile::tempdir().unwrap();
         let from = PathBuf::from("docs/report.md");
         let target = PathBuf::from("docs/appendix.md");
-        let validator = LinkValidator::new(
+        let validator = rooted(
             temp_dir.path().to_path_buf(),
             vec![from.clone(), target.clone()],
         );
@@ -422,7 +435,7 @@ mod tests {
 
     #[test]
     fn test_resolve_target_normalizes_relative_targets_and_skips_anchors() {
-        let validator = LinkValidator::new(PathBuf::from("/tmp"), vec![]);
+        let validator = rooted(PathBuf::from("/tmp"), vec![]);
         let from = PathBuf::from("docs/guide/report.md");
 
         assert_eq!(
@@ -468,7 +481,7 @@ mod tests {
 
     #[test]
     fn test_risky_path_detection() {
-        let validator = LinkValidator::new(PathBuf::from("/tmp"), vec![]);
+        let validator = rooted(PathBuf::from("/tmp"), vec![]);
 
         assert!(validator.is_risky_path("../../other/doc.md"));
         assert!(!validator.is_risky_path("../doc.md"));
@@ -534,7 +547,7 @@ Another real link: [another](another.md)
         )
         .unwrap();
 
-        let validator = LinkValidator::new(temp_dir.path().to_path_buf(), vec![]);
+        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
         let links = validator.scan_document_links(Path::new("test.md")).unwrap();
 
         // Should only find the two real links, not the one in the code block
@@ -557,7 +570,7 @@ Another real link: [another](another.md)
         )
         .unwrap();
 
-        let validator = LinkValidator::new(temp_dir.path().to_path_buf(), vec![]);
+        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
         let links = validator.scan_document_links(Path::new("test.md")).unwrap();
 
         // Should find both real links; inline code content is not parsed as Markdown

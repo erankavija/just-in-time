@@ -105,8 +105,9 @@ impl AssetScanner {
                 let Some(path) = asset.resolved_path.as_ref() else {
                     return Ok(asset);
                 };
-                let virtual_path = crate::repository_state::VirtualPath::worktree(path)
-                    .map_err(|error| error.to_string())?;
+                let virtual_path =
+                    crate::repository_state::VirtualPath::from_repository_relative(path)
+                        .map_err(|error| error.to_string())?;
                 match crate::document::DocumentTargetKind::from_entry(
                     image
                         .entry(&virtual_path)
@@ -248,12 +249,12 @@ impl AssetScanner {
         })
     }
 
-    /// Resolve an asset link to its worktree-relative path.
+    /// Resolve an asset link to its repository-relative path.
     ///
     /// Refuses a link that climbs above the repository root or resolves to
     /// anything other than a descendant
-    /// [`VirtualPath::worktree`](crate::repository_state::VirtualPath::worktree)
-    /// can represent. A destination the worktree identity rejects therefore
+    /// [`VirtualPath::from_repository_relative`](crate::repository_state::VirtualPath::from_repository_relative)
+    /// can represent. A destination the identity rejects therefore
     /// fails here, where the caller degrades it to a scan warning, rather than
     /// failing the mutation that consumes the resolved paths.
     fn resolve_path(&self, asset_path: &str, doc_path: &Path) -> Result<PathBuf, String> {
@@ -273,7 +274,7 @@ impl AssetScanner {
                 directory.depth()
             )
         })?;
-        match crate::repository_state::VirtualPath::worktree(&resolved)
+        match crate::repository_state::VirtualPath::from_repository_relative(&resolved)
             .map_err(|error| error.to_string())?
             .relative()
         {

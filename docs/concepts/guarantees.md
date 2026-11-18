@@ -516,7 +516,7 @@ Error: Failed to deserialize data: expected value at line 15 column 3
 an orphaned staging sibling is never served and never corrupts state.
 
 **Safe to remove by hand:** files whose name ends in `.tmp`, anywhere under
-`.jit/`. Each one is a staging file whose rename never happened. Give them the
+`.jit/` outside its issue document directories `.jit/docs/`. Each one is a staging file whose rename never happened. Give them the
 age `jit recover` does — one hour by default — so a sweep leaves staging that a
 running mutation is about to rename.
 

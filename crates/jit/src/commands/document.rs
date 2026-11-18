@@ -143,34 +143,16 @@ impl DocumentScanWarning {
 }
 
 fn render_document_diff(
-    checkout: &crate::storage::git::GitCheckout,
-    checkout_top_level: &std::path::Path,
-    repository_root: &std::path::Path,
+    git: &crate::storage::document_location::GitPath,
     path: &str,
     from: &str,
     to: &str,
 ) -> Result<String> {
     use similar::{ChangeTag, TextDiff};
 
-    let relative = crate::domain::relative_path::RootRelativePath::parse(path)
-        .map_err(|error| crate::storage::PathReadError::InvalidPath(error.to_string()))?;
-    if relative.is_root() {
-        return Err(crate::storage::PathReadError::InvalidPath(
-            "repository root is not a document path".to_string(),
-        )
-        .into());
-    }
-    let relative_root = repository_root
-        .strip_prefix(checkout_top_level)
-        .unwrap_or(std::path::Path::new(""));
-    let relative_path = relative_root.join(relative.as_path());
-    let relative_path = relative_path
-        .to_str()
-        .ok_or_else(|| anyhow!("document path is not valid UTF-8"))?;
-
-    let mut reader = checkout.object_reader()?;
-    let from_content = read_document_diff_version(&mut reader, relative_path, from)?;
-    let to_content = read_document_diff_version(&mut reader, relative_path, to)?;
+    let mut reader = git.checkout().object_reader()?;
+    let from_content = read_document_diff_version(&mut reader, &git.path, from)?;
+    let to_content = read_document_diff_version(&mut reader, &git.path, to)?;
 
     let mut diff_output = format!("diff --git a/{path} b/{path}\n");
     diff_output.push_str(&format!("--- a/{path} ({from})\n"));
@@ -253,33 +235,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        self.refuse_owned_reference(issue_id, path)?;
         self.publish_document_add(issue_id, path, commit, label, doc_type, skip_scan)
-    }
-
-    /// Refuse a reference to `path` when it lies inside the directory
-    /// `issue_id` owns, whose files the listing reports without one.
-    fn refuse_owned_reference(&self, issue_id: &IssueId, path: &str) -> Result<()>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let issue = self.exec.storage.load_issue(issue_id)?;
-        let directory =
-            issue_document_directory(&issue, self.exec.captured_declarations()?.config())?;
-        let inside = crate::repository_state::VirtualPath::from_repository_relative(path)
-            .is_ok_and(|target| {
-                target.root_class() == directory.root_class()
-                    && directory.relative().contains(target.relative().as_str())
-            });
-        if inside {
-            return Err(crate::errors::InvalidArgumentError::new(format!(
-                "'{path}' lies inside the directory issue {} owns ({}); its files are listed without a reference",
-                issue.short_id(),
-                directory.repository_relative()
-            ))
-            .into());
-        }
-        Ok(())
     }
 
     /// Each of `issues` paired with its document listing, read from one image
@@ -429,7 +385,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        use crate::repository_state::{finalize, RepositoryRootClass, VirtualPath};
+        use crate::repository_state::{finalize, VirtualPath};
         use std::collections::BTreeSet;
 
         let relative = crate::domain::relative_path::RootRelativePath::parse(path)
@@ -443,14 +399,15 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         let layout = self.exec.require_layout()?;
         let claims_guard = super::claims_mutation_guard(self.exec.require_worktree_paths()?)?;
         let issue_path = VirtualPath::issue_record(issue_id);
-        let document_path = VirtualPath::from_root(RepositoryRootClass::Worktree, relative)
+        let document_path = layout
+            .classify_repository_relative(path)
             .map_err(|error| crate::storage::PathReadError::InvalidPath(error.to_string()))?;
         let source = match commit {
             Some(revision) => DocumentScanSource::Pinned {
                 revision: revision.to_string(),
                 path: path.to_string(),
             },
-            None => DocumentScanSource::Worktree(document_path),
+            None => DocumentScanSource::Worktree(document_path.clone()),
         };
         let context = super::production_mutation_context();
 
@@ -471,11 +428,14 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             else {
                 return Ok(SessionStep::Retry);
             };
+            let config = crate::repository_state::assemble_config(&image)?;
             let lease_warnings = super::refuse_foreign_leases_held(
-                crate::repository_state::assemble_config(&image)?.enforcement_mode(),
+                config.enforcement_mode(),
                 std::slice::from_ref(issue_id),
                 claims_guard.as_ref(),
             )?;
+            let issue = captured_issue(&image, &issue_path, issue_id)?;
+            refuse_owned_reference(&issue, &config, &document_path)?;
             let scan = if skip_scan {
                 CapturedDocumentScan::empty()
             } else {
@@ -483,7 +443,6 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             };
             let scan = hydrate_document_scan(&layout, &image, &source, scan)?;
 
-            let issue = captured_issue(&image, &issue_path, issue_id)?;
             let derived = derive_document_add(
                 issue,
                 path,
@@ -559,15 +518,16 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         Ok(self.find_issue_document(issue, path)?)
     }
 
-    /// The code checkout diff reads through.
-    fn require_code_checkout(&self) -> Result<crate::storage::git::GitCheckout> {
-        use crate::errors::{GitRequirementGap, RequiresGitError};
-
-        Ok(self
-            .exec
-            .require_worktree_paths()?
-            .code_checkout()
-            .ok_or_else(|| RequiresGitError::new(GitRequirementGap::NoRepository))?)
+    /// Where the document `path` lives ([`locate_document`](crate::storage::document_location::locate_document)).
+    pub fn locate_document(
+        &self,
+        path: &str,
+    ) -> Result<crate::storage::document_location::DocumentLocation> {
+        crate::storage::document_location::locate_document(
+            &self.exec.require_layout()?,
+            self.exec.require_worktree_paths()?,
+            path,
+        )
     }
 
     /// Read a document's bytes at `at_commit`, else its pinned commit, else
@@ -601,12 +561,12 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         S: crate::storage::RepositoryStateStore,
     {
         self.require_issue_document(issue_id, path)?;
-        let commits = match self.exec.require_worktree_paths()?.code_checkout() {
+        let commits = match self.locate_document(path)?.git {
             None => Vec::new(),
-            Some(checkout) => match checkout.file_history(path) {
+            Some(git) => match git.checkout().file_history(&git.path) {
                 Ok(commits) => commits,
                 // `git log` fails on an unborn branch; only then is a failure empty history.
-                Err(error) => match checkout.head() {
+                Err(error) => match git.checkout().head() {
                     Ok(None) => Vec::new(),
                     _ => return Err(error.into()),
                 },
@@ -632,22 +592,15 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
+        use crate::errors::{GitRequirementGap, RequiresGitError};
+
         self.require_issue_document(issue_id, path)?;
-        let checkout = self.require_code_checkout()?;
-        let layout = self.exec.require_layout()?;
-        let paths = self.exec.require_worktree_paths()?;
+        let git = self
+            .locate_document(path)?
+            .git
+            .ok_or_else(|| RequiresGitError::new(GitRequirementGap::NoRepository))?;
         let to_ref = to.unwrap_or("HEAD");
-        let checkout_top_level = paths
-            .code_checkout_top_level()
-            .unwrap_or(layout.worktree_root());
-        let diff = render_document_diff(
-            &checkout,
-            checkout_top_level,
-            layout.worktree_root(),
-            path,
-            from,
-            to_ref,
-        )?;
+        let diff = render_document_diff(&git, path, from, to_ref)?;
         Ok(DocumentDiffResult {
             path: path.to_string(),
             from_commit: from.to_string(),
@@ -773,7 +726,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         let layout = self.exec.require_layout()?;
         let claims_guard = super::claims_mutation_guard(self.exec.require_worktree_paths()?)?;
         let issue_path = VirtualPath::issue_record(issue_id);
-        let document_path = VirtualPath::worktree(path)?;
+        let document_path = layout.classify_repository_relative(path)?;
         let source = DocumentScanSource::Worktree(document_path);
 
         // Operation-scoped so a fresh-session retry cannot resample the update
@@ -872,7 +825,6 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         use std::path::PathBuf;
 
         let layout = self.exec.require_layout()?;
-        let repo_root = layout.worktree_root();
 
         // Read only the named issue for a single-issue scope.
         let issues = match scope {
@@ -911,38 +863,71 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         }
 
         // Create link validator
-        let link_validator = LinkValidator::new(repo_root.to_path_buf(), all_document_paths);
+        let link_validator = LinkValidator::new(
+            {
+                let paths = self.exec.require_worktree_paths()?.clone();
+                let layout = layout.clone();
+                Box::new(move |path| {
+                    let path = path.to_str()?;
+                    crate::storage::document_location::locate_document(&layout, &paths, path)
+                        .ok()
+                        .map(|location| location.file)
+                })
+            },
+            all_document_paths,
+        );
 
         // Read every reference at the version it names, before any classification.
         let readings =
             self.read_documents_at_named_versions(&layout, &all_documents, &link_validator)?;
 
-        let missing_worktree_assets = all_documents
+        let in_worktree = |path: &std::path::Path| {
+            path.to_str()
+                .and_then(|path| self.locate_document(path).ok())
+                .is_some_and(|location| location.file.exists())
+        };
+        let committed_assets = all_documents
             .iter()
             .zip(&readings)
             .filter(|(_, reading)| matches!(reading, CheckedDocument::WorkingTree))
             .flat_map(|((_, document), _)| &document.assets)
             .filter(|asset| asset.asset_type == AssetType::Local)
             .filter_map(|asset| asset.resolved_path.as_ref())
-            .filter(|path| !repo_root.join(path).exists())
-            .collect::<std::collections::BTreeSet<_>>();
-        let committed_assets = match self.exec.require_worktree_paths()?.code_checkout() {
-            Some(checkout) if !missing_worktree_assets.is_empty() => {
-                let names = missing_worktree_assets
+            .filter(|path| !in_worktree(path))
+            .filter_map(|path| {
+                let git = self.locate_document(path.to_str()?).ok()?.git?;
+                Some((git, path))
+            })
+            .fold(
+                std::collections::BTreeMap::<_, Vec<_>>::new(),
+                |mut by_checkout, (git, path)| {
+                    by_checkout
+                        .entry(git.top_level.clone())
+                        .or_default()
+                        .push((git, path));
+                    by_checkout
+                },
+            )
+            .into_values()
+            .map(|group| {
+                let names = group
                     .iter()
-                    .map(|path| format!("HEAD:./{}", path.to_string_lossy()))
+                    .map(|(git, _)| format!("HEAD:{}", git.path))
                     .collect::<Vec<_>>();
-                missing_worktree_assets
+                let types = group[0].0.checkout().object_types(names)?;
+                Ok(group
                     .into_iter()
-                    .zip(checkout.object_types(names)?)
-                    .filter_map(|(path, object_type)| {
+                    .zip(types)
+                    .filter_map(|((_, path), object_type)| {
                         matches!(object_type, Some(GitObjectType::Blob | GitObjectType::Tree))
                             .then_some(path)
                     })
-                    .collect::<std::collections::BTreeSet<_>>()
-            }
-            _ => std::collections::BTreeSet::new(),
-        };
+                    .collect::<Vec<_>>())
+            })
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .flatten()
+            .collect::<std::collections::BTreeSet<_>>();
 
         let mut urls = all_documents
             .iter()
@@ -1004,8 +989,7 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                             let present = match pinned {
                                 Some(pinned) => pinned.target_kind(resolved).is_file(),
                                 None => {
-                                    repo_root.join(resolved).exists()
-                                        || committed_assets.contains(resolved)
+                                    in_worktree(resolved) || committed_assets.contains(resolved)
                                 }
                             };
 
@@ -1179,8 +1163,31 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     }
 }
 
+/// Refuse a reference to `path` when it lies inside the directory `issue`
+/// owns under `config`, whose files the listing reports without one.
+fn refuse_owned_reference(
+    issue: &crate::domain::Issue,
+    config: &crate::config::JitConfig,
+    path: &crate::repository_state::VirtualPath,
+) -> Result<()> {
+    let directory = issue_document_directory(issue, config)?;
+    if path.root_class() == directory.root_class()
+        && directory.relative().contains(path.relative().as_str())
+    {
+        return Err(crate::errors::InvalidArgumentError::new(format!(
+            "'{}' lies inside the directory issue {} owns ({}); its files are listed without a reference",
+            path.repository_relative(),
+            issue.short_id(),
+            directory.repository_relative()
+        ))
+        .into());
+    }
+    Ok(())
+}
+
 /// The directory `issue` owns: its [`DocumentDirectoryName`] under the
-/// configured documents root, else under the data root's `docs` directory.
+/// configured documents root, a code checkout path, else under the data root's
+/// `docs` directory.
 /// Pure: reads the issue record and `config` alone.
 pub(crate) fn issue_document_directory(
     issue: &crate::domain::Issue,
@@ -1191,9 +1198,9 @@ pub(crate) fn issue_document_directory(
     let name = DocumentDirectoryName::of(issue);
     Ok(
         match config.documentation.as_ref().and_then(|d| d.root.as_ref()) {
-            Some(root) => VirtualPath::from_repository_relative(
-                std::path::Path::new(root.as_str()).join(name.as_str()),
-            )?,
+            Some(root) => {
+                VirtualPath::worktree(std::path::Path::new(root.as_str()).join(name.as_str()))?
+            }
             None => VirtualPath::data(VirtualPath::DOCS.relative().as_path().join(name.as_str()))?,
         },
     )
@@ -1701,7 +1708,7 @@ fn scan_document_bytes(
     let required_paths = discovered
         .iter()
         .filter_map(|asset| asset.resolved_path.as_ref())
-        .map(VirtualPath::worktree)
+        .map(VirtualPath::from_repository_relative)
         .collect::<Result<BTreeSet<_>, _>>()?;
     Ok(CapturedDocumentScan {
         format,
@@ -2101,8 +2108,9 @@ mod tests {
             .iter()
             .map(|document| (issue.id.clone(), document))
             .collect::<Vec<_>>();
+        let root = layout.worktree_root().to_path_buf();
         let link_validator = crate::document::LinkValidator::new(
-            layout.worktree_root().to_path_buf(),
+            Box::new(move |path| Some(root.join(path))),
             vec!["receipts/large.log".into()],
         );
         let mut session = crate::commands::test_helpers::LimitedCaptureSession {

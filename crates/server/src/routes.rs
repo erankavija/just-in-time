@@ -508,44 +508,67 @@ async fn search_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'sta
                 regex: params.regex,
             },
         )?;
-        let config = executor.config();
-        let layout = config.repository_layout()?;
-        let data_root = match layout.data_root().canonicalize() {
+        let data_root = match executor
+            .config()
+            .repository_layout()?
+            .data_root()
+            .canonicalize()
+        {
             Ok(root) => Some(root),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => return Err(error.into()),
         };
-        let document_paths = executor
-            .documents()
-            .get_issue_document_paths()?
-            .into_iter()
-            .filter(|path| {
-                let candidate = layout.worktree_root().join(path);
-                jit::repository_state::VirtualPath::from_repository_relative(path)
-                    .is_ok_and(|path| path.is_in_data_documents())
-                    || (!candidate.starts_with(layout.data_root())
-                        && !candidate
-                            .canonicalize()
-                            .ok()
-                            .zip(data_root.as_ref())
-                            .is_some_and(|(resolved, root)| resolved.starts_with(root)))
-            })
-            .collect::<Vec<_>>();
-        let mut results = if params.limit == 0 {
-            Vec::new()
-        } else {
-            jit::search::search_files(
-                layout.worktree_root(),
-                &params.q,
-                SearchOptions {
-                    case_sensitive: params.case_sensitive,
-                    regex: params.regex,
-                    max_results: Some(params.limit),
-                    ..Default::default()
-                },
-                &document_paths,
-            )?
+        // Each owned document and each worktree reference outside the data
+        // root, grouped by the root its file lies in, keyed by that file's
+        // root-relative path with its logical path beside it.
+        let mut by_root = std::collections::BTreeMap::<
+            std::path::PathBuf,
+            std::collections::BTreeMap<String, String>,
+        >::new();
+        for path in executor.documents().get_issue_document_paths()? {
+            let Ok(location) = executor.documents().locate_document(&path) else {
+                continue;
+            };
+            let searchable = location.identity.is_in_data_documents()
+                || (location.identity.root_class()
+                    == jit::repository_state::RepositoryRootClass::Worktree
+                    && !location
+                        .file
+                        .canonicalize()
+                        .ok()
+                        .zip(data_root.as_ref())
+                        .is_some_and(|(resolved, root)| resolved.starts_with(root)));
+            if searchable {
+                by_root.entry(location.root).or_default().insert(
+                    location
+                        .identity
+                        .relative()
+                        .as_path()
+                        .to_string_lossy()
+                        .into_owned(),
+                    path,
+                );
+            }
+        }
+        let options = SearchOptions {
+            case_sensitive: params.case_sensitive,
+            regex: params.regex,
+            max_results: Some(params.limit),
+            ..Default::default()
         };
+        let mut results = Vec::new();
+        for (root, files) in by_root.iter().filter(|_| params.limit > 0) {
+            let relative = files.keys().cloned().collect::<Vec<_>>();
+            results.extend(
+                jit::search::search_files(root, &params.q, options.clone(), &relative)?
+                    .into_iter()
+                    .map(|result| SearchResult {
+                        path: files.get(&result.path).cloned().unwrap_or(result.path),
+                        ..result
+                    }),
+            );
+        }
+        results.truncate(params.limit);
         for result in &mut results {
             result.issue_id = None;
         }
@@ -3128,8 +3151,8 @@ unique = false
         }
     }
 
-    /// Every issue document read, and the search universe, accept a file in
-    /// the issue's document directory that no reference names.
+    /// Every issue document read accepts a file in the issue's document
+    /// directory that no reference names.
     #[tokio::test]
     async fn test_document_reads_serve_an_owned_document_without_a_reference() {
         use jit::domain::Priority;
@@ -3215,18 +3238,59 @@ unique = false
             .assert_status_ok();
         let history: serde_json::Value = server.get(&format!("{base}/history")).await.json();
         assert_eq!(history["commits"].as_array().unwrap().len(), 2);
-        let found: serde_json::Value = server
+    }
+
+    #[tokio::test]
+    async fn test_search_reaches_an_owned_document_of_a_relocated_store() {
+        use jit::domain::Priority;
+
+        let code = tempfile::tempdir().unwrap();
+        let store = tempfile::tempdir().unwrap();
+        let layout = jit::storage::discover_repository_layout(code.path(), store.path()).unwrap();
+        let executor = CommandExecutor::new(jit::storage::JsonFileStorage::new(store.path()))
+            .with_invocation_dir(code.path())
+            .with_layout(layout)
+            .unwrap();
+        executor
+            .profiles()
+            .initialize_fresh_repository(code.path(), None)
+            .unwrap();
+        let id = executor
+            .issues()
+            .create_issue(
+                "Relocated".to_string(),
+                String::new(),
+                Priority::Normal,
+                vec![],
+                vec![],
+                None,
+                None,
+                None,
+                false,
+            )
+            .unwrap()
+            .issue
+            .id;
+        let directory = executor
+            .documents()
+            .resolve_issue_document_directory(&id)
+            .unwrap();
+        std::fs::create_dir_all(&directory.path).unwrap();
+        std::fs::write(directory.path.join("plan.md"), "needle\n").unwrap();
+
+        let found: serde_json::Value = test_app(executor)
             .get("/search")
-            .add_query_param("q", "second")
+            .add_query_param("q", "needle")
             .await
             .json();
+        let plan = format!("{}/plan.md", directory.directory);
         assert!(
             found["results"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|result| result["path"] == doc_rel.as_str()),
-            "search reaches the owned document: {found}"
+                .any(|result| result["path"] == plan.as_str()),
+            "{found}"
         );
     }
 
