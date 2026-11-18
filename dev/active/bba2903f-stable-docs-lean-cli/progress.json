@@ -81,9 +81,20 @@
     {
       "kind": "gate change",
       "decision": "User approved: docs-mechanical added to ed7f6f5f, 0efc3ea2, f8077672, 5e925051, a69e3988; npm-ci added to 0efc3ea2."
+    },
+    {
+      "kind": "infrastructure",
+      "decision": "User chose to bump the cargo-nextest pin; done outside the epic as 88ab2dd2."
+    },
+    {
+      "kind": "interface",
+      "decision": "User approved absolute path as `doc dir` human output; JSON keeps `directory` (repo-relative) and `path`."
     }
   ],
   "rework_counts": {},
   "surfaced_pitfalls": [],
-  "started_at": "2026-11-18T21:39:17.224620+00:00"
+  "started_at": "2026-11-18T21:39:17.224620+00:00",
+  "owner_directives": [
+    "Workers delete or rewrite tests of removed behaviour instead of patching them; new contracts get a small new test set; fixtures that served only removed behaviour are simplified. Every brief states this."
+  ]
 }
