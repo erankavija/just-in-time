@@ -1,0 +1,33 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-18T21:11:13.497888495Z",
+  "dependencies": [],
+  "description": "Give each issue, dependency and gate capability one command spelling: remove aliases and duplicate forms, and make `issue list` the single way to list and filter issues.\n\n## Background\n\nSeveral capabilities have more than one spelling today:\n\n- **Listing.** `list` (top level), `issue list` and `query all` are one command. `query closed`, `query strategic` and `graph roots` are filters over it.\n- **Aliases.** Top-level `rdeps`, `item resolve`, `gate eval`, `query ready`, and the group aliases `dependency` and `document`.\n- **Assignment.** `issue assign`, `issue unassign` and `issue release` duplicate the assignee options of `issue update`.\n- **Container views.** `issue children` is the depth-1 dependency query. `issue progress` and `query count` both produce a done/total rollup.\n- **Gate loops.** `gate evaluate-all` and `gate evaluate-many` loop over `gate evaluate`.\n\nTarget surface: `issue list` with filter flags is the only listing command; `query` keeps `available`, `blocked`, `count` and `divergence`; `graph` keeps `deps`, `rdeps` and `tree`; assignment goes through `issue update`; `issue claim` and `issue claim-next` are unchanged.\n\n## Success Criteria\n\n- [hard] REQ-01: The command tree declares no alias: a test walks the tree and fails on any alias or any top-level command that duplicates a grouped one.\n- [hard] REQ-02: `issue list` filters by state, label, assignee and priority, and has filters selecting closed issues, strategic issues and issues without dependencies, each returning what the removed command returned for the same repository.\n- [hard] REQ-03: The binary has no `list`, `rdeps`, `query all`, `query closed`, `query strategic`, `query ready`, `graph roots`, `item resolve`, `gate eval`, `issue assign`, `issue unassign`, `issue release`, `issue children`, `issue progress`, `gate evaluate-all` or `gate evaluate-many`.\n- [hard] REQ-04: Scoping the count query to a container returns the done/total rollup of its direct children that `issue progress` returned.\n- [hard] REQ-05: Setting and clearing an assignee through issue update emits the same events and applies the same assignee-format check as the removed assignment commands did.\n- [hard] REQ-06: Each surviving listing and count computation exists once in the library; the removed commands' handlers, output shapes and tests are deleted.\n- [hard] REQ-07: The command schema, the user documentation, the shipped profiles and the agent skills use only the surviving spellings.\n- [hard] REQ-08: The workspace's production Rust line count decreases.\n\n## Notes\n\nThe JSON list envelope `{\"count\": N, \"<collection>\": [...]}` is unchanged. This work edits the same command-declaration file as other CLI removals; land it after or before them rather than concurrently.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-18T21:11:13.497888495Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "5e925051-2ab9-46bd-9e25-b4061f895f0e",
+  "labels": [
+    "type:task",
+    "epic:stable-docs-lean-cli",
+    "milestone:v1.0",
+    "per:@/charter/D-18",
+    "per:@/charter/D-20",
+    "component:cli",
+    "component:core",
+    "component:docs",
+    "satisfies:bba2903f/REQ-08",
+    "satisfies:bba2903f/REQ-09",
+    "satisfies:bba2903f/REQ-12",
+    "satisfies:bba2903f/REQ-15"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Each issue, dependency and gate capability has one command spelling",
+  "updated_at": "2026-11-18T21:11:19.801648536Z"
+}

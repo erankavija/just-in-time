@@ -1,0 +1,34 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-18T21:11:13.497888495Z",
+  "dependencies": [],
+  "description": "Remove the commands that edit or print TOML registries, and make the one validation command the place every configuration, invariant-binding and document-link finding is reported.\n\n## Background\n\nGate definitions, presets and configuration are TOML files that every other registry in the product treats as hand-edited source. The CLI still carries editors and printers for them: `gate define`, `gate update`, `gate remove`, `gate show`, `gate list`, the `gate preset` group, `config set` and `config show-hierarchy`.\n\nChecking is likewise split: `config validate`, `invariant check` and `doc check-links` each report findings that `validate` does not, and `gate status-all` reports per-issue gate readiness that `issue status` already prints, adding only a strict exit code.\n\n`config show` and `config get` stay as the read path for effective configuration. `gate add`, `gate evaluate`, `gate fail` and `gate status` stay: they act on issues and gate runs, not on the registry.\n\n## Success Criteria\n\n- [hard] REQ-01: The binary has no `gate define`, `gate update`, `gate remove`, `gate show`, `gate list`, `gate preset`, `config set`, `config show-hierarchy`, `config validate`, `invariant check`, `doc check-links` or `gate status-all`.\n- [hard] REQ-02: A gate definition or preset added, changed or removed by editing its TOML file takes effect on the next command, and a malformed or inconsistent edit is reported by validation with the file and entry named.\n- [hard] REQ-03: Validation reports every finding class the removed `config validate` reported, with one test per class.\n- [hard] REQ-04: Validation reports an invariant whose declared enforcement names a missing or unloadable rule or gate, and exits non-zero for it.\n- [hard] REQ-05: Validation reports a broken link or missing asset in a document an issue owns or references, naming the document and the target.\n- [hard] REQ-06: The issue status command exits non-zero when a required gate of a named issue is pending or failed, and zero when all have passed; its printed per-gate status is unchanged.\n- [hard] REQ-07: Each folded check is computed by one function that validation calls; no second implementation remains.\n- [hard] REQ-08: The effective type hierarchy is readable through the configuration read commands.\n- [hard] REQ-09: The user documentation, shipped profiles and agent skills describe registry changes as file edits followed by validation, and name no removed command.\n- [hard] REQ-10: The workspace's production Rust line count decreases.\n\n## Notes\n\nGuidance in this repository mentions `gate define` in about fifteen places; each becomes a TOML edit. Validation cost stays bounded by what it names (`@/inv/history-independent-cost`): link checking reads the documents of the issues in scope, not the whole tree.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-18T21:11:13.497888495Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "a69e3988-5fe2-44b5-9817-81dedc25e431",
+  "labels": [
+    "type:task",
+    "epic:stable-docs-lean-cli",
+    "milestone:v1.0",
+    "per:@/charter/D-18",
+    "per:@/charter/D-20",
+    "component:cli",
+    "component:validation",
+    "component:gates",
+    "component:docs",
+    "satisfies:bba2903f/REQ-10",
+    "satisfies:bba2903f/REQ-11",
+    "satisfies:bba2903f/REQ-12",
+    "satisfies:bba2903f/REQ-15"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Registries are edited as TOML and checked by one validation command",
+  "updated_at": "2026-11-18T21:11:20.056138281Z"
+}
