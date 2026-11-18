@@ -46,10 +46,6 @@ pub struct ArtifactClassificationPolicy {
     pub managed_paths: Vec<String>,
     /// Repository-relative roots whose sources must remain available.
     pub permanent_paths: Vec<String>,
-    /// Exact repository-relative areas that organize one owner directory per
-    /// issue; configuration declares none
-    /// ([`with_issue_scoped_areas`](Self::with_issue_scoped_areas)).
-    pub issue_scoped_areas: Vec<String>,
     /// Repository-relative destination root.
     pub archive_root: String,
 }
@@ -68,7 +64,6 @@ impl ArtifactClassificationPolicy {
             permanent_paths: documentation
                 .map(DocumentationConfig::permanent_paths)
                 .unwrap_or_default(),
-            issue_scoped_areas: Vec::new(),
             archive_root: documentation
                 .map(DocumentationConfig::archive_root)
                 .unwrap_or_default(),
@@ -88,16 +83,9 @@ impl ArtifactClassificationPolicy {
             development_root: development_root.into(),
             managed_paths,
             permanent_paths,
-            issue_scoped_areas: Vec::new(),
             archive_root: archive_root.into(),
         }
         .normalized()
-    }
-
-    /// Declare the exact areas that organize one owner directory per issue.
-    pub fn with_issue_scoped_areas(mut self, areas: Vec<String>) -> Self {
-        self.issue_scoped_areas = normalized_paths(areas);
-        self
     }
 
     /// Whether the configured archive root already contains this source.
@@ -153,7 +141,6 @@ impl ArtifactClassificationPolicy {
         self.development_root = normalize_artifact_path(&self.development_root);
         self.managed_paths = normalized_paths(self.managed_paths);
         self.permanent_paths = normalized_paths(self.permanent_paths);
-        self.issue_scoped_areas = normalized_paths(self.issue_scoped_areas);
         self.archive_root = normalize_artifact_path(&self.archive_root);
         self
     }
@@ -343,7 +330,7 @@ pub fn classification_facts_from_evidence(
     evidence: &ArtifactEvidenceMap,
 ) -> Result<ArtifactClassificationFacts, ArtifactEvidenceError> {
     let inspect_destinations = !policy.archive_root.is_empty();
-    let layout = ArchiveLayout::new(target, destination_root, policy, artifacts);
+    let layout = ArchiveLayout::new(destination_root, policy);
     let locations = artifacts
         .iter()
         .filter(|artifact| artifact.version() == &ArtifactVersion::WorkingTree)
@@ -403,9 +390,6 @@ fn container_destination_from_evidence(
     artifacts: &[ArtifactPlanEntry],
     evidence: &ArtifactEvidenceMap,
 ) -> Result<ContainerDestinationState, ArtifactEvidenceError> {
-    let target = PlanTarget::Container {
-        id: container_id.clone(),
-    };
     let entries = match required_resolution_evidence(evidence, destination_root)? {
         ArtifactEvidence::Missing => return Ok(ContainerDestinationState::Available),
         ArtifactEvidence::Symlink => return Ok(ContainerDestinationState::Symlink),
@@ -441,7 +425,7 @@ fn container_destination_from_evidence(
         | ArtifactEvidence::InvalidPath => return Ok(ContainerDestinationState::Conflict),
         ArtifactEvidence::Missing => {}
     }
-    let layout = ArchiveLayout::new(&target, destination_root, policy, artifacts);
+    let layout = ArchiveLayout::new(destination_root, policy);
     let accounted = artifacts
         .iter()
         .filter(|artifact| artifact.version() == &ArtifactVersion::WorkingTree)
@@ -539,12 +523,7 @@ pub fn classify_artifacts(
         &paths,
         &mut needs_destination,
     );
-    let layout = ArchiveLayout::new(
-        &inventory.target,
-        destination_root,
-        &policy,
-        &inventory.artifacts,
-    );
+    let layout = ArchiveLayout::new(destination_root, &policy);
     destination_source_conflicts(&layout, &needs_destination)
         .into_values()
         .filter(|sources| sources.len() > 1)
@@ -1334,13 +1313,6 @@ fn container_short_id(id: &IssueId) -> String {
 /// component beneath the development root because they have no container owner
 /// in their destination root.
 ///
-/// A container target also removes a matching `<issue-scoped-area>/<container>/`
-/// owner prefix, since the destination root already records that ownership —
-/// but only when every relative edge between inventoried artifacts still
-/// resolves afterwards. The removal moves the owner's artifacts relative to
-/// their siblings, and publication copies bytes unchanged, so an edge crossing
-/// the owner directory would break; such a plan keeps the owner directory.
-///
 /// An empty development root represents the repository root. Sources outside a
 /// non-empty development root have no destination because classification
 /// retains them.
@@ -1348,51 +1320,14 @@ fn container_short_id(id: &IssueId) -> String {
 pub struct ArchiveLayout<'a> {
     destination_root: &'a str,
     policy: &'a ArtifactClassificationPolicy,
-    removes_owner: bool,
 }
 
 impl<'a> ArchiveLayout<'a> {
-    /// Decide the layout for `artifacts`, the plan's complete inventory.
-    pub fn new(
-        target: &'a PlanTarget,
-        destination_root: &'a str,
-        policy: &'a ArtifactClassificationPolicy,
-        artifacts: &[ArtifactPlanEntry],
-    ) -> Self {
-        let removing = Self {
+    /// The layout under `destination_root`.
+    pub fn new(destination_root: &'a str, policy: &'a ArtifactClassificationPolicy) -> Self {
+        Self {
             destination_root,
             policy,
-            removes_owner: matches!(target, PlanTarget::Container { .. }),
-        };
-        let inventoried = artifacts
-            .iter()
-            .map(ArtifactPlanEntry::source)
-            .collect::<BTreeSet<_>>();
-        let preserved = artifacts.iter().all(|parent| {
-            parent
-                .edges()
-                .iter()
-                .filter(|edge| {
-                    edge.kind == EdgeKind::Supported
-                        && edge.resolution_mode == EdgeResolutionMode::Relative
-                })
-                .filter_map(|edge| edge.target.as_deref().map(|target| (edge, target)))
-                .filter(|(_, target)| inventoried.contains(target))
-                .all(|(edge, target)| {
-                    match (
-                        removing.destination(parent.source()),
-                        removing.destination(target),
-                    ) {
-                        (Some(parent), Some(target)) => {
-                            resolve_relative_reference(&parent, &edge.reference) == target
-                        }
-                        _ => true,
-                    }
-                })
-        });
-        Self {
-            removes_owner: removing.removes_owner && preserved,
-            ..removing
         }
     }
 
@@ -1407,17 +1342,7 @@ impl<'a> ArchiveLayout<'a> {
         } else {
             source.strip_prefix(&format!("{development_root}/"))?
         };
-        let relative = if self.removes_owner {
-            strip_matching_container_owner(
-                self.destination_root,
-                development_root,
-                &self.policy.issue_scoped_areas,
-                relative,
-            )
-        } else {
-            relative.to_string()
-        };
-        Some(join_path(self.destination_root, &relative))
+        Some(join_path(self.destination_root, relative))
     }
 }
 
@@ -1427,53 +1352,6 @@ fn resolve_relative_reference(parent: &str, reference: &str) -> String {
     let reference_path = reference.split(['?', '#']).next().unwrap_or_default();
     let parent_dir = Path::new(parent).parent().unwrap_or(Path::new(""));
     normalize_artifact_path(&parent_dir.join(reference_path).to_string_lossy())
-}
-
-/// Remove the redundant owner from one exact configured issue-scoped area.
-///
-/// Areas may contain multiple components. Only the component immediately
-/// beneath a complete configured area participates; matching-looking directories
-/// in flat managed areas and repeated third-party names deeper in an artifact,
-/// such as `vendor/reveal.js/reveal.js`, remain ordinary structure.
-fn strip_matching_container_owner(
-    destination_root: &str,
-    development_root: &str,
-    issue_scoped_areas: &[String],
-    relative: &str,
-) -> String {
-    let destination_root = normalize_artifact_path(destination_root);
-    let Some(container) = destination_root.rsplit('/').next() else {
-        return relative.to_string();
-    };
-    issue_scoped_areas
-        .iter()
-        .filter_map(|area| development_relative_area(development_root, area))
-        .find_map(|area| {
-            let beneath_area = if area.is_empty() {
-                relative
-            } else {
-                relative.strip_prefix(&format!("{area}/"))?
-            };
-            let artifact = beneath_area.strip_prefix(&format!("{container}/"))?;
-            Some(join_path(&area, artifact))
-        })
-        .unwrap_or_else(|| relative.to_string())
-}
-
-/// Express one exact configured area relative to the development boundary.
-fn development_relative_area(development_root: &str, area: &str) -> Option<String> {
-    let development_root = normalize_artifact_path(development_root);
-    let area = normalize_artifact_path(area);
-    if area.is_empty() {
-        None
-    } else if development_root.is_empty() {
-        Some(area)
-    } else if area == development_root {
-        Some(String::new())
-    } else {
-        area.strip_prefix(&format!("{development_root}/"))
-            .map(str::to_string)
-    }
 }
 
 fn join_path(left: &str, right: &str) -> String {
@@ -1579,14 +1457,11 @@ mod tests {
             "./dev/active/plan.md".to_string(),
             "dev/active/plan.md".to_string(),
         ]);
-        let target = PlanTarget::Document {
-            path: "dev/active/plan.md".to_string(),
-        };
         let policy = ArtifactClassificationPolicy::configured("dev", vec![], vec![], "archive");
 
         assert_eq!(
             destination_source_conflicts(
-                &ArchiveLayout::new(&target, "archive/container", &policy, &[]),
+                &ArchiveLayout::new("archive/container", &policy),
                 &sources,
             ),
             BTreeMap::from([(
@@ -1596,182 +1471,6 @@ mod tests {
                     "dev/active/plan.md".to_string(),
                 ],
             )]),
-        );
-    }
-
-    #[test]
-    fn test_archive_layout_destination_strips_matching_owners_in_configured_issue_scoped_areas() {
-        let policy = ArtifactClassificationPolicy::configured("dev", vec![], vec![], "dev/archive")
-            .with_issue_scoped_areas(vec!["dev/active".into(), "dev/presentations".into()]);
-        let cases = [
-            (
-                "dev/active/abcdef12-platform/plan.md",
-                "dev/archive/abcdef12-platform/active/plan.md",
-            ),
-            (
-                "dev/presentations/abcdef12-platform/vendor/reveal.js/reveal.js",
-                "dev/archive/abcdef12-platform/presentations/vendor/reveal.js/reveal.js",
-            ),
-        ];
-
-        cases.into_iter().for_each(|(source, expected)| {
-            assert_eq!(
-                ArchiveLayout::new(
-                    &PlanTarget::Container {
-                        id: crate::test_utils::issue_id(0x3456_7890_abcd_ef12_3456_7890_abcd_ef12),
-                    },
-                    "dev/archive/abcdef12-platform",
-                    &policy,
-                    &[]
-                )
-                .destination(source),
-                Some(expected.to_string()),
-            );
-        });
-    }
-
-    #[test]
-    fn test_archive_layout_destination_preserves_nonmatching_owner_directories_and_document_paths()
-    {
-        let container = PlanTarget::Container {
-            id: crate::test_utils::issue_id(0x3456_7890_abcd_ef12_3456_7890_abcd_ef12),
-        };
-        let policy = ArtifactClassificationPolicy::configured("dev", vec![], vec![], "dev/archive")
-            .with_issue_scoped_areas(vec!["dev/active".into(), "dev/presentations".into()]);
-        for source in [
-            "dev/active/fedcba98-other/plan.md",
-            "dev/presentations/fedcba98-other/talk.html",
-        ] {
-            let relative = source.strip_prefix("dev/").unwrap();
-            assert_eq!(
-                ArchiveLayout::new(&container, "dev/archive/abcdef12-platform", &policy, &[])
-                    .destination(source),
-                Some(format!("dev/archive/abcdef12-platform/{relative}")),
-            );
-        }
-
-        assert_eq!(
-            ArchiveLayout::new(
-                &PlanTarget::Document {
-                    path: "dev/active/archive/plan.md".to_string(),
-                },
-                "dev/archive",
-                &policy,
-                &[]
-            )
-            .destination("dev/active/archive/plan.md"),
-            Some("dev/archive/active/archive/plan.md".to_string()),
-            "document archival must not interpret a matching directory as a container owner",
-        );
-    }
-
-    #[test]
-    fn test_destination_source_conflicts_detects_nested_issue_scoped_owner_collisions() {
-        let sources = BTreeSet::from([
-            "dev/team/active/abcdef12-platform/plan.md".to_string(),
-            "dev/team/active/plan.md".to_string(),
-        ]);
-        let target = PlanTarget::Container {
-            id: crate::test_utils::issue_id(0x3456_7890_abcd_ef12_3456_7890_abcd_ef12),
-        };
-        let policy = ArtifactClassificationPolicy::configured(
-            "dev",
-            vec!["dev/team/active".into()],
-            vec![],
-            "dev/archive",
-        )
-        .with_issue_scoped_areas(vec!["./dev/team/active/".into()]);
-
-        assert_eq!(
-            destination_source_conflicts(
-                &ArchiveLayout::new(&target, "dev/archive/abcdef12-platform", &policy, &[]),
-                &sources,
-            ),
-            BTreeMap::from([(
-                "dev/archive/abcdef12-platform/team/active/plan.md".to_string(),
-                vec![
-                    "dev/team/active/abcdef12-platform/plan.md".to_string(),
-                    "dev/team/active/plan.md".to_string(),
-                ],
-            )]),
-        );
-
-        let artifacts = sources
-            .iter()
-            .map(|source| {
-                explicit(
-                    source,
-                    vec![owner(crate::test_utils::issue_id(176), State::Done, true)],
-                )
-            })
-            .collect();
-        let facts = locations(&[
-            (
-                "dev/team/active/abcdef12-platform/plan.md",
-                ArtifactLocation::Regular(identity(b"owned")),
-                ArtifactLocation::Missing,
-            ),
-            (
-                "dev/team/active/plan.md",
-                ArtifactLocation::Regular(identity(b"flat")),
-                ArtifactLocation::Missing,
-            ),
-        ]);
-        let plan = classify_artifacts(
-            ArtifactClassificationInventory::new(target, artifacts, Vec::new()),
-            "dev/archive/abcdef12-platform",
-            policy,
-            facts,
-        )
-        .unwrap();
-        assert!(!plan.eligible());
-        assert_eq!(
-            plan.blockers()
-                .iter()
-                .filter(|blocker| blocker.code == BlockerCode::DestinationConflict)
-                .filter_map(|blocker| blocker.path.clone())
-                .collect::<BTreeSet<_>>(),
-            sources,
-            "classification must block every source collapsed by owner stripping",
-        );
-    }
-
-    #[test]
-    fn test_container_destination_preserves_matching_directory_in_flat_managed_area() {
-        let source = "dev/generated/abcdef12-platform/report.md";
-        let policy = ArtifactClassificationPolicy::from_documentation(Some(&DocumentationConfig {
-            development_root: Some("dev".to_string()),
-            managed_paths: Some(vec!["dev/generated".to_string()]),
-            archive_root: Some("dev/archive".to_string()),
-            permanent_paths: Some(Vec::new()),
-            root: None,
-            citation_scan_roots: Some(Vec::new()),
-        }));
-        let plan = classify_artifacts(
-            ArtifactClassificationInventory::new(
-                PlanTarget::Container {
-                    id: crate::test_utils::issue_id(0x3456_7890_abcd_ef12_3456_7890_abcd_ef12),
-                },
-                vec![explicit(
-                    source,
-                    vec![owner(crate::test_utils::issue_id(176), State::Done, true)],
-                )],
-                Vec::new(),
-            ),
-            "dev/archive/abcdef12-platform",
-            policy,
-            locations(&[(
-                source,
-                ArtifactLocation::Regular(identity(b"flat")),
-                ArtifactLocation::Missing,
-            )]),
-        )
-        .unwrap();
-
-        assert_eq!(
-            entry(&plan, source).destination(),
-            Some("dev/archive/abcdef12-platform/generated/abcdef12-platform/report.md"),
-            "a matching-looking directory in a flat managed area is artifact structure",
         );
     }
 
@@ -1792,12 +1491,8 @@ mod tests {
     }
 
     /// Classify a container plan over present `sources`, each owned inside the
-    /// subtree, with a relative edge for every `(parent, target)` pair.
-    fn plan_with_relative_edges(sources: &[&str], edges: &[(&str, &str)]) -> ArtifactPlan {
-        plan_with_owned_relative_edges(sources, &[], edges)
-    }
-
-    /// [`plan_with_relative_edges`], where each source in `shared` also has an
+    /// subtree, with a relative edge for every `(parent, target)` pair; each
+    /// source in `shared` also has an
     /// owner outside the subtree, so the plan copies it rather than moving it.
     fn plan_with_owned_relative_edges(
         sources: &[&str],
@@ -1841,27 +1536,6 @@ mod tests {
                 .collect(),
             locations(&present),
         )
-    }
-
-    #[test]
-    fn test_classify_artifacts_keeps_the_owner_directory_when_collapsing_it_breaks_a_relative_edge()
-    {
-        let owned = "dev/active/abcdef12/classification.md";
-        let sibling = "dev/active/220cab0b/design.md";
-        let plan = plan_with_relative_edges(&[owned, sibling], &[(sibling, owned)]);
-
-        assert!(plan.eligible(), "{:?}", plan.blockers());
-        validate_proposed_layout(&plan).expect("an eligible plan's layout resolves");
-        assert_eq!(
-            entry(&plan, owned).destination(),
-            Some("dev/archive/abcdef12/active/abcdef12/classification.md")
-        );
-        // Without the crossing edge the owner directory collapses as usual.
-        let plan = plan_with_relative_edges(&[owned, sibling], &[]);
-        assert_eq!(
-            entry(&plan, owned).destination(),
-            Some("dev/archive/abcdef12/active/classification.md")
-        );
     }
 
     #[test]
@@ -1956,7 +1630,7 @@ mod tests {
             );
 
             prop_assert_eq!(
-                ArchiveLayout::new(&PlanTarget::Document { path: source.clone() }, &format!("./{destination_root}/"), &policy, &[]).destination(&source),
+                ArchiveLayout::new(&format!("./{destination_root}/"), &policy).destination(&source),
                 Some(format!("{destination_root}/{relative}")),
             );
         }
@@ -1970,7 +1644,6 @@ mod tests {
             let left = left.join("/");
             let right = right.join("/");
             prop_assume!(left != right);
-            let target = PlanTarget::Document { path: format!("{development_root}/{left}") };
             let policy = ArtifactClassificationPolicy::configured(
                 development_root.clone(),
                 vec![],
@@ -1979,8 +1652,8 @@ mod tests {
             );
 
             prop_assert_ne!(
-                ArchiveLayout::new(&target, "archives/container", &policy, &[]).destination(&format!("{development_root}/{left}")),
-                ArchiveLayout::new(&target, "archives/container", &policy, &[]).destination(&format!("{development_root}/{right}")),
+                ArchiveLayout::new("archives/container", &policy).destination(&format!("{development_root}/{left}")),
+                ArchiveLayout::new("archives/container", &policy).destination(&format!("{development_root}/{right}")),
             );
         }
     }
@@ -2649,7 +2322,6 @@ mod tests {
             vec!["docs".into()],
             "dev/archive",
         )
-        .with_issue_scoped_areas(vec!["dev/active".into()])
     }
 
     fn classify_with_policy(
@@ -3176,14 +2848,9 @@ mod tests {
         );
         let artifact = entry(&plan, "dev/active/shared.md");
         assert_eq!(artifact.action(), ArtifactAction::Copy);
-        let mirror = ArchiveLayout::new(
-            plan.target(),
-            plan.destination_root(),
-            &default_policy(),
-            &[],
-        )
-        .destination("dev/active/shared.md")
-        .unwrap();
+        let mirror = ArchiveLayout::new(plan.destination_root(), &default_policy())
+            .destination("dev/active/shared.md")
+            .unwrap();
         assert_eq!(
             artifact.reference_changes(),
             &[ReferenceChange {

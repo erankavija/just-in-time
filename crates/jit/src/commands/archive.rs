@@ -769,7 +769,7 @@ impl<S: IssueStore + RepositoryStateStore> ArchiveOps<'_, S> {
             }
         }
         let artifacts = discovered.artifacts;
-        let layout = ArchiveLayout::new(&plan_target, &destination, policy, &artifacts);
+        let layout = ArchiveLayout::new(&destination, policy);
         let mut paths = artifacts
             .iter()
             .filter(|a| !a.version().is_pinned())

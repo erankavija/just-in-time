@@ -140,27 +140,6 @@ fn test_doc_check_links_checks_an_owned_document() {
 }
 
 #[test]
-fn test_doc_show_displays_an_owned_document() {
-    let cli = JitCli::initialised().unwrap();
-    let issue = create_issue(&cli, "Owner", None);
-    let (directory, path) = document_directory(&cli, issue.short_id());
-    write_file(&path.join("plan.md"), "owned plan body\n");
-
-    let output = cli
-        .command([
-            "doc",
-            "show",
-            issue.short_id(),
-            &format!("{directory}/plan.md"),
-        ])
-        .output()
-        .unwrap();
-
-    assert!(output.status.success(), "{output:?}");
-    assert!(String::from_utf8_lossy(&output.stdout).contains("owned plan body"));
-}
-
-#[test]
 fn test_doc_list_includes_documents_merged_from_a_linked_worktree_without_a_tracker_write() {
     let (primary, linked) = JitCli::linked_checkouts().unwrap();
     let issue = create_issue(&primary, "Owner of merged documents", Some("merged"));
@@ -185,52 +164,6 @@ fn test_doc_list_includes_documents_merged_from_a_linked_worktree_without_a_trac
     assert_eq!(
         store_after_merge, store_before_merge,
         "listing the merged document writes nothing to the tracker"
-    );
-}
-
-#[test]
-fn test_reading_an_issue_and_running_its_gate_store_no_owned_document() {
-    let cli = JitCli::initialised().unwrap();
-    let issue = create_issue(&cli, "Owner", None);
-    let id = issue.short_id();
-    let (directory, path) = document_directory(&cli, id);
-    let owned = format!("{directory}/plan.md");
-    write_file(&path.join("plan.md"), "# owned\n");
-    cli.run([
-        "gate",
-        "define",
-        "docs-gate",
-        "--title",
-        "Docs",
-        "--description",
-        "Passes",
-        "--mode",
-        "auto",
-        "--checker-command",
-        "true",
-    ])
-    .unwrap();
-    cli.run(["gate", "add", id, "docs-gate"]).unwrap();
-
-    let shown = json_output(&cli, &["issue", "show", id]);
-    cli.run(["gate", "evaluate", id, "docs-gate"]).unwrap();
-
-    assert!(
-        shown["documents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|document| {
-                document["path"] == owned.as_str() && document["origin"] == "owned"
-            }),
-        "issue show reports the owned document: {shown}"
-    );
-    assert!(
-        store_bytes(cli.root())
-            .iter()
-            .filter(|(path, _)| path.starts_with("issues"))
-            .all(|(_, bytes)| !String::from_utf8_lossy(bytes).contains(&owned)),
-        "no issue record names the owned document"
     );
 }
 

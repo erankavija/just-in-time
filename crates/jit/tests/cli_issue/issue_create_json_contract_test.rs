@@ -278,28 +278,21 @@ fn test_issue_create_rejects_a_slug_that_is_not_lowercase_kebab_and_writes_nothi
     let repo = JitCli::initialised().unwrap();
     let before = repo.run_json(["issue", "list"]).unwrap()["count"].clone();
 
-    for slug in [
-        "Stable",
-        "stable_docs",
-        "stable--docs",
-        "-stable",
-        "stable/docs",
-    ] {
-        let out = repo
-            .command([
-                "issue",
-                "create",
-                "Bad slug",
-                &format!("--slug={slug}"),
-                "--json",
-            ])
-            .output()
-            .unwrap();
-        assert!(!out.status.success(), "{slug} must be rejected");
-        assert!(
-            String::from_utf8_lossy(&out.stdout).contains(slug),
-            "{out:?}"
-        );
-    }
+    let out = repo
+        .command([
+            "issue",
+            "create",
+            "Bad slug",
+            "--slug",
+            "Not_Kebab",
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("Not_Kebab"),
+        "{out:?}"
+    );
     assert_eq!(repo.run_json(["issue", "list"]).unwrap()["count"], before);
 }

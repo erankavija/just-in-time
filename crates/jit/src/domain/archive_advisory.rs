@@ -560,16 +560,9 @@ mod tests {
             vec!["docs".into()],
             "dev/archive",
         );
-        ArchiveLayout::new(
-            &PlanTarget::Document {
-                path: source.to_string(),
-            },
-            "dev/archive/abcdef12",
-            &policy,
-            &[],
-        )
-        .destination(source)
-        .expect("a managed source has an archived destination")
+        ArchiveLayout::new("dev/archive/abcdef12", &policy)
+            .destination(source)
+            .expect("a managed source has an archived destination")
     }
 
     #[test]
