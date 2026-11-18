@@ -644,11 +644,11 @@ cargo test -- --test-threads=1
 
 ### Nextest
 
-The repository provisions cargo-nextest 0.9.133 for the workspace suite. Install that
+The repository provisions cargo-nextest 0.9.152 for the workspace suite. Install that
 version with:
 
 ```bash
-cargo install cargo-nextest --locked --version 0.9.133
+cargo install cargo-nextest --locked --version 0.9.152
 ```
 
 Run the workspace suite with nextest, then run doctests as a separate substep because

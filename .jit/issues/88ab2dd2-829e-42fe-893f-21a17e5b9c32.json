@@ -1,0 +1,31 @@
+{
+  "assignee": "agent:lead-bba2903f",
+  "claimed_at": "2026-11-18T22:29:00.005532146Z",
+  "context": {},
+  "created_at": "2026-11-18T22:28:56.082442531Z",
+  "dependencies": [],
+  "description": "Move the repository's cargo-nextest pin from 0.9.133 to 0.9.152, the version installed on the development host, so the cargo-ci gate runs.\n\n## Success Criteria\n\n- [hard] REQ-01: .config/nextest.toml, scripts/cargo-ci.sh, .github/workflows/ci.yml and dev/TESTING.md name 0.9.152 wherever they named the pinned version.\n- [hard] REQ-02: Every nextest default the configuration states as verified (leak-timeout) holds for 0.9.152.\n- [hard] REQ-03: ./scripts/cargo-ci.sh and ./scripts/cargo-ci-selftest.sh pass with cargo-nextest 0.9.152.",
+  "documents": [],
+  "done_at": "2026-11-18T22:31:57.286010157Z",
+  "first_ready_at": "2026-11-18T22:28:56.082442531Z",
+  "gates_required": [
+    "cargo-ci"
+  ],
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "e752ef96-4166-44f4-a684-e55e043c1123",
+      "status": "passed",
+      "updated_at": "2026-11-18T22:31:51.450232087Z",
+      "updated_by": "auto:executor"
+    }
+  },
+  "id": "88ab2dd2-829e-42fe-893f-21a17e5b9c32",
+  "labels": [
+    "type:task",
+    "component:ci"
+  ],
+  "priority": "normal",
+  "state": "done",
+  "title": "Pin cargo-nextest 0.9.152",
+  "updated_at": "2026-11-18T22:31:57.286010157Z"
+}

@@ -26725,3 +26725,9 @@
 {"assignee":"agent:lead-bba2903f","id":"30500cda-1f79-48f6-ade6-fe7c7249bdda","issue_id":"bba2903f-10ea-4721-ac0d-18c611b9d9de","timestamp":"2026-11-18T21:39:07.058353205Z","type":"issue_claimed"}
 {"from":"ready","id":"8d45eeab-f973-4c60-938c-8c54c4d42921","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T21:39:07.217687386Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:worker-ed7f6f5f","id":"ed29809b-ebf4-448e-ab58-b91aff7f1011","issue_id":"ed7f6f5f-ffb0-4172-99c4-1003e3531a4d","timestamp":"2026-11-18T21:39:07.217687386Z","type":"issue_claimed"}
+{"id":"0f6fbca7-4513-4923-93d1-f1fa3cb80a5a","issue_id":"88ab2dd2-829e-42fe-893f-21a17e5b9c32","priority":"normal","timestamp":"2026-11-18T22:28:56.082442531Z","title":"Pin cargo-nextest 0.9.152","type":"issue_created"}
+{"from":"ready","id":"1a95a491-592c-4762-9844-f2a313a73e16","issue_id":"88ab2dd2-829e-42fe-893f-21a17e5b9c32","timestamp":"2026-11-18T22:29:00.005532146Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:lead-bba2903f","id":"52cc3224-5b0b-4ff6-847c-841e0a3ea033","issue_id":"88ab2dd2-829e-42fe-893f-21a17e5b9c32","timestamp":"2026-11-18T22:29:00.005532146Z","type":"issue_claimed"}
+{"gate_key":"cargo-ci","id":"6c1e72e6-23e4-462c-ae72-66c16cb7fe2c","issue_id":"88ab2dd2-829e-42fe-893f-21a17e5b9c32","timestamp":"2026-11-18T22:31:51.450232087Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"669afcb1-7d40-436b-8183-61fbf3d3c274","issue_id":"88ab2dd2-829e-42fe-893f-21a17e5b9c32","timestamp":"2026-11-18T22:31:57.286010157Z","to":"done","type":"issue_state_changed"}
+{"id":"cab6def6-df61-4609-9cde-f4a295709991","issue_id":"88ab2dd2-829e-42fe-893f-21a17e5b9c32","timestamp":"2026-11-18T22:31:57.286010157Z","type":"issue_completed"}

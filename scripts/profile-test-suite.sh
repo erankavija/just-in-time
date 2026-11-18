@@ -22,7 +22,7 @@ set -euo pipefail
 # records for cost attribution. `identity` is the nextest stable test identity;
 # `package`, `target`, and `test_name` are its machine-split components.
 
-readonly PINNED_NEXTEST_VERSION="0.9.133"
+readonly PINNED_NEXTEST_VERSION="0.9.152"
 readonly MESSAGE_FORMAT="libtest-json-plus"
 readonly MESSAGE_FORMAT_VERSION="0.1"
 readonly DEFAULT_OUTPUT="dev/benchmarks/suite-profile.json"
@@ -68,8 +68,8 @@ if not isinstance(method, dict) or method.get("cache_state") != "warm":
     raise SystemExit("invalid method.cache_state: expected 'warm'")
 if method.get("runner_selection") != ["cargo", "nextest", "run", "--workspace"]:
     raise SystemExit("invalid method.runner_selection")
-if method.get("nextest_version") != "0.9.133":
-    raise SystemExit("invalid method.nextest_version: expected '0.9.133'")
+if method.get("nextest_version") != "0.9.152":
+    raise SystemExit("invalid method.nextest_version: expected '0.9.152'")
 if method.get("message_format") != "libtest-json-plus" or method.get("message_format_version") != "0.1":
     raise SystemExit("invalid versioned nextest message format")
 if method.get("profiling_method") != "nextest-libtest-json-plus-v0.1":
@@ -180,7 +180,7 @@ artifact = {
     "source": {"revision": revision, "dirty": dirty == "true"},
     "method": {
         "runner_selection": ["cargo", "nextest", "run", "--workspace"],
-        "nextest_version": "0.9.133",
+        "nextest_version": "0.9.152",
         "message_format": "libtest-json-plus",
         "message_format_version": "0.1",
         "profiling_method": "nextest-libtest-json-plus-v0.1",
@@ -249,7 +249,7 @@ self_test() (
   cat >"$fake_bin/cargo" <<'EOF'
 #!/usr/bin/env bash
 if [[ "${1:-}" = "nextest" && "${2:-}" = "--version" ]]; then
-  printf 'cargo-nextest 0.9.133\n'
+  printf 'cargo-nextest 0.9.152\n'
   exit 0
 fi
 if [[ "${1:-}" = "nextest" && "${2:-}" = "run" ]]; then

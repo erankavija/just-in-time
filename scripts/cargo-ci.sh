@@ -256,7 +256,7 @@ fi
 # The concise reporter below parses cargo-nextest's human summary contract.
 # Fail before creating gate scratch state or running any step unless the exact
 # version provisioned by CI and committed in .config/nextest.toml is active.
-readonly PINNED_NEXTEST_VERSION="0.9.133"
+readonly PINNED_NEXTEST_VERSION="0.9.152"
 ensure_pinned_nextest() {
   local probe expected
   probe=$(cargo nextest --version 2>&1 || true)

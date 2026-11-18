@@ -171,7 +171,7 @@ EOF
   check "wrong nextest version: the gate exits with an environment error" \
     test "$rc" -eq 2
   check "wrong nextest version: the error names the required and observed versions" \
-    grep -qF "requires cargo-nextest 0.9.133" "$out"
+    grep -qF "requires cargo-nextest 0.9.152" "$out"
   check "wrong nextest version: no gate step or later Cargo command runs" \
     test ! -e "$unexpected"
 }
@@ -188,7 +188,7 @@ suite_gate() { # suite_gate <nextest status> [nextest output] [mode]
 #!/usr/bin/env bash
 case "$*" in
   --version) echo "$SELFTEST_CARGO_VERSION" ;;
-  "nextest --version") echo "cargo-nextest 0.9.133 (selftest fixture)" ;;
+  "nextest --version") echo "cargo-nextest 0.9.152 (selftest fixture)" ;;
   check*) ;;
   "nextest run --workspace" | "nextest run --workspace --profile timing")
     echo "$*" >>"$SELFTEST_CARGO_LOG"
@@ -511,7 +511,7 @@ test_run_removes_its_temporary_directory() {
 #!/usr/bin/env bash
 case "$*" in
   --version) echo "$SELFTEST_CARGO_VERSION" ;;
-  "nextest --version") echo "cargo-nextest 0.9.133 (selftest fixture)" ;;
+  "nextest --version") echo "cargo-nextest 0.9.152 (selftest fixture)" ;;
   check*)
     echo "probe $TMPDIR" >>"$SELFTEST_SEEN"
     "$RUSTC_WRAPPER" rustc
