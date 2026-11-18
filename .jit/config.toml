@@ -39,10 +39,6 @@ permanent_paths = [
     "dev/authoring-conventions.md",
     "dev/benchmarks/suite-profile.json",
 ]
-# Areas whose contents are per-issue work products, so one issue owns a
-# whole directory; the remaining managed areas hold dated or generated
-# output that no single issue owns, and stay flat.
-issue_scoped_areas = ["dev/active", "dev/studies", "dev/plans", "dev/presentations"]
 # Roots the in-content citation scan reads. Authored explicitly because an
 # authored list replaces the fallback (development_root + permanent_paths)
 # rather than extending it: "dev" and "docs" preserve the coverage the
