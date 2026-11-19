@@ -388,8 +388,8 @@ jit worktree info
 ```
 
 Over a [relocated](../reference/storage-format.md#data-and-worktree-roots)
-data root, the file is
-`"$(git rev-parse --absolute-git-dir)/jit/worktree.json"` (see
+data root, the file lies elsewhere; `jit worktree info --field identity_file`
+names it (see
 [Worktree Identity](../reference/storage-format.md#worktree-identity)).
 
 ### Secondary Worktree Can't See Issues

@@ -73,7 +73,20 @@ jit query available
 ```
 
 Every checkout reads and writes the one store, and each keeps its own
-worktree identity. Claims stay in the code repository's `.git/jit/`.
+worktree identity. Claims, leases, their locks and every checkout's identity
+live in the store repository's `.jit/.git/jit/`, machine-local and shared by
+every checkout; jit writes nothing under the code repository's `.git/`. The
+[control-plane reference](../reference/storage-format.md#the-gitjit-control-plane)
+owns the layout, and `jit worktree info` reports `control_plane` and
+`identity_file`.
+
+A store set up with an earlier release keeps its claims state in the code
+repository's `.git/jit/`, and claim and worktree commands refuse until it
+moves. Move it once, from any checkout:
+
+```bash
+jit recover    # reports control_plane_migrated: true
+```
 
 ## Commit Store History
 

@@ -49,6 +49,7 @@ one that adds it (D-18).
 - D-27: Recovery completes committed work before write policy governs new work
 - D-28: A tracker store may live in its own Git repository, shared by every checkout of the code repository
 - D-29: A gate verdict is repository data; its run record is evidence a repository may declare machine-local
+- D-30: A store kept in its own Git repository holds its claims control plane and every checkout's identity
 
 ## Decision Details
 
@@ -571,3 +572,30 @@ one that adds it (D-18).
   record carries what gating needs, so a store that commits verdicts but not run
   output stays complete for readiness and completion in every checkout.
 - **Date:** 2026-11-16
+
+### D-30: A store kept in its own Git repository holds its claims control plane and every checkout's identity
+
+- **Chosen:** The claims control plane (lease records, `claims.seq`,
+  `claims.jsonl`, `locks/claims.lock`) belongs to the repository holding the
+  data root: `<common dir>/jit/` of the checkout holding an in-repository data
+  root (D-1), and of the store repository for a data root that is its own
+  repository's top level (D-28). Only a data root outside every repository uses
+  the code repository holding the invocation. Under the store-repository
+  layout, every checkout's identity lives in the same store-owned directory,
+  keyed by the checkout's top-level path, so a checkout at a new path gets a new
+  identity and jit writes nothing under the code repository's Git directory.
+  The other layouts keep their identity rules. `jit recover` moves state an
+  earlier release left in the code repository's Git directories through a
+  versioned migration boundary, and claim and identity commands refuse until it
+  has.
+- **Rejected:** Keeping the control plane in the code repository's `.git/jit/`,
+  which writes jit's lock state into a repository whose history jit never
+  owns. A gitignored directory inside the data root, which needs ignore entries
+  and landing exclusions to keep machine-local state out of store commits.
+- **Reasoning:** Leases coordinate the checkouts that share one store, so the
+  store is their natural scope. An adopter running this layout found every
+  claims and identity file under the code repository's `.git/jit/`, and its
+  owner stated that jit's lock state has no business there. Keying identities
+  by path keeps them with the leases they attribute while leaving the code
+  repository's Git directories untouched.
+- **Date:** 2026-11-19
