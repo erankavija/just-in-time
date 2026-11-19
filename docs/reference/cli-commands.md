@@ -2565,6 +2565,15 @@ JSON returns the list envelope with the issue id alongside it:
 `{"issue_id": <id>, "count": N, "documents": [...]}`. An issue with neither
 owned files nor references returns an empty list.
 
+### Reading documents, history and archives
+
+jit lists and references documents; Git and the shell read them. Read a
+document by opening its file, or at a commit with `git show <ref>:<path>`.
+Its history is `git log -- <path>`, and the difference between versions is
+`git diff <a> <b> -- <path>`. To archive a tree of issues and documents, tag a
+commit or run `git archive <ref>`. List the files an issue owns with
+`jit doc list <ID>` or `ls "$(jit doc dir <ID>)"`.
+
 ### `jit doc remove`
 
 Detach an external document reference from an issue. The file on disk is

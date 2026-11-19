@@ -532,18 +532,6 @@ impl WorktreePaths {
             .ok()
             .map(|relative| primary_root.join(relative)))
     }
-
-    /// Return whether `candidate` is this repository's primary checkout.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the primary checkout cannot be resolved.
-    pub fn is_primary_worktree_path(&self, candidate: &Path) -> Result<bool> {
-        Ok(match self.primary_worktree_root()? {
-            Some(primary) => candidate == primary,
-            None => !self.is_worktree() && candidate == self.checkout_top_level(),
-        })
-    }
 }
 
 /// The primary checkout of the repository whose Git common directory is
@@ -985,7 +973,6 @@ mod tests {
         assert_eq!(paths.worktree_root, repository.root());
         assert_eq!(paths.common_dir, repository.root().join(".git"));
         assert!(!paths.is_worktree());
-        assert!(paths.is_primary_worktree_path(repository.root()).unwrap());
     }
 
     #[test]
@@ -1007,7 +994,6 @@ mod tests {
             Some(repository.root())
         );
         assert_eq!(paths.primary_data_root().unwrap(), None);
-        assert!(paths.is_primary_worktree_path(repository.root()).unwrap());
     }
 
     /// A bare repository has no primary checkout, and an external store needs none.
@@ -1036,7 +1022,6 @@ mod tests {
         assert!(paths.is_worktree());
         assert_eq!(paths.primary_worktree_root().unwrap(), None);
         assert_eq!(paths.primary_data_root().unwrap(), None);
-        assert!(!paths.is_primary_worktree_path(&linked).unwrap());
     }
 
     /// `(code repository, linked checkout, store)` under `dir`, where the store
@@ -1242,9 +1227,6 @@ mod tests {
             secondary_paths.primary_data_root().unwrap(),
             Some(PathBuf::from("/repo/.jit"))
         );
-        assert!(secondary_paths
-            .is_primary_worktree_path(Path::new("/repo"))
-            .unwrap());
     }
 
     #[test]

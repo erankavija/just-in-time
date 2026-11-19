@@ -308,10 +308,6 @@ impl VirtualPath {
         Self::INVARIANTS,
     ];
 
-    /// The declaration directories of the declaration set, each declaring
-    /// through the `*.json` files its listing names.
-    pub const DECLARATION_DIRECTORIES: [Self; 1] = [Self::GATE_PRESETS];
-
     /// Whether profile application must refuse this target as application-owned state.
     pub(crate) fn is_reserved_application_target(&self) -> bool {
         self == &Self::EVENTS
