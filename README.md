@@ -26,7 +26,7 @@ JIT is built from the ground up to support AI agent workflows:
 - 🔒 **Multi-Agent Coordination**: Atomic, file-locked writes keep concurrent `.jit/` updates from corrupting each other; advisory work leases (`jit claim acquire`) coordinate who holds an issue
 - ⚙️ **Configurable**: Issue hierarchies, validation rules, gates, and graph templates are declared per repository
 
-Canonical issue data lives in the `.jit/` directory within your project, versioned with git like code. Advisory lease coordination metadata is machine-local under `.git/jit/`. No external database, no cloud service, no API dependencies.
+Canonical issue data lives in the `.jit/` directory within your project, versioned with git like code. Advisory lease coordination metadata is machine-local under `.git/jit/`, or under `.jit/control/` for a store kept in its own Git repository. No external database, no cloud service, no API dependencies.
 
 ## Use Cases
 

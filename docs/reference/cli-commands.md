@@ -323,8 +323,10 @@ sets up a `.gitattributes` union-merge driver for `events.jsonl` under the
 selected data directory (default `.jit/events.jsonl`, so concurrent worktrees'
 event appends don't conflict) —
 creating the file if absent, or appending the jit block to an existing one that
-doesn't already carry it. Lease/claim coordination state lives under `.git/jit/`
-(an untracked per-worktree control plane), not in the versioned `.jit/` tree.
+doesn't already carry it. Lease/claim coordination state lives in the untracked
+[control plane](storage-format.md#the-gitjit-control-plane), `.git/jit/` or the
+ignored `.jit/control/` of a store kept in its own Git repository, never in the
+versioned records.
 
 `--json` reports what this run actually did rather than the full idempotent
 set init always ensures — on a re-init `created_paths` is empty and

@@ -12,9 +12,12 @@ parallel work coordination. Lease acquisition is serialized by the claims
 coordinator. The writes governed by `[worktree].enforce_leases` are described
 in the [configuration reference](configuration.md#enforce_leases).
 
-Each lease lives in `.git/jit/leases/<issue-id>.json`, shared across worktrees.
-Lease commands take the issue ID; the lease UUID in output identifies the
-lease in the append-only audit trail, `.git/jit/claims.jsonl`.
+Each lease lives in `leases/<issue-id>.json` in the
+[control plane](storage-format.md#the-gitjit-control-plane), `.git/jit/` or, for
+a store kept in its own Git repository, `.jit/control/`, shared across
+worktrees. Lease commands take the issue ID; the lease UUID in output
+identifies the lease in the append-only audit trail, `claims.jsonl` beside
+`leases/`.
 
 ```bash
 jit claim <COMMAND> [OPTIONS]

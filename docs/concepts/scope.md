@@ -190,7 +190,7 @@ jit gate add <run-migration> change-approval rollback-plan
 
 **Local-first, git-friendly:**
 - Repository data in `.jit/` (JSON issues and events, TOML config and registries), version-controlled
-- Machine-local runtime state also under `.jit/`, gitignored; lease coordination under `.git/jit/`
+- Machine-local runtime state also under `.jit/`, gitignored; lease coordination under `.git/jit/`, or `.jit/control/` for a store kept in its own Git repository ([control plane](../reference/storage-format.md#the-gitjit-control-plane))
 - Version, diff, merge with git
 - No external database or cloud service
 

@@ -608,10 +608,14 @@ location follows the
   mounting the store shares it, the data root's engine-owned ignore region lists
   it in every layout, and jit writes nothing under the code repository's Git
   directory: its Git invocations run with optional locks off, so none
-  refreshes a checkout's index. jit reaches `control/` and every directory it
-  creates or writes below it from the data root without following symlinks, so
-  a linked `control` is refused and nothing is written through it; the Git
-  directory locations are opened following links.
+  refreshes a checkout's index. jit reaches `control/` and every directory
+  below it from the data root without following symlinks, so a linked
+  `control` is refused and nothing is written through it. In every layout,
+  each leaf of the control plane (lease records, `claims.seq`, `claims.jsonl`,
+  locks and their `.meta` files, identities) is opened, created, appended,
+  replaced and removed through its held directory without following a link,
+  and recovery's sweeps walk it the same way; a Git directory location itself
+  is opened following links.
 - **A data root outside every repository**: `<common dir>/jit/` of the code
   repository holding the invoking directory.
 

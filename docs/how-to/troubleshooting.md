@@ -220,7 +220,9 @@ Error: Failed to parse lease record at .git/jit/leases/<issue-id>.json
 ```
 
 **Solution:** The record is that issue's lease alone. Removing it releases the
-lease and leaves every other lease intact:
+lease and leaves every other lease intact (for a store kept in its own Git
+repository, the control plane is `.jit/control/`; `jit worktree info --field
+control_plane` names it):
 ```bash
 rm .git/jit/leases/<issue-id>.json
 ```
@@ -485,7 +487,9 @@ jit claim list
 
 ### Emergency: Clear All Leases
 
-**Warning:** Only do this if coordination is completely broken.
+**Warning:** Only do this if coordination is completely broken. The paths
+below are the in-repository control plane; `jit worktree info --field
+control_plane` names the active one.
 
 ```bash
 # Backup first
