@@ -1168,10 +1168,10 @@ jit --help
 
 # Check configured label namespaces
 grep '^\[namespaces\.' .jit/config.toml
-
-# View existing label values
-jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
 ```
+
+To view the values in use for a namespace, see
+[label discovery](../reference/labels.md#discovery).
 
 ## Advanced Topics
 

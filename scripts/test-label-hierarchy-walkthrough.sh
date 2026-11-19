@@ -110,8 +110,8 @@ echo ""
 
 # List label values
 echo "STEP 13: List values for epic namespace"
-echo "$ jit query all --json --full | jq -r '.issues[].labels[] | select(startswith(\"epic:\"))' | sort -u"
-jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("epic:"))' | sort -u
+echo "$ { jit query all --full --json; jit query all --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith(\"epic:\"))' | sort -u"
+{ jit query all --full --json; jit query all --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith("epic:"))' | sort -u
 echo ""
 
 # Check ready/blocked status

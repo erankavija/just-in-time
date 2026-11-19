@@ -430,9 +430,9 @@ which of their violations block operations. See
 
 `.jit/events.jsonl`, under the data root, is the append-only event log. Each
 line is one JSON object, newline-terminated, carrying a `type` tag, its own `id`
-and a `timestamp`, with the remaining fields flat on the object; a script reads
-it with `tail` and `jq` (`jq -c 'select(.issue_id == "<id>")' .jit/events.jsonl`).
-Its serialization — JSON Lines, one
+and a `timestamp`, with the remaining fields flat on the object; the
+[CLI reference](cli-commands.md#event-log) shows how to read it with `tail` and
+`jq`. Its serialization — JSON Lines, one
 tagged record per line, with sample records — is specified in
 [Storage Record Layout](storage-records.md#event-log-records); the tag
 vocabulary, each tag's scope, and which tags carry an `issue_id` are the

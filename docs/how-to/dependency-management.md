@@ -301,7 +301,8 @@ jit dep add $D $C
 ```bash
 # Render the entire graph, every issue as a node (an edge runs from an issue to each of its dependencies).
 # The default listing hides archived issues, so list them too.
-{ jit query all --full --json; jit query all --state archived --full --json; } | jq -s -r '"digraph deps {", (.[].issues[] | .id[0:8] as $id | "  \"\($id)\";", (.dependencies[]? | "  \"\($id)\" -> \"\(.[0:8])\";")), "}"' > deps.dot
+# Nodes are keyed by full UUID and labeled with the 8-character short ID.
+{ jit query all --full --json; jit query all --state archived --full --json; } | jq -s -r '"digraph deps {", (.[].issues[] | .id as $id | "  \"\($id)\" [label=\"\($id[0:8])\"];", (.dependencies[]? | "  \"\($id)\" -> \"\(.)\";")), "}"' > deps.dot
 
 # View with Graphviz
 dot -Tpng deps.dot -o deps.png
@@ -326,7 +327,8 @@ dot -Tpdf deps.dot -o deps.pdf
 **For web-based visualization:**
 ```bash
 # Render to Mermaid format
-{ jit query all --full --json; jit query all --state archived --full --json; } | jq -s -r '"graph TD", (.[].issues[] | .id[0:8] as $id | "  \($id)", (.dependencies[]? | "  \($id) --> \(.[0:8])"))' > deps.mmd
+# Node IDs are full UUIDs without hyphens; labels are short IDs
+{ jit query all --full --json; jit query all --state archived --full --json; } | jq -s -r 'def node: "n" + gsub("-"; ""); "graph TD", (.[].issues[] | .id as $id | "  \($id | node)[\"\($id[0:8])\"]", (.dependencies[]? | "  \($id | node) --> \(node)"))' > deps.mmd
 
 # View in Mermaid Live Editor
 # https://mermaid.live/

@@ -336,16 +336,17 @@ jit issue update <id> --type bug
 # Show declared namespaces with description and uniqueness
 grep -A3 '^\[namespaces\.' .jit/config.toml
 
-# Show existing values for a namespace
-jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
+# Show existing values for a namespace, archived issues included
+{ jit query all --full --json; jit query all --state archived --full --json; } \
+  | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
 # Output:
 #   milestone:v1.0
 #   milestone:v2.0
 ```
 
 The namespace registry is the `[namespaces.*]` tables of `.jit/config.toml`;
-values in use are the labels on issues, as `jq` over `jit query all --json
---full` reads them.
+values in use are the labels on issues. Default listings hide archived issues,
+so the pipeline lists them separately; replace `milestone:` with any namespace.
 
 ### Atomic Label Operations
 
@@ -400,11 +401,8 @@ jit issue create \
 - These are DIFFERENT milestones
 - Convention: Use consistent naming (recommend `v1.0` format)
 - Values are matched literally; there is no fuzzy matching, so check the
-  vocabulary already in use before inventing a value:
-
-```bash
-jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
-```
+  vocabulary already in use before inventing a value; [Discovery](#discovery)
+  lists a namespace's values.
 
 To restrict a namespace to a fixed vocabulary, author a `label-value-pattern`
 rule in `.jit/rules.toml` (see [The `enforces:` namespace](#the-enforces-namespace)).
@@ -427,15 +425,9 @@ jit issue update <id> --label "epic:Auth"
 
 **Problem**: Agent doesn't know what labels exist
 
-**Solution**: Provide discovery tools
+**Solution**: List a namespace's values with the [Discovery](#discovery)
+pipeline, and one issue's labels with `jq`:
 ```bash
-# What milestones exist?
-jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
-
-# What epics exist?
-jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("epic:"))' | sort -u
-
-# What labels does this issue have?
 jit issue show <id> --json | jq '.labels'
 ```
 
@@ -551,7 +543,7 @@ Agents discover the label vocabulary and its constraints from three places:
 
 ```bash
 grep '^\[namespaces\.' .jit/config.toml   # declared namespaces
-jit query all --json --full               # labels in use, per issue
+jit query all --json --full               # labels in use on non-archived issues
 jit --schema                    # JSON output shapes and the exit-code taxonomy
 ```
 
@@ -736,7 +728,7 @@ bare repository has none until it applies a package or authors its own registry.
 - Extensible for custom namespaces
 
 ### 3. Agent-Friendly Tools
-- Discovery: the `[namespaces.*]` tables of `.jit/config.toml`, `jit query all --json --full`
+- Discovery: the `[namespaces.*]` tables of `.jit/config.toml`, and the labels in use as listed under [Discovery](#discovery)
 - Validation: rule errors before write, `jit validate` for the whole repository
 - JSON envelopes on every listing, plus `jit --schema`
 
