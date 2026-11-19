@@ -138,9 +138,8 @@ pub(crate) fn publish_control_file(
 /// ([`WorktreePaths::git_control_dirs`]), with `bytes`. Callers pass
 /// `Durability::Full`, or `Unsynced` in a test.
 ///
-/// The control directories are machine-local, under a Git directory or a store
-/// repository's ignored `control/`, so the parent is opened following links;
-/// it must exist. `before_rename` is
+/// The parent must exist; it is opened as [`open_git_control_parent`]
+/// describes. `before_rename` is
 /// [`publish_file`]'s last refusal.
 ///
 /// # Errors
@@ -188,8 +187,10 @@ pub(in crate::storage) fn remove_git_control_file(
     .with_context(|| format!("removing {}", target.display()))
 }
 
-/// The parent of `target`, opened following links, and its leaf name, once
-/// `target` is shown to lie beneath one of `paths`' git control directories.
+/// The parent of `target` and its leaf name, once `target` is shown to lie
+/// beneath one of `paths`' control directories. Beneath a store repository's
+/// `control/` the parent is reached from the data root without following
+/// links; beneath a Git directory it is opened following them.
 fn open_git_control_parent<'t>(
     paths: &WorktreePaths,
     target: &'t Path,
@@ -211,9 +212,56 @@ fn open_git_control_parent<'t>(
             target.display()
         );
     }
-    let parent =
-        open_dir_following(parent).with_context(|| format!("opening {}", parent.display()))?;
+    let parent = match store_control_relative(paths, parent) {
+        Some(relative) => open_store_control_dir(paths, relative, false)?,
+        None => {
+            open_dir_following(parent).with_context(|| format!("opening {}", parent.display()))?
+        }
+    };
     Ok((parent, leaf))
+}
+
+/// `dir` relative to the data root, when it lies in a store repository's
+/// `control/`.
+fn store_control_relative<'d>(paths: &WorktreePaths, dir: &'d Path) -> Option<&'d Path> {
+    (paths.has_store_control_plane() && dir.starts_with(&paths.shared_jit))
+        .then(|| dir.strip_prefix(&paths.local_jit).ok())
+        .flatten()
+}
+
+/// Open `relative` beneath the data root without following links, creating
+/// and syncing the directories it lacks when `create` holds.
+fn open_store_control_dir(paths: &WorktreePaths, relative: &Path, create: bool) -> Result<Dir> {
+    let context = || format!("opening {}", paths.local_jit.join(relative).display());
+    let root =
+        super::capability_fs::open_absolute_dir_nofollow(&paths.local_jit).with_context(context)?;
+    if !create {
+        let relative = RootRelativePath::parse(relative).with_context(context)?;
+        return super::capability_fs::open_descendant_dir_nofollow(&root, &relative)
+            .with_context(context);
+    }
+    let mut handles = super::capability_fs::DirectoryHandles::new(&root);
+    let opened = handles
+        .open_or_create_dir(relative)
+        .with_context(context)?
+        .try_clone()?;
+    handles.sync_changed().with_context(context)?;
+    Ok(opened)
+}
+
+/// Create `dir`, a directory under one of `paths`' control directories, with
+/// its missing ancestors: from the data root without following links, synced,
+/// in a store repository's `control/`; with `create_dir_all` under a Git
+/// directory.
+///
+/// # Errors
+///
+/// Fails when a component cannot be created or, in `control/`, is a link.
+pub(in crate::storage) fn create_control_dir(paths: &WorktreePaths, dir: &Path) -> Result<()> {
+    match store_control_relative(paths, dir) {
+        Some(relative) => open_store_control_dir(paths, relative, true).map(drop),
+        None => std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display())),
+    }
 }
 
 /// Open the directory at `path`, following links, as a handle that can be
@@ -678,6 +726,37 @@ mod tests {
 
         assert!(publish_git(&paths, &leases.join("lease.json")).is_err());
         assert!(!leases.exists(), "the publication created its parent");
+    }
+
+    /// A store repository's `control/` is reached without following links, so
+    /// claims and identity writes refuse a linked one and write nothing
+    /// through it.
+    #[cfg(unix)]
+    #[test]
+    fn test_control_writes_over_a_store_repository_refuse_a_linked_control_directory() {
+        let directory = TempDir::new().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let (repository, _, store) = crate::test_utils::store_repository_layout(&root);
+        let paths = WorktreePaths::detect_for_data_root(&store, repository.root()).unwrap();
+        let elsewhere = root.join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &paths.shared_jit).unwrap();
+        let coordinator = crate::storage::ClaimCoordinator::new(
+            paths.clone(),
+            crate::storage::FileLocker::new(std::time::Duration::from_secs(1)),
+            "wt:0000aaaa".parse().unwrap(),
+            crate::domain::Assignee::SYSTEM_RECOVERY,
+        );
+
+        assert!(create_control_dir(&paths, &paths.shared_jit.join("leases")).is_err());
+        assert!(publish_git(&paths, &paths.shared_jit.join("claims.seq")).is_err());
+        assert!(coordinator.init().is_err());
+        assert!(coordinator.lock().is_err());
+        assert!(
+            crate::storage::worktree_identity::load_or_create_worktree_identity(&paths, "main")
+                .is_err()
+        );
+        assert!(entries(&elsewhere).is_empty());
     }
 
     #[cfg(unix)]

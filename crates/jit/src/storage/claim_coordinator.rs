@@ -23,8 +23,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use super::atomic_write::{
-    open_dir_following, publish_git_control_file, remove_git_control_file, sync_directory_for,
-    Durability,
+    create_control_dir, open_dir_following, publish_git_control_file, remove_git_control_file,
+    sync_directory_for, Durability,
 };
 use super::lock::FileLocker;
 use super::worktree_paths::WorktreePaths;
@@ -616,7 +616,7 @@ impl ClaimCoordinator {
 
     /// Initialize control plane directories
     pub fn init(&self) -> Result<()> {
-        fs::create_dir_all(self.paths.shared_jit.join("locks"))
+        create_control_dir(&self.paths, &self.paths.shared_jit.join("locks"))
             .context("Failed to create locks directory")?;
         Ok(())
     }
@@ -631,7 +631,7 @@ impl ClaimCoordinator {
         let order = crate::storage::guard_order::CoordinationOrderGuard::enter()
             .map_err(|error| anyhow::anyhow!("{error}"))?;
         let lock_dir = self.paths.shared_jit.join("locks");
-        fs::create_dir_all(&lock_dir)?;
+        create_control_dir(&self.paths, &lock_dir)?;
         let lock = self.locker.lock_exclusive_with_metadata(
             &lock_dir.join("claims.lock"),
             &self.agent_id.to_string(),
@@ -825,7 +825,8 @@ impl ClaimCoordinator {
         match lease {
             Some(lease) => {
                 if !dir.try_exists()? {
-                    fs::create_dir_all(&dir).context("Failed to create lease directory")?;
+                    create_control_dir(&self.paths, &dir)
+                        .context("Failed to create lease directory")?;
                     sync_directory_for(&open_dir_following(shared_jit)?, self.durability)?;
                 }
                 self.check_interruption(LeasePoint::BeforeStage)?;

@@ -286,10 +286,24 @@ impl<'r> DirectoryHandles<'r> {
         target: &Path,
     ) -> Result<(&Dir, String), CapabilityFsError> {
         let (parent, leaf) = split_target(target)?;
-        walk_held_directories(self, &parent, true)?;
+        Ok((self.open_or_create_dir(&parent)?, leaf))
+    }
+
+    /// Open `directory` beneath the root, creating the components it lacks;
+    /// every directory on the walk is marked changed, as in
+    /// [`Self::open_or_create_parent`].
+    ///
+    /// # Errors
+    ///
+    /// A symlinked or non-directory component is an unsafe target.
+    pub(in crate::storage) fn open_or_create_dir(
+        &mut self,
+        directory: &Path,
+    ) -> Result<&Dir, CapabilityFsError> {
+        walk_held_directories(self, directory, true)?;
         self.changed
-            .extend(parent.ancestors().map(Path::to_path_buf));
-        Ok((self.handle(&parent)?, leaf))
+            .extend(directory.ancestors().map(Path::to_path_buf));
+        self.handle(directory)
     }
 
     /// Mark the parent of `target` changed.

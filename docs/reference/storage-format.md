@@ -608,7 +608,10 @@ location follows the
   mounting the store shares it, the data root's engine-owned ignore region lists
   it in every layout, and jit writes nothing under the code repository's Git
   directory: its Git invocations run with optional locks off, so none
-  refreshes a checkout's index.
+  refreshes a checkout's index. jit reaches `control/` and every directory it
+  creates or writes below it from the data root without following symlinks, so
+  a linked `control` is refused and nothing is written through it; the Git
+  directory locations are opened following links.
 - **A data root outside every repository**: `<common dir>/jit/` of the code
   repository holding the invoking directory.
 

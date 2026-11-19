@@ -11,7 +11,7 @@
 use crate::domain::identity::WorktreeId;
 use crate::repository_state::VirtualPath;
 use crate::storage::atomic_write::{
-    publish_control_file, publish_git_control_file, ControlFile, Durability,
+    create_control_dir, publish_control_file, publish_git_control_file, ControlFile, Durability,
 };
 use crate::storage::lock::{FileLocker, LockGuard};
 use crate::storage::worktree_paths::WorktreePaths;
@@ -213,7 +213,8 @@ fn lock_git_dir_identity(paths: &WorktreePaths) -> Result<Option<LockGuard>> {
     paths
         .checkout_control_dir()
         .map(|home| {
-            fs::create_dir_all(&home).context("Failed to create worktree identity directory")?;
+            create_control_dir(paths, &home)
+                .context("Failed to create worktree identity directory")?;
             FileLocker::with_configured_timeout().lock_exclusive(&home.join(GIT_DIR_IDENTITY_LOCK))
         })
         .transpose()
