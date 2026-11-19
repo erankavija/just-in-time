@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:lead-bba2903f",
+  "claimed_at": "2026-11-19T22:18:51.050109829Z",
   "context": {},
   "created_at": "2026-11-18T21:11:13.497888495Z",
   "dependencies": [],
@@ -34,7 +35,7 @@
     "satisfies:bba2903f/REQ-15"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Each issue, dependency and gate capability has one command spelling",
-  "updated_at": "2026-11-18T21:38:56.578805601Z"
+  "updated_at": "2026-11-19T22:18:51.050109829Z"
 }

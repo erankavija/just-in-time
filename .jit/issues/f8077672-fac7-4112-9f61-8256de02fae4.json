@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "Remove the commands that only wrap `git`, `cat`, `tail` or `jq`, together with the code that exists solely to serve them.\n\n## Background\n\nThese commands duplicate what a shell already provides and are unused by this repository's skills, scripts, profiles and CI:\n\n| Command | Equivalent |\n|---|---|\n| `doc show` | reading the file, or `git show <ref>:<path>` |\n| `doc history` | `git log -- <path>` |\n| `doc diff` | `git diff <a> <b> -- <path>` |\n| `doc assets list` | listing the issue's document directory |\n| `snapshot export` | a git tag, or `git archive <ref>` |\n| `events tail`, `events query` | `tail` and `jq` over the event log |\n| `worktree list` | `git worktree list` |\n| `graph export` | rendering from the JSON dependency output |\n| `label namespaces`, `label values` | reading the configuration, or `jq` over the issue listing |\n| top-level `search` | `issue search` and `item search` |\n\nSnapshot export has no import counterpart. Its implementation spans `commands/snapshot.rs`, `snapshot.rs`, `dispatch/snapshot.rs`, `output/snapshot.rs` and, where nothing else uses it, `repository_state/export.rs`. `tar_format.rs` stays: profile packaging uses it.\n\n## Success Criteria\n\n- [hard] REQ-01: The binary and the command schema hold none of the commands in the table; invoking one fails as an unrecognized subcommand.\n- [hard] REQ-02: Command groups left with no subcommand (`snapshot`, `events`, `label`, `doc assets`) are removed rather than left empty.\n- [hard] REQ-03: Every module, type, error variant, output shape and test that served only a removed command is deleted; shared code such as the reproducible tar header remains with its remaining caller.\n- [hard] REQ-04: The server exposes no route whose only purpose was a removed command, and the web UI calls none. Document content shown in the web UI still loads.\n- [hard] REQ-05: The event log format and its append behaviour are unchanged, and the storage format reference states the log's path and line format so a script can read it.\n- [hard] REQ-06: The user documentation and agent skills name no removed command; where a removed command was the documented way to do something, the page names the shell equivalent once.\n- [hard] REQ-07: The workspace's production Rust line count decreases.\n\n## Notes\n\nWhere the server still needs document history or diff for the web UI, it keeps reaching git through the one storage-owned git module (`@/charter/D-21`); only the CLI commands are removed.\n",
   "documents": [],
+  "done_at": "2026-11-19T22:24:51.550141485Z",
   "first_ready_at": "2026-11-18T21:11:13.497888495Z",
   "gates_required": [
     "cargo-ci",
@@ -14,10 +15,29 @@
     "docs-mechanical"
   ],
   "gates_status": {
+    "cargo-ci": {
+      "run_id": "6182f7dd-d3ac-4e51-9175-f47a064a45c0",
+      "status": "passed",
+      "updated_at": "2026-11-19T22:20:32.926042284Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "db96f98a-28d0-4afd-a87a-ce364d9b9e36",
+      "status": "passed",
+      "updated_at": "2026-11-19T22:24:39.771986125Z",
+      "updated_by": "auto:executor"
+    },
     "docs-mechanical": {
-      "status": "pending",
-      "updated_at": "2026-11-18T21:38:56.485014004Z",
-      "updated_by": null
+      "run_id": "b66d471e-beeb-4a11-9286-6e0c77b7ac93",
+      "status": "passed",
+      "updated_at": "2026-11-19T22:18:41.664837320Z",
+      "updated_by": "auto:executor"
+    },
+    "npm-ci": {
+      "run_id": "fc316c9d-b3c3-4c0c-9ed3-aebb12f9bcd6",
+      "status": "passed",
+      "updated_at": "2026-11-19T22:18:41.766973071Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "f8077672-fac7-4112-9f61-8256de02fae4",
@@ -37,7 +57,7 @@
     "satisfies:bba2903f/REQ-15"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Commands that wrap git, cat, tail and jq are removed",
-  "updated_at": "2026-11-19T20:00:59.799756621Z"
+  "updated_at": "2026-11-19T22:24:51.550141485Z"
 }

@@ -26684,3 +26684,11 @@
 {"fields":["dependencies"],"id":"204c504c-4705-4896-94a5-51d67cfeb16a","issue_id":"0735879a-ed40-450e-9959-5cfe80653745","timestamp":"2026-11-19T21:37:23.162730544Z","type":"issue_updated","updated_by":"dependency-add"}
 {"fields":["labels"],"id":"dd93c35b-9359-433c-95be-3d357bc27ef8","issue_id":"f7059f15-cda2-4ee4-855b-354cc2e161e1","timestamp":"2026-11-19T21:37:23.260285533Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["labels"],"id":"fefa3d87-98fc-46f5-8c00-972ff1057e6a","issue_id":"a4dfa8a0-cf5d-494a-a22a-7664fac92c08","timestamp":"2026-11-19T21:37:35.635782904Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"docs-mechanical","id":"a16252cf-c7dc-40a0-b128-91c9253c2d91","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-19T22:18:41.664837320Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"npm-ci","id":"895f1044-6ace-4c16-83eb-f80342dcfed6","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-19T22:18:41.766973071Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"ready","id":"5ac11055-b0d7-4987-a8db-8de3f861269b","issue_id":"5e925051-2ab9-46bd-9e25-b4061f895f0e","timestamp":"2026-11-19T22:18:51.050109829Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:lead-bba2903f","id":"8e9170c2-82e5-4701-8964-de6ec9f2d1cb","issue_id":"5e925051-2ab9-46bd-9e25-b4061f895f0e","timestamp":"2026-11-19T22:18:51.050109829Z","type":"issue_claimed"}
+{"gate_key":"cargo-ci","id":"81df52d2-23e2-4b6a-a5ec-98f7d4cdf071","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-19T22:20:32.926042284Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"89dc3ad1-8bab-42ad-979e-1b3c4b521e04","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-19T22:24:39.771986125Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"fd39e9b2-64e8-4f8d-9ce6-68490516a1cb","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-19T22:24:51.550141485Z","to":"done","type":"issue_state_changed"}
+{"id":"08c59db3-dd31-4697-8d0e-1359856a77a6","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-19T22:24:51.550141485Z","type":"issue_completed"}

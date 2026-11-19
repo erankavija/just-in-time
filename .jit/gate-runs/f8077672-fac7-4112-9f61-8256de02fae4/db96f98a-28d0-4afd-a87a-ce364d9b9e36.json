@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "d4bfe60801434141c9fba1afccbb4334b48bdfd4",
+  "completed_at": "2026-11-19T22:24:39.768826208Z",
+  "duration_ms": 359042,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "No issue-impact defects found against the seven hard criteria; captured CI evidence remains pending.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "f8077672-fac7-4112-9f61-8256de02fae4",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "db96f98a-28d0-4afd-a87a-ce364d9b9e36",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-19T22:18:40.726819570Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:f8077672 — 2092d3f1, 9e6acb7f, 119ae74b, f6eb4f88, 0eb168f6, d4414780, f63f09c8, 01260f07\nPolicy sources: AGENTS.md; .jit/config.toml\nResolved items: @/charter/D-1, @/charter/D-4, @/charter/D-18, @/charter/D-20, @/charter/D-21, @/charter/D-24 → dev/vision/9db27a3a-charter.md; @/invariant/canonical-cutover, @/invariant/gate-semantics, @/invariant/shared-test-contracts, @/invariant/semantic-test-assertions, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/one-computation, @/invariant/event-log → .jit/invariants.toml; @/issue/bba2903f/requirement/REQ-07, @/issue/bba2903f/requirement/REQ-12, @/issue/bba2903f/requirement/REQ-15 → .jit/issues/bba2903f-10ea-4721-ac0d-18c611b9d9de.json description\nGate evidence: Captured cargo-ci pending (exit null); npm-ci pending (exit null); docs-mechanical pending (exit null); ancestry unavailable for all three\nTruncation recovery: Narrower reads by commit, path, and line range recovered relevant CLI, dispatch, document, worktree, export, merge, and documentation evidence; unrelated search matches excluded\n\nNo findings. Inspection supports all seven hard criteria. The existing workspace binary rejects the removed command paths and omits them from its schema. Production Rust decreased by 2,678 lines. Full CI remains unverified in the captured evidence; no gates were rerun.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"No issue-impact defects found against the seven hard criteria; captured CI evidence remains pending.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

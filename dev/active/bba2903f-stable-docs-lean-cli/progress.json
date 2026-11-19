@@ -1,7 +1,7 @@
 {
   "epic_id": "bba2903f-10ea-4721-ac0d-18c611b9d9de",
   "epic_short_id": "bba2903f",
-  "current_wave": 3,
+  "current_wave": 4,
   "wave_policy": "Serial: every code task edits crates/jit/src/cli.rs, output.rs, docs/reference/cli-commands.md and skills (plan RISK-1); 47f1f24a last because it moves dev/ trees the others' docs cite.",
   "baseline": {
     "rev": "7728baa911f7c369c3e722c6378f4f9a2dfa3176",
@@ -38,7 +38,7 @@
           "id": "f8077672-fac7-4112-9f61-8256de02fae4",
           "short_id": "f8077672",
           "title": "Commands that wrap git, cat, tail and jq are removed",
-          "status": "in_progress"
+          "status": "done"
         }
       ]
     },
@@ -49,7 +49,7 @@
           "id": "5e925051-2ab9-46bd-9e25-b4061f895f0e",
           "short_id": "5e925051",
           "title": "Each issue, dependency and gate capability has one command spelling",
-          "status": "pending"
+          "status": "in_progress"
         }
       ]
     },
@@ -126,11 +126,14 @@
     "generate-template-region.sh refuses symlinked worktree paths (.agents/worktrees -> /mnt/nvme/jit/agents/worktrees); run generators from the real path.",
     "land.sh run from main syncs main's store only; gate runs recorded in a worker worktree are lost. Evaluate gates on main after landing before closing.",
     "A background worker's idle report can predate messages queued to it; check branch HEAD before acting.",
-    "land.sh refuses while another lead's untracked file sits in main (dev/active/166a32c0/). Merge under `jit worktree exec -- git merge --no-ff <branch>` and commit only this epic's tracker files."
+    "land.sh refuses while another lead's untracked file sits in main (dev/active/166a32c0/). Merge under `jit worktree exec -- git merge --no-ff <branch>` and commit only this epic's tracker files.",
+    "An unquoted heredoc expands backticks: a brief edit ran `jit query all` and inflated the brief to 7 MB, failing codex with input_too_large. Quote heredocs (<<'EOF').",
+    "Reviewer findings arrive piecemeal on doc sweeps (f8077672 took 5 rounds). Brief workers to sweep capability wording, not only command names."
   ],
   "production_lines": {
     "ff2a4580f": 78360,
-    "9952ef27c": 72466
+    "9952ef27c": 72466,
+    "d4bfe6080": 69802
   },
   "dispatches": [
     {
@@ -151,6 +154,13 @@
       "vendor": "claude",
       "model": "opus",
       "reason": "post-limit fix round, user's choice"
+    },
+    {
+      "issue": "5e925051",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "contract-level CLI consolidation over shared listing computations; Codex turn"
     }
   ],
   "review_rounds": {
@@ -168,6 +178,29 @@
       },
       {
         "round": 2,
+        "verdict": "pass"
+      }
+    ],
+    "f8077672": [
+      {
+        "round": 1,
+        "findings": 3
+      },
+      {
+        "round": 2,
+        "findings": 2
+      },
+      {
+        "round": 3,
+        "findings": 4,
+        "note": "limit reached; user chose fresh Opus worker"
+      },
+      {
+        "round": 4,
+        "findings": 2
+      },
+      {
+        "round": 5,
         "verdict": "pass"
       }
     ]
