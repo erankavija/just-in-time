@@ -201,9 +201,6 @@ impl HumanRender for RecoverResponse {
             report.stale_leases_reclaimed,
             report.temp_files_removed,
             report.derived_state_repaired
-        ) + match report.control_plane_migrated {
-            true => "  • Control plane moved into the store repository\n",
-            false => "",
-        }
+        )
     }
 }

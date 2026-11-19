@@ -549,10 +549,6 @@ pub struct RecoveryReport {
     /// Whether claims and lease recovery ran or was skipped because it
     /// requires git.
     pub claims_lease_recovery: RecoveryPhase,
-    /// Whether claims state and checkout identities were moved from the code
-    /// repository's Git directories into the data root's `control/`
-    /// (`@/charter/D-30`).
-    pub control_plane_migrated: bool,
     /// Non-fatal warnings observed during recovery, for the output layer to
     /// render as the envelope's warnings. Storage returns these instead of
     /// writing to stderr directly.
@@ -665,9 +661,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
     /// Like every mutating command, `jit recover` applies a leftover redo record
     /// when its session opens, before this runs. The routines, in sequence:
     /// - Repairs declaration-derived state through the `jit validate --fix` path
-    /// - For a data root that is its own repository, moves claims state and
-    ///   checkout identities left in the code repository's Git directories
-    ///   into the data root's `control/`
     /// - With claims coordination: cleans up stale claim locks from crashed processes
     ///   (PID check), evicts expired leases, and reclaims indefinite leases whose
     ///   heartbeat is stale, and removes interrupted lease operations' stage
@@ -703,7 +696,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
             report.derived_state_repaired = executor.validation().repair_derived_state(false)?.0;
         }
 
-        report.control_plane_migrated = crate::storage::control_plane_migration::migrate(paths)?;
         if paths.has_claims_coordination() {
             execute_git_recovery(paths, &mut report)?;
         } else {

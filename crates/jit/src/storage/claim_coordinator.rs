@@ -181,14 +181,7 @@ impl ClaimAcquireLimits {
 
 /// Read every stored lease without locking or evicting, including inactive
 /// leases, ordered by issue.
-///
-/// # Errors
-///
-/// [`LegacyControlPlaneError`](super::control_plane_migration::LegacyControlPlaneError)
-/// while the control plane awaits `jit recover`'s migration, or a lease
-/// record that cannot be read.
 pub fn read_leases(paths: &WorktreePaths) -> Result<Vec<Lease>> {
-    super::control_plane_migration::require_migrated(paths)?;
     read_lease_records(&paths.shared_jit)
 }
 
@@ -206,7 +199,6 @@ pub fn read_active_lease(
     issue_id: &IssueId,
     now: DateTime<Utc>,
 ) -> Result<Option<Lease>> {
-    super::control_plane_migration::require_migrated(paths)?;
     Ok(read_lease_record(&paths.shared_jit, issue_id)?.filter(|lease| lease.is_active(now)))
 }
 
@@ -231,33 +223,6 @@ fn read_lease_record(shared_jit: &Path, issue_id: &IssueId) -> Result<Option<Lea
         );
     }
     Ok(Some(lease))
-}
-
-/// The last sequence number `claims.seq` under `shared_jit` handed out; 0
-/// when the file is absent.
-pub(in crate::storage) fn read_claim_seq(shared_jit: &Path) -> Result<u64> {
-    let path = shared_jit.join("claims.seq");
-    match fs::read_to_string(&path) {
-        Ok(text) => text
-            .trim()
-            .parse::<u64>()
-            .with_context(|| format!("Failed to parse claim sequence at {}", path.display())),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(0),
-        Err(error) => Err(error)
-            .with_context(|| format!("Failed to read claim sequence at {}", path.display())),
-    }
-}
-
-/// Take `locks/claims.lock` under the control plane `shared_jit`, creating
-/// its directory, with `holder` recorded in the lock metadata.
-pub(in crate::storage) fn lock_claims_at(
-    locker: &FileLocker,
-    shared_jit: &Path,
-    holder: &str,
-) -> Result<crate::storage::lock::LockGuard> {
-    let lock_dir = shared_jit.join("locks");
-    fs::create_dir_all(&lock_dir)?;
-    locker.lock_exclusive_with_metadata(&lock_dir.join("claims.lock"), holder)
 }
 
 /// Every lease record, ordered by issue. A record removed while the directory
@@ -650,14 +615,7 @@ impl ClaimCoordinator {
     }
 
     /// Initialize control plane directories
-    ///
-    /// # Errors
-    ///
-    /// [`LegacyControlPlaneError`](super::control_plane_migration::LegacyControlPlaneError)
-    /// while the control plane awaits `jit recover`'s migration, or a failure
-    /// creating the directories.
     pub fn init(&self) -> Result<()> {
-        super::control_plane_migration::require_migrated(&self.paths)?;
         fs::create_dir_all(self.paths.shared_jit.join("locks"))
             .context("Failed to create locks directory")?;
         Ok(())
@@ -672,10 +630,10 @@ impl ClaimCoordinator {
     )> {
         let order = crate::storage::guard_order::CoordinationOrderGuard::enter()
             .map_err(|error| anyhow::anyhow!("{error}"))?;
-        super::control_plane_migration::require_migrated(&self.paths)?;
-        let lock = lock_claims_at(
-            &self.locker,
-            &self.paths.shared_jit,
+        let lock_dir = self.paths.shared_jit.join("locks");
+        fs::create_dir_all(&lock_dir)?;
+        let lock = self.locker.lock_exclusive_with_metadata(
+            &lock_dir.join("claims.lock"),
             &self.agent_id.to_string(),
         )?;
         Ok((order, lock))
@@ -685,9 +643,8 @@ impl ClaimCoordinator {
     ///
     /// # Errors
     ///
-    /// Fails while a repository mutation session is held on this thread, while
-    /// the control plane awaits `jit recover`'s migration, or when the lock
-    /// wait expires.
+    /// Fails while a repository mutation session is held on this thread or
+    /// when the lock wait expires.
     pub fn lock(&self) -> Result<LeaseLock> {
         let (order, lock) = self.enter_claims_lock()?;
         Ok(LeaseLock {
@@ -890,7 +847,18 @@ impl ClaimCoordinator {
     /// Advance `claims.seq` by `count` and return the first number taken.
     fn take_claim_seqs(&self, count: u64) -> Result<u64> {
         let path = self.paths.shared_jit.join("claims.seq");
-        let last = read_claim_seq(&self.paths.shared_jit)?;
+        let last = match fs::read_to_string(&path) {
+            Ok(text) => text
+                .trim()
+                .parse::<u64>()
+                .with_context(|| format!("Failed to parse claim sequence at {}", path.display()))?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => 0,
+            Err(error) => {
+                return Err(error).with_context(|| {
+                    format!("Failed to read claim sequence at {}", path.display())
+                })
+            }
+        };
         publish_git_control_file(
             &self.paths,
             &path,

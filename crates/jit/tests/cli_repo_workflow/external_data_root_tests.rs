@@ -569,15 +569,25 @@ fn tree_state(dir: &Path) -> Vec<(PathBuf, u64, std::time::SystemTime)> {
         .collect()
 }
 
-/// Claim operations from both checkouts change the control plane in the
-/// store's `control/`, which no store commit carries, and nothing under the
-/// code repository's Git directory.
+/// Claim operations from both checkouts, and a snapshot that reads the code
+/// checkout's status, change the control plane in the store's `control/`,
+/// which no store commit carries, and nothing under the code repository's Git
+/// directory.
 #[test]
-fn test_claim_operations_over_store_repository_write_only_the_store_control_plane() {
+fn test_commands_over_store_repository_write_only_the_store_control_plane() {
     let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
     let issue = create_issue(&primary, &store, "Leased");
+    // A tracked file whose stat no longer matches the index invites `git
+    // status` to refresh the index.
+    std::fs::File::options()
+        .write(true)
+        .open(primary.root().join(".gitignore"))
+        .unwrap()
+        .set_modified(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(86_400))
+        .unwrap();
     let code_git = primary.root().join(".git");
     let before = tree_state(&code_git);
+    let exported = tempfile::TempDir::new().unwrap();
     let run_as = |cli: &JitCli, agent: &str, args: &[&str]| {
         let output = cli
             .command_with_env(
@@ -608,6 +618,19 @@ fn test_claim_operations_over_store_repository_write_only_the_store_control_plan
         );
         run_as(cli, agent, &["recover"]);
     }
+    let out = exported.path().join("snapshot");
+    run_as(
+        &primary,
+        "agent:primary",
+        &[
+            "snapshot",
+            "export",
+            "--at",
+            "HEAD",
+            "--out",
+            out.to_str().unwrap(),
+        ],
+    );
 
     assert_eq!(tree_state(&code_git), before);
     let control_plane = control_plane_of(&primary, &store);
@@ -630,66 +653,6 @@ fn test_claim_operations_over_store_repository_write_only_the_store_control_plan
     for written in ["leases", "claims.seq", "claims.jsonl", "locks/claims.lock"] {
         assert!(control_plane.join(written).exists(), "{written}");
     }
-}
-
-/// Claims state an earlier binary left in the code repository's Git
-/// directories refuses claim and identity commands until `jit recover` moves
-/// it, after which the lease and each checkout's id hold.
-#[test]
-fn test_recover_over_store_repository_moves_legacy_claims_state_out_of_the_code_git_dirs() {
-    let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
-    let issue = create_issue(&primary, &store, "Leased before the move");
-    let acquired = acquire(&linked, &store, &issue, "agent:holder");
-    assert!(acquired.status.success(), "{acquired:?}");
-    let ids = [&primary, &linked].map(|cli| identity_over(cli, &store).0);
-    // Lay the state out where earlier binaries kept it.
-    let control_plane = control_plane_of(&primary, &store);
-    let code_common = primary.root().join(".git");
-    let linked_git_dir = PathBuf::from(
-        linked
-            .git(["rev-parse", "--absolute-git-dir"])
-            .unwrap()
-            .trim(),
-    );
-    let identities = |cli: &JitCli| {
-        let info = json_over(cli, &store, &["worktree", "info"]);
-        PathBuf::from(info["identity_file"].as_str().unwrap())
-    };
-    let (primary_identity, linked_identity) = (identities(&primary), identities(&linked));
-    std::fs::rename(&control_plane, code_common.join("jit")).unwrap();
-    std::fs::create_dir_all(linked_git_dir.join("jit")).unwrap();
-    let primary_legacy = code_common
-        .join("jit")
-        .join(primary_identity.strip_prefix(&control_plane).unwrap());
-    std::fs::rename(&primary_legacy, code_common.join("jit/worktree.json")).unwrap();
-    let linked_legacy = code_common
-        .join("jit")
-        .join(linked_identity.strip_prefix(&control_plane).unwrap());
-    std::fs::rename(&linked_legacy, linked_git_dir.join("jit/worktree.json")).unwrap();
-    std::fs::remove_dir_all(code_common.join("jit/worktrees")).unwrap();
-
-    for (cli, args) in [
-        (&linked, &["claim", "list"][..]),
-        (&primary, &["worktree", "info"][..]),
-    ] {
-        let refused = run_over(cli, &store, args);
-        assert!(!refused.status.success(), "{refused:?}");
-        assert!(
-            String::from_utf8_lossy(&refused.stdout).contains("jit recover"),
-            "{refused:?}"
-        );
-    }
-
-    let report = json_over(&linked, &store, &["recover"]);
-
-    assert_eq!(report["control_plane_migrated"], true, "{report}");
-    assert!(!code_common.join("jit").exists());
-    assert!(!linked_git_dir.join("jit").exists());
-    assert_eq!(listed_issues(&primary, &store), [issue]);
-    assert_eq!(
-        [&primary, &linked].map(|cli| identity_over(cli, &store)),
-        ids.map(|id| (id, 0))
-    );
 }
 
 /// A listing creates a sibling's identity while that sibling creates its own,

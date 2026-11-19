@@ -195,10 +195,8 @@ impl IdentityFile {
     }
 }
 
-/// The one resolution of a checkout's identity file. Refuses while the
-/// control-plane migration awaits `jit recover`.
+/// The one resolution of a checkout's identity file.
 fn identity_file(paths: &WorktreePaths) -> Result<IdentityFile> {
-    crate::storage::control_plane_migration::require_migrated(paths)?;
     let leaf = VirtualPath::WORKTREE_IDENTITY;
     if let Some(home) = paths.checkout_control_dir() {
         return Ok(IdentityFile::GitDir(home.join(leaf.relative().as_path())));
@@ -225,8 +223,7 @@ fn lock_git_dir_identity(paths: &WorktreePaths) -> Result<Option<LockGuard>> {
 ///
 /// # Errors
 ///
-/// As [`read_worktree_id`] for an unreadable data root, or while the
-/// control-plane migration awaits `jit recover`.
+/// Fails for a data root inside a checkout that cannot be opened.
 pub fn identity_path(paths: &WorktreePaths) -> Result<PathBuf> {
     Ok(identity_file(paths)?.path().to_path_buf())
 }
