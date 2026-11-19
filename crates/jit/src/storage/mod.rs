@@ -8,7 +8,6 @@ use crate::domain::identity::{IssueId, IssueIdPrefix};
 use crate::domain::{Event, Issue};
 use anyhow::Result;
 
-pub(crate) mod artifact_inspection;
 pub(crate) mod atomic_write;
 pub(crate) mod capability_fs;
 pub mod claim_coordinator;

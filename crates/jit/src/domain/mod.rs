@@ -23,12 +23,7 @@
 //! The domain layer is independent of CLI orchestration and can be used
 //! directly for library integration.
 
-pub mod archive_advisory;
-pub mod artifact_classifier;
-pub mod artifact_discovery;
-pub mod artifact_execution;
-pub mod artifact_inventory;
-pub mod artifact_plan;
+pub mod commit_oid;
 pub mod event_catalog;
 pub mod event_log;
 pub mod gate_findings;

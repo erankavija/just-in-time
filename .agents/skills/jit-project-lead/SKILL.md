@@ -34,10 +34,9 @@ leads.
 
 ## Charter
 
-The charter holds the vision and the decision log. It lives at
-`<first permanent_paths entry>/<anchor-short-id>-charter.md`, starts from
-`references/charter-template.md`, and is linked to the anchor with
-`jit doc add`.
+The charter holds the vision and the decision log. Save `charter.md` in the
+anchor issue’s directory resolved by `jit doc dir <anchor-id>`, starting from
+`references/charter-template.md`.
 
 - **Vision:** two to five sentences stating what the project is for, the
   outcome it must deliver, and the standard a child container's work is judged

@@ -338,8 +338,6 @@ impl std::fmt::Display for MapEntryTarget {
 )]
 #[serde(rename_all = "kebab-case")]
 pub enum ScalarTarget {
-    DocumentationDevelopmentRoot,
-    DocumentationArchiveRoot,
     ValidationStrictness,
     ValidationDefaultType,
 }
@@ -348,8 +346,6 @@ impl ScalarTarget {
     /// The `.jit/config.toml` table and key this target's value is written at.
     pub(crate) fn config_path(self) -> (&'static str, &'static str) {
         match self {
-            Self::DocumentationDevelopmentRoot => ("documentation", "development_root"),
-            Self::DocumentationArchiveRoot => ("documentation", "archive_root"),
             Self::ValidationStrictness => ("validation", "strictness"),
             Self::ValidationDefaultType => ("validation", "default_type"),
         }
@@ -357,8 +353,6 @@ impl ScalarTarget {
 
     fn semantic_name(self) -> &'static str {
         match self {
-            Self::DocumentationDevelopmentRoot => "documentation-development-root",
-            Self::DocumentationArchiveRoot => "documentation-archive-root",
             Self::ValidationStrictness => "validation-strictness",
             Self::ValidationDefaultType => "validation-default-type",
         }
@@ -377,8 +371,6 @@ impl std::fmt::Display for ScalarTarget {
 #[serde(rename_all = "kebab-case")]
 pub enum SetStringTarget {
     StrategicTypes,
-    DocumentationManagedPaths,
-    DocumentationPermanentPaths,
 }
 
 impl SetStringTarget {
@@ -386,16 +378,12 @@ impl SetStringTarget {
     pub(crate) fn config_path(self) -> (&'static str, &'static str) {
         match self {
             Self::StrategicTypes => ("type_hierarchy", "strategic_types"),
-            Self::DocumentationManagedPaths => ("documentation", "managed_paths"),
-            Self::DocumentationPermanentPaths => ("documentation", "permanent_paths"),
         }
     }
 
     fn semantic_name(self) -> &'static str {
         match self {
             Self::StrategicTypes => "strategic-types",
-            Self::DocumentationManagedPaths => "documentation-managed-paths",
-            Self::DocumentationPermanentPaths => "documentation-permanent-paths",
         }
     }
 }
@@ -2659,68 +2647,6 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn test_scalar_contributions_write_documentation_and_validation_keys_independently() {
-        let mut document = "[documentation]\n[validation]\n"
-            .parse::<DocumentMut>()
-            .unwrap();
-        for (target, value) in [
-            (
-                ScalarTarget::DocumentationDevelopmentRoot,
-                "workspace".to_string(),
-            ),
-            (
-                ScalarTarget::DocumentationArchiveRoot,
-                "archive".to_string(),
-            ),
-            (ScalarTarget::ValidationStrictness, "strict".to_string()),
-            (ScalarTarget::ValidationDefaultType, "work-item".to_string()),
-        ] {
-            render_contribution(&mut document, &Contribution::Scalar { target, value }).unwrap();
-        }
-
-        let json: JsonValue = toml_edit::de::from_str(&document.to_string()).unwrap();
-        assert_eq!(json["documentation"]["development_root"], "workspace");
-        assert_eq!(json["documentation"]["archive_root"], "archive");
-        assert_eq!(json["validation"]["strictness"], "strict");
-        assert_eq!(json["validation"]["default_type"], "work-item");
-    }
-
-    #[test]
-    fn test_documentation_list_contributions_merge_as_sets() {
-        let mut document = "[documentation]\n".parse::<DocumentMut>().unwrap();
-        for (target, value) in [
-            (
-                SetStringTarget::DocumentationManagedPaths,
-                "workspace/active",
-            ),
-            (
-                SetStringTarget::DocumentationManagedPaths,
-                "workspace/design",
-            ),
-            (SetStringTarget::DocumentationPermanentPaths, "README.md"),
-        ] {
-            render_contribution(
-                &mut document,
-                &Contribution::SetString {
-                    target,
-                    value: value.to_string(),
-                },
-            )
-            .unwrap();
-        }
-
-        let json: JsonValue = toml_edit::de::from_str(&document.to_string()).unwrap();
-        assert_eq!(
-            json["documentation"]["managed_paths"],
-            serde_json::json!(["workspace/active", "workspace/design"])
-        );
-        assert_eq!(
-            json["documentation"]["permanent_paths"],
-            serde_json::json!(["README.md"])
-        );
-    }
-
     /// One package value per contribution kind beside the registry text it
     /// lands on: a differing prior entry under its identity carrying a field the
     /// package does not declare, and the text of an entry it does not contribute.
@@ -2904,7 +2830,7 @@ mod tests {
 
     #[test]
     fn test_empty_contributions_leave_authored_configuration_without_an_overlay() {
-        let authored = b"[documentation]\ndevelopment_root = \"notes\"\n";
+        let authored = b"[documentation]\nroot = \"notes\"\n";
         let image = ImageBuilder::new()
             .file(VirtualPath::CONFIG, authored)
             .build();

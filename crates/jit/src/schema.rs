@@ -1695,9 +1695,6 @@ mod tests {
             (&["item", "search"], "items"),
             (&["invariant", "check"], "findings"),
             (&["project", "render"], "projections"),
-            (&["archive", "candidates"], "candidates"),
-            (&["archive", "document"], "artifacts"),
-            (&["archive", "container"], "artifacts"),
         ] {
             let props = declared_property_names(&published_output_schema(path));
             assert!(

@@ -1,6 +1,6 @@
 //! Snapshot export command implementation
 
-use crate::commands::{ArchiveOps, SessionStep, SnapshotExportResult};
+use crate::commands::{CommandExecutor, SessionStep, SnapshotExportResult};
 use crate::document::{AdapterRegistry, AssetScanner};
 use crate::domain::identity::IssueId;
 use crate::domain::issue_scope::{select_issues, IssueScope};
@@ -37,7 +37,17 @@ struct CapturedFile {
     size_bytes: usize,
 }
 
-impl<S: IssueStore + RepositoryStateStore> ArchiveOps<'_, S> {
+pub struct SnapshotOps<'a, S: IssueStore> {
+    pub(super) exec: &'a CommandExecutor<S>,
+}
+
+impl<S: IssueStore> CommandExecutor<S> {
+    pub fn snapshots(&self) -> SnapshotOps<'_, S> {
+        SnapshotOps { exec: self }
+    }
+}
+
+impl<S: IssueStore + RepositoryStateStore> SnapshotOps<'_, S> {
     /// Determine source mode based on options and git availability
     pub fn determine_snapshot_source_mode(
         &self,
@@ -718,7 +728,7 @@ fn build_snapshot_tar(
     Ok(staged)
 }
 
-impl<S: IssueStore + RepositoryStateStore> ArchiveOps<'_, S> {
+impl<S: IssueStore + RepositoryStateStore> SnapshotOps<'_, S> {
     /// Assemble and publish one snapshot through its classified destination.
     pub fn export_snapshot(
         &self,
@@ -1092,20 +1102,20 @@ mod tests {
             (None, false, &head),
         ] {
             let mode = executor
-                .archive()
+                .snapshots()
                 .determine_snapshot_source_mode(at, false, committed_only)
                 .unwrap();
             assert!(matches!(mode, SourceMode::Git { commit } if &commit == expected));
         }
         assert!(matches!(
             executor
-                .archive()
+                .snapshots()
                 .determine_snapshot_source_mode(None, true, false)
                 .unwrap(),
             SourceMode::WorkingTree
         ));
         assert!(executor
-            .archive()
+            .snapshots()
             .determine_snapshot_source_mode(Some(&initial), true, false)
             .is_err());
     }
@@ -1125,14 +1135,14 @@ mod tests {
 
         assert!(matches!(
             executor
-                .archive()
+                .snapshots()
                 .determine_snapshot_source_mode(None, false, false)
                 .unwrap(),
             SourceMode::WorkingTree
         ));
         for (at, committed_only) in [(Some("HEAD"), false), (None, true)] {
             assert!(executor
-                .archive()
+                .snapshots()
                 .determine_snapshot_source_mode(at, false, committed_only)
                 .is_err());
         }

@@ -434,15 +434,8 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
     // The repository-state derivation error is classified by an exhaustive match
     // over every current variant — no fallback arm — so a newly added variant forces
     // a deliberate classification here rather than silently taking the generic code.
-    // Projection, managed-document, ambiguous-ownership, gate-registry-edit, and
-    // archive-execution failures are validation failures (4); a profile-target
-    // conflict is classified as a profile conflict (4) above and listed here only for
-    // exhaustiveness;
-    // a layout rejection is an argument error (2); capture/parse producer failures and
-    // the structural delta/overlay/initialization/mutation failures keep the
-    // generic code (1). The `project render` command additionally unwraps this error
-    // to its bare inner `ProjectionError`/`ManagedDocumentError`, which the checks
-    // above classify identically.
+    // Projection and registry failures are validation errors; layout failures
+    // are argument errors. Other derivation failures keep the generic code.
     if let Some(state_error) = error.downcast_ref::<crate::repository_state::RepositoryStateError>()
     {
         use crate::repository_state::RepositoryStateError;
@@ -451,8 +444,7 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
             | RepositoryStateError::ManagedDocument(_)
             | RepositoryStateError::ProfileTargetConflicts(_)
             | RepositoryStateError::AmbiguousOwnership(_)
-            | RepositoryStateError::GateRegistryEdit(_)
-            | RepositoryStateError::ArchiveExecution(_) => ErrorCode::ValidationFailed,
+            | RepositoryStateError::GateRegistryEdit(_) => ErrorCode::ValidationFailed,
             RepositoryStateError::Layout(_) => ErrorCode::InvalidArgument,
             RepositoryStateError::Producer(_)
             | RepositoryStateError::Initialization(_)
@@ -1063,10 +1055,10 @@ mod repository_state_classifier_tests {
     use super::classify;
     use crate::domain::identity::ProfileId;
     use crate::repository_state::{
-        AmbiguousOwnershipError, ArchiveExecutionError, Contribution, GateRegistryEditError,
-        InitializationError, ManagedDocumentError, ProducerError, ProfileTargetConflict,
-        ProfileTargetConflictEntry, ProfileTargetConflictsError, ProfileTargetSubject,
-        ProjectionError, RepositoryLayoutError, RepositoryStateError, ScalarTarget, VirtualPath,
+        AmbiguousOwnershipError, Contribution, GateRegistryEditError, InitializationError,
+        ManagedDocumentError, ProducerError, ProfileTargetConflict, ProfileTargetConflictEntry,
+        ProfileTargetConflictsError, ProfileTargetSubject, ProjectionError, RepositoryLayoutError,
+        RepositoryStateError, ScalarTarget, VirtualPath,
     };
 
     fn path() -> VirtualPath {
@@ -1119,10 +1111,6 @@ mod repository_state_classifier_tests {
                 4,
             ),
             (GateRegistryEditError::MissingEdit.into(), 4),
-            (
-                ArchiveExecutionError::MissingDestination("d".into()).into(),
-                4,
-            ),
             (RepositoryLayoutError::LexicalEscape("p".into()).into(), 2),
             (ProducerError::UnknownProjection("p".into()).into(), 1),
             (

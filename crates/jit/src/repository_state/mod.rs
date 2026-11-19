@@ -6,7 +6,6 @@
 //! profile modules.
 
 use crate::domain::identity::ProfileId;
-mod archive;
 mod default_rules;
 mod export;
 mod image;
@@ -26,7 +25,6 @@ mod rule_serialize;
 mod rules_document;
 mod rules_gates_projection;
 
-pub use archive::{finalize_archive_execution, ArchiveExecutionError};
 pub(crate) use default_rules::default_rule_membership_diff_from_identities;
 pub use default_rules::{
     default_ruleset, reconcile_default_rules_with_config, type_hierarchy_known_schema,
@@ -262,9 +260,6 @@ pub enum ProducerError {
         #[source]
         source: Box<ProfileRegistryParseError>,
     },
-    /// The proposed archive layout leaves a supported edge unresolvable.
-    #[error(transparent)]
-    ProposedLayout(#[from] crate::domain::artifact_classifier::ProposedLayoutViolation),
 }
 
 /// Typed parse failures for a profile-owned TOML registry.
@@ -1031,9 +1026,6 @@ pub enum RepositoryStateError {
     /// A gate-registry edit finalization failed.
     #[error(transparent)]
     GateRegistryEdit(#[from] GateRegistryEditError),
-    /// An archive execution finalization failed.
-    #[error(transparent)]
-    ArchiveExecution(#[from] ArchiveExecutionError),
     /// Ownership of a materialization boundary cannot be proven, so repair is
     /// refused before publication rather than risk rewriting or deleting authored
     /// content (ownership matrix: "never rewrites an authored boundary it cannot

@@ -5,7 +5,7 @@
 > **Diátaxis Type:** Reference
 
 The shape of an issue identifier, of a line in the event log, and of the issue,
-gate-run, verdict, and archive-evidence records.
+gate-run, and verdict records.
 This page is generated from the definitions the binary writes with —
 `crates/jit/src/domain/types.rs` and `crates/jit/src/storage/` — so its widths,
 paths, and field lists are the ones in force. For the `.jit/` directory as a
@@ -169,28 +169,3 @@ prior pointer; other verdict keys are independent.
 | --- | --- | --- |
 | `issue_id` | always | Full id of the issue whose gate-run record holds the reusable verdict. |
 | `run_id` | always | Id of the run record holding the verdict; the reader loads it with `issue_id`. |
-
-## Archive Evidence Records
-
-Archive evidence is addressed by its target. A container record is written at
-`.jit/archive-evidence/container/<issue-id>.json`; a document record is written at
-`.jit/archive-evidence/document/<sha256-of-normalized-path>.json`, where the digest is SHA-256 over the normalized
-repository-relative document path. The archive execution finalizer
-(`finalize_archive_execution`) appends the execution to this record in the same
-redo record as the archive event. Preview and execution share one planner,
-`plan_archive_target`, which captures it by target.
-
-```json
-{
-  "executions": [],
-  "target": {
-    "kind": "document",
-    "path": "docs/reference/storage-records.md"
-  }
-}
-```
-
-| Field | Presence | Meaning |
-| --- | --- | --- |
-| `target` | always | Container issue id or normalized repository-relative document path this evidence belongs to. |
-| `executions` | always | Archive execution payloads for this target in order, shared with their archive events. |

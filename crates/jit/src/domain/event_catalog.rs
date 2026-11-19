@@ -66,7 +66,6 @@ wire_vocabulary! {
         IssueDeleted = "issue_deleted",
         IssueReleased = "issue_released",
         IssueUpdated = "issue_updated",
-        ArtifactArchiveExecuted = "artifact_archive_executed",
         DependencyReduced = "dependency_reduced",
         LocalRuleBypassed = "local_rule_bypassed",
         TransitionBlocked = "transition_blocked",
@@ -102,8 +101,7 @@ impl EventTag {
             EventTag::GateDefinitionUpdated
             | EventTag::GateDefinitionCreated
             | EventTag::GateDefinitionRemoved => EventScope::Registry,
-            EventTag::ArtifactArchiveExecuted
-            | EventTag::ProfileLifecycle
+            EventTag::ProfileLifecycle
             | EventTag::LinkedCheckoutWriteOverridden
             | EventTag::FilesPublished => EventScope::Repository,
         }
@@ -130,10 +128,6 @@ impl EventTag {
             }
             EventTag::IssueUpdated => {
                 "An issue's fields were updated; the record names the changed fields."
-            }
-            EventTag::ArtifactArchiveExecuted => {
-                "`jit archive ... --execute` durably recorded publications, exact reference \
-                 changes, and identity-guarded planned deletions before deletion attempts."
             }
             EventTag::DependencyReduced => {
                 "`jit validate --fix` removed the issue's redundant (transitively implied) \
@@ -218,18 +212,6 @@ impl EventTag {
                 "agent:worker-1".to_string(),
                 vec!["priority".to_string()],
             ),
-            EventTag::ArtifactArchiveExecuted => EventBody::draft_artifact_archive_executed(
-                crate::domain::artifact_execution::ArchiveExecution {
-                    target: crate::domain::artifact_plan::PlanTarget::Document {
-                        path: "dev/plan.md".to_string(),
-                    },
-                    destination_root: "dev/archive".to_string(),
-                    publications: Vec::new(),
-                    reference_changes: Vec::new(),
-                    planned_deletions: Vec::new(),
-                    reconciling: false,
-                },
-            ),
             EventTag::DependencyReduced => EventBody::draft_dependency_reduced(
                 issue_id,
                 2,
@@ -308,7 +290,6 @@ impl EventBody {
             EventBody::IssueDeleted { .. } => EventTag::IssueDeleted,
             EventBody::IssueReleased { .. } => EventTag::IssueReleased,
             EventBody::IssueUpdated { .. } => EventTag::IssueUpdated,
-            EventBody::ArtifactArchiveExecuted(_) => EventTag::ArtifactArchiveExecuted,
             EventBody::DependencyReduced { .. } => EventTag::DependencyReduced,
             EventBody::LocalRuleBypassed { .. } => EventTag::LocalRuleBypassed,
             EventBody::TransitionBlocked { .. } => EventTag::TransitionBlocked,
@@ -624,7 +605,6 @@ mod tests {
             no_issue,
             BTreeSet::from(
                 [
-                    EventTag::ArtifactArchiveExecuted,
                     EventTag::FilesPublished,
                     EventTag::GateDefinitionCreated,
                     EventTag::GateDefinitionRemoved,

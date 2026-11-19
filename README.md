@@ -20,7 +20,7 @@ JIT is built from the ground up to support AI agent workflows:
 - ✅ **Quality Gates**: Automated and manual checkpoints with recorded runs and structured, machine-readable findings
 - 📊 **Orchestration Views**: Compact status projections, per-container rollups, and state aggregations in one command each
 - 🔗 **Dependency DAG**: Cycle detection, transitive reduction, atomic edge operations, and DAG-authoritative hierarchy resolution
-- 📝 **Document Lifecycle**: Link design docs, session notes, and context to issues with safe archival
+- 📝 **Document Lifecycle**: Link design docs, session notes, and context to issues at stable paths
 - 📁 **Git-Friendly**: Repository state is plain, diffable JSON, JSONL, and TOML files; version, diff, and merge it like code
 - 🤖 **Agent-First Design**: Uniform JSON envelopes, typed exit codes, short hashes, lifecycle timestamps, append-only event log
 - 🔒 **Multi-Agent Coordination**: Atomic, file-locked writes keep concurrent `.jit/` updates from corrupting each other; advisory work leases (`jit claim acquire`) coordinate who holds an issue
@@ -184,11 +184,9 @@ Preserve context and decisions alongside issues.
 jit doc add <issue> design.md --label "Design Document"
 jit doc list <issue>                          # discover linked context
 jit doc check-links --scope issue:<issue>     # validate references
-jit archive document <managed-document>       # dependency-aware archival preview
-jit archive document <managed-document> --execute  # execute an eligible plan
 ```
 
-Agents discover context from previous work, understand design decisions, and maintain institutional knowledge without external systems. See the [Document Commands Reference](docs/reference/cli-commands.md#document-commands) and [Archive planning and execution](docs/reference/cli-commands.md#archive-planning-and-execution).
+Agents discover context from previous work, understand design decisions, and maintain institutional knowledge without external systems. See the [Document Commands Reference](docs/reference/cli-commands.md#document-commands).
 
 ### Organization with Labels
 
@@ -225,7 +223,7 @@ For advanced customization, JIT is configurable via `.jit/config.toml`:
 - **Issue hierarchies**: Type levels (e.g. milestone → epic → story → task) drive strategic queries and hierarchy resolution
 - **Validation rules**: Enforce or relax organizational requirements
 - **Gates and templates**: Gate registry (`gates.toml`) and graph templates (`templates.toml`) live beside the config
-- **Documentation lifecycle**: Managed, permanent, and archive-mirror paths
+- **Issue documents**: Stable directories with external references
 
 ```toml
 [version]

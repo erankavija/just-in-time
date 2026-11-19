@@ -20,10 +20,6 @@ set -euo pipefail
 #       bulk     timed `jit issue update --filter label:bench:match
 #                --state in_progress --json`, M in {10, 160} matches among N in
 #                {500, 2000} ready issues
-#       archive  timed `jit archive candidates --json` over C in {10, 40} done
-#                epics, each over one done task, beside 30 open epics of 50 tasks,
-#                with the event log replayed to the measured repository's 18482
-#                lines per 1589 issues; then the same run under strace
 #       dep      timed `jit dep add <a> <b>` over the minimal declarations of
 #                `jit init` and over 2,000 declared namespaces plus 300 rules
 #       profile  `jit profile add` of one 48-file package whose assets sit in four
@@ -155,8 +151,6 @@ env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "LC_ALL": "C"}
 run_dir = work / "run"
 
 BULK = [(n, m) for n in (500, 2000) for m in (10, 160)]
-ARCHIVE = (10, 40)
-ARCHIVE_OPEN_EPICS, ARCHIVE_TASKS_PER_OPEN_EPIC = 30, 50
 EVENT_LINES, EVENT_ISSUES = 18482, 1589
 NAMESPACES, RULES = 2000, 300
 PACKAGE_DIRS = ["assets/d1", "assets/d1/d2", "assets/d1/d2/d3", "assets/d1/d2/d3/d4"]
@@ -255,31 +249,6 @@ def bulk_fixture(binary, path, n, m):
     return {"issues": n, "matches": m}
 
 
-def archive_fixture(binary, path, c):
-    init(binary, path, HIERARCHY + BENCH_NAMESPACE)
-    entries = []
-    for e in range(ARCHIVE_OPEN_EPICS):
-        tasks = [f"o{e}t{t}" for t in range(ARCHIVE_TASKS_PER_OPEN_EPIC)]
-        entries += [{"key": k, "title": f"open task {k}", "labels": ["type:task"]} for k in tasks]
-        entries.append({"key": f"o{e}", "title": f"open epic {e}", "labels": ["type:epic"],
-                        "depends_on": tasks})
-    for e in range(c):
-        entries.append({"key": f"c{e}t", "title": f"closed task {e}",
-                        "labels": ["type:task", "bench:closed-task"]})
-        entries.append({"key": f"c{e}", "title": f"closed epic {e}",
-                        "labels": ["type:epic", "bench:closed-epic"], "depends_on": [f"c{e}t"]})
-    batch_create(binary, path, entries)
-    for value, count in (("closed-task", c), ("closed-epic", c)):
-        result = json.loads(jit(binary, path, "issue", "update", "--filter",
-                                f"label:bench:{value}", "--state", "done", "--json").stdout)
-        if len(result["modified"]) != count or result["errors"]:
-            fail(f"{binary}: closing {value} modified {len(result['modified'])} of {count}")
-    issues = len(entries)
-    replay_events(path, math.ceil(issues * EVENT_LINES / EVENT_ISSUES))
-    jit(binary, path, "validate")
-    return {"issues": issues, "terminal_containers": c, "event_lines": event_lines(path)}
-
-
 def dep_fixture(binary, path, inflated):
     init(binary, path)
     if inflated:
@@ -331,8 +300,6 @@ for binary in binaries:
     for n, m in BULK:
         points[f"bulk/N{n}-M{m}"] = bulk_fixture(binary, root / f"bulk-N{n}-M{m}", n, m)
     if scenarios == "all":
-        for c in ARCHIVE:
-            points[f"archive/C{c}"] = archive_fixture(binary, root / f"archive-C{c}", c)
         for kind in ("minimal", "inflated"):
             points[f"dep/{kind}"] = dep_fixture(binary, root / f"dep-{kind}", kind == "inflated")
         points["profile/package48"] = profile_fixture(binary, root / "profile-package48")
@@ -352,8 +319,6 @@ def argv_for(binary, point):
     if scenario == "bulk":
         return ["issue", "update", "--filter", "label:bench:match", "--state", "in_progress",
                 "--json"]
-    if scenario == "archive":
-        return ["archive", "candidates", "--json"]
     if scenario == "dep":
         return ["dep", "add", fixture["from"], fixture["to"]]
     return ["profile", "add", "--archive", fixture["archive"], "--destination",
@@ -370,9 +335,6 @@ def check(binary, point, proc):
         result = json.loads(proc.stdout)
         if len(result["modified"]) != fixture["matches"] or result["errors"]:
             fail(f"{binary} {point} modified {len(result['modified'])} of {fixture['matches']}")
-    elif scenario == "archive":
-        if json.loads(proc.stdout)["count"] != fixture["terminal_containers"]:
-            fail(f"{binary} {point} reported the wrong candidate count")
     elif scenario == "profile":
         placed = [p for p in (run_dir / "packages" / "bench-package").rglob("*") if p.is_file()]
         if len(placed) != PACKAGE_FILES:
@@ -432,10 +394,7 @@ def traced(binary, point, round_index):
                           text=True)
     check(binary, point, proc)
     rows = classify(trace)
-    if point.startswith("archive/"):
-        rows = [r for r in rows if r.startswith("open\t") and r.endswith("\t.jit/config.toml")]
-    else:
-        rows = [r for r in rows if not r.startswith("open\tfile\t")]
+    rows = [r for r in rows if not r.startswith("open\tfile\t")]
     name = f"r{round_index}-{binary}-{point.replace('/', '-')}.tsv"
     (raw / "traces" / name).write_text("".join(row + "\n" for row in rows))
     return name
@@ -457,8 +416,8 @@ load_start = loadavg()
 timed_points = [f"bulk/N{n}-M{m}" for n, m in BULK]
 traced_points = []
 if scenarios == "all":
-    timed_points += [f"archive/C{c}" for c in ARCHIVE] + ["dep/minimal", "dep/inflated"]
-    traced_points = [f"archive/C{c}" for c in ARCHIVE] + ["profile/package48"]
+    timed_points += ["dep/minimal", "dep/inflated"]
+    traced_points = ["profile/package48"]
 timings, traces = [], []
 for round_index in range(samples):
     order = binaries if round_index % 2 == 0 else binaries[::-1]

@@ -96,7 +96,6 @@ JIT (Just-In-Time) is a **CLI-first issue tracker** designed for **AI agent orch
 ├── gate-runs/                 # Runs by issue; reusable verdicts by gate and inputs
 │   ├── <issue-id>/<run-id>.json
 │   └── verdicts/<gate-key>/<inputs-digest>.json
-├── archive-evidence/<target-key>.json  # Prior archive executions for one target
 ├── schemas/                   # JSON Schema files referenced by rules.toml
 └── tmp/                       # Scratch space; git-ignored
     └── redo.record            # A mutation in flight, applied by the next mutating command
@@ -111,8 +110,8 @@ JIT (Just-In-Time) is a **CLI-first issue tracker** designed for **AI agent orch
 See [Storage Format](../reference/storage-format.md) for the authoritative layout, including per-project files.
 
 Current state is addressed by key: an issue's gate state names its latest run,
-verdict reuse looks up the gate and inputs digest, and archive operations read
-the target's evidence. Ordinary commands do not scan prior history; the
+verdict reuse looks up the gate and inputs digest.
+Ordinary commands do not scan prior history; the
 [history-files reference](../reference/storage-format.md#history-files) names
 the history readers, including whole-repository validation.
 

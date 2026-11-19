@@ -1,5 +1,4 @@
 mod apply_cli_tests;
-mod archive_preview_cli_tests;
 mod claim_integration_tests;
 mod cli_process_fixture_tests;
 mod config_get_tests;

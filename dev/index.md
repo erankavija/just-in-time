@@ -10,17 +10,6 @@ Development documentation for Just-In-Time (JIT), written for contributors worki
 
 ---
 
-## Areas Inside the Development Root
-
-`dev/` is this repository's development root. Which areas it holds and what archival does to the
-artifacts in each are declared in the `[documentation]` table of this
-repository's `.jit/config.toml` — this project's own policy rather than a
-shipped default. `jit config get documentation` prints the table in force, and
-the configuration reference defines what its declarations mean:
-
-- [Development-area classification](../docs/reference/configuration.md#development-area-classification) — what an area's managed or permanent class states about archival.
-- [Issue document directories](../docs/reference/configuration.md#issue-document-directories) — the directory each issue owns for its documents.
-
 ## Adding a Document
 
 1. Save an issue's document in the directory it owns, which the tool names
@@ -40,30 +29,6 @@ the configuration reference defines what its declarations mean:
 
 3. Keep assets and links portable — [authoring-conventions.md](authoring-conventions.md)
    gives the patterns, and `jit doc check-links` validates them.
-
-## Archival
-
-A document is archived with the container that owns it.
-`jit archive container <id>` plans every artifact linked to a container and its
-hierarchy descendants; `jit archive document <path>` targets one document and
-the bundle it reaches. Both are read-only previews until `--execute`, which
-recomputes the plan under the repository write guard and refuses an ineligible
-one. A container must be effectively terminal, and a successful execution
-retires it into the `Archived` state.
-
-A container's artifacts land in one directory under the configured archive root,
-named from the container's short id and the slug its membership label resolves
-to. Beneath that directory each artifact keeps its repository-relative source
-path, so a document archived out of an area is found again under the same area
-name inside the container's directory.
-[Archive planning and execution](../docs/reference/cli-commands.md#archive-planning-and-execution)
-specifies the planner's decisions, the destination rule, and what execution
-guarantees.
-
-The archive root also holds directories filed by hand. They stay as they are;
-planned destinations are named from the container.
-
----
 
 ## Regenerating a Generated Artifact
 
@@ -92,10 +57,7 @@ lives are declared in
 [crates/jit/src/generated_artifacts.rs](../crates/jit/src/generated_artifacts.rs);
 a test there holds every declared entry point against the checkout. A generator
 whose values come from library code renders through the `regenerate` example,
-which that declaration names; one whose values can only be read out of an
-already-installed binary renders inside its own script. Which of the two applies
-follows from where the artifact's authority lives, and each script's header says
-so.
+which that declaration names. Each script’s header identifies its source.
 
 Regions declared as `[projection.*]` in this repository's `.jit/` configuration
 reach their targets through `jit project render`, the product command an adopter
@@ -147,7 +109,7 @@ binary it ships, so the packaged tree is the one the released commit declares.
 
 ### Reference
 - [TESTING.md](TESTING.md) — testing strategy and focused test commands
-- [authoring-conventions.md](authoring-conventions.md) — asset and link patterns that survive archival
+- [authoring-conventions.md](authoring-conventions.md) — asset and link conventions
 - [workflow-contract.md](workflow-contract.md) — how the committed GitHub workflows are verified and how their action pins are updated
 - [architecture-pitfalls.md](studies/architecture-pitfalls.md) — common pitfalls
 - [clippy-suppressions.md](studies/clippy-suppressions.md) — documented suppressions

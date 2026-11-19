@@ -3,12 +3,6 @@
 # Builds the roots layouts the standards scripts must serve. Every path lives
 # under the caller's mktemp directory; nothing touches the invocation directory.
 
-DOC_CONFIG='
-[documentation]
-development_root = "dev"
-permanent_paths = ["docs/"]
-archive_root = "dev/archive"
-'
 BAD_ISSUE_DESC=$'A summary line.\n\n## Success Criteria\n\n- Returns the value without any criticality marker.'
 
 # build_split <dir>: a code repository whose ignored .jit is its own Git
@@ -25,7 +19,6 @@ build_split() {
         git config commit.gpgsign false
         echo '.jit/' > .gitignore
         jit init > /dev/null 2>&1
-        printf '%s' "$DOC_CONFIG" >> .jit/config.toml
         git add -A
         git commit -qm base
         git init -q -b main .jit
@@ -51,6 +44,5 @@ build_plain() {
     printf '# Note\n\nThe variable y belongs in math mode.\n' > "$dir/docs/plain-note.md"
     mkdir -p "$dir-store"
     (cd "$dir" && JIT_DATA_DIR="$dir-store" jit init > /dev/null 2>&1) || return 1
-    printf '%s' "$DOC_CONFIG" >> "$dir-store/config.toml"
     (cd "$dir" && JIT_DATA_DIR="$dir-store" jit issue create "Plain store issue" -d "$BAD_ISSUE_DESC" --force --json 2> /dev/null) | jq -r '.short_id'
 }

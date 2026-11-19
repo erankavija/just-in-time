@@ -162,7 +162,7 @@ pub enum ConfigKeyError {
     },
 }
 
-/// Walk a dotted key path (e.g. `documentation.development_root`,
+/// Walk a dotted key path (e.g. `documentation.root`,
 /// `type_hierarchy.types.epic`, `namespaces.type.unique`) against an
 /// already-assembled configuration JSON snapshot, returning the resolved
 /// value.
@@ -181,18 +181,18 @@ pub enum ConfigKeyError {
 /// use serde_json::json;
 ///
 /// let snapshot = json!({
-///     "documentation": {"development_root": "dev"},
+///     "documentation": {"root": "dev"},
 ///     "type_hierarchy": {"types": {"epic": 2}},
 /// });
 ///
 /// assert_eq!(
-///     resolve_dotted_key(&snapshot, "documentation.development_root").unwrap(),
+///     resolve_dotted_key(&snapshot, "documentation.root").unwrap(),
 ///     json!("dev")
 /// );
 /// // An intermediate key returns the whole subtree, not an error.
 /// assert_eq!(
 ///     resolve_dotted_key(&snapshot, "documentation").unwrap(),
-///     json!({"development_root": "dev"})
+///     json!({"root": "dev"})
 /// );
 /// // An unknown top-level key lists the sections that ARE valid.
 /// let err = resolve_dotted_key(&snapshot, "bogus").unwrap_err();
@@ -493,10 +493,10 @@ mod tests {
     #[test]
     fn test_resolve_dotted_key_scalar_leaf() {
         let snapshot = serde_json::json!({
-            "documentation": {"development_root": "dev"},
+            "documentation": {"root": "dev"},
         });
         assert_eq!(
-            resolve_dotted_key(&snapshot, "documentation.development_root").unwrap(),
+            resolve_dotted_key(&snapshot, "documentation.root").unwrap(),
             serde_json::json!("dev")
         );
     }
@@ -504,11 +504,11 @@ mod tests {
     #[test]
     fn test_resolve_dotted_key_array_leaf() {
         let snapshot = serde_json::json!({
-            "documentation": {"managed_paths": ["dev/active", "dev/studies"]},
+            "type_hierarchy": {"strategic_types": ["milestone", "epic"]},
         });
         assert_eq!(
-            resolve_dotted_key(&snapshot, "documentation.managed_paths").unwrap(),
-            serde_json::json!(["dev/active", "dev/studies"])
+            resolve_dotted_key(&snapshot, "type_hierarchy.strategic_types").unwrap(),
+            serde_json::json!(["milestone", "epic"])
         );
     }
 
@@ -526,11 +526,11 @@ mod tests {
     #[test]
     fn test_resolve_dotted_key_intermediate_returns_whole_subtree() {
         let snapshot = serde_json::json!({
-            "documentation": {"development_root": "dev", "archive_root": "dev/archive"},
+            "documentation": {"root": "notes"},
         });
         assert_eq!(
             resolve_dotted_key(&snapshot, "documentation").unwrap(),
-            serde_json::json!({"development_root": "dev", "archive_root": "dev/archive"})
+            serde_json::json!({"root": "notes"})
         );
     }
 
@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn test_resolve_dotted_key_unknown_nested_field() {
-        let snapshot = serde_json::json!({"documentation": {"development_root": "dev"}});
+        let snapshot = serde_json::json!({"documentation": {"root": "dev"}});
         let err = resolve_dotted_key(&snapshot, "documentation.bogus").unwrap_err();
         assert_eq!(
             err,
@@ -638,8 +638,7 @@ strategic_types = ["milestone", "epic"]
 epic = "epic"
 
 [documentation]
-development_root = "dev"
-managed_paths = ["dev/active"]
+root = "dev"
 
 [namespaces.type]
 description = "Issue type"
@@ -680,7 +679,7 @@ schema = 1
         assert_eq!(
             executor
                 .config()
-                .get_config("documentation.development_root")
+                .get_config("documentation.root")
                 .unwrap()
                 .value,
             serde_json::json!("dev")

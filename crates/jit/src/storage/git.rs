@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::thread;
 use thiserror::Error;
 
-use crate::domain::artifact_plan::{ArtifactVersion, CanonicalCommitOid};
+use crate::domain::commit_oid::CanonicalCommitOid;
 use crate::domain::relative_path::RootRelativePath;
 use crate::repository_state::RepositoryTargetKind;
 
@@ -393,13 +393,7 @@ impl GitCheckout {
     /// histories.
     pub fn compare_with_base(&self, base: &str) -> Result<BaseComparison, GitError> {
         let base_commit = match self.resolve_commit(base) {
-            Ok(ArtifactVersion::Pinned(oid)) => oid,
-            Ok(version) => {
-                return Err(GitError::UnexpectedOutput {
-                    command: "cat-file --batch-check -Z".into(),
-                    output: version.as_str().to_owned(),
-                });
-            }
+            Ok(oid) => oid,
             Err(GitError::RevisionNotFound { .. }) => return Ok(BaseComparison::BaseUnresolved),
             Err(error) => return Err(error),
         };
@@ -552,9 +546,9 @@ pub enum CommitResolution {
 }
 
 impl CommitResolution {
-    pub(crate) fn into_version(self, revision: &str) -> Result<ArtifactVersion, GitError> {
+    pub(crate) fn into_commit(self, revision: &str) -> Result<CanonicalCommitOid, GitError> {
         let reason = match self {
-            Self::Commit(commit) => return Ok(ArtifactVersion::Pinned(commit)),
+            Self::Commit(commit) => return Ok(commit),
             Self::Missing => "revision does not identify an object",
             Self::NonCommit => "object cannot be peeled to a commit",
             Self::Ambiguous => "revision is ambiguous",
@@ -1009,7 +1003,7 @@ const LS_TREE_PATHS_PER_PROCESS: usize = 1024;
 /// No-follow classification of one target at a resolved historical commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PinnedTargetRead {
-    version: ArtifactVersion,
+    commit: CanonicalCommitOid,
     target_kind: RepositoryTargetKind,
     object_oid: Option<String>,
     bytes: Option<Vec<u8>>,
@@ -1033,8 +1027,8 @@ impl PinnedTargetRead {
     }
 
     /// Canonical historical commit used for this classification.
-    pub fn version(&self) -> &ArtifactVersion {
-        &self.version
+    pub fn commit(&self) -> &CanonicalCommitOid {
+        &self.commit
     }
 
     /// Captured filesystem kind at the named commit.
@@ -1061,12 +1055,12 @@ impl PinnedTargetRead {
 impl GitCheckout {
     /// Resolve the original expression, then peel its canonical object to a commit.
     /// Uses one metadata-only process for full SHA-1/SHA-256, abbreviated and symbolic inputs.
-    pub fn resolve_commit(&self, revision: &str) -> Result<ArtifactVersion, GitError> {
+    pub fn resolve_commit(&self, revision: &str) -> Result<CanonicalCommitOid, GitError> {
         validate_object_name(revision)?;
         let mut process = CatFileProcess::start(self, CatFileMode::Types)?;
         let resolution = process.resolve_commit(revision)?;
         process.finish()?;
-        resolution.into_version(revision)
+        resolution.into_commit(revision)
     }
 
     /// Resolve and inspect a set of pinned targets with shared Git processes.
@@ -1113,7 +1107,7 @@ impl GitCheckout {
         // Resolve every request first so an invalid revision can never prevent
         // valid revisions in the same batch from being inspected.
         let mut uncached =
-            BTreeMap::<String, BTreeMap<String, Vec<(String, String, ArtifactVersion)>>>::new();
+            BTreeMap::<String, BTreeMap<String, Vec<(String, String, CanonicalCommitOid)>>>::new();
         valid_requests.into_iter().for_each(|request| {
             let (revision, path) = request;
             let wants_kind = kind_only.contains(request);
@@ -1191,7 +1185,7 @@ impl GitCheckout {
                         _ => RepositoryTargetKind::Unsupported,
                     };
                     PinnedTargetRead {
-                        version: first_request.2.clone(),
+                        commit: first_request.2.clone(),
                         target_kind,
                         object_oid: Some(entry.object_oid.clone()),
                         bytes: None,
@@ -1199,7 +1193,7 @@ impl GitCheckout {
                     }
                 });
                 let target = target.unwrap_or_else(|| PinnedTargetRead {
-                    version: first_request.2.clone(),
+                    commit: first_request.2.clone(),
                     target_kind: RepositoryTargetKind::Missing,
                     object_oid: None,
                     bytes: None,
@@ -1333,7 +1327,7 @@ impl GitCheckout {
     fn resolve_commits(
         &self,
         revisions: &BTreeSet<String>,
-    ) -> BTreeMap<String, Result<ArtifactVersion, GitError>> {
+    ) -> BTreeMap<String, Result<CanonicalCommitOid, GitError>> {
         if revisions.is_empty() {
             return BTreeMap::new();
         }
@@ -1343,7 +1337,7 @@ impl GitCheckout {
                 .iter()
                 .map(|revision| {
                     let result = match validate_object_name(revision) {
-                        Ok(()) => process.resolve_commit(revision)?.into_version(revision),
+                        Ok(()) => process.resolve_commit(revision)?.into_commit(revision),
                         Err(error) => Err(error),
                     };
                     Ok((revision.clone(), result))

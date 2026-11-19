@@ -101,7 +101,6 @@ fn test_cli_every_issue_id_argument_rejects_a_short_prefix_before_reading_record
         &["validate", SHORT, "--rule", "r"],
         &["validate", SHORT, "--explain"],
         &["item", "show", "{short}/x"],
-        &["archive", "container", SHORT],
         &["events", "query", "--issue-id", SHORT],
         &["claim", "acquire", SHORT, "--agent-id", "agent:a"],
         &["claim", "release", SHORT],
@@ -372,17 +371,6 @@ fn test_cli_snapshot_export_issue_scope_resolves_short_prefix() {
             "unused",
         ],
     );
-}
-
-/// `archive container` resolves its container prefix at the CLI.
-#[test]
-fn test_cli_archive_container_resolves_short_prefix() {
-    let cli = JitCli::initialised().unwrap();
-    let id = cli.create_issue(["Container"]).unwrap();
-
-    let plan = cli.run_json(["archive", "container", &short(&id)]).unwrap();
-    assert_eq!(plan["target"]["id"], id.as_str());
-    assert_rejects_too_short_prefix(&cli, &["archive", "container", "{short}"]);
 }
 
 /// `claim status --issue` resolves its filter prefix at the CLI.

@@ -33,9 +33,6 @@ in [Storage Record Layout](storage-records.md).
 │   ├── <issue-id>/
 │   │   └── <run-id>.json
 │   └── verdicts/<gate-key>/<inputs-digest>.json
-├── archive-evidence/
-│   ├── container/<issue-id>.json
-│   └── document/<sha256-of-normalized-path>.json
 ├── schemas/          # JSON Schema files referenced by rules.toml
 ├── docs/             # Issue documents: one directory per issue
 │   └── <short-id>-<slug>/
@@ -177,8 +174,6 @@ commands read through the driver:
 - `jit validate`, except `--fix` without `--dry-run`, `--branch-drift` and
   `--leases`
 - `jit gate preset list` and `jit gate preset show`
-- `jit archive document` and `jit archive container` without `--execute`, and
-  `jit archive candidates`
 - `jit doc check-links`
 - `jit invariant check`
 - `jit issue batch-create --dry-run`
@@ -476,22 +471,6 @@ run for a reusable verdict over the gate's declared inputs. The latest recorded
 run that executed the checker and passed or failed replaces that key's record.
 Reuse reads that record and the run it names. See
 [Gate Verdict Records](storage-records.md#gate-verdict-records) for the fields.
-
-## Archive Evidence Records
-
-`archive-evidence/<target-key>.json` holds a target's ordered archive executions.
-The target key is `container/<issue-id>` or
-`document/<sha256-of-normalized-path>`, with the document digest taken over its
-normalized repository-relative path. Archive preview and execution read this
-record for prior evidence. Each execution records the source and destination
-paths it had at the time, so those paths are historical and may not exist in
-the current tree. See
-[Archive Evidence Records](storage-records.md#archive-evidence-records) for the
-fields.
-
-Gate runs, verdict records, and archive evidence are written in the same redo
-record as the repository change that produces them. Lease records use their
-own commit point under [the control plane](#the-gitjit-control-plane).
 
 ## History Files
 

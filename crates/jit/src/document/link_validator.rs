@@ -1,7 +1,7 @@
 //! Internal document link validation
 //!
 //! Validates that Markdown links between documents resolve correctly
-//! and won't break during archival operations.
+//! at the version selected for each document.
 
 use super::link_target::{classify_link_target, LinkTarget};
 use anyhow::Result;
@@ -214,7 +214,7 @@ impl LinkValidator {
 
     /// Check if a path is to permanent documentation
     ///
-    /// Permanent paths are expected to be stable and not move during archival.
+    /// These shared documentation paths are independent of document ownership.
     fn is_permanent_path(&self, path: &Path) -> bool {
         let path_str = path.to_string_lossy();
 

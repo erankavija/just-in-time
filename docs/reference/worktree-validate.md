@@ -382,7 +382,7 @@ behavior depends on the arguments.
   and run id; none when
   [`[storage].gate_run_records`](configuration.md#storage-section) declares run
   records machine-local), and record fidelity:
-  the index, issue records, gate-run results, verdict records, archive evidence,
+  the index, issue records, gate-run results, verdict records,
   and event log each decode and reproduce what the writer would publish, and no event id appears on
   more than one line. An event log that does not parse is one finding naming its
   line. This mode and the `repository_validation` checker read the whole event

@@ -52,7 +52,7 @@ pub const FRESH_CONFIG_SCHEMA_VERSION: u32 = 2;
 /// Only what the engine derives from the repository rather than from a
 /// declaration: the schema version here, and the project name
 /// [`render_repo_config`] appends beneath it. A vocabulary — types, namespaces,
-/// item kinds, validation defaults, a documentation-area classification —
+/// item kinds and validation defaults —
 /// reaches a repository by applying a profile package that declares it, so a
 /// repository that applies none declares none.
 pub fn structural_minimum_config() -> String {

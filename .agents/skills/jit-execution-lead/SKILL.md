@@ -91,5 +91,4 @@ and commit both.
 3. Reconcile the deferred findings against the criteria
    (`references/lead-review-protocol.md`), then evaluate the container's gates.
 4. Write the report from `references/completion-report-template.md`, close the
-   container, link the report, and archive the container's artifacts as the
-   documentation configuration directs.
+   container and keep the report in its document directory.

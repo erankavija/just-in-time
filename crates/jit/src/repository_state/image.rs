@@ -1353,7 +1353,6 @@ wire_vocabulary! {
         RepositoryInit = "repository-init",
         ProfileApplication = "profile-application",
         GitattributesMergeDriver = "gitattributes-merge-driver",
-        ArchiveExecution = "archive-execution",
         PackageCapture = "package-capture",
         RepositoryExport = "repository-export",
         ConfiguredProjection = "configured-projection",

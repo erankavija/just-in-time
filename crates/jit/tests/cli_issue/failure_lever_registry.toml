@@ -1,32 +1,6 @@
 schema = "failure-lever-registry/v1"
 
 [[arms]]
-path = "archive candidates"
-argv = ["archive", "candidates", "--json"]
-setup = ["init", "malformed-index"]
-setup_notes = "Initialize a repository, then replace .jit/index.json with malformed JSON before invoking the arm."
-expected_failure = "failed to parse index"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "archive document"
-argv = ["archive", "document", "docs/missing.md", "--json"]
-setup = ["init", "malformed-index"]
-setup_notes = "Initialize a repository, then replace .jit/index.json with malformed JSON before invoking the arm."
-expected_failure = "failed to parse index"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "archive container"
-argv = ["archive", "container", "deadbeef", "--json"]
-setup = ["init", "no-issue:deadbeef"]
-expected_failure = "Issue not found: deadbeef"
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
 path = "claim acquire"
 argv = ["claim", "acquire", "deadbeef", "--agent-id", "agent:probe", "--json"]
 setup = ["init", "no-issue:deadbeef"]

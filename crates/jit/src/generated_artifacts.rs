@@ -73,13 +73,6 @@ pub enum ArtifactRender {
         /// The render both the entry point and the drift assertion read.
         render: RenderFn,
     },
-    /// The entry point renders it, from values this crate cannot produce in
-    /// process — a classification that can only be read out of an already
-    /// installed binary, for instance.
-    InEntryPoint {
-        /// Repository-relative paths of the committed files.
-        targets: &'static [&'static str],
-    },
 }
 
 /// One generated artifact of this repository, and how it is regenerated.
@@ -102,11 +95,6 @@ impl GeneratedArtifact {
     pub fn targets(&self) -> Vec<ArtifactTarget> {
         match &self.render {
             ArtifactRender::InCrate { target, .. } => vec![target.clone()],
-            ArtifactRender::InEntryPoint { targets } => targets
-                .iter()
-                .copied()
-                .map(ArtifactTarget::RepositoryRelative)
-                .collect(),
         }
     }
 }
@@ -169,17 +157,6 @@ pub const GENERATED_ARTIFACTS: &[GeneratedArtifact] = &[
                 crate::runtime_defaults::test_support::REFERENCE_PATH,
             ),
             render: render_runtime_defaults_reference,
-        },
-    },
-    GeneratedArtifact {
-        name: "shipped-policy-regions",
-        generator: "./scripts/generate-shipped-policy-regions.sh",
-        holds: "the shipped classification",
-        render: ArtifactRender::InEntryPoint {
-            targets: &[
-                "docs/reference/configuration.md",
-                "docs/reference/example-config.toml",
-            ],
         },
     },
     GeneratedArtifact {

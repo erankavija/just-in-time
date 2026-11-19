@@ -14,8 +14,7 @@ set -uo pipefail
 # The self-test NEVER mutates the real repository index or working tree: the
 # link/citation seeds are scratch files in a mktemp dir, and the checks whose
 # defects can only be seeded into tracked files — the projection check, which
-# renders into its targets, and the shipped-policy check, whose seed is a
-# stale region — run inside throwaway
+# renders into its targets — run inside throwaway
 # `git clone`s of this repo under that mktemp dir. A pre-existing staged or
 # unstaged change in the real repo is therefore left untouched. The harness
 # exits 0 only if every assertion passes; it never commits a seed into the real
@@ -39,7 +38,6 @@ links="$here/docs-check-links.sh"
 citations="$here/docs-check-citations.sh"
 projections="$here/docs-check-projections.sh"
 canonical="$here/docs-check-canonical.sh"
-policy="$here/docs-check-shipped-policy.sh"
 pkgcontent="$here/docs-check-package-content.sh"
 phrases="$here/docs-check-policy-phrases.sh"
 mechanical="$here/docs-mechanical.sh"
@@ -81,22 +79,20 @@ fixture_scripts="$fixture/scripts"
 fixture_log="$scratch/orchestrator.log"
 mkdir -p "$fixture_scripts"
 cp "$mechanical" "$fixture_scripts/docs-mechanical.sh"
-for checker in docs-check-links.sh docs-check-citations.sh docs-check-projections.sh docs-check-canonical.sh docs-check-shipped-policy.sh docs-check-package-content.sh docs-check-policy-phrases.sh; do
+for checker in docs-check-links.sh docs-check-citations.sh docs-check-projections.sh docs-check-canonical.sh docs-check-package-content.sh docs-check-policy-phrases.sh; do
   # shellcheck disable=SC2016  # $0/$* and the log variable expand in the stub.
   printf '#!/usr/bin/env bash\nprintf "%%s:%%s\\n" "$(basename "$0")" "$*" >>"$DOCS_MECHANICAL_LOG"\n' >"$fixture_scripts/$checker"
   chmod +x "$fixture_scripts/$checker"
 done
 
-# No caller override: the entrypoint must select docs, not the archival dev/
-# permanent paths it used before this regression fix.
+# A bare invocation selects the adopter documentation surface.
 (
   cd "$fixture" || exit 3
   DOCS_MECHANICAL_LOG="$fixture_log" "$fixture_scripts/docs-mechanical.sh" >/dev/null 2>&1
 )
 assert_rc 0 $? "orchestrator: bare invocation succeeds in isolated fixture"
-assert_logged_footprint "docs-check-links.sh" "docs" "$fixture_log" "orchestrator: bare invocation selects adopter docs, not archival paths"
+assert_logged_footprint "docs-check-links.sh" "docs" "$fixture_log" "orchestrator: bare invocation selects adopter docs"
 assert_logged_footprint "docs-check-citations.sh" "docs" "$fixture_log" "orchestrator: bare invocation passes adopter docs to both footprint checkers"
-assert_logged_footprint "docs-check-shipped-policy.sh" "" "$fixture_log" "orchestrator: the fan-out reaches the shipped-policy check, with no footprint"
 assert_logged_footprint "docs-check-package-content.sh" "" "$fixture_log" "orchestrator: the fan-out reaches the package-content check, with no footprint"
 assert_logged_footprint "docs-check-policy-phrases.sh" "" "$fixture_log" "orchestrator: the fan-out reaches the policy-phrase check, with no footprint"
 
@@ -375,48 +371,6 @@ if git clone --local --no-hardlinks --quiet . "$clone" 2>/dev/null; then
   assert_rc 1 "$(cat "$scratch/rc_drift")" "projections: drifted target region is a finding"
 else
   echo "FAIL: could not create isolated clone for the projection check"
-  fail=1
-fi
-echo
-
-echo "== M7 docs-check-shipped-policy.sh =="
-# This checker regenerates the shipped-policy regions in a scratch fixture of
-# its own and never writes into the tree it inspects, so the throwaway clone
-# below exists only so a stale region can be seeded without touching the real
-# repository.
-policy_clone="$scratch/policy-repo"
-policy_target="docs/reference/configuration.md"
-policy_begin="<!-- jit:shipped-documentation-policy:begin -->"
-policy_end="<!-- jit:shipped-documentation-policy:end -->"
-if git clone --local --no-hardlinks --quiet . "$policy_clone" 2>/dev/null; then
-  (
-    cd "$policy_clone" || exit 3
-    "$policy" >/dev/null 2>&1
-    echo "$?" >"$scratch/rc_policy_fresh"
-    # The tree under check is left exactly as it was found.
-    if [ -z "$(git status --porcelain)" ]; then
-      echo 0
-    else
-      echo 1
-    fi >"$scratch/rc_policy_untouched"
-
-    # Defect: replace a generated region's body, leaving the markers and every
-    # byte outside them in place.
-    awk -v begin="$policy_begin" -v end="$policy_end" '
-      $0 == begin { print; print "STALE-REGION-BODY"; inside = 1; next }
-      $0 == end { inside = 0; print; next }
-      !inside { print }
-    ' "$policy_target" >"$scratch/policy_seeded" &&
-      cp "$scratch/policy_seeded" "$policy_target"
-    "$policy" >/dev/null 2>&1
-    echo "$?" >"$scratch/rc_policy_drift"
-    git checkout -q -- "$policy_target"
-  )
-  assert_rc 0 "$(cat "$scratch/rc_policy_fresh")" "shipped policy: regions carrying the shipped classification pass"
-  assert_rc 0 "$(cat "$scratch/rc_policy_untouched")" "shipped policy: a run leaves the tree it checks unmodified"
-  assert_rc 1 "$(cat "$scratch/rc_policy_drift")" "shipped policy: a seeded stale region is a finding"
-else
-  echo "FAIL: could not create isolated clone for the shipped-policy check"
   fail=1
 fi
 echo

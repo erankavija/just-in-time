@@ -17,19 +17,6 @@ set -uo pipefail
 #      per-issue scoping knob;                             else
 #   3. the default footprint: `docs`, the adopter documentation surface.
 #
-# The default is NOT read from `[documentation]` in `.jit/config.toml`. That
-# table governs archival classification of the development root (`dev/`) —
-# `permanent_paths` are the contributor areas an archive copies rather than
-# relocates — and `docs/` is deliberately absent from it: a linked artifact
-# outside the development root needs no archival destination and is retained
-# where it is (`@/issue/8e071e18/decision/D-14`). So `[documentation]` has no
-# field that names the adopter documentation root; there is nothing live to
-# derive this default from, and `docs` is stated here as the one place this
-# fact is declared for this checker. Contributor documentation under `dev/`
-# is exactly what `[documentation].permanent_paths` denotes; a caller who
-# wants that footprint passes it explicitly via positional args or
-# DOCS_FOOTPRINT, same as any other non-default footprint (REQ-01, REQ-02).
-#
 # A canonical page may sit outside the adopter documentation root (the
 # installation guide does), so every home the canonical-homes manifest declares
 # is appended to the resolved footprint unless a footprint entry already covers
@@ -99,7 +86,6 @@ run "M2 links & anchors" "$here/docs-check-links.sh" "${FOOTPRINT[@]}" ${homes[@
 run "M3 citations" "$here/docs-check-citations.sh" "${FOOTPRINT[@]}" ${homes[@]+"${homes[@]}"}
 run "M5 projections" "$here/docs-check-projections.sh"
 run "M6 canonical homes" "$here/docs-check-canonical.sh"
-run "M7 shipped policy" "$here/docs-check-shipped-policy.sh"
 run "M8 package content" "$here/docs-check-package-content.sh"
 run "M9 policy phrases" "$here/docs-check-policy-phrases.sh"
 

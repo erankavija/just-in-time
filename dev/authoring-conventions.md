@@ -1,29 +1,14 @@
 # Development Documentation Authoring Conventions
 
-## Overview
-
-This guide gives the conventions that keep a development document archivable:
-assets and links laid out so the document still resolves after the archive
-planner relocates it.
-
-The conventions apply to documents under this repository's development root,
-`dev/`. What archival does with an artifact follows from the class of the area
-holding it, which the configuration reference defines under
-[Development-area classification](../docs/reference/configuration.md#development-area-classification);
-the [development documentation index](index.md) covers where a new document
-goes. Product documentation under `docs/` lies outside the development root, so
-a plan retains it where it is rather than scheduling a destination for it, even
-when a development document links it.
-
 ## Link Validation
 
-The `jit doc check-links` command validates documents before archival to ensure:
+The `jit doc check-links` command validates documents before sharing to ensure:
 - Assets (images, diagrams) exist and are accessible
 - Internal document links resolve correctly
 - Relative paths won't break when documents are moved
 
 Each reference is checked at the version it names: a commit-pinned reference at
-its commit, an unpinned one in the working tree. Archival pins references, so a
+its commit, an unpinned one in the working tree. A pinned reference means a
 pinned document's file, assets, and links keep resolving once the working tree
 has moved past them.
 
@@ -42,9 +27,9 @@ jit doc check-links --json
 
 ### Exit Codes
 
-- **0** - All documents valid, safe to proceed with archival
-- **1** - Errors found (missing assets, broken links) - **DO NOT ARCHIVE**
-- **2** - Warnings only (external URLs, risky paths) - Review before archiving
+- **0** - All documents valid, ready to share
+- **1** - Errors found (missing assets, broken links) - **fix validation errors**
+- **2** - Warnings only (external URLs, risky paths) - Review before sharing
 
 ## Asset Management Patterns
 
@@ -68,19 +53,9 @@ Store assets in a directory named after the document for easy co-movement:
 
 **Benefits:**
 - Assets are scheduled in the same plan as their document
-- Easy to validate and archive together
+- Easy to validate and keep together
 - Clear ownership and organization
 - Relative links remain valid after moving
-
-**On archival:** the planner discovers the assets a document references and
-carries them in the same plan, and the mirror preserves their arrangement
-relative to the document, so the links still resolve at the destination. Preview
-the plan, then execute it:
-
-```bash
-jit archive document <area>/<issue-directory>/authentication-design.md
-jit archive document <area>/<issue-directory>/authentication-design.md --execute
-```
 
 ### Pattern 2: Shared Assets (Use Sparingly)
 
@@ -101,7 +76,7 @@ Only use shared assets when truly needed by multiple documents:
 ![System Architecture](/<shared-asset-area>/system-architecture.png)
 ```
 
-**Warning:** Shared assets require careful coordination during archival. Use for:
+**Warning:** Shared assets require careful coordination. Use for:
 - Architecture diagrams referenced by multiple features
 - Common workflow diagrams
 - Reusable technical illustrations
@@ -212,17 +187,17 @@ See [authentication design](authentication-design.md).
 See [nonexistent doc](missing.md).  # ERROR: Document not found
 ```
 
-## Pre-Archival Checklist
+## Document Checklist
 
-Before archiving a document:
+Before sharing a document:
 
 1. **Run validation:**
    ```bash
    jit doc check-links --scope issue:<issue-id>
    ```
 
-2. **Exit code 0:** Safe to archive
-3. **Exit code 1:** Fix errors before archiving
+2. **Exit code 0:** Ready to share
+3. **Exit code 1:** Fix validation errors
 4. **Exit code 2:** Review warnings, decide if acceptable
 
 ## Validation Error Types
@@ -272,34 +247,6 @@ For automation and scripting:
 }
 ```
 
-## Integration with Archival Workflow
-
-The dependency-aware archive family previews a complete artifact plan before it
-mutates the repository:
-
-```bash
-# Preview one document and its statically reachable bundle
-jit archive document <area>/<issue-directory>/feature.md
-
-# Execute only when the recomputed plan is eligible
-jit archive document <area>/<issue-directory>/feature.md --execute
-
-# Evaluate all artifacts owned by a terminal container
-jit archive container <container-id>
-```
-
-The planner discovers supported Markdown, HTML, and CSS dependencies, classifies
-each artifact from reference ownership and the class of the area holding it, and
-reports blockers and warnings. Destinations mirror source paths relative to the
-configured development root beneath the plan's destination root, preserving
-relative links. Execution
-rechecks the plan under the repository write guard, publishes without
-overwriting, updates exact issue references, records the durable archive event,
-and only then attempts identity-guarded source deletion.
-[Archive planning and execution](../docs/reference/cli-commands.md#archive-planning-and-execution)
-is the reference for the whole family, including how a container's destination
-root is named.
-
 ## Examples
 
 ### Example 1: Clean Document
@@ -322,7 +269,7 @@ All documents valid
 Summary: 1 document(s) checked, 0 error(s), 0 warning(s)
 ```
 
-**Result:** Safe to archive
+**Result:** Ready to share
 
 ### Example 2: Document with Warnings
 
@@ -346,7 +293,7 @@ Warnings (2):
 Summary: 1 document(s) checked, 0 error(s), 2 warning(s)
 ```
 
-**Result:** Review warnings, consider fixing before archival
+**Result:** Review warnings, consider fixing before sharing
 
 ### Example 3: Document with Errors
 
@@ -370,7 +317,7 @@ Errors found (2):
 Summary: 1 document(s) checked, 2 error(s), 0 warning(s)
 ```
 
-**Result:** DO NOT ARCHIVE - fix errors first
+**Result:** fix validation errors - fix errors first
 
 ## Technical Notes
 
@@ -394,7 +341,7 @@ This allows validation even if assets were committed but not in working tree.
 - `--scope all`: Validates all documents across all issues
 - `--scope issue:ID`: Validates only documents linked to specific issue
 
-Use issue-scoped validation when archiving specific features or epics.
+Use issue-scoped validation for specific features or epics.
 
 ## Recommended Workflow
 
@@ -406,14 +353,6 @@ Use issue-scoped validation when archiving specific features or epics.
 4. **Use relative links** for per-doc assets
 5. **Use root-relative links** for intentionally shared assets
 6. **Avoid deep relative traversal** (2+ `../`)
-
-### Before Archival
-
-1. **Validate links:** `jit doc check-links --scope issue:<id>`
-2. **Fix errors** if exit code 1
-3. **Review warnings** if exit code 2
-4. **Review the plan:** `jit archive document <path> --json`
-5. **Execute an eligible plan:** `jit archive document <path> --execute`
 
 ### CI/CD Integration
 
@@ -433,6 +372,5 @@ fi
 ## See Also
 
 - [Development Documentation Index](index.md) - Areas, lifecycle, and where a new document goes
-- [Documentation configuration](../docs/reference/configuration.md#documentation) - Area classification and issue artifact directories
-- [Archive planning and execution](../docs/reference/cli-commands.md#archive-planning-and-execution) - The archive command family
+- [Documentation configuration](../docs/reference/configuration.md#documentation) - Issue document directories
 - [Product Documentation](../docs/index.md) - User-facing documentation

@@ -8,9 +8,7 @@
 //!
 //! The declarations come from the crate cargo compiles out of the checkout this
 //! example runs against, so a render here describes the working tree by
-//! construction — unlike the shipped policy regions, whose values can only be
-//! read out of an already-installed binary, and whose entry point therefore owns
-//! its own render.
+//! construction.
 //!
 //! Usage:
 //!   regenerate <artifact>
@@ -41,15 +39,7 @@ fn main() -> ExitCode {
         return fail(USAGE, &format!("no artifact named '{name}'\n{}", known()));
     };
 
-    let ArtifactRender::InCrate { target, render } = &artifact.render else {
-        return fail(
-            USAGE,
-            &format!(
-                "'{name}' is rendered by its own entry point: run {}",
-                artifact.generator
-            ),
-        );
-    };
+    let ArtifactRender::InCrate { target, render } = &artifact.render;
 
     let root = match repository_root() {
         Ok(root) => root,

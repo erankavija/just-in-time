@@ -33,9 +33,7 @@ Format: `resolution:reason` (e.g., `resolution:duplicate`, `resolution:wont-fix`
 
 **Archived**: Retired lifecycle state, parked out of active views
 
-Terminality-preserving: it records the state it was entered from and keeps whatever that state meant for dependents. An issue archived from a terminal state (`Done`/`Rejected`) stays effectively terminal; one archived from a non-terminal state does not satisfy dependents. Reviving restores the recorded origin state exactly. Distinct from `jit archive`, which relocates linked and location-owned documents on disk.
-
-**Archive (command)**: `jit archive`, the dependency-aware relocation of linked and location-owned documents into an on-disk mirror (`archive_root`). Distinct from the `Archived` lifecycle state; a successful `jit archive container` retires its container into `Archived`.
+Terminality-preserving: it records the state it was entered from and keeps whatever that state meant for dependents. An issue archived from a terminal state (`Done`/`Rejected`) stays effectively terminal; one archived from a non-terminal state does not satisfy dependents. Reviving restores the recorded origin state exactly.
 
 ## Gate Types
 
@@ -76,6 +74,5 @@ by C
 
 **Event Log**: Append-only audit trail of issue state changes and related lifecycle events (not every repository mutation)
 
-**Development area**: A component root under the development root, classified managed or permanent by the [`[documentation]` table](configuration.md#development-area-classification), which decides whether archiving moves its artifacts or copies them
 
 **Issue document directory**: The directory an issue owns in the data root's `docs` directory, [named](configuration.md#issue-document-directories) from its short id and the slug stored at creation, and printed by `jit doc dir`

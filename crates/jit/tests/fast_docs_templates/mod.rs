@@ -1,8 +1,4 @@
 mod ai_review_verdict_tests;
-mod archive_path_layout_tests;
-mod artifact_discovery_tests;
-mod artifact_inventory_tests;
-mod artifact_plan_model_tests;
 mod batch_export_tests;
 mod content_format_dispatch;
 mod content_parser_cross_format;

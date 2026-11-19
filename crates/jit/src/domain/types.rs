@@ -1324,8 +1324,6 @@ pub enum EventBody {
         #[serde(deserialize_with = "Option::deserialize")]
         released_by: Option<Assignee>,
     },
-    /// A dependency-aware archive execution reached its durable commit point.
-    ArtifactArchiveExecuted(crate::domain::artifact_execution::ArchiveExecution),
     /// Issue was updated (labels, priority, assignee, etc.)
     IssueUpdated {
         /// Issue that was updated
@@ -1607,13 +1605,6 @@ impl EventBody {
         }
     }
 
-    /// Create the durable commit record for dependency-aware archival.
-    pub fn draft_artifact_archive_executed(
-        execution: crate::domain::artifact_execution::ArchiveExecution,
-    ) -> Self {
-        EventBody::ArtifactArchiveExecuted(execution)
-    }
-
     /// Create a dependency reduced event
     pub fn draft_dependency_reduced(
         issue_id: IssueId,
@@ -1758,7 +1749,6 @@ impl EventBody {
             EventBody::IssueDeleted { issue_id, .. } => Some(issue_id),
             EventBody::IssueReleased { issue_id, .. } => Some(issue_id),
             EventBody::IssueUpdated { issue_id, .. } => Some(issue_id),
-            EventBody::ArtifactArchiveExecuted(_) => None,
             EventBody::DependencyReduced { issue_id, .. } => Some(issue_id),
             EventBody::LocalRuleBypassed { issue_id, .. } => Some(issue_id),
             EventBody::TransitionBlocked { issue_id, .. } => Some(issue_id),

@@ -251,7 +251,6 @@ pub fn dispatch(
         }
         Commands::Events(command) => events::dispatch(command, ctx()?, out, err),
         Commands::Doc(command) => doc::dispatch(command, ctx()?, out, err),
-        Commands::Archive(command) => archive::dispatch(command, ctx()?, out, err),
         Commands::Query(args) => query::run(args, ctx()?, out, err),
         Commands::Label(command) => label::dispatch(command, ctx()?, out, err),
         Commands::Config(command) => config::dispatch(command, ctx()?, out, err),
@@ -387,7 +386,6 @@ pub struct RegisteredGroup {
 /// command uses, without their codes.
 pub const REGISTERED_GROUPS: &[RegisteredGroup] = &[
     apply::GROUP,
-    archive::GROUP,
     claim::GROUP,
     claim::recover::GROUP,
     config::GROUP,
@@ -581,7 +579,6 @@ macro_rules! command_group {
 }
 
 pub mod apply;
-pub mod archive;
 pub mod claim;
 pub mod config;
 pub mod dep;

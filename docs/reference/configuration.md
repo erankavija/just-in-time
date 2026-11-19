@@ -13,7 +13,7 @@ or customize individual settings.
 **Quick links:**
 - [Example config.toml](example-config.toml) - Full annotated example with all options
 - [Schema Configuration](#schema-configuration) - Issue types, validation, namespaces
-- [`[documentation]`](#documentation) - Development-area classification and issue document directories
+- [`[documentation]`](#documentation) - Issue document directories
 - [Runtime Configuration](#runtime-configuration) - Lease enforcement, linked-checkout write policy, and claim coordination limits
 - [`[storage]`](#storage-section) - Whether gate run records are repository data or machine-local
 
@@ -45,83 +45,7 @@ Schema version. Required for newer features like namespace registry and document
 
 ### `[documentation]`
 
-<!-- jit:shipped-documentation-policy:begin -->
-```toml
-[documentation]
-development_root = "dev"
-archive_root = "dev/archive"
-managed_paths = ["dev/active", "dev/studies", "dev/sessions", "dev/plans", "dev/presentations", "dev/design", "dev/benchmarks", "dev/experiments"]
-permanent_paths = ["dev/architecture", "dev/eval", "dev/vision", "dev/index.md", "dev/TESTING.md", "dev/authoring-conventions.md"]
-```
-<!-- jit:shipped-documentation-policy:end -->
-
-Controls document lifecycle management. The table above is the one a repository
-receives by applying the `jit-default` profile package, rendered from that
-package's `[documentation]` contributions, the single source of the
-classification; `jit config get documentation` reports the table a repository is
-running under. A repository that declares no `[documentation]` table and applies
-no package carrying one classifies no area, so archival has nothing to move or
-copy until the table names something.
-
-Path vocabulary is repository policy: an adopter reclassifies any area, adds
-areas of their own, or drops a convention entirely, and every command reads the
-table in front of it. This repository's `.jit/config.toml` is the dogfood policy
-under which jit itself is developed and must not be read as the shipped
-declaration.
-
-#### Development-area classification
-
-An area's class states what archival does to the artifacts inside it, and it
-follows from what the area holds. A managed area holds revision-specific work
-products of one issue, so archiving that issue takes them with it: selected
-documents in `managed_paths` move to the archive mirror. A permanent area holds
-living documentation, a configured item-kind source, or a documented invocation
-path, so its source stays where readers and configuration already point:
-selected documents in `permanent_paths` are retained in place with no mirror
-copy, so no frozen second copy of a living document exists. The table above assigns each shipped area to one of the two
-classes.
-
-`development_root` is the outer boundary of both. A document it does not
-contain is retained exactly where it is — the plan schedules no destination for
-it, and artifact discovery stops following its links rather than drawing what it
-cites into the plan — so declare managed and permanent areas inside the
-development root. This is what keeps an archive from relocating source files,
-scripts, agent assets, and repository-root documents that a development
-document happens to link, and it applies whichever area claims the path.
-
-An entry in either path list names a directory or an individual file. A
-directory entry classifies every artifact beneath it; a file entry classifies
-exactly that one path. Development-root documents that belong to no area are
-therefore listed one file at a time, since an entry for the root itself would
-classify every area under it and collapse the managed/permanent split.
-
-#### Archival policy completeness
-
-Dependency-aware `jit archive document` and `jit archive container` planning
-and `--execute` classify this table by authored completeness. The read-only
-`jit archive candidates` report consumes the same policy: for every candidate
-it derives and reports `configured`, `incomplete`, or `unconfigured`, without
-authorizing execution or substituting accessor defaults. For target planning
-and execution, mutation-authorizing policy is `configured` only when all three
-of these keys are explicitly present:
-
-| Required key | Archive-planner meaning |
-|--------------|-------------------------|
-| `managed_paths` | Repository-relative component roots whose selected artifacts may relocate |
-| `permanent_paths` | Repository-relative component roots whose source artifacts must remain |
-| `archive_root` | Repository-relative root for proposed destinations; artifact paths beneath it are relative to `development_root` as specified by [Archive planning and execution](cli-commands.md#archive-planning-and-execution) |
-
-If the table is absent, plans report `unconfigured`. If it exists but any of
-the three keys is absent, previews report `incomplete`. Both statuses make a
-plan ineligible and make `--execute` refuse mutation. Explicit empty
-arrays still count as authored fields; their policy meaning is deliberately
-different from an omitted key.
-
-The `DocumentationConfig` accessors return only declared values, except that
-`citation_scan_roots` derives its absent-key fallback from the same table's
-declared development root and permanent paths. Archive planning and execution
-never use an unauthored policy to claim eligibility. This prevents a partial
-policy from silently authorizing mutation.
+The optional table selects the root for issue document directories.
 
 #### Issue document directories
 
@@ -162,28 +86,6 @@ refuses a path inside it.
 
 A template node places its document in its container's directory through the
 `{container.dir}` token — see [Node document fields](#node-document-fields).
-
-#### Citation scan roots
-
-`citation_scan_roots` names the repository-relative roots an in-content
-citation scan reads: it matches a moving artifact's path wherever a scanned
-file's text names that path whole — a shell-script line, a doc comment, an
-inline code span, or a markdown link target alike — and passes over text naming
-a longer path that ends with it, such as the archived destination a repointed
-citation names. A Markdown link, inline or by reference, is also resolved from
-the citing file's directory, so a relative link such as `[plan](plan.md)` cites
-the path it reaches. Each entry is a directory, reaching every file beneath it, or
-an individual file, reaching exactly that path, matched the same way as
-`managed_paths` and `permanent_paths` above. The key is optional; a bare
-repository has no `[documentation]` table, so this key is absent until a
-profile package or repository-authored declaration supplies it. An absent key
-resolves to the development root together with `permanent_paths` (both shown
-above). An authored list replaces that default outright rather than extending it,
-and its entries need not lie under
-the development root, since a citation a move can break may live wherever the
-repository writes it. Like `root`, the key is not part of the
-three-key completeness that authorizes archival mutation, so omitting it
-leaves archive eligibility unchanged.
 
 ### `[type_hierarchy]`
 
@@ -506,7 +408,7 @@ the assignee.
 System-derived writes do not check leases on the issues they update. This
 includes readiness corrections of dependents, dependent rewrites after
 dependency deletion, type and derived-state repairs, transitive reduction by
-`jit validate --fix`, `jit archive --execute` on a terminal target, and replay
+`jit validate --fix` and replay
 of already-committed work by `jit recover`.
 
 Enforcement happens when a mutation is written; no git hook checks leases, so a
@@ -704,7 +606,7 @@ than erroring.
 jit config get worktree.enforce_leases
 jit config get coordination.max_indefinite_leases_per_agent
 jit config get type_hierarchy.strategic_types
-jit config get documentation.development_root
+jit config get documentation.root
 jit config get namespaces.type.unique
 ```
 

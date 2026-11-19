@@ -10,8 +10,8 @@
 # yields byte-identical stdout.
 #
 # Scope: every issue (title, labels, description, any state), every markdown
-# file under each [documentation] permanent path, and every markdown file under
-# <development_root>/active whose owning issue (by <short-id>- filename prefix
+# file under docs/, and every markdown file under
+# dev/active whose owning issue (by <short-id>- filename prefix
 # or document link) is not done.
 #
 # Rules (M = mechanical, J = judgment; document findings are all J):
@@ -114,28 +114,11 @@ resolve_roots "$given_root" "$given_store"
 
 config="$store/config.toml"
 
-# --- Scope from [documentation] config (project-agnostic) -----------------
-# permanent_paths: always in scope (e.g. docs/). development_root/active: the
-# live development area. Other managed paths (studies, sessions) and the
-# archive root are historical record and out of scope.
-permanent_paths=()
-if [[ -f "$config" ]]; then
-    while IFS= read -r p; do
-        [[ -n "$p" ]] && permanent_paths+=("$p")
-    done < <(gawk '
-        /^[[:space:]]*permanent_paths[[:space:]]*=/ {
-            while (match($0, /"[^"]*"/)) {
-                s = substr($0, RSTART + 1, RLENGTH - 2)
-                print s
-                $0 = substr($0, RSTART + RLENGTH)
-            }
-        }' "$config")
-fi
-[[ ${#permanent_paths[@]} -eq 0 ]] && permanent_paths=("docs/")
-
-dev_root="$(gawk -F'"' '/^[[:space:]]*development_root[[:space:]]*=/ { print $2; exit }' "$config" 2>/dev/null || true)"
-[[ -z "$dev_root" ]] && dev_root="dev"
-active_dir="$root/$dev_root/active"
+# --- Documentation scope -------------------------------------------------
+# Adopter documentation and active contributor documents are scanned.
+# Issue documents remain at the root resolved by jit doc dir.
+document_paths=("docs/")
+active_dir="$root/dev/active"
 
 # --- Strategic membership-label namespaces (project-agnostic) --------------
 # STD-LABEL-SLUG checks the strategic membership labels. Their namespaces are
@@ -455,7 +438,7 @@ scan_doc_dir() {
     done < <(find "$dir" -type f -name '*.md' | LC_ALL=C sort)
 }
 
-for p in "${permanent_paths[@]}"; do
+for p in "${document_paths[@]}"; do
     scan_doc_dir "$root/${p%/}" 0
 done
 scan_doc_dir "$active_dir" 1

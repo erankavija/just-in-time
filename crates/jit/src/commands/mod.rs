@@ -27,7 +27,6 @@
 //! - `item`: Addressable-item queries (`jit item list/show/search`) over the pure
 //!   item model
 
-mod archive;
 pub mod batch_create;
 mod bootstrap;
 pub mod bulk_update;
@@ -71,7 +70,6 @@ pub mod worktree;
 #[allow(dead_code)]
 pub mod test_helpers;
 
-pub use archive::ArchiveOps;
 pub use batch_create::{
     BatchCreateOutcome, BatchDryRunOutcome, BatchIssueDef, BatchValidationError,
     BatchValidationProblem,

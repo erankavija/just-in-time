@@ -1100,8 +1100,8 @@ compatible-jit = ">=1.0.0"
 
 [[contribution]]
 kind = "scalar"
-target = "documentation-development-root"
-value = "workspace"
+target = "validation-strictness"
+value = "loose"
 
 [[contribution]]
 kind = "scalar"
@@ -1110,8 +1110,8 @@ value = "work-item"
 
 [[contribution]]
 kind = "set-string"
-target = "documentation-managed-paths"
-value = "workspace/active"
+target = "strategic-types"
+value = "epic"
 "#
             .as_bytes(),
         )
@@ -1120,9 +1120,9 @@ value = "workspace/active"
         assert!(matches!(
             manifest.contributions.first(),
             Some(Contribution::Scalar {
-                target: ScalarTarget::DocumentationDevelopmentRoot,
+                target: ScalarTarget::ValidationStrictness,
                 value
-            }) if value == "workspace"
+            }) if value == "loose"
         ));
         assert!(matches!(
             manifest.contributions.get(1),
@@ -1134,20 +1134,17 @@ value = "workspace/active"
         assert!(matches!(
             manifest.contributions.get(2),
             Some(Contribution::SetString {
-                target: SetStringTarget::DocumentationManagedPaths,
+                target: SetStringTarget::StrategicTypes,
                 value
-            }) if value == "workspace/active"
+            }) if value == "epic"
         ));
 
         let inspection = serde_json::to_value(&manifest).unwrap();
         assert_eq!(
             inspection["contribution"][0]["target"],
-            "documentation-development-root"
+            "validation-strictness"
         );
-        assert_eq!(
-            inspection["contribution"][2]["target"],
-            "documentation-managed-paths"
-        );
+        assert_eq!(inspection["contribution"][2]["target"], "strategic-types");
     }
 
     #[test]
