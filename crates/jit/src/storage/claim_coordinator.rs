@@ -17,13 +17,12 @@ use anyhow::{bail, Context, Result};
 use chrono::{DateTime, Duration, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::fs;
-use std::path::Path;
 use std::sync::Arc;
 use uuid::Uuid;
 
 use super::atomic_write::{
-    create_control_dir, open_dir_following, publish_git_control_file, remove_git_control_file,
+    create_control_dir, list_control_dir, open_control_append, open_control_dir,
+    open_control_parent, publish_git_control_file, read_control_file, remove_git_control_file,
     sync_directory_for, Durability,
 };
 use super::lock::FileLocker;
@@ -182,7 +181,7 @@ impl ClaimAcquireLimits {
 /// Read every stored lease without locking or evicting, including inactive
 /// leases, ordered by issue.
 pub fn read_leases(paths: &WorktreePaths) -> Result<Vec<Lease>> {
-    read_lease_records(&paths.shared_jit)
+    read_lease_records(paths)
 }
 
 /// Read active leases without locking or evicting.
@@ -199,19 +198,16 @@ pub fn read_active_lease(
     issue_id: &IssueId,
     now: DateTime<Utc>,
 ) -> Result<Option<Lease>> {
-    Ok(read_lease_record(&paths.shared_jit, issue_id)?.filter(|lease| lease.is_active(now)))
+    Ok(read_lease_record(paths, issue_id)?.filter(|lease| lease.is_active(now)))
 }
 
 /// The issue's lease record, or `None` when it has none.
-fn read_lease_record(shared_jit: &Path, issue_id: &IssueId) -> Result<Option<Lease>> {
-    let path = WorktreePaths::lease_path(shared_jit, issue_id);
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => {
-            return Err(error)
-                .with_context(|| format!("Failed to read lease record at {}", path.display()))
-        }
+fn read_lease_record(paths: &WorktreePaths, issue_id: &IssueId) -> Result<Option<Lease>> {
+    let path = WorktreePaths::lease_path(&paths.shared_jit, issue_id);
+    let Some(bytes) = read_control_file(paths, &path)
+        .with_context(|| format!("Failed to read lease record at {}", path.display()))?
+    else {
+        return Ok(None);
     };
     let lease: Lease = serde_json::from_slice(&bytes)
         .with_context(|| format!("Failed to parse lease record at {}", path.display()))?;
@@ -227,31 +223,23 @@ fn read_lease_record(shared_jit: &Path, issue_id: &IssueId) -> Result<Option<Lea
 
 /// Every lease record, ordered by issue. A record removed while the directory
 /// is read is skipped.
-fn read_lease_records(shared_jit: &Path) -> Result<Vec<Lease>> {
-    lease_record_issues(shared_jit)?
+fn read_lease_records(paths: &WorktreePaths) -> Result<Vec<Lease>> {
+    lease_record_issues(paths)?
         .iter()
-        .filter_map(|issue_id| read_lease_record(shared_jit, issue_id).transpose())
+        .filter_map(|issue_id| read_lease_record(paths, issue_id).transpose())
         .collect()
 }
 
 /// The issues named by lease record file names, sorted, without reading any
 /// record. Names other than a lease record's, such as an interrupted
 /// operation's stage file, are skipped.
-fn lease_record_issues(shared_jit: &Path) -> Result<Vec<IssueId>> {
-    let dir = WorktreePaths::leases_dir(shared_jit);
-    let entries = match fs::read_dir(&dir) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => {
-            return Err(error)
-                .with_context(|| format!("Failed to list lease records in {}", dir.display()))
-        }
-    };
-    let mut issues = entries
-        .map(|entry| entry.map(|entry| WorktreePaths::lease_record_issue(&entry.file_name())))
-        .filter_map(Result::transpose)
-        .collect::<std::io::Result<Vec<_>>>()
-        .with_context(|| format!("Failed to list lease records in {}", dir.display()))?;
+fn lease_record_issues(paths: &WorktreePaths) -> Result<Vec<IssueId>> {
+    let dir = WorktreePaths::leases_dir(&paths.shared_jit);
+    let mut issues = list_control_dir(paths, &dir)
+        .with_context(|| format!("Failed to list lease records in {}", dir.display()))?
+        .iter()
+        .filter_map(|name| WorktreePaths::lease_record_issue(name))
+        .collect::<Vec<_>>();
     issues.sort();
     Ok(issues)
 }
@@ -335,12 +323,12 @@ pub struct LeaseLock {
 impl LeaseLock {
     /// The issue's stored lease, expired or stale included.
     pub fn load(&self, issue_id: &IssueId) -> Result<Option<Lease>> {
-        read_lease_record(&self.coordinator.paths.shared_jit, issue_id)
+        read_lease_record(&self.coordinator.paths, issue_id)
     }
 
     /// Every stored lease, expired and stale included, ordered by issue.
     pub fn list(&self) -> Result<Vec<Lease>> {
-        read_lease_records(&self.coordinator.paths.shared_jit)
+        read_lease_records(&self.coordinator.paths)
     }
 
     /// The issue among the stored lease records that `prefix` names, read
@@ -352,7 +340,7 @@ impl LeaseLock {
     /// matches, or [`AmbiguousIdError`](crate::storage::AmbiguousIdError) when
     /// several do.
     fn resolve_leased_issue(&self, prefix: &IssueIdPrefix) -> Result<IssueId> {
-        let issues = lease_record_issues(&self.coordinator.paths.shared_jit)?;
+        let issues = lease_record_issues(&self.coordinator.paths)?;
         crate::storage::resolve_unique_issue_id(prefix, issues.iter(), |id| Some(id.to_string()))
             .map_err(
                 |error| match error.is::<crate::storage::IssueNotFoundError>() {
@@ -630,11 +618,12 @@ impl ClaimCoordinator {
     )> {
         let order = crate::storage::guard_order::CoordinationOrderGuard::enter()
             .map_err(|error| anyhow::anyhow!("{error}"))?;
-        let lock_dir = self.paths.shared_jit.join("locks");
-        create_control_dir(&self.paths, &lock_dir)?;
-        let lock = self.locker.lock_exclusive_with_metadata(
-            &lock_dir.join("claims.lock"),
-            &self.agent_id.to_string(),
+        let lock_path = self.paths.shared_jit.join("locks").join("claims.lock");
+        let (lock_dir, _) = open_control_parent(&self.paths, &lock_path, true)?;
+        let lock = self.locker.lock_exclusive_in(
+            &lock_dir,
+            &lock_path,
+            Some(&self.agent_id.to_string()),
         )?;
         Ok((order, lock))
     }
@@ -805,10 +794,8 @@ impl ClaimCoordinator {
     /// Append `lines` to the claims log in one write.
     fn append_claim_log(&self, lines: &[u8]) -> Result<()> {
         use std::io::Write;
-        let mut file = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(self.paths.shared_jit.join("claims.jsonl"))?;
+        let mut file =
+            open_control_append(&self.paths, &self.paths.shared_jit.join("claims.jsonl"))?;
         file.write_all(lines)?;
         if self.durability == Durability::Full {
             file.sync_all()?;
@@ -827,7 +814,10 @@ impl ClaimCoordinator {
                 if !dir.try_exists()? {
                     create_control_dir(&self.paths, &dir)
                         .context("Failed to create lease directory")?;
-                    sync_directory_for(&open_dir_following(shared_jit)?, self.durability)?;
+                    sync_directory_for(
+                        &open_control_dir(&self.paths, shared_jit, false)?,
+                        self.durability,
+                    )?;
                 }
                 self.check_interruption(LeasePoint::BeforeStage)?;
                 publish_git_control_file(
@@ -848,17 +838,14 @@ impl ClaimCoordinator {
     /// Advance `claims.seq` by `count` and return the first number taken.
     fn take_claim_seqs(&self, count: u64) -> Result<u64> {
         let path = self.paths.shared_jit.join("claims.seq");
-        let last = match fs::read_to_string(&path) {
-            Ok(text) => text
+        let last = match read_control_file(&self.paths, &path)
+            .with_context(|| format!("Failed to read claim sequence at {}", path.display()))?
+        {
+            Some(bytes) => String::from_utf8_lossy(&bytes)
                 .trim()
                 .parse::<u64>()
                 .with_context(|| format!("Failed to parse claim sequence at {}", path.display()))?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => 0,
-            Err(error) => {
-                return Err(error).with_context(|| {
-                    format!("Failed to read claim sequence at {}", path.display())
-                })
-            }
+            None => 0,
         };
         publish_git_control_file(
             &self.paths,
@@ -1043,6 +1030,8 @@ impl Claimants {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::path::Path;
     use std::sync::{Arc, Barrier};
     use std::thread;
     use std::time::Duration as StdDuration;

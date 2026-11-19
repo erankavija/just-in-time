@@ -11,7 +11,8 @@
 use crate::domain::identity::WorktreeId;
 use crate::repository_state::VirtualPath;
 use crate::storage::atomic_write::{
-    create_control_dir, publish_control_file, publish_git_control_file, ControlFile, Durability,
+    open_control_parent, publish_control_file, publish_git_control_file, read_control_file,
+    ControlFile, Durability,
 };
 use crate::storage::lock::{FileLocker, LockGuard};
 use crate::storage::worktree_paths::WorktreePaths;
@@ -125,8 +126,7 @@ pub fn load_or_create_worktree_identity_with_warnings(
     let _guard = lock_git_dir_identity(paths)?;
     let current_root = paths.checkout_top_level().to_string_lossy().to_string();
 
-    if wt_file.path().exists() {
-        let mut identity = read_identity(wt_file.path())?;
+    if let Some(mut identity) = wt_file.read(paths)? {
         if identity.root == current_root {
             return Ok((identity, Vec::new()));
         }
@@ -193,6 +193,23 @@ impl IdentityFile {
             Self::GitDir(path) | Self::DataRoot(path) => path,
         }
     }
+
+    /// The recorded identity, or `None` when the file is absent; a control
+    /// directory's file is read through the control plane's no-follow path.
+    fn read(&self, paths: &WorktreePaths) -> Result<Option<WorktreeIdentity>> {
+        match self {
+            Self::GitDir(path) => read_control_file(paths, path)
+                .context("Failed to read worktree identity")?
+                .map(|bytes| {
+                    serde_json::from_slice(&bytes).context("Failed to parse worktree identity")
+                })
+                .transpose(),
+            Self::DataRoot(path) => match path.exists() {
+                true => read_identity(path).map(Some),
+                false => Ok(None),
+            },
+        }
+    }
 }
 
 /// The one resolution of a checkout's identity file.
@@ -213,9 +230,10 @@ fn lock_git_dir_identity(paths: &WorktreePaths) -> Result<Option<LockGuard>> {
     paths
         .checkout_control_dir()
         .map(|home| {
-            create_control_dir(paths, &home)
+            let lock = home.join(GIT_DIR_IDENTITY_LOCK);
+            let (dir, _) = open_control_parent(paths, &lock, true)
                 .context("Failed to create worktree identity directory")?;
-            FileLocker::with_configured_timeout().lock_exclusive(&home.join(GIT_DIR_IDENTITY_LOCK))
+            FileLocker::with_configured_timeout().lock_exclusive_in(&dir, &lock, None)
         })
         .transpose()
 }
@@ -245,11 +263,9 @@ pub fn read_worktree_id(paths: &WorktreePaths) -> Result<Option<WorktreeId>> {
     if !paths.local_jit.exists() {
         return Ok(None);
     }
-    let wt_file = identity_file(paths)?;
-    if !wt_file.path().exists() {
-        return Ok(None);
-    }
-    Ok(Some(read_identity(wt_file.path())?.worktree_id))
+    Ok(identity_file(paths)?
+        .read(paths)?
+        .map(|identity| identity.worktree_id))
 }
 
 /// Publish `identity` at `file`, fully durable, through the entry its location

@@ -3,21 +3,37 @@
 //! Detects and removes locks from dead processes using PID-based detection.
 //! Only activates when worktree/claim features are in use - zero overhead for single developers.
 
+use crate::storage::worktree_paths::WorktreePaths;
 use crate::storage::StorageWarning;
 use anyhow::Result;
+use cap_std::fs::{Dir, OpenOptions};
 use std::path::Path;
 
-/// Clean up stale lock files from dead processes
+/// [`cleanup_stale_locks`] over the `locks/` directory of `paths`' control
+/// plane, opened as [`open_control_dir`](super::atomic_write::open_control_dir)
+/// opens it; an absent directory holds no stale lock.
+///
+/// # Errors
+///
+/// The directory cannot be opened, such as through a linked `control/`, or
+/// read.
+pub fn cleanup_stale_control_locks(paths: &WorktreePaths) -> Result<Vec<StorageWarning>> {
+    let lock_dir = paths.shared_jit.join("locks");
+    if lock_dir.symlink_metadata().is_err() {
+        return Ok(Vec::new());
+    }
+    let held = super::atomic_write::open_control_dir(paths, &lock_dir, false)?;
+    cleanup_stale_locks(&held, &lock_dir)
+}
+
+/// Clean up stale lock files from dead processes in the held directory `dir`,
+/// at `lock_dir`, opening every entry without following a link.
 ///
 /// Uses two-stage detection:
 /// 1. Try to acquire lock non-blocking - if successful, lock was stale
 /// 2. If lock is held, check metadata:
 ///    - If process is dead, force remove lock
 ///    - If process is alive but lock is > 1 hour old, log error
-///
-/// # Arguments
-///
-/// * `lock_dir` - Directory containing lock files
 ///
 /// # Returns
 ///
@@ -27,78 +43,74 @@ use std::path::Path;
 ///
 /// # Errors
 ///
-/// Returns error if lock directory cannot be read
-pub fn cleanup_stale_locks(lock_dir: &Path) -> Result<Vec<StorageWarning>> {
+/// Returns error if the lock directory cannot be read
+pub(in crate::storage) fn cleanup_stale_locks(
+    dir: &Dir,
+    lock_dir: &Path,
+) -> Result<Vec<StorageWarning>> {
     use crate::storage::lock::LockMetadata;
     use chrono::Utc;
     use fs4::fs_std::FileExt;
-    use std::fs::{self, OpenOptions};
 
+    let open = |leaf: &Path, write: bool| {
+        let mut options = OpenOptions::new();
+        options.read(!write).write(write);
+        options._cap_fs_ext_follow(cap_primitives::fs::FollowSymlinks::No);
+        dir.open_with(leaf, &options)
+            .map(cap_std::fs::File::into_std)
+    };
     let mut warnings = Vec::new();
-
-    if !lock_dir.exists() {
-        return Ok(warnings);
-    }
-
-    // Iterate through lock files
-    for entry in fs::read_dir(lock_dir)? {
+    for entry in dir.entries()? {
         let entry = entry?;
-        let path = entry.path();
-
-        // Skip metadata files
-        if path.extension().is_none_or(|e| e == "meta") {
+        let leaf = std::path::PathBuf::from(entry.file_name());
+        if leaf.extension().is_none_or(|ext| ext != "lock") || !entry.file_type()?.is_file() {
             continue;
         }
-
-        // Only process .lock files
-        if path.extension().is_none_or(|ext| ext != "lock") {
-            continue;
-        }
-
-        let metadata_path = path.with_extension("lock.meta");
+        let path = lock_dir.join(&leaf);
+        let metadata_leaf = leaf.with_extension("lock.meta");
+        let remove = || {
+            let _ = dir.remove_file(&leaf);
+            let _ = dir.remove_file(&metadata_leaf);
+        };
 
         // Try to acquire lock non-blocking
-        if let Ok(file) = OpenOptions::new().write(true).open(&path) {
-            match file.try_lock_exclusive() {
-                Ok(true) => {
-                    // Lock acquired => it was stale
-                    warnings.push(StorageWarning::StaleLockRemoved { path: path.clone() });
-                    // Lock automatically released when file dropped
-                    drop(file);
-                    let _ = fs::remove_file(&path);
-                    let _ = fs::remove_file(&metadata_path);
-                }
-                Ok(false) | Err(_) => {
-                    // Lock held, check metadata
-                    if let Ok(meta_json) = fs::read_to_string(&metadata_path) {
-                        if let Ok(meta) = serde_json::from_str::<LockMetadata>(&meta_json) {
-                            // Check if process still exists
-                            if !crate::process::is_alive(meta.pid) {
-                                warnings.push(StorageWarning::LockFromDeadProcess {
-                                    pid: meta.pid,
-                                    path: path.clone(),
-                                });
-                                // Force remove (process dead, lock should be stale)
-                                let _ = fs::remove_file(&path);
-                                let _ = fs::remove_file(&metadata_path);
-                                continue;
-                            }
-
-                            // Check age (1 hour TTL for locks)
-                            let age = Utc::now().signed_duration_since(meta.created_at);
-                            if age.num_seconds() > 3600 {
-                                warnings.push(StorageWarning::LockVeryOld {
-                                    path: path.clone(),
-                                    age_secs: age.num_seconds(),
-                                    pid: meta.pid,
-                                    agent_id: meta.agent_id.clone(),
-                                });
-                                // Don't auto-remove if process exists, require manual intervention
-                            }
-                        }
-                    }
-                }
-            }
+        let Ok(file) = open(&leaf, true) else {
+            continue;
+        };
+        if file.try_lock_exclusive().unwrap_or(false) {
+            // Lock acquired => it was stale
+            warnings.push(StorageWarning::StaleLockRemoved { path });
+            drop(file);
+            remove();
+            continue;
+        }
+        // Lock held, check metadata
+        let Some(meta) = open(&metadata_leaf, false)
+            .and_then(std::io::read_to_string)
+            .ok()
+            .and_then(|json| serde_json::from_str::<LockMetadata>(&json).ok())
+        else {
+            continue;
+        };
+        if !crate::process::is_alive(meta.pid) {
+            warnings.push(StorageWarning::LockFromDeadProcess {
+                pid: meta.pid,
+                path,
+            });
+            // Force remove (process dead, lock should be stale)
+            remove();
+            continue;
+        }
+        // Check age (1 hour TTL for locks); a live process's lock is never
+        // removed automatically.
+        let age = Utc::now().signed_duration_since(meta.created_at);
+        if age.num_seconds() > 3600 {
+            warnings.push(StorageWarning::LockVeryOld {
+                path,
+                age_secs: age.num_seconds(),
+                pid: meta.pid,
+                agent_id: meta.agent_id.clone(),
+            });
         }
     }
 
@@ -110,13 +122,17 @@ mod tests {
     use super::*;
     use tempfile::TempDir;
 
+    fn held(dir: &Path) -> Dir {
+        Dir::open_ambient_dir(dir, cap_std::ambient_authority()).unwrap()
+    }
+
     #[test]
     fn test_cleanup_empty_directory() {
         let temp_dir = TempDir::new().unwrap();
         let lock_dir = temp_dir.path().join("locks");
         std::fs::create_dir(&lock_dir).unwrap();
 
-        let warnings = cleanup_stale_locks(&lock_dir).unwrap();
+        let warnings = cleanup_stale_locks(&held(&lock_dir), &lock_dir).unwrap();
         // Should succeed with no warnings
         assert!(warnings.is_empty(), "Empty directory yields no warnings");
     }
@@ -140,7 +156,7 @@ mod tests {
         };
         std::fs::write(&meta_path, serde_json::to_string_pretty(&metadata).unwrap()).unwrap();
 
-        let warnings = cleanup_stale_locks(&lock_dir).unwrap();
+        let warnings = cleanup_stale_locks(&held(&lock_dir), &lock_dir).unwrap();
 
         // Lock should be removed because it's not actually held
         assert!(!lock_path.exists(), "Lock file should be removed");
@@ -182,7 +198,7 @@ mod tests {
         };
         std::fs::write(&meta_path, serde_json::to_string_pretty(&metadata).unwrap()).unwrap();
 
-        let warnings = cleanup_stale_locks(&lock_dir).unwrap();
+        let warnings = cleanup_stale_locks(&held(&lock_dir), &lock_dir).unwrap();
 
         // Lock should be removed despite being held (dead process)
         drop(lock_file);
@@ -226,7 +242,7 @@ mod tests {
         };
         std::fs::write(&meta_path, serde_json::to_string_pretty(&metadata).unwrap()).unwrap();
 
-        let warnings = cleanup_stale_locks(&lock_dir).unwrap();
+        let warnings = cleanup_stale_locks(&held(&lock_dir), &lock_dir).unwrap();
 
         // Lock should be preserved (held by live process)
         assert!(lock_path.exists(), "Lock file should still exist");
@@ -270,7 +286,7 @@ mod tests {
         std::fs::write(&meta_path, serde_json::to_string_pretty(&metadata).unwrap()).unwrap();
 
         // Should not panic, and must surface the long-lived lock as a warning.
-        let warnings = cleanup_stale_locks(&lock_dir).unwrap();
+        let warnings = cleanup_stale_locks(&held(&lock_dir), &lock_dir).unwrap();
 
         // Lock should still exist (live process, even if old)
         assert!(lock_path.exists(), "Lock file should still exist");

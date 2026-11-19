@@ -112,19 +112,20 @@ pub struct LockGuard {
     file: Option<File>,
     #[cfg(test)]
     path: PathBuf,
-    /// Path to metadata file (if tracking enabled)
-    meta_path: Option<PathBuf>,
+    /// The metadata file beside the lock, in its held directory (if tracking
+    /// enabled).
+    meta: Option<(cap_std::fs::Dir, PathBuf)>,
 }
 
 impl LockGuard {
-    fn new(file: Option<File>, path: &Path, meta_path: Option<PathBuf>) -> Self {
+    fn new(file: Option<File>, path: &Path, meta: Option<(cap_std::fs::Dir, PathBuf)>) -> Self {
         #[cfg(not(test))]
         let _ = path;
         Self {
             file,
             #[cfg(test)]
             path: path.to_path_buf(),
-            meta_path,
+            meta,
         }
     }
 
@@ -143,8 +144,8 @@ impl Drop for LockGuard {
         }
 
         // Clean up metadata file if it exists
-        if let Some(ref meta_path) = self.meta_path {
-            let _ = std::fs::remove_file(meta_path);
+        if let Some((dir, leaf)) = self.meta.as_ref() {
+            let _ = dir.remove_file(leaf);
         }
     }
 }
@@ -255,45 +256,61 @@ impl FileLocker {
         Ok(try_lock(&file, LockMode::Shared)?.then(|| LockGuard::new(Some(file), path, None)))
     }
 
-    /// Acquire an exclusive lock with metadata tracking
+    /// Acquire an exclusive lock on `path`'s leaf in the held directory `dir`,
+    /// opening the leaf without following a link; `path` names it in errors.
     ///
-    /// Writes a `.lock.meta` file alongside the lock file containing PID,
-    /// agent ID, and timestamps for diagnostics. Metadata is automatically
-    /// cleaned up when the lock is released.
-    ///
-    /// **Note:** Only use this when claim coordination is active. Regular
-    /// locking without metadata is faster and sufficient for single-agent use.
-    ///
-    /// # Arguments
-    ///
-    /// * `path` - Path to the lock file
-    /// * `agent_id` - Agent identifier (e.g., "agent:copilot-1")
+    /// With `holder`, writes a `.lock.meta` file beside the lock the same way,
+    /// carrying PID, holder and timestamps for diagnostics, and removes it
+    /// through `dir` when the lock is released.
     ///
     /// # Errors
     ///
     /// Returns an error if:
-    /// - The file cannot be opened
+    /// - The lock or metadata leaf is a link or cannot be opened
     /// - The lock cannot be acquired within the timeout
-    /// - Metadata file cannot be written
-    pub fn lock_exclusive_with_metadata(&self, path: &Path, agent_id: &str) -> Result<LockGuard> {
-        let file = self.open_or_create(path)?;
-        self.poll_lock(&file, path, LockMode::Exclusive)?;
-
-        let meta_path = path.with_extension("lock.meta");
-        let metadata = LockMetadata {
-            pid: std::process::id(),
-            agent_id: agent_id.to_string(),
-            created_at: Utc::now(),
-            last_updated: Utc::now(),
+    /// - Metadata cannot be written
+    pub(crate) fn lock_exclusive_in(
+        &self,
+        dir: &cap_std::fs::Dir,
+        path: &Path,
+        holder: Option<&str>,
+    ) -> Result<LockGuard> {
+        let leaf = Path::new(
+            path.file_name()
+                .with_context(|| format!("{} names no lock file", path.display()))?,
+        );
+        let open = |leaf: &Path, truncate: bool| {
+            let mut options = cap_std::fs::OpenOptions::new();
+            options
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(truncate);
+            options._cap_fs_ext_follow(cap_primitives::fs::FollowSymlinks::No);
+            dir.open_with(leaf, &options)
+                .map(cap_std::fs::File::into_std)
         };
-
-        std::fs::write(
-            &meta_path,
-            serde_json::to_string_pretty(&metadata).context("Failed to serialize lock metadata")?,
-        )
-        .with_context(|| format!("Failed to write lock metadata: {}", meta_path.display()))?;
-
-        Ok(LockGuard::new(Some(file), path, Some(meta_path)))
+        let file = open(leaf, false)
+            .with_context(|| format!("Failed to open file for locking: {}", path.display()))?;
+        self.poll_lock(&file, path, LockMode::Exclusive)?;
+        let meta = holder
+            .map(|agent_id| -> Result<_> {
+                let meta_leaf = leaf.with_extension("lock.meta");
+                let metadata = LockMetadata {
+                    pid: std::process::id(),
+                    agent_id: agent_id.to_string(),
+                    created_at: Utc::now(),
+                    last_updated: Utc::now(),
+                };
+                let bytes = serde_json::to_vec_pretty(&metadata)
+                    .context("Failed to serialize lock metadata")?;
+                std::io::Write::write_all(&mut open(&meta_leaf, true)?, &bytes).with_context(
+                    || format!("Failed to write lock metadata beside {}", path.display()),
+                )?;
+                Ok((dir.try_clone()?, meta_leaf))
+            })
+            .transpose()?;
+        Ok(LockGuard::new(Some(file), path, meta))
     }
 
     /// Poll for `mode` on `file` until it is granted or the timeout expires.
@@ -835,6 +852,10 @@ mod tests {
         );
     }
 
+    fn held(temp_dir: &TempDir) -> cap_std::fs::Dir {
+        cap_std::fs::Dir::open_ambient_dir(temp_dir.path(), cap_std::ambient_authority()).unwrap()
+    }
+
     #[test]
     fn test_lock_with_metadata_writes_meta_file() {
         let temp_dir = TempDir::new().unwrap();
@@ -842,7 +863,7 @@ mod tests {
 
         let locker = FileLocker::new(Duration::from_millis(100));
         let _guard = locker
-            .lock_exclusive_with_metadata(&file_path, "agent:test-1")
+            .lock_exclusive_in(&held(&temp_dir), &file_path, Some("agent:test-1"))
             .unwrap();
 
         // Metadata file should exist
@@ -867,7 +888,7 @@ mod tests {
 
         {
             let _guard = locker
-                .lock_exclusive_with_metadata(&file_path, "agent:test-1")
+                .lock_exclusive_in(&held(&temp_dir), &file_path, Some("agent:test-1"))
                 .unwrap();
             assert!(meta_path.exists(), "Metadata should exist while locked");
         } // Lock dropped
