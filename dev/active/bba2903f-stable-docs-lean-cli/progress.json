@@ -96,14 +96,26 @@
     {
       "kind": "interface",
       "decision": "User approved absolute path as `doc dir` human output; JSON keeps `directory` (repo-relative) and `path`."
+    },
+    {
+      "kind": "rework limit",
+      "issue": "f8077672",
+      "decision": "User chose a fresh Opus worker for the 4 round-3 doc findings (round 1: 3 findings, round 2: 2, round 3: 4)."
+    },
+    {
+      "kind": "tracker data",
+      "issue": "0efc3ea2",
+      "decision": "User approved dropping 88 artifact_archive_executed lines from .jit/events.jsonl (7718097a8)."
     }
   ],
   "rework_counts": {
     "ed7f6f5f": 2,
-    "0efc3ea2": 1
+    "0efc3ea2": 1,
+    "f8077672": 2
   },
   "surfaced_pitfalls": [
-    "ed7f6f5f left archival code paths that no longer run (owner-stripping and archiving owned documents by location are gone; doc conformance removed). 0efc3ea2 deletes the remainder."
+    "ed7f6f5f left archival code paths that no longer run (owner-stripping and archiving owned documents by location are gone; doc conformance removed). 0efc3ea2 deletes the remainder.",
+    "Adopter upgrade (gf2 dry run): config load rejects an old [documentation] table (deny_unknown_fields) and record fidelity rejects artifact_archive_executed events. Per canonical-cutover no compat ships; CHANGELOG must state both breaking changes and the manual repair."
   ],
   "started_at": "2026-11-18T21:39:17.224620+00:00",
   "owner_directives": [
@@ -133,6 +145,12 @@
       "vendor": "claude",
       "model": "sonnet",
       "reason": "mechanical command removal with a server/web check; Claude turn"
+    },
+    {
+      "issue": "f8077672",
+      "vendor": "claude",
+      "model": "opus",
+      "reason": "post-limit fix round, user's choice"
     }
   ],
   "review_rounds": {
@@ -154,5 +172,8 @@
       }
     ]
   },
-  "worktree_policy": "User directive (session 2): reuse /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2 for every remaining task on a new branch worktree-agent-<id> cut from main; keep target/, clean the rest; no cache-pool seed or reclaim."
+  "worktree_policy": "User directive (session 2): reuse /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2 for every remaining task on a new branch worktree-agent-<id> cut from main; keep target/, clean the rest; no cache-pool seed or reclaim.",
+  "pending_for_47f1f24a": [
+    "Record the one-off slug method (field written, format, derivation) in a linked doc in the issue's directory; gf2 adopter will copy it."
+  ]
 }
