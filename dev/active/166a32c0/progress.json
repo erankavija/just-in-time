@@ -33,9 +33,16 @@
       "status": "rejected"
     }
   ],
-  "escalations": [],
+  "escalations": [
+    {
+      "kind": "rework past MAX_REWORK_ATTEMPTS",
+      "status": "resolved",
+      "date": "2026-11-19",
+      "decision": "owner: one more targeted round (F1, F2 only)"
+    }
+  ],
   "rework_counts": {
-    "166a32c0": 2
+    "166a32c0": 3
   },
   "surfaced_pitfalls": [],
   "started_at": "2026-11-19T00:00:00Z",
@@ -58,6 +65,15 @@
         "F2 manual move suppresses copy errors then deletes source",
         "F3 lock-meta and claim-log writes follow symlinks under control/"
       ]
+    },
+    {
+      "round": 3,
+      "verdict": "code-review FAIL at e3bfc9376; cargo-ci passed",
+      "findings": [
+        "F1 medium: concurrent first use races create_dir in DirectoryHandles::open_or_create_dir (AlreadyExists unhandled) before identity lock",
+        "F2 medium: list_control_dir/read_control_file map non-NotFound metadata errors to absent"
+      ],
+      "prior_findings": "all round-1 and round-2 findings closed"
     }
   ],
   "gates": {
