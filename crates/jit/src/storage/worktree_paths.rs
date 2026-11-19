@@ -16,8 +16,8 @@ use crate::storage::git::{Git, GitCheckout, GitError, ProbedCheckout};
 pub struct RelocatedCheckout {
     /// The checkout's top level, which is the code root unless one is selected.
     pub top_level: PathBuf,
-    /// The checkout's own git directory, which holds its identity because the
-    /// data root may serve many checkouts.
+    /// The checkout's own git directory, which holds its identity over a data
+    /// root outside every checkout, because that root may serve many.
     pub git_dir: PathBuf,
 }
 
@@ -110,18 +110,25 @@ pub struct WorktreePaths {
     /// Whether the selected data root lies in a Git checkout jit reads; false
     /// for a relocated store.
     pub git_repository: bool,
-    /// Git common directory of the data checkout or preserved relocated
-    /// coordination checkout; selecting code never changes this authority.
+    /// Git common directory of the data checkout or, over a relocated store,
+    /// of the invoking code checkout; selecting code never changes this
+    /// authority.
     pub common_dir: PathBuf,
     /// Root of current worktree
     pub worktree_root: PathBuf,
     /// Selected data root; `<worktree_root>/.jit` unless selected elsewhere.
     pub local_jit: PathBuf,
-    /// Shared control plane: <common_dir>/jit
+    /// Shared control plane: `<common dir>/jit` of the repository holding the
+    /// data root, or of the code repository for a data root outside every
+    /// repository (`@/charter/D-30`).
     pub shared_jit: PathBuf,
     /// The checkout holding the worktree root when the selected store is
     /// relocated (see [`RelocatedCheckout`]).
     pub relocated_worktree_checkout: Option<RelocatedCheckout>,
+    /// Whether the data root is the top level of its own repository, whose
+    /// common directory then holds the control plane and every checkout's
+    /// identity.
+    pub(crate) store_control_plane: bool,
     data_checkout_root: PathBuf,
     pub(crate) code_git: bool,
     code_top_level: PathBuf,
@@ -137,6 +144,7 @@ impl PartialEq for WorktreePaths {
             && self.local_jit == other.local_jit
             && self.shared_jit == other.shared_jit
             && self.relocated_worktree_checkout == other.relocated_worktree_checkout
+            && self.store_control_plane == other.store_control_plane
             && self.data_checkout_root == other.data_checkout_root
             && self.code_git == other.code_git
             && self.code_top_level == other.code_top_level
@@ -159,6 +167,7 @@ impl WorktreePaths {
             worktree_root: worktree_root.to_path_buf(),
             local_jit: data_root.to_path_buf(),
             relocated_worktree_checkout: None,
+            store_control_plane: false,
             layout_context: Arc::default(),
         }
     }
@@ -172,7 +181,8 @@ impl WorktreePaths {
     /// control; its checkout, if any, then supplies the common directory and,
     /// at its top level, the code root. A selected data root that is the top
     /// level of its own repository is classified the same way, with
-    /// `non_git_root`'s checkout supplying every Git fact.
+    /// `non_git_root`'s checkout supplying every Git fact except the control
+    /// plane, which the store repository's common directory holds.
     ///
     /// # Errors
     ///
@@ -212,7 +222,8 @@ impl WorktreePaths {
         let probed = layout_context.probe(current)?;
         // A store that is its own repository's top level is relocated like a
         // store outside every checkout: the invoking code checkout supplies the
-        // Git facts, and jit reads no store history.
+        // Git facts, and jit reads no store history. The store repository's
+        // common directory holds the control plane (`@/charter/D-30`).
         if let Some((store, data_root)) = probed.as_ref().and_then(|store| {
             selected_data_root
                 .filter(|data_root| is_top_level_of(data_root, store))
@@ -227,12 +238,11 @@ impl WorktreePaths {
                         non_git_root.to_path_buf(),
                     )
                 })?;
-            return Ok(Self::relocated(
-                layout_context,
-                data_root,
-                non_git_root,
-                Some(code_checkout),
-            ));
+            return Ok(Self {
+                shared_jit: store.common_dir.join("jit"),
+                store_control_plane: true,
+                ..Self::relocated(layout_context, data_root, non_git_root, Some(code_checkout))
+            });
         }
         let probed = match probed {
             Some(probed) => probed,
@@ -276,6 +286,7 @@ impl WorktreePaths {
             local_jit,
             shared_jit,
             relocated_worktree_checkout: None,
+            store_control_plane: false,
         })
     }
 
@@ -305,6 +316,7 @@ impl WorktreePaths {
             data_checkout_root: worktree_root.clone(),
             selected_code_root: false,
             relocated_worktree_checkout,
+            store_control_plane: false,
             shared_jit: common_dir.join("jit"),
             common_dir,
             local_jit: data_root.to_path_buf(),
@@ -451,27 +463,48 @@ impl WorktreePaths {
             },
             local_jit,
             shared_jit: self.shared_jit.clone(),
+            store_control_plane: self.store_control_plane,
         }))
     }
 
-    /// The git directory holding this checkout's identity, for a relocated
-    /// store. Any other store holds the identity of its one checkout.
+    /// The invoking checkout's own git directory, for a relocated store. Any
+    /// other store holds the identity of its one checkout.
     pub(crate) fn checkout_git_dir(&self) -> Option<&Path> {
         self.relocated_worktree_checkout
             .as_ref()
             .map(|checkout| checkout.git_dir.as_path())
     }
 
-    /// The `jit` directory under [`Self::checkout_git_dir`], holding that
-    /// checkout's identity.
+    /// The directory holding a relocated store's checkout identity: under the
+    /// control plane, keyed by the checkout's top-level path, for a store that
+    /// is its own repository; otherwise the `jit` directory under
+    /// [`Self::checkout_git_dir`].
     pub(crate) fn checkout_control_dir(&self) -> Option<PathBuf> {
-        self.checkout_git_dir().map(|git_dir| git_dir.join("jit"))
+        let checkout = self.relocated_worktree_checkout.as_ref()?;
+        Some(match self.store_control_plane {
+            true => self
+                .shared_jit
+                .join("worktrees")
+                .join(checkout_key(&checkout.top_level)),
+            false => checkout.git_dir.join("jit"),
+        })
     }
 
     /// The git directories' `jit` control directories: the shared control
-    /// plane, then [`Self::checkout_control_dir`] when there is one.
+    /// plane, then [`Self::checkout_control_dir`] when it lies elsewhere.
     pub(crate) fn git_control_dirs(&self) -> impl Iterator<Item = PathBuf> {
-        std::iter::once(self.shared_jit.clone()).chain(self.checkout_control_dir())
+        let shared = self.shared_jit.clone();
+        let checkout = self
+            .checkout_control_dir()
+            .filter(|dir| !dir.starts_with(&shared));
+        std::iter::once(shared).chain(checkout)
+    }
+
+    /// Whether the store repository's common directory holds the control plane
+    /// and the checkout identities: the data root is its own repository's top
+    /// level.
+    pub fn has_store_control_plane(&self) -> bool {
+        self.store_control_plane
     }
 
     /// Check if we're in a secondary worktree (not main worktree).
@@ -546,6 +579,19 @@ impl WorktreePaths {
     }
 }
 
+/// The key naming a checkout's identity directory: a digest of its canonical
+/// top-level path, so a checkout at another path gets another identity.
+fn checkout_key(top_level: &Path) -> String {
+    use sha2::{Digest, Sha256};
+    let canonical = top_level
+        .canonicalize()
+        .unwrap_or_else(|_| top_level.to_path_buf());
+    Sha256::digest(canonical.as_os_str().as_encoded_bytes())[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 /// The primary checkout of the repository whose Git common directory is
 /// `common_dir`: its parent, when the directory is named `.git`.
 fn primary_checkout_of(common_dir: &Path) -> Option<&Path> {
@@ -588,6 +634,7 @@ fn existing_directory_for(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_utils::{external_store_layout, store_repository_layout};
 
     #[cfg(unix)]
     fn counted_external_paths(
@@ -944,18 +991,6 @@ mod tests {
         assert_eq!(without_git.write_checkout(), None);
     }
 
-    /// `(repository, linked checkout, store outside both)` under `dir`.
-    fn external_store_layout(
-        dir: &Path,
-    ) -> (crate::test_harness::git::GitRepository, PathBuf, PathBuf) {
-        let repository = crate::test_harness::git::GitRepository::init(dir.join("repo"));
-        repository.write("base", "base").commit("base");
-        let linked = dir.join("linked");
-        repository.git(&["worktree", "add", "-q", linked.to_str().unwrap()]);
-        let store = dir.join("store");
-        (repository, linked, store)
-    }
-
     #[test]
     fn test_detect_for_external_store_from_primary_locates_claims_in_its_common_dir() {
         let dir = tempfile::tempdir().unwrap();
@@ -1039,16 +1074,6 @@ mod tests {
         assert!(!paths.is_primary_worktree_path(&linked).unwrap());
     }
 
-    /// `(code repository, linked checkout, store)` under `dir`, where the store
-    /// is the top level of its own Git repository mounted at the primary's `.jit`.
-    fn store_repository_layout(
-        dir: &Path,
-    ) -> (crate::test_harness::git::GitRepository, PathBuf, PathBuf) {
-        let (repository, linked, _) = external_store_layout(dir);
-        let store = crate::test_harness::git::GitRepository::init(repository.root().join(".jit"));
-        (repository, linked, store.root().to_path_buf())
-    }
-
     #[test]
     fn test_layout_probe_maps_only_a_linked_checkout_to_its_primary() {
         let dir = tempfile::tempdir().unwrap();
@@ -1097,18 +1122,24 @@ mod tests {
         assert_eq!(paths.local_jit, store);
         assert_eq!(paths.worktree_root, repository.root());
         assert_eq!(paths.checkout_top_level(), repository.root());
-        assert_eq!(paths.shared_jit, repository.root().join(".git/jit"));
+        assert_eq!(paths.common_dir, repository.root().join(".git"));
+        assert_eq!(paths.shared_jit, store.join(".git/jit"));
         assert_eq!(
             paths.checkout_git_dir(),
             Some(repository.root().join(".git").as_path())
         );
+        assert!(paths
+            .checkout_control_dir()
+            .unwrap()
+            .starts_with(store.join(".git/jit/worktrees")));
         assert!(!paths.is_worktree());
         assert!(!paths.holds_linked_store());
         assert_eq!(paths.primary_data_root().unwrap(), None);
     }
 
     #[test]
-    fn test_detect_for_data_root_of_store_repository_from_linked_checkout_keeps_its_own_git_dir() {
+    fn test_detect_for_data_root_of_store_repository_from_linked_checkout_shares_the_store_control_plane(
+    ) {
         let dir = tempfile::tempdir().unwrap();
         let dir = dir.path().canonicalize().unwrap();
         let (repository, linked, store) = store_repository_layout(&dir);
@@ -1116,7 +1147,7 @@ mod tests {
         let paths = WorktreePaths::detect_for_data_root(&store, &linked).unwrap();
 
         assert_eq!(paths.checkout_top_level(), linked);
-        assert_eq!(paths.shared_jit, repository.root().join(".git/jit"));
+        assert_eq!(paths.shared_jit, store.join(".git/jit"));
         assert!(paths
             .checkout_git_dir()
             .unwrap()
@@ -1124,6 +1155,33 @@ mod tests {
         assert!(paths.is_worktree());
         assert!(!paths.holds_linked_store());
         assert_eq!(paths.primary_data_root().unwrap(), None);
+    }
+
+    #[test]
+    fn test_checkout_control_dir_over_store_repository_is_keyed_by_the_checkout_top_level() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path().canonicalize().unwrap();
+        let (repository, linked, store) = store_repository_layout(&dir);
+        let subdirectory = linked.join("sub");
+        std::fs::create_dir(&subdirectory).unwrap();
+        let control_dir = |invocation: &Path| {
+            WorktreePaths::detect_for_data_root(&store, invocation)
+                .unwrap()
+                .checkout_control_dir()
+                .unwrap()
+        };
+
+        let primary = control_dir(repository.root());
+        let linked_dir = control_dir(&linked);
+
+        assert_ne!(primary, linked_dir);
+        assert_eq!(control_dir(&subdirectory), linked_dir);
+        let projected = WorktreePaths::detect_for_data_root(&store, repository.root())
+            .unwrap()
+            .for_worktree_root(linked.clone())
+            .unwrap()
+            .unwrap();
+        assert_eq!(projected.checkout_control_dir().unwrap(), linked_dir);
     }
 
     #[test]

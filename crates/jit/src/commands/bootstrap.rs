@@ -576,7 +576,7 @@ mod tests {
         assert_eq!(from_environment.layout.worktree_root(), environment);
         assert_eq!(
             from_environment.worktree_paths.shared_jit,
-            temp.path().canonicalize().unwrap().join(".git/jit")
+            temp.path().canonicalize().unwrap().join(".jit/.git/jit")
         );
     }
 

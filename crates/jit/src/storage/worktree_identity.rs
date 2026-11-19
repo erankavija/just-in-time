@@ -1,9 +1,12 @@
 //! Worktree identity generation and persistence.
 //!
 //! A data root inside a checkout has one owner and holds its identity. A
-//! relocated data root can serve many, so each keeps its identity in its own
-//! git directory, which `git worktree move` keeps and `git worktree add`
-//! creates fresh.
+//! relocated data root can serve many checkouts. Over a data root outside
+//! every repository, each keeps its identity in its own git directory, which
+//! `git worktree move` keeps and `git worktree add` creates fresh. Over a data
+//! root that is its own repository, the store's control plane keeps each
+//! checkout's identity keyed by its top-level path, so a checkout at a new
+//! path gets a new identity (`@/charter/D-30`).
 
 use crate::domain::identity::WorktreeId;
 use crate::repository_state::VirtualPath;
@@ -178,7 +181,7 @@ fn is_copied_identity(paths: &WorktreePaths, identity: &WorktreeIdentity) -> boo
 
 /// Where a checkout's identity file lives; see the module docs.
 enum IdentityFile {
-    /// Under the checkout's own git directory.
+    /// Under a git control directory ([`WorktreePaths::checkout_control_dir`]).
     GitDir(PathBuf),
     /// In the data root.
     DataRoot(PathBuf),
@@ -192,8 +195,10 @@ impl IdentityFile {
     }
 }
 
-/// The one resolution of a checkout's identity file.
+/// The one resolution of a checkout's identity file. Refuses while the
+/// control-plane migration awaits `jit recover`.
 fn identity_file(paths: &WorktreePaths) -> Result<IdentityFile> {
+    crate::storage::control_plane_migration::require_migrated(paths)?;
     let leaf = VirtualPath::WORKTREE_IDENTITY;
     if let Some(home) = paths.checkout_control_dir() {
         return Ok(IdentityFile::GitDir(home.join(leaf.relative().as_path())));
@@ -204,8 +209,8 @@ fn identity_file(paths: &WorktreePaths) -> Result<IdentityFile> {
     ))
 }
 
-/// Lock the identity of a checkout keeping it in its git directory, creating
-/// that directory's identity home. Other layouts take no lock.
+/// Lock the identity of a relocated store's checkout, creating its identity
+/// directory. A data root in a checkout takes no lock.
 fn lock_git_dir_identity(paths: &WorktreePaths) -> Result<Option<LockGuard>> {
     paths
         .checkout_control_dir()
@@ -214,6 +219,16 @@ fn lock_git_dir_identity(paths: &WorktreePaths) -> Result<Option<LockGuard>> {
             FileLocker::with_configured_timeout().lock_exclusive(&home.join(GIT_DIR_IDENTITY_LOCK))
         })
         .transpose()
+}
+
+/// Where the checkout `paths` selects records its identity.
+///
+/// # Errors
+///
+/// As [`read_worktree_id`] for an unreadable data root, or while the
+/// control-plane migration awaits `jit recover`.
+pub fn identity_path(paths: &WorktreePaths) -> Result<PathBuf> {
+    Ok(identity_file(paths)?.path().to_path_buf())
 }
 
 fn read_identity(file: &Path) -> Result<WorktreeIdentity> {
