@@ -93,10 +93,8 @@ pub struct WorktreeInfo {
     pub is_main_worktree: Option<bool>,
     /// Shared `.git` directory path; absent without a commit.
     pub common_dir: Option<String>,
-    /// Machine-local claims control plane: `jit` under the Git common
-    /// directory of the repository holding the data root, or of the code
-    /// repository for a data root outside every repository; absent without
-    /// claims coordination.
+    /// Machine-local claims control plane for the active layout (see
+    /// `WorktreePaths::shared_jit`); absent without claims coordination.
     pub control_plane: Option<String>,
     /// The file recording this checkout's worktree identity; absent with the
     /// identity.
