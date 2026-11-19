@@ -1,0 +1,66 @@
+{
+  "epic_id": "166a32c0-9555-488b-a53d-beda83b0332f",
+  "epic_short_id": "166a32c0",
+  "current_wave": 1,
+  "waves": [
+    {
+      "wave_number": 1,
+      "issues": [
+        {
+          "id": "166a32c0-9555-488b-a53d-beda83b0332f",
+          "short_id": "166a32c0",
+          "title": "A separate store keeps its claims and leases out of the code repository's Git directory",
+          "status": "rework-1",
+          "dispatch": {
+            "vendor": "anthropic",
+            "model": "opus",
+            "reason": "contract change, concurrency-critical lease migration; code-review gate is Codex gpt-6.1-sol"
+          }
+        }
+      ]
+    }
+  ],
+  "decisions": [
+    "Owner decision (2026-11-19): control plane and per-checkout identities for a store that is its own repository's top level live in gitignored <data root>/control/ (replaces the earlier store .git/jit/ choice)",
+    "Migration in one named module, performed by jit recover; control-plane commands refuse while legacy state remains",
+    "Owner decision (2026-11-19): no migration code; REQ-05 amended to a manual move procedure in the separate-store guide; a4dfa8a0 rejected (wont-fix)"
+  ],
+  "created_during_execution": [
+    {
+      "short_id": "a4dfa8a0",
+      "title": "Remove the store-repository control-plane migration after v1.0",
+      "reason": "canonical-cutover removal condition; under milestone v1.1, depends on 166a32c0",
+      "status": "rejected"
+    }
+  ],
+  "escalations": [],
+  "rework_counts": {
+    "166a32c0": 2
+  },
+  "surfaced_pitfalls": [],
+  "started_at": "2026-11-19T00:00:00Z",
+  "review_rounds": [
+    {
+      "round": 1,
+      "verdict": "FAIL",
+      "findings": [
+        "location built as store .git/jit/ instead of owner-decided .jit/control/",
+        "REQ-02: git status may refresh code .git/index",
+        "REQ-05: prunable checkouts' identities not migrated",
+        "removal condition untracked (a4dfa8a0 created)"
+      ]
+    },
+    {
+      "round": 2,
+      "verdict": "code-review FAIL (run 10a00296)",
+      "findings": [
+        "F1 stale: reviewer read pre-amendment REQ-05 from the branch's tracker copy",
+        "F2 manual move suppresses copy errors then deletes source",
+        "F3 lock-meta and claim-log writes follow symlinks under control/"
+      ]
+    }
+  ],
+  "gates": {
+    "cargo-ci": "passed at 35eb792f4"
+  }
+}
