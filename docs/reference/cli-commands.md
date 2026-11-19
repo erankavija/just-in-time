@@ -2751,8 +2751,6 @@ Scoping filters which nodes are **listed**, not how they **resolve**: resolution
 always runs over the whole repository. A scoped node therefore keeps its
 repository-wide `parent`, `cluster`, and `children`, any of which may name an
 issue outside the listed subtree — the root's own `parent` is the usual case.
-The same caveat applies to any consumer that filters the nodes of
-`jit query all --full`.
 
 JSON uses the list envelope `{"count": N, "root": <id|null>, "nodes": [...]}`,
 where each node is:

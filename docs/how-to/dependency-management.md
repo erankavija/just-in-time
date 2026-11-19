@@ -299,8 +299,9 @@ jit dep add $D $C
 
 **Basic rendering:**
 ```bash
-# Render the entire graph, every issue as a node (an edge runs from an issue to each of its dependencies)
-jit query all --full --json | jq -r '"digraph deps {", (.issues[] | .id[0:8] as $id | "  \"\($id)\";", (.dependencies[]? | "  \"\($id)\" -> \"\(.[0:8])\";")), "}"' > deps.dot
+# Render the entire graph, every issue as a node (an edge runs from an issue to each of its dependencies).
+# The default listing hides archived issues, so list them too.
+{ jit query all --full --json; jit query all --state archived --full --json; } | jq -s -r '"digraph deps {", (.[].issues[] | .id[0:8] as $id | "  \"\($id)\";", (.dependencies[]? | "  \"\($id)\" -> \"\(.[0:8])\";")), "}"' > deps.dot
 
 # View with Graphviz
 dot -Tpng deps.dot -o deps.png
@@ -325,7 +326,7 @@ dot -Tpdf deps.dot -o deps.pdf
 **For web-based visualization:**
 ```bash
 # Render to Mermaid format
-jit query all --full --json | jq -r '"graph TD", (.issues[] | .id[0:8] as $id | "  \($id)", (.dependencies[]? | "  \($id) --> \(.[0:8])"))' > deps.mmd
+{ jit query all --full --json; jit query all --state archived --full --json; } | jq -s -r '"graph TD", (.[].issues[] | .id[0:8] as $id | "  \($id)", (.dependencies[]? | "  \($id) --> \(.[0:8])"))' > deps.mmd
 
 # View in Mermaid Live Editor
 # https://mermaid.live/
