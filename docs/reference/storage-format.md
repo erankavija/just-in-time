@@ -150,8 +150,7 @@ records recover without a code root.
 
 A command that changes the repository, and `jit recover`, opens a mutation
 session, and a session that opens over a leftover record applies it before
-serving the command. `jit snapshot export` publishes, so it reads under that
-session's lock. Application is idempotent, so an interrupted application
+serving the command. Application is idempotent, so an interrupted application
 converges on the same state when repeated. A leftover record that does not
 parse, including one whose own write was interrupted, is refused: the session
 open fails with an error naming the record. Repository discovery, including
@@ -179,11 +178,10 @@ commands read through the driver:
 - `jit issue batch-create --dry-run`
 - `jit profile apply --dry-run` and `jit profile diff`
 - `jit profile add --dry-run` and `jit profile pack --dry-run`
-- the declarations of `jit graph tree`, `jit graph export`, `jit query
+- the declarations of `jit graph tree`, `jit query
   strategic`, `jit query divergence`, `jit item list`, `jit item search`,
   `jit item show`, `jit item resolve`, `jit issue show`, `jit doc list`,
-  `jit doc show`, `jit doc dir`, `jit doc history`,
-  `jit doc diff`, `jit label namespaces` and `jit config show-hierarchy`
+  `jit doc dir` and `jit config show-hierarchy`
 - the declarations of the server's `/graph`, `/config/hierarchy`,
   `/config/namespaces`, issue and document routes
 
@@ -264,7 +262,7 @@ shape**. Three rules govern how it reaches a command's `--json` output:
 
 - **Every command that hands back a stored issue record verbatim emits it
   under `gates_required` / `gates_status`.** Current members: the `--full`
-  record dumps (`jit graph export --format json --full`; `jit query all`,
+  record dumps (`jit query all`,
   `available`, `strategic`, and `closed` with `--full`, including the
   bare `jit query --full` spelling that defaults to `all`; `jit issue
   list --full` and its top-level `jit list --full` alias; `jit issue
@@ -287,11 +285,6 @@ shape**. Three rules govern how it reaches a command's `--json` output:
 reason-enriched `--full`) build on the lean summary projection and carry no
 gate-list fields at all — a blocking gate appears only as a `blocked_reasons`
 entry.
-
-`jit graph export --format batch` is not an issue-view projection but a
-[batch-create seed](cli-commands.md#batch-format): its `gates` field is the
-plain array of gate **keys** each node requires (the shape batch creation
-consumes), carrying no per-gate status, so none of the three rules above apply.
 
 So reading `gates_required` from `jit issue show --json` finds nothing. `jit
 --schema` declares, per command, which of the two shapes it emits; see
@@ -354,7 +347,7 @@ discovery. JIT classifies the selected data root by its Git checkout:
   of its own Git repository, such as a `.jit/` store repository mounted in a
   code checkout and ignored by it. The Git checkout containing the invocation
   supplies every Git fact: code root, branch, worktree identity, claims
-  coordination and the checkouts `jit worktree list` and `jit validate --leases`
+  coordination and the checkouts `git worktree list` and `jit validate --leases`
   enumerate. JIT reads no history of a store repository, so `jit hooks install`
   refuses with `REQUIRES_GIT`. A relocated store belongs to no linked checkout,
   so the [linked-checkout write policy](configuration.md#write_policy) never
@@ -428,7 +421,11 @@ which of their violations block operations. See
 
 ## Event Log Format
 
-`events.jsonl` is the append-only event log. Its serialization — JSON Lines, one
+`.jit/events.jsonl`, under the data root, is the append-only event log. Each
+line is one JSON object, newline-terminated, carrying a `type` tag, its own `id`
+and a `timestamp`, with the remaining fields flat on the object; a script reads
+it with `tail` and `jq` (`jq -c 'select(.issue_id == "<id>")' .jit/events.jsonl`).
+Its serialization — JSON Lines, one
 tagged record per line, with sample records — is specified in
 [Storage Record Layout](storage-records.md#event-log-records); the tag
 vocabulary, each tag's scope, and which tags carry an `issue_id` are the
@@ -478,7 +475,7 @@ These paths hold history; the table names their readers.
 
 | Path | Readers |
 |------|---------|
-| `.jit/events.jsonl` | `jit events tail`, `jit events query`; `jit worktree store-divergence` reads the compared stores' logs; whole-repository `jit validate` and the `repository_validation` checker read the whole log for record fidelity |
+| `.jit/events.jsonl` | `jit worktree store-divergence` reads the compared stores' logs; whole-repository `jit validate` and the `repository_validation` checker read the whole log for record fidelity |
 | `.jit/gate-runs/` | `jit gate status <id> --all` or `--limit <N>` and the server's gate-run list (`GET /api/issues/:id/gate-runs`) read an issue's run history; whole-repository `jit validate` and `repository_validation` read every gate-run and verdict record for fidelity |
 | `.jit/tmp/` | Can hold appended event bytes in `redo.record`; mutating commands and `jit recover` read a pending record to complete publication |
 | `.git/jit/claims.jsonl` | None; no command reads claim history |
@@ -488,8 +485,6 @@ Ordinary commands address current records by key, including named gate runs
 and verdict records under `gate-runs/`, rather than scanning history. Issue
 operations read only the event log's length and final line, without parsing a
 record, to locate the committed append position and detect concurrent changes.
-Default `jit search` excludes the data-root history paths above; explicit file
-selection can include them (see [Repository Search](cli-commands.md#repository-search)).
 
 ## Gate Registry
 

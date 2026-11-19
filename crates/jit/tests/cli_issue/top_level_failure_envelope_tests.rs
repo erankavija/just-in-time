@@ -30,7 +30,7 @@ fn test_propagated_config_parse_failure_emits_registered_envelope_and_empty_stde
     .expect("corrupt repository config");
 
     let output = repository
-        .command(["label", "namespaces", "--json"])
+        .command(["config", "show", "--json"])
         .output()
         .expect("run propagated failure fixture");
 
@@ -55,7 +55,7 @@ fn test_propagated_config_parse_failure_without_json_writes_one_stderr_diagnosti
     .expect("corrupt repository config");
 
     let output = repository
-        .command(["label", "namespaces"])
+        .command(["config", "show"])
         .output()
         .expect("run propagated human-mode failure fixture");
 

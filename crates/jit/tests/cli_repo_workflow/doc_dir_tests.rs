@@ -1,10 +1,4 @@
-//! Integration tests for the read-only `jit doc` commands
-//!
-//! Tests for:
-//! - doc show without git
-//! - doc show with git
-//! - doc show with --at commit
-//! - doc dir, the issue document directory resolver
+//! Integration tests for `jit doc dir`, the issue document directory resolver.
 //!
 //! The issue and directory fixtures below are crate-visible: the sibling
 //! `issue_documents_cli_tests` module resolves directories through the same
@@ -13,88 +7,6 @@ use jit::domain::identity::IssueId;
 use jit::test_cli::JitCli;
 use std::fs;
 use std::path::PathBuf;
-
-#[test]
-fn test_doc_show_without_git() {
-    let cli = JitCli::initialised().unwrap();
-    let issue_id = cli
-        .create_issue(["--title", "Test Issue"])
-        .unwrap()
-        .parse::<IssueId>()
-        .unwrap();
-    let short_id = issue_id.short_id();
-    fs::write(
-        cli.root().join("design.md"),
-        "# Design Document\n\nThis is a test document.",
-    )
-    .unwrap();
-    cli.run([
-        "doc",
-        "add",
-        short_id,
-        "design.md",
-        "--label",
-        "Design Doc",
-        "--doc-type",
-        "design",
-    ])
-    .unwrap();
-
-    let document = cli
-        .run_json(["doc", "show", short_id, "design.md"])
-        .unwrap();
-    assert!(document["content"]
-        .as_str()
-        .unwrap()
-        .contains("# Design Document"));
-    assert_eq!(document["commit"], "working-tree");
-
-    cli.run([
-        "doc",
-        "add",
-        short_id,
-        "design.md",
-        "--commit",
-        "HEAD",
-        "--skip-scan",
-    ])
-    .unwrap();
-    let output = cli
-        .command(["doc", "show", short_id, "design.md"])
-        .output()
-        .unwrap();
-    assert!(!output.status.success(), "a pinned read requires git");
-}
-
-#[test]
-fn test_doc_show_with_git() {
-    let cli = JitCli::initialised().unwrap();
-    cli.init_git().unwrap();
-    let issue_id = cli
-        .create_issue(["--title", "Test Issue"])
-        .unwrap()
-        .parse::<IssueId>()
-        .unwrap();
-    let short_id = issue_id.short_id();
-    fs::write(
-        cli.root().join("design.md"),
-        "# Design Document\n\nCommitted content.",
-    )
-    .unwrap();
-    cli.git(["add", "design.md"]).unwrap();
-    cli.git(["commit", "-q", "-m", "Add design doc"]).unwrap();
-    cli.run(["doc", "add", short_id, "design.md"]).unwrap();
-
-    let output = cli
-        .command(["doc", "show", short_id, "design.md"])
-        .output()
-        .unwrap();
-
-    assert!(output.status.success());
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("# Design Document"));
-    assert!(stdout.contains("Committed content"));
-}
 
 /// Every string leaf in `payload`, so a rejection can be asserted to carry a
 /// diagnostic naming the offending input without pinning the envelope's member
@@ -238,60 +150,4 @@ fn test_doc_dir_rejects_an_unknown_issue_identifier() {
             .any(|text| text.contains(unknown)),
         "the rejection names the identifier: {payload}"
     );
-}
-
-fn failure_of(output: &std::process::Output) -> serde_json::Value {
-    serde_json::from_slice(&output.stdout).expect("failure envelope on stdout")
-}
-
-#[test]
-fn test_doc_show_missing_document_reports_document_not_found() {
-    let cli = JitCli::initialised().unwrap();
-    let issue_id = cli.create_issue(["--title", "Test"]).unwrap();
-
-    let output = cli
-        .command([
-            "doc",
-            "show",
-            issue_id.as_str(),
-            "docs/missing.md",
-            "--json",
-        ])
-        .output()
-        .unwrap();
-
-    let code = jit::output::ErrorCode::DocumentNotFound;
-    assert_eq!(failure_of(&output)["error"]["code"], code.as_str());
-    assert_eq!(output.status.code(), Some(code.exit_code() as i32));
-}
-
-#[cfg(unix)]
-#[test]
-fn test_doc_show_document_outside_repository_reports_invalid_argument() {
-    let cli = JitCli::initialised().unwrap();
-    let issue_id = cli.create_issue(["--title", "Test"]).unwrap();
-    let outside = tempfile::tempdir().unwrap();
-    fs::write(outside.path().join("secret.md"), "# outside").unwrap();
-    let link = cli.root().join("escape");
-    fs::create_dir(&link).unwrap();
-    fs::write(link.join("secret.md"), "# inside").unwrap();
-    cli.run(["doc", "add", issue_id.as_str(), "escape/secret.md"])
-        .unwrap();
-    fs::remove_dir_all(&link).unwrap();
-    std::os::unix::fs::symlink(outside.path(), &link).unwrap();
-
-    let output = cli
-        .command([
-            "doc",
-            "show",
-            issue_id.as_str(),
-            "escape/secret.md",
-            "--json",
-        ])
-        .output()
-        .unwrap();
-
-    let code = jit::output::ErrorCode::InvalidArgument;
-    assert_eq!(failure_of(&output)["error"]["code"], code.as_str());
-    assert_eq!(output.status.code(), Some(code.exit_code() as i32));
 }

@@ -519,8 +519,8 @@ const NON_REPOSITORY_WRITES: [WriteClass; 9] = [
     (
         "export",
         &["ExternalExportPath", "tempfile::"],
-        "an export destination is proven outside both roots before it is typed, and a \
-         snapshot is staged in a private temporary directory",
+        "an export destination is proven outside both roots before it is typed, and an \
+         archive is staged in a private temporary directory",
     ),
     (
         "build script",
@@ -541,12 +541,7 @@ const NON_REPOSITORY_WRITES: [WriteClass; 9] = [
 /// identity, debris, server-state, and data-root control-file targets live
 /// inside the data root, where creating a parent directory can create the root
 /// itself.
-const OUTSIDE_ROOT_WRITES: [&str; 4] = [
-    "claims control plane",
-    "git directory",
-    "export",
-    "build script",
-];
+const OUTSIDE_ROOT_WRITES: [&str; 3] = ["claims control plane", "git directory", "build script"];
 
 /// Directory creations inside a repository root whose target is never the
 /// data root itself.

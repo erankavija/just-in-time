@@ -295,12 +295,12 @@ jit dep add $D $C
 
 ## Visualize Dependency Graphs
 
-### Export to Graphviz (DOT Format)
+### Render to Graphviz (DOT Format)
 
-**Basic export:**
+**Basic rendering:**
 ```bash
-# Export entire graph
-jit graph export --format dot --output deps.dot
+# Render the entire graph (an edge runs from an issue to each of its dependencies)
+jit query all --full --json | jq -r '"digraph deps {", (.issues[] | .id[0:8] as $id | (.dependencies[]? | "  \"\($id)\" -> \"\(.[0:8])\";")), "}"' > deps.dot
 
 # View with Graphviz
 dot -Tpng deps.dot -o deps.png
@@ -320,12 +320,12 @@ dot -Tsvg deps.dot -o deps.svg
 dot -Tpdf deps.dot -o deps.pdf
 ```
 
-### Export to Mermaid
+### Render to Mermaid
 
 **For web-based visualization:**
 ```bash
-# Export to Mermaid format
-jit graph export --format mermaid --output deps.mmd
+# Render to Mermaid format
+jit query all --full --json | jq -r '"graph TD", (.issues[] | .id[0:8] as $id | (.dependencies[]? | "  \($id) --> \(.[0:8])"))' > deps.mmd
 
 # View in Mermaid Live Editor
 # https://mermaid.live/
@@ -381,10 +381,10 @@ jit query all --label "epic:auth" --json | process_graph
 
 **Simplify visualization:**
 ```bash
-# Hide done issues in exports
+# Hide done issues in the rendering
 jit query all --json | \
   jq -r '.issues[] | select(.state == "backlog" or .state == "ready" or .state == "in_progress") | .id' | \
-  # Filter graph export to these IDs only
+  # Filter the rendered graph to these IDs only
 ```
 
 ## Find Blocking Issues
@@ -481,8 +481,8 @@ jit graph roots --json | jq -r '.roots[] | .id' | \
 
 **Find longest chain (bottleneck):**
 ```bash
-# Export graph and analyze
-jit graph export --format dot --output deps.dot
+# Render graph and analyze
+jit query all --full --json | jq -r '"digraph deps {", (.issues[] | .id[0:8] as $id | (.dependencies[]? | "  \"\($id)\" -> \"\(.[0:8])\";")), "}"' > deps.dot
 
 # Use external tools to find longest path
 # Or manually inspect for deepest chains
@@ -617,8 +617,8 @@ jit dep rm $ISSUE $REDUNDANT_DEP
 
 **Strategy 2: Rebuild from scratch**
 ```bash
-# Export current dependencies
-jit graph export --format dot > backup.dot
+# Save current dependencies
+jit query all --full --json > backup.json
 
 # Remove all dependencies for an issue
 jit issue show $ISSUE --json | \

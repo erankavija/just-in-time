@@ -69,8 +69,6 @@ impl Fixture {
             None,
             false,
         )?;
-        fs::write(repo.path().join("docs/guide.md"), "![image](image.png)\n")?;
-        fs::write(repo.path().join("docs/image.png"), "image")?;
         executor.gates().define_gate(
             &"bundled".parse()?,
             "Bundled".into(),
@@ -158,12 +156,6 @@ fn test_mutations_append_over_unparseable_history_without_capturing_the_whole_lo
             f.executor
                 .documents()
                 .remove_document_reference(&f.issue, "docs/guide.md")?;
-            Ok(())
-        }),
-        ("document rescan", |f| {
-            f.executor
-                .documents()
-                .list_document_assets(&f.issue, "docs/guide.md", true)?;
             Ok(())
         }),
         ("gate evaluation", |f| {

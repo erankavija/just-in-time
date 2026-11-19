@@ -1,5 +1,4 @@
 mod ai_review_verdict_tests;
-mod batch_export_tests;
 mod content_format_dispatch;
 mod content_parser_cross_format;
 mod document_event_log_tests;

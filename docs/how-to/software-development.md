@@ -325,7 +325,7 @@ jit query all --label "milestone:v1.0" --json | \
 
 ```bash
 # Find longest dependency chain
-jit graph export --format mermaid > v1-deps.mmd
+jit query all --full --json | jq -r '"graph TD", (.issues[] | .id[0:8] as $id | (.dependencies[]? | "  \($id) --> \(.[0:8])"))' > v1-deps.mmd
 
 # Find issues blocking multiple others
 jit query all --label "milestone:v1.0" --full --json | \

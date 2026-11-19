@@ -20,7 +20,7 @@ to shared state. The tags whose records carry no `issue_id` are exactly:
 - `linked_checkout_write_overridden` (repository)
 - `files_published` (repository)
 
-A `jit events query --issue-id <ID>` filter therefore never returns them.
+Filtering the log by `issue_id` therefore never returns them.
 
 | Tag | Scope | `issue_id` | Emitted when |
 | --- | --- | --- | --- |
@@ -47,5 +47,5 @@ A `jit events query --issue-id <ID>` filter therefore never returns them.
 | `files_published` | repository | no | A write that records no domain event, such as `jit config set` or `jit project render`, reached its commit point; the record names the sorted repository-relative paths it wrote, made or deleted. |
 
 For the commands that read the log, see
-[Event Log Commands](cli-commands.md#event-log-commands); for the file's place in
+[Event Log](cli-commands.md#event-log); for the file's place in
 the `.jit/` layout, see [Storage Format](storage-format.md#event-log-format).

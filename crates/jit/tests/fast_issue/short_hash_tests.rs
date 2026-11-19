@@ -85,27 +85,19 @@ fn test_cli_every_issue_id_argument_rejects_a_short_prefix_before_reading_record
         &["doc", "add", SHORT, "d.md"],
         &["doc", "list", SHORT],
         &["doc", "remove", SHORT, "d.md"],
-        &["doc", "show", SHORT, "d.md"],
         &["doc", "dir", SHORT],
-        &["doc", "history", SHORT, "d.md"],
-        &["doc", "diff", SHORT, "d.md", "--from", "HEAD"],
-        &["doc", "assets", "list", SHORT, "d.md"],
         &["doc", "check-links", "--scope", "issue:{short}"],
         &["graph", "deps", SHORT],
         &["graph", "rdeps", SHORT],
         &["graph", "tree", SHORT],
-        &["graph", "export", "--scope", SHORT],
-        &["graph", "export", "--format", "batch", "--scope", SHORT],
         &["validate", SHORT],
         &["validate", "--scope", SHORT],
         &["validate", SHORT, "--rule", "r"],
         &["validate", SHORT, "--explain"],
         &["item", "show", "{short}/x"],
-        &["events", "query", "--issue-id", SHORT],
         &["claim", "acquire", SHORT, "--agent-id", "agent:a"],
         &["claim", "release", SHORT],
         &["claim", "status", "--issue", SHORT],
-        &["snapshot", "export", "--scope", "issue:{short}"],
     ];
 
     let cli = JitCli::initialised().unwrap();
@@ -172,12 +164,6 @@ fn assert_rejects_too_short_prefix(cli: &JitCli, args: &[&str]) {
     assert!(!output.status.success(), "{args:?}: {output:?}");
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(envelope["error"]["code"], "INVALID_ID_PREFIX", "{args:?}");
-}
-
-fn events_of(cli: &JitCli, filter: &str) -> serde_json::Value {
-    cli.run_json(["events", "query", "--issue-id", filter])
-        .unwrap()["events"]
-        .clone()
 }
 
 /// `dep add` resolves each target prefix at the CLI.
@@ -267,49 +253,6 @@ fn test_cli_validate_resolves_short_prefixes() {
     }
 }
 
-/// The event-query issue filter resolves a short prefix or any spelling of a
-/// live issue's id to that issue's events.
-#[test]
-fn test_cli_events_query_issue_filter_resolves_short_prefix_and_any_spelling() {
-    let cli = JitCli::initialised().unwrap();
-    let id = cli.create_issue(["Filtered"]).unwrap();
-    cli.create_issue(["Unrelated"]).unwrap();
-
-    let events = events_of(&cli, id.as_str());
-    assert!(events.as_array().is_some_and(
-        |events| !events.is_empty() && events.iter().all(|e| e["issue_id"] == id.as_str())
-    ));
-    for spelling in [
-        short(&id),
-        id.as_str().to_uppercase(),
-        id.as_str().replace('-', ""),
-    ] {
-        assert_eq!(events_of(&cli, &spelling), events, "{spelling}");
-    }
-    assert_rejects_too_short_prefix(&cli, &["events", "query", "--issue-id", "{short}"]);
-}
-
-/// An event-query issue filter naming a deleted issue still selects its events,
-/// in any spelling.
-#[test]
-fn test_cli_events_query_issue_filter_matches_a_deleted_issue_in_any_spelling() {
-    let cli = JitCli::initialised().unwrap();
-    let id = cli.create_issue(["Deleted"]).unwrap();
-    let deleted = cli
-        .command_with_env(
-            ["issue", "delete", id.as_str()],
-            [("JIT_ALLOW_DELETION", "1")],
-        )
-        .output()
-        .unwrap();
-    assert!(deleted.status.success(), "{deleted:?}");
-
-    let events = events_of(&cli, &id.as_str().to_uppercase());
-    assert!(events.as_array().is_some_and(
-        |events| !events.is_empty() && events.iter().all(|e| e["issue_id"] == id.as_str())
-    ));
-}
-
 /// `doc check-links --scope issue:<prefix>` resolves the scope's issue at the CLI.
 #[test]
 fn test_cli_doc_check_links_issue_scope_resolves_short_prefix() {
@@ -329,48 +272,13 @@ fn test_cli_issue_scopes_reject_an_ambiguous_prefix() {
     let cli = JitCli::initialised().unwrap();
     let (prefix, _) = jit::test_cli::seed_ambiguous_prefix(&cli).unwrap();
     let scope = format!("issue:{prefix}");
-    for command in [["doc", "check-links"], ["snapshot", "export"]] {
-        let output = cli
-            .command([command[0], command[1], "--scope", &scope, "--json"])
-            .output()
-            .unwrap();
-        assert_eq!(output.status.code(), Some(2));
-        let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(envelope["error"]["code"], "AMBIGUOUS_ID");
-    }
-}
-
-/// `snapshot export --scope issue:<prefix>` resolves the scope's issue at the CLI.
-#[test]
-fn test_cli_snapshot_export_issue_scope_resolves_short_prefix() {
-    let cli = JitCli::initialised().unwrap();
-    let from = cli.create_issue(["From"]).unwrap();
-    let to = cli.create_issue(["To"]).unwrap();
-    cli.run(["dep", "add", from.as_str(), to.as_str()]).unwrap();
-
-    let out = cli.root().join("snapshot");
-    let scope = format!("issue:{}", short(&from));
-    cli.run([
-        "snapshot",
-        "export",
-        "--scope",
-        &scope,
-        "--out",
-        out.to_str().unwrap(),
-    ])
-    .unwrap();
-    assert!(out.exists());
-    assert_rejects_too_short_prefix(
-        &cli,
-        &[
-            "snapshot",
-            "export",
-            "--scope",
-            "issue:{short}",
-            "--out",
-            "unused",
-        ],
-    );
+    let output = cli
+        .command(["doc", "check-links", "--scope", &scope, "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(envelope["error"]["code"], "AMBIGUOUS_ID");
 }
 
 /// `claim status --issue` resolves its filter prefix at the CLI.
@@ -478,18 +386,12 @@ fn test_cli_document_reads_resolve_issue_spellings() {
     let id = cli.create_issue(["Documented"]).unwrap();
     std::fs::write(cli.root().join("document.md"), "# Document\n").unwrap();
     cli.run(["doc", "add", id.as_str(), "document.md"]).unwrap();
-    let canonical = cli
-        .run_json(["doc", "show", id.as_str(), "document.md"])
-        .unwrap();
+    let canonical = cli.run_json(["doc", "list", id.as_str()]).unwrap();
     for spelling in [
         short(&id),
         id.as_str().to_uppercase(),
         id.as_str().replace('-', ""),
     ] {
-        assert_eq!(
-            cli.run_json(["doc", "show", &spelling, "document.md"])
-                .unwrap(),
-            canonical
-        );
+        assert_eq!(cli.run_json(["doc", "list", &spelling]).unwrap(), canonical);
     }
 }

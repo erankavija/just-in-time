@@ -18,7 +18,7 @@ jit recover
 jit claim list
 
 # Check worktree status
-jit worktree list
+git worktree list
 ```
 
 ---
@@ -503,7 +503,7 @@ If issues persist:
 
 1. **Check logs:**
    ```bash
-   jit events tail -n 50
+   tail -n 50 .jit/events.jsonl
    ```
 
 2. **Run with debug output:**

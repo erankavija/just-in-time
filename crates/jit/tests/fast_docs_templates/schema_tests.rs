@@ -16,7 +16,6 @@ fn test_schema_has_all_top_level_commands() {
     assert!(schema.commands.contains_key("issue"));
     assert!(schema.commands.contains_key("dep"));
     assert!(schema.commands.contains_key("gate"));
-    assert!(schema.commands.contains_key("events"));
     assert!(schema.commands.contains_key("graph"));
     assert!(schema.commands.contains_key("query"));
     assert!(schema.commands.contains_key("version"));
@@ -123,37 +122,6 @@ fn test_schema_has_standardized_json_output_types() {
         gate_list.output.as_ref().unwrap().success,
         jit::schema::OutputSchema::of::<jit::output::GateListResponse>().success
     );
-
-    let label_namespaces = schema
-        .commands
-        .get("label")
-        .unwrap()
-        .subcommands
-        .as_ref()
-        .unwrap()
-        .get("namespaces")
-        .unwrap();
-    assert_eq!(
-        label_namespaces.output.as_ref().unwrap().success,
-        "NamespacesResponse"
-    );
-
-    let search = schema.commands.get("search").unwrap();
-    assert_eq!(search.output.as_ref().unwrap().success, "SearchResponse");
-
-    let worktree_list = schema
-        .commands
-        .get("worktree")
-        .unwrap()
-        .subcommands
-        .as_ref()
-        .unwrap()
-        .get("list")
-        .unwrap();
-    assert_eq!(
-        worktree_list.output.as_ref().unwrap().success,
-        "WorktreeListResponse"
-    );
 }
 
 #[test]
@@ -175,9 +143,6 @@ fn test_schema_declares_list_envelope_outputs_for_count_bearing_commands() {
 
     for (path, response) in [
         (&["gate", "preset", "list"][..], "GatePresetListResponse"),
-        (&["events", "tail"], "EventListResponse"),
-        (&["events", "query"], "EventListResponse"),
-        (&["label", "values"], "LabelValuesResponse"),
         (&["claim", "status"], "LeaseListResponse"),
         (&["claim", "list"], "LeaseListResponse"),
         (&["graph", "rdeps"], "GraphDownstreamResponse"),
@@ -189,6 +154,38 @@ fn test_schema_declares_list_envelope_outputs_for_count_bearing_commands() {
             output.success_schema.is_some(),
             "{path:?} must publish a success schema"
         );
+    }
+}
+
+#[test]
+fn test_schema_omits_removed_commands() {
+    let schema = CommandSchema::generate();
+    let declares = |path: &[&str]| {
+        let (head, rest) = path.split_first().unwrap();
+        rest.iter()
+            .fold(schema.commands.get(*head), |command, name| {
+                command
+                    .and_then(|command| command.subcommands.as_ref())
+                    .and_then(|subcommands| subcommands.get(*name))
+            })
+            .is_some()
+    };
+
+    for path in [
+        &["doc", "show"][..],
+        &["doc", "history"],
+        &["doc", "diff"],
+        &["doc", "assets", "list"],
+        &["snapshot", "export"],
+        &["events", "tail"],
+        &["events", "query"],
+        &["worktree", "list"],
+        &["graph", "export"],
+        &["label", "namespaces"],
+        &["label", "values"],
+        &["search"],
+    ] {
+        assert!(!declares(path), "{path:?} is still in the schema");
     }
 }
 

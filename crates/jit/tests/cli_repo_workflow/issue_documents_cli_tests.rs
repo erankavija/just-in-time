@@ -1,9 +1,9 @@
 //! Integration tests for the documents an issue owns: the files in the
 //! directory `jit doc dir` resolves, listed beside its external references.
-//! Each directory comes from the sibling `doc_show_tests` fixtures, so no
+//! Each directory comes from the sibling `doc_dir_tests` fixtures, so no
 //! expectation here restates the naming rule.
 
-use super::doc_show_tests::{create_issue, document_directory};
+use super::doc_dir_tests::{create_issue, document_directory};
 use super::linked_checkout_write_policy_tests::store_bytes;
 use jit::test_cli::JitCli;
 use serde_json::Value;
@@ -182,37 +182,6 @@ fn test_doc_add_pins_another_issues_owned_document_with_its_local_asset() {
         format!("{directory}/figure.svg")
     );
     assert_eq!(assets[0]["asset_type"], "local", "{added}");
-}
-
-#[test]
-fn test_document_history_reads_an_owned_document_from_its_store_repository() {
-    let (primary, _linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
-    let issue = create_issue(&primary, "Owner", None);
-    let (directory, path) = document_directory(&primary, issue.short_id());
-    write_file(&path.join("plan.md"), "first\n");
-    let git = |args: &[&str]| {
-        let status = primary
-            .program_command("git", args)
-            .current_dir(&store)
-            .status()
-            .unwrap();
-        assert!(status.success(), "git {args:?}");
-    };
-    git(&["add", "-A"]);
-    git(&["commit", "-qm", "plan"]);
-    let plan = format!("{directory}/plan.md");
-
-    let history = json_output(&primary, &["doc", "history", issue.short_id(), &plan]);
-    assert_eq!(
-        history["commits"].as_array().map(Vec::len),
-        Some(1),
-        "{history}"
-    );
-    let shown = json_output(
-        &primary,
-        &["doc", "show", issue.short_id(), &plan, "--at", "HEAD"],
-    );
-    assert_eq!(shown["content"], "first\n", "{shown}");
 }
 
 #[test]

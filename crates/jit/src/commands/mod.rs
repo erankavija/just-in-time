@@ -36,7 +36,6 @@ mod dependency;
 mod document;
 #[cfg(test)]
 mod event_tail_tests;
-mod events;
 mod gate;
 mod gate_check;
 mod gate_cli_tests;
@@ -46,7 +45,6 @@ mod init;
 pub mod invariant;
 mod issue;
 pub mod item;
-mod labels;
 mod profile;
 pub mod project;
 mod query;
@@ -54,7 +52,6 @@ mod query;
 mod read_session_tests;
 mod search;
 pub mod serve;
-pub mod snapshot;
 mod template;
 pub mod template_expand;
 mod validate;
@@ -89,12 +86,11 @@ pub use gate::{
     PassAllOutcome,
 };
 pub use gate_check::{LatestGateRuns, NamedGateRun, VerdictSource};
-pub use graph::{BatchExport, BoundaryEdge, GraphExportFormat, GraphOps};
+pub use graph::GraphOps;
 pub use graph::{
     DependencySummary, DependencyTreeNode, DependencyTreeScope, DivergenceResponse, DivergenceView,
-    GraphDepsNodesKey, GraphDepsTreeResponse, GraphExportOutput, GraphExportText,
-    GraphExportWritten, GraphRootsResponse, GraphTreeNodesKey, GraphTreeResponse,
-    HierarchyNodeView, MembershipDivergencesKey, RootsKey, TreeRoot,
+    GraphDepsNodesKey, GraphDepsTreeResponse, GraphRootsResponse, GraphTreeNodesKey,
+    GraphTreeResponse, HierarchyNodeView, MembershipDivergencesKey, RootsKey, TreeRoot,
 };
 pub use init::FreshInitResult;
 pub use invariant::InvariantCheckResult;
@@ -114,7 +110,7 @@ pub use profile::{
 pub use project::{ProjectRenderResult, ProjectionRenderReport};
 pub use query::QueryOps;
 pub use query::{ByStateKey, RollupTotals, StateCount, StateRollup};
-pub use search::{ContentMatch, SemanticIssueMatch, SemanticSearchOptions};
+pub use search::{SemanticIssueMatch, SemanticSearchOptions};
 pub use template::{TemplateApplyResult, TemplateOps, UpstreamMove, UpstreamMoveReport};
 pub use template_expand::{
     expand_template, validate_delta_acyclic, AnchorGates, DeltaEdge, DeltaEndpoint, PlannedNode,
@@ -132,8 +128,8 @@ use crate::domain::identity::{GateKey, IssueId};
 use crate::domain::list_envelope::{CollectionKey, ListEnvelope};
 use crate::domain::queries::ReadinessScope;
 use crate::domain::{
-    is_dependency_met, Event, EventBody, GateEvaluationStability, GateState, GateStatus, Issue,
-    Priority, ReadinessCorrection, State,
+    is_dependency_met, EventBody, GateEvaluationStability, GateState, GateStatus, Issue, Priority,
+    ReadinessCorrection, State,
 };
 use crate::graph::DependencyGraph;
 use crate::labels as label_utils;
@@ -2309,7 +2305,7 @@ fn unpassed_gate_blockers(
 }
 
 /// Information about a git commit
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[derive(Debug, Clone)]
 pub struct CommitInfo {
     pub sha: String,
     pub author: String,
@@ -2349,51 +2345,10 @@ pub struct DocumentListScope {
 }
 
 /// Git history for a document
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug)]
 pub struct DocumentHistory {
     pub path: String,
     pub commits: Vec<CommitInfo>,
-}
-
-/// Collection key of [`AssetListResult`].
-pub enum AssetsKey {}
-
-impl CollectionKey for AssetsKey {
-    const KEY: &'static str = "assets";
-    const SCHEMA_NAME: Option<&'static str> = Some("AssetListResult");
-}
-
-/// Result of listing assets for a document
-pub type AssetListResult = ListEnvelope<AssetsKey, crate::document::Asset, AssetListScope>;
-
-/// Fields of an [`AssetListResult`] beside its `assets`.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct AssetListScope {
-    /// Worktree root the human rendering checks asset paths against.
-    #[serde(skip)]
-    pub worktree_root: std::path::PathBuf,
-    pub issue_id: IssueId,
-    pub document_path: String,
-    pub summary: AssetSummary,
-}
-
-/// Document content display result
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct DocumentContentResult {
-    pub path: String,
-    pub label: Option<String>,
-    pub commit: String,
-    pub doc_type: Option<String>,
-    pub content: String,
-}
-
-/// Document diff result
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct DocumentDiffResult {
-    pub path: String,
-    pub from_commit: String,
-    pub to_commit: String,
-    pub diff: String,
 }
 
 /// Result of adding a document reference
@@ -2411,26 +2366,6 @@ pub struct DocumentAddResult {
 pub struct DocumentRemoveResult {
     pub issue_id: IssueId,
     pub path: String,
-}
-
-/// Summary of asset counts by category
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct AssetSummary {
-    pub total: usize,
-    pub per_doc: usize,
-    pub shared: usize,
-    pub external: usize,
-    pub missing: usize,
-}
-
-/// Result of exporting a snapshot
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct SnapshotExportResult {
-    pub path: String,
-    pub issue_count: usize,
-    pub document_count: usize,
-    pub format: String,
-    pub size_bytes: Option<u64>,
 }
 
 /// Result of checking document links
@@ -4458,7 +4393,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
             .with_layout(layout.clone())
             .unwrap();
         storage.inject_repository_state_apply_conflicts(1);
-        let intent = RepositoryExportIntent::new_absent_file(
+        let intent = RepositoryExportIntent::new(
             VirtualPath::data("issues/snapshot.tar").unwrap(),
             b"snapshot".to_vec(),
         );

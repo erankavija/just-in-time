@@ -3,8 +3,8 @@
 //! Session mining caught agents hand-rolling projections that existing
 //! commands already provide, because those commands were never surfaced at
 //! the point of need: `issue status`/`gate status`/`gate status-all` went
-//! unused in favor of piping `issue show --json` through `jq`, and event-log
-//! verification was done by tailing the raw file instead of `jit events`.
+//! unused in favor of piping `issue show --json` through `jq`, and agents
+//! could not tell where the event log lives.
 //! These tests pin the `--help`/`--schema` cross-references that point agents
 //! at the existing command instead.
 
@@ -54,47 +54,47 @@ fn test_issue_show_help_summarizes_json_field_names() {
 }
 
 // ============================================================================
-// REQ-01: issue and doc mutation help points at the events commands for
-// verifying the recorded change.
+// REQ-01: issue and doc mutation help names the event log for verifying the
+// recorded change.
 // ============================================================================
 
 #[test]
-fn test_issue_create_help_mentions_events_verification() {
+fn test_issue_create_help_names_the_event_log() {
     let cli = JitCli::uninitialised().unwrap();
     let help = help_text(&cli, &["issue", "create", "--help"]);
     assert!(
-        help.contains("jit events"),
-        "issue create --help should point at jit events for verification, got: {help}"
+        help.contains(".jit/events.jsonl"),
+        "issue create --help should name the event log, got: {help}"
     );
 }
 
 #[test]
-fn test_issue_update_help_mentions_events_verification() {
+fn test_issue_update_help_names_the_event_log() {
     let cli = JitCli::uninitialised().unwrap();
     let help = help_text(&cli, &["issue", "update", "--help"]);
     assert!(
-        help.contains("jit events"),
-        "issue update --help should point at jit events for verification, got: {help}"
+        help.contains(".jit/events.jsonl"),
+        "issue update --help should name the event log, got: {help}"
     );
 }
 
 #[test]
-fn test_doc_add_help_mentions_events_verification() {
+fn test_doc_add_help_names_the_event_log() {
     let cli = JitCli::uninitialised().unwrap();
     let help = help_text(&cli, &["doc", "add", "--help"]);
     assert!(
-        help.contains("jit events"),
-        "doc add --help should point at jit events for verification, got: {help}"
+        help.contains(".jit/events.jsonl"),
+        "doc add --help should name the event log, got: {help}"
     );
 }
 
 #[test]
-fn test_doc_remove_help_mentions_events_verification() {
+fn test_doc_remove_help_names_the_event_log() {
     let cli = JitCli::uninitialised().unwrap();
     let help = help_text(&cli, &["doc", "remove", "--help"]);
     assert!(
-        help.contains("jit events"),
-        "doc remove --help should point at jit events for verification, got: {help}"
+        help.contains(".jit/events.jsonl"),
+        "doc remove --help should name the event log, got: {help}"
     );
 }
 

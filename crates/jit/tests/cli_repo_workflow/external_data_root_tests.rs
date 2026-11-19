@@ -143,9 +143,7 @@ over_shared_stores!(
     test_worktree_info_alternating_checkouts_keeps_ids_without_relocation,
     test_worktree_info_from_checkout_subdirectory_is_the_same_checkout,
     test_worktree_move_reports_one_relocation_and_keeps_the_id,
-    test_worktree_commands_concurrent_across_checkouts_leave_each_identity,
-    test_worktree_list_from_either_checkout_reports_each_id_and_claims,
-    test_worktree_list_records_the_id_the_unvisited_sibling_then_reports,
+    test_worktree_info_concurrent_across_checkouts_settles_one_identity_each,
     test_validate_leases_recognises_a_lease_held_by_a_sibling_checkout,
     test_worktree_info_neither_reads_nor_rewrites_a_stale_store_identity,
     test_validate_warns_for_documents_absent_from_the_validating_checkout,
@@ -457,21 +455,6 @@ fn relocations(document: &Value) -> usize {
         .count()
 }
 
-/// `(id, active claims)` the listing reports for the checkout at `root`.
-fn listed_checkout(listing: &Value, root: &Path) -> (String, u64) {
-    let root = root.canonicalize().unwrap();
-    let entry = listing["worktrees"]
-        .as_array()
-        .expect("the listing carries worktrees")
-        .iter()
-        .find(|entry| Path::new(entry["path"].as_str().unwrap()) == root)
-        .unwrap_or_else(|| panic!("{} is not listed in {listing}", root.display()));
-    (
-        entry["worktree_id"].as_str().unwrap().to_owned(),
-        entry["active_claims"].as_u64().unwrap(),
-    )
-}
-
 fn test_worktree_info_alternating_checkouts_keeps_ids_without_relocation(
     layout: SharedStoreLayout,
 ) {
@@ -514,9 +497,8 @@ fn test_worktree_move_reports_one_relocation_and_keeps_the_id(layout: SharedStor
     assert_eq!(identity_over(&moved, &store), (id, 0));
 }
 
-/// A listing creates a sibling's identity while that sibling creates its own,
-/// so every process must still see one id per checkout.
-fn test_worktree_commands_concurrent_across_checkouts_leave_each_identity(
+/// Concurrent `worktree info` runs from both checkouts settle one id per checkout.
+fn test_worktree_info_concurrent_across_checkouts_settles_one_identity_each(
     layout: SharedStoreLayout,
 ) {
     const PROCESSES_PER_CHECKOUT: usize = 6;
@@ -528,15 +510,9 @@ fn test_worktree_commands_concurrent_across_checkouts_leave_each_identity(
             .flat_map(|_| [primary, linked])
             .map(|viewer| {
                 scope.spawn(move || {
-                    let listing = json_over(viewer, store, &["worktree", "list"]);
-                    let (own_id, _) = identity_over(viewer, store);
-                    let (listed_id, _) = listed_checkout(&listing, viewer.root());
-                    assert_eq!(relocations(&listing), 0, "{listing}");
-                    assert_eq!(listed_id, own_id, "{listing}");
-                    (
-                        listed_checkout(&listing, primary.root()).0,
-                        listed_checkout(&listing, linked.root()).0,
-                    )
+                    let (id, relocated) = identity_over(viewer, store);
+                    assert_eq!(relocated, 0);
+                    (viewer.root().to_path_buf(), id)
                 })
             })
             .collect::<Vec<_>>();
@@ -546,50 +522,13 @@ fn test_worktree_commands_concurrent_across_checkouts_leave_each_identity(
             .collect::<std::collections::BTreeSet<_>>()
     });
 
-    let settled = (
-        identity_over(primary, store).0,
-        identity_over(linked, store).0,
-    );
-    assert_eq!(observed, std::collections::BTreeSet::from([settled]));
-}
-
-fn test_worktree_list_from_either_checkout_reports_each_id_and_claims(layout: SharedStoreLayout) {
-    let (primary, linked, store) = layout().unwrap();
-    let primary_issue = create_issue(&primary, &store, "Leased from the primary");
-    let first_linked_issue = create_issue(&linked, &store, "First from the linked checkout");
-    let second_linked_issue = create_issue(&linked, &store, "Second from the linked checkout");
-    for (cli, issue) in [
-        (&primary, &primary_issue),
-        (&linked, &first_linked_issue),
-        (&linked, &second_linked_issue),
-    ] {
-        let acquired = acquire(cli, &store, issue, "agent:holder");
-        assert!(acquired.status.success(), "{acquired:?}");
-    }
-    let (primary_id, _) = identity_over(&primary, &store);
-    let (linked_id, _) = identity_over(&linked, &store);
-
-    for viewer in [&primary, &linked] {
-        let listing = json_over(viewer, &store, &["worktree", "list"]);
-        assert_eq!(relocations(&listing), 0, "{listing}");
-        assert_eq!(
-            listed_checkout(&listing, primary.root()),
-            (primary_id.clone(), 1)
-        );
-        assert_eq!(
-            listed_checkout(&listing, linked.root()),
-            (linked_id.clone(), 2)
-        );
-    }
-}
-
-fn test_worktree_list_records_the_id_the_unvisited_sibling_then_reports(layout: SharedStoreLayout) {
-    let (primary, linked, store) = layout().unwrap();
-
-    let listing = json_over(&primary, &store, &["worktree", "list"]);
-
-    let (listed_id, _) = listed_checkout(&listing, linked.root());
-    assert_eq!(identity_over(&linked, &store), (listed_id, 0));
+    let settled = [primary, linked].map(|checkout| {
+        (
+            checkout.root().to_path_buf(),
+            identity_over(checkout, store).0,
+        )
+    });
+    assert_eq!(observed, std::collections::BTreeSet::from(settled));
 }
 
 fn test_validate_leases_recognises_a_lease_held_by_a_sibling_checkout(layout: SharedStoreLayout) {
@@ -710,8 +649,8 @@ fn test_issue_list_from_inside_store_repository_without_selection_names_store_an
 }
 
 /// A linked checkout with no `.jit` reaches the store its primary mounts with
-/// no selection: it writes under the default stance, and its worktree listing
-/// and lease validation report each checkout's identity.
+/// no selection: it writes under the default stance and validates leases
+/// held by either checkout.
 #[test]
 fn test_commands_from_linked_checkout_over_store_repository_need_no_root_selection() {
     let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
@@ -744,16 +683,6 @@ fn test_commands_from_linked_checkout_over_store_repository_need_no_root_selecti
     );
     claim(&linked, "Leased from the linked checkout", "agent:linked");
     claim(&primary, "Leased from the primary", "agent:primary");
-    let primary_id = run(&primary, &["worktree", "info"])["worktree_id"].clone();
 
-    let listing = run(&linked, &["worktree", "list"]);
-    assert_eq!(
-        listed_checkout(&listing, primary.root()),
-        (primary_id.as_str().unwrap().to_owned(), 1)
-    );
-    assert_eq!(
-        listed_checkout(&listing, linked.root()),
-        (linked_info["worktree_id"].as_str().unwrap().to_owned(), 1)
-    );
     run(&linked, &["validate", "--leases"]);
 }

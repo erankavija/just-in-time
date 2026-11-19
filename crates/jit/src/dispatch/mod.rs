@@ -249,23 +249,19 @@ pub fn dispatch(
         Commands::Rdeps { id, depth } => {
             graph::rdeps::dispatch(graph::RdepsArgs { id, depth }, ctx()?, out, err)
         }
-        Commands::Events(command) => events::dispatch(command, ctx()?, out, err),
         Commands::Doc(command) => doc::dispatch(command, ctx()?, out, err),
         Commands::Query(args) => query::run(args, ctx()?, out, err),
-        Commands::Label(command) => label::dispatch(command, ctx()?, out, err),
         Commands::Config(command) => config::dispatch(command, ctx()?, out, err),
         Commands::Hooks(command) => hooks::dispatch(command, ctx()?, out, err),
         Commands::Item(command) => item::dispatch(command, ctx()?, out, err),
         Commands::Invariant(command) => invariant::dispatch(command, ctx()?, out, err),
         Commands::Project(command) => project::dispatch(command, ctx()?, out, err),
-        Commands::Search(args) => search::dispatch(args, ctx()?, out, err),
         Commands::Status => query::status::dispatch((), ctx()?, out, err),
         Commands::Validate(args) => validate::dispatch(args, ctx()?, out, err),
         Commands::Recover => claim::recover::dispatch((), ctx()?, out, err),
         Commands::Serve(args) => serve::dispatch(args, ctx()?, out, err),
         Commands::Claim(command) => claim::dispatch(command, ctx()?, out, err),
         Commands::Worktree(command) => worktree::dispatch(command, ctx()?, out, err),
-        Commands::Snapshot(command) => snapshot::dispatch(command, ctx()?, out, err),
     }
 }
 
@@ -391,7 +387,6 @@ pub const REGISTERED_GROUPS: &[RegisteredGroup] = &[
     config::GROUP,
     dep::GROUP,
     doc::GROUP,
-    events::GROUP,
     gate::GROUP,
     graph::GROUP,
     graph::rdeps::GROUP,
@@ -404,11 +399,8 @@ pub const REGISTERED_GROUPS: &[RegisteredGroup] = &[
     query::status::GROUP,
     issue::GROUP,
     issue::ALIAS_GROUP,
-    snapshot::GROUP,
     item::GROUP,
-    label::GROUP,
     project::GROUP,
-    search::GROUP,
     serve::GROUP,
     validate::GROUP,
     version::GROUP,
@@ -583,7 +575,6 @@ pub mod claim;
 pub mod config;
 pub mod dep;
 pub mod doc;
-pub mod events;
 pub mod gate;
 pub mod graph;
 pub mod hooks;
@@ -591,13 +582,10 @@ pub mod init;
 pub mod invariant;
 pub mod issue;
 pub mod item;
-pub mod label;
 pub mod profile;
 pub mod project;
 pub mod query;
-pub mod search;
 pub mod serve;
-pub mod snapshot;
 #[cfg(test)]
 mod test_forms;
 #[cfg(test)]

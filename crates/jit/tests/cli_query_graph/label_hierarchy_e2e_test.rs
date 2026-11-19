@@ -2,7 +2,7 @@
 
 use jit::test_cli::JitCli;
 use jit::test_taxonomy::{
-    membership_label, membership_namespace, setup_test_repo_with_taxonomy, type_label, TaxonomyRepo,
+    membership_label, setup_test_repo_with_taxonomy, type_label, TaxonomyRepo,
 };
 
 // ============================================================================
@@ -97,13 +97,6 @@ fn test_label_operations_json_output() {
     // Query with JSON output
     let json = cli.run_json(["query", "strategic"]).unwrap();
     assert!(json.is_array() || json.is_object());
-
-    // List namespaces with JSON output
-    let json = cli.run_json(["label", "namespaces"]).unwrap();
-    assert!(
-        json["namespaces"].is_array(),
-        "Should have namespaces array"
-    );
 }
 
 // ============================================================================
@@ -161,22 +154,4 @@ fn test_type_hierarchy_warnings() {
         &task_type,
     ])
     .expect("an orphaned task is created");
-}
-
-#[test]
-fn test_label_values_lists_the_namespace_values_in_use() {
-    let TaxonomyRepo { temp, taxonomy } = setup_test_repo_with_taxonomy();
-    let cli = JitCli::with_repository(temp);
-    let namespace = membership_namespace(&taxonomy, 3);
-    cli.create_issue([
-        "-t",
-        "Task",
-        "--label",
-        &membership_label(&taxonomy, 3, "backend"),
-    ])
-    .unwrap();
-
-    let values = cli.run_json(["label", "values", namespace]).unwrap();
-
-    assert_eq!(values["values"], serde_json::json!(["backend"]));
 }

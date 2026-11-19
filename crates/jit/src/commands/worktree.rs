@@ -3,14 +3,12 @@
 use super::{CommandExecutor, RepositoryInvocation};
 use crate::domain::identity::WorktreeId;
 use crate::domain::store_divergence::{compare_stores, StoreDivergence, StoreRecords};
-use crate::errors::{GitRequirementGap, RequiresGitError};
-use crate::storage::claim_coordinator::{read_active_leases, Lease};
+
 use crate::storage::git::BaseComparison;
 use crate::storage::repository_state_store::DataRootHold;
 use crate::storage::worktree_identity::load_or_create_worktree_identity_with_warnings;
-use crate::storage::worktree_paths::WorktreePaths;
 use crate::storage::{IssueStore, JsonFileStorage, StorageWarning};
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, Result};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -93,21 +91,6 @@ pub struct WorktreeInfo {
     pub common_dir: Option<String>,
 }
 
-/// Entry in worktree list
-#[derive(Debug, Serialize, PartialEq, JsonSchema)]
-pub struct WorktreeListEntry {
-    /// Stable worktree identifier
-    pub worktree_id: WorktreeId,
-    /// Current git branch
-    pub branch: String,
-    /// Absolute path to worktree root
-    pub path: String,
-    /// Whether this is the main worktree
-    pub is_main: bool,
-    /// Number of active claims in this worktree
-    pub active_claims: usize,
-}
-
 pub struct WorktreeOps<'a, S: IssueStore> {
     exec: &'a CommandExecutor<S>,
 }
@@ -173,12 +156,6 @@ impl<S: IssueStore> WorktreeOps<'_, S> {
         ))
     }
 
-    /// Worktrees and active claim counts, with identity warnings.
-    pub fn list(&self) -> Result<(Vec<WorktreeListEntry>, Vec<StorageWarning>)> {
-        let paths = self.exec.require_worktree_paths()?;
-        execute_worktree_list_at(paths, &crate::storage::clock::SystemClock)
-    }
-
     /// Compare exact checkout stores without aggregation or writes; a checkout
     /// without a primary counterpart reports no divergences.
     pub fn store_divergence(&self) -> Result<StoreDivergenceReport> {
@@ -213,76 +190,6 @@ impl<S: IssueStore> WorktreeOps<'_, S> {
     }
 }
 
-/// Group leases already filtered for activeness by worktree.
-fn count_claims_for_worktree(leases: &[Lease], worktree_id: &WorktreeId) -> usize {
-    leases
-        .iter()
-        .filter(|lease| &lease.worktree_id == worktree_id)
-        .count()
-}
-
-/// List against one captured time so every worktree uses the same lease expiry cutoff.
-fn execute_worktree_list_at(
-    paths: &WorktreePaths,
-    clock: &dyn crate::storage::clock::Clock,
-) -> Result<(Vec<WorktreeListEntry>, Vec<StorageWarning>)> {
-    let git_entries = paths
-        .write_checkout()
-        .ok_or_else(|| RequiresGitError::new(GitRequirementGap::NoRepository))?
-        .list_worktrees()?;
-
-    let leases = read_active_leases(paths, clock.now())?;
-
-    // Enrich git entries with JIT data, collecting any relocation warnings
-    // observed while loading each worktree's identity.
-    let mut warnings = Vec::new();
-    let entries = git_entries
-        .iter()
-        .filter_map(|entry| entry.branch().map(|branch| (entry.path(), branch)))
-        .map(|(worktree_path, branch)| -> Result<WorktreeListEntry> {
-            let entry_paths = paths
-                .for_worktree_root(worktree_path.to_path_buf())?
-                .filter(|entry_paths| entry_paths.local_jit.exists());
-
-            // Load worktree identity - error if the store exists but the identity
-            // can't be read
-            let worktree_id = match entry_paths {
-                Some(entry_paths) => {
-                    let (identity, entry_warnings) =
-                        load_or_create_worktree_identity_with_warnings(&entry_paths, branch)
-                            .with_context(|| {
-                                format!(
-                                    "Failed to load worktree identity for {}",
-                                    worktree_path.display()
-                                )
-                            })?;
-                    warnings.extend(entry_warnings);
-                    identity.worktree_id
-                }
-                // No store for this checkout yet - use branch-based temporary ID
-                None => WorktreeId::try_from(format!("wt:{branch}")).with_context(|| {
-                    format!("Invalid worktree id fallback from branch '{}'", branch)
-                })?,
-            };
-
-            // Count active claims for this worktree
-            let active_claims = count_claims_for_worktree(&leases, &worktree_id);
-
-            let is_main = paths.is_primary_worktree_path(worktree_path)?;
-
-            Ok(WorktreeListEntry {
-                worktree_id,
-                branch: branch.to_owned(),
-                path: worktree_path.to_string_lossy().into_owned(),
-                is_main,
-                active_claims,
-            })
-        })
-        .collect::<Result<Vec<_>>>()?;
-
-    Ok((entries, warnings))
-}
-
 /// The outcome of comparing one checkout's store against its reference store.
 ///
 /// A checkout with no reference store — the primary checkout, and any checkout
@@ -302,6 +209,7 @@ pub struct StoreDivergenceReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::worktree_paths::WorktreePaths;
     use crate::storage::{RECORD_FILE_NAME, RECORD_SCRATCH_DIR};
 
     use anyhow::Result;
@@ -528,135 +436,6 @@ mod tests {
             .unwrap();
         let executor = crate::commands::test_helpers::setup().with_worktree_paths(selected);
         assert!(executor.require_common_history_with_main().is_ok());
-    }
-
-    #[test]
-    fn test_worktree_list_entry_structure() {
-        // Verify the structure is correct
-        let entry = WorktreeListEntry {
-            worktree_id: "wt:12345678".parse().unwrap(),
-            branch: "main".to_string(),
-            path: "/home/user/project".to_string(),
-            is_main: true,
-            active_claims: 3,
-        };
-
-        assert_eq!(entry.worktree_id.as_str(), "wt:12345678");
-        assert_eq!(entry.branch, "main");
-        assert_eq!(entry.active_claims, 3);
-        assert!(entry.is_main);
-    }
-
-    #[test]
-    fn test_count_claims_for_worktree_groups_leases_by_worktree() {
-        let now = chrono::Utc::now();
-        let leases: Vec<_> = ["wt:abc123", "wt:abc123", "wt:def456"]
-            .into_iter()
-            .enumerate()
-            .map(|(seed, worktree)| Lease {
-                lease_id: uuid::Uuid::new_v4().to_string().parse().unwrap(),
-                issue_id: crate::test_utils::issue_id(seed as u128),
-                agent_id: "agent:1".parse().unwrap(),
-                worktree_id: worktree.parse().unwrap(),
-                branch: None,
-                ttl_secs: 0,
-                acquired_at: now,
-                expires_at: None,
-                last_beat: now,
-            })
-            .collect();
-
-        assert_eq!(
-            count_claims_for_worktree(&leases, &"wt:abc123".parse().unwrap()),
-            2
-        );
-        assert_eq!(
-            count_claims_for_worktree(&leases, &"wt:def456".parse().unwrap()),
-            1
-        );
-        assert_eq!(
-            count_claims_for_worktree(&leases, &"wt:xyz789".parse().unwrap()),
-            0
-        );
-    }
-
-    #[test]
-    fn test_execute_worktree_list_at_excludes_inactive_leases() {
-        use crate::storage::clock::FixedClock;
-        use crate::storage::{ClaimCoordinator, FileLocker};
-        use chrono::Utc;
-        use std::sync::Arc;
-        use std::time::Duration as StdDuration;
-
-        let cli = crate::test_cli::JitCli::with_repository(tempfile::TempDir::new().unwrap());
-        let root = cli.root();
-
-        // Minimal real git repo so `git worktree list` reports the main worktree.
-        std::fs::write(root.join("README.md"), "# test\n").unwrap();
-        cli.init_git().unwrap().commit("init").unwrap();
-
-        // Resolve the actual branch so lease worktree_ids match what the command
-        // computes (no local .jit -> worktree_id is `wt:<branch>`).
-        let branch = cli
-            .git(["rev-parse", "--abbrev-ref", "HEAD"])
-            .unwrap()
-            .trim()
-            .to_string();
-        let worktree_id = WorktreeId::try_from(format!("wt:{branch}")).unwrap();
-
-        let paths = crate::test_utils::primary_checkout_paths(root);
-
-        let base = Utc::now();
-        let clock = Arc::new(FixedClock::new(base));
-        let coordinator = ClaimCoordinator::new(
-            paths.clone(),
-            FileLocker::new(StdDuration::from_secs(
-                crate::runtime_defaults::LOCK_TIMEOUT_SECS,
-            )),
-            worktree_id,
-            "agent:test".parse().unwrap(),
-        )
-        .with_clock(clock.clone());
-        coordinator.init().unwrap();
-
-        let threshold = crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS;
-        coordinator
-            .acquire_claim_synchronized(
-                &crate::test_utils::issue_id(86),
-                1,
-                Some("test lease"),
-                crate::storage::claim_coordinator::ClaimAcquireLimits::new(100, 100),
-                |_| Ok(()),
-            )
-            .unwrap();
-        coordinator
-            .acquire_claim_synchronized(
-                &crate::test_utils::issue_id(87),
-                threshold * 2,
-                Some("test lease"),
-                crate::storage::claim_coordinator::ClaimAcquireLimits::new(100, 100),
-                |_| Ok(()),
-            )
-            .unwrap();
-
-        coordinator
-            .acquire_claim_synchronized(
-                &crate::test_utils::issue_id(88),
-                0,
-                Some("test lease"),
-                crate::storage::claim_coordinator::ClaimAcquireLimits::new(100, 100),
-                |_| Ok(()),
-            )
-            .unwrap();
-
-        let active_total = |clock: &FixedClock| -> usize {
-            let (entries, _warnings) = execute_worktree_list_at(&paths, clock).unwrap();
-            entries.iter().map(|e| e.active_claims).sum()
-        };
-
-        assert_eq!(active_total(clock.as_ref()), 3);
-        clock.set(base + chrono::Duration::seconds(threshold as i64 + 1));
-        assert_eq!(active_total(clock.as_ref()), 1);
     }
 
     mod store_divergence {

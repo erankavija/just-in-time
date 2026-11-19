@@ -12,7 +12,6 @@ use jit::test_lease_store::{corrupt_lease, LeaseCorruption};
 use std::fs;
 use std::io::Read;
 use std::process::{Output, Stdio};
-use tempfile::TempDir;
 
 /// Define the auto gate `projection-gate` over `checker_command` and create an
 /// issue requiring it.
@@ -868,12 +867,11 @@ fn invoke_blocked_transition(json: bool) -> Vec<Output> {
     vec![update, claim, claim_next]
 }
 
-/// A gate key, a pack archive and a snapshot output that already exist.
+/// A gate key and a pack archive that already exist.
 fn invoke_occupied_target(json: bool) -> Vec<Output> {
     [
         invoke_gate_define_duplicate,
         invoke_profile_pack_occupied_output,
-        invoke_snapshot_export_occupied,
     ]
     .iter()
     .flat_map(|invoke| invoke(json))
@@ -903,43 +901,13 @@ fn invoke_issue_delete_unconfirmed(json: bool) -> Vec<Output> {
     vec![output_in_form(&cli, &["issue", "delete", &id], json)]
 }
 
-fn invoke_snapshot_export_occupied(json: bool) -> Vec<Output> {
-    let cli = JitCli::initialised().unwrap();
-    cli.create_issue(["--title", "Snapshot me"]).unwrap();
-    fs::create_dir(cli.root().join("taken")).unwrap();
-    vec![output_in_form(
-        &cli,
-        &["snapshot", "export", "--out", "taken", "--working-tree"],
-        json,
-    )]
-}
-
 /// Git-required command families reject an initialized repository without Git.
 fn invoke_commands_without_git(json: bool) -> Vec<Output> {
     let cli = JitCli::initialised().unwrap();
-    [
-        ["claim", "status"],
-        ["hooks", "install"],
-        ["worktree", "list"],
-    ]
-    .into_iter()
-    .map(|args| output_in_form(&cli, &args, json))
-    .collect()
-}
-
-/// `search`/1: ripgrep is not on `PATH`, so the search classifies to
-/// `RIPGREP_NOT_FOUND`, which exits 1.
-fn invoke_search_missing_ripgrep(json: bool) -> Vec<Output> {
-    let cli = JitCli::initialised().unwrap();
-    let empty_path = TempDir::new().unwrap();
-    let mut command = cli.command_with_env(
-        ["search", "needle"],
-        [("PATH", empty_path.path().as_os_str())],
-    );
-    if json {
-        command.arg("--json");
-    }
-    vec![command.output().unwrap()]
+    [["claim", "status"], ["hooks", "install"]]
+        .into_iter()
+        .map(|args| output_in_form(&cli, &args, json))
+        .collect()
 }
 
 fn invoke_profile_conflict(command: &str, json: bool) -> Vec<Output> {
@@ -1077,8 +1045,6 @@ fn invoke_retryable_reads(json: bool) -> Vec<Output> {
             json,
         ),
         output_in_form(&cli, &["item", "list"], json),
-        output_in_form(&cli, &["label", "namespaces"], json),
-        output_in_form(&cli, &["label", "values", "type"], json),
         output_in_form(&cli, &["config", "show-hierarchy"], json),
         output_in_form(&cli, &["validate"], json),
     ]
@@ -1086,7 +1052,7 @@ fn invoke_retryable_reads(json: bool) -> Vec<Output> {
 
 row_bindings! {
     test_command_exit_codes_success_emits_0: ("*", 0, false) => invoke_success;
-    test_command_exit_codes_retryable_reads_emit_12: ("config show-hierarchy, doc list, doc show, doc dir, doc history, doc diff, doc check-links, gate evaluate, gate evaluate-all, graph deps, graph rdeps, graph roots, graph tree, graph export, rdeps, invariant check, profile diff, profile apply, profile pack, profile add, query all, query available, query blocked, query strategic, query closed, query count, query divergence, query, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, snapshot export, item list, item search, item show, item resolve, label namespaces, label values, validate", 12, false) => invoke_retryable_reads;
+    test_command_exit_codes_retryable_reads_emit_12: ("config show-hierarchy, doc list, doc dir, doc check-links, gate evaluate, gate evaluate-all, graph deps, graph rdeps, graph roots, graph tree, rdeps, invariant check, profile diff, profile apply, profile pack, profile add, query all, query available, query blocked, query strategic, query closed, query count, query divergence, query, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, item resolve, validate", 12, false) => invoke_retryable_reads;
     test_command_exit_codes_malformed_stored_record_emits_1: ("*", 1, false) => invoke_malformed_stored_record;
     test_command_exit_codes_invalid_argument_emits_2: ("*", 2, false) => invoke_invalid_argument;
     test_command_exit_codes_not_found_emits_3: ("*", 3, false) => invoke_not_found;
@@ -1095,11 +1061,11 @@ row_bindings! {
     test_command_exit_codes_unsupported_format_emits_10: ("*", 10, false) => invoke_unsupported_format;
     test_command_exit_codes_expired_lock_wait_emits_11: ("*", 11, false) => invoke_expired_lock_wait;
     test_command_exit_codes_broken_pipe_emits_141: ("*", 141, true) => invoke_broken_pipe;
-    test_command_exit_codes_commands_without_git_emit_10: ("claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict, hooks install, worktree list", 10, false) => invoke_commands_without_git;
+    test_command_exit_codes_commands_without_git_emit_10: ("claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict, hooks install", 10, false) => invoke_commands_without_git;
     test_command_exit_codes_config_validate_invalid_value_emits_4: ("config validate", 4, true) => invoke_config_validate;
     test_command_exit_codes_apply_and_dep_add_cycle_emit_4: ("apply, dep add", 4, false) => invoke_apply_and_dep_add_cycle;
     test_command_exit_codes_doc_check_links_emits_4: ("doc check-links", 4, true) => invoke_doc_check_links;
-    test_command_exit_codes_occupied_target_emits_6: ("gate define, profile pack, snapshot export", 6, false) => invoke_occupied_target;
+    test_command_exit_codes_occupied_target_emits_6: ("gate define, profile pack", 6, false) => invoke_occupied_target;
     test_command_exit_codes_gate_preset_apply_missing_target_emits_3: ("gate preset apply", 3, true) => invoke_gate_preset_apply_missing_target;
     test_command_exit_codes_gate_status_all_emits_4: ("gate status-all", 4, true) => invoke_gate_status_all;
     test_command_exit_codes_gate_evaluate_failure_emits_4: ("gate evaluate, gate evaluate-all", 4, false) => invoke_gate_evaluate_failure;
@@ -1121,7 +1087,6 @@ row_bindings! {
     test_command_exit_codes_enforcing_write_rule_emits_4: ("issue create", 4, false) => invoke_enforcing_write_rule;
     test_command_exit_codes_blocked_transition_emits_4: ("issue update, issue claim, issue claim-next", 4, false) => invoke_blocked_transition;
     test_command_exit_codes_issue_delete_unconfirmed_emits_2: ("issue delete", 2, false) => invoke_issue_delete_unconfirmed;
-    test_command_exit_codes_search_missing_ripgrep_emits_1: ("search", 1, false) => invoke_search_missing_ripgrep;
     #[cfg(unix)]
     test_command_exit_codes_serve_foreground_exit_emits_1: ("serve", 1, false) => invoke_serve_foreground_exit;
     test_command_exit_codes_validate_findings_emits_4: ("validate", 4, true) => invoke_validate;

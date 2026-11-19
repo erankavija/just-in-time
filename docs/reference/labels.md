@@ -125,7 +125,7 @@ The command exits 4 (validation failure) and the issue is left untouched.
 Namespaces are declared in `.jit/config.toml` under `[namespaces.<name>]` tables.
 A profile package can contribute a starter registry, and a repository author can
 declare one directly; a bare initialization declares no namespaces. To see what
-the current repository declares, run `jit label namespaces`.
+the current repository declares, read the `[namespaces.*]` tables of `.jit/config.toml`.
 
 For example, the `jit-default` package's `type` and `priority` namespaces both
 set `unique`:
@@ -334,33 +334,18 @@ jit issue update <id> --type bug
 
 ```bash
 # Show declared namespaces with description and uniqueness
-jit label namespaces
-# Output:
-# Label Namespaces:
-#
-#   type
-#     Description: Issue type (hierarchical). At most one per issue.
-#     Unique: true
-#
-#   milestone
-#     Description: Release milestone membership (version tag).
-#     Unique: false
-#   ...
+grep -A3 '^\[namespaces\.' .jit/config.toml
 
 # Show existing values for a namespace
-jit label values milestone
+jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
 # Output:
-# Values in namespace 'milestone':
-#
-#   v1.0
-#   v2.0
-#
-# Total: 2
+#   milestone:v1.0
+#   milestone:v2.0
 ```
 
-Both accept `--json`; see the [CLI JSON contracts](cli-commands.md#cli-json-contracts)
-for the shared list payload shape. The collection keys are `namespaces` and
-`values`, respectively; values also echo the namespace as `namespace`.
+The namespace registry is the `[namespaces.*]` tables of `.jit/config.toml`;
+values in use are the labels on issues, as `jq` over `jit query all --json
+--full` reads them.
 
 ### Atomic Label Operations
 
@@ -418,7 +403,7 @@ jit issue create \
   vocabulary already in use before inventing a value:
 
 ```bash
-jit label values milestone
+jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
 ```
 
 To restrict a namespace to a fixed vocabulary, author a `label-value-pattern`
@@ -445,10 +430,10 @@ jit issue update <id> --label "epic:Auth"
 **Solution**: Provide discovery tools
 ```bash
 # What milestones exist?
-jit label values milestone
+jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
 
 # What epics exist?
-jit label values epic
+jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("epic:"))' | sort -u
 
 # What labels does this issue have?
 jit issue show <id> --json | jq '.labels'
@@ -462,7 +447,7 @@ jit issue show <id> --json | jq '.labels'
 
 ```bash
 # 1. Agent checks declared namespaces
-jit label namespaces
+grep '^\[namespaces\.' .jit/config.toml
 
 # 2. Creates epic issue
 EPIC=$(jit issue create \
@@ -565,8 +550,8 @@ jit validate
 Agents discover the label vocabulary and its constraints from three places:
 
 ```bash
-jit label namespaces --json     # {"count": N, "namespaces": [...]}
-jit label values <ns> --json    # {"count": N, "namespace": "...", "values": [...]}
+grep '^\[namespaces\.' .jit/config.toml   # declared namespaces
+jit query all --json --full               # labels in use, per issue
 jit --schema                    # JSON output shapes and the exit-code taxonomy
 ```
 
@@ -694,7 +679,7 @@ jit issue create \
 
 ### Namespace Reference Table
 
-The registry is per-repository; `jit label namespaces` is authoritative for yours.
+The registry is per-repository; the `[namespaces.*]` tables of `.jit/config.toml` are authoritative for yours.
 The following table describes the declarations in the `jit-default` package; a
 bare repository has none until it applies a package or authors its own registry.
 
@@ -751,7 +736,7 @@ bare repository has none until it applies a package or authors its own registry.
 - Extensible for custom namespaces
 
 ### 3. Agent-Friendly Tools
-- Discovery: `jit label namespaces`, `jit label values`
+- Discovery: the `[namespaces.*]` tables of `.jit/config.toml`, `jit query all --json --full`
 - Validation: rule errors before write, `jit validate` for the whole repository
 - JSON envelopes on every listing, plus `jit --schema`
 

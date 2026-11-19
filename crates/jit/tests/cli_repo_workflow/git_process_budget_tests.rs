@@ -169,7 +169,6 @@ fn test_data_root_in_another_checkout_remains_authoritative_with_one_layout_prob
 #[test]
 fn test_external_traversal_from_subdirectory_reuses_moved_checkout_layout_regardless_of_leases() {
     let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
-    let before_move = json_over(&linked, &store, &["worktree", "info", "--json"]);
     let moved_root = linked.root().with_file_name("renamed");
     primary
         .git([
@@ -211,18 +210,6 @@ fn test_external_traversal_from_subdirectory_reuses_moved_checkout_layout_regard
                 "--json",
             ],
         );
-        let (listing, layouts, listings) =
-            assert_layout_budget(&viewer, Some(&store), &["worktree", "list", "--json"], 3);
-        let entries = listing["worktrees"].as_array().unwrap();
-        assert_eq!(entries.len(), 2);
-        let entry = entries
-            .iter()
-            .find(|entry| entry["path"].as_str().unwrap() == moved_root.to_str().unwrap())
-            .unwrap();
-        assert_eq!(entry["worktree_id"], before_move["worktree_id"]);
-        assert_eq!(entry["active_claims"], count);
-        assert_eq!(listings, 1);
-
         let (_, validation_layouts, validation_listings) = assert_layout_budget(
             &viewer,
             Some(&store),
@@ -230,7 +217,7 @@ fn test_external_traversal_from_subdirectory_reuses_moved_checkout_layout_regard
             3,
         );
         assert_eq!(validation_listings, 1);
-        let counts = (layouts, listings, validation_layouts, validation_listings);
+        let counts = (validation_layouts, validation_listings);
         if let Some(previous) = previous_counts {
             assert_eq!(
                 counts, previous,

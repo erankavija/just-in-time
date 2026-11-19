@@ -388,14 +388,14 @@ pub fn render_event_reference() -> String {
          to shared state. The tags whose records carry no `issue_id` are exactly:\n\
          \n\
          {no_issue}\n\
-         A `jit events query --issue-id <ID>` filter therefore never returns them.\n\
+         Filtering the log by `issue_id` therefore never returns them.\n\
          \n\
          | Tag | Scope | `issue_id` | Emitted when |\n\
          | --- | --- | --- | --- |\n\
          {table}\n\
          \n\
          For the commands that read the log, see\n\
-         [Event Log Commands](cli-commands.md#event-log-commands); for the file's place in\n\
+         [Event Log](cli-commands.md#event-log); for the file's place in\n\
          the `.jit/` layout, see [Storage Format](storage-format.md#event-log-format).\n"
     )
 }

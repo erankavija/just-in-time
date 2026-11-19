@@ -207,7 +207,7 @@ jit gate define cfo-approved --title "CFO Sign-off" \
 jit doc add <report-id> reports/q4-2026.md
 
 # Track document history
-jit doc history <report-id> reports/q4-2026.md
+git log -- reports/q4-2026.md
 ```
 
 ## See Also

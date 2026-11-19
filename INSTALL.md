@@ -138,7 +138,7 @@ directory on `PATH` when a source checkout needs to serve a repository.
   (`apt install git`)
 - **Node.js 20 or newer**: Required to build the web bundle (`apt install nodejs npm`); the floor is the `node-version: '20'` the
   CI jobs install (`.github/workflows/ci.yml`)
-- **ripgrep**: For full-text search (`apt install ripgrep` or
+- **ripgrep**: For the web UI's full-text search (`apt install ripgrep` or
   `yum install ripgrep`)
 - **Docker or Podman**: For the containerized
   [deployment](docs/how-to/deployment.md#container-deployment)

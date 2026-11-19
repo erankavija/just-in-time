@@ -399,7 +399,7 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
     /// reaches the archive.
     ///
     /// The output path is the caller's, and it is published no-replace through
-    /// the same classification `jit snapshot export` uses — into the repository
+    /// the repository export classification — into the repository
     /// through one redo record when it lands inside a repository
     /// root, and through the shared external publisher when it does not. An
     /// occupied output path is refused either way.
@@ -622,7 +622,7 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
 
     /// Publish one built archive at the output path the caller named.
     ///
-    /// The destination is classified exactly as a snapshot export's is, so an
+    /// The destination is classified by `classify_repository_export`, so an
     /// archive written inside a repository root goes through the mutation
     /// session's redo record and one written outside goes through the shared external
     /// publisher. Both refuse an occupied path.
@@ -636,7 +636,7 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
     ) -> Result<Vec<String>> {
         match classify_repository_export(layout, invocation_dir, output)? {
             RepositoryExportDestination::Repository(target) => {
-                let intent = RepositoryExportIntent::new_absent_file(target, archive);
+                let intent = RepositoryExportIntent::new(target, archive);
                 // The export reads exactly two paths — the output path and its
                 // parent — plus that parent's listing, whatever the path's
                 // depth: it enumerates no ancestors, so nothing here scales

@@ -215,7 +215,6 @@ pub fn create_routes<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
             "/issues/:id/documents/:path/history",
             get(get_document_history),
         )
-        .route("/issues/:id/documents/:path/diff", get(get_document_diff))
         .route("/gates", get(list_gates))
         .route("/issues/:id/gate-runs", get(list_gate_runs))
         .route("/issues/:id/gate-runs/:run_id", get(get_gate_run))
@@ -563,7 +562,6 @@ async fn search_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'sta
             case_sensitive: params.case_sensitive,
             regex: params.regex,
             max_results: Some(params.limit),
-            ..Default::default()
         };
         let mut results = Vec::new();
         for (root, files) in by_root.iter().filter(|_| params.limit > 0) {
@@ -988,44 +986,6 @@ async fn get_document_history<S: IssueStore + RepositoryStateStore + Send + Sync
         path: path.clone(),
         commits: commits_response,
     }))
-}
-
-/// Query parameters for document diff
-#[derive(Debug, Deserialize)]
-struct DocumentDiffQuery {
-    from: String,
-    to: Option<String>,
-}
-
-/// Response for document diff
-#[derive(Debug, Serialize)]
-struct DocumentDiffResponse {
-    path: String,
-    from: String,
-    to: String,
-    diff: String,
-}
-
-/// Get document diff
-async fn get_document_diff<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
-    Path((id, path)): Path<(String, String)>,
-    Query(query): Query<DocumentDiffQuery>,
-    RequestState(state): RequestState<S>,
-) -> Result<Json<DocumentDiffResponse>, StatusCode> {
-    execute_blocking(&state, move |executor| {
-        let id = resolve_issue_path_id(executor, &id)?;
-        let diff =
-            executor
-                .documents()
-                .document_diff(&id, &path, &query.from, query.to.as_deref())?;
-        Ok(Json(DocumentDiffResponse {
-            path: diff.path,
-            from: diff.from_commit,
-            to: diff.to_commit,
-            diff: diff.diff,
-        }))
-    })
-    .await
 }
 
 /// List all gate definitions from the registry
@@ -1504,14 +1464,11 @@ mod tests {
             "/config/strategic-types",
             "/changes",
             "/gates/Bad_Key",
+            "/issues/nonexistent/documents/README.md/diff",
         ] {
             server.get(path).await.assert_status(StatusCode::NOT_FOUND);
         }
         server.get("/gates").await.assert_status_ok();
-        server
-            .get("/issues/nonexistent/documents/README.md/diff")
-            .await
-            .assert_status(StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]
@@ -3273,11 +3230,6 @@ unique = false
                 .await
                 .assert_status_ok();
         }
-        server
-            .get(&format!("{base}/diff"))
-            .add_query_param("from", "HEAD~1")
-            .await
-            .assert_status_ok();
         let history: serde_json::Value = server.get(&format!("{base}/history")).await.json();
         assert_eq!(history["commits"].as_array().unwrap().len(), 2);
     }

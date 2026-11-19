@@ -10,7 +10,6 @@
 
 use crate::domain::identity::IssueId;
 use crate::domain::relative_path::RootRelativePath;
-use crate::repository_state::VirtualPath;
 use anyhow::Result;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -77,40 +76,8 @@ pub struct SearchOptions {
     pub case_sensitive: bool,
     /// Use regex pattern matching (default: literal string)
     pub regex: bool,
-    /// Number of context lines to include
-    pub context_lines: usize,
     /// Maximum number of results to return
     pub max_results: Option<usize>,
-    /// File pattern filter (e.g., "*.json", "*.md")
-    pub file_pattern: Option<String>,
-    /// Multiple file patterns (e.g., specific document paths)
-    /// If provided, overrides file_pattern
-    ///
-    /// With neither selection given, history paths are excluded from the search.
-    pub file_patterns: Vec<String>,
-}
-
-/// Execute ripgrep search in the specified directory
-///
-/// # Arguments
-///
-/// * `data_dir` - Directory to search in (typically `.jit/`)
-/// * `query` - Search query string
-/// * `options` - Search configuration options
-///
-/// # Returns
-///
-/// Vector of search results, sorted by file path and line number.
-/// Returns empty vector if no matches found (not an error).
-///
-/// # Errors
-///
-/// Returns error if:
-/// - Ripgrep is not installed
-/// - Invalid regex pattern
-/// - Search execution fails
-pub fn search(data_dir: &Path, query: &str, options: SearchOptions) -> Result<Vec<SearchResult>> {
-    search_selected(data_dir, query, options, None)
 }
 
 /// Search only explicit repository-relative files; an empty list searches nothing.
@@ -148,14 +115,14 @@ pub fn search_files(
     if paths.is_empty() {
         return Ok(Vec::new());
     }
-    search_selected(data_dir, query, options, Some(&paths))
+    search_selected(data_dir, query, options, &paths)
 }
 
 fn search_selected(
     data_dir: &Path,
     query: &str,
     options: SearchOptions,
-    paths: Option<&[std::path::PathBuf]>,
+    paths: &[std::path::PathBuf],
 ) -> Result<Vec<SearchResult>> {
     // Check if ripgrep is available
     if which::which("rg").is_err() {
@@ -174,33 +141,12 @@ fn search_selected(
         cmd.arg("--fixed-strings");
     }
 
-    if options.context_lines > 0 {
-        cmd.arg(format!("--context={}", options.context_lines));
-    }
-
-    if paths.is_none() {
-        if !options.file_patterns.is_empty() {
-            for pattern in &options.file_patterns {
-                cmd.arg("--glob").arg(pattern);
-            }
-        } else if let Some(pattern) = &options.file_pattern {
-            cmd.arg("--glob").arg(pattern);
-        } else {
-            // Anchored, so a same-named path nested elsewhere stays searchable.
-            VirtualPath::history_paths().iter().for_each(|path| {
-                cmd.arg("--glob").arg(format!("!/{path}"));
-            });
-        }
-    }
-
     // ripgrep resolves globs and relative paths against its working directory and, given no
     // path, searches it and reports root-relative paths. A null stdin keeps it from reading
     // an inherited pipe instead.
     // The pattern is the value of `--regexp=`, so a leading `-` is never read as a flag.
     cmd.arg(format!("--regexp={query}")).arg("--");
-    if let Some(paths) = paths {
-        cmd.args(paths);
-    }
+    cmd.args(paths);
     cmd.current_dir(data_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -316,16 +262,6 @@ mod tests {
         assert_eq!(extract_issue_id("docs/design.md"), None);
         assert_eq!(extract_issue_id("README.md"), None);
         assert_eq!(extract_issue_id(".jit/gates.toml"), None);
-    }
-
-    #[test]
-    fn test_search_options_default() {
-        let options = SearchOptions::default();
-        assert!(!options.case_sensitive);
-        assert!(!options.regex);
-        assert_eq!(options.context_lines, 0);
-        assert_eq!(options.max_results, None);
-        assert_eq!(options.file_pattern, None);
     }
 
     #[test]
@@ -494,7 +430,7 @@ mod tests {
     }
 
     fn matched_lines(dir: &tempfile::TempDir, query: &str, options: SearchOptions) -> Vec<String> {
-        search(dir.path(), query, options)
+        search_files(dir.path(), query, options, &["a.json".to_string()])
             .unwrap()
             .into_iter()
             .map(|r| r.line_text.trim().to_string())
@@ -502,26 +438,20 @@ mod tests {
     }
 
     #[test]
-    fn test_search_regex_matches_for_every_context_case_and_glob_combination() {
+    fn test_search_regex_matches_for_every_case_option() {
         let dir = corpus();
-        for context_lines in [0, 1] {
-            for case_sensitive in [false, true] {
-                for globs in [vec![], vec!["*.json".to_string()]] {
-                    let options = SearchOptions {
-                        regex: true,
-                        context_lines,
-                        case_sensitive,
-                        file_patterns: globs.clone(),
-                        ..SearchOptions::default()
-                    };
-                    let query = if case_sensitive { "Flag o." } else { "flag o." };
-                    assert_eq!(
-                        matched_lines(&dir, query, options),
-                        ["Flag one"],
-                        "context={context_lines} case={case_sensitive} globs={globs:?}"
-                    );
-                }
-            }
+        for case_sensitive in [false, true] {
+            let options = SearchOptions {
+                regex: true,
+                case_sensitive,
+                ..SearchOptions::default()
+            };
+            let query = if case_sensitive { "Flag o." } else { "flag o." };
+            assert_eq!(
+                matched_lines(&dir, query, options),
+                ["Flag one"],
+                "case={case_sensitive}"
+            );
         }
     }
 
@@ -592,77 +522,5 @@ mod tests {
         .unwrap();
         assert_eq!(matches.len(), 1);
         assert!(matches[0].path.ends_with("[a].md"));
-    }
-
-    #[test]
-    fn test_search_selected_and_unrestricted_report_the_same_root_relative_path() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(dir.path().join("docs")).unwrap();
-        std::fs::write(dir.path().join("docs/plan.md"), "needle\n").unwrap();
-        let requested = "docs/plan.md".to_string();
-        let paths = |results: Vec<SearchResult>| {
-            results.into_iter().map(|hit| hit.path).collect::<Vec<_>>()
-        };
-        let selected = paths(
-            search_files(
-                dir.path(),
-                "needle",
-                SearchOptions::default(),
-                std::slice::from_ref(&requested),
-            )
-            .unwrap(),
-        );
-        let unrestricted = paths(search(dir.path(), "needle", SearchOptions::default()).unwrap());
-        assert_eq!(selected, vec![requested]);
-        assert_eq!(unrestricted, selected);
-    }
-
-    #[test]
-    fn test_search_default_skips_history_files_and_explicit_glob_reaches_them() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        let write = |rel: &str| {
-            let path = root.join(rel);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, "needle\n").unwrap();
-        };
-        let history = VirtualPath::history_paths();
-        let [events, runs, scratch] = &history;
-        let run = VirtualPath::gate_run_record(
-            &crate::test_utils::issue_id(1),
-            &crate::test_utils::gate_run_id(1),
-        );
-        let run = run.relative().as_str();
-        write(events);
-        write(run);
-        write(&format!("{scratch}/redo.bin"));
-        write(&format!("nested/{events}"));
-        write(&format!("nested/{scratch}/x.txt"));
-        write("issues/a.json");
-
-        let found = |options: SearchOptions| -> std::collections::BTreeSet<String> {
-            search(root, "needle", options)
-                .unwrap()
-                .into_iter()
-                .map(|r| r.path)
-                .collect()
-        };
-
-        assert_eq!(
-            found(SearchOptions::default()),
-            [
-                "issues/a.json".to_string(),
-                format!("nested/{events}"),
-                format!("nested/{scratch}/x.txt"),
-            ]
-            .into()
-        );
-        assert_eq!(
-            found(SearchOptions {
-                file_pattern: Some(format!("{runs}/**")),
-                ..SearchOptions::default()
-            }),
-            [run.to_string()].into()
-        );
     }
 }

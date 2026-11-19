@@ -1046,7 +1046,7 @@ jit dep add <epic-id> <task-id>
 
 **List all namespaces in use:**
 ```bash
-jit label namespaces
+grep -o '^\[namespaces\.[^]]*\]' .jit/config.toml
 # Output:
 # type
 # epic
@@ -1057,13 +1057,13 @@ jit label namespaces
 
 **List all values for a namespace:**
 ```bash
-jit label values milestone
+jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("milestone:")) | ltrimstr("milestone:")' | sort -u
 # Output:
 # v0.9
 # v1.0
 # v1.1
 
-jit label values epic
+jit query all --json --full | jq -r '.issues[].labels[] | select(startswith("epic:")) | ltrimstr("epic:")' | sort -u
 # Output:
 # auth
 # api

@@ -36,19 +36,6 @@ impl DocumentReading {
     }
 }
 
-impl From<DocumentReading> for DocumentContentResult {
-    fn from(reading: DocumentReading) -> Self {
-        let content = reading.text();
-        Self {
-            path: reading.document.path,
-            label: reading.document.label,
-            commit: reading.commit,
-            doc_type: reading.document.doc_type,
-            content,
-        }
-    }
-}
-
 const EXTERNAL_URL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 const EXTERNAL_URL_WORKERS: usize = 4;
 
@@ -140,65 +127,6 @@ impl DocumentScanWarning {
             Self::Missing(message) | Self::Failed(message) => message,
         }
     }
-}
-
-fn render_document_diff(
-    git: &crate::storage::document_location::GitPath,
-    path: &str,
-    from: &str,
-    to: &str,
-) -> Result<String> {
-    use similar::{ChangeTag, TextDiff};
-
-    let mut reader = git.checkout().object_reader()?;
-    let from_content = read_document_diff_version(&mut reader, &git.path, from)?;
-    let to_content = read_document_diff_version(&mut reader, &git.path, to)?;
-
-    let mut diff_output = format!("diff --git a/{path} b/{path}\n");
-    diff_output.push_str(&format!("--- a/{path} ({from})\n"));
-    diff_output.push_str(&format!("+++ b/{path} ({to})\n\n"));
-
-    let diff = TextDiff::from_lines(&from_content, &to_content);
-    for change in diff.iter_all_changes() {
-        let sign = match change.tag() {
-            ChangeTag::Delete => "-",
-            ChangeTag::Insert => "+",
-            ChangeTag::Equal => " ",
-        };
-        diff_output.push_str(&format!("{sign}{change}"));
-    }
-
-    Ok(diff_output)
-}
-
-fn read_document_diff_version(
-    reader: &mut crate::storage::git::GitObjectReader,
-    path: &str,
-    revision: &str,
-) -> Result<String> {
-    use crate::storage::git::{GitError, GitObjectType};
-
-    let commit = reader.resolve_commit(revision)?.into_commit(revision)?;
-    let object_name = format!("{}:{path}", commit.as_str());
-    let object = reader
-        .read(&object_name)?
-        .ok_or_else(|| GitError::PinnedReadFailed {
-            revision: revision.to_owned(),
-            path: path.to_owned(),
-            stderr: "path does not identify an object".to_owned(),
-        })?;
-    if object.object_type() != GitObjectType::Blob {
-        return Err(GitError::PinnedReadFailed {
-            revision: revision.to_owned(),
-            path: path.to_owned(),
-            stderr: "path does not identify a blob".to_owned(),
-        }
-        .into());
-    }
-
-    std::str::from_utf8(object.bytes())
-        .map(str::to_owned)
-        .map_err(|error| anyhow!("document '{path}' is not UTF-8: {error}"))
 }
 
 /// Document operations of a [`CommandExecutor`].
@@ -573,34 +501,6 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         })
     }
 
-    /// A line diff of a document between `from` and `to` (default `HEAD`).
-    pub fn document_diff(
-        &self,
-        issue_id: &IssueId,
-        path: &str,
-        from: &str,
-        to: Option<&str>,
-    ) -> Result<DocumentDiffResult>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        use crate::errors::{GitRequirementGap, RequiresGitError};
-
-        self.require_issue_document(issue_id, path)?;
-        let git = self
-            .locate_document(path)?
-            .git
-            .ok_or_else(|| RequiresGitError::new(GitRequirementGap::NoRepository))?;
-        let to_ref = to.unwrap_or("HEAD");
-        let diff = render_document_diff(&git, path, from, to_ref)?;
-        Ok(DocumentDiffResult {
-            path: path.to_string(),
-            from_commit: from.to_string(),
-            to_commit: to_ref.to_string(),
-            diff,
-        })
-    }
-
     /// Every issue's document paths, owned or referenced, sorted and
     /// deduplicated.
     pub fn get_issue_document_paths(&self) -> Result<Vec<String>>
@@ -631,158 +531,6 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         at_commit: Option<&str>,
     ) -> Result<(Vec<u8>, String), crate::storage::PathReadError> {
         self.exec.storage.read_path_bytes(path, at_commit)
-    }
-
-    pub fn list_document_assets(
-        &self,
-        issue_id: &IssueId,
-        path: &str,
-        rescan: bool,
-    ) -> Result<(crate::commands::AssetListResult, Vec<String>)>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        use crate::document::AssetType;
-        use anyhow::anyhow;
-
-        let mut warnings = Vec::new();
-
-        let full_id = issue_id.clone();
-        let issue = self.exec.storage.load_issue(&full_id)?;
-
-        // Find the document in the issue
-        let document = issue
-            .documents
-            .iter()
-            .find(|document| document.path == path)
-            .ok_or_else(|| anyhow!("Document '{}' not linked to issue {}", path, issue_id))?;
-
-        // Rescan if requested
-        let assets = if rescan {
-            self.rescan_document_assets(&full_id, path, &mut warnings)?
-        } else {
-            document.assets.clone()
-        };
-
-        // Categorize assets
-        let total = assets.len();
-        let per_doc_count = assets
-            .iter()
-            .filter(|a| !a.is_shared && a.asset_type == AssetType::Local)
-            .count();
-        let shared_count = assets
-            .iter()
-            .filter(|a| a.is_shared && a.asset_type == AssetType::Local)
-            .count();
-        let external_count = assets
-            .iter()
-            .filter(|a| a.asset_type == AssetType::External)
-            .count();
-        let missing_count = assets
-            .iter()
-            .filter(|a| a.asset_type == AssetType::Missing)
-            .count();
-
-        let listed = crate::commands::AssetListResult::with_extras(
-            assets,
-            crate::commands::AssetListScope {
-                worktree_root: self.exec.require_layout()?.worktree_root().to_path_buf(),
-                issue_id: full_id,
-                document_path: path.to_string(),
-                summary: crate::commands::AssetSummary {
-                    total,
-                    per_doc: per_doc_count,
-                    shared: shared_count,
-                    external: external_count,
-                    missing: missing_count,
-                },
-            },
-        );
-        Ok((listed, warnings))
-    }
-
-    /// Rescan one unpinned document from a coherent captured image and publish
-    /// the changed inventory plus its audit event in the same delta. Identical
-    /// inventories are a true no-op: no id, timestamp, event, or issue bytes.
-    fn rescan_document_assets(
-        &self,
-        issue_id: &IssueId,
-        path: &str,
-        warnings: &mut Vec<String>,
-    ) -> Result<Vec<crate::document::Asset>>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        use crate::repository_state::{finalize, MutationIntent, VirtualPath};
-
-        let layout = self.exec.require_layout()?;
-        let claims_guard = super::claims_mutation_guard(self.exec.require_worktree_paths()?)?;
-        let issue_path = VirtualPath::issue_record(issue_id);
-        let document_path = layout.classify_repository_relative(path)?;
-        let source = DocumentScanSource::Worktree(document_path);
-
-        // Operation-scoped so a fresh-session retry cannot resample the update
-        // timestamp or audit-event identity.
-        let context = super::production_mutation_context();
-        let mut lease_findings = Vec::new();
-        let assets =
-            with_mutation_session(&self.exec.storage, &layout, "document rescan", |session| {
-                let initial = document_scan_capture_spec(
-                    [VirtualPath::CONFIG, issue_path.clone()]
-                        .into_iter()
-                        .collect(),
-                    &source,
-                    &Default::default(),
-                )?;
-                let Some(image) = capture_discovering(session, initial, |image, spec| {
-                    let scan = scan_document_source(image, path, &source)?;
-                    discover_scan_assets(spec, &source, &scan.required_paths)
-                })?
-                else {
-                    return Ok(SessionStep::Retry);
-                };
-                lease_findings = super::refuse_foreign_leases_held(
-                    crate::repository_state::assemble_config(&image)?.enforcement_mode(),
-                    std::slice::from_ref(issue_id),
-                    claims_guard.as_ref(),
-                )?;
-                let mut issue = captured_issue(&image, &issue_path, issue_id)?;
-                let document = issue
-                    .documents
-                    .iter_mut()
-                    .find(|document| document.path == path)
-                    .ok_or_else(|| anyhow!("document '{path}' changed during rescan"))?;
-                let scan = scan_document_source(&image, path, &source)?;
-                if let Some(warning) = scan.warning {
-                    warnings.push(warning.message().to_string());
-                    return Ok(SessionStep::Done(match warning {
-                        DocumentScanWarning::Missing(_) => document.assets.clone(),
-                        DocumentScanWarning::Failed(_) => Vec::new(),
-                    }));
-                }
-                let scanned = hydrate_document_scan(&image, &source, scan)?.assets;
-                if document.assets == scanned {
-                    return Ok(SessionStep::Done(scanned));
-                }
-                document.assets = scanned.clone();
-                let intents = vec![
-                    MutationIntent::UpdateIssue {
-                        issue: Box::new(issue),
-                    },
-                    MutationIntent::RecordEvent {
-                        phase: 1,
-                        event: Box::new(crate::domain::EventBody::draft_issue_updated(
-                            issue_id.clone(),
-                            "doc-rescan".to_string(),
-                            vec!["documents.assets".to_string()],
-                        )),
-                    },
-                ];
-                let plan = finalize(&layout, &image, &context, &intents, None)?;
-                Ok(SessionStep::Apply(plan, scanned))
-            })?;
-        warnings.extend(lease_findings);
-        Ok(assets)
     }
 
     fn validate_external_url(agent: &ureq::Agent, url: &str) -> bool {
@@ -2144,7 +1892,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn test_document_rescan_classifies_a_symlinked_asset_unsupported_without_following_it() {
+    fn test_document_add_scan_classifies_a_symlinked_asset_unsupported_without_following_it() {
         let (repo, executor) = crate::test_utils::setup_test_repo_with_config("").unwrap();
         std::fs::create_dir_all(repo.path().join("docs")).unwrap();
         std::fs::write(repo.path().join("docs/guide.md"), "![Linked](linked.png)\n").unwrap();
@@ -2168,53 +1916,14 @@ mod tests {
             .id;
         executor
             .documents()
-            .add_document_reference(&id, "docs/guide.md", None, None, None, true)
+            .add_document_reference(&id, "docs/guide.md", None, None, None, false)
             .unwrap();
 
-        let (assets, _) = executor
-            .documents()
-            .list_document_assets(&id, "docs/guide.md", true)
-            .unwrap();
-
+        let issue = executor.storage().load_issue(&id).unwrap();
         assert_eq!(
-            assets.items[0].asset_type,
+            issue.documents[0].assets[0].asset_type,
             crate::document::AssetType::Unsupported
         );
-    }
-
-    #[test]
-    fn test_document_rescan_uses_image_and_identical_inventory_is_noop() {
-        let storage = InMemoryStorage::new();
-        let mut issue = crate::test_utils::fixture_issue("Docs".into(), String::new());
-        issue.documents.push(document_reference("docs/guide.md"));
-        let id = issue.id.clone();
-        crate::commands::test_helpers::seed_issue(&storage, issue);
-        storage.add_worktree_file("docs/guide.md", "![logo](./logo.png)\n");
-        storage.add_worktree_file("docs/logo.png", "png bytes");
-        let layout = storage.repository_layout();
-        let executor = CommandExecutor::new(storage.clone())
-            .with_layout(layout)
-            .unwrap();
-
-        let first = executor
-            .documents()
-            .list_document_assets(&id, "docs/guide.md", true)
-            .unwrap();
-        let first = first.0;
-        assert_eq!(first.items.len(), 1);
-        assert_eq!(first.items[0].asset_type, crate::document::AssetType::Local);
-        assert_eq!(first.items[0].mime_type.as_deref(), Some("image/png"));
-        assert!(first.items[0].content_hash.is_some());
-        let event_count = storage.read_events().unwrap().len();
-        let updated_at = storage.load_issue(&id).unwrap().updated_at;
-
-        let second = executor
-            .documents()
-            .list_document_assets(&id, "docs/guide.md", true)
-            .unwrap();
-        assert_eq!(second.0.items, first.items);
-        assert_eq!(storage.read_events().unwrap().len(), event_count);
-        assert_eq!(storage.load_issue(&id).unwrap().updated_at, updated_at);
     }
 
     #[test]
@@ -2289,32 +1998,6 @@ mod tests {
 
         assert_eq!(value["issue_id"], id.as_str());
         assert_eq!(value["documents"][0]["path"], "docs/guide.md");
-    }
-
-    #[test]
-    fn test_list_document_assets_serializes_its_scope_and_summary_beside_the_assets() {
-        let storage = InMemoryStorage::new();
-        let mut issue = crate::test_utils::fixture_issue("Docs".into(), String::new());
-        issue.documents.push(document_reference("docs/guide.md"));
-        let id = issue.id.clone();
-        crate::commands::test_helpers::seed_issue(&storage, issue);
-        storage.add_worktree_file("docs/guide.md", "![logo](./logo.png)\n");
-        storage.add_worktree_file("docs/logo.png", "png bytes");
-        let layout = storage.repository_layout();
-        let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();
-
-        let listed = executor
-            .documents()
-            .list_document_assets(&id, "docs/guide.md", true)
-            .unwrap();
-        let value = serde_json::to_value(&listed.0).unwrap();
-
-        assert_eq!(value["issue_id"], id.as_str());
-        assert_eq!(value["document_path"], "docs/guide.md");
-        assert_eq!(
-            value["summary"]["total"],
-            value["assets"].as_array().unwrap().len()
-        );
     }
 
     #[test]
@@ -2596,26 +2279,6 @@ mod tests {
         let error = executor
             .documents()
             .remove_document_reference(&issue_id, "docs/guide.md")
-            .unwrap_err();
-
-        assert!(
-            error
-                .downcast_ref::<crate::errors::ForeignLeaseError>()
-                .is_some(),
-            "{error:#}"
-        );
-        assert_eq!(executor.storage().load_issue(&issue_id).unwrap(), before);
-        assert!(executor.storage().read_events().unwrap().is_empty());
-    }
-
-    #[test]
-    fn test_document_rescan_strict_refuses_another_agents_lease_without_writing() {
-        let (executor, issue_id, _) = document_lease_fixture("strict", true, true);
-        let before = executor.storage().load_issue(&issue_id).unwrap();
-
-        let error = executor
-            .documents()
-            .list_document_assets(&issue_id, "docs/guide.md", true)
             .unwrap_err();
 
         assert!(

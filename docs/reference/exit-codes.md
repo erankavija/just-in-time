@@ -35,11 +35,11 @@ Most commands draw only from the global taxonomy above. The rows below identify 
 | `*` | `11` | A lock wait expired while another jit process held the lock (`JIT_LOCK_TIMEOUT`); the command changed nothing and may be retried. |  |
 | `*` | `141` | A downstream reader closed the pipe while jit was still writing. | yes |
 | `apply, dep add` | `4` | The dependency would create a cycle. Repository or domain validation failed. |  |
-| `claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict, hooks install, worktree list` | `10` | The command requires Git. |  |
+| `claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict, hooks install` | `10` | The command requires Git. |  |
 | `config validate` | `4` | The repo or environment-variable configuration failed to load or carried an invalid value. | yes |
-| `config show-hierarchy, doc list, doc show, doc dir, doc history, doc diff, doc check-links, gate evaluate, gate evaluate-all, graph deps, graph rdeps, graph roots, graph tree, graph export, rdeps, invariant check, profile diff, profile apply, profile pack, profile add, query all, query available, query blocked, query strategic, query closed, query count, query divergence, query, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, snapshot export, item list, item search, item show, item resolve, label namespaces, label values, validate` | `12` | The repository changed or is busy; retry. If a pending redo record persists, run `jit recover`. |  |
+| `config show-hierarchy, doc list, doc dir, doc check-links, gate evaluate, gate evaluate-all, graph deps, graph rdeps, graph roots, graph tree, rdeps, invariant check, profile diff, profile apply, profile pack, profile add, query all, query available, query blocked, query strategic, query closed, query count, query divergence, query, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, item resolve, validate` | `12` | The repository changed or is busy; retry. If a pending redo record persists, run `jit recover`. |  |
 | `doc check-links` | `4` | One or more documents have broken links. Documents with only risky-link warnings exit `0`: warnings are reported, never fatal. | yes |
-| `gate define, profile pack, snapshot export` | `6` | The requested resource already exists. |  |
+| `gate define, profile pack` | `6` | The requested resource already exists. |  |
 | `gate preset apply` | `3` | One or more preset targets failed; the findings report retains successful targets and per-target errors. | yes |
 | `gate status-all` | `4` | One or more required gates have not passed. | yes |
 | `gate evaluate, gate evaluate-all` | `4` | A quality-gate checker did not pass. |  |
@@ -58,7 +58,6 @@ Most commands draw only from the global taxonomy above. The rows below identify 
 | `issue create` | `4` | Repository or domain validation failed. |  |
 | `issue update, issue claim, issue claim-next` | `4` | Unfinished dependencies block the operation. Repository or domain validation failed. |  |
 | `issue delete` | `2` | Issue deletion lacks the required operator confirmation. |  |
-| `search` | `1` | The external ripgrep search tool was not found. The search backend failed while executing a query. |  |
 | `serve` | `1` | The foreground server process exited with a failure status. |  |
 | `validate` | `4` | Repository, scope, issue, selected-rule, or explanation validation reported error-severity findings, or a `--branch-drift` or `--leases` check failed or could not run. | yes |
 

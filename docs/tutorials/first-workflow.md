@@ -307,7 +307,7 @@ jit graph deps $EPIC --depth 0
 jit query all --label "epic:auth"
 
 # View event log
-jit events query --issue-id $EPIC
+jq -c "select(.issue_id == \"$EPIC\")" .jit/events.jsonl
 
 # Check milestone progress
 jit query all --label "milestone:v1.0"
