@@ -396,7 +396,7 @@ names it (see
 
 ### Secondary Worktree Can't See Issues
 
-**Symptom:** `jit query all` returns nothing in secondary worktree.
+**Symptom:** `jit issue list` returns nothing in secondary worktree.
 
 **Cause:** The aggregated read path could not find the issue in this checkout's
 store or the primary checkout's store.

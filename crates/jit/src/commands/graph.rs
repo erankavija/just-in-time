@@ -12,8 +12,6 @@ use std::collections::{HashMap, HashSet};
 collection_keys! {
     /// Collection key of [`GraphDepsTreeResponse`].
     GraphDepsNodesKey = "nodes" as "GraphDepsTreeResponse";
-    /// Collection key of [`GraphRootsResponse`].
-    RootsKey = "roots" as "GraphRootsResponse";
     /// Collection key of [`GraphTreeResponse`].
     GraphTreeNodesKey = "nodes" as "GraphTreeResponse";
     /// Collection key of [`DivergenceResponse`].
@@ -95,9 +93,6 @@ pub struct DependencySummary {
     /// Count by state (keys are canonical snake_case state names)
     pub by_state: std::collections::HashMap<State, usize>,
 }
-
-/// Response for `graph roots` command
-pub type GraphRootsResponse = ListEnvelope<RootsKey, MinimalIssue>;
 
 /// One node's resolved hierarchy facts, as rendered by `graph tree`.
 ///
@@ -341,15 +336,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
             .into_iter()
             .cloned()
             .collect())
-    }
-
-    pub fn show_roots(&self) -> Result<Vec<Issue>> {
-        let issues = self.exec.storage.list_issues()?;
-        let issue_refs: Vec<&Issue> = issues.iter().collect();
-        let graph = DependencyGraph::new(&issue_refs);
-
-        let roots = graph.get_roots();
-        Ok(roots.into_iter().cloned().collect())
     }
 
     /// Resolve the canonical hierarchy for `graph tree`, optionally scoped to a

@@ -137,20 +137,6 @@ fn test_status_all_all_passed_exits_0() {
     }
 }
 
-// ===== REQ-01: `eval` remains a working alias of `evaluate` =====
-
-#[test]
-fn test_eval_alias_runs_checker_like_evaluate() {
-    let temp = JitCli::initialised().unwrap();
-    define_auto_gate(&temp, "gate-b", "exit 0");
-    let id = create_issue_requiring(&temp, &["gate-b"]);
-
-    temp.command(["gate", "eval", &id, "gate-b", "--json"])
-        .assert()
-        .success()
-        .stdout(predicate::str::contains("\"verdict\": \"pass\""));
-}
-
 #[test]
 fn test_canonical_verbs_still_work_after_alias_removal() {
     let temp = JitCli::initialised().unwrap();
@@ -178,11 +164,4 @@ fn test_canonical_verbs_still_work_after_alias_removal() {
     // `status-all` (formerly aliased as `check-all`) still enforces the
     // strict readiness exit: gate-d is still pending, so this fails.
     temp.command(["gate", "status-all", &id]).assert().failure();
-
-    // `evaluate-all` (formerly aliased as `pass-all`) still evaluates every
-    // required gate; once gate-d is attested, status-all exits 0.
-    temp.command(["gate", "evaluate-all", &id, "--by", "human:reviewer"])
-        .assert()
-        .success();
-    temp.command(["gate", "status-all", &id]).assert().success();
 }

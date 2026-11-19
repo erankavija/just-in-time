@@ -7,7 +7,7 @@
 
 use jit::domain::event_catalog::EventTag;
 use jit::domain::identity::{IssueId, IssueIdPrefix};
-use jit::domain::{EventBody, State};
+use jit::domain::State;
 use jit::storage::IssueStore;
 use jit::test_harness::TestHarness;
 
@@ -63,30 +63,6 @@ fn test_claim_stamps_claimed_at() {
     let issue = h.get_issue(&id);
     assert!(issue.claimed_at.is_some());
     assert_eq!(issue.state, State::InProgress);
-}
-
-/// Assigning an issue (without claiming) stamps `claimed_at` and logs an
-/// `issue_claimed` event (@/inv/event-log) so the mutation is auditable.
-#[test]
-fn test_assign_stamps_claimed_at_and_logs_event() {
-    let h = TestHarness::new();
-    let id = h.create_ready_issue("Assignable");
-
-    h.executor
-        .issues()
-        .assign_issue(&IssueIdPrefix::from(&id), "human:alice".parse().unwrap())
-        .unwrap();
-
-    assert!(h.get_issue(&id).claimed_at.is_some());
-
-    let claimed = h
-        .storage
-        .read_events()
-        .unwrap()
-        .into_iter()
-        .filter(|e| matches!(e.body(), EventBody::IssueClaimed { .. }))
-        .count();
-    assert_eq!(claimed, 1);
 }
 
 /// The events a claim of `id` by `assignee` appends, by tag.

@@ -97,8 +97,8 @@ expecting it in that query:
 
 ```bash
 jit claim acquire abc123 --agent-id agent:worker-2
-jit issue release abc123 "return to the available pool"
-# Or: jit issue unassign abc123
+jit issue update abc123 --unassign
+# Or: jit issue update abc123 --unassign
 jit query available
 ```
 
@@ -150,7 +150,7 @@ jit claim release [OPTIONS] <ISSUE_ID>
 
 Resolves the issue's active lease and releases it **without** requiring the lease
 UUID, making that lease immediately acquirable by another agent. It does not
-clear the issue assignee; use `jit issue release` or `jit issue unassign` when
+clear the issue assignee; use `jit issue update <id> --unassign` when
 the issue should again qualify as unassigned work.
 
 Release succeeds **regardless of which agent owns the lease** (it reuses the

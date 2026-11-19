@@ -6279,59 +6279,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     }
 
     #[test]
-    fn test_pass_all_gates_completes_gated_issue_after_every_gate_passes() {
-        let executor = setup();
-        let issue_id = seed_issue_requiring_exec_gates(
-            &executor,
-            State::Gated,
-            &[("first", "exit 0"), ("last", "exit 0")],
-        );
-
-        executor
-            .gates()
-            .pass_all_gates(&issue_id, None, false)
-            .unwrap();
-
-        assert_eq!(
-            executor.storage.load_issue(&issue_id).unwrap().state,
-            State::Done
-        );
-    }
-
-    /// `previously-passed` holds a recorded pass while its checker now fails, so
-    /// the pending gate before it clears the last unpassed status mid-run.
-    #[test]
-    fn test_pass_all_gates_later_gate_failure_keeps_issue_gated() {
-        let executor = setup();
-        let issue_id = seed_issue_requiring_exec_gates(
-            &executor,
-            State::Gated,
-            &[("pending", "exit 0"), ("previously-passed", "exit 1")],
-        );
-        let mut issue = executor.storage.load_issue(&issue_id).unwrap();
-        issue.gates_status.insert(
-            "previously-passed".parse().unwrap(),
-            crate::domain::GateState {
-                status: GateStatus::Passed,
-                updated_by: None,
-                updated_at: Utc::now(),
-                run_id: None,
-            },
-        );
-        seed_issue(executor.storage(), issue);
-
-        executor
-            .gates()
-            .pass_all_gates(&issue_id, None, false)
-            .expect_err("the later gate's failure fails the run");
-
-        assert_eq!(
-            executor.storage.load_issue(&issue_id).unwrap().state,
-            State::Gated
-        );
-    }
-
-    #[test]
     fn test_pass_gate_surfaces_auto_gate_persistence_failure() {
         let executor = setup();
         let issue_id =

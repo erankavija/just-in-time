@@ -81,25 +81,23 @@ pub use config::{
 pub use document::DocumentDirectoryResponse;
 pub use document::DocumentOps;
 pub use gate::{
-    FieldEdit, GateNotRequiredError, GateOps, GatePassAllEntry, GatePassFailed, GatePassOutcome,
+    FieldEdit, GateNotRequiredError, GateOps, GatePassFailed, GatePassOutcome,
     GateStatusArgumentsTransposedError, GateUpdate, ManualGateAttestationRequiredError,
-    PassAllOutcome,
 };
 pub use gate_check::{LatestGateRuns, NamedGateRun, VerdictSource};
 pub use graph::GraphOps;
 pub use graph::{
     DependencySummary, DependencyTreeNode, DependencyTreeScope, DivergenceResponse, DivergenceView,
-    GraphDepsNodesKey, GraphDepsTreeResponse, GraphRootsResponse, GraphTreeNodesKey,
-    GraphTreeResponse, HierarchyNodeView, MembershipDivergencesKey, RootsKey, TreeRoot,
+    GraphDepsNodesKey, GraphDepsTreeResponse, GraphTreeNodesKey, GraphTreeResponse,
+    HierarchyNodeView, MembershipDivergencesKey, TreeRoot,
 };
 pub use init::FreshInitResult;
 pub use invariant::InvariantCheckResult;
 pub use issue::{
-    ChildrenKey, ChildrenScope, ContainerHeader, ContainerProgressResponse, GateStatusEntry,
-    GateView, IssueChildrenResponse, IssueShowResponse, IssueStatusResponse, UnmetDependency,
+    DescriptionUpdate, IssueCreation, IssueDeletion, IssueLocalUpdate, IssueMutation, IssueOps,
 };
 pub use issue::{
-    DescriptionUpdate, IssueCreation, IssueDeletion, IssueLocalUpdate, IssueMutation, IssueOps,
+    GateStatusEntry, GateView, IssueShowResponse, IssueStatusResponse, UnmetDependency,
 };
 pub use item::{ItemListResult, ItemOps, ItemShowResult};
 pub use profile::{
@@ -109,7 +107,7 @@ pub use profile::{
 };
 pub use project::{ProjectRenderResult, ProjectionRenderReport};
 pub use query::QueryOps;
-pub use query::{ByStateKey, RollupTotals, StateCount, StateRollup};
+pub use query::{ByStateKey, ListingOptions, RollupTotals, StateCount, StateRollup};
 pub use search::{SemanticIssueMatch, SemanticSearchOptions};
 pub use template::{TemplateApplyResult, TemplateOps, UpstreamMove, UpstreamMoveReport};
 pub use template_expand::{
@@ -1015,11 +1013,6 @@ enum CapturedLifecycleMutation {
         issue_id: IssueId,
         assignee: crate::domain::Assignee,
     },
-    Release {
-        issue_id: IssueId,
-        reason: String,
-        released_by: crate::domain::Assignee,
-    },
     AutoDone {
         issue_id: IssueId,
     },
@@ -1028,9 +1021,7 @@ enum CapturedLifecycleMutation {
 impl CapturedLifecycleMutation {
     fn issue_id(&self) -> &IssueId {
         match self {
-            Self::Claim { issue_id, .. }
-            | Self::Release { issue_id, .. }
-            | Self::AutoDone { issue_id } => issue_id,
+            Self::Claim { issue_id, .. } | Self::AutoDone { issue_id } => issue_id,
         }
     }
 
@@ -1038,7 +1029,6 @@ impl CapturedLifecycleMutation {
     fn requested_state(&self, issue: &Issue) -> State {
         match (self, issue.state) {
             (Self::Claim { .. }, State::Ready) => State::InProgress,
-            (Self::Release { .. }, State::InProgress) => State::Ready,
             (Self::AutoDone { .. }, _) if issue.should_auto_transition_to_done() => State::Done,
             (_, state) => state,
         }
@@ -3464,24 +3454,6 @@ impl<S: IssueStore> CommandExecutor<S> {
         .map(|outcome| outcome.issue)
     }
 
-    fn publish_captured_release(
-        &self,
-        issue_id: &IssueId,
-        reason: String,
-        released_by: crate::domain::Assignee,
-    ) -> Result<Issue>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let outcome =
-            self.publish_captured_lifecycle_mutation(CapturedLifecycleMutation::Release {
-                issue_id: issue_id.clone(),
-                reason,
-                released_by,
-            })?;
-        Ok(outcome.issue)
-    }
-
     fn publish_captured_lifecycle_mutation(
         &self,
         request: CapturedLifecycleMutation,
@@ -3657,40 +3629,17 @@ impl<S: IssueStore> CommandExecutor<S> {
             }
             if blocked.is_none() {
                 let record = update.as_mut().unwrap_or(&mut issue);
-                match &request {
-                    CapturedLifecycleMutation::Claim { assignee, .. } => {
-                        if record.assignee.as_ref() != Some(assignee) {
-                            record.assignee = Some(assignee.clone());
-                            events.push((
-                                4,
-                                EventBody::draft_issue_claimed(record.id.clone(), assignee.clone()),
-                            ));
-                            if update.is_none() {
-                                update = Some(issue);
-                            }
+                if let CapturedLifecycleMutation::Claim { assignee, .. } = &request {
+                    if record.assignee.as_ref() != Some(assignee) {
+                        record.assignee = Some(assignee.clone());
+                        events.push((
+                            4,
+                            EventBody::draft_issue_claimed(record.id.clone(), assignee.clone()),
+                        ));
+                        if update.is_none() {
+                            update = Some(issue);
                         }
                     }
-                    CapturedLifecycleMutation::Release {
-                        reason,
-                        released_by,
-                        ..
-                    } => {
-                        if let Some(assignee) = record.assignee.take() {
-                            events.push((
-                                4,
-                                EventBody::draft_issue_released(
-                                    record.id.clone(),
-                                    assignee,
-                                    reason.clone(),
-                                    released_by.clone(),
-                                ),
-                            ));
-                            if update.is_none() {
-                                update = Some(issue);
-                            }
-                        }
-                    }
-                    _ => {}
                 }
             }
             let changed = update.is_some();

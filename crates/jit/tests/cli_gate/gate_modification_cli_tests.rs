@@ -292,7 +292,7 @@ fn test_batch_add_gates() {
 
     // Verify both issues have the gate
     let output = temp
-        .command(["query", "all", "--label", "type:task", "--full", "--json"])
+        .command(["issue", "list", "--label", "type:task", "--full", "--json"])
         .output()
         .unwrap();
 
@@ -441,7 +441,7 @@ fn test_batch_remove_gates() {
 
     // Verify gates removed
     let output = temp
-        .command(["query", "all", "--label", "type:task", "--full", "--json"])
+        .command(["issue", "list", "--label", "type:task", "--full", "--json"])
         .output()
         .unwrap();
 
@@ -483,7 +483,6 @@ fn test_gate_key_arguments_reject_malformed_tokens_at_dispatch() {
         vec!["gate", "remove", "Bad_Key"],
         vec!["gate", "add", &id, "Bad_Key"],
         vec!["gate", "evaluate", &id, "Bad_Key"],
-        vec!["gate", "evaluate-many", "Bad_Key", &id],
         vec!["gate", "fail", &id, "Bad_Key"],
         vec!["gate", "status", &id, "Bad_Key"],
         vec!["gate", "status", &id, "--all", "--gate", "Bad_Key"],

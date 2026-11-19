@@ -819,7 +819,7 @@ do not rely on it to prohibit a later explicit state update.
 
 **Guarded workflow operations:**
 - `ready → in_progress`: `jit issue claim` and `jit issue update --state in_progress` attempt this transition and run prechecks
-- `jit issue assign`: Changes only the assignee; it does not change state
+- `jit issue update --assignee`: Changes only the assignee; it does not change state
 - `→ Done`: `jit issue update --state done` checks dependencies and gate statuses
 - `→ Gated`: A `done` request with unpassed gates is diverted here
 - `Any State → Rejected`: Via `jit issue reject` (bypasses gates)
@@ -943,7 +943,7 @@ Strategic issues (those whose `type:` label is a configured strategic type) appe
 in a dedicated query:
 ```bash
 # Find all strategic issues
-jit query strategic
+jit issue list --strategic
 ```
 
 ### Label Usage
@@ -989,32 +989,32 @@ jit issue update abc123 \
 **Exact match:**
 ```bash
 # Find all auth epic issues
-jit query all --label "epic:auth"
+jit issue list --label "epic:auth"
 
 # Find all v1.0 milestone issues
-jit query all --label "milestone:v1.0"
+jit issue list --label "milestone:v1.0"
 ```
 
 **Wildcard (namespace match):**
 ```bash
-# Find all issues with ANY milestone
-jit query all --label "milestone:*"
+# Find visible issues with ANY milestone
+jit issue list --label "milestone:*"
 
-# Find all issues with ANY epic
-jit query all --label "epic:*"
+# Find visible issues with ANY epic
+jit issue list --label "epic:*"
 
 # Find all component-tagged issues
-jit query all --label "component:*"
+jit issue list --label "component:*"
 ```
 
 **Boolean queries:**
 
-`jit query all --label` ANDs repeated flags. The full boolean filter language
+`jit issue list --label` ANDs repeated flags. The full boolean filter language
 (`AND` / `OR` / `NOT` over `state`, `label`, `priority`, and `assignee` fields)
 is available on batch `jit issue update --filter`:
 ```bash
-# query all ANDs repeated --label flags
-jit query all --label "epic:auth" --label "component:backend"
+# issue list ANDs repeated --label flags
+jit issue list --label "epic:auth" --label "component:backend"
 
 # Boolean filter language on batch update (no issue ID with --filter)
 jit issue update --filter "label:type:task AND NOT label:epic:*" --add-gate tests
@@ -1076,13 +1076,13 @@ Common types:
 **Examples:**
 ```bash
 # Human assignee
-jit issue assign abc123 human:alice
+jit issue update abc123 --assignee human:alice
 
 # Agent assignee
 jit issue claim abc123 agent:worker-1
 
 # Bot assignee
-jit issue assign abc123 bot:ci-automation
+jit issue update abc123 --assignee bot:ci-automation
 ```
 
 ### Claiming and Lease Coordination
@@ -1097,8 +1097,8 @@ In multi-agent scenarios, two agents can therefore select the same ready issue:
 sequenceDiagram
     participant A1 as Agent 1
     participant A2 as Agent 2
-    A1->>A1: query ready, gets abc123
-    A2->>A2: query ready, gets abc123
+    A1->>A1: query available, gets abc123
+    A2->>A2: query available, gets abc123
     A1->>A1: claim abc123 succeeds
     A2->>A2: claim abc123 succeeds
     Note over A1,A2: Duplicate work
@@ -1132,7 +1132,7 @@ claiming behavior.
 - Returns an error only when the issue is already assigned to a *different* assignee; re-claiming as the current assignee is idempotent
 - Does not itself provide a lease or a compare-and-set claim across competing commands
 
-**`jit issue assign`** - Assignee bookkeeping (overwrites)
+**`jit issue update --assignee`** - Assignee bookkeeping (overwrites)
 - Assigns regardless of current state
 - Can reassign from one agent to another
 - Does not change lifecycle state
@@ -1144,7 +1144,7 @@ claiming behavior.
 jit issue claim abc123 agent:worker-1
 
 # Human reassigns (force, override)
-jit issue assign abc123 human:alice
+jit issue update abc123 --assignee human:alice
 # Succeeds even if claimed by agent
 ```
 
@@ -1178,40 +1178,20 @@ not-found error.
 - Use `jit claim acquire <issue-id>` for an exclusive lease before work starts
 - If no ready issues, `claim-next` returns an error
 
-### Release Semantics
+### Clearing ownership
 
-Agents can release issues they cannot complete:
-
-```bash
-# Release an issue (reason is a positional argument)
-jit issue release abc123 "timeout"
-```
-
-**Behavior:**
-- Clears assignee; it does not release an advisory lease
-- Adds event to audit log
-- A ready, unblocked issue becomes eligible for `jit query available` after its
-  assignee is cleared
-- Reason recorded for observability
-
-Use `jit claim release` separately when an advisory lease must be released.
-
-**Common reasons:**
-- `timeout` - Exceeded time budget
-- `error` - Encountered blocking error
-- `reassign` - Redirecting to different agent
-- `manual` - Human intervention required
-
-### Unassign
-
-Simpler alternative when no reason needed:
+Clear an assignee through the update command:
 
 ```bash
-# Clear assignee
-jit issue unassign abc123
+jit issue update abc123 --unassign
 ```
 
-Equivalent to `assign` with no assignee value.
+This records an assignee update without changing the issue's state. A ready,
+unblocked issue becomes available after its assignee is cleared. To return work
+from `in_progress` to `ready`, request that state explicitly with
+`jit issue update abc123 --unassign --state ready`.
+
+Use `jit claim release` separately to release an advisory lease.
 
 ### Multi-Agent Coordination Patterns
 
@@ -1255,7 +1235,7 @@ match. Use a separate query plus a lease when the selection must be exclusive.
 ISSUE=$(jit issue claim-next agent:worker-1)
 timeout 300 work_on_issue "$ISSUE" || {
   # Timeout exceeded, release for others
-  jit issue release "$ISSUE" "timeout"
+  jit issue update "$ISSUE" --unassign
 }
 ```
 

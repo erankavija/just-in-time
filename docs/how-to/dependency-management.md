@@ -48,7 +48,7 @@ EPIC=$(jit issue create --title "Auth system" --label "milestone:v1.0" --json | 
 
 # Label: Task belongs to auth epic
 #   → Used for grouping and reporting
-#   → Query: jit query all --label "epic:auth"
+#   → Query: jit issue list --label "epic:auth"
 
 # Dependency: Epic waits for task
 #   → Used for workflow control
@@ -302,7 +302,7 @@ jit dep add $D $C
 # Render the entire graph, every issue as a node (an edge runs from an issue to each of its dependencies).
 # The default listing hides archived issues, so list them too.
 # Nodes are keyed by full UUID and labeled with the 8-character short ID.
-{ jit query all --full --json; jit query all --state archived --full --json; } | jq -s -r '"digraph deps {", (.[].issues[] | .id as $id | "  \"\($id)\" [label=\"\($id[0:8])\"];", (.dependencies[]? | "  \"\($id)\" -> \"\(.)\";")), "}"' > deps.dot
+{ jit issue list --full --json; jit issue list --state archived --full --json; } | jq -s -r '"digraph deps {", (.[].issues[] | .id as $id | "  \"\($id)\" [label=\"\($id[0:8])\"];", (.dependencies[]? | "  \"\($id)\" -> \"\(.)\";")), "}"' > deps.dot
 
 # View with Graphviz
 dot -Tpng deps.dot -o deps.png
@@ -328,7 +328,7 @@ dot -Tpdf deps.dot -o deps.pdf
 ```bash
 # Render to Mermaid format
 # Node IDs are full UUIDs without hyphens; labels are short IDs
-{ jit query all --full --json; jit query all --state archived --full --json; } | jq -s -r 'def node: "n" + gsub("-"; ""); "graph TD", (.[].issues[] | .id as $id | "  \($id | node)[\"\($id[0:8])\"]", (.dependencies[]? | "  \($id | node) --> \(node)"))' > deps.mmd
+{ jit issue list --full --json; jit issue list --state archived --full --json; } | jq -s -r 'def node: "n" + gsub("-"; ""); "graph TD", (.[].issues[] | .id as $id | "  \($id | node)[\"\($id[0:8])\"]", (.dependencies[]? | "  \($id | node) --> \(node)"))' > deps.mmd
 
 # View in Mermaid Live Editor
 # https://mermaid.live/
@@ -379,13 +379,13 @@ An edge reads "FROM depends on TO": FROM is blocked until TO is effectively term
 jit graph deps <issue-id> --depth 0
 
 # Focus on specific label
-jit query all --label "epic:auth" --json | process_graph
+jit issue list --label "epic:auth" --json | process_graph
 ```
 
 **Simplify visualization:**
 ```bash
 # Hide done issues in the rendering
-jit query all --json | \
+jit issue list --json | \
   jq -r '.issues[] | select(.state == "backlog" or .state == "ready" or .state == "in_progress") | .id' | \
   # Filter the rendered graph to these IDs only
 ```
@@ -461,7 +461,7 @@ jit graph downstream <critical-issue>
 **Identify starting points:**
 ```bash
 # Find issues with no dependencies
-jit graph roots
+jit issue list --no-dependencies
 
 # Inspect each root's state and gates (jit issue status <id>) before assigning it
 # Example output:
@@ -474,7 +474,7 @@ jit graph roots
 **Use case: Work distribution**
 ```bash
 # Assign root issues to agents first
-jit graph roots --json | jq -r '.roots[] | .id' | \
+jit issue list --no-dependencies --json | jq -r '.roots[] | .id' | \
   while read issue_id; do
     jit claim acquire $issue_id --agent-id agent:worker-$RANDOM
   done
@@ -620,7 +620,7 @@ jit dep rm $ISSUE $REDUNDANT_DEP
 **Strategy 2: Rebuild from scratch**
 ```bash
 # Save current dependencies
-jit query all --full --json > backup.json
+jit issue list --full --json > backup.json
 
 # Remove all dependencies for an issue
 jit issue show $ISSUE --json | \

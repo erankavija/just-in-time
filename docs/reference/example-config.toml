@@ -28,7 +28,7 @@ schema = 2
 # repository with no `[type_hierarchy]` table has no types at all.
 types = { milestone = 1, epic = 2, story = 3, task = 4 }
 
-# Types shown in 'jit query strategic' (high-level planning view)
+# Types shown in 'jit issue list --strategic' (high-level planning view)
 strategic_types = ["milestone", "epic"]
 
 # Type → membership label namespace mapping

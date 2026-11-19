@@ -845,7 +845,7 @@ impl TransitionBlockedError {
         // This is the actionable answer to a failed `jit issue claim`.
         let assign_hint = self.is_dependency_blocked().then(|| {
             format!(
-                "To assign without starting work (no state change): jit issue assign {} <assignee>",
+                "To assign without starting work (no state change): jit issue update {} --assignee <assignee>",
                 self.issue_id
             )
         });
@@ -1170,14 +1170,14 @@ mod tests {
         );
 
         let rendered = error.to_string();
-        assert!(rendered.contains(&format!("jit issue assign {id} <assignee>")));
+        assert!(rendered.contains(&format!("jit issue update {id} --assignee <assignee>")));
         assert!(rendered.contains("no state change"));
 
         // The same hint is present in the remediation list (the JSON path).
         assert!(error
             .remediation_commands()
             .iter()
-            .any(|cmd| cmd.contains(&format!("jit issue assign {id}"))));
+            .any(|cmd| cmd.contains(&format!("jit issue update {id} --assignee"))));
     }
 
     #[test]
@@ -1193,7 +1193,7 @@ mod tests {
             )],
         );
 
-        assert!(!error.to_string().contains("jit issue assign"));
+        assert!(!error.to_string().contains("jit issue update"));
     }
 
     /// REQ-03 (jit:1d59070d): a manual gate's remediation names the attested

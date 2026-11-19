@@ -1,11 +1,7 @@
-//! Wiring of repeatable `--label` filters across the query family, `jit issue
-//! list`, the top-level `jit list` alias and the bare `jit query` form; AND
-//! semantics are owned by `domain::queries`.
+//! Repeated label filters intersect on issue listings and query subsets.
 
 use jit::test_cli::JitCli;
-use jit::test_taxonomy::{
-    membership_label, setup_test_repo_with_taxonomy, type_label, TaxonomyRepo,
-};
+use jit::test_taxonomy::setup_test_repo_with_taxonomy;
 use serde_json::Value;
 
 /// Create an issue with the given labels, returning its id.
@@ -24,28 +20,6 @@ fn ids(json: &Value) -> Vec<String> {
         .iter()
         .map(|i| i["id"].as_str().unwrap().to_string())
         .collect()
-}
-
-// ── jit query all ────────────────────────────────────────────────────────
-
-#[test]
-fn test_query_all_repeatable_label_ands() {
-    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let both = create_labeled_issue(&cli, "Both", &["epic:auth", "component:api"]);
-    create_labeled_issue(&cli, "EpicOnly", &["epic:auth"]);
-    create_labeled_issue(&cli, "ComponentOnly", &["component:api"]);
-
-    let json = cli
-        .run_json([
-            "query",
-            "all",
-            "--label",
-            "epic:auth",
-            "--label",
-            "component:api",
-        ])
-        .unwrap();
-    assert_eq!(ids(&json), vec![both]);
 }
 
 // ── jit query available ──────────────────────────────────────────────────
@@ -95,60 +69,6 @@ fn test_query_blocked_repeatable_label_ands() {
     assert_eq!(ids(&json), vec![both]);
 }
 
-// ── jit query strategic ──────────────────────────────────────────────────
-
-#[test]
-fn test_query_strategic_repeatable_label_ands() {
-    let TaxonomyRepo { temp, taxonomy } = setup_test_repo_with_taxonomy();
-    let cli = JitCli::with_repository(temp);
-    let strategic = type_label(&taxonomy, 2);
-    let component = membership_label(&taxonomy, 3, "api");
-    let team = membership_label(&taxonomy, 1, "backend");
-    let both = create_labeled_issue(
-        &cli,
-        "Both",
-        &[strategic.clone(), component.clone(), team.clone()],
-    );
-    create_labeled_issue(&cli, "ComponentOnly", &[strategic, component.clone()]);
-
-    let json = cli
-        .run_json([
-            "query",
-            "strategic",
-            "--label",
-            &component,
-            "--label",
-            &team,
-        ])
-        .unwrap();
-    assert_eq!(ids(&json), vec![both]);
-}
-
-// ── jit query closed ─────────────────────────────────────────────────────
-
-#[test]
-fn test_query_closed_repeatable_label_ands() {
-    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let both = create_labeled_issue(&cli, "Both", &["epic:auth", "component:api"]);
-    cli.run(["issue", "update", &both, "--state", "done"])
-        .unwrap();
-    let epic_only = create_labeled_issue(&cli, "EpicOnly", &["epic:auth"]);
-    cli.run(["issue", "update", &epic_only, "--state", "done"])
-        .unwrap();
-
-    let json = cli
-        .run_json([
-            "query",
-            "closed",
-            "--label",
-            "epic:auth",
-            "--label",
-            "component:api",
-        ])
-        .unwrap();
-    assert_eq!(ids(&json), vec![both]);
-}
-
 // ── jit issue list ───────────────────────────────────────────────────────
 
 #[test]
@@ -170,40 +90,12 @@ fn test_issue_list_repeatable_label_ands() {
     assert_eq!(ids(&json), vec![both]);
 }
 
-// ── jit list (top-level alias) ───────────────────────────────────────────
-
-#[test]
-fn test_top_level_list_repeatable_label_ands() {
-    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let both = create_labeled_issue(&cli, "Both", &["epic:auth", "component:api"]);
-    create_labeled_issue(&cli, "EpicOnly", &["epic:auth"]);
-
-    let json = cli
-        .run_json(["list", "--label", "epic:auth", "--label", "component:api"])
-        .unwrap();
-    assert_eq!(ids(&json), vec![both]);
-}
-
-// ── bare `jit query` ─────────────────────────────────────────────────────
-
-#[test]
-fn test_query_bare_repeatable_label_ands() {
-    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let both = create_labeled_issue(&cli, "Both", &["epic:auth", "component:api"]);
-    create_labeled_issue(&cli, "EpicOnly", &["epic:auth"]);
-
-    let json = cli
-        .run_json(["query", "--label", "epic:auth", "--label", "component:api"])
-        .unwrap();
-    assert_eq!(ids(&json), vec![both]);
-}
-
 #[test]
 fn test_query_available_added_filters_intersect_available_work() {
     let cli = JitCli::initialised().unwrap();
     let ready = create_labeled_issue(&cli, "Ready", &[] as &[&str]);
     let assigned = create_labeled_issue(&cli, "Assigned", &[] as &[&str]);
-    cli.run(["issue", "assign", &assigned, "agent:worker"])
+    cli.run(["issue", "update", &assigned, "--assignee", "agent:worker"])
         .unwrap();
     let blocked = create_labeled_issue(&cli, "Blocked", &[] as &[&str]);
     cli.run(["dep", "add", &blocked, &ready]).unwrap();
@@ -223,15 +115,10 @@ fn test_query_available_added_filters_intersect_available_work() {
 fn test_issue_filter_commands_preserve_json_failure_envelopes() {
     let cli = JitCli::initialised().unwrap();
     for command in [
-        vec!["list"],
-        vec!["query"],
         vec!["issue", "list"],
         vec!["issue", "search"],
-        vec!["query", "all"],
         vec!["query", "available"],
         vec!["query", "blocked"],
-        vec!["query", "strategic"],
-        vec!["query", "closed"],
         vec!["query", "count", "--by", "state"],
     ] {
         for (flag, value, code) in [
@@ -241,7 +128,7 @@ fn test_issue_filter_commands_preserve_json_failure_envelopes() {
         ] {
             // Existing search, invalid-state, and label-query tests own these cases.
             if (command == ["issue", "search"] && flag == "--label")
-                || (command == ["query", "all"] && flag != "--priority")
+                || (command == ["issue", "list"] && flag != "--priority")
             {
                 continue;
             }

@@ -108,44 +108,6 @@ pub struct GatePassOutcome {
     pub warnings: Vec<String>,
 }
 
-/// Per-gate entry in a [`PassAllOutcome`].
-///
-/// Records which gate was passed, plus any warnings gathered.
-#[derive(Debug, Clone)]
-pub struct GatePassAllEntry {
-    /// The gate that was passed.
-    pub gate_key: GateKey,
-    /// Warnings gathered while passing this gate.
-    pub warnings: Vec<String>,
-}
-
-/// Outcome of a successful [`pass_all_gates`](GateOps::pass_all_gates) run.
-///
-/// `results` holds one [`GatePassAllEntry`] per required gate, in declaration
-/// order. When the issue has no required gates the list is empty (the command
-/// still succeeds with exit `0`). On the first non-passing gate `pass_all_gates`
-/// fails fast and returns the underlying error instead of this outcome, so a
-/// `PassAllOutcome` always describes an all-green run.
-#[derive(Debug, Clone)]
-pub struct PassAllOutcome {
-    /// Per-gate results, in `gates_required` order.
-    pub results: Vec<GatePassAllEntry>,
-}
-
-/// The outcome of evaluating one gate across several issues.
-pub struct GateEvaluateManyEntry {
-    /// Issue identifier as supplied to the command.
-    pub issue_id: IssueId,
-    /// The per-issue gate result, or the error that prevented a verdict.
-    pub result: Result<GatePassOutcome>,
-}
-
-/// Per-issue results from [`GateOps::pass_gate_many`].
-pub struct GateEvaluateManyOutcome {
-    /// Results in the same order as the requested issue identifiers.
-    pub results: Vec<GateEvaluateManyEntry>,
-}
-
 /// Result of adding multiple gates
 #[derive(Debug, Serialize)]
 pub struct GateAddResult {
@@ -857,75 +819,6 @@ impl<S: IssueStore> GateOps<'_, S> {
         )?;
 
         Ok(GatePassOutcome { warnings })
-    }
-
-    /// Pass every required gate for an issue in declaration order, fail-fast.
-    ///
-    /// Each gate is recorded via `record_gate_pass`, so
-    /// automated gates inherit its verdict reuse and manual gates record fresh
-    /// evidence. The issue advances only after the last gate, so a re-evaluated
-    /// gate that now fails cannot follow a completion. On the FIRST gate that does
-    /// not pass, the underlying error is propagated unchanged and no later gate is
-    /// attempted, so the caller can map it to the right exit code (checker
-    /// failure, runner error, etc.). An issue with no required gates succeeds
-    /// with an empty result set.
-    pub fn pass_all_gates(
-        &self,
-        issue_id: &IssueId,
-        by: Option<String>,
-        force: bool,
-    ) -> Result<PassAllOutcome>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        self.checker_repo_root()?;
-        let full_id = issue_id.clone();
-        let issue = self.exec.storage.load_issue(&full_id)?;
-
-        // Fail-fast: pass each required gate in order, stopping at the first that
-        // does not pass and propagating its error unchanged. `try_fold` short-
-        // circuits on the first `Err`, so later gates are never attempted.
-        let results = issue.gates_required.iter().try_fold(
-            Vec::with_capacity(issue.gates_required.len()),
-            |mut results, gate_key| {
-                let outcome = self.record_gate_pass(&full_id, gate_key, by.clone(), force)?;
-                results.push(GatePassAllEntry {
-                    gate_key: gate_key.clone(),
-                    warnings: outcome.warnings,
-                });
-                Ok::<_, anyhow::Error>(results)
-            },
-        )?;
-        self.exec.auto_transition_to_done(&full_id)?;
-
-        Ok(PassAllOutcome { results })
-    }
-
-    /// Evaluate one gate for several issues in sequence.
-    ///
-    /// Each issue is passed through [`pass_gate`](Self::pass_gate), preserving
-    /// its per-issue locking, verdict reuse, and run recording semantics. An
-    /// error for one issue is retained in that issue's result and does not
-    /// prevent later issue identifiers from being evaluated.
-    pub fn pass_gate_many(
-        &self,
-        issue_ids: &[IssueId],
-        gate_key: &GateKey,
-        by: Option<String>,
-        force: bool,
-    ) -> GateEvaluateManyOutcome
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let results = issue_ids
-            .iter()
-            .map(|issue_id| GateEvaluateManyEntry {
-                issue_id: issue_id.clone(),
-                result: self.pass_gate(issue_id, gate_key, by.clone(), force),
-            })
-            .collect();
-
-        GateEvaluateManyOutcome { results }
     }
 
     /// Mark a gate as failed.

@@ -118,15 +118,15 @@ Initialization and scaffolding
 - jit init
 Issue management
 - jit issue create --title "..." [--desc "..."] [--priority high] [--gate review --gate unit-tests]
-- jit query all [--state backlog|ready|done] [--assignee agent-x] [--priority high]
+- jit issue list [--state backlog|ready|done] [--assignee agent-x] [--priority high]
 - jit issue show <id>
 - jit issue update <id> [--title ...] [--desc ...] [--priority ...]
 - jit issue delete <id>
 - Decompose a container with the plan bracket (jit apply plan <container_id>) plus jit issue create + jit dep add for the children
 Assignment (for agent coordination)
-- jit issue assign <id> --to <assignee>
+- jit issue update <id> --assignee --to <assignee>
 - jit issue claim <id> --to <assignee>     (atomic: only succeeds if unassigned)
-- jit issue unassign <id>
+- jit issue update <id> --unassign
 - jit issue claim-next [--filter "..."] --to <assignee>  (find and claim first ready issue)
 Dependencies
 - jit dep add <from_id> <to_id> (from now depends on to; automatically skips if transitive)
@@ -138,13 +138,13 @@ Gates
 Graph commands
 - jit graph show <id>         (upstream tree)
 - jit graph downstream <id>   (issues that depend on <id>)
-- jit graph roots             (issues with no dependencies)
+- jit issue list --no-dependencies             (issues with no dependencies)
 Query interface
 - jit query available             (issues ready for work: state=ready, unassigned, no blocks)
 - jit query blocked           (issues blocked by dependencies or gates)
-- jit query all --assignee <name>   (issues assigned to specific agent)
-- jit query all --state <state>     (filter by state)
-- jit query all --priority <level>  (filter by priority)
+- jit issue list --assignee <name>   (issues assigned to specific agent)
+- jit issue list --state <state>     (filter by state)
+- jit issue list --priority <level>  (filter by priority)
 Events
 - jit events tail             (live event stream)
 - jit events query            (historical event search)
@@ -321,13 +321,13 @@ jit query blocked [--json]
 # Returns: issues blocked by dependencies or failed gates
 
 # Filter by assignee
-jit query all --assignee copilot-1 [--json]
+jit issue list --assignee copilot-1 [--json]
 
 # Filter by state
-jit query all --state in_progress [--json]
+jit issue list --state in_progress [--json]
 
 # Filter by priority
-jit query all --priority critical [--json]
+jit issue list --priority critical [--json]
 ```
 
 ### Event Log Queries (Phase 3 - Implemented)

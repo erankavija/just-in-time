@@ -120,11 +120,11 @@ fn dep_ids(cli: &JitCli, id: &str) -> Vec<String> {
 /// How many issues carry `type:planning`.
 fn planning_node_count(cli: &JitCli) -> u64 {
     let listed = cli
-        .run_json(["query", "all", "--label", "type:planning"])
+        .run_json(["issue", "list", "--label", "type:planning"])
         .unwrap();
     listed["issues"]
         .as_array()
-        .unwrap_or_else(|| panic!("query all must report issues, got: {listed}"))
+        .unwrap_or_else(|| panic!("issue list must report issues, got: {listed}"))
         .len() as u64
 }
 

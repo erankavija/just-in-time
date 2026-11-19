@@ -40,7 +40,7 @@ target = "type-hierarchy-types"
 identity = "task"
 value = 4
 
-# Types shown by `jit query strategic`.
+# Types shown by `jit issue list --strategic`.
 
 [[contribution]]
 kind = "set-string"

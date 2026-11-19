@@ -37,20 +37,12 @@ Most commands draw only from the global taxonomy above. The rows below identify 
 | `apply, dep add` | `4` | The dependency would create a cycle. Repository or domain validation failed. |  |
 | `claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict, hooks install` | `10` | The command requires Git. |  |
 | `config validate` | `4` | The repo or environment-variable configuration failed to load or carried an invalid value. | yes |
-| `config show-hierarchy, doc list, doc dir, doc check-links, gate evaluate, gate evaluate-all, graph deps, graph rdeps, graph roots, graph tree, rdeps, invariant check, profile diff, profile apply, profile pack, profile add, query all, query available, query blocked, query strategic, query closed, query count, query divergence, query, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, item resolve, validate` | `12` | The repository changed or is busy; retry. If a pending redo record persists, run `jit recover`. |  |
+| `config show-hierarchy, doc list, doc dir, doc check-links, gate evaluate, graph deps, graph rdeps, graph tree, invariant check, profile diff, profile apply, profile pack, profile add, query available, query blocked, query count, query divergence, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, validate` | `12` | The repository changed or is busy; retry. If a pending redo record persists, run `jit recover`. |  |
 | `doc check-links` | `4` | One or more documents have broken links. Documents with only risky-link warnings exit `0`: warnings are reported, never fatal. | yes |
 | `gate define, profile pack` | `6` | The requested resource already exists. |  |
 | `gate preset apply` | `3` | One or more preset targets failed; the findings report retains successful targets and per-target errors. | yes |
 | `gate status-all` | `4` | One or more required gates have not passed. | yes |
-| `gate evaluate, gate evaluate-all` | `4` | A quality-gate checker did not pass. |  |
-| `gate evaluate-many` | `2` | The first failing target determines the classified code and status; the findings report retains every target's result. | yes |
-| `gate evaluate-many` | `3` | The first failing target determines the classified code and status; the findings report retains every target's result. | yes |
-| `gate evaluate-many` | `4` | The first failing target determines the classified code and status; the findings report retains every target's result. | yes |
-| `gate evaluate-many` | `1` | The first failing target determines the classified code and status; the findings report retains every target's result. | yes |
-| `gate evaluate-many` | `10` | The first failing target determines the classified code and status; the findings report retains every target's result. | yes |
-| `gate evaluate-many` | `5` | The first failing target determines the classified code and status; the findings report retains every target's result. | yes |
-| `gate evaluate-many` | `11` | The first failing target determines the classified code and status; the findings report retains every target's result. | yes |
-| `gate evaluate-many` | `12` | The first failing target determines the classified code and status; the findings report retains every target's result. | yes |
+| `gate evaluate` | `4` | A quality-gate checker did not pass. |  |
 | `invariant check` | `4` | Enforcement drift was found (declared enforcement not backed by an enforcing rule). | yes |
 | `profile diff` | `4` | The difference report found targets or final validation that prevent publication. | yes |
 | `profile apply` | `4` | Profile planning found packages being applied that define one target or declaration differently. A profile application would overwrite paths that differ from HEAD; committing or discarding those changes lets it proceed. |  |

@@ -193,8 +193,8 @@ jit status
 # Shows: 2 in_progress, 1 ready
 
 # View who's working on what
-jit query all --assignee "agent:worker-1"
-jit query all --assignee "agent:worker-2"
+jit issue list --assignee "agent:worker-1"
+jit issue list --assignee "agent:worker-2"
 ```
 
 **What we did:**
@@ -304,13 +304,13 @@ Examine what we built:
 jit graph deps $EPIC --depth 0
 
 # View all auth work
-jit query all --label "epic:auth"
+jit issue list --label "epic:auth"
 
 # View event log
 jq -c "select(.issue_id == \"$EPIC\")" .jit/events.jsonl
 
 # Check milestone progress
-jit query all --label "milestone:v1.0"
+jit issue list --label "milestone:v1.0"
 jit status
 ```
 

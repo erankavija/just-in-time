@@ -179,7 +179,7 @@ def main():
     else:
         print("\n✅ Migration complete!")
         print("\nNext steps:")
-        print("1. Test with: jit query all")
+        print("1. Test with: jit issue list")
         print("2. Check web UI to verify dates display correctly")
         print("3. Commit changes: git add .jit && git commit -m 'Add timestamps to all issues'")
 

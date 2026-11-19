@@ -32,7 +32,7 @@ jit issue create --title "Add login" \
 **Labels** (membership/grouping):
 - Purpose: Organization, filtering, reporting
 - Relationship: "belongs to" (many-to-many)
-- Query: `jit query all --label "epic:auth"` shows all members
+- Query: `jit issue list --label "epic:auth"` shows all members
 - No workflow impact
 
 **Dependencies** (work order/blocking):
@@ -289,14 +289,14 @@ jit issue create \
 
 **Strategic View Filtering:**
 
-`jit query strategic` selects issues whose `type:*` label names one of the types
+`jit issue list --strategic` selects issues whose `type:*` label names one of the types
 in `[type_hierarchy].strategic_types`. To select by membership instead — every
 issue that contributes to an epic, whatever its own type — filter on the
 membership namespace with a wildcard:
 
 ```bash
-jit query strategic                    # the epics and milestones themselves
-jit query all --label "epic:*"         # everything filed under any epic
+jit issue list --strategic                    # the epics and milestones themselves
+jit issue list --label "epic:*"         # everything filed under any epic
 ```
 
 ### Uniqueness and changing a unique label
@@ -337,7 +337,7 @@ jit issue update <id> --type bug
 grep -A3 '^\[namespaces\.' .jit/config.toml
 
 # Show existing values for a namespace, archived issues included
-{ jit query all --full --json; jit query all --state archived --full --json; } \
+{ jit issue list --full --json; jit issue list --state archived --full --json; } \
   | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
 # Output:
 #   milestone:v1.0
@@ -369,7 +369,7 @@ jit issue update <id> --remove-label "epic:auth" --label "epic:billing"
 jit issue update <id> --type bug
 ```
 
-`--label` has the alias `--add-label` and the short form `-l`. Both `--label` and
+`--label` has the short form `-l`. Both `--label` and
 `--remove-label` are repeatable, one label per flag, and a comma is part of the label's name. `--label epic:a,component:b` names one malformed label, which the format rule blocks unless `--force` is passed. `--remove-label` removes a stored label of that exact name; removing a label the issue lacks fails and removes nothing.
 
 ---
@@ -479,7 +479,7 @@ done
 
 ```bash
 # Agent wants to see high-level progress
-jit query strategic
+jit issue list --strategic
 # Returns the epics and milestones themselves
 
 # Check milestone progress: counts by state over the milestone's members
@@ -543,7 +543,7 @@ Agents discover the label vocabulary and its constraints from three places:
 
 ```bash
 grep '^\[namespaces\.' .jit/config.toml   # declared namespaces
-jit query all --json --full               # labels in use on non-archived issues
+jit issue list --json --full               # labels in use on non-archived issues
 jit --schema                    # JSON output shapes and the exit-code taxonomy
 ```
 
@@ -562,7 +562,7 @@ Labels are configured in `.jit/config.toml` under the `[type_hierarchy]` section
 # Type name to hierarchy level mapping (lower numbers = more strategic)
 types = { milestone = 1, epic = 2, story = 3, task = 4 }
 
-# List of type names that are considered strategic (for query strategic)
+# List of type names that are considered strategic (for issue list --strategic)
 strategic_types = ["milestone", "epic"]
 
 # Maps each parent type to its membership namespace
@@ -704,7 +704,7 @@ bare repository has none until it applies a package or authors its own registry.
 **DO:**
 - ✅ Use `--type task` + `--label epic:auth` for tasks
 - ✅ Use `--type epic` + `--label epic:auth` + `--label milestone:v1.0` for epics
-- ✅ Query by membership: `jit query all --label "epic:auth"`
+- ✅ Query by membership: `jit issue list --label "epic:auth"`
 - ✅ Use lowercase for namespaces
 
 **DON'T:**

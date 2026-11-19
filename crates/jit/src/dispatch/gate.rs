@@ -11,17 +11,15 @@ use crate::declarations::{GateChecker, GateMode, GateStage};
 use crate::domain::identity::{GateKey, GateRunId, IssueId};
 use crate::domain::{GateRunResult, GateRunStatus, GateStatus};
 use crate::errors::InvalidArgumentError;
-use crate::output::failure::classify;
 use crate::output::gate::{
-    ForIssue, GateAddResponse, GateDefinitionResponse, GateEvaluateAllResponse,
-    GateEvaluateResponse, GateFailResponse, GateMutationResponse, GateNeverRun,
-    GatePresetApplyResponse, GatePresetCreateResponse, GatePresetError, GatePresetShowResponse,
-    GatePresetSuccess, GateRunAbsent, GateStatusOutput,
+    ForIssue, GateAddResponse, GateDefinitionResponse, GateEvaluateResponse, GateFailResponse,
+    GateMutationResponse, GateNeverRun, GatePresetApplyResponse, GatePresetCreateResponse,
+    GatePresetError, GatePresetShowResponse, GatePresetSuccess, GateRunAbsent, GateStatusOutput,
 };
 use crate::output::{
-    BatchTarget, ErrorCode, GateCheckAllResponse, GateCheckSummary, GateDefinition,
-    GateEvaluateManyResponse, GateEvaluateManyResult, GateFindingsResponse, GateFlatReportResponse,
-    GateListResponse, GatePresetListResponse, GateRunHistoryResponse, GateRunSummary, SummaryLine,
+    ErrorCode, GateCheckAllResponse, GateCheckSummary, GateDefinition, GateFindingsResponse,
+    GateFlatReportResponse, GateListResponse, GatePresetListResponse, GateRunHistoryResponse,
+    GateRunSummary, SummaryLine,
 };
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -575,125 +573,6 @@ fn evaluate<S: HandlerStore>(
     Ok(Outcome::from(GateEvaluateResponse::new(id, key)).with_warnings(outcome.warnings))
 }
 
-fn evaluate_all<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: String,
-    by: Option<String>,
-    force: bool,
-) -> HandlerResult<GateEvaluateAllResponse> {
-    let full_id = resolve_issue(ctx.executor, &id)?;
-    let results = ctx
-        .executor
-        .gates()
-        .pass_all_gates(&full_id, by, force)?
-        .results;
-    let warnings = results
-        .iter()
-        .flat_map(|entry| {
-            let key = &entry.gate_key;
-            entry
-                .warnings
-                .iter()
-                .map(move |warning| format!("({key}): {warning}"))
-        })
-        .collect::<Vec<_>>();
-    let keys = results.into_iter().map(|entry| entry.gate_key).collect();
-    Ok(Outcome::from(GateEvaluateAllResponse::new(id, keys)).with_warnings(warnings))
-}
-
-// Resolution, gate/transition checks, and repository read/publication failures.
-const EVALUATION_FAILURE_CODES: &[ErrorCode] = &[
-    ErrorCode::InvalidIdPrefix,
-    ErrorCode::AmbiguousId,
-    ErrorCode::IssueNotFound,
-    ErrorCode::GateNotFound,
-    ErrorCode::InvalidArgument,
-    ErrorCode::GateFailed,
-    ErrorCode::Blocked,
-    ErrorCode::ValidationFailed,
-    ErrorCode::ParseError,
-    ErrorCode::GenericError,
-    ErrorCode::IoError,
-    ErrorCode::PermissionDenied,
-    ErrorCode::RepositoryNotFound,
-    ErrorCode::RepositoryFormatUnsupported,
-    ErrorCode::LockTimeout,
-    ErrorCode::RetryableConflict,
-];
-
-/// Each requested issue in argument order, an unresolved id failing its own
-/// entry; any failure makes the batch findings under the first failure's code.
-/// Another agent's lease refuses that issue's entry alone.
-fn evaluate_many<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    gate_key: String,
-    ids: Vec<String>,
-    by: Option<String>,
-    force: bool,
-) -> HandlerResult<GateEvaluateManyResponse> {
-    let key: GateKey = gate_key.parse()?;
-    let resolved: Vec<(String, anyhow::Result<IssueId>)> = ids
-        .into_iter()
-        .map(|requested| {
-            let id = resolve_issue(ctx.executor, &requested);
-            (requested, id)
-        })
-        .collect();
-    let full_ids: Vec<IssueId> = resolved
-        .iter()
-        .filter_map(|(_, id)| id.as_ref().ok().cloned())
-        .collect();
-    let mut evaluated = ctx
-        .executor
-        .gates()
-        .pass_gate_many(&full_ids, &key, by, force)
-        .results
-        .into_iter();
-    let mut warnings = Vec::new();
-    let mut first_failure = None;
-    let mut results = Vec::with_capacity(resolved.len());
-    for (requested, id) in resolved {
-        let (target, result) = match id {
-            Ok(_) => match evaluated.next() {
-                Some(entry) => (BatchTarget::Resolved(entry.issue_id), entry.result),
-                None => continue,
-            },
-            Err(error) => (BatchTarget::Unresolved(requested), Err(error)),
-        };
-        let (entry_warnings, entry) = match result {
-            Ok(outcome) => (
-                outcome.warnings,
-                GateEvaluateManyResult::passed(target, key.clone()),
-            ),
-            Err(error) => {
-                let failure = classify(&error);
-                first_failure.get_or_insert(failure.error.code);
-                let entry = GateEvaluateManyResult::failed(target, key.clone(), &failure)?;
-                (failure.warnings, entry)
-            }
-        };
-        let subject = entry.target.as_str();
-        warnings.extend(
-            entry_warnings
-                .into_iter()
-                .map(|warning| format!("({subject}): {warning}")),
-        );
-        results.push(entry);
-    }
-    let failed = results.iter().filter(|entry| entry.error.is_some()).count();
-    let message = format!(
-        "Evaluated gate '{key}' for {} issue(s): {} passed, {failed} failed",
-        results.len(),
-        results.len() - failed
-    );
-    let response = GateEvaluateManyResponse::new(results);
-    let outcome = match first_failure {
-        None => Outcome::success_with(response, message),
-        Some(code) => Outcome::findings(code, SummaryLine::new(message), response),
-    };
-    Ok(outcome.with_warnings(warnings))
-}
-
 fn fail<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     id: String,
@@ -729,11 +608,6 @@ command_group! {
             findings GateFailed "One or more required gates have not passed." -> ForIssue<GateCheckAllResponse>,
         "gate_evaluate" => GateCommands::Evaluate { id, gate_key, gate_flag, by, force } => evaluate(id, gate_key, gate_flag, by, force)
             raises [GateFailed, RetryableConflict] -> GateEvaluateResponse,
-        "gate_evaluate-all" => GateCommands::EvaluateAll { id, by, force } => evaluate_all(id, by, force)
-            raises [GateFailed, RetryableConflict] -> GateEvaluateAllResponse,
-        "gate_evaluate-many" => GateCommands::EvaluateMany { gate_key, ids, by, force } => evaluate_many(gate_key, ids, by, force)
-            findings [EVALUATION_FAILURE_CODES] "The first failing target determines the classified code and status; the findings report retains every target's result."
-            -> GateEvaluateManyResponse,
         "gate_fail" => GateCommands::Fail { id, gate_key, by } => fail(id, gate_key, by) -> GateFailResponse,
     },
 }
@@ -750,7 +624,6 @@ mod tests {
     use crate::output::{ExitCode, OutputMode, RunStatus};
     use crate::schema::OutputSchema;
     use crate::storage::InMemoryStorage;
-    use crate::test_harness::seed_memory_repository_file;
 
     /// An executor whose one issue requires the manual gate `tests`; returns the issue id.
     fn requiring_manual_gate() -> (CommandExecutor<InMemoryStorage>, String) {
@@ -874,76 +747,6 @@ mod tests {
     }
 
     #[test]
-    fn test_dispatch_evaluate_many_with_failing_entries_fails_with_the_first_failures_code_and_results(
-    ) {
-        let (executor, id) = requiring_manual_gate();
-        let missing = crate::test_utils::issue_id(0x99).to_string();
-        let ids = ["!", id.as_str(), missing.as_str()]
-            .map(str::to_owned)
-            .to_vec();
-
-        let (status, printed) = run(
-            &executor,
-            GateCommands::EvaluateMany {
-                gate_key: "tests".to_owned(),
-                ids,
-                by: Some("human:reviewer".to_owned()),
-                force: false,
-            },
-        )
-        .unwrap();
-
-        let first = ErrorCode::InvalidIdPrefix;
-        assert_eq!(printed["error"]["code"], first.as_str());
-        assert_eq!(status, first.exit_code().into());
-        let results = printed["error"]["details"]["results"].as_array().unwrap();
-        let statuses: Vec<_> = results.iter().map(|entry| &entry["status"]).collect();
-        assert_eq!(statuses, ["failed", "passed", "failed"]);
-        assert_eq!(results[0]["error"]["code"], first.as_str());
-        assert_eq!(results[1]["issue_id"], id);
-        assert_eq!(
-            results[2]["error"]["code"],
-            ErrorCode::IssueNotFound.as_str()
-        );
-    }
-
-    #[test]
-    fn test_dispatch_evaluate_many_preserves_classified_registry_failures_and_their_reports() {
-        for (corrupt_registry, code) in [
-            (false, ErrorCode::GateNotFound),
-            (true, ErrorCode::ParseError),
-        ] {
-            let (executor, id) = requiring_manual_gate();
-            if corrupt_registry {
-                seed_memory_repository_file(executor.storage(), ".jit/gates.toml", "gates = [");
-            } else {
-                let mut registry = executor.captured_declarations().unwrap().gates().clone();
-                registry.gates.clear();
-                seed_gate_registry(executor.storage(), &registry);
-            }
-
-            let (status, printed) = run(
-                &executor,
-                GateCommands::EvaluateMany {
-                    gate_key: "tests".to_owned(),
-                    ids: vec![id.clone()],
-                    by: Some("human:reviewer".to_owned()),
-                    force: false,
-                },
-            )
-            .unwrap();
-
-            assert_eq!(status, code.exit_code().into());
-            assert_eq!(printed["error"]["code"], code.as_str());
-            let results = printed["error"]["details"]["results"].as_array().unwrap();
-            assert_eq!(results.len(), 1);
-            assert_eq!(results[0]["issue_id"], id);
-            assert_eq!(results[0]["status"], "failed");
-            assert_eq!(results[0]["error"]["code"], code.as_str());
-        }
-    }
-
-    #[test]
     fn test_dispatch_status_of_a_gate_never_run_prints_a_typed_object_with_the_explanation() {
         let (executor, id) = requiring_manual_gate();
 
@@ -1007,14 +810,6 @@ mod tests {
                 OutputSchema::of::<GatePresetCreateResponse>(),
             ),
             ("gate_evaluate", OutputSchema::of::<GateEvaluateResponse>()),
-            (
-                "gate_evaluate-all",
-                OutputSchema::of::<GateEvaluateAllResponse>(),
-            ),
-            (
-                "gate_evaluate-many",
-                OutputSchema::of::<GateEvaluateManyResponse>(),
-            ),
             ("gate_fail", OutputSchema::of::<GateFailResponse>()),
         ] {
             let actual = crate::dispatch::registered_output_schema(path).unwrap();

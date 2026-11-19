@@ -40,14 +40,6 @@ pub struct CommandSchema {
 pub struct Command {
     /// Command description
     pub description: String,
-    /// Alternate accepted invocations (visible command aliases, without a
-    /// leading path; e.g. `dependency` for `dep`, `pass`/`eval` for
-    /// `gate evaluate`).
-    ///
-    /// Empty for commands with no visible alias, and then skipped in the
-    /// serialized schema.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub aliases: Vec<String>,
     /// Subcommands (for issue, dep, gate, etc.)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subcommands: Option<HashMap<String, Command>>,
@@ -92,12 +84,6 @@ pub struct Flag {
     pub required: bool,
     /// Description
     pub description: String,
-    /// Alternate accepted long spellings (visible aliases, without `--`).
-    ///
-    /// Empty for flags with no visible alias, and then skipped in the
-    /// serialized schema.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub aliases: Vec<String>,
     /// The closed set of accepted values, when the flag declares one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub values: Vec<String>,
@@ -273,7 +259,6 @@ impl CommandSchema {
                     "help" => "Print help".to_string(),
                     _ => "Print version".to_string(),
                 },
-                aliases: Vec::new(),
                 values: Vec::new(),
             })
             .collect()
@@ -285,14 +270,6 @@ impl CommandSchema {
             .get_about()
             .map(|s| s.to_string())
             .unwrap_or_default();
-
-        // Visible command aliases are additional accepted invocations (e.g.
-        // `dependency` for `dep`). Hidden aliases stay out of the contract,
-        // matching what `--help` advertises.
-        let aliases: Vec<String> = clap_cmd
-            .get_visible_aliases()
-            .map(|s| s.to_string())
-            .collect();
 
         // Check if this has subcommands
         let subcommands_vec: Vec<_> = clap_cmd.get_subcommands().collect();
@@ -334,7 +311,6 @@ impl CommandSchema {
 
         Command {
             description,
-            aliases,
             subcommands,
             args,
             flags,
@@ -377,14 +353,6 @@ impl CommandSchema {
         let flag_type = Self::infer_flag_type(arg);
         let required = arg.is_required_set();
 
-        // Visible long aliases are additional accepted spellings for this flag
-        // (e.g. `--add-label` for `--label`). Hidden aliases stay out of the
-        // contract, matching what `--help` advertises.
-        let aliases = arg
-            .get_visible_aliases()
-            .map(|names| names.into_iter().map(|s| s.to_string()).collect())
-            .unwrap_or_default();
-
         let values = arg
             .get_possible_values()
             .iter()
@@ -403,7 +371,6 @@ impl CommandSchema {
             flag_type,
             required,
             description,
-            aliases,
             values,
         }
     }
@@ -1105,77 +1072,6 @@ mod tests {
         }
     }
 
-    /// REQ-02/REQ-03: a command flag's visible aliases (alternate accepted
-    /// spellings) must be exposed alongside its primary name. Dropping either
-    /// the primary flag or an alias fails this test.
-    #[test]
-    fn test_schema_exposes_visible_flag_aliases() {
-        let schema = CommandSchema::generate();
-
-        // `issue update --label` accepts the visible alias `--add-label`.
-        let update_label = schema
-            .commands
-            .get("issue")
-            .and_then(|c| c.subcommands.as_ref())
-            .and_then(|s| s.get("update"))
-            .expect("issue update command")
-            .flags
-            .iter()
-            .find(|f| f.name == "label")
-            .expect("issue update has a --label flag");
-        assert!(
-            update_label.aliases.iter().any(|a| a == "add-label"),
-            "issue update --label must expose its `add-label` alias; found {:?}",
-            update_label.aliases
-        );
-
-        // `doc add --label` accepts the visible alias `--title`.
-        let doc_add_label = schema
-            .commands
-            .get("doc")
-            .and_then(|c| c.subcommands.as_ref())
-            .and_then(|s| s.get("add"))
-            .expect("doc add command")
-            .flags
-            .iter()
-            .find(|f| f.name == "label")
-            .expect("doc add has a --label flag");
-        assert!(
-            doc_add_label.aliases.iter().any(|a| a == "title"),
-            "doc add --label must expose its `title` alias; found {:?}",
-            doc_add_label.aliases
-        );
-    }
-
-    /// REQ-02/REQ-03: command and subcommand visible aliases (alternate
-    /// accepted invocations) must be exposed in the schema. Dropping a command
-    /// alias fails this test.
-    #[test]
-    fn test_schema_exposes_command_visible_aliases() {
-        let schema = CommandSchema::generate();
-
-        // The top-level `dep` command accepts the visible alias `dependency`.
-        let dep = schema.commands.get("dep").expect("dep command");
-        assert!(
-            dep.aliases.iter().any(|a| a == "dependency"),
-            "dep command must expose its `dependency` alias; found {:?}",
-            dep.aliases
-        );
-
-        // The `gate evaluate` subcommand accepts the visible alias `eval`.
-        let evaluate = schema
-            .commands
-            .get("gate")
-            .and_then(|c| c.subcommands.as_ref())
-            .and_then(|s| s.get("evaluate"))
-            .expect("gate evaluate subcommand");
-        assert!(
-            evaluate.aliases.iter().any(|a| a == "eval"),
-            "gate evaluate must expose its `eval` alias; found {:?}",
-            evaluate.aliases
-        );
-    }
-
     #[test]
     fn test_output_schema_with_warnings_declares_optional_string_array_for_any_shape() {
         #[derive(JsonSchema)]
@@ -1263,8 +1159,7 @@ mod tests {
     /// Regression (jit:c505031a): `gate status-all`'s output schema lookup
     /// key must match its canonical clap subcommand path (`gate_status-all`),
     /// not a retired alias spelling (`gate_check-all`). The lookup key is
-    /// keyed by the canonical name regardless of what visible aliases a
-    /// command carries, so a stale key silently drops the schema rather than
+    /// keyed by the command name, so a stale key silently drops the schema rather than
     /// raising a compile error.
     #[test]
     fn test_schema_gate_status_all_has_output_schema() {
@@ -1464,7 +1359,7 @@ mod tests {
     }
 
     /// Fetch the published success schema for a command addressed by its path
-    /// segments (`["issue", "show"]`, or `["list"]` for a top-level command).
+    /// segments (`["issue", "show"]`, or `["status"]` for a top-level command).
     fn published_output_schema(path: &[&str]) -> Value {
         let schema = CommandSchema::generate();
         let (last, parents) = path.split_last().expect("non-empty command path");
@@ -1537,23 +1432,16 @@ mod tests {
 
     /// REQ-02/REQ-04: EVERY surface that hands back a stored issue record
     /// declares the storage gate fields. Two families: the `--full` list dumps
-    /// (query family, `issue list` + top-level `list`, `issue
-    /// search`) and the single-issue record echoes (`issue assign`, `unassign`,
-    /// `reject`, `release`, `claim`, `claim-next`, and `apply`'s created-issues
+    /// (`issue list`, `query available`, `issue search`) and lifecycle record
+    /// echoes (`reject`, `claim`, `claim-next`, and `apply`'s created-issues
     /// map). Deriving the arms from the `Issue` struct keeps the declared names
     /// in lockstep with the serialized record.
     #[test]
     fn test_schema_record_dumps_declare_storage_gate_fields() {
         let surfaces: &[&[&str]] = &[
-            &["query"],
-            &["query", "all"],
             &["issue", "list"],
-            &["list"],
             &["issue", "search"],
-            &["issue", "assign"],
-            &["issue", "unassign"],
             &["issue", "reject"],
-            &["issue", "release"],
             &["issue", "claim"],
             &["issue", "claim-next"],
             &["apply"],
@@ -1607,32 +1495,32 @@ mod tests {
             Projected,
         }
         let members: &[(&str, &[&str], Family)] = &[
-            ("`jit query all`", &["query", "all"], Family::RecordDump),
-            ("`available`", &["query", "available"], Family::RecordDump),
-            ("`strategic`", &["query", "strategic"], Family::RecordDump),
-            ("`closed`", &["query", "closed"], Family::RecordDump),
-            ("bare `jit query --full`", &["query"], Family::RecordDump),
+            (
+                "`jit query available --full`",
+                &["query", "available"],
+                Family::RecordDump,
+            ),
             (
                 "`jit issue list --full`",
                 &["issue", "list"],
                 Family::RecordDump,
             ),
-            ("`jit list --full`", &["list"], Family::RecordDump),
             (
                 "`jit issue search --full`",
                 &["issue", "search"],
                 Family::RecordDump,
             ),
             (
-                "`jit issue assign`",
-                &["issue", "assign"],
+                "`jit issue reject`",
+                &["issue", "reject"],
                 Family::RecordDump,
             ),
-            ("`unassign`", &["issue", "unassign"], Family::RecordDump),
-            ("`reject`", &["issue", "reject"], Family::RecordDump),
-            ("`release`", &["issue", "release"], Family::RecordDump),
-            ("`claim`", &["issue", "claim"], Family::RecordDump),
-            ("`claim-next`", &["issue", "claim-next"], Family::RecordDump),
+            ("`jit issue claim`", &["issue", "claim"], Family::RecordDump),
+            (
+                "`jit issue claim-next`",
+                &["issue", "claim-next"],
+                Family::RecordDump,
+            ),
             ("`jit apply`", &["apply"], Family::RecordDump),
             (
                 "`jit issue create`",
@@ -1643,11 +1531,6 @@ mod tests {
             (
                 "`jit issue status`",
                 &["issue", "status"],
-                Family::Projected,
-            ),
-            (
-                "`jit issue children`",
-                &["issue", "children"],
                 Family::Projected,
             ),
         ];

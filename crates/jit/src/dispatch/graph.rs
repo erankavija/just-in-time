@@ -3,19 +3,10 @@
 use super::{count_message, resolve_issue, CommandContext, HandlerResult, HandlerStore, Outcome};
 use crate::cli::GraphCommands;
 use crate::commands::graph::compute_dependency_summary;
-use crate::commands::{
-    DependencyTreeScope, GraphDepsTreeResponse, GraphRootsResponse, GraphTreeResponse,
-};
+use crate::commands::{DependencyTreeScope, GraphDepsTreeResponse, GraphTreeResponse};
 use crate::domain::MinimalIssue;
 use crate::output::{GraphDownstreamResponse, IssueScope};
 use crate::storage::IssueStore;
-
-/// The arguments of the top-level `jit rdeps <id>` alias, which runs the
-/// `graph rdeps` leaf.
-pub struct RdepsArgs {
-    pub id: String,
-    pub depth: u32,
-}
 
 fn deps<S: IssueStore>(
     ctx: &CommandContext<'_, S>,
@@ -54,16 +45,6 @@ fn rdeps<S: IssueStore>(
     ))
 }
 
-fn roots<S: IssueStore>(ctx: &CommandContext<'_, S>) -> HandlerResult<GraphRootsResponse> {
-    let issues = ctx.executor.graph().show_roots()?;
-    let message = count_message(issues.len(), "", " root issues");
-    let roots: Vec<MinimalIssue> = issues.iter().map(MinimalIssue::from).collect();
-    Ok(Outcome::success_with(
-        GraphRootsResponse::new(roots),
-        message,
-    ))
-}
-
 fn tree<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     root: Option<String>,
@@ -82,49 +63,18 @@ command_group! {
     leaves: {
         "graph_deps" => GraphCommands::Deps { id, depth } => deps(id, depth) raises [RetryableConflict] -> GraphDepsTreeResponse,
         "graph_rdeps" => GraphCommands::Rdeps { id, depth } => rdeps(id, depth) raises [RetryableConflict] -> GraphDownstreamResponse,
-        "graph_roots" => GraphCommands::Roots => roots() raises [RetryableConflict] -> GraphRootsResponse,
         "graph_tree" => GraphCommands::Tree { root } => tree(root) raises [RetryableConflict] -> GraphTreeResponse,
-    }
-}
-
-/// The top-level `rdeps` alias, registered under its own schema path.
-pub mod rdeps {
-    use super::*;
-
-    command_group! {
-        command: RdepsArgs,
-        storage: [IssueStore],
-        leaves: {
-            "rdeps" => args => rdeps(args.id, args.depth) raises [RetryableConflict] -> GraphDownstreamResponse,
-        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::dispatch::registered_output_schema;
-    use crate::schema::CommandSchema;
 
     #[test]
     fn test_output_schema_graph_rdeps_names_downstream_envelope() {
         let registered = registered_output_schema("graph_rdeps").unwrap();
 
         assert_eq!(registered.success, "GraphDownstreamResponse");
-    }
-
-    #[test]
-    fn test_output_schema_top_level_rdeps_names_downstream_envelope() {
-        let registered = registered_output_schema("rdeps").unwrap();
-
-        assert_eq!(registered.success, "GraphDownstreamResponse");
-    }
-
-    #[test]
-    fn test_get_output_schema_for_command_top_level_rdeps_matches_graph_rdeps() {
-        let top_level = CommandSchema::get_output_schema_for_command("rdeps").unwrap();
-        let graph = CommandSchema::get_output_schema_for_command("graph_rdeps").unwrap();
-
-        assert_eq!(top_level.success, graph.success);
-        assert_eq!(top_level.success_schema, graph.success_schema);
     }
 }

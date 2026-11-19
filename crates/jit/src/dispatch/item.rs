@@ -37,7 +37,6 @@ command_group! {
         "item_list" => ItemCommands::List { kind } => list(kind) raises [RetryableConflict] -> ItemListResult,
         "item_search" => ItemCommands::Search { query, kind } => search(query, kind) raises [RetryableConflict] -> ItemListResult,
         "item_show" => ItemCommands::Show { qualified_id } => show(qualified_id) raises [RetryableConflict] -> ItemShowResult,
-        "item_resolve" => ItemCommands::Resolve { qualified_id } => show(qualified_id) raises [RetryableConflict] -> ItemShowResult,
     }
 }
 

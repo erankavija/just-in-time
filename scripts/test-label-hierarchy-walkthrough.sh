@@ -74,26 +74,26 @@ echo ""
 
 # Query by label - exact match
 echo "STEP 7: Query by label (exact match: milestone:v1.0)"
-echo "$ jit query all --label 'milestone:v1.0'"
-jit query all --label "milestone:v1.0"
+echo "$ jit issue list --label 'milestone:v1.0'"
+jit issue list --label "milestone:v1.0"
 echo ""
 
 # Query by label - wildcard
 echo "STEP 8: Query by label (wildcard: epic:*)"
-echo "$ jit query all --label 'epic:*'"
-jit query all --label "epic:*"
+echo "$ jit issue list --label 'epic:*'"
+jit issue list --label "epic:*"
 echo ""
 
 # Query by component
 echo "STEP 9: Query by component (component:backend)"
-echo "$ jit query all --label 'component:backend'"
-jit query all --label "component:backend"
+echo "$ jit issue list --label 'component:backend'"
+jit issue list --label "component:backend"
 echo ""
 
 # Strategic view
 echo "STEP 10: Query strategic issues (issues with strategic namespace labels)"
-echo "$ jit query strategic"
-jit query strategic
+echo "$ jit issue list --strategic"
+jit issue list --strategic
 echo ""
 
 # Validate repository
@@ -110,8 +110,8 @@ echo ""
 
 # List label values
 echo "STEP 13: List values for epic namespace"
-echo "$ { jit query all --full --json; jit query all --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith(\"epic:\"))' | sort -u"
-{ jit query all --full --json; jit query all --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith("epic:"))' | sort -u
+echo "$ { jit issue list --full --json; jit issue list --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith(\"epic:\"))' | sort -u"
+{ jit issue list --full --json; jit issue list --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith("epic:"))' | sort -u
 echo ""
 
 # Check ready/blocked status
@@ -149,8 +149,8 @@ echo ""
 
 # JSON output
 echo "STEP 18: Test JSON output for automation"
-echo "$ jit query strategic --json | jq '. | length'"
-STRATEGIC_COUNT=$(jit query strategic --json | jq '. | length')
+echo "$ jit issue list --strategic --json | jq '. | length'"
+STRATEGIC_COUNT=$(jit issue list --strategic --json | jq '. | length')
 echo "Strategic issues count: $STRATEGIC_COUNT"
 echo ""
 

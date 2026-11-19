@@ -34,8 +34,6 @@ fn test_schema_issue_subcommands() {
     assert!(subcommands.contains_key("update"));
     assert!(subcommands.contains_key("delete"));
     assert!(subcommands.contains_key("claim"));
-    assert!(subcommands.contains_key("unassign"));
-    // Note: 'list' was removed - use 'jit query all' instead
 }
 
 #[test]
@@ -146,7 +144,6 @@ fn test_schema_declares_list_envelope_outputs_for_count_bearing_commands() {
         (&["claim", "status"], "LeaseListResponse"),
         (&["claim", "list"], "LeaseListResponse"),
         (&["graph", "rdeps"], "GraphDownstreamResponse"),
-        (&["rdeps"], "GraphDownstreamResponse"),
     ] {
         let output = declared(path);
         assert_eq!(output.success, response, "output of {path:?}");

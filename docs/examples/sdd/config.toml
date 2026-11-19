@@ -24,7 +24,7 @@ schema = 2
 # so they are valid children of the breakable `epic`.
 types = { epic = 2, story = 3, planning = 3, breakdown = 3, task = 4, bug = 4 }
 
-# Strategic types - used by 'query strategic' command.
+# Strategic types - used by 'issue list --strategic' command.
 strategic_types = ["epic"]
 
 [type_hierarchy.label_associations]

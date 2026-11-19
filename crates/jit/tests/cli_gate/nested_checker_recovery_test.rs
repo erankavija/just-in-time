@@ -18,29 +18,8 @@
 //! genuinely held, which an in-process command harness cannot reproduce.
 
 use assert_cmd::prelude::*;
-use jit::test_cli::{jit_binary, JitCli};
+use jit::test_cli::JitCli;
 use std::time::Duration;
-
-fn define_gate_and_issue(cli: &JitCli, gate: &str, checker_command: &str) -> String {
-    cli.run([
-        "gate",
-        "define",
-        gate,
-        "--title",
-        gate,
-        "--description",
-        "nested-checker regression gate",
-        "--mode",
-        "auto",
-        "--checker-command",
-        checker_command,
-        "--timeout",
-        "30",
-    ])
-    .unwrap();
-    cli.create_issue(["--title", "carrier", "--gate", gate])
-        .unwrap()
-}
 
 /// Titles of every issue currently in the repository.
 fn issue_titles(cli: &JitCli) -> Vec<String> {
@@ -50,40 +29,6 @@ fn issue_titles(cli: &JitCli) -> Vec<String> {
         .iter()
         .filter_map(|i| i["title"].as_str().map(str::to_string))
         .collect()
-}
-
-/// REQ-01: a checker that invokes a nested mutating `jit` against the same
-/// repository runs to completion and the gate records a pass.
-#[test]
-fn test_gate_evaluate_allows_nested_mutating_jit() {
-    let cli = JitCli::initialised().unwrap();
-    let jit = jit_binary();
-    // The checker creates a fresh issue in the SAME repository through a nested
-    // `jit` invocation — a mutating command that takes the repository write
-    // lock the evaluator is holding.
-    let checker = format!("\"{}\" issue create --title nested-mutation", jit.display());
-    let issue_id = define_gate_and_issue(&cli, "nested-mut", &checker);
-
-    cli.command(["gate", "evaluate", &issue_id, "nested-mut"])
-        .assert()
-        .success();
-
-    // The nested mutation actually landed: proof the child acquired the locks
-    // rather than timing out and exiting nonzero.
-    let titles = issue_titles(&cli);
-    assert!(
-        titles.iter().any(|t| t == "nested-mutation"),
-        "nested `jit issue create` must have created its issue; titles: {titles:?}"
-    );
-
-    // And the gate is recorded as passed.
-    let json = cli
-        .run_json(["gate", "status", &issue_id, "nested-mut"])
-        .unwrap();
-    assert_eq!(
-        json["status"], "passed",
-        "gate must be recorded as passed: {json}"
-    );
 }
 
 /// REQ-02: an unrelated process still takes the real bootstrap lock. There is

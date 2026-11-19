@@ -227,22 +227,6 @@ expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
-path = "gate evaluate-all"
-argv = ["gate", "evaluate-all", "00000000-0000-0000-0000-000000000000", "--by", "agent:survey", "--json"]
-setup = ["init", "no-issue:00000000-0000-0000-0000-000000000000"]
-expected_failure = "ISSUE_NOT_FOUND: Issue not found: 00000000-0000-0000-0000-000000000000"
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate evaluate-many"
-argv = ["gate", "evaluate-many", "missing-gate", "00000000-0000-0000-0000-000000000000", "--by", "agent:survey", "--json"]
-setup = ["git:absent"]
-expected_failure = "REPOSITORY_NOT_FOUND: JIT repository is absent before evaluate-many dispatch"
-expected_code = "REPOSITORY_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
 path = "gate fail"
 argv = ["gate", "fail", "00000000-0000-0000-0000-000000000000", "missing-gate", "--json"]
 setup = ["init", "no-issue:00000000-0000-0000-0000-000000000000"]
@@ -357,22 +341,6 @@ expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
-path = "issue children"
-argv = ["issue", "children", "deadbeef", "--json"]
-setup = ["init", "no-issue:deadbeef"]
-expected_failure = "Container resolution reports that `deadbeef` is not found."
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "issue progress"
-argv = ["issue", "progress", "deadbeef", "--json"]
-setup = ["init", "no-issue:deadbeef"]
-expected_failure = "Container resolution reports that `deadbeef` is not found."
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
 path = "issue update"
 argv = ["issue", "update", "deadbeef", "--state", "ready", "--json"]
 setup = ["init", "no-issue:deadbeef"]
@@ -389,14 +357,6 @@ expected_code = "DELETION_NOT_CONFIRMED"
 confirmation = "invoked"
 
 [[arms]]
-path = "issue assign"
-argv = ["issue", "assign", "deadbeef", "agent:probe", "--json"]
-setup = ["init", "no-issue:deadbeef"]
-expected_failure = "The assign arm cannot resolve issue `deadbeef`."
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
 path = "issue claim"
 argv = ["issue", "claim", "deadbeef", "agent:probe", "--json"]
 setup = ["init", "no-issue:deadbeef"]
@@ -405,26 +365,10 @@ expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
-path = "issue unassign"
-argv = ["issue", "unassign", "deadbeef", "--json"]
-setup = ["init", "no-issue:deadbeef"]
-expected_failure = "The unassign arm cannot resolve issue `deadbeef`."
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
 path = "issue reject"
 argv = ["issue", "reject", "deadbeef", "--json"]
 setup = ["init", "no-issue:deadbeef"]
 expected_failure = "The reject arm cannot resolve issue `deadbeef`."
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "issue release"
-argv = ["issue", "release", "deadbeef", "probe", "--json"]
-setup = ["init", "no-issue:deadbeef"]
-expected_failure = "The release arm cannot resolve issue `deadbeef`."
 expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
@@ -465,14 +409,6 @@ confirmation = "invoked"
 [[arms]]
 path = "item show"
 argv = ["item", "show", "not-a-qualified-address", "--json"]
-setup = ["init"]
-expected_failure = "INVALID_ARGUMENT: 'not-a-qualified-address' is not a qualified id; expected '<short-id>/<self-id>'"
-expected_code = "INVALID_ARGUMENT"
-confirmation = "invoked"
-
-[[arms]]
-path = "item resolve"
-argv = ["item", "resolve", "not-a-qualified-address", "--json"]
 setup = ["init"]
 expected_failure = "INVALID_ARGUMENT: 'not-a-qualified-address' is not a qualified id; expected '<short-id>/<self-id>'"
 expected_code = "INVALID_ARGUMENT"
@@ -536,24 +472,6 @@ expected_code = "PROFILE_ERROR"
 confirmation = "invoked"
 
 [[arms]]
-path = "query"
-argv = ["query", "--json"]
-setup = ["init", "malformed-index"]
-setup_notes = "Replace the initial .jit/index.json contents with `not-json`; the bare parent dispatches the same all-issues query as `query all`."
-expected_failure = "failed to parse index: expected ident at line 1 column 2"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "query all"
-argv = ["query", "all", "--json"]
-setup = ["init", "malformed-index"]
-setup_notes = "Replace the initial .jit/index.json contents with `not-json`."
-expected_failure = "failed to parse index: expected ident at line 1 column 2"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
 path = "query available"
 argv = ["query", "available", "--json"]
 setup = ["init", "malformed-index"]
@@ -564,22 +482,6 @@ confirmation = "invoked"
 [[arms]]
 path = "query blocked"
 argv = ["query", "blocked", "--json"]
-setup = ["init", "malformed-index"]
-expected_failure = "failed to parse index: expected ident at line 1 column 2"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "query strategic"
-argv = ["query", "strategic", "--json"]
-setup = ["init", "malformed-index"]
-expected_failure = "failed to parse index: expected ident at line 1 column 2"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "query closed"
-argv = ["query", "closed", "--json"]
 setup = ["init", "malformed-index"]
 expected_failure = "failed to parse index: expected ident at line 1 column 2"
 expected_code = "PARSE_ERROR"
@@ -612,14 +514,6 @@ confirmation = "invoked"
 [[arms]]
 path = "graph rdeps"
 argv = ["graph", "rdeps", "deadbeef", "--json"]
-setup = ["init", "malformed-index"]
-expected_failure = "failed to parse index: expected ident at line 1 column 2"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "graph roots"
-argv = ["graph", "roots", "--json"]
 setup = ["init", "malformed-index"]
 expected_failure = "failed to parse index: expected ident at line 1 column 2"
 expected_code = "PARSE_ERROR"
@@ -672,22 +566,6 @@ path = "apply"
 argv = ["apply", "definitely-missing-template", "00000000-0000-0000-0000-000000000000", "--json"]
 setup = ["init", "no-template:definitely-missing-template", "no-issue:00000000-0000-0000-0000-000000000000"]
 expected_failure = "Container resolution reports that `00000000-0000-0000-0000-000000000000` is not found."
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "list"
-argv = ["list", "--state", "impossible", "--json"]
-setup = ["init"]
-expected_failure = "State parsing rejects `impossible` after the list arm has dispatched."
-expected_code = "INVALID_ARGUMENT"
-confirmation = "invoked"
-
-[[arms]]
-path = "rdeps"
-argv = ["rdeps", "deadbeef", "--json"]
-setup = ["init", "no-issue:deadbeef"]
-expected_failure = "Reverse-dependency lookup reports that issue `deadbeef` is not found."
 expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 

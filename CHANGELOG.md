@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- Removed duplicate command spellings. Replacements:
+  `list`, bare `query`, and `query all` → `issue list`;
+  `query closed` → `issue list --closed`; `query strategic` → `issue list --strategic`;
+  `query ready` → `query available`; `graph roots` → `issue list --no-dependencies`;
+  top-level `rdeps` → `graph rdeps`; `item resolve` → `item show`;
+  `gate eval` → `gate evaluate`; `dependency` → `dep`; `document` → `doc`;
+  `graph dependencies` → `graph deps`; `graph downstream` → `graph rdeps`;
+  `issue assign` → `issue update <id> --assignee <who>`;
+  `issue unassign` and `issue release` → `issue update <id> --unassign`
+  (request `--state ready` explicitly when returning work to the ready queue);
+  `issue children` → `graph deps <id> --depth 1`;
+  `issue progress` → `query count --by state --container <id>`;
+  `gate evaluate-all` and `gate evaluate-many` → shell loops over `gate evaluate`.
+  Flag aliases are removed: use `issue update --label` and `doc add --label`.
+
 - Removed the commands that wrap `git`, `cat`, `tail` and `jq`; the shell
   provides each:
   `doc show` (read the file, or `git show <ref>:<path>`), `doc history`
@@ -16,12 +31,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `snapshot export` (a git tag, or `git archive <ref>`), `events tail` and
   `events query` (`tail` and `jq` over `.jit/events.jsonl`, one JSON event per
   line), `worktree list` (`git worktree list`), `graph export` (render from
-  `jit graph deps --json` or `jit query all --full --json`; the `batch` format
+  `jit graph deps --json` or `jit issue list --full --json`; the `batch` format
   has no replacement), `label namespaces` and `label values` (read the
   `[namespaces.*]` tables of `.jit/config.toml`, or `jq` over
-  `jit query all --full --json`), and top-level `search` (`jit issue search`
+  `jit issue list --full --json`), and top-level `search` (`jit issue search`
   and `jit item search`). Default listings omit archived issues; add
-  `jit query all --state archived --full --json` to cover them. The
+  `jit issue list --state archived --full --json` to cover them. The
   `snapshot`, `events` and `label` groups and `doc assets` no longer exist.
 - Removed document relocation: archive previews, candidates, execution, artifact conformance,
   artifact classification and bundle discovery, destination planning, citation scanning,
@@ -622,17 +637,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
-- **The legacy gate-verb aliases `pass`, `pass-all`, `check`, and `check-all`
-  are gone.** Issue 949cd9d0 renamed these verbs to `evaluate`, `evaluate-all`,
-  `status`, and `status-all` and kept the old spellings as silent aliases so no
-  caller broke at rename time. This change drops the four aliases: invoking
-  any of them now fails with clap's standard unrecognized-subcommand error,
-  the same as any other unknown command. The short alias `eval` (for
-  `evaluate`) is unaffected and continues to work. `jit gate --help` and the
-  schema's `gate` subcommand listing now show only the canonical verbs
-  (`evaluate`/`eval`, `evaluate-all`, `fail`, `status`, `status-all`, plus the
-  configuration and inspection verbs), and in-repo docs and tests were swept
-  to the canonical spellings.
+- **Legacy gate verbs are removed.** Gate execution uses `evaluate` and `fail`;
+  inspection uses `status` and `status-all`. Removed spellings fail as unknown
+  subcommands.
 
 - **The split API/web images, the CLI image, and every container registry
   publication are gone.** Docker support was four overlapping topologies —
@@ -954,41 +961,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   [custom-gates.md](docs/how-to/custom-gates.md#structured-findings-machine-readable-output);
   the bundled `contrib/gates/ai-review.sh` is the first conforming checker.
 
-- **`jit issue children <id>` — a container's direct children at a glance.**
-  Lists the container's immediate dependencies (depth 1), each rendered exactly
-  like `issue status` (one greppable line, ascending short-id order), or as the
-  `{container: {short_id, title, state}, count, issues: [...]}` envelope with
-  `--json` (`issues` is the same compact status projection). Containment follows
-  the dependency DAG — a container's children are the issues it directly
-  depends on; membership labels are advisory and not consulted. A non-container
-  leaf simply lists nothing; for a deep rollup use `jit graph deps <id>
-  --depth`. Replaces the per-child `show`/`status` loop agents ran to see where
-  each child stands. A dependency edge pointing at a missing issue is surfaced
-  in an optional `dangling` array (text: a `dangling:` line) rather than
-  silently dropped, following the `issue show` `dangling_dependency_ids`
-  precedent; a real storage error still propagates.
-
-- **`jit issue progress <id>` — counts by state and a done/total rollup over a
-  container's direct children.** Text prints the container line then `by state:
-  backlog=… …` and `done <done>/<total> (<percent>%)  open …  rejected …`;
-  `--json` emits `{container, count, by_state:[{state,count}], total, done,
-  rejected, open, percent}`. `by_state` lists every lifecycle state (zero-count
-  states included). Terminal-state semantics: `done` and `rejected` are counted
-  distinctly (a rejected child is terminal but not delivered), `open` is every
-  non-terminal child (`total − done − rejected`), and `done/total`/`percent`
-  measure delivery. Totals cover resolvable children only; a broken dependency
-  edge is surfaced in `dangling` (as for `issue children`). Membership follows
-  the dependency DAG.
-
-- **`jit query count --by state [--label ns:v ...]` — the same state rollup over
-  a label bucket.** Aggregates every issue matching all `--label` patterns
-  (ANDed; none given aggregates the whole repository) into the same
-  `{count, by_state, total, done, rejected, open, percent}` shape as
-  `issue progress`, minus the `container` header. This is the advisory-grouping
-  counterpart to `issue progress`: DAG containment for the former, shared labels
-  for the latter. `--by` is typed (`state` today); an unknown value is a usage
-  error (exit 2). State counts enumerate the domain `State` enum, so the shape
-  stays complete and stable.
+- **Container views and state aggregation.** Direct dependency views use
+  `jit graph deps <id> --depth 1`. `jit query count --by state` returns state
+  buckets and done/total counts; `--container <id>` scopes these counts to the
+  container's resolvable direct dependencies, and field filters narrow the bucket.
 
 - **`jit issue status <id>...` — the compact "where does this issue stand"
   view.** Prints state, per-gate status, and still-unmet dependencies as one
@@ -1001,7 +977,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   hand-rolled `jq`/`python` projections agents previously reconstructed from
   full issue JSON. The unmet-dependency filter follows readiness semantics — a
   dependency is met exactly when it is terminal (`done`/`rejected`), the same
-  test `jit query ready` applies.
+  test `jit query available` applies.
 
 - **`issue show --json` now exposes `unmet_dependencies`.** The full record
   gains an `unmet_dependencies` array — the subset of `dependencies` that are
@@ -1037,8 +1013,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   manages the namespace registry, not an issue's labels.
 
 - **Repeatable, AND-combined `--label` filter across the query family.**
-  `jit issue list`, the top-level `jit list` alias, the bare `jit query` form,
-  and `jit query all`/`available`/`blocked`/`strategic`/`closed` now accept
+  `jit issue list`, `jit query available`, and `jit query blocked` accept
   `--label`/`-l` multiple times; an issue is returned only when it matches
   every pattern given (wildcard `namespace:*` patterns still supported per
   occurrence). This matches `jit issue search --label`'s existing repeatable
@@ -1072,7 +1047,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `assets` (`doc assets list`), `leases` (`claim list`/`status`), `namespaces`
   (`label namespaces`), `values` (`label values`), `templates` (`config
   list-templates`), `items` (`item list`/`search`), `worktrees` (`worktree
-  list`), `roots` (`graph roots`), `dependents` (`graph rdeps`, `rdeps`),
+  list`), `roots` (`issue list --no-dependencies`), `dependents` (`graph rdeps`, `rdeps`),
   `nodes` (`graph deps`), `results` (`gate status --all`/`--limit`),
   `gates` (`gate status-all`), and `findings` (`invariant check`). Inner
   record shapes are unchanged. Where a command already carried an aggregate
@@ -1149,11 +1124,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`jit issue claim --help`** documents the idempotent same-assignee
   re-claim and the in_progress promotion.
 - **Help text cross-references between assignment and lease commands.**
-  `jit issue assign`/`claim`/`release`/`unassign` (assignee bookkeeping) and
+  `jit issue update`/`claim` (assignee bookkeeping) and
   `jit claim acquire`/`release` (exclusive, time-boxed leases) share verbs but
   are different mechanisms; each command's `--help` now names its counterpart.
 - **A downstream reader closing the pipe mid-write no longer panics.** Piping
-  any command into something that exits early (`jit query all | head -1`,
+  any command into something that exits early (`jit issue list | head -1`,
   `jit --schema | head -c1`) used to surface Rust's raw panic banner (`thread
   'main' panicked ...: Broken pipe (os error 32)`, plus a backtrace hint) and
   exit `101`, because most of `main.rs`'s output goes through direct
@@ -1224,9 +1199,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     `key` instead of `gate_key`.
   - `gate evaluate`/`pass` and `gate fail`: the success response's `gate_key`
     field is now `key`.
-  - `gate evaluate-all`/`pass-all`: each entry in the `gates` array carries
-    `key` instead of `gate_key` (the `gates` collection key itself was already
-    correct).
   - `gate define` and `gate remove`: the response's `gate_key` field is now
     `key`.
   - A gate-blocked transition error's `error.details.blockers[]` entries

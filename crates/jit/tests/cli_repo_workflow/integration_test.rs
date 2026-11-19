@@ -182,7 +182,7 @@ fn test_issue_create_list_show() {
     let id = issues["issues"][0]["id"].as_str().unwrap().to_owned();
 
     // List issues
-    let output = cli.command(["query", "all"]).output().unwrap();
+    let output = cli.command(["issue", "list"]).output().unwrap();
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains(&id));
@@ -312,33 +312,6 @@ fn test_gates() {
 }
 
 #[test]
-fn test_assignment_workflow() {
-    let cli = JitCli::initialised().unwrap();
-
-    let id = cli
-        .create_issue(["--title", "Task", "--description", "Desc"])
-        .unwrap();
-
-    // Assign issue
-    cli.command(["issue", "assign", &id, "human:alice"])
-        .output()
-        .unwrap();
-
-    let output = cli.command(["issue", "show", &id]).output().unwrap();
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("alice"));
-
-    // Unassign issue
-    cli.command(["issue", "unassign", &id]).output().unwrap();
-
-    let output = cli.command(["issue", "show", &id]).output().unwrap();
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("Assignee: None"));
-}
-
-#[test]
 fn test_validate_repository() {
     let cli = JitCli::initialised().unwrap();
 
@@ -381,7 +354,7 @@ fn test_bug_5dbc3548_deleted_issue_not_in_query() {
     cli.commit("Add issue").unwrap();
 
     // Verify issue is visible
-    let output = cli.command(["query", "all"]).output().unwrap();
+    let output = cli.command(["issue", "list"]).output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         stdout.contains("Test Issue"),
@@ -398,7 +371,7 @@ fn test_bug_5dbc3548_deleted_issue_not_in_query() {
     // THE BUG TEST: Issue should NOT appear in queries
     // Before fix: it would reappear because it's still in git
     // After fix: it's filtered out via deleted_ids in index
-    let output = cli.command(["query", "all"]).output().unwrap();
+    let output = cli.command(["issue", "list"]).output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
 
     assert!(
