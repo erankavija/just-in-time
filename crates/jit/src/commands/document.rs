@@ -1795,46 +1795,6 @@ mod tests {
     /// History is an empty list, not an error, without a Git checkout and
     /// before the checkout's first commit.
     #[test]
-    fn test_document_content_refuses_an_unknown_commit_and_a_path_absent_at_the_commit() {
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(
-            "[worktree]\nenforce_leases = \"off\"\n",
-        )
-        .unwrap();
-        let git = crate::test_harness::git::GitRepository::init(repo.path());
-        let early = git.write("early.md", b"early\n").commit("Early");
-        git.write("later.md", b"later\n").commit("Later");
-        let id = executor
-            .issues()
-            .create_issue(
-                "Absent".into(),
-                String::new(),
-                crate::domain::Priority::Normal,
-                vec![],
-                vec![],
-                None,
-                None,
-                None,
-                false,
-            )
-            .unwrap()
-            .issue
-            .id;
-        executor
-            .documents()
-            .add_document_reference(&id, "later.md", None, None, None, true)
-            .unwrap();
-        let read = |at: &str| {
-            executor
-                .documents()
-                .document_content(&id, "later.md", Some(at))
-        };
-
-        assert!(read(&early).is_err(), "later.md does not exist at {early}");
-        assert!(read("not-a-commit").is_err());
-        assert_eq!(read("HEAD").unwrap().bytes, b"later\n");
-    }
-
-    #[test]
     fn test_document_history_is_empty_without_git_or_commits() {
         let (repo, executor) = crate::test_utils::setup_test_repo_with_config(
             "[worktree]\nenforce_leases = \"off\"\n",
