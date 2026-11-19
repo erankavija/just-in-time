@@ -130,8 +130,7 @@ identities included. After a stop, the old files are all still in place: fix
 the cause and run the script again.
 
 Each checkout receives a new worktree identity on first use, so a moved lease
-names an identity no checkout holds and `jit worktree list` counts it for none.
-The lease still binds its issue: `jit claim list` shows it, other agents cannot
+names an identity no checkout holds. The lease still binds its issue: `jit claim list` shows it, other agents cannot
 acquire the issue, and its agent can still heartbeat, renew, release it and
 write under it. Its agent's own `jit claim acquire` of the issue is refused
 until the lease ends; release it (`jit claim release <issue>`) and acquire

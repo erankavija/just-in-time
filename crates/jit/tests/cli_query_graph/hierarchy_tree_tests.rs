@@ -1,6 +1,5 @@
 //! End-to-end coverage for the DAG-resolved hierarchy surfaces:
-//! `jit graph tree`, `jit graph export --full` (resolved fields), and
-//! `jit query divergence`.
+//! `jit graph tree` and `jit query divergence`.
 
 use jit::test_cli::JitCli;
 use jit::test_taxonomy::{
@@ -79,94 +78,6 @@ fn test_graph_tree_scoped_to_root_uses_dependency_closure() {
     assert!(ids.contains(&epic.as_str()));
     assert!(ids.contains(&task.as_str()));
     assert!(!ids.contains(&other.as_str()));
-}
-
-#[test]
-fn test_graph_export_full_carries_resolved_fields() {
-    let TaxonomyRepo { temp, taxonomy } = setup_test_repo_with_taxonomy();
-    let cli = JitCli::with_repository(temp);
-    let epic = cli
-        .create_issue(["-t", "Epic", "-d", "body", "-l", &type_label(&taxonomy, 2)])
-        .unwrap();
-    let task = cli
-        .create_issue(["-t", "Task", "-d", "body", "-l", &type_label(&taxonomy, 4)])
-        .unwrap();
-    cli.run(["dep", "add", &epic, &task]).unwrap();
-
-    let doc = cli
-        .run_json(["graph", "export", "--format", "json", "--full"])
-        .unwrap();
-    let nodes = doc["nodes"].as_array().unwrap();
-    let task_node = nodes.iter().find(|n| n["id"] == task).unwrap();
-    assert_eq!(task_node["parent"], epic);
-    assert_eq!(task_node["cluster"], epic);
-    assert_eq!(task_node["children"], serde_json::json!([]));
-    assert_eq!(task_node["rank"], 0);
-
-    let epic_node = nodes.iter().find(|n| n["id"] == epic).unwrap();
-    assert_eq!(epic_node["children"], serde_json::json!([task]));
-    assert_eq!(epic_node["rank"], 1);
-
-    // Default summary shape stays free of the resolved fields.
-    let summary = cli
-        .run_json(["graph", "export", "--format", "json"])
-        .unwrap();
-    let summary_node = &summary["nodes"][0];
-    for field in ["parent", "children", "cluster", "rank"] {
-        assert!(summary_node.get(field).is_none());
-    }
-}
-
-/// The `--full` export and `graph tree` agree, node for node, on all four
-/// resolution fields: they share one serialization path.
-#[test]
-fn test_graph_export_full_and_tree_agree_on_resolution_fields() {
-    let TaxonomyRepo { temp, taxonomy } = setup_test_repo_with_taxonomy();
-    let cli = JitCli::with_repository(temp);
-    let milestone = cli
-        .create_issue([
-            "-t",
-            "Milestone",
-            "-d",
-            "body",
-            "-l",
-            &type_label(&taxonomy, 1),
-        ])
-        .unwrap();
-    let epic = cli
-        .create_issue(["-t", "Epic", "-d", "body", "-l", &type_label(&taxonomy, 2)])
-        .unwrap();
-    let task = cli
-        .create_issue(["-t", "Task", "-d", "body", "-l", &type_label(&taxonomy, 4)])
-        .unwrap();
-    cli.run(["dep", "add", &milestone, &epic]).unwrap();
-    cli.run(["dep", "add", &epic, &task]).unwrap();
-
-    let export = cli
-        .run_json(["graph", "export", "--format", "json", "--full"])
-        .unwrap();
-    let tree = cli.run_json(["graph", "tree"]).unwrap();
-
-    let pick = |node: &serde_json::Value| {
-        serde_json::json!({
-            "parent": node["parent"],
-            "children": node["children"],
-            "cluster": node["cluster"],
-            "rank": node["rank"],
-        })
-    };
-
-    let tree_nodes = tree["nodes"].as_array().unwrap();
-    assert_eq!(tree_nodes.len(), 3);
-    for tree_node in tree_nodes {
-        let export_node = export["nodes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|n| n["id"] == tree_node["id"])
-            .expect("every tree node is exported");
-        assert_eq!(pick(export_node), pick(tree_node), "id {}", tree_node["id"]);
-    }
 }
 
 #[test]

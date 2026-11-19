@@ -1,11 +1,10 @@
 //! `jit doc` handlers.
 
 use super::{count_message, resolve_issue, CommandContext, HandlerResult, HandlerStore, Outcome};
-use crate::cli::{AssetCommands, DocCommands};
+use crate::cli::DocCommands;
 use crate::commands::DocumentDirectoryResponse;
 use crate::commands::{
-    AssetListResult, DocumentAddResult, DocumentContentResult, DocumentDiffResult, DocumentHistory,
-    DocumentListResult, DocumentRemoveResult, LinkCheckResult,
+    DocumentAddResult, DocumentListResult, DocumentRemoveResult, LinkCheckResult,
 };
 use crate::domain::identity::{IssueId, IssueIdPrefix};
 use crate::domain::issue_scope::IssueScope;
@@ -67,20 +66,6 @@ fn remove<S: HandlerStore>(
     Ok(Outcome::success_with(result, message).with_warnings(warnings))
 }
 
-fn show<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: &str,
-    path: &str,
-    at: Option<&str>,
-) -> HandlerResult<DocumentContentResult> {
-    let result = ctx
-        .executor
-        .documents()
-        .document_content(&issue(ctx, id)?, path, at)?
-        .into();
-    Ok(Outcome::success_with(result, "Document content retrieved"))
-}
-
 fn dir<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     id: &str,
@@ -90,47 +75,6 @@ fn dir<S: HandlerStore>(
         .documents()
         .resolve_issue_document_directory(&issue(ctx, id)?)?;
     Ok(directory.into())
-}
-
-fn history<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: &str,
-    path: &str,
-) -> HandlerResult<DocumentHistory> {
-    let result = ctx
-        .executor
-        .documents()
-        .document_history(&issue(ctx, id)?, path)?;
-    let message = count_message(result.commits.len(), "", " commits in history");
-    Ok(Outcome::success_with(result, message))
-}
-
-fn diff<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: &str,
-    path: &str,
-    from: &str,
-    to: Option<&str>,
-) -> HandlerResult<DocumentDiffResult> {
-    let result = ctx
-        .executor
-        .documents()
-        .document_diff(&issue(ctx, id)?, path, from, to)?;
-    Ok(Outcome::success_with(result, "Document diff retrieved"))
-}
-
-fn assets_list<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: &str,
-    path: &str,
-    rescan: bool,
-) -> HandlerResult<AssetListResult> {
-    let (result, warnings) =
-        ctx.executor
-            .documents()
-            .list_document_assets(&issue(ctx, id)?, path, rescan)?;
-    let message = count_message(result.extras.summary.total, "", " assets found");
-    Ok(Outcome::success_with(result, message).with_warnings(warnings))
 }
 
 /// Broken links are a findings outcome; warnings alone succeed.
@@ -171,14 +115,7 @@ command_group! {
             -> DocumentAddResult,
         "doc_list" => DocCommands::List { id } => list(&id) raises [RetryableConflict] -> DocumentListResult,
         "doc_remove" => DocCommands::Remove { id, path } => remove(&id, &path) -> DocumentRemoveResult,
-        "doc_show" => DocCommands::Show { id, path, at }
-            => show(&id, &path, at.as_deref()) raises [RetryableConflict] -> DocumentContentResult,
         "doc_dir" => DocCommands::Dir { id } => dir(&id) raises [RetryableConflict] -> DocumentDirectoryResponse,
-        "doc_history" => DocCommands::History { id, path } => history(&id, &path) raises [RetryableConflict] -> DocumentHistory,
-        "doc_diff" => DocCommands::Diff { id, path, from, to }
-            => diff(&id, &path, &from, to.as_deref()) raises [RetryableConflict] -> DocumentDiffResult,
-        "doc_assets_list" => DocCommands::Assets { command: AssetCommands::List { id, path, rescan } }
-            => assets_list(&id, &path, rescan) -> AssetListResult,
         "doc_check-links" => DocCommands::CheckLinks { scope } => check_links(&scope)
             raises [RetryableConflict]
             findings ValidationFailed "One or more documents have broken links. Documents with only risky-link warnings exit `0`: warnings are reported, never fatal." -> LinkCheckResult,

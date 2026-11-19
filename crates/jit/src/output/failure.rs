@@ -416,7 +416,7 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
     {
         return ErrorCode::ProfileError;
     }
-    // A search that could not run, or ran and failed (jit search).
+    // A search that could not run, or ran and failed (the web UI search route).
     if let Some(search_error) = error.downcast_ref::<crate::search::SearchError>() {
         return match search_error {
             crate::search::SearchError::RipgrepNotInstalled => ErrorCode::RipgrepNotFound,

@@ -214,13 +214,13 @@ the readers and paths. No file is derived from history.
 
 ```bash
 # View recent activity
-jit events tail -n 20
+tail -n 20 .jit/events.jsonl
 
 # Find all events for specific issue
-jit events query --issue-id abc123
+jq -c 'select(.issue_id == "<full-issue-id>")' .jit/events.jsonl
 
 # Track state transitions
-jit events query --event-type issue_state_changed
+jq -c 'select(.type == "issue_state_changed")' .jit/events.jsonl
 ```
 
 ### Git Optional
@@ -237,23 +237,20 @@ Issue assignment (`jit issue assign` / `jit issue claim` / `jit issue release` /
 ✅ Dependency management  
 ✅ Quality gates (automated and manual)  
 ✅ Issue assignment (`jit issue assign` / `jit issue claim` / `jit issue release` / `jit issue unassign`)  
-✅ Event logging and queries  
+✅ Event logging  
 ✅ Status and visualization  
 
 **What requires git:**
 
 ❌ `jit claim acquire` / `release` / `renew` / `heartbeat` / `status` / `list` / `force-evict` - Advisory work leases (`RequiresGitError`, exit code 10)\
 ❌ `jit hooks install` - Installs hooks in a Git checkout (`REQUIRES_GIT`, exit code 10; `@/charter/D-24`)\
-❌ `jit doc diff` - Document diffs (`jit doc history` lists no commits outside Git)\
-❌ `jit doc show --at <commit>` - Read a document at a specific Git revision\
-❌ `jit snapshot export --at <tag>` - Export a snapshot from a specific Git revision\
 ❌ Document asset validation from Git history
 
 **Fallback behavior:**
 
 When the `git` executable is unavailable on `PATH`, JIT cannot discover the checkout and treats the current location as outside Git. Core issue tracking commands continue to work; operations that need Git require both the executable and a repository.
 
-- Working-tree document operations and snapshot exports remain available where they do not request Git history.
+- Working-tree document operations remain available where they do not request Git history.
 - Advisory lease commands fail with `REQUIRES_GIT` (exit code 10); use issue assignment (`jit issue claim`) as the git-free alternative.
 
 **Example:**
@@ -289,7 +286,7 @@ jit doc add <task2> path/to/design.md
 git add -A && git commit -m "Add design doc"
 echo "Revised notes" >> path/to/design.md
 git add -A && git commit -m "Revise design doc"
-jit doc show <task2> path/to/design.md --at HEAD~1
+git show HEAD~1:path/to/design.md
 # Shows the version from before the revision
 ```
 
@@ -384,7 +381,7 @@ done
 
 # Event-driven workflows (poll the event tail for new events)
 while true; do
-  jit events tail -n 10 --json | react_to_events
+  tail -n 10 .jit/events.jsonl | react_to_events
   sleep 5
 done
 ```
@@ -503,7 +500,7 @@ Error: Failed to deserialize data: expected value at line 15 column 3
 
 3. **Check event log for last known state:**
    ```bash
-   jit events query --issue-id abc123 | tail -n 10
+   jq -c 'select(.issue_id == "<full-issue-id>")' .jit/events.jsonl | tail -n 10
    # Reconstruct from events
    ```
 
@@ -611,7 +608,7 @@ Error: Issue not found: abc123
 
 2. **Recreate from event log:**
    ```bash
-   jit events query --issue-id abc123
+   jq -c 'select(.issue_id == "<full-issue-id>")' .jit/events.jsonl
    # Use events to reconstruct state
    ```
 
@@ -653,7 +650,7 @@ JIT is designed with isolation and fault tolerance:
 
 - Corrupted issue → Only that issue affected, others work normally (`list_issues` skips an unreadable file)
 - Missing git → Core issue operations and filesystem-backed document operations
-  still work; leases, document history/diff, and commit-specific document reads
+  still work; leases, document history, and commit-specific document reads
   are unavailable
 - Expired finite lease → evicted during a later lease acquisition; a stale
   indefinite lease remains until a heartbeat, `jit claim release`,

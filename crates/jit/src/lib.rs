@@ -33,7 +33,6 @@ pub(crate) mod resolution_counts;
 pub mod runtime_defaults;
 pub mod schema;
 pub mod search;
-pub mod snapshot;
 pub mod storage;
 // Reproducible tar headers, shared by the two archive writers and named by
 // neither's vocabulary; nothing outside this crate writes a tar.
@@ -49,7 +48,6 @@ pub mod test_taxonomy;
 pub mod test_utils;
 pub mod type_icons;
 pub mod validation;
-pub mod visualization;
 
 // Re-export commonly used types
 pub use commands::{CommandExecutor, CommitInfo};

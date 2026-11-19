@@ -9,7 +9,7 @@
 //!   the same enriched projection as `issue show`).
 //! - Raw RECORD DUMPS echo the on-disk issue record verbatim, so the gate list
 //!   stays under `gates_required` / `gates_status`. Covered here: the `--full`
-//!   list dumps (`graph export --full`, `query all --full`, `issue list --full`,
+//!   list dumps (`query all --full`, `issue list --full`,
 //!   top-level `list --full`, `issue search --full`) and the single-issue
 //!   lifecycle mutation confirmations (`issue assign`, `unassign`, `reject`,
 //!   `release`, `claim`, `claim-next`). The `--full` list dumps additionally
@@ -101,36 +101,6 @@ fn test_issue_status_exposes_gates_array() {
     let id = seed_gated_issue(&temp);
     let view = temp.run_json(["issue", "status", &id]).unwrap();
     assert_gates_array(&view, "issue status --json");
-}
-
-#[test]
-fn test_graph_export_full_keeps_storage_gate_fields() {
-    let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
-    let id = seed_gated_issue(&temp);
-    let doc = temp
-        .run_json(["graph", "export", "--format", "json", "--full"])
-        .unwrap();
-    let node = doc["nodes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|n| n["id"].as_str() == Some(id.as_str()))
-        .expect("full export node for the gated issue");
-
-    assert!(
-        node["gates_required"]
-            .as_array()
-            .is_some_and(|g| g.iter().any(|k| k == "manual-gate")),
-        "graph export --full node carries the storage gates_required list; got: {node}"
-    );
-    assert!(
-        node["gates_status"].is_object(),
-        "graph export --full node carries the storage gates_status map; got: {node}"
-    );
-    assert!(
-        node.get("gates").is_none(),
-        "raw record dump must not carry the projected `gates` array; got: {node}"
-    );
 }
 
 /// Pick the entry for `id` out of an `{issues: [...]}` list-envelope response.

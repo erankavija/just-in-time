@@ -23,7 +23,6 @@ pub mod config;
 mod dep;
 mod doc;
 mod emit;
-mod events;
 pub mod failure;
 pub mod gate;
 mod graph;
@@ -35,9 +34,7 @@ mod item;
 mod profile;
 mod project;
 mod projection;
-mod search;
 mod serve;
-pub mod snapshot;
 mod validate;
 mod version;
 mod worktree;
@@ -58,13 +55,12 @@ pub use issue::{
     IssueUpdateOutput, QuerySubset, SubsetListing,
 };
 pub use projection::FieldProjection;
-pub use search::{SearchHit, SearchKey, SearchQuery, SearchResponse};
 pub use serve::{ServeResponse, WebUiSource};
 
 use crate::declarations::{GateMode, GateStage};
 use crate::domain::gate_findings::GateFindings;
 use crate::domain::identity::IssueId;
-use crate::domain::list_envelope::{collection_keys, CollectionKey, ListEnvelope};
+use crate::domain::list_envelope::{collection_keys, ListEnvelope};
 use crate::domain::queries::BlockingReason;
 use crate::domain::store_divergence::StoreDivergence;
 use crate::domain::vocabulary::wire_vocabulary;
@@ -1029,12 +1025,6 @@ collection_keys! {
     ResultsKey = "results";
     /// Collection key of [`GateEvaluateManyResponse`].
     GateEvaluationsKey = "results" as "GateEvaluateManyResponse";
-    /// Collection key of [`NamespacesResponse`].
-    NamespacesKey = "namespaces" as "NamespacesResponse";
-    /// Collection key of [`LabelValuesResponse`].
-    ValuesKey = "values" as "LabelValuesResponse";
-    /// Collection key of [`WorktreeListResponse`].
-    WorktreesKey = "worktrees" as "WorktreeListResponse";
     /// Collection key of [`GatePresetListResponse`].
     PresetsKey = "presets" as "GatePresetListResponse";
 }
@@ -1743,91 +1733,8 @@ impl From<crate::declarations::GateDefinition> for GateDefinition {
 // Document Response Types
 // ============================================================================
 
-// ============================================================================
-// Label Response Types
-// ============================================================================
-
-/// Response for `label namespaces` command.
-pub type NamespacesResponse = ListEnvelope<NamespacesKey, String, NamespacesHumanDetails>;
-
-/// Configuration kept only for rendering the human namespace list.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct NamespacesHumanDetails {
-    #[serde(skip)]
-    #[schemars(skip)]
-    pub namespaces: Vec<crate::domain::LabelNamespace>,
-}
-
-impl HumanRender for NamespacesResponse {
-    fn render_human(&self, mode: OutputMode) -> String {
-        let header = if mode.quiet {
-            String::new()
-        } else {
-            "Label Namespaces:\n\n".to_owned()
-        };
-        let rows = self
-            .items
-            .iter()
-            .zip(&self.extras.namespaces)
-            .map(|(name, namespace)| {
-                format!(
-                    "  {name}\n    Description: {}\n    Unique: {}\n\n",
-                    namespace.description, namespace.unique
-                )
-            })
-            .collect::<String>();
-        format!("{header}{rows}")
-    }
-}
-
 /// Response for `gate preset list` command
 pub type GatePresetListResponse = ListEnvelope<PresetsKey, crate::gate_presets::PresetInfo>;
-
-/// Collection key of [`EventListResponse`]. Its schema keeps the response's
-/// name, since no other response carries the `events` key.
-pub enum EventsKey {}
-
-impl CollectionKey for EventsKey {
-    const KEY: &'static str = "events";
-    const SCHEMA_NAME: Option<&'static str> = Some("EventListResponse");
-}
-
-/// Response for `events tail` and `events query`
-pub type EventListResponse = ListEnvelope<EventsKey, crate::domain::Event>;
-
-/// Response for `label values` command
-pub type LabelValuesResponse = ListEnvelope<ValuesKey, String, LabelValuesScope>;
-
-/// The namespace a [`LabelValuesResponse`] lists values of.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct LabelValuesScope {
-    pub namespace: String,
-}
-
-impl HumanRender for LabelValuesResponse {
-    fn render_human(&self, mode: OutputMode) -> String {
-        let header = if mode.quiet {
-            String::new()
-        } else {
-            format!("Values in namespace '{}':\n\n", self.extras.namespace)
-        };
-        let values = self
-            .items
-            .iter()
-            .map(|value| format!("  {value}\n"))
-            .collect::<String>();
-        let total = if mode.quiet {
-            String::new()
-        } else {
-            format!("\nTotal: {}\n", self.count())
-        };
-        format!("{header}{values}{total}")
-    }
-}
-
-/// Response for `worktree list` command
-pub type WorktreeListResponse =
-    ListEnvelope<WorktreesKey, crate::commands::worktree::WorktreeListEntry>;
 
 /// `worktree exec` writes no response: its child owns stdout and stderr, and
 /// the child's exit status is the run's.
@@ -2909,90 +2816,6 @@ mod tests {
         let value = serde_json::to_value(GatePresetListResponse::new(vec![info])).unwrap();
         assert_envelope_value(&value, "presets", 1);
         assert_eq!(value["presets"][0]["gate_count"], 3);
-    }
-
-    #[test]
-    fn test_event_list_response_serializes_events_under_collection_key() {
-        let issue = crate::test_utils::fixture_issue("title".to_string(), String::new());
-        let event = crate::test_utils::stamped_event(
-            crate::domain::EventBody::draft_issue_created(&issue),
-            "e",
-            chrono::Utc::now(),
-        );
-        let value =
-            serde_json::to_value(EventListResponse::new(vec![event.clone(), event])).unwrap();
-        assert_envelope_value(&value, "events", 2);
-        assert!(value["events"][0]["type"].is_string());
-    }
-
-    #[test]
-    fn test_label_values_response_serializes_namespace_beside_values() {
-        let response = LabelValuesResponse::with_extras(
-            vec!["v1".into(), "v2".into()],
-            LabelValuesScope {
-                namespace: "epic".into(),
-            },
-        );
-        assert_eq!(
-            response.render_human(OutputMode::default()),
-            "Values in namespace 'epic':\n\n  v1\n  v2\n\nTotal: 2\n"
-        );
-        let value = serde_json::to_value(response).unwrap();
-        assert_envelope_value(&value, "values", 2);
-        assert_eq!(value["namespace"], "epic");
-    }
-
-    #[test]
-    fn test_label_namespaces_response_renders_configuration_without_serializing_it() {
-        let response = NamespacesResponse::with_extras(
-            vec!["type".into()],
-            NamespacesHumanDetails {
-                namespaces: vec![crate::domain::LabelNamespace::new("Issue type", true)],
-            },
-        );
-
-        assert_eq!(
-            response.render_human(OutputMode::default()),
-            "Label Namespaces:\n\n  type\n    Description: Issue type\n    Unique: true\n\n"
-        );
-        let value = serde_json::to_value(response).unwrap();
-        assert_eq!(value["namespaces"], serde_json::json!(["type"]));
-        assert!(value.get("description").is_none());
-
-        let quiet = NamespacesResponse::with_extras(
-            vec!["type".into()],
-            NamespacesHumanDetails {
-                namespaces: vec![crate::domain::LabelNamespace::new("Issue type", true)],
-            },
-        );
-        assert_eq!(
-            quiet.render_human(OutputMode {
-                quiet: true,
-                ..OutputMode::default()
-            }),
-            "  type\n    Description: Issue type\n    Unique: true\n\n"
-        );
-    }
-
-    #[test]
-    fn test_label_values_response_honors_quiet_human_rendering() {
-        let response = LabelValuesResponse::with_extras(
-            vec!["task".into()],
-            LabelValuesScope {
-                namespace: "type".into(),
-            },
-        );
-
-        assert_eq!(
-            response.render_human(OutputMode {
-                quiet: true,
-                ..OutputMode::default()
-            }),
-            "  task\n"
-        );
-        let value = serde_json::to_value(response).unwrap();
-        assert_eq!(value["namespace"], "type");
-        assert!(value.get("quiet").is_none());
     }
 
     #[test]

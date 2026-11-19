@@ -1,6 +1,5 @@
 use super::{
-    FieldProjection, HumanRender, OutputMode, WorktreeExecResponse, WorktreeListResponse,
-    WorktreeStoreDivergenceResponse,
+    FieldProjection, HumanRender, OutputMode, WorktreeExecResponse, WorktreeStoreDivergenceResponse,
 };
 use crate::commands::worktree::WorktreeInfo;
 
@@ -42,25 +41,6 @@ impl HumanRender for WorktreeInfo {
             "Worktree Information:\n  ID:         {worktree_id}\n  Branch:     {branch}\n  Root:       {root_path}\n  Data root:  {}\n  Code root:  {}\n  Type:       {kind}\n  Common dir: {common_dir}\n  Control:    {control_plane}\n  Identity:   {identity_file}\n",
             self.data_root, self.code_root
         )
-    }
-}
-
-impl HumanRender for WorktreeListResponse {
-    fn render_human(&self, _: OutputMode) -> String {
-        let header = format!(
-            "{:<16} {:<25} {:<50} {:>6}\n{}\n",
-            "WORKTREE ID",
-            "BRANCH",
-            "PATH",
-            "CLAIMS",
-            "-".repeat(100)
-        );
-        self.items.iter().fold(header, |text, entry| {
-            format!(
-                "{text}{:<16} {:<25} {:<50} {:>6}\n",
-                entry.worktree_id, entry.branch, entry.path, entry.active_claims
-            )
-        })
     }
 }
 

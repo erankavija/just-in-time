@@ -1044,33 +1044,19 @@ jit dep add <epic-id> <task-id>
 
 ### Label Namespaces Discovery
 
-**List all namespaces in use:**
+**List declared namespaces:**
 ```bash
-jit label namespaces
+grep -o '^\[namespaces\.[^]]*\]' .jit/config.toml
 # Output:
-# type
-# epic
-# milestone
-# component
-# needs-review
+# [namespaces.type]
+# [namespaces.epic]
+# [namespaces.milestone]
+# [namespaces.component]
 ```
 
-**List all values for a namespace:**
-```bash
-jit label values milestone
-# Output:
-# v0.9
-# v1.0
-# v1.1
-
-jit label values epic
-# Output:
-# auth
-# api
-# web-ui
-```
-
-These commands help discover existing labels without manual inspection.
+**List all values for a namespace:** the
+[label discovery pipeline](../reference/labels.md#discovery) lists every value
+in use, archived issues included.
 
 ## Assignees
 

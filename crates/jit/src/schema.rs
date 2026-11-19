@@ -891,25 +891,18 @@ mod tests {
         assert!(props.get("count").is_some(), "list envelope count");
         assert!(props.get("root").is_some(), "scoping root id");
 
-        let export_schema = published_output_schema(&["graph", "export"]);
-        let full_schema = &export_schema["oneOf"][1];
-        for (root, node) in [
-            (schema_val, "HierarchyNodeView"),
-            (full_schema, "GraphExportFullNode"),
-        ] {
-            let properties = &root["definitions"][node]["properties"];
-            for field in ["parent", "cluster"] {
-                assert_eq!(
-                    properties[field]["type"],
-                    json!(["string", "null"]),
-                    "{node}.{field} remains a nullable string: {}",
-                    properties[field],
-                );
-            }
-            assert_eq!(properties["children"]["type"], "array");
-            assert_eq!(properties["children"]["items"]["type"], "string");
-            assert_eq!(properties["rank"]["type"], "integer");
+        let properties = &schema_val["definitions"]["HierarchyNodeView"]["properties"];
+        for field in ["parent", "cluster"] {
+            assert_eq!(
+                properties[field]["type"],
+                json!(["string", "null"]),
+                "HierarchyNodeView.{field} remains a nullable string: {}",
+                properties[field],
+            );
         }
+        assert_eq!(properties["children"]["type"], "array");
+        assert_eq!(properties["children"]["items"]["type"], "string");
+        assert_eq!(properties["rank"]["type"], "integer");
     }
 
     /// `issue update` accepts every state but `rejected`, which only
@@ -1544,7 +1537,7 @@ mod tests {
 
     /// REQ-02/REQ-04: EVERY surface that hands back a stored issue record
     /// declares the storage gate fields. Two families: the `--full` list dumps
-    /// (query family, graph export, `issue list` + top-level `list`, `issue
+    /// (query family, `issue list` + top-level `list`, `issue
     /// search`) and the single-issue record echoes (`issue assign`, `unassign`,
     /// `reject`, `release`, `claim`, `claim-next`, and `apply`'s created-issues
     /// map). Deriving the arms from the `Issue` struct keeps the declared names
@@ -1554,7 +1547,6 @@ mod tests {
         let surfaces: &[&[&str]] = &[
             &["query"],
             &["query", "all"],
-            &["graph", "export"],
             &["issue", "list"],
             &["list"],
             &["issue", "search"],
@@ -1615,11 +1607,6 @@ mod tests {
             Projected,
         }
         let members: &[(&str, &[&str], Family)] = &[
-            (
-                "`jit graph export --format json --full`",
-                &["graph", "export"],
-                Family::RecordDump,
-            ),
             ("`jit query all`", &["query", "all"], Family::RecordDump),
             ("`available`", &["query", "available"], Family::RecordDump),
             ("`strategic`", &["query", "strategic"], Family::RecordDump),
@@ -1690,7 +1677,6 @@ mod tests {
     fn test_schema_list_results_declare_count_beside_their_collection() {
         for (path, collection) in [
             (&["doc", "list"][..], "documents"),
-            (&["doc", "assets", "list"], "assets"),
             (&["item", "list"], "items"),
             (&["item", "search"], "items"),
             (&["invariant", "check"], "findings"),

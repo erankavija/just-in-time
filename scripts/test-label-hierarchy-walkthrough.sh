@@ -26,8 +26,8 @@ echo ""
 
 # Check label namespaces
 echo "STEP 2: Check default label namespaces"
-echo "$ jit label namespaces"
-jit label namespaces
+echo "$ grep '^\[namespaces\.' .jit/config.toml"
+grep '^\[namespaces\.' .jit/config.toml
 echo ""
 
 # Create milestone
@@ -110,8 +110,8 @@ echo ""
 
 # List label values
 echo "STEP 13: List values for epic namespace"
-echo "$ jit label values epic"
-jit label values epic
+echo "$ { jit query all --full --json; jit query all --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith(\"epic:\"))' | sort -u"
+{ jit query all --full --json; jit query all --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith("epic:"))' | sort -u
 echo ""
 
 # Check ready/blocked status

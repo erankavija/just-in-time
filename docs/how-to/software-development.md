@@ -324,8 +324,7 @@ jit query all --label "milestone:v1.0" --json | \
 **Step 4: Critical path analysis**
 
 ```bash
-# Find longest dependency chain
-jit graph export --format mermaid > v1-deps.mmd
+# Render the graph as in dependency-management.md "Render to Mermaid", then look for the longest chain
 
 # Find issues blocking multiple others
 jit query all --label "milestone:v1.0" --full --json | \

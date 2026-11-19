@@ -168,8 +168,8 @@ jit issue status <id>...                 # state + gates + unmet deps, one line 
 jit issue children <id>                  # per-child status rollup for a container
 jit query count --by state --label epic:auth   # aggregate over a label bucket
 jit config get type_hierarchy.types      # configuration by dotted key
-jit graph export --json --full           # complete records + edges for external tooling
-jit events tail                          # append-only event log, for verification
+jit query all --full --json              # complete records for external tooling
+tail .jit/events.jsonl                  # append-only event log, for verification
 ```
 
 Structured lines in issue descriptions and project registries (requirements, invariants, rules, gates, definitions) are **addressable items** with stable qualified ids: `@/<kind>/<self-id>` project-wide (e.g. `@/invariant/event-log`, `@/rule/label-format`, `@/gate/code-review`), and `@/issue/<short-id>/<kind>/<self-id>` for a line inside an issue. `jit item show <address>` resolves one to its authoritative text; `jit item list` and `jit item search` query the set. Each kind declares its source of truth: description-embedded kinds (requirement, decision, risk) are markdown-first, while registry kinds (invariant, rule, gate) are TOML-first. The item index is always a projection.

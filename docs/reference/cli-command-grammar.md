@@ -22,7 +22,7 @@ The command line is `jit <noun> <verb> [arguments] [flags]`.
 
 - A **noun** is a subcommand group naming a domain entity or subsystem: `issue`,
   `gate`, `gate preset`, `dep`, `doc`, `graph`, `query`, `claim`, `config`,
-  `label`, `events`, `snapshot`, `worktree`, `hooks`, `item`,
+  `worktree`, `hooks`, `item`,
   `invariant`, `reference`, `profile`, and `apply`'s target. Nouns
   are singular (`issue`, not `issues`).
 - A **verb** is the action on that noun: `create`, `show`, `list`, `update`,
@@ -30,7 +30,7 @@ The command line is `jit <noun> <verb> [arguments] [flags]`.
   across nouns where the action is the same (`list`, `show`, `add`, `remove`
   recur with consistent meaning).
 - A small set of **bare verbs** act on the whole repository and take no noun:
-  `init`, `status`, `validate`, `search`, `version`, `recover`, `serve`, and
+  `init`, `status`, `validate`, `version`, `recover`, `serve`, and
   `apply`. The rule that selects a bare verb over a noun group: an operation that
   reads or mutates a single domain entity belongs under that entity's noun; an
   operation over the repository as a whole is a bare verb.

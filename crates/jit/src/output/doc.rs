@@ -2,10 +2,8 @@
 
 use super::{DocumentDirectoryResponse, HumanRender, OutputMode};
 use crate::commands::{
-    AssetListResult, DocumentAddResult, DocumentContentResult, DocumentDiffResult, DocumentHistory,
-    DocumentListResult, DocumentRemoveResult, LinkCheckResult,
+    DocumentAddResult, DocumentListResult, DocumentRemoveResult, LinkCheckResult,
 };
-use crate::document::{Asset, AssetType};
 use crate::domain::issue_documents::DocumentOrigin;
 use std::fmt::Write;
 
@@ -74,128 +72,10 @@ impl HumanRender for DocumentRemoveResult {
     }
 }
 
-impl HumanRender for DocumentContentResult {
-    fn render_human(&self, _: OutputMode) -> String {
-        let mut rendered = format!("Document: {}\n", self.path);
-        if let Some(label) = &self.label {
-            let _ = writeln!(rendered, "Label: {label}");
-        }
-        let _ = writeln!(rendered, "Commit: {}", self.commit);
-        if let Some(doc_type) = &self.doc_type {
-            let _ = writeln!(rendered, "Type: {doc_type}");
-        }
-        let _ = write!(rendered, "\n---\n\n{}\n", self.content);
-        rendered
-    }
-}
-
 /// The bare absolute path, so the command composes into a shell substitution.
 impl HumanRender for DocumentDirectoryResponse {
     fn render_human(&self, _: OutputMode) -> String {
         format!("{}\n", self.path.display())
-    }
-}
-
-impl HumanRender for DocumentHistory {
-    fn render_human(&self, _: OutputMode) -> String {
-        let mut rendered = format!("History for {}:\n\n", self.path);
-        for commit in &self.commits {
-            let _ = write!(
-                rendered,
-                "commit {}\nAuthor: {}\nDate:   {}\n\n    {}\n\n",
-                commit.sha, commit.author, commit.date, commit.message
-            );
-        }
-        rendered
-    }
-}
-
-impl HumanRender for DocumentDiffResult {
-    fn render_human(&self, _: OutputMode) -> String {
-        self.diff.clone()
-    }
-}
-
-impl HumanRender for AssetListResult {
-    fn render_human(&self, _: OutputMode) -> String {
-        let scope = &self.extras;
-        let mut rendered = format!(
-            "Assets for document {} (issue {}):\n",
-            scope.document_path,
-            scope.issue_id.short_id()
-        );
-        if self.items.is_empty() {
-            rendered.push_str("  No assets found for this document\n");
-            return rendered;
-        }
-        let located = |asset: &Asset, with_mime: bool| {
-            let exists = asset
-                .resolved_path
-                .as_ref()
-                .is_some_and(|path| scope.worktree_root.join(path).exists());
-            let mut line = format!(
-                "  {} {}\n",
-                if exists { "ok" } else { "missing" },
-                asset.original_path
-            );
-            if let Some(resolved) = &asset.resolved_path {
-                let _ = writeln!(line, "     → {}", resolved.display());
-            }
-            if let (true, Some(mime)) = (with_mime, &asset.mime_type) {
-                let _ = writeln!(line, "     MIME: {mime}");
-            }
-            line
-        };
-        let of = |asset_type: AssetType, shared: bool| {
-            self.items
-                .iter()
-                .filter(move |a| a.asset_type == asset_type && a.is_shared == shared)
-        };
-        let sections = [
-            (
-                "Per-document assets",
-                of(AssetType::Local, false)
-                    .map(|a| located(a, true))
-                    .collect::<String>(),
-            ),
-            (
-                "Shared assets",
-                of(AssetType::Local, true)
-                    .map(|a| located(a, false))
-                    .collect(),
-            ),
-            (
-                "External URLs",
-                self.items
-                    .iter()
-                    .filter(|a| a.asset_type == AssetType::External)
-                    .map(|a| format!("  remote {}\n", a.original_path))
-                    .collect(),
-            ),
-            (
-                "Missing assets",
-                self.items
-                    .iter()
-                    .filter(|a| a.asset_type == AssetType::Missing)
-                    .map(|a| {
-                        let expected = a.resolved_path.as_ref().map_or(String::new(), |path| {
-                            format!("     Expected at: {}\n", path.display())
-                        });
-                        format!("  missing {}\n{expected}", a.original_path)
-                    })
-                    .collect(),
-            ),
-        ];
-        for (heading, lines) in sections.iter().filter(|(_, lines)| !lines.is_empty()) {
-            let _ = write!(rendered, "\n{heading}:\n{lines}");
-        }
-        let summary = &scope.summary;
-        let _ = writeln!(
-            rendered,
-            "\nSummary: {} total ({} per-doc, {} shared, {} external, {} missing)",
-            summary.total, summary.per_doc, summary.shared, summary.external, summary.missing
-        );
-        rendered
     }
 }
 

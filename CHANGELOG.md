@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- Removed the commands that wrap `git`, `cat`, `tail` and `jq`; the shell
+  provides each:
+  `doc show` (read the file, or `git show <ref>:<path>`), `doc history`
+  (`git log -- <path>`), `doc diff` (`git diff <a> <b> -- <path>`),
+  `doc assets list` (list the directory `jit doc dir <id>` prints),
+  `snapshot export` (a git tag, or `git archive <ref>`), `events tail` and
+  `events query` (`tail` and `jq` over `.jit/events.jsonl`, one JSON event per
+  line), `worktree list` (`git worktree list`), `graph export` (render from
+  `jit graph deps --json` or `jit query all --full --json`; the `batch` format
+  has no replacement), `label namespaces` and `label values` (read the
+  `[namespaces.*]` tables of `.jit/config.toml`, or `jq` over
+  `jit query all --full --json`), and top-level `search` (`jit issue search`
+  and `jit item search`). Default listings omit archived issues; add
+  `jit query all --state archived --full --json` to cover them. The
+  `snapshot`, `events` and `label` groups and `doc assets` no longer exist.
 - Removed document relocation: archive previews, candidates, execution, artifact conformance,
   artifact classification and bundle discovery, destination planning, citation scanning,
   archival path configuration, evidence records and the archival execution event.

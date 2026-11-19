@@ -90,7 +90,7 @@ For external resources:
 [GitHub Issue](https://github.com/org/repo/issues/123)
 ```
 
-**Note:** External URLs are preserved but not bundled in snapshots (marked as external references).
+**Note:** External URLs are preserved but not bundled (marked as external references).
 
 ## Link Safety Guidelines
 

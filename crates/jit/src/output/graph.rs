@@ -1,33 +1,13 @@
-//! Human rendering and export responses of the `jit graph` commands.
+//! Human rendering of the `jit graph` responses.
 
 use super::{
     plain_issue_rows, render_issue_list, GraphDepsTreeResponse, GraphDownstreamResponse,
     GraphRootsResponse, GraphTreeResponse, HumanRender, OutputMode,
 };
-use crate::commands::{DependencyTreeNode, GraphExportOutput, GraphExportWritten};
+use crate::commands::DependencyTreeNode;
 use crate::domain::identity::IssueId;
 use crate::domain::State;
 use std::fmt::Write;
-
-impl HumanRender for GraphExportOutput {
-    fn render_human(&self, mode: OutputMode) -> String {
-        match (self, self.document_text()) {
-            (Self::Written(written), _) => written.render_human(mode),
-            (_, Some(text)) => format!("{text}\n"),
-            (_, None) => String::new(),
-        }
-    }
-}
-
-impl HumanRender for GraphExportWritten {
-    fn render_human(&self, mode: OutputMode) -> String {
-        if mode.quiet {
-            String::new()
-        } else {
-            format!("Graph exported to: {}\n", self.path)
-        }
-    }
-}
 
 impl HumanRender for GraphDepsTreeResponse {
     fn render_human(&self, mode: OutputMode) -> String {

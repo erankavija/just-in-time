@@ -40,13 +40,10 @@ fn test_doc_add_links_a_report_containing_a_demangled_rust_symbol() {
     assert!(!documents.is_empty());
     assert!(!listed.to_string().contains(DEMANGLED_SYMBOL));
 
-    let assets = cli
-        .command(["doc", "assets", "list", &issue, "report.txt", "--json"])
-        .output()
-        .unwrap();
-    assert!(assets.status.success());
-    let assets: serde_json::Value = serde_json::from_slice(&assets.stdout).unwrap();
-    assert!(assets["assets"].as_array().unwrap().is_empty());
+    let shown = cli.run_json(["issue", "show", &issue]).unwrap();
+    assert!(shown["documents"][0]["assets"]
+        .as_array()
+        .is_none_or(Vec::is_empty));
 }
 
 #[test]
@@ -91,13 +88,10 @@ fn test_doc_add_still_refuses_an_escaping_relative_path_beside_the_symbol() {
     assert!(!listed.to_string().contains(DEMANGLED_SYMBOL));
     assert!(!listed.to_string().contains("../../../etc/passwd"));
 
-    let assets = cli
-        .command(["doc", "assets", "list", &issue, "report.txt", "--json"])
-        .output()
-        .unwrap();
-    assert!(assets.status.success());
-    let assets: serde_json::Value = serde_json::from_slice(&assets.stdout).unwrap();
-    assert!(assets["assets"].as_array().unwrap().is_empty());
+    let shown = cli.run_json(["issue", "show", &issue]).unwrap();
+    assert!(shown["documents"][0]["assets"]
+        .as_array()
+        .is_none_or(Vec::is_empty));
 }
 
 #[test]

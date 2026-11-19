@@ -191,8 +191,7 @@ impl HierarchyNode for crate::domain::Issue {
 ///
 /// This type is the **single serialization path** for resolved hierarchy: every
 /// surface that publishes a node's parent/children/cluster/rank flattens this
-/// struct into its own node shape (`graph tree`, `graph export --format json
-/// --full`, and the server's `GET /graph`), so the four fields cannot drift
+/// struct into its own node shape (`graph tree` and the server's `GET /graph`), so the four fields cannot drift
 /// apart. [`Default`] is the resolution of a node absent from the input: a root
 /// orphan sink.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

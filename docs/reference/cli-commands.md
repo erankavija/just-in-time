@@ -196,8 +196,6 @@ through the wrong command:
 |-------------|-----------|
 | `jit issue complete <id>` | `jit issue update <id> --state done` |
 | `jit issue edit <id>` | `jit issue update <id>` |
-| `jit label add <id> <label>` | `jit issue update <id> --label <namespace:value>` |
-| `jit label rm`/`remove <id> <label>` | `jit issue update <id> --remove-label <namespace:value>` |
 
 One flag hints the same way. `jit validate --divergence` (exit code 2) names
 both commands that word could mean:
@@ -206,10 +204,6 @@ both commands that word could mean:
 $ jit validate --divergence
 Error: `--divergence` is not a `jit validate` flag. Use `jit validate --branch-drift` for git branch drift, or `jit query divergence` for membership labels the DAG does not back.
 ```
-
-`jit label` itself only inspects the namespace registry (`jit label
-namespaces`, `jit label values`) — it never touches an issue's labels. See
-`jit label --help`.
 
 ## Global Options
 
@@ -934,7 +928,7 @@ with a `Hint:` line.
 query matches a case-insensitive whole-query substring in the title or description,
 or a prefix of the ID. The browser's HTTP search uses these same semantic fields
 and searches linked document contents; it also supports case-sensitive and regex
-matching. For raw data files and history, use [`jit search`](#jit-search).
+matching.
 
 ```bash
 # Text query only
@@ -1979,8 +1973,8 @@ jit query all --state gated
 
 # Filter by a specific gate's status. query all returns a minimal per-issue
 # shape (no gate detail); the full issue record with the gates_status map comes
-# from graph export --full, whose nodes are the on-disk issue fields.
-jit graph export --format json --full | jq '.nodes[] | select(.gates_status.tests.status == "failed") | .id'
+# from query all --full, whose issues are the on-disk issue fields.
+jit query all --full --json | jq '.issues[] | select(.gates_status.tests.status == "failed") | .id'
 ```
 
 ### Exit Codes
@@ -2480,63 +2474,18 @@ jit query divergence --json
 `membership_divergences` array (the same entries); the count is **advisory** and
 never changes the validate exit status.
 
-## Event Log Commands
+## Event Log
 
-`events.jsonl` is the repository's append-only history: every issue creation,
-state transition, claim, gate result, and registry edit appends one line.
-`jit events` reads that log — it never writes to it. Both subcommands emit events
-in the log's stored (append) order. The event object shape is documented under
-[Event Log Records](storage-records.md#event-log-records); the full set of event
-`type` tags, with each tag's scope and `issue_id` presence, is the generated
-[Event Log Tags reference](events.md).
-
-Human output prints one JSON event object per line (JSONL, the same encoding the
-log stores). JSON output uses the shared [CLI JSON contracts](#cli-json-contracts)
-shape with an `events` collection and a `message` field.
-
-### `jit events tail`
-
-Print the most recent events.
-
-```bash
-jit events tail [OPTIONS]
-```
-
-| Flag | Description |
-|------|-------------|
-| `-n <N>` | Number of most recent events to print (default `10`). |
-
-```bash
-jit events tail
-jit events tail -n 50
-jit events tail --json
-```
-
-### `jit events query`
-
-Filter the log by event type and/or issue, capped at `--limit` results.
-
-```bash
-jit events query [OPTIONS]
-```
-
-| Flag | Description |
-|------|-------------|
-| `-e`, `--event-type <TYPE>` | Keep only events whose `type` tag equals `<TYPE>` (e.g. `issue_state_changed`). |
-| `-i`, `--issue-id <ID>` | Keep only events carrying this `issue_id`. |
-| `-l`, `--limit <N>` | Return at most `N` events (default `50`). |
-
-```bash
-# Every state change recorded for one issue
-jit events query --issue-id abc123 --event-type issue_state_changed
-
-# The 20 most recent gate passes across the repository
-jit events query --event-type gate_passed --limit 20 --json
-```
-
-Type filters match the snake-case `type` tag exactly; repository- and
-registry-scoped events carry no `issue_id`, so an `--issue-id` filter never
-returns them.
+`.jit/events.jsonl` is the repository's append-only history: every issue
+creation, state transition, claim, gate result, and registry edit appends one
+line. No command lists or filters it; read it with `tail` and `jq`, for example
+`tail -n 20 .jit/events.jsonl` or
+`jq -c 'select(.issue_id == "<id>")' .jit/events.jsonl`. The commands that read
+it for validation and store comparison are listed under
+[History Files](storage-format.md#history-files). The line format is
+documented under [Event Log Records](storage-records.md#event-log-records) and
+in [storage-format § Event log](storage-format.md#event-log-format); the full set of
+event `type` tags is the generated [Event Log Tags reference](events.md).
 
 ## Document Commands
 
@@ -2546,9 +2495,8 @@ itself stays in the repository; jit stores the reference. `jit document` is a
 visible alias of `jit doc`.
 
 Reading a document at a commit requires both the `git` executable on `PATH` and
-a Git repository: `diff` always, and `show` whenever `--at` is given or the
-reference itself is pinned to a commit. Outside Git, `history` lists no commits.
-See [Git Optional](../concepts/guarantees.md#git-optional).
+a Git repository; `jit doc check-links` reads a reference pinned with
+`--commit` at that commit. See [Git Optional](../concepts/guarantees.md#git-optional).
 
 ### Document reference validation
 
@@ -2620,40 +2568,14 @@ JSON returns the list envelope with the issue id alongside it:
 `{"issue_id": <id>, "count": N, "documents": [...]}`. An issue with neither
 owned files nor references returns an empty list.
 
-### `jit doc show`
+### Reading documents, history and archives
 
-Print one of an issue's documents: a file in its [document
-directory](configuration.md#issue-document-directories) or an external
-reference.
-
-```bash
-jit doc show <ID> <PATH> [--at <COMMIT>]
-```
-
-`--at <COMMIT>` reads the document as it stood at that commit. Without it, a
-pinned reference reads at its pinned commit, and any other document reads from
-the working tree, including uncommitted edits and owned files.
-
-### `jit doc history`
-
-List Git's history for the document path, newest first, including a commit that
-deletes it. Git's default history simplification can omit a merge when the
-document matches a parent; uncommitted changes do not appear. Outside a Git
-checkout, or before its first commit, the list is empty.
-
-```bash
-jit doc history <ID> <PATH>
-```
-
-### `jit doc diff`
-
-Diff one of an issue's documents, owned or referenced, between two commits.
-
-```bash
-jit doc diff <ID> <PATH> --from <COMMIT> [--to <COMMIT>]
-```
-
-`--from` is required; `--to` defaults to `HEAD`.
+jit lists and references documents; Git and the shell read them. Read a
+document by opening its file, or at a commit with `git show <ref>:<path>`.
+Its history is `git log -- <path>`, and the difference between versions is
+`git diff <a> <b> -- <path>`. To archive a tree of issues and documents, tag a
+commit or run `git archive <ref>`. List the files an issue owns with
+`jit doc list <ID>` or `ls "$(jit doc dir <ID>)"`.
 
 ### `jit doc remove`
 
@@ -2666,17 +2588,6 @@ jit doc remove <ID> <PATH>
 
 `remove` is this group's canonical spelling: `doc rm` and `doc delete` exit `2`
 with a hint (see **Wrong-verb hints** above).
-
-### `jit doc assets list`
-
-List the assets (images, diagrams) a document references.
-
-```bash
-jit doc assets list <ID> <PATH> [--rescan]
-```
-
-`--rescan` re-reads the document to refresh the stored asset metadata instead of
-reporting what was recorded when the reference was added.
 
 ### `jit doc check-links`
 
@@ -2825,142 +2736,6 @@ jit graph roots
 
 JSON uses the list envelope `{"count": N, "roots": [...]}`.
 
-### `jit graph export`
-
-Export the dependency graph, optionally scoped to one container's subtree.
-
-```
-jit graph export [--format dot|mermaid|json|batch] [--full] [--scope <container>] [--output <file>]
-```
-
-| Flag | Description |
-|------|-------------|
-| `--format` | Output format: `dot` (default), `mermaid`, `json`, or `batch`. |
-| `--json` | Sugar for `--format json`. Combining it with an explicit `--format dot`/`--format mermaid`/`--format batch` is a usage error (exit 2); combining it with `--format json` is redundant but not an error. |
-| `--full` | Emit complete issue records per node. **JSON only** (`--format json` or `--json`) — combining it with `dot`/`mermaid`/`batch` is a usage error (exit 2). |
-| `--scope` | Restrict the export to the container's DAG-authoritative containment membership (the container and its subtree). Composes with every format. |
-| `--output` | Write to a file instead of stdout. |
-
-`dot` and `mermaid` render the graph for Graphviz / Mermaid. `json` (or
-`--json`) emits a `{ "nodes": [...], "edges": [...] }` document for
-programmatic consumers, in one of two node shapes; the `edges` list
-(`{ "from": <id>, "to": <dep-id> }`, one per dependency edge) is identical in
-both. `batch` emits the [batch-create seed shape](#batch-format) described below.
-
-```bash
-jit graph export --json                # == --format json
-jit graph export --json --full         # composes with --full
-jit graph export --json --format dot   # usage error (exit 2): conflicting formats
-jit graph export --scope <epic> --json # only the epic's subtree
-```
-
-`--scope` restricts the **listed** nodes to the container's containment
-membership; `dot`/`mermaid`/`json` render only those nodes and the edges among
-them. As with [`jit graph tree`](#jit-graph-tree), resolution still runs over the
-whole repository, so a scoped node's `parent`/`cluster` may name an issue outside
-the subtree.
-
-**Summary shape (default `--format json`)** — lean nodes for orchestration
-loops:
-
-```json
-{
-  "nodes": [
-    {
-      "id": "003f9f83-4e8a-4a5f-8e48-44f6f48a7c17",
-      "short_id": "003f9f83",
-      "title": "Issue title",
-      "state": "ready",
-      "priority": "normal",
-      "labels": ["type:task", "epic:auth"]
-    }
-  ],
-  "edges": [
-    { "from": "003f9f83-4e8a-4a5f-8e48-44f6f48a7c17", "to": "<dep-uuid>" }
-  ]
-}
-```
-
-**Full shape (`--format json --full`)** — each node is the complete issue
-record, byte-for-byte the fields of the on-disk `issues/<id>.json` file
-(`id`, `title`, `description`, `state`, `priority`, `assignee`, `dependencies`,
-`gates_required`, `gates_status` with each gate's `status`/`updated_by`/
-`updated_at`, `context`, `documents`, `labels`, `created_at`, `updated_at`, and
-the lifecycle timestamps `first_ready_at`/`claimed_at`/`done_at` when present),
-**plus the four additive [resolved-hierarchy](../concepts/hierarchy-resolution.md)
-fields** — the same field set, with the same meanings, that
-[`jit graph tree`](#jit-graph-tree) emits per node: `parent`, `children`,
-`cluster`, and `rank`.
-
-This lets a bulk consumer read every node's full record **and** its canonical
-placement in one call instead of globbing the issue files or re-deriving
-containment. The `edges` list is the same as the summary shape.
-
-Resolution is always computed over the **whole repository**, never over a subset
-of nodes. An unscoped export emits every issue, so its resolution fields always
-name emitted nodes. A `--scope <container>` export lists only the container's
-members — scoping filters which nodes are listed, not how they resolve — so a
-kept node's `parent`, `cluster`, or `children` can reference ids outside the
-export, exactly as when you filter unscoped output downstream. Dependency edges
-that cross the scope boundary are excluded from the scoped output; the `batch`
-format additionally reports each excluded crossing edge on stderr so none is
-dropped silently. The same caveat applies to
-`jit graph tree <root-id>`, which scopes the listed nodes.
-
-The default (no `--full`) output stays in the lean summary shape; the four
-hierarchy fields appear only in the `--full` shape. See
-[storage-format § Issue JSON Schema](storage-format.md#issue-json-schema) for the
-full field reference.
-
-#### Batch format
-
-`--format batch` emits the exact JSON array
-[`jit issue batch-create --from-json`](#batch-create-with-dependency-wiring-jit-issue-batch-create) consumes — the
-structural inverse of batch creation. Each in-scope node becomes one definition
-keyed by its short id:
-
-```json
-[
-  {
-    "key": "003f9f83",
-    "title": "Login",
-    "type": "task",
-    "priority": "normal",
-    "labels": ["component:core"],
-    "gates": ["code-review"],
-    "depends_on": ["a1b2c3d4"]
-  }
-]
-```
-
-The output is a **structural seed**, not a snapshot: it carries no lifecycle
-fields (state, assignee, timestamps), and every in-scope node exports regardless
-of its state. Three projections make a captured subtree replayable in a fresh
-repository:
-
-- **Identity-bound labels are stripped.** The `type:*` label is lifted into the
-  `type` field; membership-label namespaces (`[type_hierarchy.label_associations]`),
-  the coverage rule's `satisfies-namespace`, and its `container-from-label`
-  namespace (`brackets:`) are dropped. Generic labels survive.
-- **Template bracket nodes are excluded** together with every edge touching them
-  — planning- and breakdown-role node types — so the importing container
-  scaffolds its own bracket via [`jit apply`](#jit-apply).
-- **Boundary edges are reported.** A dependency on an issue outside the `--scope`
-  membership is excluded from `depends_on` and reported on stderr (count plus
-  `from -> to` short-id pairs), never dropped silently. `stdout` therefore stays
-  a clean batch-create payload: write it to a file (`--output` or shell
-  redirection) and feed that file to `jit issue batch-create --from-json`.
-
-Without `--scope` the whole graph is exported in batch shape (still minus bracket
-nodes). Round-tripping the same-scope export through batch creation in a fresh
-repository with compatible configuration recreates an isomorphic subgraph (same
-titles, types, priorities, gates, and in-scope edges).
-
-```bash
-jit graph export --scope <epic> --format batch --output epic-seed.json
-jit issue batch-create --from-json epic-seed.json   # replay it elsewhere
-```
-
 ### `jit graph tree`
 
 Show the DAG-resolved containment hierarchy — the parent, children, cluster, and
@@ -2979,8 +2754,6 @@ Scoping filters which nodes are **listed**, not how they **resolve**: resolution
 always runs over the whole repository. A scoped node therefore keeps its
 repository-wide `parent`, `cluster`, and `children`, any of which may name an
 issue outside the listed subtree — the root's own `parent` is the usual case.
-The same caveat applies to any consumer that filters the nodes of
-[`jit graph export --full`](#jit-graph-export).
 
 JSON uses the list envelope `{"count": N, "root": <id|null>, "nodes": [...]}`,
 where each node is:
@@ -3394,105 +3167,6 @@ With no drift, JSON uses the list envelope `{"count": 0, "findings": []}`. Drift
 under `--json` returns the `VALIDATION_FAILED` error envelope and preserves the
 report as `error.details`, including its `count` and `findings` fields.
 
-## Repository Search
-
-### `jit search`
-
-Grep the `.jit/` data directory: the stored issue records and the other files
-jit keeps there. A search without an explicit file selection excludes the history
-files: the event log, the gate-run records, and the record scratch directory. An
-explicit `--glob` can still select them. Matching is delegated to
-[ripgrep](https://github.com/BurntSushi/ripgrep), which must be on `PATH`.
-
-```bash
-jit search <QUERY> [OPTIONS]
-```
-
-| Flag | Description |
-|------|-------------|
-| `-r`, `--regex` | Treat `<QUERY>` as a regular expression. Without it the query is a fixed string. |
-| `-C`, `--case-sensitive` | Match case. The default is case-insensitive. |
-| `-c`, `--context <CONTEXT>` | Context lines requested from the matcher. Defaults to `0`. Results list the matching lines. |
-| `-n`, `--limit <LIMIT>` | Stop after `LIMIT` results. |
-| `-g`, `--glob <GLOB>` | Restrict the search to files matching a glob, e.g. `"*.json"` or `"*.md"`. |
-
-```bash
-jit search "rate limit"
-jit search '^REQ-\d+' --regex --limit 20
-jit search auth --glob "*.json" --json
-```
-
-JSON uses the list envelope, with the query echoed back:
-
-```json
-{
-  "query": "auth",
-  "count": 1,
-  "results": [
-    {
-      "issue_id": "003f9f83-4e8a-4a5f-8e48-44f6f48a7c17",
-      "path": "issues/003f9f83-4e8a-4a5f-8e48-44f6f48a7c17.json",
-      "line_number": 12,
-      "line_text": "  \"title\": \"Harden auth\",",
-      "matches": [{ "text": "auth", "start": 22, "end": 26 }]
-    }
-  ],
-  "message": "Found 1 result(s)"
-}
-```
-
-`path` is the file's path relative to the `.jit/` data directory, and `issue_id`
-is the issue the file belongs to, or `null` for a file that is not an issue
-record. `matches` gives each match's byte offsets within `line_text`. Missing ripgrep and other
-matcher failures use `RIPGREP_NOT_FOUND` and `SEARCH_FAILED`, respectively; see
-the generated [error-code reference](error-codes.md) and
-[command-specific exit-code mappings](exit-codes.md#command-specific-mappings)
-for their canonical meanings and statuses.
-
-To search issue fields rather than raw storage lines, use
-[`jit issue search`](#searching-issues-jit-issue-search); to search addressable
-items, use `jit item search`.
-
-## Snapshot Commands
-
-### `jit snapshot export`
-
-Export a self-contained snapshot of issues, the documents they reference, the
-assets those documents use, a manifest of SHA256 hashes, and a README describing
-the contents. A snapshot preserves its provenance: git commit, source mode, and
-timestamps. Its `.jit/` holds each exported issue record as stored and the
-repository's [declaration files](storage-format.md#directory-structure), read
-together from one capture of the repository.
-
-In git mode (`--at`, `--committed-only`, or the default when git is available), a
-referenced document or asset missing from the selected commit fails export with a
-not-found error (exit `3`); working-tree exports continue to warn for missing
-documents and skip missing assets.
-
-```bash
-jit snapshot export [OPTIONS]
-```
-
-| Flag | Description |
-|------|-------------|
-| `--out <OUT>` | Output path. Defaults to `snapshot-YYYYMMDD-HHMMSS`. |
-| `--format <FORMAT>` | `dir` (default) or `tar`. |
-| `--scope <SCOPE>` | Select issues using the [shared scope syntax](#jit-doc-check-links). |
-| `--at <AT>` | Export the documents as of a git commit or tag. Requires the `git` executable on `PATH` and a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)). |
-| `--working-tree` | Export the documents from the working tree instead of git. |
-| `--committed-only` | Fail when uncommitted documents or assets exist. Requires the `git` executable on `PATH` and a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)); implies `--at HEAD`. |
-| `--force` | Skip repository validation before exporting. |
-
-```bash
-jit snapshot export
-jit snapshot export --scope label:epic:auth --format tar --out auth-snapshot.tar
-jit snapshot export --at abc123 --out release-v1.0
-jit snapshot export --working-tree
-```
-
-JSON returns `{path, issue_count, document_count, format, size_bytes, message}`;
-`size_bytes` is `null` for a directory export.
-
 ## Server Commands
 
 ### `jit serve`
@@ -3765,17 +3439,11 @@ shape. The collection key is command-specific:
 | --- | --- |
 | `issue list`, `list`, `query all`/`available`(`ready`)/`blocked`/`strategic`/`closed`, `issue search`, `issue show <id> <id> …`, `issue status <id> <id> …`, `issue children` (plus a `container` header) | `issues` |
 | `issue progress` (plus a `container` header), `query count` | `by_state` |
-| `search` | `results` |
 | `gate list` | `gates` |
 | `gate preset list` | `presets` |
-| `events tail`, `events query` | `events` |
 | `doc list` | `documents` |
-| `doc assets list` | `assets` |
 | `claim list`, `claim status` | `leases` |
-| `label namespaces` | `namespaces` |
-| `label values` | `values` |
 | `item list`, `item search` | `items` |
-| `worktree list` | `worktrees` |
 | `graph roots` | `roots` |
 | `graph rdeps`, `rdeps` | `dependents` |
 | `graph deps` | `nodes` |
@@ -3784,10 +3452,7 @@ shape. The collection key is command-specific:
 | `query divergence`, `worktree store-divergence` | `divergences` |
 | `invariant check` (when no drift is found) | `findings` |
 
-Some commands add metadata beside `count` and the collection. Top-level `search`
-uses `count` rather than `total`, and `label namespaces` returns only
-`namespaces`, `count`, and an optional `message` instead of internal configuration
-details.
+Some commands add metadata beside `count` and the collection.
 
 For a few commands `count` is the size of the named collection while a separate
 aggregate lives elsewhere: `graph deps` counts the top-level `nodes` (whereas
@@ -3888,12 +3553,11 @@ echo ""
 READY=$(jit query available --json --quiet | jq -r '.count')
 IN_PROGRESS=$(jit query all --state in_progress --json --quiet | jq -r '.count')
 BLOCKED=$(jit query blocked --json --quiet | jq -r '.count')
-# jit events query has no date filter (--event-type/--issue-id/--limit only),
-# so this counts done-transitions within the most recent 100 events, not a
-# calendar-day total. Raise --limit or filter on .timestamp in jq for a wider
+# Counts done-transitions within the most recent 100 events, not a
+# calendar-day total. Raise the tail count or filter on .timestamp for a wider
 # or date-scoped window.
-RECENT_DONE=$(jit events query --event-type issue_state_changed --limit 100 --json | \
-  jq -r '[.events[] | select(.to == "done")] | length')
+RECENT_DONE=$(tail -n 100 .jit/events.jsonl | \
+  jq -s '[.[] | select(.type == "issue_state_changed" and .to == "done")] | length')
 
 echo "Ready: $READY"
 echo "in_progress: $IN_PROGRESS"

@@ -102,39 +102,6 @@ fn test_issue_edit_hints_update() {
 }
 
 // ============================================================================
-// REQ-03: adding/removing a label to an issue via `jit label ...`
-// ============================================================================
-
-#[test]
-fn test_label_add_hints_issue_update_label_flag() {
-    assert_wrong_verb_hint(&["label", "add", "abc123", "area:foo"], "jit issue update");
-    assert_wrong_verb_hint(&["label", "add", "abc123", "area:foo"], "--label");
-}
-
-#[test]
-fn test_label_rm_hints_issue_update_remove_label_flag() {
-    assert_wrong_verb_hint(&["label", "rm", "abc123", "area:foo"], "--remove-label");
-}
-
-#[test]
-fn test_label_remove_hints_issue_update_remove_label_flag() {
-    assert_wrong_verb_hint(&["label", "remove", "abc123", "area:foo"], "--remove-label");
-}
-
-#[test]
-fn test_label_help_disambiguates_namespace_management_from_issue_labeling() {
-    let cli = JitCli::uninitialised().unwrap();
-    let output = cli.command(["label", "--help"]).output().unwrap();
-    assert!(output.status.success());
-    let help = String::from_utf8_lossy(&output.stdout);
-    assert!(
-        help.contains("jit issue update") && help.contains("--label"),
-        "expected `jit label --help` to point at `jit issue update --label`, got: {}",
-        help
-    );
-}
-
-// ============================================================================
 // Canonical spellings still work (no behavior change)
 // ============================================================================
 
@@ -230,17 +197,6 @@ fn test_doc_remove_canonical_still_works() {
     assert!(
         output.status.success(),
         "canonical `doc remove` should still work: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-#[test]
-fn test_label_namespaces_and_values_canonical_still_work() {
-    let cli = JitCli::initialised().unwrap();
-    let output = cli.command(["label", "namespaces"]).output().unwrap();
-    assert!(
-        output.status.success(),
-        "canonical `label namespaces` should still work: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 }

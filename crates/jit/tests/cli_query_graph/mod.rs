@@ -1,4 +1,3 @@
-mod batch_export_cli_tests;
 mod check_links_tests;
 mod dep_add_redundancy_cli_tests;
 mod dependency_display_tests;
@@ -13,4 +12,3 @@ mod query_json_tests;
 mod query_tests;
 mod remote_document_tls_tests;
 mod scope_validation_tests;
-mod search_tests;

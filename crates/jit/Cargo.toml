@@ -32,7 +32,6 @@ uuid = { workspace = true }
 chrono = { workspace = true }
 fs4 = { version = "0.13", features = ["sync"] }
 which = "6.0"
-similar = "2.6"
 regex = "1.12.2"
 # Multi-pattern search for the archive citation scan: one pass per scanned
 # file over every candidate source. Already in the graph through `regex`.

@@ -396,12 +396,13 @@ fn test_claim_acquire_stamps_claimed_at_and_logs_event() {
         .to_string();
 
     // @/inv/event-log: an issue_claimed event was appended.
-    let events = cli
-        .command(["events", "query", "--event-type", "issue_claimed", "--json"])
-        .output()
-        .unwrap();
-    let events_json: Value = serde_json::from_slice(&events.stdout).unwrap();
-    assert_eq!(events_json["events"].as_array().unwrap().len(), 1);
+    let log = fs::read_to_string(cli.root().join(".jit/events.jsonl")).unwrap();
+    let claimed = log
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|event| event["type"] == "issue_claimed")
+        .count();
+    assert_eq!(claimed, 1);
 
     // First-occurrence: re-acquiring as the same agent (release then re-acquire)
     // must not move claimed_at.

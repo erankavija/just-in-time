@@ -5,7 +5,7 @@ use crate::cli::WorktreeCommands;
 use crate::errors::InvalidArgumentError;
 use crate::output::{
     FieldProjection, StoreComparison, WorktreeExecResponse, WorktreeInfoOutput,
-    WorktreeListResponse, WorktreeStoreDivergenceResponse,
+    WorktreeStoreDivergenceResponse,
 };
 use crate::storage::JsonFileStorage;
 use anyhow::Context;
@@ -36,15 +36,6 @@ fn info(
         ),
     };
     Ok(Outcome::success_with(WorktreeInfoOutput::Info(info), message).with_warnings(warnings))
-}
-
-fn list(ctx: &CommandContext<'_, JsonFileStorage>) -> HandlerResult<WorktreeListResponse> {
-    let (worktrees, warnings) = ctx.executor.worktrees().list()?;
-    let message = count_message(worktrees.len(), "", " worktree(s)");
-    Ok(
-        Outcome::success_with(WorktreeListResponse::new(worktrees), message)
-            .with_warnings(warnings),
-    )
 }
 
 fn store_divergence(
@@ -111,7 +102,6 @@ command_group! {
     storage: JsonFileStorage,
     leaves: {
         "worktree_info" => WorktreeCommands::Info { field } => info(field) -> WorktreeInfoOutput,
-        "worktree_list" => WorktreeCommands::List => list() raises [RequiresGit] -> WorktreeListResponse,
         "worktree_store-divergence" => WorktreeCommands::StoreDivergence => store_divergence() -> WorktreeStoreDivergenceResponse,
         "worktree_exec" => WorktreeCommands::Exec { command } => exec(command) -> WorktreeExecResponse,
     }
@@ -126,7 +116,6 @@ mod tests {
     fn test_worktree_registration_exposes_each_typed_success_schema() {
         for (path, expected) in [
             ("worktree_info", OutputSchema::of::<WorktreeInfoOutput>()),
-            ("worktree_list", OutputSchema::of::<WorktreeListResponse>()),
             (
                 "worktree_store-divergence",
                 OutputSchema::of::<WorktreeStoreDivergenceResponse>(),

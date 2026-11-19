@@ -184,14 +184,6 @@ pub fn read_leases(paths: &WorktreePaths) -> Result<Vec<Lease>> {
     read_lease_records(paths)
 }
 
-/// Read active leases without locking or evicting.
-pub fn read_active_leases(paths: &WorktreePaths, now: DateTime<Utc>) -> Result<Vec<Lease>> {
-    Ok(read_leases(paths)?
-        .into_iter()
-        .filter(|lease| lease.is_active(now))
-        .collect())
-}
-
 /// Read an issue's active lease without locking or evicting.
 pub fn read_active_lease(
     paths: &WorktreePaths,
@@ -1149,23 +1141,6 @@ mod tests {
 
         assert_eq!(read_leases(&coordinator.paths).unwrap(), leases);
         assert_eq!(coordinator.lock().unwrap().list().unwrap(), leases);
-    }
-
-    #[test]
-    fn test_read_active_leases_filters_stored_leases_without_locking() {
-        let temp = TempDir::new().unwrap();
-        let coordinator = setup_coordinator(&temp);
-        let now = Utc::now();
-        let leases = stored_read_leases(&coordinator, now);
-        let _lock = hold_claims_lock(&temp);
-
-        assert_eq!(
-            read_active_leases(&coordinator.paths, now).unwrap(),
-            leases
-                .into_iter()
-                .filter(|lease| lease.is_active(now))
-                .collect::<Vec<_>>()
-        );
     }
 
     #[test]

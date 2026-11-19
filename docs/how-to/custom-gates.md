@@ -1117,7 +1117,7 @@ Error: .jit directory not found
 Error: Adding dependency would create a cycle
 ```
 
-**Solution:** Check your dependency graph with `jit graph export --format dot` or `jit graph deps --depth 0` and remove circular references. Dependencies must form a directed acyclic graph (DAG).
+**Solution:** Check your dependency graph with `jit graph deps --depth 0` and remove circular references. Dependencies must form a directed acyclic graph (DAG).
 
 #### "Invalid label format"
 
@@ -1167,12 +1167,11 @@ jit gate define --help
 jit --help
 
 # Check configured label namespaces
-jit label namespaces
-
-# View existing label values
-jit label values milestone
-jit label values epic
+grep '^\[namespaces\.' .jit/config.toml
 ```
+
+To view the values in use for a namespace, see
+[label discovery](../reference/labels.md#discovery).
 
 ## Advanced Topics
 

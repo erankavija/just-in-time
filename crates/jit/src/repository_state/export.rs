@@ -6,7 +6,7 @@ use super::{
     RepositoryImage, RepositoryLayout, RepositoryLayoutError, VirtualPath,
 };
 use crate::domain::relative_path::RootRelativePath;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
 /// A lexically normalized output path classified outside both repository roots.
@@ -37,52 +37,13 @@ pub(crate) enum RepositoryExportDestination {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RepositoryExportIntent {
     target: VirtualPath,
-    payload: RepositoryExportPayload,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum RepositoryExportPayload {
-    ReplaceFile(Vec<u8>),
-    CreateFile(Vec<u8>),
-    CreateTree {
-        directories: BTreeSet<RootRelativePath>,
-        files: BTreeMap<RootRelativePath, Vec<u8>>,
-    },
+    bytes: Vec<u8>,
 }
 
 impl RepositoryExportIntent {
-    /// Select one canonical repository target and its complete output bytes.
-    pub(crate) fn new(target: VirtualPath, bytes: impl Into<Vec<u8>>) -> Self {
-        Self {
-            target,
-            payload: RepositoryExportPayload::ReplaceFile(bytes.into()),
-        }
-    }
-
-    /// Select an absent repository target for one snapshot archive.
-    pub(crate) fn new_absent_file(target: VirtualPath, bytes: Vec<u8>) -> Self {
-        Self {
-            target,
-            payload: RepositoryExportPayload::CreateFile(bytes),
-        }
-    }
-
-    /// Select an absent repository target for one complete snapshot tree.
-    ///
-    /// The resulting multi-action delta is replayed forward by its redo
-    /// record; it does not claim rename-style observer isolation while the
-    /// individual tree entries are published.
-    pub(crate) fn new_tree(
-        target: VirtualPath,
-        mut directories: BTreeSet<RootRelativePath>,
-        mut files: BTreeMap<RootRelativePath, Vec<u8>>,
-    ) -> Self {
-        directories.retain(|path| !path.is_root());
-        files.retain(|path, _| !path.is_root());
-        Self {
-            target,
-            payload: RepositoryExportPayload::CreateTree { directories, files },
-        }
+    /// Select an absent repository target for one archive.
+    pub(crate) fn new(target: VirtualPath, bytes: Vec<u8>) -> Self {
+        Self { target, bytes }
     }
 
     /// Build the bounded capture declaration for this export.
@@ -95,12 +56,7 @@ impl RepositoryExportIntent {
         budget: CaptureBudget,
     ) -> Result<CaptureSpec, RepositoryExportError> {
         let parent = immediate_parent(&self.target)?;
-        let mut paths = BTreeSet::from([self.target.clone(), parent.clone()]);
-        if let RepositoryExportPayload::CreateTree { directories, files } = &self.payload {
-            for relative in directories.iter().chain(files.keys()) {
-                paths.insert(tree_path(&self.target, relative)?);
-            }
-        }
+        let paths = BTreeSet::from([self.target.clone(), parent.clone()]);
         let mut spec = CaptureSpec::new(paths, budget)?;
         spec.discover_listing(parent)?;
         spec.discover_tail(VirtualPath::EVENTS)?;
@@ -121,8 +77,6 @@ pub(crate) enum RepositoryExportError {
     RootTarget(VirtualPath),
     #[error("repository export parent is not an ordinary directory: {0:?}")]
     UnsafeParent(VirtualPath),
-    #[error("repository export target has an unsafe occupant: {0:?}")]
-    UnsafeTarget(VirtualPath),
     #[error("repository export target already exists: {0:?}")]
     OccupiedTarget(VirtualPath),
     #[error(transparent)]
@@ -159,14 +113,14 @@ pub(crate) fn finalize_repository_export(
     context: &MutationContext,
     intent: &RepositoryExportIntent,
 ) -> Result<MaterializationPlan, RepositoryExportError> {
-    finalize_export_payload(base, context, &intent.target, intent.payload.clone())
+    finalize_export_payload(base, context, &intent.target, intent.bytes.clone())
 }
 
 fn finalize_export_payload(
     base: &RepositoryImage,
     context: &MutationContext,
     target: &VirtualPath,
-    payload: RepositoryExportPayload,
+    bytes: Vec<u8>,
 ) -> Result<MaterializationPlan, RepositoryExportError> {
     base.layout().ensure_canonical(target)?;
     let parent = immediate_parent(target)?;
@@ -177,61 +131,14 @@ fn finalize_export_payload(
         return Err(RepositoryExportError::UnsafeParent(parent));
     }
     let target_entry = base.entry(target)?;
-    let actions = match payload {
-        RepositoryExportPayload::ReplaceFile(bytes) => {
-            let mode = match target_entry {
-                RepositoryEntry::Absent => FileMode::Regular,
-                RepositoryEntry::File { mode, .. } => *mode,
-                _ => return Err(RepositoryExportError::UnsafeTarget(target.clone())),
-            };
-            vec![RepositoryAction::WriteFile {
-                path: target.clone(),
-                owner: RepositoryActionOwner::RepositoryExport,
-                expected: ExpectedPreimage::of(target_entry),
-                bytes,
-                mode,
-            }]
-        }
-        RepositoryExportPayload::CreateFile(bytes) => {
-            require_absent(target_entry, target)?;
-            vec![RepositoryAction::WriteFile {
-                path: target.clone(),
-                owner: RepositoryActionOwner::RepositoryExport,
-                expected: ExpectedPreimage::Absent,
-                bytes,
-                mode: FileMode::Regular,
-            }]
-        }
-        RepositoryExportPayload::CreateTree { directories, files } => {
-            require_absent(target_entry, target)?;
-            let mut actions = vec![RepositoryAction::CreateDirectory {
-                path: target.clone(),
-                owner: RepositoryActionOwner::RepositoryExport,
-                expected: ExpectedPreimage::Absent,
-            }];
-            for relative in directories {
-                let path = tree_path(target, &relative)?;
-                require_absent(base.entry(&path)?, &path)?;
-                actions.push(RepositoryAction::CreateDirectory {
-                    path,
-                    owner: RepositoryActionOwner::RepositoryExport,
-                    expected: ExpectedPreimage::Absent,
-                });
-            }
-            for (relative, bytes) in files {
-                let path = tree_path(target, &relative)?;
-                require_absent(base.entry(&path)?, &path)?;
-                actions.push(RepositoryAction::WriteFile {
-                    path,
-                    owner: RepositoryActionOwner::RepositoryExport,
-                    expected: ExpectedPreimage::Absent,
-                    bytes,
-                    mode: FileMode::Regular,
-                });
-            }
-            actions
-        }
-    };
+    require_absent(target_entry, target)?;
+    let actions = vec![RepositoryAction::WriteFile {
+        path: target.clone(),
+        owner: RepositoryActionOwner::RepositoryExport,
+        expected: ExpectedPreimage::Absent,
+        bytes,
+        mode: FileMode::Regular,
+    }];
     let delta = RepositoryDelta::new(base.layout(), actions)?;
     Ok(MaterializationPlan::new(base, delta, context)?)
 }
@@ -245,20 +152,6 @@ fn require_absent(
     } else {
         Err(RepositoryExportError::OccupiedTarget(path.clone()))
     }
-}
-
-fn tree_path(
-    target: &VirtualPath,
-    relative: &RootRelativePath,
-) -> Result<VirtualPath, RepositoryExportError> {
-    if relative.is_root() {
-        return Ok(target.clone());
-    }
-    let joined = target.relative().as_path().join(relative.as_path());
-    Ok(VirtualPath::from_root(
-        target.root_class(),
-        RootRelativePath::parse(joined).map_err(RepositoryLayoutError::from)?,
-    )?)
 }
 
 fn immediate_parent(path: &VirtualPath) -> Result<VirtualPath, RepositoryExportError> {
@@ -310,7 +203,7 @@ fn normalize_absolute(path: PathBuf) -> Result<PathBuf, RepositoryLayoutError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repository_state::{CapturedBytes, DirectoryListing, EntryIdentity};
+    use crate::repository_state::{DirectoryListing, EntryIdentity};
     use crate::test_harness::image::{synthetic_layout, ImageBuilder};
 
     const CAPTURE_BUDGET: CaptureBudget = CaptureBudget {
@@ -346,138 +239,9 @@ mod tests {
     }
 
     #[test]
-    fn test_finalize_repository_export_preserves_existing_mode_and_preimage() {
-        let target = VirtualPath::worktree("out.json").unwrap();
-        let old = b"old";
-        let intent = RepositoryExportIntent::new(target.clone(), b"new".to_vec());
-        let parent = immediate_parent(&target).unwrap();
-        let image = ImageBuilder::new()
-            .with_spec(intent.capture_spec(CAPTURE_BUDGET).unwrap())
-            .entry(
-                target.clone(),
-                RepositoryEntry::File {
-                    content: CapturedBytes::new("target", old.to_vec()).unwrap(),
-                    mode: FileMode::Executable,
-                },
-            )
-            .entry(
-                parent.clone(),
-                RepositoryEntry::Directory {
-                    identity: identity("parent", b"directory"),
-                    mode: FileMode::Regular,
-                },
-            )
-            .listing(parent, DirectoryListing::default())
-            .build();
-        let plan =
-            finalize_repository_export(&image, &MutationContext::preview(), &intent).unwrap();
-        assert!(matches!(
-            &plan.delta().actions()[0],
-            RepositoryAction::WriteFile {
-                owner,
-                expected: ExpectedPreimage::File { .. },
-                bytes,
-                mode: FileMode::Executable,
-                ..
-            } if *owner == RepositoryActionOwner::RepositoryExport && bytes == b"new"
-        ));
-    }
-
-    #[test]
-    fn test_finalize_repository_export_rejects_wrong_kind_target() {
-        let target = VirtualPath::worktree("out.json").unwrap();
-        let intent = RepositoryExportIntent::new(target.clone(), b"new".to_vec());
-        let parent = immediate_parent(&target).unwrap();
-        let image = ImageBuilder::new()
-            .with_spec(intent.capture_spec(CAPTURE_BUDGET).unwrap())
-            .entry(
-                target.clone(),
-                RepositoryEntry::Symlink {
-                    target: CapturedBytes::new("target", b"elsewhere".to_vec()).unwrap(),
-                    mode: FileMode::Regular,
-                },
-            )
-            .entry(
-                parent.clone(),
-                RepositoryEntry::Directory {
-                    identity: identity("parent", b"directory"),
-                    mode: FileMode::Regular,
-                },
-            )
-            .listing(parent, DirectoryListing::default())
-            .build();
-        let result = finalize_repository_export(&image, &MutationContext::preview(), &intent);
-        assert!(matches!(
-            result,
-            Err(RepositoryExportError::UnsafeTarget(path)) if path == target
-        ));
-    }
-
-    #[test]
-    fn test_snapshot_tree_capture_and_plan_cover_every_absent_path() {
-        let target = VirtualPath::data("exports/snapshot").unwrap();
-        let parent = VirtualPath::data("exports").unwrap();
-        let intent = RepositoryExportIntent::new_tree(
-            target.clone(),
-            BTreeSet::from([
-                RootRelativePath::parse("").unwrap(),
-                RootRelativePath::parse("a").unwrap(),
-                RootRelativePath::parse("a/b").unwrap(),
-            ]),
-            BTreeMap::from([(
-                RootRelativePath::parse("a/b/file").unwrap(),
-                b"content".to_vec(),
-            )]),
-        );
-        let spec = intent.capture_spec(CAPTURE_BUDGET).unwrap();
-        let captured = spec.paths().cloned().collect::<BTreeSet<_>>();
-        assert_eq!(
-            captured,
-            BTreeSet::from([
-                VirtualPath::EVENTS,
-                parent.clone(),
-                target.clone(),
-                VirtualPath::data("exports/snapshot/a").unwrap(),
-                VirtualPath::data("exports/snapshot/a/b").unwrap(),
-                VirtualPath::data("exports/snapshot/a/b/file").unwrap(),
-            ])
-        );
-        assert_eq!(spec.listings(), &BTreeSet::from([parent.clone()]));
-
-        let image = captured
-            .into_iter()
-            .fold(ImageBuilder::new().with_spec(spec), |builder, path| {
-                let entry = if path == parent {
-                    RepositoryEntry::Directory {
-                        identity: identity("parent", b"directory"),
-                        mode: FileMode::Regular,
-                    }
-                } else {
-                    RepositoryEntry::Absent
-                };
-                builder.entry(path, entry)
-            })
-            .listing(parent, DirectoryListing::default())
-            .build();
-        let plan =
-            finalize_repository_export(&image, &MutationContext::preview(), &intent).unwrap();
-        assert_eq!(plan.delta().actions().len(), 4);
-        assert!(matches!(
-            &plan.delta().actions()[0],
-            RepositoryAction::CreateDirectory { path, .. } if path == &target
-        ));
-        assert!(matches!(
-            &plan.delta().actions()[3],
-            RepositoryAction::WriteFile { path, bytes, .. }
-                if path == &VirtualPath::data("exports/snapshot/a/b/file").unwrap()
-                    && bytes == b"content"
-        ));
-    }
-
-    #[test]
-    fn test_snapshot_file_requires_an_absent_target() {
+    fn test_finalize_repository_export_requires_an_absent_target() {
         let target = VirtualPath::worktree("snapshot.tar").unwrap();
-        let intent = RepositoryExportIntent::new_absent_file(target.clone(), b"new".to_vec());
+        let intent = RepositoryExportIntent::new(target.clone(), b"new".to_vec());
         let parent = immediate_parent(&target).unwrap();
         let image = ImageBuilder::new()
             .with_spec(intent.capture_spec(CAPTURE_BUDGET).unwrap())

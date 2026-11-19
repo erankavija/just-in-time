@@ -557,7 +557,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::EventBody;
+    use crate::domain::{Event, EventBody};
     use crate::domain::{Issue, Priority, State};
     use crate::query_engine::QueryFilter;
 

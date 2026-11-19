@@ -109,17 +109,6 @@ async fn test_get_document_history_missing_issue() {
     response.assert_status_not_found();
 }
 
-#[tokio::test]
-async fn test_get_document_diff_missing_issue() {
-    let server = serve(setup());
-
-    let response = server
-        .get("/issues/nonexistent/documents/README.md/diff?from=abc123")
-        .await;
-
-    response.assert_status_not_found();
-}
-
 /// A Git repository committing `pinned` then `explicit` at `path`, leaving
 /// uncommitted working-tree bytes, served with one issue linking `path` at the
 /// first commit. Returns the repository guard, server, issue and both commits.
@@ -182,24 +171,4 @@ async fn test_get_document_raw_serves_requested_version_bytes() {
 
     raw.assert_status_ok();
     assert_eq!(raw.as_bytes().as_ref(), b"explicit\0\xfe\n");
-}
-
-/// The diff route compares the two requested versions.
-#[tokio::test]
-async fn test_get_document_diff_compares_requested_versions() {
-    let path = "notes.txt";
-    let (_repo, server, id, pin, at) =
-        serve_two_document_versions(path, b"pinned\n", b"explicit\n");
-
-    let diff = server
-        .get(&format!("/issues/{id}/documents/{path}/diff"))
-        .add_query_param("from", &pin)
-        .add_query_param("to", &at)
-        .await;
-
-    diff.assert_status_ok();
-    let diff: serde_json::Value = diff.json();
-    let text = diff["diff"].as_str().unwrap();
-    assert!(text.contains("-pinned"), "{text}");
-    assert!(text.contains("+explicit"), "{text}");
 }

@@ -1765,7 +1765,7 @@ impl EventBody {
     /// Get the event type as a string.
     ///
     /// The string is the value serde writes into the record's `type` field, and
-    /// the value `jit events query --event-type` matches against. It is supplied
+    /// the value of the `type` field of each `.jit/events.jsonl` line. It is supplied
     /// by [`EventTag::as_str`](crate::domain::event_catalog::EventTag::as_str), the single
     /// definition of the tag vocabulary, via [`EventBody::tag`].
     pub fn get_type(&self) -> &str {

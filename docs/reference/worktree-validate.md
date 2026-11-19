@@ -15,6 +15,8 @@ Display and manage git worktree context for parallel work.
 jit worktree <COMMAND> [OPTIONS]
 ```
 
+To list the repository's worktrees, use `git worktree list`.
+
 ### Global Options
 
 | Option | Description |
@@ -133,74 +135,6 @@ Git is optional for resolving the roots
 ([Git Optional](../concepts/guarantees.md#git-optional)). The command can still
 fail when Git is present but worktree detection cannot complete. For the code
 each failure exits with, see the [Exit Codes reference](exit-codes.md).
-
----
-
-### jit worktree list
-
-List all git worktrees with JIT status.
-
-#### Synopsis
-
-```bash
-jit worktree list [OPTIONS]
-```
-
-#### Description
-
-Shows all worktrees associated with the repository, including their worktree ID, current branch, path, and count of active claims. Expired leases and indefinite leases with stale heartbeats do not count as active. Useful for seeing which worktrees exist and what work is happening in each.
-
-#### Options
-
-| Option | Description |
-|--------|-------------|
-| `--json` | Output as JSON |
-
-#### Examples
-
-```bash
-# List all worktrees
-jit worktree list
-
-# JSON output
-jit worktree list --json
-```
-
-#### Output
-
-A table with one row per worktree — columns `WORKTREE ID`, `BRANCH`, `PATH`,
-`CLAIMS` (the count of active claims held from that worktree):
-
-```
-WORKTREE ID      BRANCH                    PATH                                                 CLAIMS
-----------------------------------------------------------------------------------------------------
-wt:main          main                      /home/user/project                                        0
-wt:a1b2c3d4      feature/auth              /home/user/project-feature                                2
-wt:e5f6g7h8      bugfix/login              /home/user/project-bugfix                                 1
-```
-
-For JSON output (envelope also carries `message` and `warnings`):
-```json
-{
-  "count": 1,
-  "worktrees": [
-    {
-      "worktree_id": "wt:main",
-      "branch": "main",
-      "path": "/home/user/project",
-      "is_main": true,
-      "active_claims": 0
-    }
-  ]
-}
-```
-
-#### Failure modes
-
-The command requires the `git` executable on `PATH` and a Git repository
-([Git Optional](../concepts/guarantees.md#git-optional)); it also fails when the
-worktrees cannot be listed. For the code each failure exits with, see the
-[Exit Codes reference](exit-codes.md).
 
 ---
 

@@ -130,15 +130,6 @@ expected_code = "PARSE_ERROR"
 confirmation = "invoked"
 
 [[arms]]
-path = "worktree list"
-argv = ["worktree", "list", "--json"]
-setup = ["init", "git:repository-with-head", "malformed-worktree-identity"]
-setup_notes = "Create the worktree identity with one successful `worktree info` invocation, then replace .jit/worktree.json with `{ invalid json` before invoking."
-expected_failure = "PARSE_ERROR: Failed to load worktree identity from <repository>/.jit"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
 path = "worktree store-divergence"
 argv = ["worktree", "store-divergence", "--json"]
 setup = ["init", "git:repository-with-head", "worktree:linked-selected", "malformed-issue-record:deadbeef"]
@@ -164,14 +155,6 @@ expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
-path = "doc assets list"
-argv = ["doc", "assets", "list", "deadbeef", ".jit/config.toml", "--json"]
-setup = ["init"]
-expected_failure = "ISSUE_NOT_FOUND"
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
 path = "doc check-links"
 argv = ["doc", "check-links", "--scope", "issue:deadbeef", "--json"]
 setup = ["init"]
@@ -180,24 +163,8 @@ expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
-path = "doc diff"
-argv = ["doc", "diff", "deadbeef", ".jit/config.toml", "--from", "HEAD", "--json"]
-setup = ["init"]
-expected_failure = "ISSUE_NOT_FOUND"
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
 path = "doc dir"
 argv = ["doc", "dir", "deadbeef", "--json"]
-setup = ["init"]
-expected_failure = "ISSUE_NOT_FOUND"
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "doc history"
-argv = ["doc", "history", "deadbeef", ".jit/config.toml", "--json"]
 setup = ["init"]
 expected_failure = "ISSUE_NOT_FOUND"
 expected_code = "ISSUE_NOT_FOUND"
@@ -217,32 +184,6 @@ argv = ["doc", "remove", "deadbeef", ".jit/config.toml", "--json"]
 setup = ["init"]
 expected_failure = "ISSUE_NOT_FOUND"
 expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "doc show"
-argv = ["doc", "show", "deadbeef", ".jit/config.toml", "--json"]
-setup = ["init"]
-expected_failure = "ISSUE_NOT_FOUND"
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "events query"
-argv = ["events", "query", "--json"]
-setup = ["init", "malformed-events-log"]
-setup_notes = "Replace .jit/events.jsonl with exactly one malformed JSON line."
-expected_failure = "Failed to deserialize event log"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "events tail"
-argv = ["events", "tail", "--json"]
-setup = ["init", "malformed-events-log"]
-setup_notes = "Replace .jit/events.jsonl with exactly one malformed JSON line."
-expected_failure = "Failed to deserialize event log"
-expected_code = "PARSE_ERROR"
 confirmation = "invoked"
 
 [[arms]]
@@ -555,24 +496,6 @@ expected_code = "INVALID_ARGUMENT"
 confirmation = "invoked"
 
 [[arms]]
-path = "label namespaces"
-argv = ["label", "namespaces", "--json"]
-setup = ["init", "malformed-config-toml"]
-setup_notes = "Initialize a repository, then replace .jit/config.toml with malformed TOML before invoking the arm."
-expected_failure = "Failed to parse config.toml"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "label values"
-argv = ["label", "values", "epic", "--json"]
-setup = ["init", "malformed-index"]
-setup_notes = "Initialize a repository, then replace .jit/index.json with malformed JSON before invoking the arm."
-expected_failure = "failed to parse index"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
 path = "profile show"
 argv = ["profile", "show", "--profile", "packages/absent-profile", "--json"]
 setup = ["init"]
@@ -711,14 +634,6 @@ expected_code = "PARSE_ERROR"
 confirmation = "invoked"
 
 [[arms]]
-path = "graph export"
-argv = ["graph", "export", "--json"]
-setup = ["init", "malformed-index"]
-expected_failure = "failed to parse index: expected ident at line 1 column 2"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
 path = "init"
 argv = ["init", "--profile", "packages/no-such-profile", "--json"]
 setup = ["init", "no-profile:no-such-profile"]
@@ -753,14 +668,6 @@ expected_code = "recovery_failed"
 confirmation = "invoked"
 
 [[arms]]
-path = "snapshot export"
-argv = ["snapshot", "export", "--format", "zip", "--json"]
-setup = ["init"]
-expected_failure = "Snapshot export rejects unsupported format zip after dispatch."
-expected_code = "INVALID_ARGUMENT"
-confirmation = "invoked"
-
-[[arms]]
 path = "apply"
 argv = ["apply", "definitely-missing-template", "00000000-0000-0000-0000-000000000000", "--json"]
 setup = ["init", "no-template:definitely-missing-template", "no-issue:00000000-0000-0000-0000-000000000000"]
@@ -790,14 +697,6 @@ argv = ["hooks", "install", "--json"]
 setup = ["init", "git:absent"]
 expected_failure = "This command requires a git repository"
 expected_code = "REQUIRES_GIT"
-confirmation = "invoked"
-
-[[arms]]
-path = "search"
-argv = ["search", "[", "--regex", "--json"]
-setup = ["init", "regex:unclosed-character-class"]
-expected_failure = "SEARCH_FAILED: ripgrep rejects the unclosed character class."
-expected_code = "SEARCH_FAILED"
 confirmation = "invoked"
 
 [[arms]]

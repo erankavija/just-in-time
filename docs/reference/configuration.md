@@ -79,7 +79,7 @@ engine never writes into the directory itself.
 Every file under the directory is one of the issue's documents, with no
 `jit doc add`: `jit doc list` reports it labelled `owned` beside the issue's
 `external` references, and `jit issue show`, the `JIT_ISSUE_DOCS` value gates
-receive, `jit doc show`, `history`, `diff`, `jit doc check-links`, and the
+receive, `jit doc check-links`, and the
 server's document routes and single-issue read report the same listing. An
 explicit reference names a document outside the directory; `jit doc add`
 refuses a path inside it.

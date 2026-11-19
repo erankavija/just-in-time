@@ -3,7 +3,6 @@
 use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
 
 use crate::build_info;
-use crate::domain::event_catalog::EventTag;
 use crate::domain::State;
 use clap::Arg;
 
@@ -75,21 +74,6 @@ const COMMAND_HINTS: &[(&str, &str, &str)] = &[
     ("gate", "delete", "jit gate remove"),
     ("doc", "rm", "jit doc remove"),
     ("doc", "delete", "jit doc remove"),
-    (
-        "label",
-        "add",
-        "jit issue update <id> --label <namespace:value>",
-    ),
-    (
-        "label",
-        "rm",
-        "jit issue update <id> --remove-label <namespace:value>",
-    ),
-    (
-        "label",
-        "remove",
-        "jit issue update <id> --remove-label <namespace:value>",
-    ),
     ("invariant", "list", "jit item list --kind invariant"),
 ];
 
@@ -188,33 +172,6 @@ pub struct ApplyArgs {
     /// Bypass validation warnings and refresh an already-applied template
     #[arg(long)]
     pub force: bool,
-}
-
-/// Arguments of the top-level `search` command.
-#[derive(clap::Args)]
-pub struct SearchArgs {
-    /// Search query string
-    pub query: String,
-
-    /// Use regex pattern matching
-    #[arg(short, long)]
-    pub regex: bool,
-
-    /// Case sensitive search
-    #[arg(short = 'C', long)]
-    pub case_sensitive: bool,
-
-    /// Show N lines of context
-    #[arg(short = 'c', long, default_value = "0")]
-    pub context: usize,
-
-    /// Maximum results to return
-    #[arg(short = 'n', long)]
-    pub limit: Option<usize>,
-
-    /// Search only in specific files (glob pattern, e.g., "*.json" or "*.md")
-    #[arg(short = 'g', long)]
-    pub glob: Option<String>,
 }
 
 /// Arguments for the `validate` command.
@@ -348,10 +305,6 @@ pub enum Commands {
     #[command(subcommand)]
     Gate(GateCommands),
 
-    /// Event log commands
-    #[command(subcommand)]
-    Events(EventCommands),
-
     /// Document reference commands
     #[command(subcommand, visible_alias = "document")]
     Doc(DocCommands),
@@ -386,22 +339,9 @@ pub enum Commands {
     /// JSON output uses the list envelope `{"count": N, "issues": [...]}`.
     Query(QueryArgs),
 
-    /// Label namespace management commands
-    ///
-    /// Inspects the label namespace registry itself (which namespaces exist,
-    /// which values have been used) — it does NOT add or remove labels on an
-    /// issue. To label an issue, use `jit issue update <id> --label
-    /// <namespace:value>` (and `--remove-label` to remove one).
-    #[command(subcommand)]
-    Label(LabelCommands),
-
     /// Configuration commands
     #[command(subcommand)]
     Config(ConfigCommands),
-
-    /// Snapshot export commands
-    #[command(subcommand)]
-    Snapshot(SnapshotCommands),
 
     /// Claim coordination commands
     ///
@@ -453,11 +393,6 @@ pub enum Commands {
     /// only from config.
     #[command(subcommand)]
     Project(ProjectCommands),
-
-    /// Search issues and documents
-    ///
-    /// JSON output uses the list envelope `{"count": N, "results": [...]}`.
-    Search(SearchArgs),
 
     /// Show CLI version and build metadata
     Version,
@@ -662,8 +597,7 @@ pub enum IssueCommands {
     /// (`jit issue create "Title"`) or via the `-t`/`--title` flag.
     /// Exactly one form is required; providing both is an error.
     ///
-    /// To verify what was recorded, see `jit events query --issue-id <id>` or
-    /// `jit events tail`.
+    /// To verify what was recorded, read `.jit/events.jsonl`.
     ///
     /// Description flags:
     ///   --description TEXT       use TEXT as the initial description
@@ -945,8 +879,7 @@ pub enum IssueCommands {
     /// (id, short_id, state, updated_at); run `jit issue show` to fetch the
     /// full updated body.
     ///
-    /// To verify what was recorded, see `jit events query --issue-id <id>` or
-    /// `jit events tail`.
+    /// To verify what was recorded, read `.jit/events.jsonl`.
     ///
     /// Description flags — exactly one may be given (they are all mutually
     /// exclusive), and each has a replace form and an append form:
@@ -1759,8 +1692,7 @@ pub enum DocCommands {
     /// `--doc-type` flags leave the existing value untouched; supplied ones
     /// overwrite it.
     ///
-    /// To verify what was recorded, see `jit events query --issue-id <id>` or
-    /// `jit events tail`.
+    /// To verify what was recorded, read `.jit/events.jsonl`.
     Add {
         /// Issue ID
         id: String,
@@ -1798,27 +1730,13 @@ pub enum DocCommands {
 
     /// Remove an external document reference from an issue
     ///
-    /// To verify what was recorded, see `jit events query --issue-id <id>` or
-    /// `jit events tail`.
+    /// To verify what was recorded, read `.jit/events.jsonl`.
     Remove {
         /// Issue ID
         id: String,
 
         /// Path to document to remove
         path: String,
-    },
-
-    /// Show document content
-    Show {
-        /// Issue ID
-        id: String,
-
-        /// Path to document
-        path: String,
-
-        /// View document at specific commit (defaults to HEAD)
-        #[arg(long)]
-        at: Option<String>,
     },
 
     /// Print the document directory an issue owns
@@ -1837,61 +1755,11 @@ pub enum DocCommands {
         id: String,
     },
 
-    /// List commit history for a document
-    History {
-        /// Issue ID
-        id: String,
-
-        /// Path to document
-        path: String,
-    },
-
-    /// Show diff between document versions
-    Diff {
-        /// Issue ID
-        id: String,
-
-        /// Path to document
-        path: String,
-
-        /// Source commit (required)
-        #[arg(long)]
-        from: String,
-
-        /// Target commit (defaults to HEAD)
-        #[arg(long)]
-        to: Option<String>,
-    },
-
-    /// Asset management commands
-    Assets {
-        #[command(subcommand)]
-        command: AssetCommands,
-    },
-
     /// Check document links and assets for validity
     CheckLinks {
         /// Scope of validation: all, issue:ID, or label:namespace:value
         #[arg(long, default_value = "all")]
         scope: String,
-    },
-}
-
-#[derive(Subcommand)]
-pub enum AssetCommands {
-    /// List assets for a document
-    ///
-    /// JSON output uses the list envelope `{"count": N, "assets": [...]}`.
-    List {
-        /// Issue ID
-        id: String,
-
-        /// Path to document
-        path: String,
-
-        /// Rescan document to refresh asset metadata
-        #[arg(long, default_value_t = false)]
-        rescan: bool,
     },
 }
 
@@ -1971,70 +1839,6 @@ pub enum GraphCommands {
     Tree {
         /// Optional root id to scope the tree to (its containment subtree).
         root: Option<String>,
-    },
-
-    /// Export dependency graph in various formats
-    Export {
-        /// Output format (dot, mermaid, json, batch)
-        ///
-        /// `batch` emits the `jit issue batch-create` input schema (a JSON
-        /// array of issue definitions) — the structural inverse of batch
-        /// creation. It strips lifecycle fields and identity-bound labels and
-        /// excludes template bracket nodes; see `--scope` for capturing one
-        /// container's subtree.
-        ///
-        /// The global `--json` is sugar for `--format json`; combining it with
-        /// an explicit `--format dot`/`--format mermaid`/`--format batch` is a
-        /// usage error.
-        #[arg(short, long, value_enum)]
-        format: Option<crate::commands::GraphExportFormat>,
-
-        /// Emit complete issue records for each node (JSON only).
-        ///
-        /// Only valid with `--format json` (or `--json`); combining it with
-        /// `dot`/`mermaid`/`batch` is a usage error. Without this flag the JSON
-        /// output keeps the lean summary node shape.
-        #[arg(long)]
-        full: bool,
-
-        /// Restrict the export to a container's DAG-authoritative containment
-        /// membership (the container and its subtree).
-        ///
-        /// Composes with every format: `dot`/`mermaid`/`json` list only the
-        /// in-scope nodes; `batch` additionally excludes bracket nodes and
-        /// reports edges that cross the scope boundary. Omitted, the whole graph
-        /// is exported.
-        #[arg(long)]
-        scope: Option<String>,
-
-        /// Output file (optional - prints to stdout if omitted)
-        #[arg(short, long)]
-        output: Option<String>,
-    },
-}
-
-#[derive(Subcommand)]
-pub enum EventCommands {
-    /// Tail recent events
-    ///
-    /// JSON output uses the list envelope `{"count": N, "events": [...]}`.
-    Tail {
-        #[arg(short, long, default_value = "10")]
-        n: usize,
-    },
-
-    /// Query events by type or issue
-    ///
-    /// JSON output uses the list envelope `{"count": N, "events": [...]}`.
-    Query {
-        #[arg(short, long)]
-        event_type: Option<EventTag>,
-
-        #[arg(short, long)]
-        issue_id: Option<String>,
-
-        #[arg(short, long, default_value = "50")]
-        limit: usize,
     },
 }
 
@@ -2212,22 +2016,6 @@ impl clap::builder::TypedValueParser for UpdateStateParser {
 }
 
 #[derive(Subcommand)]
-pub enum LabelCommands {
-    /// List all label namespaces
-    ///
-    /// JSON output uses the list envelope `{"count": N, "namespaces": [...]}`.
-    Namespaces,
-
-    /// List all values used in a namespace
-    ///
-    /// JSON output uses the list envelope `{"count": N, "values": [...]}`.
-    Values {
-        /// Namespace to query (e.g., 'milestone', 'epic')
-        namespace: String,
-    },
-}
-
-#[derive(Subcommand)]
 pub enum ConfigCommands {
     /// Show effective configuration
     ///
@@ -2277,72 +2065,6 @@ pub enum ConfigCommands {
 
     /// Show current type hierarchy
     ShowHierarchy,
-}
-
-#[derive(Subcommand)]
-pub enum SnapshotCommands {
-    /// Archive a complete snapshot of issues and documents
-    ///
-    /// Creates a portable snapshot containing:
-    /// - Issue state (.jit/issues/*.json)
-    /// - Documents referenced by issues
-    /// - Assets (images, diagrams) used in documents  
-    /// - Manifest with SHA256 hashes for verification
-    /// - README with instructions
-    ///
-    /// Snapshots are self-contained and can be archived, transferred, or audited.
-    /// They preserve complete provenance (git commit, source mode, timestamps).
-    ///
-    /// Examples:
-    ///   # Export all issues to directory
-    ///   jit snapshot export
-    ///
-    ///   # Export specific epic as tar archive
-    ///   jit snapshot export --scope label:epic:auth --format tar --out auth-snapshot.tar
-    ///
-    ///   # Export from specific git commit
-    ///   jit snapshot export --at abc123 --out release-v1.0
-    ///
-    ///   # Export only working tree files (no git)
-    ///   jit snapshot export --working-tree
-    Export(SnapshotExportArgs),
-}
-
-#[derive(Args)]
-pub struct SnapshotExportArgs {
-    /// Output path (default: snapshot-YYYYMMDD-HHMMSS)
-    #[arg(long)]
-    pub out: Option<String>,
-
-    /// Output format: dir or tar
-    #[arg(long, default_value = "dir")]
-    pub format: String,
-
-    /// Scope: all (default), issue:ID, or label:namespace:value
-    ///
-    /// Examples:
-    ///   --scope all                    All issues
-    ///   --scope issue:abc123           Single issue
-    ///   --scope label:epic:auth        Issues with label epic:auth
-    ///   --scope label:milestone:v1.0   Issues in milestone v1.0
-    #[arg(long, default_value = "all")]
-    pub scope: String,
-
-    /// Git commit/tag to export (requires git repository)
-    #[arg(long)]
-    pub at: Option<String>,
-
-    /// Export from working tree instead of git
-    #[arg(long)]
-    pub working_tree: bool,
-
-    /// Reject if uncommitted docs/assets exist (requires git, implies --at HEAD)
-    #[arg(long)]
-    pub committed_only: bool,
-
-    /// Skip repository validation before export
-    #[arg(long)]
-    pub force: bool,
 }
 
 #[derive(Subcommand)]
@@ -2501,18 +2223,6 @@ pub enum WorktreeCommands {
         #[arg(long, value_name = "NAME")]
         field: Option<String>,
     },
-
-    /// List all git worktrees with JIT status
-    ///
-    /// Shows all worktrees with their worktree ID, branch, path,
-    /// and count of active claims.
-    ///
-    /// Examples:
-    ///   jit worktree list          # List all worktrees
-    ///   jit worktree list --json   # JSON output
-    ///
-    /// JSON output uses the list envelope `{"count": N, "worktrees": [...]}`.
-    List,
 
     /// Report records this checkout's store and the primary's disagree about
     ///
@@ -2722,18 +2432,14 @@ impl Commands {
             Self::Hooks(command) => command.requires_recovery_dispatch(),
             Self::Invariant(command) => command.requires_recovery_dispatch(),
             Self::Project(command) => command.requires_recovery_dispatch(),
-            Self::Snapshot(command) => command.requires_recovery_dispatch(),
             Self::Validate(args) => args.fix && !args.dry_run,
             Self::Serve(args) => !args.status,
             Self::List { .. }
-            | Self::Events(_)
             | Self::Graph(_)
             | Self::Rdeps { .. }
             | Self::Query(_)
-            | Self::Label(_)
             | Self::Worktree(_)
             | Self::Item(_)
-            | Self::Search(_)
             | Self::Version { .. }
             | Self::Status { .. } => false,
         }
@@ -2751,16 +2457,13 @@ impl Commands {
             Self::Issue(command) => command.coordinates_claims_first(),
             Self::Dep(command) => command.coordinates_claims_first(),
             Self::Gate(command) => command.coordinates_claims_first(),
-            Self::Events(command) => command.coordinates_claims_first(),
             Self::Doc(command) => command.coordinates_claims_first(),
             Self::Graph(command) => command.coordinates_claims_first(),
             Self::Query(QueryArgs {
                 subcommand: Some(command),
                 ..
             }) => command.coordinates_claims_first(),
-            Self::Label(command) => command.coordinates_claims_first(),
             Self::Config(command) => command.coordinates_claims_first(),
-            Self::Snapshot(command) => command.coordinates_claims_first(),
             Self::Claim(command) => command.coordinates_claims_first(),
             Self::Worktree(command) => command.coordinates_claims_first(),
             Self::Hooks(command) => command.coordinates_claims_first(),
@@ -2774,7 +2477,6 @@ impl Commands {
             | Self::Query(QueryArgs {
                 subcommand: None, ..
             })
-            | Self::Search(_)
             | Self::Validate(_)
             | Self::Serve(_)
             | Self::Version { .. }
@@ -2860,21 +2562,7 @@ impl DocCommands {
     fn requires_recovery_dispatch(&self) -> bool {
         match self {
             Self::Add { .. } | Self::Remove { .. } => true,
-            Self::Assets { command } => command.requires_recovery_dispatch(),
-            Self::List { .. }
-            | Self::Show { .. }
-            | Self::Dir { .. }
-            | Self::History { .. }
-            | Self::Diff { .. }
-            | Self::CheckLinks { .. } => false,
-        }
-    }
-}
-
-impl AssetCommands {
-    fn requires_recovery_dispatch(&self) -> bool {
-        match self {
-            Self::List { rescan, .. } => *rescan,
+            Self::List { .. } | Self::Dir { .. } | Self::CheckLinks { .. } => false,
         }
     }
 }
@@ -2926,14 +2614,6 @@ impl ProjectCommands {
             // `render` writes documentation targets, so it must run under the
             // recovery dispatch like the other write commands.
             Self::Render { .. } => true,
-        }
-    }
-}
-
-impl SnapshotCommands {
-    fn requires_recovery_dispatch(&self) -> bool {
-        match self {
-            Self::Export(_) => true,
         }
     }
 }
@@ -3010,33 +2690,11 @@ impl PresetCommands {
     }
 }
 
-impl EventCommands {
-    fn coordinates_claims_first(&self) -> bool {
-        match self {
-            Self::Tail { .. } | Self::Query { .. } => false,
-        }
-    }
-}
-
 impl DocCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
-            Self::Assets { command } => command.coordinates_claims_first(),
             Self::Add { .. } | Self::Remove { .. } => true,
-            Self::List { .. }
-            | Self::Show { .. }
-            | Self::Dir { .. }
-            | Self::History { .. }
-            | Self::Diff { .. }
-            | Self::CheckLinks { .. } => false,
-        }
-    }
-}
-
-impl AssetCommands {
-    fn coordinates_claims_first(&self) -> bool {
-        match self {
-            Self::List { rescan, .. } => *rescan,
+            Self::List { .. } | Self::Dir { .. } | Self::CheckLinks { .. } => false,
         }
     }
 }
@@ -3044,11 +2702,9 @@ impl AssetCommands {
 impl GraphCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
-            Self::Deps { .. }
-            | Self::Rdeps { .. }
-            | Self::Roots { .. }
-            | Self::Tree { .. }
-            | Self::Export { .. } => false,
+            Self::Deps { .. } | Self::Rdeps { .. } | Self::Roots { .. } | Self::Tree { .. } => {
+                false
+            }
         }
     }
 }
@@ -3067,14 +2723,6 @@ impl QueryCommands {
     }
 }
 
-impl LabelCommands {
-    fn coordinates_claims_first(&self) -> bool {
-        match self {
-            Self::Namespaces { .. } | Self::Values { .. } => false,
-        }
-    }
-}
-
 impl ConfigCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
@@ -3083,14 +2731,6 @@ impl ConfigCommands {
             | Self::Set { .. }
             | Self::Validate { .. }
             | Self::ShowHierarchy { .. } => false,
-        }
-    }
-}
-
-impl SnapshotCommands {
-    fn coordinates_claims_first(&self) -> bool {
-        match self {
-            Self::Export(_) => false,
         }
     }
 }
@@ -3111,10 +2751,7 @@ impl ClaimCommands {
 impl WorktreeCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
-            Self::Info { .. }
-            | Self::List { .. }
-            | Self::StoreDivergence { .. }
-            | Self::Exec { .. } => false,
+            Self::Info { .. } | Self::StoreDivergence { .. } | Self::Exec { .. } => false,
         }
     }
 }
@@ -3176,16 +2813,10 @@ mod recovery_dispatch_tests {
         "dep add",
         "dep rm",
         "doc add",
-        "doc assets list",
         "doc check-links",
-        "doc diff",
         "doc dir",
-        "doc history",
         "doc list",
         "doc remove",
-        "doc show",
-        "events query",
-        "events tail",
         "gate add",
         "gate define",
         "gate evaluate",
@@ -3203,7 +2834,6 @@ mod recovery_dispatch_tests {
         "gate status-all",
         "gate update",
         "graph deps",
-        "graph export",
         "graph rdeps",
         "graph roots",
         "graph tree",
@@ -3230,8 +2860,6 @@ mod recovery_dispatch_tests {
         "item resolve",
         "item search",
         "item show",
-        "label namespaces",
-        "label values",
         "list",
         "profile add",
         "profile apply",
@@ -3248,15 +2876,12 @@ mod recovery_dispatch_tests {
         "query strategic",
         "rdeps",
         "recover",
-        "search",
         "serve",
-        "snapshot export",
         "status",
         "validate",
         "version",
         "worktree exec",
         "worktree info",
-        "worktree list",
         "worktree store-divergence",
     ];
 
@@ -3311,26 +2936,6 @@ mod recovery_dispatch_tests {
 
     fn parsed_command(args: &[&str]) -> Commands {
         Cli::try_parse_from(args).unwrap().command.unwrap()
-    }
-
-    #[test]
-    fn test_events_query_parses_event_type_vocabulary_at_cli_boundary() {
-        let event_type = EventTag::LinkedCheckoutWriteOverridden.as_str();
-        let cli =
-            Cli::try_parse_from(["jit", "events", "query", "--event-type", event_type]).unwrap();
-        assert!(matches!(
-            cli.command,
-            Some(Commands::Events(EventCommands::Query {
-                event_type: Some(EventTag::LinkedCheckoutWriteOverridden),
-                ..
-            }))
-        ));
-
-        let error =
-            Cli::try_parse_from(["jit", "events", "query", "--event-type", "unknown_event"])
-                .err()
-                .expect("an unknown event type is rejected during argument parsing");
-        assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);
     }
 
     #[test]
@@ -3518,17 +3123,6 @@ mod recovery_dispatch_tests {
             assert!(command.requires_recovery_dispatch());
         }
 
-        let assets = |extra: &[&'static str]| {
-            parsed_command(
-                &["jit", "doc", "assets", "list", "deadbeef", "docs/guide.md"]
-                    .into_iter()
-                    .chain(extra.iter().copied())
-                    .collect::<Vec<_>>(),
-            )
-        };
-        assert!(assets(&["--rescan"]).coordinates_claims_first());
-        assert!(!assets(&[]).coordinates_claims_first());
-
         let repository_first: &[(&str, &[&str])] = &[
             (
                 "issue release",
@@ -3573,21 +3167,5 @@ mod recovery_dispatch_tests {
             assert!(!command.coordinates_claims_first(), "{leaf} is read-only");
             assert!(!command.requires_recovery_dispatch(), "{leaf} is read-only");
         }
-    }
-
-    #[test]
-    fn test_snapshot_export_requires_recovery_dispatch() {
-        assert!(
-            Commands::Snapshot(SnapshotCommands::Export(SnapshotExportArgs {
-                out: None,
-                format: "dir".to_string(),
-                scope: "all".to_string(),
-                at: None,
-                working_tree: false,
-                committed_only: false,
-                force: false,
-            }))
-            .requires_recovery_dispatch()
-        );
     }
 }
