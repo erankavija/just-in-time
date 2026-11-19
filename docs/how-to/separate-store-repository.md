@@ -40,7 +40,7 @@ git add .gitignore
 git commit -m "chore: move the tracker store out of the code repository"
 git -C .jit init -b main
 git -C .jit add -A -- . ':(exclude,glob).*.lock' ':(exclude)worktree.json' \
-  ':(exclude)server.log' ':(exclude)server.pid.json'
+  ':(exclude)control' ':(exclude)server.log' ':(exclude)server.pid.json'
 git -C .jit commit -m "chore(jit): sync tracker"
 ```
 
@@ -74,8 +74,9 @@ jit query available
 
 Every checkout reads and writes the one store, and each keeps its own
 worktree identity. Claims, leases, their locks and every checkout's identity
-live in the store repository's `.jit/.git/jit/`, machine-local and shared by
-every checkout; jit writes nothing under the code repository's `.git/`. The
+live in `.jit/control/`, machine-local, shared by every checkout and listed in
+the engine-owned region of `.jit/.gitignore`; jit writes nothing under the code
+repository's `.git/`. The
 [control-plane reference](../reference/storage-format.md#the-gitjit-control-plane)
 owns the layout, and `jit worktree info` reports `control_plane` and
 `identity_file`.
@@ -103,8 +104,8 @@ for an initialized repository.
 ```
 
 It makes one neutral `chore(jit): sync tracker` commit in the store repository,
-leaving out machine-local files (locks, `tmp/`, `worktree.json`, the server log
-and pid file), then merges `my-feature` into the current branch. The code
+leaving out machine-local files (locks, `tmp/`, `control/`, `worktree.json`,
+the server log and pid file), then merges `my-feature` into the current branch. The code
 repository receives the merge and no tracker commit.
 
 `jit hooks install` refuses in this layout, so no jit hook guards store

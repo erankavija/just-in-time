@@ -575,27 +575,30 @@ one that adds it (D-18).
 
 ### D-30: A store kept in its own Git repository holds its claims control plane and every checkout's identity
 
-- **Chosen:** The claims control plane (lease records, `claims.seq`,
-  `claims.jsonl`, `locks/claims.lock`) belongs to the repository holding the
-  data root: `<common dir>/jit/` of the checkout holding an in-repository data
-  root (D-1), and of the store repository for a data root that is its own
-  repository's top level (D-28). Only a data root outside every repository uses
-  the code repository holding the invocation. Under the store-repository
-  layout, every checkout's identity lives in the same store-owned directory,
-  keyed by the checkout's top-level path, so a checkout at a new path gets a new
-  identity and jit writes nothing under the code repository's Git directory.
-  The other layouts keep their identity rules. `jit recover` moves state an
+- **Chosen:** A data root that is the top level of its own repository (D-28)
+  keeps the claims control plane (lease records, `claims.seq`, `claims.jsonl`,
+  `locks/claims.lock`) in its machine-local `control/` directory, `.jit/control/`
+  for the mounted store, which the data root's engine-owned ignore region lists
+  in every layout. Every checkout's identity lives there too, keyed by the
+  checkout's top-level path, so a checkout at a new path gets a new identity and
+  jit writes nothing under the code repository's Git directory. The
+  in-repository layout (D-1) keeps `<common dir>/jit/` of its checkout, and a
+  data root outside every repository keeps that of the code repository holding
+  the invocation, each with its identity rules. `jit recover` moves state an
   earlier release left in the code repository's Git directories through a
   versioned migration boundary, and claim and identity commands refuse until it
   has.
 - **Rejected:** Keeping the control plane in the code repository's `.git/jit/`,
-  which writes jit's lock state into a repository whose history jit never
-  owns. A gitignored directory inside the data root, which needs ignore entries
-  and landing exclusions to keep machine-local state out of store commits.
+  the reported defect: jit writes its lock state into a repository whose
+  history it never owns. The store repository's `.git/jit/`, which still writes
+  jit's lock state into a `.git` directory, the placement the adopter's owner
+  objected to, while the data root already holds machine-local state under an
+  engine-owned ignore region.
 - **Reasoning:** Leases coordinate the checkouts that share one store, so the
   store is their natural scope. An adopter running this layout found every
   claims and identity file under the code repository's `.git/jit/`, and its
-  owner stated that jit's lock state has no business there. Keying identities
-  by path keeps them with the leases they attribute while leaving the code
-  repository's Git directories untouched.
+  owner stated that jit's lock state has no business in a `.git`. The data root
+  already reserves an ignored scratch directory; a second reserved, ignored
+  directory keeps the leases and the identities they name with the store
+  without touching any Git directory.
 - **Date:** 2026-11-19

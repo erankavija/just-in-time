@@ -7,8 +7,8 @@ at the repository root. Machine-local runtime state lives there too, gitignored.
 Every record is repository data, committed with the store, except gate run
 records under `gate-runs/`, which a repository may declare machine-local (see
 [Gate Run Records](#gate-run-records)).
-Multi-agent lease coordination lives under `.git/jit/` of the repository
-holding the data root (see
+Multi-agent lease coordination lives under `.git/jit/`, or `.jit/control/` for
+a store kept in its own Git repository (see
 [The `.git/jit/` Control Plane](#the-gitjit-control-plane)).
 
 Record fields and serialization are generated from the code that writes them
@@ -37,6 +37,7 @@ in [Storage Record Layout](storage-records.md).
 ├── schemas/          # JSON Schema files referenced by rules.toml
 ├── docs/             # Issue documents: one directory per issue
 │   └── <short-id>-<slug>/
+├── control/          # Machine-local control plane of a store repository
 └── tmp/              # Machine-local scratch directory
     └── redo.record   # The pending redo record, while a mutation leaves one
 ```
@@ -57,15 +58,16 @@ authored into it — the `rule` kind itself only once a `[item_kinds]` declarati
 reaches the repository.
 
 A live repository also carries gitignored, machine-local files directly under
-`.jit/`: `server.log`, `server.pid.json`, a fixed set of lock files, `tmp/`, and,
-for a data root inside a checkout, `worktree.json` (see
-[Worktree Identity](#worktree-identity)). `server.pid.json` and `worktree.json`
+`.jit/`: `server.log`, `server.pid.json`, a fixed set of lock files, `tmp/`,
+for a data root that is its own repository's top level `control/` (see
+[the control plane](#the-gitjit-control-plane)), and, for a data root inside a
+checkout, `worktree.json` (see [Worktree Identity](#worktree-identity)). `server.pid.json` and `worktree.json`
 are each replaced by a synced, uniquely named `*.tmp` stage file renamed over
 them, followed by a directory sync, through a data root reached without
 following symlinks. The data root's own `.gitignore` is derived state, not
 authored: the engine composes its delimited engine-owned region, which lists
 the scratch directory `tmp/`, so a repository never commits a pending redo
-record, and `gate-runs/` when gate run records are declared machine-local. Initialization writes it and `jit validate --fix` restores it,
+record, the control directory `control/` in every layout, and `gate-runs/` when gate run records are declared machine-local. Initialization writes it and `jit validate --fix` restores it,
 each preserving every line outside that region, and the repository's root
 ignore file is neither read nor written. The store's fixed lock set under
 `.jit/` is
@@ -94,7 +96,8 @@ the scratch directory `.jit/tmp/` as `redo.record` (see
 [Publication and Recovery](#publication-and-recovery)). All of these are
 runtime state, not part of the versioned data format.
 
-Lease records live under `.git/jit/`, not `.jit/`. See
+Lease records live in the control plane: under `.git/jit/`, or under
+`.jit/control/` for a store repository. See
 [The `.git/jit/` control plane](#the-gitjit-control-plane) below.
 
 ### Issue Document Directories
@@ -356,9 +359,9 @@ discovery. JIT classifies the selected data root by its Git checkout:
   code checkout and ignored by it. The Git checkout containing the invocation
   supplies the code root, branch and the checkouts `jit worktree list` and
   `jit validate --leases` enumerate. The claims control plane and checkout
-  identities belong to the store repository's Git directory for a store
-  repository, and to the invoking code repository's for a data root outside
-  every repository. JIT reads no history of a store repository, so `jit hooks install`
+  identities live in the data root's `control/` for a store repository, and in
+  the invoking code repository's Git directory for a data root outside every
+  repository. JIT reads no history of a store repository, so `jit hooks install`
   refuses with `REQUIRES_GIT`. A relocated store belongs to no linked checkout,
   so the [linked-checkout write policy](configuration.md#write_policy) never
   refuses a write to it, and no primary-store read fallback or store divergence
@@ -403,8 +406,8 @@ are stored in the resolved data root, shared across its checkouts. Explicit bran
 validation and worktree-relative documents also use the code checkout. The
 history guard for gate-registry mutations uses the data repository's history;
 a relocated data root has none and does not inherit the code checkout's history.
-Claims coordination uses the Git common directory of the repository holding
-the data root, or of the invoking checkout for a data root outside every
+Claims coordination uses the data root's `control/` for a store repository and
+the Git common directory of the invoking checkout for a data root outside every
 repository, as [the control-plane reference](#the-gitjit-control-plane)
 describes.
 
@@ -485,7 +488,7 @@ These paths hold history; the table names their readers.
 | `.jit/events.jsonl` | `jit events tail`, `jit events query`; `jit worktree store-divergence` reads the compared stores' logs; whole-repository `jit validate` and the `repository_validation` checker read the whole log for record fidelity |
 | `.jit/gate-runs/` | `jit gate status <id> --all` or `--limit <N>` and the server's gate-run list (`GET /api/issues/:id/gate-runs`) read an issue's run history; whole-repository `jit validate` and `repository_validation` read every gate-run and verdict record for fidelity |
 | `.jit/tmp/` | Can hold appended event bytes in `redo.record`; mutating commands and `jit recover` read a pending record to complete publication |
-| `.git/jit/claims.jsonl` | None; no command reads claim history |
+| `claims.jsonl` in [the control plane](#the-gitjit-control-plane) | None; no command reads claim history |
 
 No other command reads history, and no file is derived from a history file.
 Ordinary commands address current records by key, including named gate runs
@@ -592,19 +595,19 @@ concept and an example projection target).
 
 ## The `.git/jit/` Control Plane
 
-Multi-agent coordination state (claim leases and locks) lives under `.git/jit/`,
-the **shared control plane**, not `.jit/`. `.jit/` is per-worktree data;
-`.git/jit/` is shared across every worktree of the same repository (via git's
-common directory), because a lease must be visible to every worktree racing to
-claim the same issue. Its location follows the
+Multi-agent coordination state (claim leases and locks) lives in the **shared
+control plane**, shared across every worktree that uses one store, because a
+lease must be visible to every worktree racing to claim the same issue. Its
+location follows the
 [data root's layout](#data-and-worktree-roots):
 
 - **A data root in a checkout**: `<common dir>/jit/` of that checkout's
   repository.
-- **A data root that is the top level of its own repository**: `<common
-  dir>/jit/` of the store repository, `.jit/.git/jit/` for a store mounted at
-  `.jit/`. Every checkout mounting the store shares it, and jit writes nothing
-  under the code repository's Git directory.
+- **A data root that is the top level of its own repository**: the data root's
+  `control/`, `.jit/control/` for a store mounted at `.jit/`. Every checkout
+  mounting the store shares it, the data root's engine-owned ignore region lists
+  it in every layout, and jit writes nothing under the code repository's Git
+  directory.
 - **A data root outside every repository**: `<common dir>/jit/` of the code
   repository holding the invoking directory.
 
@@ -612,8 +615,7 @@ claim the same issue. Its location follows the
 repository, claims state or checkout identities an earlier release left under
 the code repository's Git directories make claim and identity commands refuse,
 naming `jit recover`. `jit recover` moves the lease records, `claims.seq`,
-`claims.jsonl` and every listed checkout's identity into the store's control
-plane, keeping each lease, id and sequence number, and then removes jit's
+`claims.jsonl` and every listed checkout's identity into `control/`, keeping each lease, id and sequence number, and then removes jit's
 directories from the code repository's Git directories; an interrupted run is
 completed by the next.
 `jit claim` requires the `git` executable on `PATH` and a Git repository for
@@ -622,14 +624,14 @@ neither, it fails with exit code 10 rather than falling back to a
 per-worktree lease store.
 
 ```
-.git/jit/
+<control plane>/
 ├── leases/
 │   └── {issue-id}.json  # The issue's lease; absent when it has none
 ├── claims.seq           # The last claim-log sequence number
 ├── claims.jsonl         # Append-only history of claim operations
 ├── locks/               # Advisory lock files guarding lease changes
 │   └── claims.lock
-└── worktrees/<key>/     # A store repository's checkout identities
+└── worktrees/<key>/     # Checkout identities, in a store repository's control/
 ```
 
 A lease names its holder's `worktree_id`, which
@@ -678,9 +680,9 @@ the data root:
   directory for a primary checkout, `<common dir>/worktrees/<name>` for a linked
   one.
 - **A data root that is the top level of its own repository**, invoked from a
-  code checkout, keeps every checkout's file in the store's
+  code checkout, keeps every checkout's file in its
   [control plane](#the-gitjit-control-plane):
-  `<store common dir>/jit/worktrees/<key>/worktree.json`, beside its
+  `<data root>/control/worktrees/<key>/worktree.json`, beside its
   `worktree.lock`, where `<key>` is derived from the checkout's canonical
   top-level path. A checkout at a new path, moved or newly added, gets a new
   identity.
