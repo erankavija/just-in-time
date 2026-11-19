@@ -1,7 +1,7 @@
 {
   "epic_id": "bba2903f-10ea-4721-ac0d-18c611b9d9de",
   "epic_short_id": "bba2903f",
-  "current_wave": 2,
+  "current_wave": 3,
   "wave_policy": "Serial: every code task edits crates/jit/src/cli.rs, output.rs, docs/reference/cli-commands.md and skills (plan RISK-1); 47f1f24a last because it moves dev/ trees the others' docs cite.",
   "baseline": {
     "rev": "7728baa911f7c369c3e722c6378f4f9a2dfa3176",
@@ -27,7 +27,7 @@
           "id": "0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0",
           "short_id": "0efc3ea2",
           "title": "Archival and artifact relocation machinery is removed",
-          "status": "pending"
+          "status": "done"
         }
       ]
     },
@@ -38,7 +38,7 @@
           "id": "f8077672-fac7-4112-9f61-8256de02fae4",
           "short_id": "f8077672",
           "title": "Commands that wrap git, cat, tail and jq are removed",
-          "status": "pending"
+          "status": "in_progress"
         }
       ]
     },
@@ -99,7 +99,8 @@
     }
   ],
   "rework_counts": {
-    "ed7f6f5f": 2
+    "ed7f6f5f": 2,
+    "0efc3ea2": 1
   },
   "surfaced_pitfalls": [
     "ed7f6f5f left archival code paths that no longer run (owner-stripping and archiving owned documents by location are gone; doc conformance removed). 0efc3ea2 deletes the remainder."
@@ -111,9 +112,46 @@
   "traps": [
     "generate-template-region.sh refuses symlinked worktree paths (.agents/worktrees -> /mnt/nvme/jit/agents/worktrees); run generators from the real path.",
     "land.sh run from main syncs main's store only; gate runs recorded in a worker worktree are lost. Evaluate gates on main after landing before closing.",
-    "A background worker's idle report can predate messages queued to it; check branch HEAD before acting."
+    "A background worker's idle report can predate messages queued to it; check branch HEAD before acting.",
+    "land.sh refuses while another lead's untracked file sits in main (dev/active/166a32c0/). Merge under `jit worktree exec -- git merge --no-ff <branch>` and commit only this epic's tracker files."
   ],
   "production_lines": {
-    "ff2a4580f": 78360
-  }
+    "ff2a4580f": 78360,
+    "9952ef27c": 72466
+  },
+  "dispatches": [
+    {
+      "issue": "0efc3ea2",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "wide deletion across code, storage format, web and docs; Codex turn in the Claude/Codex alternation"
+    },
+    {
+      "issue": "f8077672",
+      "vendor": "claude",
+      "model": "sonnet",
+      "reason": "mechanical command removal with a server/web check; Claude turn"
+    }
+  ],
+  "review_rounds": {
+    "0efc3ea2": [
+      {
+        "round": 1,
+        "run": "5fdf7e3d",
+        "verdict": "fail",
+        "findings": [
+          "F1 server /issues bypassed Archived visibility",
+          "F2 cli-command-grammar.md still named archive",
+          "F3 standards-scan omitted Archived issues",
+          "F4 standards-scan hardcoded docs/ and dev/active instead of jit doc dir"
+        ]
+      },
+      {
+        "round": 2,
+        "verdict": "pass"
+      }
+    ]
+  },
+  "worktree_policy": "User directive (session 2): reuse /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2 for every remaining task on a new branch worktree-agent-<id> cut from main; keep target/, clean the rest; no cache-pool seed or reclaim."
 }
