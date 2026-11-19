@@ -174,6 +174,6 @@
   },
   "worktree_policy": "User directive (session 2): reuse /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2 for every remaining task on a new branch worktree-agent-<id> cut from main; keep target/, clean the rest; no cache-pool seed or reclaim.",
   "pending_for_47f1f24a": [
-    "Record the one-off slug method (field written, format, derivation) in a linked doc in the issue's directory; gf2 adopter will copy it."
+    "Slugs may be written to the issue record's top-level `slug` field (gf2 did this by hand for 257 issues; validate passes). A slug may not start with a digit: a directory slug part starting with a digit needs a renamed slug, which changes the resolved directory name."
   ]
 }
