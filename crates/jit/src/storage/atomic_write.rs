@@ -251,10 +251,7 @@ pub(in crate::storage) fn read_control_file(
     paths: &WorktreePaths,
     target: &Path,
 ) -> Result<Option<Vec<u8>>> {
-    if target
-        .parent()
-        .is_none_or(|parent| parent.symlink_metadata().is_err())
-    {
+    if target.parent().map_or(Ok(true), is_absent)? {
         return Ok(None);
     }
     let (parent, leaf) = open_control_parent(paths, target, false)?;
@@ -277,7 +274,7 @@ pub(in crate::storage) fn list_control_dir(
     paths: &WorktreePaths,
     dir: &Path,
 ) -> Result<Vec<std::ffi::OsString>> {
-    if dir.symlink_metadata().is_err() {
+    if is_absent(dir)? {
         return Ok(Vec::new());
     }
     open_control_dir(paths, dir, false)?
@@ -285,6 +282,21 @@ pub(in crate::storage) fn list_control_dir(
         .map(|entry| entry.map(|entry| entry.file_name()))
         .collect::<std::io::Result<_>>()
         .with_context(|| format!("listing {}", dir.display()))
+}
+
+/// Whether `path` names no entry. Only `NotFound` means absent; any other
+/// failure to inspect it is an error, so an unreadable control directory is
+/// never reported as empty.
+///
+/// # Errors
+///
+/// The entry cannot be inspected for a reason other than its absence.
+pub(in crate::storage) fn is_absent(path: &Path) -> Result<bool> {
+    match path.symlink_metadata() {
+        Ok(_) => Ok(false),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(true),
+        Err(error) => Err(error).with_context(|| format!("inspecting {}", path.display())),
+    }
 }
 
 /// `dir` relative to the data root, when it lies in a store repository's
@@ -892,6 +904,33 @@ mod tests {
                 std::fs::read_to_string(paths.shared_jit.join(kept)).unwrap(),
                 "kept"
             );
+        }
+    }
+
+    /// Only absence reads as no leases: an unsearchable control directory
+    /// fails the lease read instead of reporting none.
+    #[cfg(unix)]
+    #[test]
+    fn test_lease_reads_over_a_store_repository_fail_on_an_unsearchable_control_directory() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_directory, paths, _) = store_control_fixture();
+        let leases = WorktreePaths::leases_dir(&paths.shared_jit);
+        std::fs::create_dir_all(&leases).unwrap();
+        let issue = crate::test_utils::issue_id(1);
+        std::fs::write(WorktreePaths::lease_path(&paths.shared_jit, &issue), "{}").unwrap();
+        let now = chrono::Utc::now();
+
+        for dir in [&leases, &paths.shared_jit] {
+            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o000)).unwrap();
+            let unrestricted = std::fs::read_dir(dir).is_ok();
+            let listed = crate::storage::claim_coordinator::read_leases(&paths);
+            let read = crate::storage::claim_coordinator::read_active_lease(&paths, &issue, now);
+            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+            if unrestricted {
+                return; // Permissions do not bind this user, as for root.
+            }
+            assert!(listed.is_err(), "{}: {listed:?}", dir.display());
+            assert!(read.is_err(), "{}: {read:?}", dir.display());
         }
     }
 

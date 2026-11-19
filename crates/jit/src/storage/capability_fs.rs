@@ -377,8 +377,7 @@ fn walk_held_directories(
                 if !create {
                     return Ok(false);
                 }
-                handles.handle(&parent)?.create_dir(name)?;
-                open_child_dir_nofollow(handles.handle(&parent)?, name)?
+                create_child_dir_nofollow(handles.handle(&parent)?, name)?
             }
             outcome => outcome?,
         };
@@ -389,6 +388,21 @@ fn walk_held_directories(
         handles.opened.insert(current.clone(), opened);
     }
     Ok(true)
+}
+
+/// Create the directory `name` under `parent` and open it without following a
+/// link. A component another writer created first counts as created, and is
+/// opened the same way, so a link that won the race is still refused.
+fn create_child_dir_nofollow(
+    parent: &Dir,
+    name: impl AsRef<Path>,
+) -> Result<Dir, CapabilityFsError> {
+    match parent.create_dir(name.as_ref()) {
+        Ok(()) => {}
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error.into()),
+    }
+    open_child_dir_nofollow(parent, name)
 }
 
 /// A target's parent directory and leaf name.
@@ -795,6 +809,32 @@ mod tests {
     use crate::storage::repository_state_store::RepositoryStateStoreError;
     use crate::storage::RedoApplyError;
     use tempfile::TempDir;
+
+    /// A walk that lost the race to create a component finds it present when
+    /// it creates it: an ordinary directory counts as created, a link does not.
+    #[cfg(unix)]
+    #[test]
+    fn test_create_child_dir_nofollow_accepts_a_racing_directory_and_refuses_a_racing_link() {
+        let temp = TempDir::new().unwrap();
+        let parent = Dir::open_ambient_dir(temp.path(), cap_std::ambient_authority()).unwrap();
+        std::fs::create_dir(temp.path().join("raced")).unwrap();
+        std::fs::create_dir(temp.path().join("elsewhere")).unwrap();
+        std::os::unix::fs::symlink("elsewhere", temp.path().join("linked")).unwrap();
+
+        let created = create_child_dir_nofollow(&parent, "raced").unwrap();
+        created.create_dir("inside").unwrap();
+        assert!(temp.path().join("raced/inside").is_dir());
+        assert!(matches!(
+            create_child_dir_nofollow(&parent, "linked"),
+            Err(CapabilityFsError::UnsafeTarget(_))
+        ));
+        assert_eq!(
+            std::fs::read_dir(temp.path().join("elsewhere"))
+                .unwrap()
+                .count(),
+            0
+        );
+    }
 
     #[cfg(unix)]
     #[test]

@@ -57,10 +57,12 @@ pub fn cleanup_orphaned_temp_files(root: &Path, threshold_secs: u64) -> Result<u
 pub fn cleanup_control_temp_files(paths: &WorktreePaths, threshold_secs: u64) -> Result<usize> {
     paths
         .git_control_dirs()
-        .filter(|dir| dir.symlink_metadata().is_ok())
-        .map(|dir| {
-            let held = super::atomic_write::open_control_dir(paths, &dir, false)?;
-            sweep_temp_files(&held, Path::new(""), None, threshold_secs)
+        .map(|dir| match super::atomic_write::is_absent(&dir)? {
+            true => Ok(0),
+            false => {
+                let held = super::atomic_write::open_control_dir(paths, &dir, false)?;
+                sweep_temp_files(&held, Path::new(""), None, threshold_secs)
+            }
         })
         .sum()
 }

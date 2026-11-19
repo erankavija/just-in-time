@@ -19,7 +19,7 @@ use std::path::Path;
 /// read.
 pub fn cleanup_stale_control_locks(paths: &WorktreePaths) -> Result<Vec<StorageWarning>> {
     let lock_dir = paths.shared_jit.join("locks");
-    if lock_dir.symlink_metadata().is_err() {
+    if super::atomic_write::is_absent(&lock_dir)? {
         return Ok(Vec::new());
     }
     let held = super::atomic_write::open_control_dir(paths, &lock_dir, false)?;
