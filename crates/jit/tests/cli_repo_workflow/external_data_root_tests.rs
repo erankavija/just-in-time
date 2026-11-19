@@ -1,7 +1,7 @@
 //! A store every checkout of one code repository shares coordinates claims
 //! across those checkouts, each of which keeps its own identity. The store is
 //! outside every checkout, or the top level of its own repository mounted at
-//! the primary's `.jit`, whose Git directory then holds the control plane;
+//! the primary's `.jit`, whose ignored `control/` then holds the control plane;
 //! `JIT_DATA_DIR` selects it.
 
 use jit::output::ErrorCode;
@@ -311,16 +311,19 @@ fn assert_recovers_claims(cli: &JitCli, store: &Path) {
     );
 }
 
-/// The control plane a shared store's layout uses: the store repository's
-/// when the store is one, else the code repository's.
+/// The control plane a shared store's layout uses: the store's ignored
+/// `control/` when the store is its own repository, else the code
+/// repository's `.git/jit`.
 fn control_plane_of(primary: &JitCli, store: &Path) -> PathBuf {
     match store.join(".git").is_dir() {
-        true => store.join(".git"),
-        false => primary.root().join(".git"),
+        true => store.join(jit::repository_state::CONTROL_DIR),
+        false => primary
+            .root()
+            .join(".git")
+            .canonicalize()
+            .unwrap()
+            .join("jit"),
     }
-    .canonicalize()
-    .unwrap()
-    .join("jit")
 }
 
 fn test_linked_checkouts_share_claims_under_the_layouts_control_plane(layout: SharedStoreLayout) {
@@ -567,7 +570,8 @@ fn tree_state(dir: &Path) -> Vec<(PathBuf, u64, std::time::SystemTime)> {
 }
 
 /// Claim operations from both checkouts change the control plane in the
-/// store repository's Git directory and nothing under the code repository's.
+/// store's `control/`, which no store commit carries, and nothing under the
+/// code repository's Git directory.
 #[test]
 fn test_claim_operations_over_store_repository_write_only_the_store_control_plane() {
     let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
@@ -607,7 +611,22 @@ fn test_claim_operations_over_store_repository_write_only_the_store_control_plan
 
     assert_eq!(tree_state(&code_git), before);
     let control_plane = control_plane_of(&primary, &store);
-    assert!(control_plane.starts_with(store.canonicalize().unwrap()));
+    let store_status = std::process::Command::new("git")
+        .args([
+            "-C",
+            store.to_str().unwrap(),
+            "status",
+            "--porcelain",
+            "--ignored",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&store_status.stdout)
+            .lines()
+            .any(|line| line == format!("!! {}/", jit::repository_state::CONTROL_DIR)),
+        "{store_status:?}"
+    );
     for written in ["leases", "claims.seq", "claims.jsonl", "locks/claims.lock"] {
         assert!(control_plane.join(written).exists(), "{written}");
     }

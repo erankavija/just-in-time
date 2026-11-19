@@ -138,8 +138,9 @@ pub(crate) fn publish_control_file(
 /// ([`WorktreePaths::git_control_dirs`]), with `bytes`. Callers pass
 /// `Durability::Full`, or `Unsynced` in a test.
 ///
-/// The control directories lie outside every repository root, so the parent is
-/// opened following links; it must exist. `before_rename` is
+/// The control directories are machine-local, under a Git directory or a store
+/// repository's ignored `control/`, so the parent is opened following links;
+/// it must exist. `before_rename` is
 /// [`publish_file`]'s last refusal.
 ///
 /// # Errors

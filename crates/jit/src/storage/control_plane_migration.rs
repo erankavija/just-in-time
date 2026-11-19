@@ -1,5 +1,5 @@
 //! Moves a store repository's control state out of the code repository's Git
-//! directories into the store repository's (`@/charter/D-30`).
+//! directories into the data root's ignored `control/` (`@/charter/D-30`).
 //!
 //! A versioned migration boundary (`@/inv/canonical-cutover`): it reads the
 //! layout binaries before D-30 wrote for a data root that is its own

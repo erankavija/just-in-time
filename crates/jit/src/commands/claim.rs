@@ -550,7 +550,7 @@ pub struct RecoveryReport {
     /// requires git.
     pub claims_lease_recovery: RecoveryPhase,
     /// Whether claims state and checkout identities were moved from the code
-    /// repository's Git directories into the store repository's control plane
+    /// repository's Git directories into the data root's `control/`
     /// (`@/charter/D-30`).
     pub control_plane_migrated: bool,
     /// Non-fatal warnings observed during recovery, for the output layer to
@@ -667,7 +667,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
     /// - Repairs declaration-derived state through the `jit validate --fix` path
     /// - For a data root that is its own repository, moves claims state and
     ///   checkout identities left in the code repository's Git directories
-    ///   into the store repository's control plane
+    ///   into the data root's `control/`
     /// - With claims coordination: cleans up stale claim locks from crashed processes
     ///   (PID check), evicts expired leases, and reclaims indefinite leases whose
     ///   heartbeat is stale, and removes interrupted lease operations' stage
