@@ -16,12 +16,11 @@
   "id": "a4dfa8a0-cf5d-494a-a22a-7664fac92c08",
   "labels": [
     "component:storage",
-    "milestone:v1.1",
     "type:task",
     "resolution:wont-fix"
   ],
   "priority": "normal",
   "state": "rejected",
   "title": "Remove the store-repository control-plane migration after v1.0",
-  "updated_at": "2026-11-19T19:56:23.077889894Z"
+  "updated_at": "2026-11-19T21:37:35.635782904Z"
 }

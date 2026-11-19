@@ -14,10 +14,11 @@
   "id": "f7059f15-cda2-4ee4-855b-354cc2e161e1",
   "labels": [
     "component:storage",
-    "type:bug"
+    "type:bug",
+    "milestone:v1.1"
   ],
   "priority": "normal",
   "state": "ready",
   "title": "Recovery keeps the claims lock's inode",
-  "updated_at": "2026-11-19T21:07:58.082873269Z"
+  "updated_at": "2026-11-19T21:37:23.260285533Z"
 }

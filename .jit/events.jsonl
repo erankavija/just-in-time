@@ -26681,3 +26681,6 @@
 {"id":"6332c997-9185-4cd3-b623-5083323c8160","paths":[".jit/.gitignore"],"timestamp":"2026-11-19T21:09:13.807031244Z","type":"files_published"}
 {"from":"in_progress","id":"f1cf9ebc-6844-49c3-8008-474b9da0d2ba","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-19T21:09:18.624340398Z","to":"done","type":"issue_state_changed"}
 {"id":"e9054150-fbc5-4fea-81c1-4a727e60738d","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-19T21:09:18.624340398Z","type":"issue_completed"}
+{"fields":["dependencies"],"id":"204c504c-4705-4896-94a5-51d67cfeb16a","issue_id":"0735879a-ed40-450e-9959-5cfe80653745","timestamp":"2026-11-19T21:37:23.162730544Z","type":"issue_updated","updated_by":"dependency-add"}
+{"fields":["labels"],"id":"dd93c35b-9359-433c-95be-3d357bc27ef8","issue_id":"f7059f15-cda2-4ee4-855b-354cc2e161e1","timestamp":"2026-11-19T21:37:23.260285533Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["labels"],"id":"fefa3d87-98fc-46f5-8c00-972ff1057e6a","issue_id":"a4dfa8a0-cf5d-494a-a22a-7664fac92c08","timestamp":"2026-11-19T21:37:35.635782904Z","type":"issue_updated","updated_by":"issue-update"}
