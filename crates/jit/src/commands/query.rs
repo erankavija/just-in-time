@@ -168,6 +168,11 @@ impl<S: IssueStore> QueryOps<'_, S> {
         Ok(crate::domain::queries::query_closed(&issues))
     }
 
+    /// Complete issue input for graph captures, including hidden states.
+    pub fn capture_issues(&self) -> Result<Vec<Issue>> {
+        self.exec.storage.list_issues()
+    }
+
     /// Query all issues with optional filters
     ///
     /// `label_filters` is repeatable and AND-combined: an issue is kept only
@@ -180,7 +185,7 @@ impl<S: IssueStore> QueryOps<'_, S> {
         priority_filter: Option<Priority>,
         label_filters: &[String],
     ) -> Result<Vec<Issue>> {
-        let issues = self.exec.storage.list_issues()?;
+        let issues = self.capture_issues()?;
         label_filters
             .iter()
             .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;

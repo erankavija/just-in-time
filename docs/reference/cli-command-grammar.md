@@ -18,12 +18,11 @@ command is the defect.
 
 ## Noun/verb structure
 
-The command line is `jit <noun> <verb> [arguments] [flags]`. The read-only
-`archive` noun uses a target selector in the verb slot, as specified below.
+The command line is `jit <noun> <verb> [arguments] [flags]`.
 
 - A **noun** is a subcommand group naming a domain entity or subsystem: `issue`,
   `gate`, `gate preset`, `dep`, `doc`, `graph`, `query`, `claim`, `config`,
-  `label`, `events`, `archive`, `snapshot`, `worktree`, `hooks`, `item`,
+  `label`, `events`, `snapshot`, `worktree`, `hooks`, `item`,
   `invariant`, `reference`, `profile`, and `apply`'s target. Nouns
   are singular (`issue`, not `issues`).
 - A **verb** is the action on that noun: `create`, `show`, `list`, `update`,
@@ -117,7 +116,7 @@ short id, and a unique prefix, identically — the three forms and their resolut
 are specified in
 [Storage Record Layout → Issue Identifiers](storage-records.md#issue-identifiers).
 Id acceptance is uniform across the issue, gate,
-claim, doc, and archive surfaces; `jit issue show` documents the three forms as
+claim, and doc surfaces; `jit issue show` documents the three forms as
 "full id, short id, or unique prefix", and every issue-subject command resolves
 them the same way. A command that resolved only the full UUID, or whose help
 omitted the accepted forms while a sibling documented them, would violate this

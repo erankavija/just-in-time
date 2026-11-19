@@ -642,17 +642,9 @@ impl<S: IssueStore> IssueOps<'_, S> {
         assignee_filter: Option<crate::domain::Assignee>,
         priority_filter: Option<Priority>,
     ) -> Result<Vec<Issue>> {
-        let issues = self.exec.storage.list_issues()?;
-
-        Ok(crate::domain::queries::query_all(
-            &issues,
-            crate::domain::queries::AllFilter {
-                state: state_filter,
-                assignee: assignee_filter,
-                priority: priority_filter,
-                labels: &[],
-            },
-        ))
+        self.exec
+            .queries()
+            .query_all(state_filter, assignee_filter, priority_filter, &[])
     }
 
     pub fn show_issue(&self, id: &IssueId) -> Result<Issue> {

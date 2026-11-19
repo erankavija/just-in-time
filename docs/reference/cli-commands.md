@@ -2368,6 +2368,9 @@ filter narrows the command's result by AND. For example, `query available
 `query divergence` does not take field filters.
 
 Default issue listings omit `Archived`. Select `--state archived` to list them.
+The server applies the same policy at `GET /api/issues`; request
+`GET /api/issues?state=archived` for Archived issues. Graph captures include every
+state.
 
 ### Subcommands
 

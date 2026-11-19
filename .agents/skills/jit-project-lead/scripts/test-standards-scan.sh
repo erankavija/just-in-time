@@ -11,8 +11,9 @@
 #   - the judgment standalone case (bare-pronoun opening);
 #   - the math rules the scanner must evaluate (a/b in display math, bare
 #     variable outside math mode);
-#   - scope filtering: docs/ scanned, live dev/active scanned, dev/active
-#     owned by a Done issue exempt, dev/archive and dev/studies out of scope;
+#   - scope filtering: docs/ and live issue directories scanned, Done issue
+#     directories exempt, default and configured document roots respected;
+#   - Archived issue records scanned alongside the default issue listing;
 #   - determinism: two runs on the unchanged fixture are byte-identical.
 #
 # Run:
@@ -107,32 +108,19 @@ $$
 The variable x should be in math mode here.
 MD
 
-# Live dev/active doc (no owner) -> scanned. Bare var to make it detectable.
-mkdir -p "$FIX/dev/active"
-cat > "$FIX/dev/active/live-note.md" <<'MD'
-# Live note
+# Issue-owned documents resolve through the same CLI as the scanner.
+LIVEDIR="$(cd "$FIX" && jit doc dir "$GOOD" --json | jq -r '.directory')"
+mkdir -p "$FIX/$LIVEDIR"
+printf '# Charter\n\nThe quantity n grows without bound.\n' > "$FIX/$LIVEDIR/charter.md"
 
-The quantity n grows without bound.
-MD
-
-# dev/active doc owned (filename prefix) by a Done issue -> exempt.
 DONEOWNER="$(mk "Done owner issue" $'A finished issue.\n\n## Success Criteria\n\n- [hard] REQ-01: Returns the finished output.')"
-(cd "$FIX" && jit issue update "$DONEOWNER" -s "done" > /dev/null 2>&1)
-cat > "$FIX/dev/active/${DONEOWNER}-exempt.md" <<'MD'
-# Exempt note
+(cd "$FIX" && jit issue update "$DONEOWNER" -s done > /dev/null 2>&1)
+DONEDIR="$(cd "$FIX" && jit doc dir "$DONEOWNER" --json | jq -r '.directory')"
+mkdir -p "$FIX/$DONEDIR"
+printf '# Finished\n\nThe variable z appears in a completed document.\n' > "$FIX/$DONEDIR/note.md"
 
-The variable z appears but this doc is exempt.
-MD
-
-# dev/active doc owned by a Done issue via doc linkage (no filename prefix).
-LINKOWNER="$(mk "Link owner issue" $'Another finished issue.\n\n## Success Criteria\n\n- [hard] REQ-01: Returns the linked output.')"
-cat > "$FIX/dev/active/linked-note.md" <<'MD'
-# Linked note
-
-The variable v appears but this doc is linked to a Done issue.
-MD
-(cd "$FIX" && jit doc add "$LINKOWNER" dev/active/linked-note.md --doc-type notes > /dev/null 2>&1)
-(cd "$FIX" && jit issue update "$LINKOWNER" -s "done" > /dev/null 2>&1)
+ARCHIVED="$(mk "Retired criteria issue" "$BAD_ISSUE_DESC" --force)"
+(cd "$FIX" && jit issue update "$ARCHIVED" -s archived > /dev/null 2>&1)
 
 # Out-of-scope trees: dev/archive and dev/studies. Seed violations; expect none.
 mkdir -p "$FIX/dev/archive" "$FIX/dev/studies"
@@ -155,11 +143,11 @@ fail() { echo -e "${RED}✗${NC} $1"; FAIL=$((FAIL + 1)); }
 
 assert_present() { # desc RULE TARGET [DETAIL]
     local n; n="$(count "$2" "$3" "${4:-}")"
-    if [[ "$n" -ge 1 ]]; then pass "$1"; else fail "$1 (expected >=1 ${2} on ${3}${4:+ ~ }$4, got $n)"; fi
+    if [[ "$n" -ge 1 ]]; then pass "$1"; else fail "$1 (expected >=1 ${2} on ${3}${4:+ ~ }${4:-}, got $n)"; fi
 }
 assert_absent() { # desc RULE TARGET [DETAIL]
     local n; n="$(count "$2" "$3" "${4:-}")"
-    if [[ "$n" -eq 0 ]]; then pass "$1"; else fail "$1 (expected 0 ${2} on ${3}${4:+ ~ }$4, got $n)"; fi
+    if [[ "$n" -eq 0 ]]; then pass "$1"; else fail "$1 (expected 0 ${2} on ${3}${4:+ ~ }${4:-}, got $n)"; fi
 }
 target_count() { jq -c --arg t "$1" 'select(.target==$t)' "$FINDINGS" 2>/dev/null | wc -l | tr -d ' '; }
 
@@ -200,15 +188,24 @@ assert_present "bare variable outside math -> MATH-BARE-VAR"   STD-MATH-BARE-VAR
 
 # Scope filtering.
 if [[ "$(target_count "docs/math.md")" -ge 1 ]]; then pass "docs/ is in scope"; else fail "docs/math.md not scanned"; fi
-assert_present "live dev/active doc scanned"                   STD-MATH-BARE-VAR "dev/active/live-note.md"
-if [[ "$(target_count "dev/active/${DONEOWNER}-exempt.md")" -eq 0 ]]; then pass "dev/active owned-by-Done doc exempt (filename prefix)"; else fail "prefix-exempt doc was scanned"; fi
-if [[ "$(target_count "dev/active/linked-note.md")" -eq 0 ]]; then pass "dev/active owned-by-Done doc exempt (doc linkage)"; else fail "linkage-exempt doc was scanned"; fi
+assert_present "issue-owned charter scanned" STD-MATH-BARE-VAR "$LIVEDIR/charter.md"
+if [[ "$(target_count "$DONEDIR/note.md")" -eq 0 ]]; then pass "Done issue document exempt"; else fail "Done issue document scanned"; fi
+assert_present "Archived issue record scanned" STD-CRIT-UNMARKED "$ARCHIVED"
 if [[ "$(target_count "dev/archive/old.md")" -eq 0 ]]; then pass "dev/archive out of scope"; else fail "dev/archive scanned"; fi
 if [[ "$(target_count "dev/studies/study.md")" -eq 0 ]]; then pass "dev/studies out of scope"; else fail "dev/studies scanned"; fi
 
 # Determinism: a second run is byte-identical.
 "$SCANNER" "$FIX" > "$FINDINGS2" 2> /dev/null
 if diff -q "$FINDINGS" "$FINDINGS2" > /dev/null; then pass "two runs are byte-identical"; else fail "runs differ"; fi
+
+# A configured root supersedes the default issue-document root.
+printf '\n[documentation]\nroot = "project-notes"\n' >> "$FIX/.jit/config.toml"
+CUSTOMDIR="$(cd "$FIX" && jit doc dir "$GOOD" --json | jq -r '.directory')"
+mkdir -p "$FIX/$CUSTOMDIR"
+printf '# Charter\n\nThe variable x belongs in math mode.\n' > "$FIX/$CUSTOMDIR/charter.md"
+"$SCANNER" "$FIX" > "$FINDINGS" 2> /dev/null
+assert_present "configured issue-document root scanned" STD-MATH-BARE-VAR "$CUSTOMDIR/charter.md"
+assert_absent "superseded default root excluded" STD-MATH-BARE-VAR "$LIVEDIR/charter.md"
 
 # --- Separate roots: code root and store (REQ-01..REQ-05) ------------------
 SPLIT_ID="$(build_split "$FIX.split")"
@@ -229,6 +226,9 @@ if [[ "$RC" -eq 0 ]]; then pass "REQ-03: scan from a linked worktree exits 0"; e
 if has_finding "$FINDINGS" STD-MATH-BARE-VAR docs/wt-note.md; then pass "REQ-03: scan reports the worktree's own document"; else fail "REQ-03: worktree document not scanned"; fi
 if has_finding "$FINDINGS" STD-CRIT-UNMARKED "$SPLIT_ID"; then pass "REQ-03: scan reports the shared store's issue"; else fail "REQ-03: shared store issue not scanned"; fi
 
+SPLIT_DOC="$(cd "$FIX.split-wt" && jit doc dir "$SPLIT_ID" --json | jq -r '.directory')/charter.md"
+if has_finding "$FINDINGS" STD-MATH-BARE-VAR "$SPLIT_DOC"; then pass "shared store issue directory scanned from linked checkout"; else fail "shared issue directory missed"; fi
+
 # REQ-01: explicit code root and store, from an unrelated invocation directory.
 (cd "$FIX" && "$SCANNER" "$FIX.split-wt" --store "$FIX.split/.jit" > "$FINDINGS2" 2> /dev/null)
 if diff -q "$FINDINGS" "$FINDINGS2" > /dev/null; then pass "REQ-01: explicit code root and store match the defaults"; else fail "REQ-01: explicit inputs differ from defaults"; fi
@@ -244,6 +244,8 @@ RC=$?
 if [[ "$RC" -eq 0 ]]; then pass "REQ-05: scan outside Git exits 0"; else fail "REQ-05: scan outside Git failed"; fi
 if has_finding "$FINDINGS" STD-MATH-BARE-VAR docs/plain-note.md; then pass "REQ-02: documents resolve under the code root"; else fail "REQ-02: code root document not scanned"; fi
 if has_finding "$FINDINGS" STD-CRIT-UNMARKED "$PLAIN_ID"; then pass "REQ-02: configuration and issues come from the store"; else fail "REQ-02: store issue not scanned"; fi
+PLAIN_DOC="$(cd "$FIX.plain" && JIT_DATA_DIR="$FIX.plain-store" jit doc dir "$PLAIN_ID" --json | jq -r '.directory')/charter.md"
+if has_finding "$FINDINGS" STD-MATH-BARE-VAR "$PLAIN_DOC"; then pass "configured issue directory scanned with separate store"; else fail "configured issue directory missed"; fi
 rmdir "$FIX.plain/.jit"
 
 # REQ-01: outside Git with the store pinned by discovery, no flags.

@@ -171,7 +171,6 @@ pub struct ProjectionCache {
 
 struct Snapshot {
     issues: Vec<Issue>,
-    responses: Vec<IssueResponse>,
     graph: OnceCell<GraphData>,
 }
 
@@ -183,11 +182,9 @@ async fn capture_snapshot<S: IssueStore + RepositoryStateStore + Send + Sync + '
         .captures
         .get(&state.tracker, || async {
             execute_blocking(state, |executor| {
-                let issues = executor.issues().list_issues(None, None, None)?;
-                let responses = issues.iter().cloned().map(IssueResponse::from).collect();
+                let issues = executor.queries().capture_issues()?;
                 Ok(Snapshot {
                     issues,
-                    responses,
                     graph: OnceCell::new(),
                 })
             })
@@ -305,13 +302,25 @@ impl Serialize for IssueBody {
     }
 }
 
-/// List all issues, each with its document listing.
+#[derive(Default, Deserialize)]
+struct IssueListQuery {
+    state: Option<IssueState>,
+}
+
+/// List visible issues, or the explicitly requested state, with documents.
 async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
+    Query(query): Query<IssueListQuery>,
 ) -> Result<Json<Vec<IssueResponse>>, StatusCode> {
     let snapshot = capture_snapshot(&state).await?;
-    let issues = snapshot.issues.clone();
-    let mut responses = snapshot.responses.clone();
+    let issues = jit::domain::queries::query_listing(
+        &snapshot.issues,
+        jit::domain::queries::AllFilter {
+            state: query.state,
+            ..Default::default()
+        },
+    );
+    let mut responses: Vec<_> = issues.iter().cloned().map(IssueResponse::from).collect();
     execute_blocking(&state, move |executor| {
         let listings = executor.documents().with_issue_documents(issues)?;
         for (response, (_, documents)) in responses.iter_mut().zip(listings) {
@@ -1503,6 +1512,39 @@ mod tests {
             .get("/issues/nonexistent/documents/README.md/diff")
             .await
             .assert_status(StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn test_list_issues_applies_visibility_without_truncating_graph_capture() {
+        let executor = memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(&taxonomy_config()),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let mut hidden = Issue::draft(
+            jit::test_utils::issue_id(1),
+            "Retired".into(),
+            String::new(),
+        );
+        hidden.state = IssueState::Archived;
+        hidden.archived_from = Some(IssueState::Done);
+        let id = hidden.id.clone();
+        jit::test_harness::seed_memory_issue(executor.storage(), &hidden);
+        let server = test_app(executor);
+
+        let listed: Vec<serde_json::Value> = server.get("/issues").await.json();
+        assert!(listed.is_empty());
+        let explicit_response = server
+            .get("/issues")
+            .add_query_param("state", "archived")
+            .await;
+        explicit_response.assert_status_ok();
+        let explicit: Vec<serde_json::Value> = explicit_response.json();
+        assert_eq!(explicit[0]["id"], id.to_string());
+        let graph: serde_json::Value = server.get("/graph").await.json();
+        assert_eq!(graph["nodes"][0]["id"], id.to_string());
     }
 
     #[tokio::test]

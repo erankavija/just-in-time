@@ -4,57 +4,73 @@
 
 The document-relocation subsystem, its command group, policy contributions,
 records, event and output/error surfaces are removed. Stable document lookup,
-listing and external references remain. The listing view hides retired issues
-unless their state is requested; filtering and delivery counts retain their
-previous semantics.
+listing and external references remain. CLI and HTTP listings share the
+visibility computation; complete graph captures retain every state.
 
-## Evidence
+## Rework outcome
 
-- The file-preservation test passed before deletion. It exercises every source
-  and target state pair against a populated document directory, a binary asset
-  and an external reference, comparing repository files and reference records.
-- The visibility regression failed before its implementation and passes now.
-- Binary schema inspection finds neither removed command family.
-- All 4,996 workspace tests and 25 doctests pass; no tests were skipped.
-- Formatting and workspace/all-target Clippy pass without warnings.
-- Web tests (222), lint and production build pass.
-- The changed skill's scan and fix suites pass (45 and 57 assertions).
-- Generated event, storage-record and exit-code references were regenerated.
-  Configured project projections were rendered and a second render was
-  byte-identical.
-- Existing issue records, gate-run records and event history have no diff.
-  No issue state or gate verdict was changed, and no commit was made.
+The four findings from failed review run `5fdf7e3d` are resolved. The complete
+[resolution table](rework-resolution.md#resolution-table) includes the review,
+both prescribed audits, every additional matching defect, and working-tree
+file and line citations. Its changed-path inventory separates code, docs and
+tracker configuration for the lead.
+
+The server regression reproduced the default-listing failure before the fix.
+It now proves default omission, explicit state selection and complete graph
+capture through the shared server snapshot. The scan regressions reproduced
+omissions of an Archived record, a charter at the default stable path and a
+configured document root. Shared fixtures also cover linked checkouts and a
+store outside the code repository.
+
+## Validation evidence
+
+This rework's completed checks:
+
+- `./scripts/cargo-ci.sh`: formatting passed; workspace/all-target Clippy
+  passed with warnings denied; 4,997 workspace tests passed with no skips;
+  25 doctests passed with none ignored; build-budget checks passed.
+- Web tests: 222 passed; lint and production build passed, invoked from the
+  worktree root with `npm --prefix web`.
+- Skill scan suite: 49 assertions passed. Skill fixer suite: 57 assertions
+  passed after the shared fixture changes.
+- `git diff --check` passed.
+- Audit 1 returned one failed review run with four findings. Audit 2 returned
+  no matching lines before editing and after the evidence update.
+
+The original preservation test covers every source and target state pair
+against a populated document directory, a binary asset and an external
+reference, comparing repository files and reference records. The full Rust
+suite above includes it and the existing listing-visibility owner test.
+
+No commit or tracker mutation was made by this worker. Issue, event and
+review-run changes were already present at the start of this rework and remain
+untouched.
 
 ## Production Rust lines
 
-The baseline is `python3 scripts/production-lines.py HEAD`: **78,360**.
-The working tree is **72,470**, a reduction of **5,890**. The deleted modules
-accounted for **5,294** under the same counter.
+`python3 scripts/production-lines.py 63412aef0` reports **78,360** production
+lines before the original removal. The committed rework starting point,
+`python3 scripts/production-lines.py HEAD`, reports **72,470**. The working tree
+reports **72,466**, a total reduction of **5,894**, exceeding the deleted
+modules' **5,294** production lines.
 
 For the working tree, the counter's source enumeration was replaced with
 `Path('crates/jit/src').rglob('*.rs')` and Git blob reads with `Path.read_text()`.
 All other counting logic was unchanged, including discovery of test-only child
-modules from their parent declarations. This preserves the baseline's exclusions;
-independent single-file counts cannot see those parent declarations.
+modules from their parent declarations. Independent single-file counts cannot
+see those parent declarations.
 
-## Remaining gate result
+## Lead validation
 
-`./scripts/docs-mechanical.sh` exits 1 solely at M5:
-
-```text
-DRIFT: projected region(s) are stale — the committed copy does not match
-```
-
-Its checker compares the rendered target against the Git index. The intended
-one-line deletion in `docs/reference/rules-and-gates.md` remains uncommitted
-because this worker cannot stage or commit. Rendering is idempotent; the lead
-must commit the source and regenerated reference, then rerun the gate. All
-other mechanical documentation checks pass.
+The lead runs `./scripts/docs-mechanical.sh` after committing. This worker
+cannot stage or commit, and the checker compares projected output against the
+Git index. The rework does not change any generated region or its source.
 
 ## Retained historical search matches
 
-The requested search returns 5,975 matching lines in 62 saved benchmark and
-suite-inventory files under `dev/benchmarks/`. These are recorded observations
-of prior revisions. No current source, configuration, skill or user-documentation
-surface matches. [The inventory](historical-matches.txt) identifies every
-remaining matching line and its retention reason.
+The prescribed removal-pattern search still returns 5,975 matching lines in
+62 saved benchmark and suite-inventory files under `dev/benchmarks/`. These are
+recorded observations of prior revisions. No current source, configuration,
+skill or adopter-documentation surface matches.
+[The inventory](historical-matches.txt) identifies every remaining matching
+line and its retention reason.
