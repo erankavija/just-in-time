@@ -584,10 +584,10 @@ one that adds it (D-18).
   jit writes nothing under the code repository's Git directory. The
   in-repository layout (D-1) keeps `<common dir>/jit/` of its checkout, and a
   data root outside every repository keeps that of the code repository holding
-  the invocation, each with its identity rules. `jit recover` moves state an
-  earlier release left in the code repository's Git directories through a
-  versioned migration boundary, and claim and identity commands refuse until it
-  has.
+  the invocation, each with its identity rules. jit never reads the old
+  location and contains no migration code; the separate-store guide gives
+  adopters a manual procedure that moves leases, the claim sequence and the
+  claim log, after which each checkout receives a new identity.
 - **Rejected:** Keeping the control plane in the code repository's `.git/jit/`,
   the reported defect: jit writes its lock state into a repository whose
   history it never owns. The store repository's `.git/jit/`, which still writes

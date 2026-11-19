@@ -3158,11 +3158,7 @@ that remain after the repairs, integrity errors included, report as plain
 Like every mutating command, apply a leftover redo record when the session
 opens ([Publication and Recovery](storage-format.md#publication-and-recovery)),
 then run the repair routines in sequence: repair declaration-derived state
-through the `jit validate --fix` path; for a data root that is its own
-repository's top level, move claims state and checkout identities an earlier
-release left in the code repository's Git directories into the store's
-[control plane](storage-format.md#the-gitjit-control-plane)
-(`control_plane_migrated` in JSON); when the `git` executable on `PATH`
+through the `jit validate --fix` path; when the `git` executable on `PATH`
 identifies a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)),
 clear claim locks left by dead processes (checked by PID), evict expired leases,
 reclaim indefinite leases whose

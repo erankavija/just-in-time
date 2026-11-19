@@ -593,19 +593,14 @@ its session opens
 ([Publication and Recovery](storage-format.md#publication-and-recovery)). It
 then runs, in sequence:
 1. Repair declaration-derived state through the `jit validate --fix` path
-2. For a data root that is its own repository's top level, move claims state
-   and checkout identities an earlier release left in the code repository's
-   Git directories into the store's
-   [control plane](storage-format.md#the-gitjit-control-plane); the report's
-   `control_plane_migrated` says whether any moved
-3. When the `git` executable on `PATH` identifies a Git repository
+2. When the `git` executable on `PATH` identifies a Git repository
    ([Git Optional](../concepts/guarantees.md#git-optional)), the coordination
    routines in the control plane clear claim locks left by dead processes (checked by PID), evict expired leases,
    reclaim indefinite leases whose heartbeat is [stale](claim.md#staleness), and remove
    interrupted lease operations' `*.tmp` stage files under `leases/` older than
    the [cleanup threshold](runtime-defaults.md). Without Git they are skipped
    with a warning.
-4. Remove orphaned `*.tmp` files under `.jit/` older than the
+3. Remove orphaned `*.tmp` files under `.jit/` older than the
    [cleanup threshold](runtime-defaults.md)
 
 It removes only provably stale data and never the pending redo record, so it is

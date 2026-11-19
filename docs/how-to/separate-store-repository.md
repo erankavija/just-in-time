@@ -81,13 +81,42 @@ repository's `.git/`. The
 owns the layout, and `jit worktree info` reports `control_plane` and
 `identity_file`.
 
-A store set up with an earlier release keeps its claims state in the code
-repository's `.git/jit/`, and claim and worktree commands refuse until it
-moves. Move it once, from any checkout:
+## Move Claims Left in the Code Repository
+
+Releases before `.jit/control/` kept this layout's claims state in the code
+repository's `.git/jit/` and each checkout's identity in its own Git
+directory. jit no longer reads that location, so its leases are invisible
+until moved. With no jit command running in any checkout, run from the primary
+checkout:
 
 ```bash
-jit recover    # reports control_plane_migrated: true
+common="$(git rev-parse --path-format=absolute --git-common-dir)"
+control=.jit/control
+mkdir -p "$control/leases"
+cp -n "$common"/jit/leases/*.json "$control/leases/" 2> /dev/null || true
+legacy_seq="$(cat "$common/jit/claims.seq" 2> /dev/null || echo 0)"
+store_seq="$(cat "$control/claims.seq" 2> /dev/null || echo 0)"
+echo $(( legacy_seq > store_seq ? legacy_seq : store_seq )) > "$control/claims.seq"
+if [ -f "$common/jit/claims.jsonl" ]; then
+    cat "$common/jit/claims.jsonl" "$control/claims.jsonl" 2> /dev/null > "$control/claims.jsonl.new"
+    mv "$control/claims.jsonl.new" "$control/claims.jsonl"
+fi
+rm -rf "$common/jit" "$common"/worktrees/*/jit
 ```
+
+The copy keeps any lease `.jit/control/` already holds, the sequence never
+moves back, and the old history precedes any new. The last line removes every
+jit file from the code repository's Git directories, the old identities
+included.
+
+Each checkout receives a new worktree identity on first use, so a moved lease
+names an identity no checkout holds and `jit worktree list` counts it for none.
+The lease still binds its issue: `jit claim list` shows it, other agents cannot
+acquire the issue, and its agent can still heartbeat, renew, release it and
+write under it. Its agent's own `jit claim acquire` of the issue is refused
+until the lease ends; release it (`jit claim release <issue>`) and acquire
+again to record it under the checkout's new identity. A lease whose agent is
+gone ends with `jit claim force-evict <issue> --reason ...` or its expiry.
 
 ## Commit Store History
 

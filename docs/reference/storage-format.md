@@ -607,17 +607,12 @@ location follows the
   `control/`, `.jit/control/` for a store mounted at `.jit/`. Every checkout
   mounting the store shares it, the data root's engine-owned ignore region lists
   it in every layout, and jit writes nothing under the code repository's Git
-  directory.
+  directory: its Git invocations run with optional locks off, so none
+  refreshes a checkout's index.
 - **A data root outside every repository**: `<common dir>/jit/` of the code
   repository holding the invoking directory.
 
-`jit worktree info` reports the active location as `control_plane`. Over a store
-repository, claims state or checkout identities an earlier release left under
-the code repository's Git directories make claim and identity commands refuse,
-naming `jit recover`. `jit recover` moves the lease records, `claims.seq`,
-`claims.jsonl` and every listed checkout's identity into `control/`, keeping each lease, id and sequence number, and then removes jit's
-directories from the code repository's Git directories; an interrupted run is
-completed by the next.
+`jit worktree info` reports the active location as `control_plane`.
 `jit claim` requires the `git` executable on `PATH` and a Git repository for
 this reason ([Git Optional](../concepts/guarantees.md#git-optional)): with
 neither, it fails with exit code 10 rather than falling back to a
