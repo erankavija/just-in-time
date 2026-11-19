@@ -26759,3 +26759,4 @@
 {"from":"in_progress","id":"1acbbe6b-09f8-40fb-93ca-b131034ad95f","issue_id":"0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0","timestamp":"2026-11-19T20:06:14.425559415Z","to":"done","type":"issue_state_changed"}
 {"from":"backlog","id":"5e60a9e3-2690-48e4-b7b3-3ffe0efb62f0","issue_id":"47f1f24a-191b-4d44-9e8f-0fba46a64440","timestamp":"2026-11-19T20:06:14.425559415Z","to":"ready","type":"issue_state_changed"}
 {"id":"d8cf75d6-b4a5-4043-86a3-d5bca3d0a017","issue_id":"0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0","timestamp":"2026-11-19T20:06:14.425559415Z","type":"issue_completed"}
+{"id":"8aa0f8f3-32c9-4388-8b1e-161d47d176ed","issue_id":"f7059f15-cda2-4ee4-855b-354cc2e161e1","priority":"normal","timestamp":"2026-11-19T21:07:58.082873269Z","title":"Recovery keeps the claims lock's inode","type":"issue_created"}
