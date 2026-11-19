@@ -994,7 +994,7 @@ that point at a missing target, keeping those ids visible alongside the
 `unmet_dependencies` array: the subset of `dependencies` that are not yet **met**.
 A dependency is met exactly when it is in an effective terminal state (`done`,
 `rejected`, or `archived` from one of those) — the same readiness test `jit query
-ready` uses to decide whether an issue is blocked — so a `rejected` dependency
+available` uses to decide whether an issue is blocked — so a `rejected` dependency
 counts as met and is **not** listed.
 Each entry is a subset of the matching `dependencies` entry: `{id, short_id,
 title, state}`. The array is always present (empty `[]` when every dependency is
@@ -2125,7 +2125,7 @@ jit issue list --assignee agent:worker-1 --priority high
 jit issue list --label epic:auth --label component:api --json
 jit issue list --closed
 jit issue list --strategic
-jit issue list --no-dependencies
+jit issue list --no-dependencies --include-archived
 ```
 
 `--closed` selects effectively terminal issues (Done, Rejected, or Archived from
@@ -2134,9 +2134,9 @@ when `strategic_types` is absent, declared hierarchy levels 1–2 are strategic.
 `--no-dependencies` selects issues with no dependency edges. These selections
 intersect with each other and with the field filters.
 
-Default listings omit Archived. Request `--state archived` to list them,
-including with `--closed`. To capture every issue, combine the default listing
-with a separate listing for Archived. The server applies the same visibility at
+Default listings omit Archived. Add `--include-archived` to include them alongside
+other states, or request `--state archived` to list only Archived. This also applies
+with `--closed`; every supplied field filter still narrows the result. The server applies the same visibility at
 `GET /api/issues`; `GET /api/issues?state=archived` includes Archived records.
 
 ### Subcommands
@@ -2811,8 +2811,7 @@ issue's short id, or `@` for a project item.
 jit item show <QUALIFIED_ID>
 ```
 
-`resolve` is a distinct verb with identical behavior, for orchestrators that
-think in terms of resolving an address. JSON returns
+JSON returns
 `{item, issue_full_id, issue_title}`; the two issue fields are `null` for a
 project item, which no single issue owns.
 

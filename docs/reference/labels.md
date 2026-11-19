@@ -337,7 +337,7 @@ jit issue update <id> --type bug
 grep -A3 '^\[namespaces\.' .jit/config.toml
 
 # Show existing values for a namespace, archived issues included
-{ jit issue list --full --json; jit issue list --state archived --full --json; } \
+jit issue list --include-archived --full --json \
   | jq -r '.issues[].labels[] | select(startswith("milestone:"))' | sort -u
 # Output:
 #   milestone:v1.0
@@ -346,7 +346,7 @@ grep -A3 '^\[namespaces\.' .jit/config.toml
 
 The namespace registry is the `[namespaces.*]` tables of `.jit/config.toml`;
 values in use are the labels on issues. Default listings hide archived issues,
-so the pipeline lists them separately; replace `milestone:` with any namespace.
+so the pipeline includes them explicitly; replace `milestone:` with any namespace.
 
 ### Atomic Label Operations
 

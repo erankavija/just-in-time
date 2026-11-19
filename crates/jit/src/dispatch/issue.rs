@@ -113,8 +113,12 @@ fn list<S: HandlerStore>(
     closed: bool,
     strategic: bool,
     no_dependencies: bool,
+    include_archived: bool,
 ) -> HandlerResult<IssueListing> {
-    let filters = filters.parse()?;
+    let filters = crate::domain::queries::AllFilter {
+        include_archived,
+        ..filters.parse()?
+    };
     let issues = ctx.executor.queries().list_issues(
         filters,
         crate::commands::ListingOptions {
@@ -545,7 +549,7 @@ command_group! {
         "issue_show" => IssueCommands::Show { ids, summary, field, fields } => show(ids, summary, field, fields) raises [RetryableConflict] -> IssueShowOutput
             as union [IssueShowResponse, IssueShowSummaryResponse, IssueShowListResponse, ItemShowResult, FieldProjection]
             "Single id: a bare IssueShowResponse (IssueShowSummaryResponse with --summary; the addressed item for an <issue>/<self-id> argument; the projected value with --field/--fields). Multiple ids: the {count, issues} envelope of full IssueShowResponse objects in argument order.",
-        "issue_list" => IssueCommands::List { filters, full, closed, strategic, no_dependencies } => list(filters, full, closed, strategic, no_dependencies) raises [RetryableConflict] -> IssueListing
+        "issue_list" => IssueCommands::List { filters, full, closed, strategic, no_dependencies, include_archived } => list(filters, full, closed, strategic, no_dependencies, include_archived) raises [RetryableConflict] -> IssueListing
             as union [IssueListResponse, IssueListFullResponse]
             ISSUE_LISTING,
         "issue_search" => IssueCommands::Search { query, filters, full } => search(query, filters, full) raises [RetryableConflict] -> IssueSearchResults

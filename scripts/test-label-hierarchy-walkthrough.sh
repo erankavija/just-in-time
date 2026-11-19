@@ -110,8 +110,8 @@ echo ""
 
 # List label values
 echo "STEP 13: List values for epic namespace"
-echo "$ { jit issue list --full --json; jit issue list --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith(\"epic:\"))' | sort -u"
-{ jit issue list --full --json; jit issue list --state archived --full --json; } | jq -r '.issues[].labels[] | select(startswith("epic:"))' | sort -u
+echo "$ jit issue list --include-archived --full --json | jq -r '.issues[].labels[] | select(startswith(\"epic:\"))' | sort -u"
+jit issue list --include-archived --full --json | jq -r '.issues[].labels[] | select(startswith("epic:"))' | sort -u
 echo ""
 
 # Check ready/blocked status
@@ -149,8 +149,8 @@ echo ""
 
 # JSON output
 echo "STEP 18: Test JSON output for automation"
-echo "$ jit issue list --strategic --json | jq '. | length'"
-STRATEGIC_COUNT=$(jit issue list --strategic --json | jq '. | length')
+echo "$ jit issue list --strategic --json | jq '.count'"
+STRATEGIC_COUNT=$(jit issue list --strategic --json | jq '.count')
 echo "Strategic issues count: $STRATEGIC_COUNT"
 echo ""
 

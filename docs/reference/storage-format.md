@@ -275,6 +275,189 @@ shape**. Three rules govern how it reaches a command's `--json` output:
   gate list. A blocked listing may name a gate in a blocking reason. Consult
   `jit --schema` for each command's exact projection.
 
+`jit query blocked` belongs to none of the record-shape rules: both its shapes (default, and the
+reason-enriched `--full`) build on the lean summary projection and carry no
+gate-list fields at all — a blocking gate appears only as a `blocked_reasons`
+entry.
+
+So reading `gates_required` from `jit issue show --json` finds nothing. `jit
+--schema` declares, per command, which of the two shapes it emits; see
+[`jit issue show`](cli-commands.md#inspecting-issues-jit-issue-show).
+
+#### Lifecycle timestamps
+
+`first_ready_at`, `claimed_at`, and `done_at` record when an issue first passed
+each lifecycle milestone. They are written **once**, at the transition:
+
+- `first_ready_at` — set the first time the issue enters `ready`, including
+  creation in `ready`.
+- `claimed_at` — set at the first claim or assignment.
+- `done_at` — set the first time the issue reaches `done`. **Re-opening and
+  re-completing does not overwrite it** ("first occurrence" semantics apply to
+  all three).
+
+Each field is **optional** and omitted from the JSON when unset (an issue that
+never reached the milestone, or one predating these fields).
+
+**Compatibility.** These three fields (like `content_format` before them) are
+**additive and optional**, and adding them keeps the repository at
+`schema_version` 2. Two properties of the storage contract govern this:
+
+- **Unknown keys are ignored on read.** The issue record does not use serde
+  `deny_unknown_fields`, so a reader that lacks these fields parses the record
+  without error, and a reader that has them treats a record omitting them as
+  unset. No reader misinterprets the data it parses, so additive optional fields
+  do not bump `schema_version`; the [format-version guard](#versioning) is
+  reserved for changes that would make a reader misread existing data.
+- **Unknown keys are not preserved on write.** The record captures no unknown
+  keys — the struct declares an explicit field per key with no catch-all map — so
+  a writer that lacks these fields does not round-trip them: any mutation triggers
+  a full save that drops the keys it never parsed. A writer that has the fields
+  always round-trips them.
+
+A lifecycle timestamp dropped by a writer lacking these fields stays unset.
+
+## Data and Worktree Roots
+
+The data root holds issues and configuration. `JIT_DATA_DIR` selects it when
+set; otherwise JIT discovers it from the invocation directory. Discovery walks
+up to the nearest `.jit/` holding a store and stops at the first directory
+with a `.git` entry, which a linked worktree has at its top level. When the
+walk stops there without a store, one Git probe asks whether the directory is
+in a linked worktree whose common directory is named `.git`. If so, the
+primary checkout's `.jit/` is selected when it holds a store and is the top
+level of its own Git repository, and the linked worktree's top level is the
+code root. A `.jit/` the primary checkout tracks belongs to its branch and is
+never selected. Without a match, the command fails with
+`REPOSITORY_NOT_FOUND`, naming the primary checkout's `.jit/` when the probe
+reached one. `jit serve` passes the selected store to the server it starts;
+the standalone server takes its store from `--data-dir` and runs no
+discovery. JIT classifies the selected data root by its Git checkout:
+
+- **In a checkout**: the data root lies below the top level of a Git checkout,
+  such as a `.jit/` the code repository tracks. That checkout supplies
+  every Git fact.
+- **Relocated**: the data root lies outside every checkout, or is the top level
+  of its own Git repository, such as a `.jit/` store repository mounted in a
+  code checkout and ignored by it. The Git checkout containing the invocation
+  supplies the code root, branch and the checkouts `git worktree list` and
+  `jit validate --leases` enumerate. The claims control plane and checkout
+  identities live in the data root's `control/` for a store repository, and in
+  the invoking code repository's Git directory for a data root outside every
+  repository. JIT reads no history of a store repository, so `jit hooks install`
+  refuses with `REQUIRES_GIT`. A relocated store belongs to no linked checkout,
+  so the [linked-checkout write policy](configuration.md#write_policy) never
+  refuses a write to it, and no primary-store read fallback or store divergence
+  applies.
+
+A store repository opened from a directory in no other Git checkout, such as
+the store itself, fails with `REQUIRES_GIT`; the error names the store and the
+invocation directory.
+
+A separate worktree root can name the code checkout, including when the data
+root is in a separate Git checkout:
+
+```toml
+[worktree]
+root = ".."
+```
+
+`[worktree].root` and `JIT_WORKTREE_ROOT` accept absolute paths or paths relative
+to the selected data root. The environment variable takes precedence, and
+either one takes precedence over the derived root. With neither set, JIT uses
+the top level of the Git checkout that supplies the Git facts. With no such
+checkout, it uses the discovered `.jit/` parent when that is the selected data
+root, or otherwise the invocation directory. A selected root must be an
+existing directory outside the data root and cannot contain symlinks in its
+ancestry. Invalid selections report the path and the setting that supplied it.
+
+Initialization scaffolds worktree merge attributes only when the nested data root
+and the code root belong to the same Git checkout. An independent data repository
+does not cause initialization to write attributes in the outer code checkout.
+
+Gate checkers run from the resolved code root joined with the checker's
+`working_dir`, when configured. In a separate-store layout this root is the
+invoking checkout's top level, including when invoked from a subdirectory.
+Before evaluation, JIT compares the Git checkout containing the invocation
+directory with the checkout containing the code root. Different checkout top
+levels refuse evaluation with an invalid-argument error naming the invocation
+directory and code root, before any checker starts or any gate run is recorded.
+An invocation outside every Git checkout is not refused by this check.
+
+Gate runs record the code checkout's commit and branch at checker launch and
+are stored in the resolved data root, shared across its checkouts. Explicit branch-drift
+validation and worktree-relative documents also use the code checkout. The
+history guard for gate-registry mutations uses the data repository's history;
+a relocated data root has none and does not inherit the code checkout's history.
+Claims coordination uses the data root's `control/` for a store repository and
+the Git common directory of the invoking checkout for a data root outside every
+repository, as [the control-plane reference](#the-gitjit-control-plane)
+describes.
+
+## Configuration File
+
+`config.toml` controls repository behavior:
+
+```toml
+[version]
+schema = 2
+
+[type_hierarchy]
+types = { milestone = 1, epic = 2, story = 3, task = 4 }
+strategic_types = ["milestone", "epic"]
+
+[validation]
+default_type = "task"
+```
+
+The hierarchy's type names are repository-defined; `bug` and `enhancement` in
+this repository's dogfood configuration are not `jit init` defaults. Individual
+rules live in `rules.toml`; the `[validation].strictness` key globally modulates
+which of their violations block operations. See
+[Configuration Reference](configuration.md) for active options.
+
+## Event Log Format
+
+`.jit/events.jsonl`, under the data root, is the append-only event log. Each
+line is one JSON object, newline-terminated, carrying a `type` tag, its own `id`
+and a `timestamp`, with the remaining fields flat on the object; the
+[CLI reference](cli-commands.md#event-log) shows how to read it with `tail` and
+`jq`. Its serialization — JSON Lines, one
+tagged record per line, with sample records — is specified in
+[Storage Record Layout](storage-records.md#event-log-records); the tag
+vocabulary, each tag's scope, and which tags carry an `issue_id` are the
+generated [Event Log Tags](events.md) catalog.
+
+The log's committed length is the end of its last newline-terminated line. A
+final line without a terminating newline is an uncommitted append: readers ignore
+it and the next event append, positioned at the committed length, overwrites it.
+Blank lines are skipped. An unknown event tag or any other malformed
+newline-terminated line, including a malformed middle line, fails the read
+with an error naming the line.
+
+## Gate Run Records
+
+A recorded gate run lives at `gate-runs/<issue-id>/<run-id>.json`. The issue's
+gate state names its latest run in `run_id`; latest-run views read that record
+without scanning prior runs. A gate state without `run_id` has no latest run.
+The gate state is the verdict and is repository data; the run record is the
+evidence behind it. Run records are repository data unless
+[`[storage].gate_run_records`](configuration.md#storage-section) declares them
+`machine-local`; then `gate-runs/`, the verdict records under it included, is
+listed in the data root's ignore region and stays on the machine that wrote it.
+A reader of latest runs, such as `jit issue show`, `jit issue status` and
+`jit gate status-all`, reports a gate whose named run has no record with the
+verdict from its gate state and that run id as `absent_run_id`. Whether the
+absence is a defect is validation's decision: for repository-data run records
+`jit validate` reports each such gate state as a `gate-run-reference` error,
+and for machine-local ones it reports nothing and reads no record for it. Run
+history, verdict reuse and gate evaluation treat an absent run record as no
+recorded run.
+The record's fields and serialization are specified in
+[Storage Record Layout](storage-records.md#gate-run-records).
+Checker location, checkout evidence and checkout-mismatch refusal follow
+[Data and Worktree Roots](#data-and-worktree-roots).
+
 ### Verdict records
 
 `gate-runs/verdicts/<gate-key>/<inputs-digest>.json` names the source issue and

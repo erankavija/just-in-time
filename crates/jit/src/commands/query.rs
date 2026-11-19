@@ -353,7 +353,7 @@ mod tests {
     }
 
     #[test]
-    fn test_list_issues_without_dependencies_matches_graph_roots_and_listing_visibility() {
+    fn test_list_issues_without_dependencies_including_archived_matches_graph_roots() {
         let executor = listing_fixture();
         let issues = executor.storage.list_issues().unwrap();
         let refs = issues.iter().collect::<Vec<_>>();
@@ -368,12 +368,15 @@ mod tests {
                 .map(|issue| issue.id)
                 .collect::<std::collections::BTreeSet<_>>()
         };
-        let expected = query_listing(&roots, AllFilter::default());
+        let expected = roots;
         assert_eq!(
             ids(executor
                 .queries()
                 .list_issues(
-                    AllFilter::default(),
+                    AllFilter {
+                        include_archived: true,
+                        ..Default::default()
+                    },
                     ListingOptions {
                         no_dependencies: true,
                         ..Default::default()

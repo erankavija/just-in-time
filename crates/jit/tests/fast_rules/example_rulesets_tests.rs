@@ -439,6 +439,18 @@ fn test_release_with_notes_doc_passes_local() {
 }
 
 #[test]
+fn test_release_without_notes_doc_fails_local() {
+    let set = load_example("release-checklist");
+    let mut release = release_with_notes_doc();
+    release.documents.clear();
+    let eval = evaluate_local(&release, &set, ContentFormat::Markdown).unwrap();
+    assert!(
+        eval.is_blocking(),
+        "a release with no release-notes document must be blocked"
+    );
+}
+
+#[test]
 fn test_release_graph_requires_qa_signoff_dependency() {
     let set = load_example("release-checklist");
     let rules = graph_rules(&set);

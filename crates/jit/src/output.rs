@@ -1153,7 +1153,7 @@ pub enum BlockedReasonType {
 // Graph Response Types
 // ============================================================================
 
-/// Response for `graph downstream` command
+/// Response for `graph rdeps` command
 pub type GraphDownstreamResponse = ListEnvelope<DependentsKey, MinimalIssue, IssueScope>;
 
 /// The issue a graph traversal starts from.

@@ -129,6 +129,7 @@ impl IssueFilterArgs {
             priority,
             assignee,
             labels: &self.labels,
+            ..Default::default()
         })
     }
 }
@@ -955,6 +956,10 @@ pub enum IssueCommands {
     List {
         #[command(flatten)]
         filters: IssueFilterArgs,
+
+        /// Include archived issues alongside other states; field filters still apply
+        #[arg(long)]
+        include_archived: bool,
 
         /// Select effectively terminal issues
         #[arg(long)]

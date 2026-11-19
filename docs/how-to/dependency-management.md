@@ -274,7 +274,7 @@ jit dep rm $TASK_C $TASK_A  # Break at weakest dependency
 jit dep rm <from-id> <to-id>
 
 # Check impact before removing
-jit graph downstream <to-id>  # Who depends on this?
+jit graph rdeps <to-id>  # Who depends on this?
 ```
 
 **Restructure workflow:**
@@ -302,7 +302,7 @@ jit dep add $D $C
 # Render the entire graph, every issue as a node (an edge runs from an issue to each of its dependencies).
 # The default listing hides archived issues, so list them too.
 # Nodes are keyed by full UUID and labeled with the 8-character short ID.
-{ jit issue list --full --json; jit issue list --state archived --full --json; } | jq -s -r '"digraph deps {", (.[].issues[] | .id as $id | "  \"\($id)\" [label=\"\($id[0:8])\"];", (.dependencies[]? | "  \"\($id)\" -> \"\(.)\";")), "}"' > deps.dot
+jit issue list --include-archived --full --json | jq -r '"digraph deps {", (.issues[] | .id as $id | "  \"\($id)\" [label=\"\($id[0:8])\"];", (.dependencies[]? | "  \"\($id)\" -> \"\(.)\";")), "}"' > deps.dot
 
 # View with Graphviz
 dot -Tpng deps.dot -o deps.png
@@ -328,7 +328,7 @@ dot -Tpdf deps.dot -o deps.pdf
 ```bash
 # Render to Mermaid format
 # Node IDs are full UUIDs without hyphens; labels are short IDs
-{ jit issue list --full --json; jit issue list --state archived --full --json; } | jq -s -r 'def node: "n" + gsub("-"; ""); "graph TD", (.[].issues[] | .id as $id | "  \($id | node)[\"\($id[0:8])\"]", (.dependencies[]? | "  \($id | node) --> \(node)"))' > deps.mmd
+jit issue list --include-archived --full --json | jq -r 'def node: "n" + gsub("-"; ""); "graph TD", (.issues[] | .id as $id | "  \($id | node)[\"\($id[0:8])\"]", (.dependencies[]? | "  \($id | node) --> \(node)"))' > deps.mmd
 
 # View in Mermaid Live Editor
 # https://mermaid.live/
@@ -437,8 +437,8 @@ jit graph deps <issue-id> --depth 0
 
 **What depends on this issue?**
 ```bash
-# Find downstream dependents (alias of `jit graph rdeps`)
-jit graph downstream <issue-id>
+# Find downstream dependents
+jit graph rdeps <issue-id>
 
 # Example output:
 # Reverse dependencies of abc123:
@@ -450,7 +450,7 @@ jit graph downstream <issue-id>
 **Use case: Prioritization**
 ```bash
 # High downstream count = high priority (unblocks lots of work)
-jit graph downstream <critical-issue>
+jit graph rdeps <critical-issue>
 
 # Example decision:
 # "This issue blocks 10 others - prioritize it!"
@@ -461,20 +461,15 @@ jit graph downstream <critical-issue>
 **Identify starting points:**
 ```bash
 # Find issues with no dependencies
-jit issue list --no-dependencies
+jit issue list --no-dependencies --include-archived
 
 # Inspect each root's state and gates (jit issue status <id>) before assigning it
-# Example output:
-# Root issues (no dependencies):
-#   abc123 | Database setup
-#   def456 | Design mockups
-#   xyz789 | Requirements gathering
 ```
 
 **Use case: Work distribution**
 ```bash
 # Assign root issues to agents first
-jit issue list --no-dependencies --json | jq -r '.roots[] | .id' | \
+jit issue list --no-dependencies --include-archived --json | jq -r '.issues[] | .id' | \
   while read issue_id; do
     jit claim acquire $issue_id --agent-id agent:worker-$RANDOM
   done
@@ -506,7 +501,7 @@ jit query blocked --json | jq -r '.issues[].id' > blocked.txt
 
 # 2. For each blocker, count downstream
 for blocker in $(cat blocked.txt); do
-  count=$(jit graph downstream $blocker --json | jq '.dependents | length')
+  count=$(jit graph rdeps $blocker --json | jq '.dependents | length')
   echo "$count $blocker"
 done | sort -rn
 

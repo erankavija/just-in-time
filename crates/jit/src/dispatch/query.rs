@@ -108,3 +108,39 @@ pub mod status {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::output::{ExitCode, OutputMode};
+    use crate::test_harness::TestHarness;
+    use serde_json::Value;
+
+    #[test]
+    fn test_run_available_json_carries_found_message_and_issue_list() {
+        let harness = TestHarness::new();
+        harness.create_ready_issue("ready one");
+        let ctx = CommandContext {
+            executor: &harness.executor,
+            mode: OutputMode {
+                json: true,
+                quiet: false,
+            },
+        };
+        let mut out = Vec::new();
+        let status = dispatch(
+            QueryCommands::Available {
+                filters: IssueFilterArgs::default(),
+                full: false,
+            },
+            &ctx,
+            &mut out,
+            &mut Vec::new(),
+        );
+
+        assert_eq!(status.unwrap(), ExitCode::Success.into());
+        let printed: Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(printed["message"], "Found 1 issue(s)");
+        assert_eq!(printed["issues"].as_array().unwrap().len(), 1);
+    }
+}

@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Removed duplicate command spellings. Replacements:
   `list`, bare `query`, and `query all` → `issue list`;
   `query closed` → `issue list --closed`; `query strategic` → `issue list --strategic`;
-  `query ready` → `query available`; `graph roots` → `issue list --no-dependencies`;
+  `query ready` → `query available`; `graph roots` → `issue list --no-dependencies --include-archived`;
   top-level `rdeps` → `graph rdeps`; `item resolve` → `item show`;
   `gate eval` → `gate evaluate`; `dependency` → `dep`; `document` → `doc`;
   `graph dependencies` → `graph deps`; `graph downstream` → `graph rdeps`;
@@ -35,8 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   has no replacement), `label namespaces` and `label values` (read the
   `[namespaces.*]` tables of `.jit/config.toml`, or `jq` over
   `jit issue list --full --json`), and top-level `search` (`jit issue search`
-  and `jit item search`). Default listings omit archived issues; add
-  `jit issue list --state archived --full --json` to cover them. The
+  and `jit item search`). Use
+  `jit issue list --include-archived --full --json` to cover every issue. The
   `snapshot`, `events` and `label` groups and `doc assets` no longer exist.
 - Removed document relocation: archive previews, candidates, execution, artifact conformance,
   artifact classification and bundle discovery, destination planning, citation scanning,
@@ -1040,14 +1040,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   [...]}`, where `count` equals the length of the collection and the key is
   plural and collection-typed. A single parse path now works for every
   list/query command — agents no longer need bare-array or dual-shape
-  fallbacks. Collection keys: `issues` (`issue list`, `list`, `query
-  all`/`available`/`blocked`/`strategic`/`closed`, `issue search`, multi-id
+  fallbacks. Collection keys: `issues` (`issue list`, including
+  `--no-dependencies`, `query available`/`blocked`, `issue search`, multi-id
   `issue show`), `results` (`search`), `gates` (`gate list`), `presets` (`gate
   preset list`), `events` (`events tail`/`query`), `documents` (`doc list`),
   `assets` (`doc assets list`), `leases` (`claim list`/`status`), `namespaces`
   (`label namespaces`), `values` (`label values`), `templates` (`config
   list-templates`), `items` (`item list`/`search`), `worktrees` (`worktree
-  list`), `roots` (`issue list --no-dependencies`), `dependents` (`graph rdeps`, `rdeps`),
+  list`), `dependents` (`graph rdeps`),
   `nodes` (`graph deps`), `results` (`gate status --all`/`--limit`),
   `gates` (`gate status-all`), and `findings` (`invariant check`). Inner
   record shapes are unchanged. Where a command already carried an aggregate

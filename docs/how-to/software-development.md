@@ -330,7 +330,7 @@ jit issue list --label "milestone:v1.0" --json | \
 jit issue list --label "milestone:v1.0" --full --json | \
   jq -r '.issues[] | select(.dependencies | length > 0) | .id' | \
   while read issue; do
-    COUNT=$(jit graph downstream $issue --json | jq '.dependents | length')
+    COUNT=$(jit graph rdeps $issue --json | jq '.dependents | length')
     echo "$COUNT dependents: $issue"
   done | sort -rn | head -5
 ```
