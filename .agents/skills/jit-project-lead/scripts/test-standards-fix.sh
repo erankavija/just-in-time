@@ -54,13 +54,6 @@ trap cleanup EXIT
     git config user.email test@example.com
     git config user.name Test
     jit init > /dev/null 2>&1
-    cat >> .jit/config.toml <<'TOML'
-
-[documentation]
-development_root = "dev"
-permanent_paths = ["docs/"]
-archive_root = "dev/archive"
-TOML
 ) || { echo "ERROR: fixture init failed"; exit 2; }
 
 mk() { # title, description, extra-args... -> prints short_id

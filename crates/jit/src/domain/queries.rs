@@ -47,6 +47,15 @@ pub fn query_all(issues: &[Issue], filter: AllFilter<'_>) -> Vec<Issue> {
         .collect()
 }
 
+/// A listing hides archived issues unless their state is explicitly requested.
+pub fn query_listing(issues: &[Issue], filter: AllFilter<'_>) -> Vec<Issue> {
+    let show_archived = filter.state == Some(State::Archived);
+    query_all(issues, filter)
+        .into_iter()
+        .filter(|issue| show_archived || issue.state != State::Archived)
+        .collect()
+}
+
 /// Optional restrictions on available work; label patterns are AND-combined.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AvailableFilter<'a> {
@@ -1017,6 +1026,25 @@ mod tests {
         assert_eq!(
             ids_of(&query_all(&issues, filter)),
             ids_of(&second(&first(&issues))),
+        );
+    }
+
+    #[test]
+    fn test_query_listing_hides_archived_unless_the_state_is_requested() {
+        let visible = state_issue(0, State::Done);
+        let mut hidden = state_issue(1, State::Archived);
+        hidden.archived_from = Some(State::Done);
+        let issues = [visible.clone(), hidden.clone()];
+        assert_eq!(query_listing(&issues, AllFilter::default()), vec![visible]);
+        assert_eq!(
+            query_listing(
+                &issues,
+                AllFilter {
+                    state: Some(State::Archived),
+                    ..AllFilter::default()
+                }
+            ),
+            vec![hidden]
         );
     }
 

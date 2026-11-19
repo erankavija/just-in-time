@@ -12,20 +12,7 @@ schema = 2
 # =============================================================================
 # DOCUMENTATION LIFECYCLE
 # =============================================================================
-# Configure how JIT manages development documentation (design docs, session notes).
-# Applying the `jit-default` profile package writes this whole table from that
-# package's development-area classification, so author it only to reclassify.
-# The classification, what each key means, how its entries are matched, and what
-# an absent key resolves to: docs/reference/configuration.md, section
-# `[documentation]`.
-
-# jit:shipped-documentation-policy:begin
 [documentation]
-development_root = "dev"
-archive_root = "dev/archive"
-managed_paths = ["dev/active", "dev/studies", "dev/sessions", "dev/plans", "dev/presentations", "dev/design", "dev/benchmarks", "dev/experiments"]
-permanent_paths = ["dev/architecture", "dev/eval", "dev/vision", "dev/index.md", "dev/TESTING.md", "dev/authoring-conventions.md"]
-# jit:shipped-documentation-policy:end
 # Directory holding one document directory per issue (`<short-id>-<slug>`),
 # relative to the code checkout root. Absent: the data root's `docs` directory.
 # root = "notes/issues"

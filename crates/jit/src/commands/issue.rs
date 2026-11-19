@@ -642,31 +642,9 @@ impl<S: IssueStore> IssueOps<'_, S> {
         assignee_filter: Option<crate::domain::Assignee>,
         priority_filter: Option<Priority>,
     ) -> Result<Vec<Issue>> {
-        let issues = self.exec.storage.list_issues()?;
-
-        let filtered = issues
-            .into_iter()
-            .filter(|issue| {
-                if let Some(ref state) = state_filter {
-                    if &issue.state != state {
-                        return false;
-                    }
-                }
-                if let Some(ref assignee) = assignee_filter {
-                    if !issue.assignee.as_ref().is_some_and(|a| a == assignee) {
-                        return false;
-                    }
-                }
-                if let Some(ref priority) = priority_filter {
-                    if &issue.priority != priority {
-                        return false;
-                    }
-                }
-                true
-            })
-            .collect();
-
-        Ok(filtered)
+        self.exec
+            .queries()
+            .query_all(state_filter, assignee_filter, priority_filter, &[])
     }
 
     pub fn show_issue(&self, id: &IssueId) -> Result<Issue> {

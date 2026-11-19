@@ -176,17 +176,9 @@ fn read_document_diff_version(
     path: &str,
     revision: &str,
 ) -> Result<String> {
-    use crate::{
-        domain::artifact_plan::ArtifactVersion,
-        storage::git::{GitError, GitObjectType},
-    };
+    use crate::storage::git::{GitError, GitObjectType};
 
-    let version = reader.resolve_commit(revision)?.into_version(revision)?;
-    let ArtifactVersion::Pinned(commit) = version else {
-        return Err(anyhow!(
-            "internal error: commit resolution returned a working tree version"
-        ));
-    };
+    let commit = reader.resolve_commit(revision)?.into_commit(revision)?;
     let object_name = format!("{}:{path}", commit.as_str());
     let object = reader
         .read(&object_name)?
@@ -1894,6 +1886,105 @@ mod tests {
     };
     use crate::test_utils::document_reference;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn test_state_transitions_preserve_repository_files_and_document_references() {
+        use crate::domain::{Priority, State};
+        use crate::storage::IssueStore;
+        use std::collections::BTreeMap;
+
+        fn files(
+            root: &std::path::Path,
+            directory: &std::path::Path,
+        ) -> BTreeMap<std::path::PathBuf, Vec<u8>> {
+            std::fs::read_dir(directory)
+                .unwrap()
+                .flat_map(|entry| {
+                    let path = entry.unwrap().path();
+                    if path.is_dir() {
+                        files(root, &path)
+                    } else {
+                        let relative = path.strip_prefix(root).unwrap();
+                        if relative.starts_with(".jit") && !relative.starts_with(".jit/docs") {
+                            BTreeMap::new()
+                        } else {
+                            BTreeMap::from([(
+                                relative.to_path_buf(),
+                                std::fs::read(&path).unwrap(),
+                            )])
+                        }
+                    }
+                })
+                .collect()
+        }
+
+        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(
+            "[worktree]\nenforce_leases = \"off\"\n",
+        )
+        .unwrap();
+        let id = executor
+            .issues()
+            .create_issue(
+                "Stable files".into(),
+                String::new(),
+                Priority::Normal,
+                vec![],
+                vec![],
+                None,
+                None,
+                None,
+                false,
+            )
+            .unwrap()
+            .issue
+            .id;
+        let directory = executor
+            .documents()
+            .resolve_issue_document_directory(&id)
+            .unwrap();
+        let owned = directory.path;
+        std::fs::create_dir_all(owned.join("assets")).unwrap();
+        std::fs::write(
+            owned.join("plan.md"),
+            "[asset](assets/image.bin)\n[external](../../../reference.md)",
+        )
+        .unwrap();
+        std::fs::write(owned.join("assets/image.bin"), [0, 255, 42]).unwrap();
+        std::fs::write(repo.path().join("reference.md"), "External reference").unwrap();
+        executor
+            .documents()
+            .add_document_reference(&id, "reference.md", None, None, None, true)
+            .unwrap();
+        let original = executor.storage.load_issue(&id).unwrap();
+        let before = files(repo.path(), repo.path());
+        let states = State::ALL;
+        let mut reached = std::collections::HashSet::new();
+        for source in states {
+            for target in states {
+                let mut issue = original.clone();
+                issue.state = source;
+                issue.archived_from = (source == State::Archived).then_some(State::Done);
+                std::fs::write(
+                    repo.path().join(format!(".jit/issues/{id}.json")),
+                    serde_json::to_vec(&issue).unwrap(),
+                )
+                .unwrap();
+                if crate::test_utils::transition_issue(&executor, &id, target).is_ok() {
+                    reached.insert(target);
+                }
+                assert_eq!(
+                    files(repo.path(), repo.path()),
+                    before,
+                    "{source:?} -> {target:?}"
+                );
+                assert_eq!(
+                    executor.storage.load_issue(&id).unwrap().documents,
+                    original.documents
+                );
+            }
+        }
+        assert!(states.iter().all(|state| reached.contains(state)));
+    }
 
     /// Explicit commit, then pinned commit, then working tree select the
     /// bytes read, byte for byte.

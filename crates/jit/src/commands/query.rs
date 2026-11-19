@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::domain::list_envelope::{collection_keys, ListEnvelope};
-use crate::domain::queries::{query_all, AllFilter};
+use crate::domain::queries::{query_all, query_listing, AllFilter};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -168,6 +168,11 @@ impl<S: IssueStore> QueryOps<'_, S> {
         Ok(crate::domain::queries::query_closed(&issues))
     }
 
+    /// Complete issue input for graph captures, including hidden states.
+    pub fn capture_issues(&self) -> Result<Vec<Issue>> {
+        self.exec.storage.list_issues()
+    }
+
     /// Query all issues with optional filters
     ///
     /// `label_filters` is repeatable and AND-combined: an issue is kept only
@@ -180,11 +185,11 @@ impl<S: IssueStore> QueryOps<'_, S> {
         priority_filter: Option<Priority>,
         label_filters: &[String],
     ) -> Result<Vec<Issue>> {
-        let issues = self.exec.storage.list_issues()?;
+        let issues = self.capture_issues()?;
         label_filters
             .iter()
             .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;
-        Ok(crate::domain::queries::query_all(
+        Ok(query_listing(
             &issues,
             crate::domain::queries::AllFilter {
                 state: state_filter,
@@ -237,7 +242,7 @@ impl<S: IssueStore> QueryOps<'_, S> {
             .labels
             .iter()
             .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;
-        Ok(query_all(&self.query_strategic()?, filter))
+        Ok(query_listing(&self.query_strategic()?, filter))
     }
 
     /// Aggregate filtered issues into the counts-by-state
@@ -283,13 +288,14 @@ impl<S: IssueStore> QueryOps<'_, S> {
         &self,
         filter: AllFilter<'_>,
     ) -> Result<crate::commands::StateRollup> {
-        let issues = self.query_all(
-            filter.state,
-            filter.assignee,
-            filter.priority,
-            filter.labels,
-        )?;
-        Ok(crate::commands::StateRollup::from_issues(&issues))
+        filter
+            .labels
+            .iter()
+            .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;
+        let issues = self.exec.storage.list_issues()?;
+        Ok(crate::commands::StateRollup::from_issues(&query_all(
+            &issues, filter,
+        )))
     }
 
     /// Query closed issues, narrowed by every supplied field filter.
@@ -298,7 +304,7 @@ impl<S: IssueStore> QueryOps<'_, S> {
             .labels
             .iter()
             .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;
-        Ok(query_all(&self.query_closed()?, filter))
+        Ok(query_listing(&self.query_closed()?, filter))
     }
 }
 

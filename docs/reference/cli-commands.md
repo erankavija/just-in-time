@@ -211,236 +211,6 @@ Error: `--divergence` is not a `jit validate` flag. Use `jit validate --branch-d
 namespaces`, `jit label values`) — it never touches an issue's labels. See
 `jit label --help`.
 
-## Archive planning and execution
-
-The `archive` command group previews dependency-aware plans by default and
-executes only when `--execute` is explicit:
-
-```bash
-jit archive document dev/active/design.md
-jit archive document dev/active/design.md --json
-jit archive container 2f84c930
-jit archive container 2f84c930 --json
-jit archive candidates
-jit archive candidates --json
-jit archive document dev/active/design.md --execute
-jit archive container 2f84c930 --execute --json
-```
-
-Both target forms, with or without `--execute`, use the same planner. Without
-`--execute`, they are read-only: the preview reads one repository snapshot
-without taking the write lock and reports the plan execution would apply to it.
-A document target
-includes its recursively supported local bundle. A container target includes
-documents attached to the container and its resolved-hierarchy descendants,
-plus the files under their artifact directories, which they own by location;
-ordinary sequencing dependencies do not define membership.
-
-Human output reports the same target, policy status, eligibility, action counts,
-artifacts, owners, embedded edges, reference changes, pending deletions,
-evidence, warnings, and blockers as JSON. User-facing issue identifiers are
-short IDs. JSON retains full durable IDs in owner and target records.
-
-For a preview, `--json` prints the schema-version-1 artifact-plan object directly. Its top-level
-fields are `schema_version`, `target`, `destination_root`, `eligible`,
-`policy_status`, `action_counts`, `count`, `artifacts`, `blockers`,
-`plan_warnings`, and `advisory`; each artifact entry also names its structured diagnostics
-`plan_warnings`. Execution results use the same field name. A preview does not
-add a `message` field. Artifact order is deterministic
-by normalized source path and version. Each blocker carries `code` and `path`;
-a blocker caused by lifecycle state (`non-terminal-target`,
-`document-non-terminal-owner`) additionally carries a `guidance` string naming
-the permitted next action.
-
-A preview, a candidate listing, and an execution each report the in-content
-citations a relocation would break in an advisory section beside the plan,
-JSON `advisory.citations` and human `Advisory citations`, read from the
-declared `citation_scan_roots` universe — the repository-relative directories
-and files whose text the scan reads, which need not lie under the development
-root ([Citation scan roots](configuration.md#citation-scan-roots)). A preview
-or a candidate listing scans that universe once, after planning settles, over
-every artifact of its final plans; an execution scans it once per attempt, over
-that attempt's plan, before it writes anything. Each looks every artifact up in
-the result. Only a relocating artifact is reported: each entry names its
-`artifact` source and lists every citation in `locations`, spelled
-`<citing path>:<line>:<column>` with a 1-based line and column. A citation is
-text naming the moving path whole, so text naming a longer path that ends with
-it — the destination the relocation publishes, or an unrelated path — reports
-nothing, and repointing a citation to the destination removes it from the
-section. The same text's Markdown links — inline, angle-bracket, or by
-reference — are also resolved from the citing file's directory, so a relative
-link such as `[plan](plan.md)` is a citation of the path it reaches, located
-where its destination is written; a link whose destination already spells the
-path whole is one citation. The section is advisory: the scan reads live files outside the
-plan's captured snapshot, so the plan never depends on it, and eligibility,
-`--execute`, and issue transitions all behave as they would with no citation
-present. Execution relocates bytes and relinks document records while rewriting
-no document content, so a citing file survives byte for byte and keeps a stale
-citation until an adopter edits it. Because execution scans before its run,
-it reports the section a preview reports over the same live files, including
-the stale citations the run leaves. A scan that fails, for example on a file
-name that is not UTF-8 under a citation root, fails the command, and an
-execution then writes nothing.
-
-`jit archive candidates` is the read-only container report. It lists every
-effectively terminal issue — `Done`, `Rejected`, or `Archived` from one of those
-— whose `type:*` is configured at a non-leaf level of the live
-`[type_hierarchy]`; it does not hardcode type names. This is the same predicate
-the direct archive path gates coupled retirement on, so an Archived-from-terminal
-container it would reconcile also appears here. Active, untyped, unknown-type,
-leaf, and Archived issues whose pre-archive state was non-terminal are excluded. Each selected container is
-fully evaluated through the same resolved-hierarchy planner as `archive
-container`, including zero-document containers and ineligible plans. Ordinary
-sequencing edges do not enlarge a candidate's resolved subtree. Every candidate
-is planned in one read session that shares one capture budget, so a repository
-whose candidates together read more than that budget allows fails the whole
-listing with the capture budget error instead of reporting a partial list.
-
-The JSON shape is exactly
-`{"schema_version":1,"count":N,"candidates":[...],"advisory":{...}}`, with one
-advisory citation section covering every candidate's artifacts. Every entry in
-`candidates` is the complete schema-version-1 target-plan object described
-above, not a summary: policy status, ownership, action counts, artifacts,
-evidence, warnings, and all blockers (including destination conflicts) remain
-available. The structured diagnostic list is named `plan_warnings` on each
-plan and artifact entry. Human output renders the identical evaluated list and
-retains the reasons an entry is ineligible. Candidate order is deterministic by full target
-ID, while the human view identifies targets by short ID.
-
-An issue-linked path that exists but is not a regular file or symbolic link
-(for example, a directory) is represented in its target plan with action
-`block` and blocker `unsupported-artifact-type`; it does not abort the report
-or omit other candidates. Direct document and container previews use the same
-diagnostic, and `--execute` refuses the ineligible plan without mutation.
-A supported local reference whose target is a directory is navigation: the
-target contributes no artifact entry, no edge, and no warning, leaving the
-referencing plan's eligibility untouched. A reference target that is a symbolic
-link is evidenced as the link itself, so one pointing at a directory is
-inventoried and blocked as `symlink-artifact`. Unexpected metadata or storage
-failures still fail planning instead of being converted into this blocker.
-
-The configured development root bounds every plan, and which areas inside it
-are managed or permanent is repository policy (see [Development-area
-classification](configuration.md#development-area-classification)). A selected
-root the development root does not contain is retained: the plan schedules no
-destination for it, leaves its source in place, and carries
-`outside-development-root` evidence. The `unmanaged-selected-root` blocker
-names a selected root the development root contains but no configured area
-matches, so a retained out-of-root artifact reports none. Discovery also stops
-at such an artifact instead of following the references inside it, so a linked
-source file, script, agent asset, or repository-root document keeps its single
-copy and draws nothing further into the plan.
-
-The candidates command has no age, retention, category, suggestion, or default
-target behavior, and it has no `--execute` form. It never writes artifacts,
-issue records, or events. Missing and partial documentation policy therefore
-remain `unconfigured` and `incomplete`; they are reported rather than filled by
-mutation-authorizing defaults. The shared planner also preserves its detailed
-semantics here: the development-root boundary above holds unchanged, an
-unmanaged embedded dependency carries `unmanaged-path` evidence and can only
-copy or retain, and sources already beneath the configured archive root are
-evaluated as already existing — direct roots retain, relative dependencies of
-relocated parents copy to the current mirror, and root-relative or
-staying-parent dependencies retain.
-
-A blocked preview is still a successful read-only command and exits zero. Check
-`eligible`, then inspect target-level and per-artifact `blockers`. In particular,
-an absent `[documentation]` table reports `policy_status = "unconfigured"`; a
-partial table reports `"incomplete"`. Neither state silently receives defaults
-that would make the plan eligible, and the human view explicitly says archival
-execution is disabled.
-
-`--execute` never accepts a saved preview as input. It acquires the repository
-write guard, recomputes the plan from current issue and filesystem state, and
-refuses an ineligible result. A container must be effectively terminal
-(`Done`/`Rejected`, or already `Archived` retired from one of those, which keeps
-a reconciling rerun eligible); a non-terminal container is blocked with
-`non-terminal-target`. A document target is refused while any direct or supported
-embedded-closure owner is non-terminal (an owner archived from a terminal state
-counts as terminal); a managed document with no owner remains eligible and
-reports `no-owner` as informational evidence. When a blocker is caused by
-lifecycle state, the refusal — in both the human message and the JSON blocker's
-`guidance` field — names the permitted next action: complete or reject the
-container, then re-run archival; a target already `Archived` from a
-non-terminal state first revives to its recorded pre-archive state
-(`jit issue update <id> --state <origin>`), then completes or rejects.
-
-A successful container execution retires the container into the `Archived`
-lifecycle state as its final durable step, recording the terminal state it came
-from so it stays effectively terminal (see
-[States](../concepts/core-model.md#states)). This is the only place the archive
-command touches lifecycle state; the document relocation, `.jit-container`
-marker, and `artifact_archive_executed` event are otherwise independent of it. A
-rerun of an already-archived container reconciles to a no-op and does not
-re-emit the transition.
-
-For a container target, the preferred destination root is
-`<archive_root>/<container-short-id>-<slug>/`, where `<archive_root>` is the
-repository-authored policy value rather than a built-in path. `<slug>` is the
-value of the container's single membership label — its single `type:*` label's
-membership namespace from `[type_hierarchy].label_associations` — lowercased,
-with each run of non-alphanumeric characters collapsed to `-` and the result
-bounded at 48 characters. Every other shape, including a membership value that
-normalizes to nothing, gives the bare `<archive_root>/<container-short-id>/`.
-Labels and the short id are the whole input to that name, so retitling a
-container leaves its destination where it is.
-
-Every archived artifact beneath that container root keeps its path relative to
-the configured `development_root`. For example, with `development_root = "dev"`,
-archiving `dev/active/<name>.md` publishes
-`<archive_root>/<container-short-id>-<slug>/active/<name>.md`. Document archival
-has no container root, so it strips only `development_root` and retains every
-component beneath it. A source outside the development-root boundary remains at
-its source and receives no archive destination.
-
-Execution creates a `.jit-container` marker containing the resolved full
-container ID followed by a newline. The short ID and marker-recorded full ID
-remain authoritative; the suffix is only a human-readable aid. Before choosing
-a preferred root, planning scans the archive root's immediate non-symlink
-directories for that exact full-ID marker. One match freezes and reuses the
-existing directory even after the container's membership label changes. Multiple
-matches block with deterministic `destination-conflict` findings. If no marker
-matches, planning resolves to the preferred root. A marker naming another
-container, or a markerless resolved directory with unaccounted entries, also
-blocks. The marker's `ArchivePublication.source` is
-`null` because it is executor-generated ownership metadata, not a copied or
-moved repository artifact.
-
-Execution verifies each source against its recorded SHA-256 and size and
-validates supported local links in the proposed mirror layout. It then publishes
-one redo record
-([Publication and Recovery](storage-format.md#publication-and-recovery))
-holding the new mirror files, the plan's unpinned reference changes with cached
-asset metadata cleared for the moved references, one `artifact_archive_executed`
-event, and the removal of each planned source whose SHA-256 and size still match
-the recorded identity. A destination is
-written only where it was absent; an occupied destination with different content
-fails execution.
-
-A source edited after planning is a non-fatal `deletion-failed` warning; the
-source remains. Execution adopts identical occupied mirror content, records an
-unrecorded adopted state with one reconciling event, discovers residual sources
-through the inverse mirror layout, and retries only safe remaining work. A
-stable no-op rerun appends no event.
-
-For execution, `--execute --json` prints a distinct schema-version-1 execution
-result. Its top-level fields are `schema_version`, `target`,
-`destination_root`, `publications`, `reference_changes`, `planned_deletions`,
-`deleted_sources`, `plan_warnings`, `event_appended`, `reconciling`, and
-`advisory`.
-`publications` reports each newly published or newly adopted destination with
-its source, SHA-256/byte-size identity, and `adopted` flag. The two deletion
-arrays distinguish removals recorded before
-attempt from sources actually removed. `event_appended` says whether this run
-created an archive commit record; `reconciling` identifies a record that covers
-durable adopted state from an interruption or externally replaced identical
-content. Human execution output prints publication, reference-change, and
-deletion counts followed by one `warning:` line per warning.
-
-An ineligible `--execute` is an error: it exits non-zero and performs no
-publication, reference update, archive event, or source deletion. This differs
-from a blocked preview, which exits zero because it only reports the plan.
-
 ## Global Options
 
 ### Multi-Value Arguments
@@ -518,8 +288,7 @@ jit init [--profile <SELECTOR>]... [--values-file <PATH>] [--set NAME=VALUE]...
 A plain `jit init` writes the structural minimum: `config.toml` carries the
 schema version and the project name slugged from the directory, beside the
 empty gate and invariant registries, the event log, and the index. A type
-hierarchy, a label-namespace registry, item kinds, validation defaults and a
-development-area classification are declarations, and a repository obtains them
+hierarchy, a label-namespace registry, item kinds and validation defaults are declarations, and a repository obtains them
 by applying a profile package that carries them — `jit-default` for the generic
 vocabulary. Read a package directory's `manifest.toml` to see which taxonomy it
 declares before choosing one.
@@ -2598,6 +2367,11 @@ filter narrows the command's result by AND. For example, `query available
 --assignee agent:worker-1` returns no issues because available work is unassigned.
 `query divergence` does not take field filters.
 
+Default issue listings omit `Archived`. Select `--state archived` to list them.
+The server applies the same policy at `GET /api/issues`; request
+`GET /api/issues?state=archived` for Archived issues. Graph captures include every
+state.
+
 ### Subcommands
 
 | Subcommand | Alias | Description |
@@ -3843,7 +3617,7 @@ INTERMEDIATE key returns the whole subtree at that point rather than erroring
 jit config get type_hierarchy.strategic_types
 # ["milestone", "epic"] (pretty-printed; a single scalar prints bare)
 
-jit config get documentation.development_root
+jit config get documentation.root
 # dev
 
 jit config get namespaces.type.unique
@@ -3851,7 +3625,7 @@ jit config get namespaces.type.unique
 
 # An intermediate key: the whole section.
 jit config get documentation --json
-# {"key": "documentation", "value": {"development_root": "dev", ...}}
+# {"key": "documentation", "value": {"root": "notes/issues"}}
 
 # Worktree and coordination settings resolve from the repo config, then
 # their built-in defaults.

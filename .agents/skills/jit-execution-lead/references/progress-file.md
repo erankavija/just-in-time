@@ -25,5 +25,5 @@ Persist the wave plan to `progress.json` in the epic's artifact directory, resol
 
 Update after every wave: advance `current_wave`, set per-issue `status`, record
 `rework_counts`, `escalations`, and each finding you defer as a
-`surfaced_pitfalls` entry. Commit it with the tracker state. On epic completion, archive it per the project's
-documentation config.
+`surfaced_pitfalls` entry. Commit it with the tracker state. Retain it in the
+container’s document directory after completion.

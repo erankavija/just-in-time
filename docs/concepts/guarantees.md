@@ -95,7 +95,7 @@ recovery boundary, and every mutating command passes through it — as does
 **How one file lands:**
 
 A replacement stages its bytes beside the target under a unique `.tmp` name,
-syncs them, and renames onto the target. Keeping both paths in one directory
+syncs them, and renames onto the Keeping both paths in one directory
 makes the rename a same-filesystem operation, so readers never observe a
 partially written replacement (`crates/jit/src/storage/atomic_write.rs`).
 
@@ -236,7 +236,6 @@ Issue assignment (`jit issue assign` / `jit issue claim` / `jit issue release` /
 ✅ Dependency management  
 ✅ Quality gates (automated and manual)  
 ✅ Issue assignment (`jit issue assign` / `jit issue claim` / `jit issue release` / `jit issue unassign`)  
-✅ `jit archive document` / `jit archive container` (subject to the repository's documentation policy and archive checks)<br>
 ✅ Event logging and queries  
 ✅ Status and visualization  
 
@@ -418,7 +417,6 @@ worktree of the repository.
 ├── gate-runs/
 │   ├── <issue-id>/<run-id>.json
 │   └── verdicts/<gate-key>/<inputs-digest>.json
-├── archive-evidence/<target-key>.json
 ├── tmp/                      # Scratch space; git-ignored
 │   └── redo.record           # A pending mutation's commit point
 └── events.jsonl              # Append-only event log
@@ -431,8 +429,8 @@ worktree of the repository.
 ```
 
 Latest gate views load the run named by the issue's gate state; verdict reuse
-loads the record for that gate and inputs. Archive operations read evidence by
-target. These reads address records directly rather than reconstructing state
+loads the record for that gate and inputs.
+These reads address records directly rather than reconstructing state
 from history. The [storage-format reference](../reference/storage-format.md)
 defines their paths and publication boundaries.
 

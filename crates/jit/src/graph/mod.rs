@@ -124,23 +124,10 @@ pub struct DependencyGraph<'a, T: GraphNode> {
     dependents: HashMap<&'a T::Id, Vec<&'a T>>,
 }
 
-#[cfg(test)]
-thread_local! {
-    static CONSTRUCTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// The number of [`DependencyGraph::new`] calls this thread has made.
-#[cfg(test)]
-pub(crate) fn constructions_on_this_thread() -> usize {
-    CONSTRUCTIONS.with(std::cell::Cell::get)
-}
-
 impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     /// Create a new dependency graph from a list of nodes, building its
     /// reverse-dependency index in O(V + E log E).
     pub fn new(nodes: &[&'a T]) -> Self {
-        #[cfg(test)]
-        CONSTRUCTIONS.with(|count| count.set(count.get() + 1));
         let nodes_map: HashMap<T::Id, &'a T> = nodes
             .iter()
             .map(|node| (node.id().clone(), *node))

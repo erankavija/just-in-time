@@ -178,8 +178,7 @@ List of design documents, notes, and artifacts linked to this issue.
 ]
 ```
 
-Documents can be versioned via git, included in dependency-aware archival with
-`jit archive document` or `jit archive container`, and validated for broken
+Documents can be versioned via git and validated for broken
 links.
 
 #### Context - Agent Metadata
@@ -792,7 +791,7 @@ gate statuses before entering this state.
 **Rejected**: Closure outcome for work not implemented. It bypasses dependency
 and gate checks. Common reasons: duplicate, won't-fix, invalid, out-of-scope.
 
-**Archived**: A retired issue, parked out of active views. Reachable from any state, and **terminality-preserving**: it records the state it was entered from (its origin) and keeps whatever that state meant for dependents. An issue archived from a terminal state (`Done`/`Rejected`) stays effectively terminal — it keeps satisfying its dependents and counts toward delivery in container rollups by its origin. An issue archived from a non-terminal state does not satisfy dependents and counts as open. Archived issues are never themselves in the readiness set. Reviving an archived issue restores its recorded origin state exactly (a completed issue archived from `Done` revives only to `Done`), so the archive round-trip cannot move work back into an active state. `Archived` is a lifecycle state and is distinct from `jit archive`, which relocates linked and location-owned documents on disk (see [Archive planning and execution](../reference/cli-commands.md#archive-planning-and-execution)).
+**Archived**: A retired issue, excluded from default issue listings. Request it with `jit issue list --state archived`. Reachable from any state, and **terminality-preserving**: it records the state it was entered from (its origin) and keeps whatever that state meant for dependents. An issue archived from a terminal state (`Done`/`Rejected`) stays effectively terminal — it keeps satisfying its dependents and counts toward delivery in container rollups by its origin. An issue archived from a non-terminal state does not satisfy dependents and counts as open. Archived issues are never themselves in the readiness set. Reviving an archived issue restores its recorded origin state exactly (a completed issue archived from `Done` revives only to `Done`), so the archive round-trip cannot move work back into an active state.
 
 ### Completion and Rejection Outcomes
 
@@ -824,7 +823,7 @@ do not rely on it to prohibit a later explicit state update.
 - `→ Done`: `jit issue update --state done` checks dependencies and gate statuses
 - `→ Gated`: A `done` request with unpassed gates is diverted here
 - `Any State → Rejected`: Via `jit issue reject` (bypasses gates)
-- `Any State → Archived`: Via `jit issue update --state archived` (retires the issue and records its origin; bypasses gates). A successful `jit archive container` also retires its container to `Archived` as its final step.
+- `Any State → Archived`: Via `jit issue update --state archived` (retires the issue and records its origin; bypasses gates).
 - `Archived → origin`: Reviving via `jit issue update --state <origin>` restores the recorded pre-archive state exactly. Any other target is refused, naming the origin as the only legal revive target.
 
 ### Gate Bypass for Rejected

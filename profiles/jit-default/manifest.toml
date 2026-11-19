@@ -1,7 +1,6 @@
 # The generic domain vocabulary a repository needs to be usable: a four-level
 # type hierarchy, the label namespace registry, the addressable item kinds, the
-# strategic types, the validation defaults, and the documentation-area
-# classification. Everything here is a declaration an adopter may edit after
+# strategic types and the validation defaults. Everything here is a declaration an adopter may edit after
 # application; the package carries no asset, no gate, no template and no rule,
 # so it states what a repository's vocabulary is and nothing about how its work
 # is sequenced.
@@ -297,107 +296,6 @@ link-namespaces = ["enforces"]
 scope = "project"
 source = { toml = ".jit/gates.toml", table = "gates", id-field = "key", text-field = "description" }
 source-of-truth = "registry-first"
-
-# =============================================================================
-# DOCUMENTATION LIFECYCLE
-# =============================================================================
-# Where development documents live, and what archiving one does. An artifact
-# under a managed path MOVES under the archive root when its owning issue is
-# archived; an artifact under a permanent path is COPIED there and keeps its
-# source. Paths match by prefix: a directory entry classifies everything
-# beneath it, a file entry classifies that one file. The development-root files
-# below are named one at a time because an entry for the root itself would
-# cover every area under it.
-#
-# Reclassify freely: these are the adopter's areas, not engine policy.
-
-[[contribution]]
-kind = "scalar"
-target = "documentation-development-root"
-value = "dev"
-
-[[contribution]]
-kind = "scalar"
-target = "documentation-archive-root"
-value = "dev/archive"
-
-# Revision-specific work products of terminal issues: archiving the owning
-# issue takes them with it.
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-managed-paths"
-value = "dev/active"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-managed-paths"
-value = "dev/studies"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-managed-paths"
-value = "dev/sessions"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-managed-paths"
-value = "dev/plans"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-managed-paths"
-value = "dev/presentations"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-managed-paths"
-value = "dev/design"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-managed-paths"
-value = "dev/benchmarks"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-managed-paths"
-value = "dev/experiments"
-
-# Living documentation, a configured item-kind source, or documented
-# invocation paths: each keeps its source where readers and configuration
-# already point. The trailing entries are the development-root files that
-# belong to no area, classified one path at a time.
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-permanent-paths"
-value = "dev/architecture"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-permanent-paths"
-value = "dev/eval"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-permanent-paths"
-value = "dev/vision"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-permanent-paths"
-value = "dev/index.md"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-permanent-paths"
-value = "dev/TESTING.md"
-
-[[contribution]]
-kind = "set-string"
-target = "documentation-permanent-paths"
-value = "dev/authoring-conventions.md"
 
 # =============================================================================
 # WHAT THIS PACKAGE LEAVES TO THE ADOPTER

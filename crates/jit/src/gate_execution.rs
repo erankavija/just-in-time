@@ -1231,11 +1231,6 @@ mod tests {
                 &crate::test_utils::issue_id(1),
                 &crate::test_utils::gate_run_id(1),
             ),
-            VirtualPath::archive_evidence_record(
-                &crate::domain::artifact_plan::PlanTarget::Document {
-                    path: "doc.md".into(),
-                },
-            ),
             VirtualPath::INDEX,
         ];
         let written = records

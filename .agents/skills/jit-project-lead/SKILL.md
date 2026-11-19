@@ -34,10 +34,9 @@ leads.
 
 ## Charter
 
-The charter holds the vision and the decision log. It lives at
-`<first permanent_paths entry>/<anchor-short-id>-charter.md`, starts from
-`references/charter-template.md`, and is linked to the anchor with
-`jit doc add`.
+The charter holds the vision and the decision log. Save `charter.md` in the
+anchor issue’s directory resolved by `jit doc dir <anchor-id>`, starting from
+`references/charter-template.md`.
 
 - **Vision:** two to five sentences stating what the project is for, the
   outcome it must deliver, and the standard a child container's work is judged
@@ -99,8 +98,9 @@ scripts/standards-fix.sh --findings findings.jsonl > applied.jsonl
 Both scripts default the code root and the store to what jit resolves, so they run
 from a linked worktree; `[<code-root>] [--store <store>]` override either.
 
-The scan covers every issue and every in-scope document; each script's header
-lists its rules and output. The fix applies the mechanical corrections through
+The scan covers every issue in every state, adopter documentation under `docs/`,
+and the directory `jit doc dir` resolves for each issue that is not done. Each
+script's header lists its rules and output. The fix applies the mechanical corrections through
 the jit CLI. Report two lists: what was fixed, and the judgment findings, which
 are candidates for you or the owner to decide. Exit 2 from either script is an
 environment error.

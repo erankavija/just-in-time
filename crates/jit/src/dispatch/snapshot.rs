@@ -19,7 +19,7 @@ fn export<S: HandlerStore>(
         .resolve(|prefix| ctx.executor.issues().resolve_issue_id(prefix))?;
     let snapshot_format = SnapshotFormat::parse(&args.format)
         .with_context(|| format!("Invalid format: {}", args.format))?;
-    let source_mode = ctx.executor.archive().determine_snapshot_source_mode(
+    let source_mode = ctx.executor.snapshots().determine_snapshot_source_mode(
         args.at.as_deref(),
         args.working_tree,
         args.committed_only,
@@ -29,7 +29,7 @@ fn export<S: HandlerStore>(
         ctx.executor.validation().validate_silent()?;
     }
 
-    let (result, warnings) = ctx.executor.archive().export_snapshot(
+    let (result, warnings) = ctx.executor.snapshots().export_snapshot(
         &std::env::current_dir()?,
         &snapshot_scope,
         &source_mode,

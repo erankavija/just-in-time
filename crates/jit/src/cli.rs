@@ -356,10 +356,6 @@ pub enum Commands {
     #[command(subcommand, visible_alias = "document")]
     Doc(DocCommands),
 
-    /// Preview dependency-aware artifact archival plans
-    #[command(subcommand)]
-    Archive(ArchiveCommands),
-
     /// Graph query commands
     #[command(subcommand)]
     Graph(GraphCommands),
@@ -1881,39 +1877,6 @@ pub enum DocCommands {
     },
 }
 
-/// Dependency-aware archive planning commands; mutation requires `--execute`.
-#[derive(Subcommand)]
-pub enum ArchiveCommands {
-    /// Fully evaluate every effectively terminal configured non-leaf container
-    /// (Done, Rejected, or Archived from one of those) without mutation;
-    /// `--json` emits schema version 1 with count and complete candidate plans
-    Candidates,
-
-    /// Preview archival of one repository-relative document and its supported bundle
-    ///
-    /// `--json` emits the binding schema-version-1 plan.
-    Document {
-        /// Repository-relative document or opaque artifact path
-        path: String,
-
-        /// Recompute under the repository write guard and execute the eligible plan
-        #[arg(long)]
-        execute: bool,
-    },
-
-    /// Preview archival of all issue-linked artifacts in a container subtree
-    ///
-    /// `--json` emits the binding schema-version-1 plan.
-    Container {
-        /// Container issue ID or unique prefix
-        id: String,
-
-        /// Recompute under the repository write guard and execute the eligible plan
-        #[arg(long)]
-        execute: bool,
-    },
-}
-
 #[derive(Subcommand)]
 pub enum AssetCommands {
     /// List assets for a document
@@ -2754,7 +2717,6 @@ impl Commands {
             Self::Dep(command) => command.requires_recovery_dispatch(),
             Self::Gate(command) => command.requires_recovery_dispatch(),
             Self::Doc(command) => command.requires_recovery_dispatch(),
-            Self::Archive(command) => command.requires_recovery_dispatch(),
             Self::Config(command) => command.requires_recovery_dispatch(),
             Self::Claim(command) => command.requires_recovery_dispatch(),
             Self::Hooks(command) => command.requires_recovery_dispatch(),
@@ -2791,7 +2753,6 @@ impl Commands {
             Self::Gate(command) => command.coordinates_claims_first(),
             Self::Events(command) => command.coordinates_claims_first(),
             Self::Doc(command) => command.coordinates_claims_first(),
-            Self::Archive(command) => command.coordinates_claims_first(),
             Self::Graph(command) => command.coordinates_claims_first(),
             Self::Query(QueryArgs {
                 subcommand: Some(command),
@@ -2914,15 +2875,6 @@ impl AssetCommands {
     fn requires_recovery_dispatch(&self) -> bool {
         match self {
             Self::List { rescan, .. } => *rescan,
-        }
-    }
-}
-
-impl ArchiveCommands {
-    fn requires_recovery_dispatch(&self) -> bool {
-        match self {
-            Self::Document { execute, .. } | Self::Container { execute, .. } => *execute,
-            Self::Candidates { .. } => false,
         }
     }
 }
@@ -3089,14 +3041,6 @@ impl AssetCommands {
     }
 }
 
-impl ArchiveCommands {
-    fn coordinates_claims_first(&self) -> bool {
-        match self {
-            Self::Candidates { .. } | Self::Document { .. } | Self::Container { .. } => false,
-        }
-    }
-}
-
 impl GraphCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
@@ -3217,9 +3161,6 @@ mod recovery_dispatch_tests {
 
     const CLI_LEAF_COMMANDS: &[&str] = &[
         "apply",
-        "archive candidates",
-        "archive container",
-        "archive document",
         "claim acquire",
         "claim force-evict",
         "claim heartbeat",

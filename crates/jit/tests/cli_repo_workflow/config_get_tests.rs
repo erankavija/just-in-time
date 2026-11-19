@@ -41,9 +41,7 @@ strictness = "loose"
 default_type = "task"
 
 [documentation]
-development_root = "dev"
-managed_paths = ["dev/active", "dev/studies"]
-archive_root = "dev/archive"
+root = "notes"
 
 [namespaces.type]
 description = "Issue type"
@@ -164,11 +162,7 @@ fn test_get_whole_section_returns_subtree() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     let parsed: serde_json::Value = serde_json::from_str(&stdout).expect("valid JSON output");
     assert_eq!(parsed["key"], "documentation");
-    assert_eq!(parsed["value"]["development_root"], "dev");
-    assert_eq!(
-        parsed["value"]["managed_paths"],
-        serde_json::json!(["dev/active", "dev/studies"])
-    );
+    assert_eq!(parsed["value"]["root"], "notes");
 }
 
 // ---------------------------------------------------------------------------

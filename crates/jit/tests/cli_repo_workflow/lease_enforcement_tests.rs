@@ -50,13 +50,7 @@ const REFUSES: &[(&str, &str)] = &[
 ];
 
 /// Leaves that write a leased issue by a path [`EXEMPT_PATHS`] proves.
-const EXEMPT: &[&str] = &[
-    "archive container",
-    "archive document",
-    "issue release",
-    "recover",
-    "validate",
-];
+const EXEMPT: &[&str] = &["issue release", "recover", "validate"];
 
 /// Mutating leaves that write no existing issue record, run in order against one
 /// repository.
@@ -106,7 +100,6 @@ const NO_RECORD_WRITERS: &[(&str, &str, &str)] = &[
 /// Leaves the production classifier opens no mutation session for, with arguments
 /// that parse. `worktree exec` writes nothing itself; its child is the caller's.
 const READ_ONLY: &[(&str, &str)] = &[
-    ("archive candidates", ""),
     ("claim list", ""),
     ("claim status", ""),
     ("config get", "worktree.enforce_leases"),
@@ -206,11 +199,6 @@ const EXEMPT_PATHS: &[(&str, &str, ExemptProof)] = &[
         fix_reduces_a_leased_issue,
     ),
     (
-        "archive --execute",
-        "targets are terminal, and it leaves a non-terminal record alone",
-        archive_relinks_terminal_records_only,
-    ),
-    (
         "jit recover",
         "replays a mutation that already committed",
         recover_replays_a_committed_mutation,
@@ -270,11 +258,7 @@ impl Repo {
             z: String::new(),
             w: String::new(),
         };
-        repo.append_config(
-            "\n[worktree]\nenforce_leases = \"off\"\nwrite_policy = \"allow\"\n\
-             \n[documentation]\ndevelopment_root = \"\"\nmanaged_paths = [\"docs\"]\n\
-             permanent_paths = []\narchive_root = \"archive\"\n",
-        );
+        repo.append_config("\n[worktree]\nenforce_leases = \"off\"\nwrite_policy = \"allow\"\n");
         repo.x = repo.create("Leased");
         repo.y = repo.create("Free");
         repo.z = repo.create("Blocker");
@@ -523,23 +507,6 @@ fn fix_reduces_a_leased_issue(seeded: &Repo) {
         repo.record(&repo.x)["dependencies"],
         serde_json::json!([repo.z])
     );
-}
-
-fn archive_relinks_terminal_records_only(seeded: &Repo) {
-    let repo = seeded.duplicate();
-    repo.owner(&["claim", "acquire", &repo.z, "--ttl", "600"]);
-    repo.owner(&["doc", "add", &repo.z, "docs/a.md"]);
-    repo.owner(&["issue", "update", &repo.z, "--state", "done"]);
-    let active_sharer = repo.raw_record(&repo.x);
-
-    assert_ok(&repo.other(&["archive", "container", &repo.z, "--execute"]));
-
-    assert_eq!(repo.record(&repo.z)["state"], "archived");
-    assert_ne!(repo.record(&repo.z)["documents"][0]["path"], "docs/a.md");
-    assert_eq!(repo.raw_record(&repo.x), active_sharer);
-    let refused = repo.other(&["archive", "document", "docs/a.md", "--execute"]);
-    assert!(!refused.status.success(), "a non-terminal owner refuses");
-    assert_eq!(repo.raw_record(&repo.x), active_sharer);
 }
 
 fn recover_replays_a_committed_mutation(seeded: &Repo) {

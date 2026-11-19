@@ -979,7 +979,7 @@ mod tests {
             incompatibilities: Vec::new(),
             variables: vec![declaration("NAME", Some("value"), None)],
             contributions: vec![Contribution::Scalar {
-                target: ScalarTarget::DocumentationDevelopmentRoot,
+                target: ScalarTarget::ValidationDefaultType,
                 value: "docs".to_string(),
             }],
             assets: vec![AssetDeclaration {
@@ -1067,11 +1067,11 @@ mod tests {
             &VariableInputs::default(),
         );
         let scalar = Contribution::Scalar {
-            target: ScalarTarget::DocumentationDevelopmentRoot,
+            target: ScalarTarget::ValidationDefaultType,
             value: "docs/{{jit:var:NAME}}".to_string(),
         };
         let set = Contribution::SetString {
-            target: SetStringTarget::DocumentationManagedPaths,
+            target: SetStringTarget::StrategicTypes,
             value: "docs/{{jit:var:NAME}}".to_string(),
         };
         assert!(substitute_contribution(0, &scalar, &resolved).is_err());

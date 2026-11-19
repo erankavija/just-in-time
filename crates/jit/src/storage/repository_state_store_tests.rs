@@ -93,28 +93,6 @@ fn test_list_issues_rejects_pending_redo_on_both_backends() {
     assert_issue_listing_rejects_pending_redo::<MemorySessionBackend>();
 }
 
-#[test]
-fn test_advisory_error_classification_only_accepts_permission_denied_io() {
-    let errors = [
-        RepositoryStateStoreError::Io(std::io::Error::other("hard I/O failure")),
-        RepositoryStateStoreError::Capture(CaptureError::ListingBudgetExceeded {
-            actual: 2,
-            maximum: 1,
-        }),
-        RepositoryStateStoreError::RetryableConflict {
-            path: "changed".into(),
-        },
-        RepositoryStateStoreError::UnsafeTarget("unsafe".into()),
-    ];
-
-    assert!(is_advisory_permission_denied(
-        &RepositoryStateStoreError::Io(std::io::Error::new(ErrorKind::PermissionDenied, "denied",))
-    ));
-    assert!(errors
-        .iter()
-        .all(|error| !is_advisory_permission_denied(error)));
-}
-
 /// A listing is captured evidence the mutation reads and never writes, so its
 /// movement leaves the mutation admissible — the cost `@/charter/D-17` names,
 /// stated here for the one kind of evidence the record cannot carry at all.
@@ -137,7 +115,7 @@ fn test_json_apply_admits_a_listing_that_changed_since_capture() {
         &layout,
         vec![RepositoryAction::write_file(
             published_path.clone(),
-            RepositoryActionOwner::ArchiveExecution,
+            RepositoryActionOwner::RepositoryStateMutation,
             ExpectedPreimage::Absent,
             b"published".to_vec(),
             FileMode::Regular,

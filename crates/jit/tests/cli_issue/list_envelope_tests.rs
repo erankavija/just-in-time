@@ -102,9 +102,6 @@ fn invocations(seeded: &Seeded) -> Vec<Invocation> {
         invocation("graph tree", &[], "nodes"),
         invocation("invariant check", &[], "findings"),
         invocation("project render", &[], "projections"),
-        invocation("archive candidates", &[], "candidates"),
-        invocation("archive container", &[container], "artifacts"),
-        invocation("archive document", &[DOCUMENT], "artifacts"),
         invocation("profile show", &["--profile", PACKAGE], "profiles"),
         invocation("profile diff", &["--profile", PACKAGE], "profiles"),
         invocation(

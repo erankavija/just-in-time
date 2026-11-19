@@ -10,9 +10,9 @@
 # yields byte-identical stdout.
 #
 # Scope: every issue (title, labels, description, any state), every markdown
-# file under each [documentation] permanent path, and every markdown file under
-# <development_root>/active whose owning issue (by <short-id>- filename prefix
-# or document link) is not done.
+# file under docs/, and every markdown file in the directory `jit doc dir`
+# resolves for each issue that is not done. Configured document roots and
+# stores outside the code checkout follow the CLI's directory resolution.
 #
 # Rules (M = mechanical, J = judgment; document findings are all J):
 #   STD-TITLE-EMBEDDED-ID   M  title carries a short id, ordinal, type(scope): prefix or (jit:..)
@@ -62,18 +62,17 @@
 #   stderr — a one-line summary (counts); never mixed into stdout.
 #
 # Storage boundary:
-#   Issue title/description/labels/state and document linkage are read only
-#   through the jit CLI (`jit issue list --full --json`) — never by parsing
-#   issue files in the store directly. The CLI is the sanctioned access path to
-#   persisted issue state. Only <store>/config.toml (configuration, not issue
-#   persistence) is read as a file, since no CLI surface exposes the
-#   [documentation] scope. Documents resolve under the code root.
+#   Issues are read through `jit issue list --full --json`, including a
+#   separate `--state archived` request. Issue directories come from `jit doc
+#   dir <id> --json`; persisted issue files are never parsed directly.
+#   <store>/config.toml supplies strategic label associations. Adopter docs
+#   resolve under the code root; issue docs follow the CLI's absolute path.
 #
 # Exit codes:
 #   0 — scan completed (findings, if any, on stdout)
 #   2 — bad invocation (code root or store unresolvable, the message names the
 #       path tried; python3/base64/gawk/jit unavailable; or the CLI issue
-#       listing failed)
+#       listing or document-directory resolution failed)
 
 set -euo pipefail
 
@@ -114,29 +113,6 @@ resolve_roots "$given_root" "$given_store"
 
 config="$store/config.toml"
 
-# --- Scope from [documentation] config (project-agnostic) -----------------
-# permanent_paths: always in scope (e.g. docs/). development_root/active: the
-# live development area. Other managed paths (studies, sessions) and the
-# archive root are historical record and out of scope.
-permanent_paths=()
-if [[ -f "$config" ]]; then
-    while IFS= read -r p; do
-        [[ -n "$p" ]] && permanent_paths+=("$p")
-    done < <(gawk '
-        /^[[:space:]]*permanent_paths[[:space:]]*=/ {
-            while (match($0, /"[^"]*"/)) {
-                s = substr($0, RSTART + 1, RLENGTH - 2)
-                print s
-                $0 = substr($0, RSTART + RLENGTH)
-            }
-        }' "$config")
-fi
-[[ ${#permanent_paths[@]} -eq 0 ]] && permanent_paths=("docs/")
-
-dev_root="$(gawk -F'"' '/^[[:space:]]*development_root[[:space:]]*=/ { print $2; exit }' "$config" 2>/dev/null || true)"
-[[ -z "$dev_root" ]] && dev_root="dev"
-active_dir="$root/$dev_root/active"
-
 # --- Strategic membership-label namespaces (project-agnostic) --------------
 # STD-LABEL-SLUG checks the strategic membership labels. Their namespaces are
 # the values under [type_hierarchy.label_associations] in config — derived
@@ -157,53 +133,26 @@ if [[ -f "$config" ]]; then
 fi
 
 # --- Load every issue through the jit CLI (sanctioned storage path) --------
-# `jit issue list --full --json` returns each issue's title, description,
-# labels, state, and linked documents in a single call. We never parse
-# the store's issue files directly. Cached in a temp file and reused; the embedded
-# Python JSON reader sorts by id so output order is byte-stable across runs.
+# The default listing and explicit Archived listing together cover all states.
+# Cache and sort by id so later passes and output remain deterministic.
 raw="$(mktemp)"
 issues_json="$(mktemp)"
-trap 'rm -f "$raw" "$issues_json"' EXIT
+archived_json="$(mktemp)"
+trap 'rm -f "$raw" "$issues_json" "$archived_json"' EXIT
 
-if ! (cd "$root" && jit issue list --full --json) > "$issues_json" 2>/dev/null; then
-    echo "ERROR: 'jit issue list --full --json' failed in $root." >&2
+if ! (cd "$root" && jit issue list --full --json) > "$issues_json" 2>/dev/null \
+    || ! (cd "$root" && jit issue list --state archived --full --json) > "$archived_json" 2>/dev/null; then
+    echo "ERROR: all-state issue listing failed in $root." >&2
     exit 2
 fi
-
-# --- Ownership maps for the dev/active exemption --------------------------
-# A dev/active doc is live unless its owning issue is Done. Ownership is by
-# the doc's <short-id>- filename prefix or its jit doc linkage (documents[]).
-declare -A issue_state    # short_id -> state
-declare -A docpath_state  # repo-relative doc path -> owning issue state
-
-while IFS=$'\t' read -r sid st; do
-    [[ -n "$sid" ]] && issue_state["$sid"]="$st"
-done < <(python3 -c '
+python3 -c '
 import json, sys
-for issue in json.load(open(sys.argv[1], encoding="utf-8")).get("issues", []):
-    print("{}\t{}".format(issue.get("id", "")[:8], issue.get("state", "")))
-' "$issues_json")
-while IFS=$'\t' read -r dp st; do
-    [[ -n "$dp" ]] && docpath_state["$dp"]="$st"
-done < <(python3 -c '
-import json, sys
-for issue in json.load(open(sys.argv[1], encoding="utf-8")).get("issues", []):
-    for document in issue.get("documents") or []:
-        print("{}\t{}".format(document.get("path", ""), issue.get("state", "")))
-' "$issues_json")
-
-# is_live_active_doc <repo-relative-path> <basename> -> 0 live, 1 exempt
-is_live_active_doc() {
-    local rel="$1" base="$2" prefix owner
-    if [[ "$base" =~ ^([0-9a-f]{8})- ]]; then
-        prefix="${BASH_REMATCH[1]}"
-        owner="${issue_state[$prefix]:-}"
-        [[ "$owner" == "done" ]] && return 1
-    fi
-    owner="${docpath_state[$rel]:-}"
-    [[ "$owner" == "done" ]] && return 1
-    return 0
-}
+issues = {issue["id"]: issue
+          for path in sys.argv[1:]
+          for issue in json.load(open(path, encoding="utf-8"))["issues"]}
+with open(sys.argv[1], "w", encoding="utf-8") as stream:
+    json.dump({"issues": sorted(issues.values(), key=lambda issue: issue["id"])}, stream)
+' "$issues_json" "$archived_json"
 
 # --- Finding emitter (raw TSV; JSON built + sorted at the end) -------------
 emit() {
@@ -441,24 +390,34 @@ for issue in sorted(issues, key=lambda value: value.get("id", "")):
 ' "$issues_json")
 
 # --- Document pass --------------------------------------------------------
+declare -A scanned_docs
 scan_doc_dir() {
-    # dir, apply-active-exemption(0/1)
-    local dir="$1" exempt="$2" md base rel
+    # absolute directory, repository-relative target prefix
+    local dir="$1" prefix="$2" md rel
     [[ -d "$dir" ]] || return 0
     while IFS= read -r md; do
-        rel="${md#"$root"/}"
-        base="$(basename "$md")"
-        if [[ "$exempt" == "1" ]]; then
-            is_live_active_doc "$rel" "$base" || continue
-        fi
+        [[ -z "${scanned_docs[$md]:-}" ]] || continue
+        scanned_docs["$md"]=1
+        rel="${prefix%/}/${md#"$dir"/}"
         scan_body document "$rel" "" "$(cat "$md")"
     done < <(find "$dir" -type f -name '*.md' | LC_ALL=C sort)
 }
 
-for p in "${permanent_paths[@]}"; do
-    scan_doc_dir "$root/${p%/}" 0
-done
-scan_doc_dir "$active_dir" 1
+scan_doc_dir "$root/docs" docs
+while IFS= read -r id; do
+    if ! directory="$(cd "$root" && jit doc dir "$id" --json)"; then
+        echo "ERROR: 'jit doc dir $id --json' failed in $root." >&2
+        exit 2
+    fi
+    path="$(printf '%s' "$directory" | python3 -c 'import json,sys; print(json.load(sys.stdin)["path"])')"
+    prefix="$(printf '%s' "$directory" | python3 -c 'import json,sys; print(json.load(sys.stdin)["directory"])')"
+    scan_doc_dir "$path" "$prefix"
+done < <(python3 -c '
+import json, sys
+for issue in json.load(open(sys.argv[1], encoding="utf-8"))["issues"]:
+    if issue["state"] != "done":
+        print(issue["id"])
+' "$issues_json")
 
 # --- Total-order the findings and print JSONL -----------------------------
 python3 -c '

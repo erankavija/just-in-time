@@ -2575,23 +2575,6 @@ mod tests {
 
         let produced: serde_json::Value =
             toml_edit::de::from_str(&fs::read_to_string(&config_path).unwrap()).unwrap();
-        assert_eq!(
-            table_names(&produced),
-            [
-                "documentation",
-                "item_kinds",
-                "namespaces",
-                "project",
-                "type_hierarchy",
-                "validation",
-                "version",
-            ]
-            .into_iter()
-            .map(str::to_string)
-            .collect::<BTreeSet<_>>(),
-            "the tables the package's contributions target, and nothing else"
-        );
-
         // Every declaration the manifest carries reaches the table it targets,
         // under the identity and value the manifest gave it.
         package
@@ -2624,10 +2607,6 @@ mod tests {
                 }
                 Contribution::Scalar { target, value } => {
                     let (table, key) = match target {
-                        ScalarTarget::DocumentationDevelopmentRoot => {
-                            ("documentation", "development_root")
-                        }
-                        ScalarTarget::DocumentationArchiveRoot => ("documentation", "archive_root"),
                         ScalarTarget::ValidationStrictness => ("validation", "strictness"),
                         ScalarTarget::ValidationDefaultType => ("validation", "default_type"),
                     };
@@ -2640,12 +2619,6 @@ mod tests {
                 Contribution::SetString { target, value } => {
                     let (table, key) = match target {
                         SetStringTarget::StrategicTypes => ("type_hierarchy", "strategic_types"),
-                        SetStringTarget::DocumentationManagedPaths => {
-                            ("documentation", "managed_paths")
-                        }
-                        SetStringTarget::DocumentationPermanentPaths => {
-                            ("documentation", "permanent_paths")
-                        }
                     };
                     assert!(
                         produced[table][key]

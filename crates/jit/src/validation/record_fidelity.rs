@@ -6,7 +6,6 @@
 //! An unparseable log is one finding naming the line; a parseable one reports
 //! every line that does not reproduce and each event id on more than one line.
 
-use crate::domain::artifact_execution::ArchiveEvidenceRecord;
 use crate::domain::event_log::parse_known_events;
 use crate::domain::identity::{GateRunId, IssueId};
 use crate::domain::{Event, GateRunResult, GateVerdictRecord, Issue};
@@ -22,7 +21,7 @@ use std::collections::BTreeMap;
 
 /// One message per stored record that does not decode or reproduce, over
 /// `captured`'s parsed index and issue records, `records`' runs, verdict
-/// records and archive evidence, and the whole `events`.
+/// records, and the whole `events`.
 pub(crate) fn record_drift(
     captured: &CapturedValidation<'_>,
     records: &RepositoryImage,
@@ -71,35 +70,11 @@ pub(crate) fn record_drift(
                 .and_then(|bytes| report(path, verdict_drift(bytes))))
         })
         .collect::<Result<Vec<_>>>()?;
-    let evidence = records
-        .entries()
-        .keys()
-        .filter(|path| {
-            path.root_class() == VirtualPath::ARCHIVE_EVIDENCE.root_class()
-                && path
-                    .relative()
-                    .as_path()
-                    .starts_with(VirtualPath::ARCHIVE_EVIDENCE.relative().as_path())
-                && path
-                    .relative()
-                    .as_path()
-                    .extension()
-                    .is_some_and(|extension| extension == "json")
-        })
-        .map(|path| {
-            let check = match records.file_bytes(path) {
-                Ok(Some(bytes)) => archive_evidence_drift(path, bytes),
-                Ok(None) => Ok(Some("missing".to_string())),
-                Err(error) => Err(error.into()),
-            };
-            report(path, check)
-        });
     let events = events.map_or_else(Vec::new, event_log_drift);
     Ok(issues
         .into_iter()
         .chain(runs)
         .chain(verdicts)
-        .chain(evidence)
         .chain([index])
         .flatten()
         .chain(
@@ -108,23 +83,6 @@ pub(crate) fn record_drift(
                 .map(|reason| format!("{}: {reason}", VirtualPath::EVENTS.repository_relative())),
         )
         .collect())
-}
-
-fn archive_evidence_drift(path: &VirtualPath, bytes: &[u8]) -> Result<Option<String>> {
-    let evidence: ArchiveEvidenceRecord = serde_json::from_slice(bytes)?;
-    if VirtualPath::archive_evidence_record(&evidence.target) != *path
-        || evidence
-            .executions
-            .iter()
-            .any(|execution| execution.target != evidence.target)
-    {
-        return Ok(Some("archive evidence contains another target".to_string()));
-    }
-    let raw: Value = serde_json::from_slice(bytes)?;
-    Ok(
-        (canonical_json(&evidence, true)? != canonical_json(&raw, true)?)
-            .then(|| "re-serializing changes the record".to_string()),
-    )
 }
 
 fn index_drift(index: &RepositoryIndex, bytes: &[u8]) -> Result<Option<String>> {
@@ -237,45 +195,6 @@ mod tests {
             serde_json::from_slice(&serialize_event(&tag.sample()).unwrap()).unwrap();
         value["id"] = format!("00000000-0000-0000-0000-{position:012x}").into();
         value.to_string()
-    }
-
-    #[test]
-    fn test_record_drift_reports_archive_evidence_that_loses_data() {
-        use crate::test_harness::image::ImageBuilder;
-        let target = crate::domain::artifact_plan::PlanTarget::Document {
-            path: "doc.md".into(),
-        };
-        let path = VirtualPath::archive_evidence_record(&target);
-        let mut raw = serde_json::to_value(ArchiveEvidenceRecord {
-            executions: vec![crate::test_utils::archive_execution(
-                target.clone(),
-                "archive",
-                &[],
-            )],
-            target,
-        })
-        .unwrap();
-        let image = ImageBuilder::new()
-            .file(
-                VirtualPath::INDEX,
-                crate::repository_state::fresh_index_bytes().unwrap(),
-            )
-            .build();
-        let records = ImageBuilder::new()
-            .file(path.clone(), raw.to_string())
-            .build();
-        assert!(
-            record_drift(&CapturedValidation::from_image(&image), &records, None)
-                .unwrap()
-                .is_empty()
-        );
-        raw["executions"][0]["field_no_reader_knows"] = true.into();
-        let records = ImageBuilder::new()
-            .file(path.clone(), raw.to_string())
-            .build();
-        let drift = record_drift(&CapturedValidation::from_image(&image), &records, None).unwrap();
-        assert_eq!(drift.len(), 1, "{drift:?}");
-        assert!(drift[0].contains(&path.repository_relative()));
     }
 
     #[test]

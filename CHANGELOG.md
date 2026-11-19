@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Removed
+
+- Removed document relocation: archive previews, candidates, execution, artifact conformance,
+  artifact classification and bundle discovery, destination planning, citation scanning,
+  archival path configuration, evidence records and the archival execution event.
+  These capabilities have no replacement. Issue documents stay at their stable paths;
+  the `Archived` lifecycle state remains available for listing visibility.
+
 ### Added
 
 - **Adopter guide for a tracker store in its own Git repository.** Covers
@@ -66,17 +74,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `error.message` is that summary and `error.details.validations` keeps each
   check's message. See
   [`jit validate`](docs/reference/cli-commands.md#jit-validate).
-
-- **Archive citations are an advisory section beside the plan.** `jit archive
-  document`, `jit archive container` (preview and `--execute`) and `jit archive
-  candidates` report the in-content citations a relocation would break in an
-  `advisory` section beside the plan instead of as `moving-path-citation` plan
-  warnings. A preview or listing scans once after planning; an execution scans
-  once per attempt before it writes, and a scan error aborts it with no write. A plan now derives only from its
-  captured snapshot, so a preview equals the plan execution applies. A
-  Markdown link, inline, angle-bracket or by reference, now cites the path it
-  resolves to. See
-  [Archive planning and execution](docs/reference/cli-commands.md#archive-planning-and-execution).
 
 - **`jit doc check-links` reports real link lines.** Each link error and
   warning's `line` is the 1-based line where the link's destination is
@@ -204,7 +201,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The configuration the binary wrote for a new repository.** `jit init`
   rendered a whole `config.toml` into every repository it created: a four-level
   type hierarchy, seven label namespaces, six item kinds, validation defaults,
-  a development-area classification, and the commented guidance around them.
+  and the commented guidance around them.
   None of it was asked for, and all of it is now declared by the `jit-default`
   profile package instead, so a bare initialization writes only what the engine
   derives from the repository — the schema version and the project name slugged
@@ -225,14 +222,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reports a `hierarchy_template` field. An adopter who chose a taxonomy by
   asking the binary which ones existed now reads a package directory's
   `manifest.toml` and applies the one they want.
-
-- **The compiled documentation-area classification.** `SHIPPED_DOCUMENTATION_POLICY`
-  named this project's own development areas and supplied them to any repository
-  whose `[documentation]` table omitted a key. An absent key now declares
-  nothing, so no area name reaches a repository that never named one, and the
-  generated `[documentation]` regions in `docs/reference/configuration.md` and
-  `docs/reference/example-config.toml` are rendered from the `jit-default`
-  package's own contributions.
 
 - **The compiled-in workflow package and gate presets.** The binary carried the
   `jit-dogfood` workflow package and three gate presets derived from its plan
@@ -543,23 +532,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   package, so a location that does not exist is not diagnosed as bad content.
   Where a package directory comes from is decided elsewhere; this is the reader.
 
-- **A stale shipped-policy region in the adopter configuration documents fails
-  the mechanical documentation checks.** Generating those regions made them
-  right once; nothing kept them right, so a change to the shipped
-  development-area classification left them correct-looking until someone
-  reran the generator. `scripts/docs-check-shipped-policy.sh` joins the
-  `docs-mechanical` fan-out as M7 and reruns
-  `scripts/generate-shipped-policy-regions.sh` against a scratch clone of the
-  repository under check, carrying that repository's uncommitted tracked
-  changes so the comparison is against the working tree while every write lands
-  in a temporary directory. Drift is the difference between the fixture's tree
-  object before and after that run, so the check states no classification
-  value, no region marker, and no target path: the generator owns all three.
-  `scripts/docs-check-selftest.sh` covers a fresh tree and a seeded stale
-  region. The
-  `docs-mechanical` gate description no longer lists its members, so adding one
-  cannot make it stale.
-
 - **The normal validation suites are callable from another workflow.** `ci.yml`
   accepts `workflow_call` beside its branch-push and pull-request triggers, so
   a branch build, a pull request, and any workflow of this repository that
@@ -618,43 +590,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the refresh procedure.
 
 ### Fixed
-
-- **Archive destinations no longer repeat the configured development root.**
-  Artifact paths beneath a document or container destination are now relative
-  to `documentation.development_root`, so `dev/active/plan.md` archives as
-  `<container>/active/plan.md` instead of `<container>/dev/active/plan.md`.
-  Planning, execution, relinking, recovery, and reruns share that canonical
-  derivation, and the repository's existing archive trees and live links have
-  been migrated to it.
-
-- **An archive preview's `moving-path-citation` warnings no longer fire on
-  citations that already name the archived destination.** The scan matched a
-  moving artifact's source path as a plain substring. Before the canonical
-  archive-relative layout above, a destination repeated the entire source path
-  after its root, so a citation corrected to that pre-cutover destination still
-  contained the source path and still warned — with the column shifted by the
-  length of the inserted destination root.
-  Repointing a citation therefore never emptied the report, and the warning set
-  could not be used as a work list. The scan now reports an occurrence only
-  where the surrounding text names the moving path whole: text naming a longer
-  path that ends with it warns for neither, whether it is the published
-  destination, an unrelated root above it, a directory whose name ends with its
-  first segment, or a longer file name past its end. A citation of the source
-  path alone is still reported, at the column where that path begins.
-
-- **`jit doc check-links` honours a document reference's commit pin.** It read
-  the working tree for every reference, so a reference pinned to a commit whose
-  file had since been deleted was reported `missing_document` — permanently, for
-  every historical reference the archival workflow pins by design — while `jit
-  validate` resolved the same reference at its pin and passed. Both commands now
-  apply one rule (`crate::document::resolve_document_reference` over
-  boundary-captured evidence): a pinned reference resolves at its commit and an
-  unpinned one in the working tree with a `HEAD` fallback. A pinned reference is
-  read at its commit throughout — file, assets, and internal links — so its
-  neighbourhood resolves as it stood at the pin. A pin is a claim about Git
-  history, so without Git a pinned reference is reported unresolved carrying the
-  boundary's reason, the answer `jit validate` already gave; unpinned references
-  still resolve from the working tree, keeping link checking usable without Git.
 
 - **Graph-template application no longer leaves a node `ready` while a
   dependency it just wired blocks it.** `jit apply` added the edge, then read
@@ -723,28 +658,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   single `regenerate` example rather than one example apiece, and one whose
   values can only be read out of an already-installed binary keeps its render in
   its own script. `dev/index.md` states the convention.
-
-- **The shipped development-area classification reaches the adopter
-  configuration documents by generation.** `docs/reference/configuration.md`
-  restated all three area lists by hand and `docs/reference/example-config.toml`
-  carried a reduced illustrative subset, with nothing binding either to the
-  constant `jit init` renders, so both drifted silently. Each file now carries
-  one marked region — `<!-- jit:shipped-documentation-policy:begin/end -->` in
-  the reference, `# jit:shipped-documentation-policy:begin/end` in the example
-  — that `scripts/generate-shipped-policy-regions.sh` fills with the
-  `[documentation]` table a throwaway `jit init` writes into a temporary
-  directory, the one route to the shipped values that reads no policy belonging
-  to this repository. The example configuration therefore ships the
-  classification a fresh repository actually receives. Because that table comes
-  from the installed binary rather than from the working tree, the generator
-  establishes currency positively before writing — the binary must report a
-  build commit, that commit must resolve in the repository being written to,
-  and the binary must report itself current there — and refuses on anything
-  less, since an unknown build commit, an unresolvable head, and an unrelated
-  repository all produce the same silence as a current binary.
-  `scripts/generate-shipped-policy-regions-selftest.sh` holds the regression
-  evidence for idempotence, for byte preservation outside the markers, and for
-  each refusal arm.
 
 - **Installation, deployment, MCP, and release facts each have one documented
   home.** The installation guide carried the container deployment, the web

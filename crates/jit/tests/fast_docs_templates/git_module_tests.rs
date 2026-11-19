@@ -1037,7 +1037,7 @@ fn test_git_checkout_canonicalizes_symbolic_abbreviated_and_full_revisions() {
             failures.push(format!("unary {revision:?}: {unary:?}"));
         }
         let result = &bulk[&(revision.to_owned(), "docs/history.bin".to_owned())];
-        if result.as_ref().map(|read| read.version().as_str()).ok() != Some(oid.as_str()) {
+        if result.as_ref().map(|read| read.commit().as_str()).ok() != Some(oid.as_str()) {
             failures.push(format!("bulk {revision:?}: {result:?}"));
         }
     }

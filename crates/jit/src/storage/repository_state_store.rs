@@ -143,16 +143,6 @@ pub(crate) fn is_lock_timeout(error: &RepositoryStateStoreError) -> bool {
     )
 }
 
-/// Whether an advisory read, such as the archive citation scan, may skip this
-/// failure. Semantic failures and non-permission I/O stay hard.
-pub(crate) fn is_advisory_permission_denied(error: &RepositoryStateStoreError) -> bool {
-    matches!(
-        error,
-        RepositoryStateStoreError::Io(error)
-            if error.kind() == ErrorKind::PermissionDenied
-    )
-}
-
 /// Guards that a storage instance is reentered only for one canonical layout.
 ///
 /// A retained CLI session holds the reentrant lock chain while dispatch opens a
@@ -2054,14 +2044,14 @@ fn capture_capability_image(
                     let cached = evidence_cache
                         .get(&(revision.clone(), path.clone()))
                         .filter(|evidence| {
-                            evidence.commit_oid() == Some(read.version().as_str())
+                            evidence.commit_oid() == Some(read.commit().as_str())
                                 && evidence.object_oid() == read.object_oid()
                                 && evidence.bytes().is_some() == read.bytes().is_some()
                         });
                     if let Some(evidence) = cached {
                         return Ok(((revision.clone(), path.clone()), evidence.clone()));
                     }
-                    let commit = read.version().as_str().to_string();
+                    let commit = read.commit().as_str().to_string();
                     let object_oid = read.object_oid().map(str::to_string);
                     let bytes = read.bytes().map(<[u8]>::to_vec);
                     let identity = bytes

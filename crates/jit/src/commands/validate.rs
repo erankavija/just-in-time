@@ -18,7 +18,6 @@ enum BaseCapturePurpose<'a> {
         planned: &'a [Issue],
     },
     Repair,
-    Archive,
 }
 
 /// The issues a capture parsed, each beside the JSON value it decoded from.
@@ -617,28 +616,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> CommandExecutor<S> {
         .transpose()
     }
 
-    /// The base an archive plan reads: the event log's length and tail, with
-    /// a listing budget for every directory below the archive roots, and the
-    /// configuration its discovery assembled.
-    pub(crate) fn capture_archive_base(
-        &self,
-        session: &mut (dyn crate::storage::RepositoryReadSession + '_),
-    ) -> Result<
-        Option<(
-            crate::repository_state::RepositoryImage,
-            std::result::Result<JitConfig, crate::repository_state::ProducerError>,
-        )>,
-    > {
-        self.capture_proposed_base_inner(
-            session,
-            None,
-            &std::collections::BTreeMap::new(),
-            &[],
-            BaseCapturePurpose::Archive,
-        )
-        .map(|captured| captured.map(|(image, _, config, _, _)| (image, config)))
-    }
-
     /// One capture round of the base, from `start` when the caller has read
     /// part of it already.
     ///
@@ -648,7 +625,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> CommandExecutor<S> {
     /// registries plan. Validation and mutation passes also read linked plan
     /// documents; a mutation's precheck targets add prompt files and gate-run
     /// results.
-    /// Repair and archive omit these rule-evaluation inputs. The configuration
+    /// Repair omits these rule-evaluation inputs. The configuration
     /// the closure planning assembled is returned with the image.
     fn capture_proposed_base_inner(
         &self,
@@ -686,7 +663,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> CommandExecutor<S> {
         known: KnownBase,
     ) -> Result<Option<CapturedBase>> {
         use crate::repository_state::{
-            validate_capture_closure, CaptureBudget, CaptureSpec, RepositoryImage, VirtualPath,
+            validate_capture_closure, CaptureSpec, RepositoryImage, VirtualPath,
         };
 
         let mutation = matches!(purpose, BaseCapturePurpose::Mutation { .. });
@@ -697,18 +674,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> CommandExecutor<S> {
             } => (precheck_targets, planned),
             _ => (&[][..], &[][..]),
         };
-        // An archive rerun enumerates every directory below its existing
-        // container destination, so it is allowed a listing per directory an
-        // archive of the admitted size can hold rather than the handful a
-        // registry scan needs.
-        let budget = CaptureBudget {
-            max_listings: if matches!(purpose, BaseCapturePurpose::Archive) {
-                1 << 16
-            } else {
-                MUTATION_CAPTURE_BUDGET.max_listings
-            },
-            ..MUTATION_CAPTURE_BUDGET
-        };
+        let budget = MUTATION_CAPTURE_BUDGET;
         let base = |spec: &mut CaptureSpec| -> Result<()> {
             spec.discover_paths(
                 VirtualPath::DECLARATION_FILES
@@ -1475,8 +1441,7 @@ impl RepositoryHistory {
     }
 }
 
-/// Add whole-repository evidence to `spec`: every gate-run, verdict and
-/// archive-evidence record, and every document reference and named latest
+/// Add whole-repository evidence to `spec`: every gate-run and verdict record, and every document reference and named latest
 /// run of `issues` validation requires under `residence`.
 pub(super) fn discover_repository_history(
     image: &crate::repository_state::RepositoryImage,
@@ -1486,7 +1451,6 @@ pub(super) fn discover_repository_history(
 ) -> Result<()> {
     spec.widen_budget(RECORD_FIDELITY_CAPTURE_BUDGET);
     super::discover_gate_records(image, spec)?;
-    discover_archive_evidence_records(image, spec)?;
     discover_gate_run_references(residence, issues, spec)?;
     discover_document_references(issues.iter().flat_map(|issue| &issue.documents), spec)
 }
@@ -1506,7 +1470,7 @@ pub(crate) fn history_verdicts(
     })
 }
 
-/// Capture every gate-run, verdict and archive-evidence record, read the whole
+/// Capture every gate-run, verdict record, read the whole
 /// event log, and judge the stored records against `captured`.
 /// Whole-repository validation pays these reads; no other capture does.
 fn capture_record_fidelity_validation(
@@ -1515,8 +1479,7 @@ fn capture_record_fidelity_validation(
 ) -> Result<Option<std::result::Result<(), String>>> {
     let spec = crate::repository_state::CaptureSpec::new([], RECORD_FIDELITY_CAPTURE_BUDGET)?;
     let Some(records) = super::capture_discovering(session, spec, |image, spec| {
-        super::discover_gate_records(image, spec)?;
-        discover_archive_evidence_records(image, spec)
+        super::discover_gate_records(image, spec)
     })?
     else {
         return Ok(None);
@@ -1527,37 +1490,6 @@ fn capture_record_fidelity_validation(
         &records,
         events.as_deref(),
     )?))
-}
-
-fn discover_archive_evidence_records(
-    image: &crate::repository_state::RepositoryImage,
-    spec: &mut crate::repository_state::CaptureSpec,
-) -> Result<()> {
-    use crate::repository_state::{RepositoryEntry, VirtualPath};
-
-    let root = VirtualPath::ARCHIVE_EVIDENCE;
-    spec.discover_paths([root.clone()])?;
-    spec.discover_listing(root.clone())?;
-    for (directory, listing) in image.directory_listings().iter().filter(|(path, _)| {
-        path.root_class() == root.root_class()
-            && (path == &&root
-                || path.relative().as_path().parent() == Some(root.relative().as_path()))
-    }) {
-        let paths = listing
-            .names()
-            .iter()
-            .filter(|name| directory == &root || name.ends_with(".json"))
-            .map(|name| VirtualPath::data(directory.relative().as_path().join(name)))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        spec.discover_paths(paths)?;
-    }
-    spec.discover_listings(image.entries().iter().filter_map(|(path, entry)| {
-        (path.root_class() == root.root_class()
-            && path.relative().as_path().parent() == Some(root.relative().as_path())
-            && matches!(entry, RepositoryEntry::Directory { .. }))
-        .then_some(path.clone())
-    }))?;
-    Ok(())
 }
 
 /// Each breakable container's linked plan-document path.
@@ -1839,32 +1771,6 @@ mod tests {
         );
         let repaired = stale.replacen(STALE_LABEL_ASSERTION, DEFAULT_LABEL_ASSERTION, 1);
         (stale, repaired)
-    }
-
-    #[test]
-    fn test_validate_silent_captures_archive_evidence_for_record_fidelity() {
-        use crate::domain::artifact_plan::PlanTarget;
-        use crate::repository_state::VirtualPath;
-        let (_repo, executor) = crate::test_utils::setup_test_repo_with_config("").unwrap();
-        for target in [
-            PlanTarget::Document {
-                path: "docs/plan.md".into(),
-            },
-            PlanTarget::Container {
-                id: crate::test_utils::issue_id(1),
-            },
-        ] {
-            let path = VirtualPath::archive_evidence_record(&target);
-            let physical = executor.storage.root().join(path.relative().as_path());
-            std::fs::create_dir_all(physical.parent().unwrap()).unwrap();
-            std::fs::write(&physical, b"not json").unwrap();
-            let error = executor.validation().validate_silent().unwrap_err();
-            assert!(
-                format!("{error:#}").contains(&path.repository_relative()),
-                "{error:#}"
-            );
-            std::fs::remove_file(physical).unwrap();
-        }
     }
 
     #[test]
@@ -2734,7 +2640,6 @@ kind = \"enforced\"
                 ReadMode::Tail,
             ),
             (BaseCapturePurpose::Repair, ReadMode::Tail),
-            (BaseCapturePurpose::Archive, ReadMode::Tail),
         ] {
             let (image, ..) = executor
                 .capture_proposed_base_inner(

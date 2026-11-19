@@ -1,8 +1,7 @@
 //! Projection of the on-disk record layout into a committed markdown reference.
 //!
 //! Storage facts an adopter has to know are defined in code, not in prose:
-//! identifier shapes, the event log, and the issue, gate-run, verdict, and
-//! archive-evidence records. [`render_reference_markdown`] projects them into
+//! identifier shapes, the event log, and issue, gate-run and verdict records. [`render_reference_markdown`] projects them into
 //! that page, so it is generated from the definitions the binary writes with
 //! (`@/inv/single-source-prose`).
 //!
@@ -22,7 +21,7 @@
 //!   shared by the repository-state finalizer and storage readers; the record's
 //!   example is a [`GateRunResult`] encoded by [`serialize_gate_run`]; each field's presence when unset is
 //!   read off that encoding.
-//! - Verdict and archive-evidence paths come from their `VirtualPath`
+//! - Verdict paths come from their `VirtualPath`
 //!   constructors, and their examples use the same serializers as their
 //!   finalizers. Their field rows are checked against schemas derived from their
 //!   record types and their serialized keys.
@@ -33,8 +32,6 @@
 //!   the projection.
 
 use crate::declarations::GateStage;
-use crate::domain::artifact_execution::ArchiveEvidenceRecord;
-use crate::domain::artifact_plan::PlanTarget;
 use crate::domain::event_catalog::EventTag;
 use crate::domain::identity::{GateKey, GateRunId, IssueId, IssueIdPrefix};
 use crate::domain::repository_inputs::InputsDigest;
@@ -42,7 +39,7 @@ use crate::domain::{
     GateRunResult, GateRunStatus, GateVerdictRecord, GATE_RUN_SCHEMA_VERSION, SHORT_ID_LENGTH,
 };
 use crate::repository_state::{
-    canonical_json, serialize_event, serialize_gate_run, serialize_gate_verdict, VirtualPath,
+    serialize_event, serialize_gate_run, serialize_gate_verdict, VirtualPath,
 };
 use anyhow::Result;
 use chrono::{DateTime, Utc};
@@ -318,17 +315,6 @@ const GATE_VERDICT_FIELDS: [RecordField; 2] = [
     },
 ];
 
-const ARCHIVE_EVIDENCE_FIELDS: [RecordField; 2] = [
-    RecordField {
-        name: "target",
-        meaning: "Container issue id or normalized repository-relative document path this evidence belongs to.",
-    },
-    RecordField {
-        name: "executions",
-        meaning: "Archive execution payloads for this target in order, shared with their archive events.",
-    },
-];
-
 fn record_field_rows(fields: &[RecordField]) -> String {
     fields
         .iter()
@@ -391,15 +377,6 @@ fn sample_gate_verdict() -> GateVerdictRecord {
     }
 }
 
-fn sample_archive_evidence() -> ArchiveEvidenceRecord {
-    ArchiveEvidenceRecord {
-        target: PlanTarget::Document {
-            path: "docs/reference/storage-records.md".to_string(),
-        },
-        executions: Vec::new(),
-    }
-}
-
 /// The run record's path as the reference prints it, with the ids as placeholders.
 fn documented_result_path() -> String {
     let (issue, run) = (sample_issue_id(), sample_run_id());
@@ -428,30 +405,6 @@ fn documented_gate_verdict_path() -> String {
     data_path(&VirtualPath::gate_verdict_record(&gate_key, &digest))
         .replace(gate_key.as_str(), "<gate-key>")
         .replace(digest.as_str(), "<inputs-digest>")
-}
-
-fn documented_archive_evidence_paths() -> [String; 2] {
-    let issue_id = sample_issue_id();
-    let container_path = data_path(&VirtualPath::archive_evidence_record(
-        &PlanTarget::Container {
-            id: issue_id.clone(),
-        },
-    ));
-    let container_path = container_path.replace(issue_id.as_str(), "<issue-id>");
-
-    let document_path = data_path(&VirtualPath::archive_evidence_record(
-        &PlanTarget::Document {
-            path: "docs/reference/storage-records.md".to_string(),
-        },
-    ));
-    let digest = document_path
-        .rsplit('/')
-        .next()
-        .and_then(|filename| filename.strip_suffix(".json"))
-        .expect("the document target path ends in a digest filename");
-    let document_path = document_path.replace(digest, "<sha256-of-normalized-path>");
-
-    [container_path, document_path]
 }
 
 /// Fixed timestamp for the reference's sample records, so the projection is
@@ -586,7 +539,7 @@ fn cell(text: &str) -> String {
 /// The returned string is the page's full contents. The identifier widths come
 /// from the constants that enforce them, the event-log block from
 /// [`EventTag::sample`] records encoded the way the log is written, and the
-/// gate-run, verdict, and archive-evidence paths, example records, and field
+/// gate-run, and verdict paths, example records, and field
 /// tables from their path constructors and record types — so the page cannot
 /// drift from the code that writes and reads the files. The conformance test in
 /// this module asserts the committed file equals this output.
@@ -597,15 +550,12 @@ fn cell(text: &str) -> String {
 pub fn render_reference_markdown() -> Result<String> {
     let example_run = String::from_utf8(serialize_gate_run(&sample_gate_run())?)?;
     let example_verdict = String::from_utf8(serialize_gate_verdict(&sample_gate_verdict())?)?;
-    let example_archive_evidence =
-        String::from_utf8(canonical_json(&sample_archive_evidence(), true)?)?;
     let events = event_log_sample()?;
 
     // The run's path, straight from the constructor finalization and readers
     // share, so the page names the live layout rather than a prose copy of it.
     let result_path = documented_result_path();
     let verdict_path = documented_gate_verdict_path();
-    let [container_evidence_path, document_evidence_path] = documented_archive_evidence_paths();
 
     let min_prefix_length = IssueIdPrefix::MIN_ID_PREFIX_LENGTH;
     // One line per rule, so the interpolated minimum cannot skew the wrapping.
@@ -637,7 +587,6 @@ pub fn render_reference_markdown() -> Result<String> {
         .collect::<Vec<_>>()
         .join("\n");
     let verdict_fields = record_field_rows(&GATE_VERDICT_FIELDS);
-    let archive_evidence_fields = record_field_rows(&ARCHIVE_EVIDENCE_FIELDS);
 
     Ok(format!(
         "<!-- Generated from `crate::storage::reference` — do not edit by hand. -->\n\
@@ -647,7 +596,7 @@ pub fn render_reference_markdown() -> Result<String> {
          > **Diátaxis Type:** Reference\n\
          \n\
          The shape of an issue identifier, of a line in the event log, and of the issue,\n\
-         gate-run, verdict, and archive-evidence records.\n\
+         gate-run, and verdict records.\n\
          This page is generated from the definitions the binary writes with —\n\
          `crates/jit/src/domain/types.rs` and `crates/jit/src/storage/` — so its widths,\n\
          paths, and field lists are the ones in force. For the `.jit/` directory as a\n\
@@ -736,25 +685,7 @@ pub fn render_reference_markdown() -> Result<String> {
          \n\
          | Field | Presence | Meaning |\n\
          | --- | --- | --- |\n\
-         {verdict_fields}\n\
-         \n\
-         ## Archive Evidence Records\n\
-         \n\
-         Archive evidence is addressed by its target. A container record is written at\n\
-         `{container_evidence_path}`; a document record is written at\n\
-         `{document_evidence_path}`, where the digest is SHA-256 over the normalized\n\
-         repository-relative document path. The archive execution finalizer\n\
-         (`finalize_archive_execution`) appends the execution to this record in the same\n\
-         redo record as the archive event. Preview and execution share one planner,\n\
-         `plan_archive_target`, which captures it by target.\n\
-         \n\
-         ```json\n\
-         {example_archive_evidence}\n\
-         ```\n\
-         \n\
-         | Field | Presence | Meaning |\n\
-         | --- | --- | --- |\n\
-         {archive_evidence_fields}\n"
+         {verdict_fields}\n"
     ))
 }
 
@@ -841,7 +772,7 @@ mod tests {
                 field.as_str()
             );
         }
-        for field in GATE_VERDICT_FIELDS.iter().chain(&ARCHIVE_EVIDENCE_FIELDS) {
+        for field in GATE_VERDICT_FIELDS.iter() {
             assert!(!field.meaning.is_empty());
             assert!(
                 page.contains(&format!("| `{}` | always |", field.name)),
@@ -885,74 +816,6 @@ mod tests {
             .collect();
 
         assert_eq!(projected, written);
-    }
-
-    #[test]
-    fn test_archive_evidence_fields_match_derived_schema() {
-        let schema = serde_json::to_value(schema_for!(ArchiveEvidenceRecord))
-            .expect("ArchiveEvidenceRecord schema is JSON");
-        let derived: BTreeSet<String> = schema["properties"]
-            .as_object()
-            .expect("a struct derives an object schema with properties")
-            .keys()
-            .cloned()
-            .collect();
-        let projected: BTreeSet<String> = ARCHIVE_EVIDENCE_FIELDS
-            .iter()
-            .map(|field| field.name.to_string())
-            .collect();
-
-        assert_eq!(projected, derived);
-    }
-
-    #[test]
-    fn test_archive_evidence_fields_match_serialized_record() {
-        let record = serde_json::to_value(sample_archive_evidence())
-            .expect("an archive evidence record serializes");
-        let written: BTreeSet<String> = record
-            .as_object()
-            .expect("an archive evidence record is a JSON object")
-            .keys()
-            .cloned()
-            .collect();
-        let projected: BTreeSet<String> = ARCHIVE_EVIDENCE_FIELDS
-            .iter()
-            .map(|field| field.name.to_string())
-            .collect();
-
-        assert_eq!(projected, written);
-    }
-
-    #[test]
-    fn test_reference_documents_verdict_and_archive_evidence_records() {
-        let page = render_reference_markdown().expect("the reference renders");
-
-        for required in [
-            "## Gate Verdict Records",
-            "gate-runs/verdicts/",
-            "## Archive Evidence Records",
-            "archive-evidence/",
-            "`issue_id`",
-            "`run_id`",
-            "`target`",
-            "`executions`",
-            "captured_reusable_gate_run",
-            "plan_archive_target",
-            "finalize_archive_execution",
-        ] {
-            assert!(page.contains(required), "reference is missing `{required}`");
-        }
-        let [container_path, document_path] = documented_archive_evidence_paths();
-        for path in [
-            documented_gate_verdict_path(),
-            container_path,
-            document_path,
-        ] {
-            assert!(
-                page.contains(&format!("`{path}`")),
-                "reference is missing `{path}`"
-            );
-        }
     }
 
     /// The presence column reports what the encoding does, not what the table

@@ -18,12 +18,11 @@ command is the defect.
 
 ## Noun/verb structure
 
-The command line is `jit <noun> <verb> [arguments] [flags]`. The read-only
-`archive` noun uses a target selector in the verb slot, as specified below.
+The command line is `jit <noun> <verb> [arguments] [flags]`.
 
 - A **noun** is a subcommand group naming a domain entity or subsystem: `issue`,
   `gate`, `gate preset`, `dep`, `doc`, `graph`, `query`, `claim`, `config`,
-  `label`, `events`, `archive`, `snapshot`, `worktree`, `hooks`, `item`,
+  `label`, `events`, `snapshot`, `worktree`, `hooks`, `item`,
   `invariant`, `reference`, `profile`, and `apply`'s target. Nouns
   are singular (`issue`, not `issues`).
 - A **verb** is the action on that noun: `create`, `show`, `list`, `update`,
@@ -48,25 +47,6 @@ form: `jit list` routes to `jit issue list`, and `jit rdeps` to
 `jit graph rdeps`. Each behaves identically to the canonical noun/verb it
 forwards to, which remains the primary spelling.
 
-**Archive target selectors.** `archive` is a noun group whose second token
-selects the kind of target. Its canonical forms are:
-
-- `jit archive document <path>`, where `<path>` is a repository-relative
-  document path.
-- `jit archive container <id>`, where `<id>` is an issue reference resolved by
-  the normal full-id, `short_id`, or unique-prefix rules below.
-- `jit archive candidates`, which has no subject because it evaluates the
-  complete set of effectively terminal configured non-leaf containers (Done,
-  Rejected, or Archived from one of those).
-
-The document and container forms construct and display a read-only archive plan
-by default.
-`--execute` is the explicit mutation modifier; it recomputes the plan under the
-repository write guard rather than consuming preview output. `--json` changes
-only the rendering of the selected preview or execution result.
-`archive candidates` is always read-only and therefore accepts `--json` but not
-`--execute`, a category, or filtering modifiers.
-
 ---
 
 ## Positional-versus-flag conventions
@@ -81,8 +61,7 @@ Canonical rules:
   dependency endpoints, template name, preset name, and qualified item id are
   positional because the verb cannot run without them. Examples:
   `jit issue show <id>`, `jit gate evaluate <id> <gate-key>`,
-  `jit dep add <from> <to>...`, `jit doc add <id> <path>`,
-  `jit archive document <path>`, and `jit archive container <id>`.
+  `jit dep add <from> <to>...`, and `jit doc add <id> <path>`.
 - **Profile selection is a repeatable flag.** Profile commands name worktree
   package directories with `--profile <DIR>`; repeated occurrences remain in
   request order.
@@ -132,12 +111,12 @@ leases whose issue was deleted. Other claim mutations resolve it among issues.
 **Consistency rule.** Every positional that names an issue (`issue show`,
 `issue update`, `gate add`, `gate evaluate`, `dep add`, `doc add`, `claim acquire`,
 `claim release`, `claim renew`, `claim heartbeat`, `claim force-evict`,
-`archive container`, and the rest) accepts the full UUID, the
+and the rest) accepts the full UUID, the
 short id, and a unique prefix, identically — the three forms and their resolution
 are specified in
 [Storage Record Layout → Issue Identifiers](storage-records.md#issue-identifiers).
 Id acceptance is uniform across the issue, gate,
-claim, doc, and archive surfaces; `jit issue show` documents the three forms as
+claim, and doc surfaces; `jit issue show` documents the three forms as
 "full id, short id, or unique prefix", and every issue-subject command resolves
 them the same way. A command that resolved only the full UUID, or whose help
 omitted the accepted forms while a sibling documented them, would violate this
@@ -241,7 +220,7 @@ execution ÷ inspection partition is the contract the gate surface holds to.
 | Noun/verb shape | All noun groups and bare verbs |
 | Positional subject vs flag modifier | Issue/gate/path/endpoint positionals; `--json`/filters as flags |
 | Positional list vs flag list | `gate add`, `dep add`, `issue show` (positional); `--label`/`--gate` (flag) |
-| Issue-id acceptance | `issue show`, `archive container`, and every gate, claim, and doc issue-subject command accept and document full id / short id / prefix uniformly |
+| Issue-id acceptance | `issue show`, and every gate, claim, and doc issue-subject command accept and document full id / short id / prefix uniformly |
 | `-t` = `--title` | `issue create`, `issue update`, `gate define`; `doc add` aliases `--title` to `--label`, with `--doc-type` long-only |
 | `-s` = `--state` | `issue list`, `issue search`, `query *`; `gate define`'s `--stage` is long-only |
 | Gate config ÷ execution ÷ inspection | Group boundaries follow command behavior |

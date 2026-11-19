@@ -198,9 +198,9 @@ dogfood configuration.
 
 | `kind` | Required fields | Target and value contract |
 |---|---|---|
-| `scalar` | `target`, non-empty string `value` | `target` is one of `documentation-development-root`, `documentation-archive-root`, `validation-strictness`, or `validation-default-type`; it selects that scalar configuration setting. |
+| `scalar` | `target`, non-empty string `value` | `target` is one of `validation-strictness`, or `validation-default-type`; it selects that scalar configuration setting. |
 | `map-entry` | `target`, non-empty `identity`, `value` | `target` is `type-hierarchy-types`, `label-associations`, `namespaces`, or `item-kinds`; `value` must be the complete value for that configuration entry (a positive integer for a type-hierarchy entry, a string for a label association, and a complete table for a namespace or item kind). |
-| `set-string` | `target`, non-empty string `value` | `target` is `strategic-types`, `documentation-managed-paths`, or `documentation-permanent-paths`; it adds one member to that configured string collection. |
+| `set-string` | `target`, non-empty string `value` | `target` is `strategic-types`; it adds one member to that configured string collection. |
 | `keyed-array` | `target`, `identity`, complete-table `value` | `target` is `gates`, `invariants`, `rules`, or `templates`. The value must carry the same identity: `key` for a [gate](storage-format.md#gate-registry), `id` for an [invariant](storage-format.md#invariants-registry), and `name` for a [rule](storage-format.md#validation-rules-registry) or [template](storage-format.md#graph-template-registry). The linked registry references define the rest of each table; [Author Validation Rules](../how-to/validation-rules.md#anatomy-of-a-rule) gives rule anatomy. |
 | `projection` | `name`, table `value` | `value` requires `kind`, `mode`, `target`, and `style`, in the same shape as a [`[projection.<name>]` declaration](configuration.md#projectionname). Its `target` is a safe repository-relative path. |
 
