@@ -2480,7 +2480,7 @@ line. No command reads it; use `tail` and `jq`, for example
 `tail -n 20 .jit/events.jsonl` or
 `jq -c 'select(.issue_id == "<id>")' .jit/events.jsonl`. The line format is
 documented under [Event Log Records](storage-records.md#event-log-records) and
-in [storage-format § Event log](storage-format.md#event-log); the full set of
+in [storage-format § Event log](storage-format.md#event-log-format); the full set of
 event `type` tags is the generated [Event Log Tags reference](events.md).
 
 ## Document Commands
