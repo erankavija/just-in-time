@@ -13,14 +13,16 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "status": "pending",
-      "updated_at": "2026-11-16T23:06:28.101099775Z",
-      "updated_by": null
+      "run_id": "c4829706-2b5a-4a84-9faa-c3fe8eda35cd",
+      "status": "passed",
+      "updated_at": "2026-11-19T21:01:53.815620237Z",
+      "updated_by": "auto:executor"
     },
     "code-review": {
-      "status": "pending",
-      "updated_at": "2026-11-16T23:06:28.101099775Z",
-      "updated_by": null
+      "run_id": "6596aff8-0a67-4868-a916-20524f039c29",
+      "status": "passed",
+      "updated_at": "2026-11-19T21:06:52.657119617Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "166a32c0-9555-488b-a53d-beda83b0332f",
@@ -32,5 +34,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "A separate store keeps its claims and leases out of the code repository's Git directory",
-  "updated_at": "2026-11-19T19:57:25.107540589Z"
+  "updated_at": "2026-11-19T21:06:52.657119617Z"
 }

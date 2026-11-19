@@ -1,0 +1,47 @@
+{
+  "branch": "worktree-agent-166a32c0",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "e3bfc937649d82fcdb913c5f147da44cf417b8ff",
+  "completed_at": "2026-11-19T20:48:38.013866254Z",
+  "duration_ms": 359775,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/storage/atomic_write.rs",
+        "id": "F1",
+        "line": 329,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Concurrent first use can fail creating an identity directory before acquiring its lock."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/storage/atomic_write.rs",
+        "id": "F2",
+        "line": 280,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Control-plane metadata errors are silently reported as absent leases."
+      }
+    ],
+    "summary": "Two introduced defects remain in control-directory creation and lease-read error handling.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "166a32c0-9555-488b-a53d-beda83b0332f",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "f3f24ea6-5203-4268-b151-92b03a63620c",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-19T20:42:38.238012154Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 12211 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-166a32c0\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1f58c-0bc8-7de3-beee-1c349dd3b16e\n--------\nuser\n--- 12198 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: jit:166a32c0 — 63673a2fd, 1e3fd16fc, 6068baf63, e216b9597, a0f709fae, 82cdc8220, feff04303, f4cac3ea0, 83db10571, ebb711eae, e3bfc9376; uncommitted tracker changes excluded\nPolicy sources: AGENTS.md (sole applicable AGENTS.md)\nResolved items: @/charter/D-1, @/charter/D-4, @/charter/D-21, @/charter/D-24, @/charter/D-28, @/charter/D-30 → dev/vision/9db27a3a-charter.md; @/invariant/canonical-cutover, @/invariant/architecture-dependency-direction, @/invariant/atomic-writes, @/invariant/convention-convergence, @/invariant/essential-code-prose, @/invariant/orthogonal-tests, @/invariant/semantic-test-assertions, @/invariant/shared-test-contracts, @/invariant/single-source-prose, @/invariant/history-independent-cost, @/invariant/one-computation → .jit/invariants.toml; @/gate/jit-validate, @/gate/cargo-ci → .jit/gates.toml\nGate evidence: cargo-ci=pending, exit_code=null, last_run_at=null; ancestry unavailable; no test stdout supplied; execution checks omitted under the read-only boundary\nTruncation recovery: recovered 6068baf63 worktree-path and migration patches through narrower file/range reads; recovered combined documentation output through separate guide and storage-reference reads; no relevant truncation remains\n\n1. **F1 — Concurrent identity initialization can fail before acquiring its lock.** **Medium; blocking; issue-impact.** At `crates/jit/src/storage/atomic_write.rs:329`, the new control-directory creation delegates to `DirectoryHandles::open_or_create_dir`. Its directory walk checks for absence and then calls `create_dir` without handling `AlreadyExists` (`capability_fs.rs:375–381`). Two first invocations for a new checkout can both observe its identity directory missing; one creates it and the other fails. This happens before the identity lock is acquired (`worktree_identity.rs:234–236`), so locking cannot serialize creation. Handle concurrent creation in the shared primitive, then reopen the directory without following links.\n\n2. **F2 — Control-plane read errors silently become “no leases.”** **Medium; blocking; issue-impact.** At `crates/jit/src/storage/atomic_write.rs:280`, every `symlink_metadata` error returns an empty collection; `read_control_file` similarly returns `None` at line 256. For example, when `.jit/` remains readable but `control/` lacks search permission, inspecting `control/leases` returns `PermissionDenied`. `jit claim list` then reports an empty store, and lease validation skips the existing records. Previously these reads propagated errors other than `NotFound`. Preserve that distinction instead of treating inaccessible coordination state as absent.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Two introduced defects remain in control-directory creation and lease-read error handling.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Concurrent first use can fail creating an identity directory before acquiring its lock.\",\"file\":\"crates/jit/src/storage/atomic_write.rs\",\"line\":329,\"references\":[]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Control-plane metadata errors are silently reported as absent leases.\",\"file\":\"crates/jit/src/storage/atomic_write.rs\",\"line\":280,\"references\":[]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
