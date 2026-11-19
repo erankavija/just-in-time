@@ -7,7 +7,9 @@ use crate::errors::{GitRequirementGap, RequiresGitError};
 use crate::storage::claim_coordinator::{read_active_leases, Lease};
 use crate::storage::git::BaseComparison;
 use crate::storage::repository_state_store::DataRootHold;
-use crate::storage::worktree_identity::load_or_create_worktree_identity_with_warnings;
+use crate::storage::worktree_identity::{
+    identity_path, load_or_create_worktree_identity_with_warnings,
+};
 use crate::storage::worktree_paths::WorktreePaths;
 use crate::storage::{IssueStore, JsonFileStorage, StorageWarning};
 use anyhow::{anyhow, Context, Result};
@@ -91,6 +93,12 @@ pub struct WorktreeInfo {
     pub is_main_worktree: Option<bool>,
     /// Shared `.git` directory path; absent without a commit.
     pub common_dir: Option<String>,
+    /// Machine-local claims control plane for the active layout (see
+    /// `WorktreePaths::shared_jit`); absent without claims coordination.
+    pub control_plane: Option<String>,
+    /// The file recording this checkout's worktree identity; absent with the
+    /// identity.
+    pub identity_file: Option<String>,
 }
 
 /// Entry in worktree list
@@ -155,6 +163,10 @@ impl<S: IssueStore> WorktreeOps<'_, S> {
             }
             None => (None, Vec::new()),
         };
+        let identity_file = worktree_id
+            .as_ref()
+            .map(|_| identity_path(paths))
+            .transpose()?;
         let has_commit = head.is_some();
         let layout = self.exec.repository_layout()?;
 
@@ -168,6 +180,10 @@ impl<S: IssueStore> WorktreeOps<'_, S> {
                 code_root: layout.worktree_root().to_string_lossy().into_owned(),
                 is_main_worktree: has_commit.then(|| !paths.is_worktree()),
                 common_dir: has_commit.then(|| paths.common_dir.to_string_lossy().into_owned()),
+                control_plane: paths
+                    .has_claims_coordination()
+                    .then(|| paths.shared_jit.to_string_lossy().into_owned()),
+                identity_file: identity_file.map(|path| path.to_string_lossy().into_owned()),
             },
             warnings,
         ))
@@ -476,6 +492,8 @@ mod tests {
             code_root: "/path/to/worktree".to_string(),
             is_main_worktree: Some(true),
             common_dir: Some("/path/to/.git".to_string()),
+            control_plane: Some("/path/to/.git/jit".to_string()),
+            identity_file: Some("/path/to/worktree/.jit/worktree.json".to_string()),
         };
 
         assert_eq!(info.worktree_id.as_ref().unwrap().as_str(), "wt:12345678");

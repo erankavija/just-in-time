@@ -37,7 +37,7 @@ land() { # branch data_root
     fi
     # The store's content except its machine-local runtime state.
     local tracker=("${rel:-.}" ":(exclude,glob)${rel}.*.lock" ":(exclude)${rel}tmp"
-        ":(exclude)${rel}worktree.json" ":(exclude)${rel}server.log" ":(exclude)${rel}server.pid.json")
+        ":(exclude)${rel}control" ":(exclude)${rel}worktree.json" ":(exclude)${rel}server.log" ":(exclude)${rel}server.pid.json")
     foreign="$(git status --short -uall -- . "${skip[@]}" ':(exclude,glob)**/.jit-bootstrap.lock')"
     [[ -z "$foreign" ]] || refuse "uncommitted changes outside the store:"$'\n'"$foreign"
     if [[ -n "$(git "${repo_args[@]}" status --short -uall -- "${tracker[@]}")" ]]; then

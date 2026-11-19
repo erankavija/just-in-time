@@ -492,12 +492,13 @@ const NON_REPOSITORY_WRITES: [WriteClass; 9] = [
     (
         "claims control plane",
         &["shared_jit"],
-        "leases live under the git common directory, shared by every worktree and outside \
-         each one's roots",
+        "leases live in the control plane, shared by every worktree: under the git common \
+         directory, outside each one's roots, or in a store repository's ignored `control/`, \
+         reached beneath the held data root",
     ),
     (
         "temporary debris",
-        &["find_temp_files("],
+        &["sweep_temp_files("],
         "an orphaned `.tmp` file is the leftover of a write that never published",
     ),
     (

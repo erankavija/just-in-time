@@ -138,10 +138,16 @@ impl Git {
         }))
     }
 
-    /// Construct every process with an explicit checkout directory.
+    /// Construct every process with an explicit checkout directory and with
+    /// optional locks off: every operation here reads, so none refreshes the
+    /// index or otherwise writes under the checkout's Git directory.
     fn command<'a>(&self, dir: &Path, args: impl IntoIterator<Item = &'a str>) -> Command {
         let mut command = Command::new(&self.program);
-        command.arg("-C").arg(dir).args(args);
+        command
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .arg("-C")
+            .arg(dir)
+            .args(args);
         command
     }
 

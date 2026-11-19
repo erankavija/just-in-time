@@ -54,7 +54,8 @@ JIT (Just-In-Time) is a **CLI-first issue tracker** designed for **AI agent orch
 **Repository-Local Storage**
 - Issue and configuration data in `.jit/` (version controlled)
 - Machine-local runtime state also under `.jit/`, gitignored
-- Lease coordination in `.git/jit/`, shared across worktrees
+- Lease coordination in `.git/jit/`, shared across worktrees (`.jit/control/` for a
+  store kept in its own Git repository; see the [control plane](../reference/storage-format.md#the-gitjit-control-plane))
 - Plain JSON files (no database, no server)
 - Git-optional (works standalone or with version control)
 - Easy backup, export, and migration
@@ -101,6 +102,7 @@ JIT (Just-In-Time) is a **CLI-first issue tracker** designed for **AI agent orch
     └── redo.record            # A mutation in flight, applied by the next mutating command
 
 .git/jit/                      # Machine-local coordination shared across worktrees
+                               # (.jit/control/ for a store in its own repository)
 ├── leases/<issue-id>.json     # One lease record per issue
 ├── claims.seq                # Claim-history sequence counter
 ├── claims.jsonl              # Claim history; no command reads it

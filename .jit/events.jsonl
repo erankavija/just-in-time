@@ -26760,3 +26760,9 @@
 {"from":"backlog","id":"5e60a9e3-2690-48e4-b7b3-3ffe0efb62f0","issue_id":"47f1f24a-191b-4d44-9e8f-0fba46a64440","timestamp":"2026-11-19T20:06:14.425559415Z","to":"ready","type":"issue_state_changed"}
 {"id":"d8cf75d6-b4a5-4043-86a3-d5bca3d0a017","issue_id":"0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0","timestamp":"2026-11-19T20:06:14.425559415Z","type":"issue_completed"}
 {"id":"8aa0f8f3-32c9-4388-8b1e-161d47d176ed","issue_id":"f7059f15-cda2-4ee4-855b-354cc2e161e1","priority":"normal","timestamp":"2026-11-19T21:07:58.082873269Z","title":"Recovery keeps the claims lock's inode","type":"issue_created"}
+{"gate_key":"cargo-ci","id":"60e700fb-bfc7-44aa-b8a1-4175f76fa9ff","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-19T20:43:02.818936163Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"243cc6c0-d5b2-40ed-833d-8375cbf07a05","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-19T20:48:38.016887271Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"6d9feba6-7070-4187-b4a9-f880421e0997","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-19T20:56:09.063048852Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"564190a6-2cba-4938-8155-795d5fd707b8","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-19T20:59:52.381858485Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"b612cfe3-fdc9-4f5a-98b7-572ea087f462","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-19T21:01:53.815620237Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"f6b106b5-d671-4fb6-b2ce-4d86e4be7145","issue_id":"166a32c0-9555-488b-a53d-beda83b0332f","timestamp":"2026-11-19T21:06:52.657119617Z","type":"gate_passed","updated_by":"auto:executor"}

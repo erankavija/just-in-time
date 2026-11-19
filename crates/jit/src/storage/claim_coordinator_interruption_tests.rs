@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::storage::clock::FixedClock;
+use std::fs;
 use std::sync::Mutex;
 use std::time::Duration as StdDuration;
 use tempfile::TempDir;
@@ -180,7 +181,11 @@ fn shared_jit(temp: &TempDir) -> std::path::PathBuf {
 }
 
 fn stored_lease(temp: &TempDir) -> Option<Lease> {
-    read_lease_record(&shared_jit(temp), &leased_issue()).unwrap()
+    read_lease_record(
+        &crate::test_utils::primary_checkout_paths(temp.path()),
+        &leased_issue(),
+    )
+    .unwrap()
 }
 
 fn history(temp: &TempDir) -> String {

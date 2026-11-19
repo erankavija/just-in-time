@@ -15,7 +15,8 @@ use super::{
     render_rule_block, serialize_ruleset, splice_default_membership, AmbiguousOwnershipError,
     ExpectedPreimage, FileMode, ManagedDocumentClaim, ProducerError, ProjectionInputs,
     RegionPlacement, RepositoryAction, RepositoryActionOwner, RepositoryDeclarations,
-    RepositoryEntry, RepositoryImage, RepositoryStateError, VirtualPath, RECORD_SCRATCH_DIR,
+    RepositoryEntry, RepositoryImage, RepositoryStateError, VirtualPath, CONTROL_DIR,
+    RECORD_SCRATCH_DIR,
 };
 use crate::config::{JitConfig, ProjectionMode};
 use crate::domain::identity::IssueId;
@@ -421,9 +422,9 @@ pub(crate) fn compose_configured_projections(
 const DATA_ROOT_IGNORE_REGION: &str = "data-root-ignore";
 
 /// The engine-owned region claim over the data root's ignore file: the scratch
-/// directory this engine reserves and, when `gate_runs` makes them
-/// machine-local, the gate run records, delimited by the region identity in
-/// the file's own comment syntax.
+/// and control directories this engine reserves and, when `gate_runs` makes
+/// them machine-local, the gate run records, delimited by the region identity
+/// in the file's own comment syntax.
 fn data_root_ignore_claim(gate_runs: crate::config::RecordResidence) -> ManagedDocumentClaim {
     let local_runs = (gate_runs == crate::config::RecordResidence::MachineLocal)
         .then(|| format!("/{}/\n", VirtualPath::GATE_RUNS.relative().as_str()));
@@ -432,7 +433,9 @@ fn data_root_ignore_claim(gate_runs: crate::config::RecordResidence) -> ManagedD
         region_id: DATA_ROOT_IGNORE_REGION.to_string(),
         begin: format!("# jit:{DATA_ROOT_IGNORE_REGION}:begin").into_bytes(),
         end: format!("# jit:{DATA_ROOT_IGNORE_REGION}:end").into_bytes(),
-        content: std::iter::once(format!("/{RECORD_SCRATCH_DIR}/\n"))
+        content: [RECORD_SCRATCH_DIR, CONTROL_DIR]
+            .iter()
+            .map(|dir| format!("/{dir}/\n"))
             .chain(local_runs)
             .collect::<String>()
             .into_bytes(),
@@ -461,8 +464,8 @@ pub fn render_data_root_ignore(
 /// committed commit point would be applied on a checkout that never performed
 /// the mutation, and a merge would collide over it. The file is composed from
 /// what the repository itself states: its path is the data root the repository
-/// declared, its body is the scratch directory that data root reserves
-/// ([`RECORD_SCRATCH_DIR`]) plus the gate run records when `gate_runs` makes
+/// declared, its body is the scratch and control directories that data root
+/// reserves ([`RECORD_SCRATCH_DIR`], [`CONTROL_DIR`]) plus the gate run records when `gate_runs` makes
 /// them machine-local, and the lines it keeps are the ones the captured file
 /// already holds. Nothing here is a vocabulary a repository has to declare,
 /// so one that declares none still gets the file.
@@ -1805,6 +1808,11 @@ kind = "advisory"
         format!("/{RECORD_SCRATCH_DIR}/")
     }
 
+    /// The control-directory entry the composed region carries in every layout.
+    fn control_entry() -> String {
+        format!("/{CONTROL_DIR}/")
+    }
+
     /// The bytes `plan` publishes at `path`, or `None` when it writes nothing there.
     fn written(plan: &MaterializationPlan, path: &VirtualPath) -> Option<String> {
         plan.delta()
@@ -1845,9 +1853,10 @@ kind = "advisory"
 
     /// REQ-01 (initialization half): a fresh repository's ignore file is one of
     /// the data-root targets initialization publishes, and it names the scratch
-    /// directory that holds a mutation's commit point.
+    /// directory that holds a mutation's commit point and the control directory.
     #[test]
-    fn test_initialization_publishes_a_data_root_ignore_file_naming_the_scratch_directory() {
+    fn test_initialization_publishes_a_data_root_ignore_file_naming_the_scratch_and_control_directories(
+    ) {
         let scaffold = InitializationScaffold::render(
             "",
             "ignore-test".parse::<ProjectName>().unwrap(),
@@ -1875,8 +1884,10 @@ kind = "advisory"
         let composed = written(&plan, &VirtualPath::DATA_IGNORE)
             .expect("initialization publishes the data root's ignore file");
         assert!(
-            composed.lines().any(|line| line == scratch_entry()),
-            "the composed ignore file must name the scratch directory, got: {composed:?}"
+            [scratch_entry(), control_entry()]
+                .iter()
+                .all(|entry| composed.lines().any(|line| line == entry)),
+            "the composed ignore file must name the scratch and control directories, got: {composed:?}"
         );
     }
 
@@ -1988,7 +1999,7 @@ kind = "advisory"
             .expect("repair restores the region a machine-local declaration extends");
         assert_eq!(
             engine_region_lines(&restored),
-            [scratch_entry(), gate_runs_entry()],
+            [scratch_entry(), control_entry(), gate_runs_entry()],
             "{restored:?}"
         );
         assert_eq!(

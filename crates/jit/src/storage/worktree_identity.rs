@@ -1,14 +1,18 @@
 //! Worktree identity generation and persistence.
 //!
 //! A data root inside a checkout has one owner and holds its identity. A
-//! relocated data root can serve many, so each keeps its identity in its own
-//! git directory, which `git worktree move` keeps and `git worktree add`
-//! creates fresh.
+//! relocated data root can serve many checkouts. Over a data root outside
+//! every repository, each keeps its identity in its own git directory, which
+//! `git worktree move` keeps and `git worktree add` creates fresh. Over a data
+//! root that is its own repository, the store's control plane keeps each
+//! checkout's identity keyed by its top-level path, so a checkout at a new
+//! path gets a new identity (`@/charter/D-30`).
 
 use crate::domain::identity::WorktreeId;
 use crate::repository_state::VirtualPath;
 use crate::storage::atomic_write::{
-    publish_control_file, publish_git_control_file, ControlFile, Durability,
+    open_control_parent, publish_control_file, publish_git_control_file, read_control_file,
+    ControlFile, Durability,
 };
 use crate::storage::lock::{FileLocker, LockGuard};
 use crate::storage::worktree_paths::WorktreePaths;
@@ -122,8 +126,7 @@ pub fn load_or_create_worktree_identity_with_warnings(
     let _guard = lock_git_dir_identity(paths)?;
     let current_root = paths.checkout_top_level().to_string_lossy().to_string();
 
-    if wt_file.path().exists() {
-        let mut identity = read_identity(wt_file.path())?;
+    if let Some(mut identity) = wt_file.read(paths)? {
         if identity.root == current_root {
             return Ok((identity, Vec::new()));
         }
@@ -178,7 +181,7 @@ fn is_copied_identity(paths: &WorktreePaths, identity: &WorktreeIdentity) -> boo
 
 /// Where a checkout's identity file lives; see the module docs.
 enum IdentityFile {
-    /// Under the checkout's own git directory.
+    /// Under a git control directory ([`WorktreePaths::checkout_control_dir`]).
     GitDir(PathBuf),
     /// In the data root.
     DataRoot(PathBuf),
@@ -188,6 +191,23 @@ impl IdentityFile {
     fn path(&self) -> &Path {
         match self {
             Self::GitDir(path) | Self::DataRoot(path) => path,
+        }
+    }
+
+    /// The recorded identity, or `None` when the file is absent; a control
+    /// directory's file is read through the control plane's no-follow path.
+    fn read(&self, paths: &WorktreePaths) -> Result<Option<WorktreeIdentity>> {
+        match self {
+            Self::GitDir(path) => read_control_file(paths, path)
+                .context("Failed to read worktree identity")?
+                .map(|bytes| {
+                    serde_json::from_slice(&bytes).context("Failed to parse worktree identity")
+                })
+                .transpose(),
+            Self::DataRoot(path) => match path.exists() {
+                true => read_identity(path).map(Some),
+                false => Ok(None),
+            },
         }
     }
 }
@@ -204,16 +224,27 @@ fn identity_file(paths: &WorktreePaths) -> Result<IdentityFile> {
     ))
 }
 
-/// Lock the identity of a checkout keeping it in its git directory, creating
-/// that directory's identity home. Other layouts take no lock.
+/// Lock the identity of a relocated store's checkout, creating its identity
+/// directory. A data root in a checkout takes no lock.
 fn lock_git_dir_identity(paths: &WorktreePaths) -> Result<Option<LockGuard>> {
     paths
         .checkout_control_dir()
         .map(|home| {
-            fs::create_dir_all(&home).context("Failed to create worktree identity directory")?;
-            FileLocker::with_configured_timeout().lock_exclusive(&home.join(GIT_DIR_IDENTITY_LOCK))
+            let lock = home.join(GIT_DIR_IDENTITY_LOCK);
+            let (dir, _) = open_control_parent(paths, &lock, true)
+                .context("Failed to create worktree identity directory")?;
+            FileLocker::with_configured_timeout().lock_exclusive_in(&dir, &lock, None)
         })
         .transpose()
+}
+
+/// Where the checkout `paths` selects records its identity.
+///
+/// # Errors
+///
+/// Fails for a data root inside a checkout that cannot be opened.
+pub fn identity_path(paths: &WorktreePaths) -> Result<PathBuf> {
+    Ok(identity_file(paths)?.path().to_path_buf())
 }
 
 fn read_identity(file: &Path) -> Result<WorktreeIdentity> {
@@ -232,11 +263,9 @@ pub fn read_worktree_id(paths: &WorktreePaths) -> Result<Option<WorktreeId>> {
     if !paths.local_jit.exists() {
         return Ok(None);
     }
-    let wt_file = identity_file(paths)?;
-    if !wt_file.path().exists() {
-        return Ok(None);
-    }
-    Ok(Some(read_identity(wt_file.path())?.worktree_id))
+    Ok(identity_file(paths)?
+        .read(paths)?
+        .map(|identity| identity.worktree_id))
 }
 
 /// Publish `identity` at `file`, fully durable, through the entry its location

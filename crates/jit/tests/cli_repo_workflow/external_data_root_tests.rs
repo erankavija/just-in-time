@@ -1,7 +1,8 @@
 //! A store every checkout of one code repository shares coordinates claims
 //! across those checkouts, each of which keeps its own identity. The store is
 //! outside every checkout, or the top level of its own repository mounted at
-//! the primary's `.jit`; `JIT_DATA_DIR` selects it.
+//! the primary's `.jit`, whose ignored `control/` then holds the control plane;
+//! `JIT_DATA_DIR` selects it.
 
 use jit::output::ErrorCode;
 use jit::test_cli::JitCli;
@@ -137,12 +138,11 @@ macro_rules! over_shared_stores {
 }
 
 over_shared_stores!(
-    test_linked_checkouts_share_claims_under_the_repository_common_dir,
+    test_linked_checkouts_share_claims_under_the_layouts_control_plane,
     test_issue_create_from_linked_checkout_passes_the_refusing_write_policy,
     test_issue_update_enforces_the_lease_of_another_checkout,
     test_worktree_info_alternating_checkouts_keeps_ids_without_relocation,
     test_worktree_info_from_checkout_subdirectory_is_the_same_checkout,
-    test_worktree_move_reports_one_relocation_and_keeps_the_id,
     test_worktree_commands_concurrent_across_checkouts_leave_each_identity,
     test_worktree_list_from_either_checkout_reports_each_id_and_claims,
     test_worktree_list_records_the_id_the_unvisited_sibling_then_reports,
@@ -311,9 +311,25 @@ fn assert_recovers_claims(cli: &JitCli, store: &Path) {
     );
 }
 
-fn test_linked_checkouts_share_claims_under_the_repository_common_dir(layout: SharedStoreLayout) {
+/// The control plane a shared store's layout uses: the store's ignored
+/// `control/` when the store is its own repository, else the code
+/// repository's `.git/jit`.
+fn control_plane_of(primary: &JitCli, store: &Path) -> PathBuf {
+    match store.join(".git").is_dir() {
+        true => store.join(jit::repository_state::CONTROL_DIR),
+        false => primary
+            .root()
+            .join(".git")
+            .canonicalize()
+            .unwrap()
+            .join("jit"),
+    }
+}
+
+fn test_linked_checkouts_share_claims_under_the_layouts_control_plane(layout: SharedStoreLayout) {
     let (primary, linked, store) = layout().unwrap();
     let common_dir = primary.root().join(".git").canonicalize().unwrap();
+    let control_plane = control_plane_of(&primary, &store);
 
     let primary_info = json_over(&primary, &store, &["worktree", "info"]);
     let linked_info = json_over(&linked, &store, &["worktree", "info"]);
@@ -340,13 +356,21 @@ fn test_linked_checkouts_share_claims_under_the_repository_common_dir(layout: Sh
         Path::new(primary_info["common_dir"].as_str().unwrap()),
         common_dir
     );
+    for info in [&primary_info, &linked_info] {
+        assert_eq!(
+            Path::new(info["control_plane"].as_str().unwrap()),
+            control_plane
+        );
+        assert!(Path::new(info["identity_file"].as_str().unwrap()).is_file());
+    }
+    assert_ne!(primary_info["identity_file"], linked_info["identity_file"]);
 
     let from_primary = create_issue(&primary, &store, "Leased from the primary");
     let from_linked = create_issue(&linked, &store, "Leased from the linked checkout");
 
     let acquired = acquire(&primary, &store, &from_primary, "agent:primary");
     assert!(acquired.status.success(), "{acquired:?}");
-    assert!(history_path(&common_dir.join("jit")).is_file());
+    assert!(history_path(&control_plane).is_file());
     assert_eq!(
         listed_issues(&linked, &store),
         std::slice::from_ref(&from_primary)
@@ -497,9 +521,8 @@ fn test_worktree_info_from_checkout_subdirectory_is_the_same_checkout(layout: Sh
     assert_eq!(identity_over(&primary, &store), (id, 0));
 }
 
-fn test_worktree_move_reports_one_relocation_and_keeps_the_id(layout: SharedStoreLayout) {
-    let (primary, linked, store) = layout().unwrap();
-    let (id, _) = identity_over(&linked, &store);
+/// Move the linked checkout, answering it at its new path.
+fn move_linked(primary: &JitCli, linked: &JitCli) -> JitCli {
     let moved = primary.at("moved");
     primary
         .git([
@@ -509,9 +532,127 @@ fn test_worktree_move_reports_one_relocation_and_keeps_the_id(layout: SharedStor
             moved.root().to_str().unwrap(),
         ])
         .unwrap();
+    moved
+}
+
+#[test]
+fn test_worktree_move_over_external_store_reports_one_relocation_and_keeps_the_id() {
+    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+    let (id, _) = identity_over(&linked, &store);
+    let moved = move_linked(&primary, &linked);
 
     assert_eq!(identity_over(&moved, &store), (id.clone(), 1));
     assert_eq!(identity_over(&moved, &store), (id, 0));
+}
+
+/// The store repository keys each identity by the checkout's path.
+#[test]
+fn test_worktree_move_over_store_repository_gets_a_new_id_without_relocation() {
+    let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let (id, _) = identity_over(&linked, &store);
+    let moved = move_linked(&primary, &linked);
+
+    let (moved_id, relocated) = identity_over(&moved, &store);
+    assert_ne!(moved_id, id);
+    assert_eq!(relocated, 0);
+    assert_eq!(identity_over(&moved, &store), (moved_id, 0));
+}
+
+/// Every file below `dir` with its length and modification time.
+fn tree_state(dir: &Path) -> Vec<(PathBuf, u64, std::time::SystemTime)> {
+    jit::test_utils::tree_entries(dir)
+        .into_iter()
+        .map(|entry| {
+            let metadata = std::fs::symlink_metadata(dir.join(&entry)).unwrap();
+            (entry, metadata.len(), metadata.modified().unwrap())
+        })
+        .collect()
+}
+
+/// Claim operations from both checkouts, and a snapshot that reads the code
+/// checkout's status, change the control plane in the store's `control/`,
+/// which no store commit carries, and nothing under the code repository's Git
+/// directory.
+#[test]
+fn test_commands_over_store_repository_write_only_the_store_control_plane() {
+    let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+    let issue = create_issue(&primary, &store, "Leased");
+    // A tracked file whose stat no longer matches the index invites `git
+    // status` to refresh the index.
+    std::fs::File::options()
+        .write(true)
+        .open(primary.root().join(".gitignore"))
+        .unwrap()
+        .set_modified(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(86_400))
+        .unwrap();
+    let code_git = primary.root().join(".git");
+    let before = tree_state(&code_git);
+    let exported = tempfile::TempDir::new().unwrap();
+    let run_as = |cli: &JitCli, agent: &str, args: &[&str]| {
+        let output = cli
+            .command_with_env(
+                args.iter().copied().chain(["--json"]),
+                [
+                    ("JIT_DATA_DIR", store.as_os_str()),
+                    ("JIT_AGENT_ID", agent.as_ref()),
+                ],
+            )
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {output:?}");
+    };
+
+    for (cli, agent) in [(&primary, "agent:primary"), (&linked, "agent:linked")] {
+        run_as(cli, agent, &["claim", "acquire", &issue, "--ttl", "600"]);
+        run_as(cli, agent, &["claim", "heartbeat", &issue]);
+        run_as(cli, agent, &["claim", "renew", &issue]);
+        run_as(cli, agent, &["claim", "list"]);
+        run_as(cli, agent, &["worktree", "list"]);
+        run_as(cli, agent, &["validate", "--leases"]);
+        run_as(cli, agent, &["claim", "release", &issue]);
+        run_as(cli, agent, &["claim", "acquire", &issue, "--ttl", "600"]);
+        run_as(
+            cli,
+            agent,
+            &["claim", "force-evict", &issue, "--reason", "test"],
+        );
+        run_as(cli, agent, &["recover"]);
+    }
+    let out = exported.path().join("snapshot");
+    run_as(
+        &primary,
+        "agent:primary",
+        &[
+            "snapshot",
+            "export",
+            "--at",
+            "HEAD",
+            "--out",
+            out.to_str().unwrap(),
+        ],
+    );
+
+    assert_eq!(tree_state(&code_git), before);
+    let control_plane = control_plane_of(&primary, &store);
+    let store_status = std::process::Command::new("git")
+        .args([
+            "-C",
+            store.to_str().unwrap(),
+            "status",
+            "--porcelain",
+            "--ignored",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&store_status.stdout)
+            .lines()
+            .any(|line| line == format!("!! {}/", jit::repository_state::CONTROL_DIR)),
+        "{store_status:?}"
+    );
+    for written in ["leases", "claims.seq", "claims.jsonl", "locks/claims.lock"] {
+        assert!(control_plane.join(written).exists(), "{written}");
+    }
 }
 
 /// A listing creates a sibling's identity while that sibling creates its own,

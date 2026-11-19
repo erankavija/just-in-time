@@ -1670,6 +1670,50 @@ pub fn copy_package_tree(source: &Path, root: &Path) -> PathBuf {
     root.to_path_buf()
 }
 
+/// `(repository, linked checkout, store outside both)` under `dir`.
+#[cfg(any(test, feature = "test-support"))]
+pub fn external_store_layout(
+    dir: &Path,
+) -> (crate::test_harness::git::GitRepository, PathBuf, PathBuf) {
+    let repository = crate::test_harness::git::GitRepository::init(dir.join("repo"));
+    repository.write("base", "base").commit("base");
+    let linked = dir.join("linked");
+    repository.git(&["worktree", "add", "-q", linked.to_str().unwrap()]);
+    (repository, linked, dir.join("store"))
+}
+
+/// `(code repository, linked checkout, store)` under `dir`, where the store
+/// is the top level of its own Git repository mounted at the primary's `.jit`.
+#[cfg(any(test, feature = "test-support"))]
+pub fn store_repository_layout(
+    dir: &Path,
+) -> (crate::test_harness::git::GitRepository, PathBuf, PathBuf) {
+    let (repository, linked, _) = external_store_layout(dir);
+    let store = crate::test_harness::git::GitRepository::init(repository.root().join(".jit"));
+    (repository, linked, store.root().to_path_buf())
+}
+
+/// Every entry below `dir`, relative to it and sorted; empty for an absent `dir`.
+pub fn tree_entries(dir: &Path) -> Vec<PathBuf> {
+    fn walk(root: &Path, dir: &Path, found: &mut Vec<PathBuf>) {
+        fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .for_each(|entry| {
+                let path = entry.path();
+                found.push(path.strip_prefix(root).unwrap_or(&path).to_path_buf());
+                if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                    walk(root, &path, found);
+                }
+            });
+    }
+    let mut found = Vec::new();
+    walk(dir, dir, &mut found);
+    found.sort();
+    found
+}
+
 /// Create test WorktreePaths from a TempDir, as a primary checkout.
 pub fn create_test_paths(temp: &TempDir) -> WorktreePaths {
     primary_checkout_paths(temp.path())
