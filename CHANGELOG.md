@@ -20,8 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   has no replacement), `label namespaces` and `label values` (read the
   `[namespaces.*]` tables of `.jit/config.toml`, or `jq` over
   `jit query all --full --json`), and top-level `search` (`jit issue search`
-  and `jit item search`). The `snapshot`, `events` and `label` groups and
-  `doc assets` no longer exist.
+  and `jit item search`). Default listings omit archived issues; add
+  `jit query all --state archived --full --json` to cover them. The
+  `snapshot`, `events` and `label` groups and `doc assets` no longer exist.
 - Removed document relocation: archive previews, candidates, execution, artifact conformance,
   artifact classification and bundle discovery, destination planning, citation scanning,
   archival path configuration, evidence records and the archival execution event.

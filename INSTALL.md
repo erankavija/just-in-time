@@ -132,7 +132,7 @@ directory on `PATH` when a source checkout needs to serve a repository.
 ## Optional Dependencies
 
 - **Git 2.42 or newer**: Required on `PATH` for advisory leases, worktree
-  coordination, and commit-backed document and snapshot operations; these also
+  coordination, and commit-backed document reads; these also
   need a Git repository. See [Git Optional](docs/concepts/guarantees.md#git-optional)
   for the operation list. Core issue tracking remains Git-optional
   (`apt install git`)

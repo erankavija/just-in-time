@@ -109,7 +109,7 @@ a resolvable `HEAD` for worktree identity and branch tracking. See
 [Git Optional](../concepts/guarantees.md#git-optional). This does not disable filesystem-backed document
 operations: `jit doc add`, `jit doc list`, and
 working-tree document reads work without Git, and document history lists no
-commits there. Document diffs and commit-specific reads require both prerequisites ([Git Optional](../concepts/guarantees.md#git-optional)).
+commits there. Commit-specific reads require both prerequisites ([Git Optional](../concepts/guarantees.md#git-optional)).
 
 ### Failure modes
 

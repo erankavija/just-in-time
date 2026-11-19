@@ -237,7 +237,7 @@ Issue assignment (`jit issue assign` / `jit issue claim` / `jit issue release` /
 ✅ Dependency management  
 ✅ Quality gates (automated and manual)  
 ✅ Issue assignment (`jit issue assign` / `jit issue claim` / `jit issue release` / `jit issue unassign`)  
-✅ Event logging and queries  
+✅ Event logging  
 ✅ Status and visualization  
 
 **What requires git:**
@@ -650,7 +650,7 @@ JIT is designed with isolation and fault tolerance:
 
 - Corrupted issue → Only that issue affected, others work normally (`list_issues` skips an unreadable file)
 - Missing git → Core issue operations and filesystem-backed document operations
-  still work; leases, document history/diff, and commit-specific document reads
+  still work; leases, document history, and commit-specific document reads
   are unavailable
 - Expired finite lease → evicted during a later lease acquisition; a stale
   indefinite lease remains until a heartbeat, `jit claim release`,
