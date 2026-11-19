@@ -1,0 +1,26 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-19T19:48:53.869841993Z",
+  "dependencies": [
+    "166a32c0-9555-488b-a53d-beda83b0332f"
+  ],
+  "description": "Remove the migration boundary that moves a store repository's control state out of the code repository's Git directories, once adopters have run it.\n\n## Background\n\nIssue 166a32c0 (`@/charter/D-30`) moved the claims control plane and per-checkout identities of a store kept in its own Git repository into the store's `control/` directory. `crates/jit/src/storage/control_plane_migration.rs` reads the earlier layout, `jit recover` runs it, and claim and identity commands refuse while legacy state remains. Under `@/inv/canonical-cutover` that compatibility code needs a tracked removal condition: the first release after v1.0.\n\n## Success Criteria\n\n- [hard] REQ-01: The control-plane migration module, its `jit recover` call, the legacy-state refusal and the recover report field it adds are removed, with their tests\n- [hard] REQ-02: No documentation, rustdoc or schema mentions the legacy control-plane location of a store kept in its own Git repository\n",
+  "documents": [],
+  "first_ready_at": "2026-11-19T19:48:53.869841993Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "a4dfa8a0-cf5d-494a-a22a-7664fac92c08",
+  "labels": [
+    "component:storage",
+    "type:task",
+    "resolution:wont-fix"
+  ],
+  "priority": "normal",
+  "state": "rejected",
+  "title": "Remove the store-repository control-plane migration after v1.0",
+  "updated_at": "2026-11-19T21:37:35.635782904Z"
+}

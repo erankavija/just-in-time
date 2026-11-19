@@ -113,11 +113,12 @@ JIT also uses advisory file locks to coordinate operations that share mutable
 state. The locks are released with their guards and work only among cooperating
 processes; they serialize competing writers rather than joining unrelated
 commands into one operation. Advisory work-lease coordination uses
-`.git/jit/locks/claims.lock` (`crates/jit/src/storage/lock.rs`).
+`locks/claims.lock` in the [control plane](../reference/storage-format.md#the-gitjit-control-plane) (`crates/jit/src/storage/lock.rs`):
+`.git/jit/`, or `.jit/control/` for a store kept in its own Git repository.
 
 Leases use a separate publication boundary: renaming a staged lease file onto
-`.git/jit/leases/<issue-id>.json`, or unlinking that file, commits the lease
-change. The sequence counter and claim-history append follow it. An interrupted
+`leases/<issue-id>.json` in the control plane, or unlinking that file, commits
+the lease change. The sequence counter and claim-history append follow it. An interrupted
 operation can lose history lines while retaining its committed lease change.
 
 **Example - Two agents claiming simultaneously:**
@@ -402,9 +403,11 @@ jit claim acquire abc123 --agent-id agent:worker-1  # Exclusive, serialized (Git
 
 All coordination happens through filesystem operations:
 
-Two directories at the repository root carry coordination state. `.jit/` holds
-per-worktree issue data; `.git/jit/` is the control plane shared across every
-worktree of the repository.
+Two directories carry coordination state. `.jit/` holds per-worktree issue
+data; `.git/jit/` is the control plane shared across every worktree of the
+repository. A store kept in its own Git repository keeps the same control plane
+in its ignored `.jit/control/` instead (see the
+[control-plane reference](../reference/storage-format.md#the-gitjit-control-plane)).
 
 ```
 .jit/

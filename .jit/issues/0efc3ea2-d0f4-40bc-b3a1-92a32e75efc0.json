@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:lead-bba2903f",
+  "claimed_at": "2026-11-19T19:09:51.700830231Z",
   "context": {},
   "created_at": "2026-11-18T21:11:13.497888495Z",
   "dependencies": [
@@ -7,6 +8,7 @@
   ],
   "description": "Delete the archival machinery: nothing plans, executes or records the relocation of documents, and the configuration that classified paths for it is gone.\n\n## Background\n\nArchiving a container currently relocates its documents from managed areas to an archive root. Supporting that are the `archive` command group (`candidates`, `document`, `container`), the artifact conformance report, and these modules under `crates/jit/src`: `commands/archive.rs`, `dispatch/archive.rs`, `output/archive.rs`, `repository_state/archive.rs`, `storage/artifact_inspection.rs`, `domain/archive_advisory.rs` and the `domain/artifact_*.rs` family. Configuration carries `development_root`, `archive_root`, `managed_paths`, `permanent_paths` and `citation_scan_roots`, and the data root holds an `archive-evidence` directory.\n\nWith issue documents at a stable path in the data root, none of this has a purpose. The directory-resolution and document-listing logic that the stable layout uses must survive the deletion.\n\n## Success Criteria\n\n- [hard] REQ-01: The binary has no `archive` command group and no artifact conformance command, and the command schema lists neither.\n- [hard] REQ-02: Moving an issue to any state, including `Archived`, leaves every file in the repository other than tracker records byte-identical; a test asserts this for an issue with a populated document directory and external references.\n- [hard] REQ-03: The workspace contains no artifact classification, bundle discovery, archive destination planning, in-content citation scan, or archive execution code, and no test that exercises them.\n- [hard] REQ-04: The configuration schema, the shipped documentation policy, the shipped profiles and this repository's configuration hold no `development_root`, `archive_root`, `managed_paths`, `permanent_paths` or `citation_scan_roots`.\n- [hard] REQ-05: The storage format holds no archive evidence record, the engine neither reads nor writes one, and the storage format reference no longer describes it.\n- [hard] REQ-06: An `Archived` issue is excluded from default listings and included when asked for; no other behaviour distinguishes it from its preceding terminal state.\n- [hard] REQ-07: Events, error types, exit codes and output shapes that existed only for archival are removed from the code and from their reference pages.\n- [hard] REQ-08: The server, web UI, agent skills and user documentation name no archival command, record or configuration key.\n- [hard] REQ-09: The workspace's production Rust line count decreases by at least the size of the deleted modules' production code.\n\n## Notes\n\nExisting `archive-evidence` records in this repository are deleted with the format. Files already under this repository's archive directory are plain content after this change; relocating them is separate work.\n",
   "documents": [],
+  "done_at": "2026-11-19T20:06:14.425559415Z",
   "first_ready_at": "2026-11-18T23:39:13.218891382Z",
   "gates_required": [
     "cargo-ci",
@@ -15,15 +17,29 @@
     "npm-ci"
   ],
   "gates_status": {
+    "cargo-ci": {
+      "run_id": "2ab42eab-12ed-4fc6-ba7b-f0fc84b4f16f",
+      "status": "passed",
+      "updated_at": "2026-11-19T20:02:54.458376486Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "925e52fb-0172-42bb-818f-ff4c160e9436",
+      "status": "passed",
+      "updated_at": "2026-11-19T20:06:02.602410605Z",
+      "updated_by": "auto:executor"
+    },
     "docs-mechanical": {
-      "status": "pending",
-      "updated_at": "2026-11-18T21:38:56.384759582Z",
-      "updated_by": null
+      "run_id": "02794592-a61f-4194-a1d0-66c5c91ddf81",
+      "status": "passed",
+      "updated_at": "2026-11-19T20:00:46.815958399Z",
+      "updated_by": "auto:executor"
     },
     "npm-ci": {
-      "status": "pending",
-      "updated_at": "2026-11-18T21:38:56.769631781Z",
-      "updated_by": null
+      "run_id": "2d421983-df53-4652-8154-fbe1a56a8007",
+      "status": "passed",
+      "updated_at": "2026-11-19T20:00:46.945554104Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0",
@@ -43,7 +59,7 @@
     "satisfies:bba2903f/REQ-15"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "done",
   "title": "Archival and artifact relocation machinery is removed",
-  "updated_at": "2026-11-18T23:39:13.218891382Z"
+  "updated_at": "2026-11-19T20:06:14.425559415Z"
 }

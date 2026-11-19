@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "9952ef27c0fb36054e0464385d684237a668b766",
+  "completed_at": "2026-11-19T20:06:02.599629888Z",
+  "duration_ms": 316839,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "No issue-impact defects found; captured executable gate coverage remains unavailable.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "925e52fb-0172-42bb-818f-ff4c160e9436",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-19T20:00:45.759808474Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:0efc3ea2 — 029b6f9e8954, aee6fb547b2e, 5b8bbf5a618f; individual patches inspected\nPolicy sources: AGENTS.md\nResolved items: @/charter/D-18, @/charter/D-20 → dev/vision/9db27a3a-charter.md; @/issue/bba2903f/requirement/REQ-05, @/issue/bba2903f/requirement/REQ-06, @/issue/bba2903f/requirement/REQ-12, @/issue/bba2903f/requirement/REQ-15 → issue bba2903f description; @/invariant/canonical-cutover, @/invariant/one-computation, @/invariant/convention-convergence, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/semantic-types, @/invariant/architecture-dependency-direction, @/invariant/single-source-prose, @/invariant/shared-test-contracts, @/invariant/semantic-test-assertions → .jit/invariants.toml\nGate evidence: captured cargo-ci=pending (exit none); docs-mechanical=pending (exit none); npm-ci=pending (exit none); ancestry unavailable for all\nTruncation recovery: narrower commit, path and line-range reads recovered relevant output; targeted searches excluded unrelated packaging and historical matches\n\nNo findings. Current code removes the archival surfaces while preserving document resolution, listing and graph capture. The added transition test checks file bytes and external references. Production code reduction exceeds the deleted modules’ production size.\n\nExecution checks were not run under the read-only boundary; captured gate evidence establishes no execution coverage.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"No issue-impact defects found; captured executable gate coverage remains unavailable.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

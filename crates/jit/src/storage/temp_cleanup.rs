@@ -3,8 +3,9 @@
 //! Removes `.tmp` files left behind by crashed or interrupted operations.
 //! Part of the startup recovery system.
 
+use crate::storage::worktree_paths::WorktreePaths;
 use anyhow::{Context, Result};
-use std::fs;
+use cap_std::fs::Dir;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -31,75 +32,87 @@ use std::time::{Duration, SystemTime};
 /// Returns error if directory traversal fails. Individual file removal failures
 /// are logged but don't fail the operation (best-effort cleanup).
 pub fn cleanup_orphaned_temp_files(root: &Path, threshold_secs: u64) -> Result<usize> {
+    let dir = match super::atomic_write::open_dir_following(root) {
+        Ok(dir) => dir,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error).with_context(|| format!("opening {}", root.display())),
+    };
+    let documents = crate::repository_state::VirtualPath::DOCS;
+    sweep_temp_files(
+        &dir,
+        Path::new(""),
+        Some(documents.relative().as_path()),
+        threshold_secs,
+    )
+}
+
+/// [`cleanup_orphaned_temp_files`] over each of `paths`' control directories
+/// that exists, each opened as
+/// [`open_control_dir`](super::atomic_write::open_control_dir) opens it.
+///
+/// # Errors
+///
+/// A control directory that cannot be opened, such as a linked `control/`, or
+/// a traversal failure.
+pub fn cleanup_control_temp_files(paths: &WorktreePaths, threshold_secs: u64) -> Result<usize> {
+    paths
+        .git_control_dirs()
+        .map(|dir| match super::atomic_write::is_absent(&dir)? {
+            true => Ok(0),
+            false => {
+                let held = super::atomic_write::open_control_dir(paths, &dir, false)?;
+                sweep_temp_files(&held, Path::new(""), None, threshold_secs)
+            }
+        })
+        .sum()
+}
+
+/// Remove the aged `*.tmp` files below the held `dir`, whose path below the
+/// swept root is `at`, without following links and without entering
+/// `excluded`.
+fn sweep_temp_files(
+    dir: &Dir,
+    at: &Path,
+    excluded: Option<&Path>,
+    threshold_secs: u64,
+) -> Result<usize> {
     let threshold = Duration::from_secs(threshold_secs);
     let now = SystemTime::now();
-    let mut removed_count = 0;
-
-    // Recursively find all .tmp files
-    let tmp_files = find_temp_files(root)?;
-
-    for path in tmp_files {
-        // Check file age
-        if let Ok(metadata) = fs::metadata(&path) {
-            if let Ok(modified) = metadata.modified() {
-                if let Ok(age) = now.duration_since(modified) {
-                    if age > threshold {
-                        // File is old enough, remove it
-                        if fs::remove_file(&path).is_ok() {
-                            removed_count += 1;
-                            // Silently remove (could add logging in future)
-                        }
-                    }
-                }
+    dir.entries()
+        .context("Failed to read directory")?
+        .map(|entry| -> Result<usize> {
+            let entry = entry.context("Failed to read directory entry")?;
+            let name = entry.file_name();
+            let kind = entry.file_type()?;
+            let relative = at.join(&name);
+            if kind.is_dir() {
+                return match excluded == Some(relative.as_path()) {
+                    true => Ok(0),
+                    false => sweep_temp_files(
+                        &super::capability_fs::open_child_dir_nofollow(dir, &name)?,
+                        &relative,
+                        excluded,
+                        threshold_secs,
+                    ),
+                };
             }
-        }
-    }
-
-    Ok(removed_count)
-}
-
-/// Recursively find all .tmp files in a directory
-fn find_temp_files(root: &Path) -> Result<Vec<std::path::PathBuf>> {
-    let mut temp_files = Vec::new();
-
-    if !root.exists() {
-        return Ok(temp_files);
-    }
-
-    let documents = root.join(
-        crate::repository_state::VirtualPath::DOCS
-            .relative()
-            .as_path(),
-    );
-    visit_dir(root, &documents, &mut temp_files)?;
-    Ok(temp_files)
-}
-
-/// Recursively visit directory and collect .tmp files
-fn visit_dir(dir: &Path, excluded: &Path, temp_files: &mut Vec<std::path::PathBuf>) -> Result<()> {
-    if !dir.is_dir() || dir == excluded {
-        return Ok(());
-    }
-
-    let entries = fs::read_dir(dir).context("Failed to read directory")?;
-
-    for entry in entries {
-        let entry = entry.context("Failed to read directory entry")?;
-        let path = entry.path();
-
-        if path.is_dir() {
-            visit_dir(&path, excluded, temp_files)?;
-        } else if path.extension().and_then(|s| s.to_str()) == Some("tmp") {
-            temp_files.push(path);
-        }
-    }
-
-    Ok(())
+            let aged = kind.is_file()
+                && Path::new(&name).extension().and_then(|ext| ext.to_str()) == Some("tmp")
+                && entry
+                    .metadata()
+                    .and_then(|metadata| metadata.modified())
+                    .ok()
+                    .and_then(|modified| now.duration_since(modified.into_std()).ok())
+                    .is_some_and(|age| age > threshold);
+            Ok(usize::from(aged && dir.remove_file(&name).is_ok()))
+        })
+        .sum()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::fs::File;
     use std::thread::sleep;
     use tempfile::TempDir;

@@ -216,7 +216,7 @@ flowchart LR
 ```
 
 - **Issue data** is per-worktree, carried on each worktree's branch
-- **Claims** are shared across all worktrees (via `.git/jit/`)
+- **Claims** are shared across all worktrees (via `.git/jit/`; see the [control plane](../reference/storage-format.md#the-gitjit-control-plane) for other layouts)
 - **Issue changes** sync between worktrees through git — another worktree sees them once its branch is updated (a secondary worktree can additionally read the main worktree's issues directly, as in Step 3)
 
 If two worktrees' stores end up holding different records for the same ids,

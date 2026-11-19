@@ -254,10 +254,12 @@ assert "a timeout commits nothing" equal "$(git rev-parse HEAD)" "$prior"
 new_split split
 first="$(issue One)"
 jit issue update "$first" --priority high > /dev/null
-mkdir -p .jit/tmp
+mkdir -p .jit/tmp .jit/control
 echo x > .jit/tmp/redo.tmp
+echo 1 > .jit/control/claims.seq
 echo x > .jit/.some.lock
 echo x > .jit/server.log
+: > .jit/.gitignore
 store_prior="$(git -C .jit rev-parse HEAD)"
 code_prior="$(git rev-parse HEAD)"
 land_status side
@@ -267,7 +269,7 @@ assert "split store commit message is neutral" equal "$(git -C .jit log -1 --for
 assert "split store commit holds the pending record" contains \
     "$(git -C .jit ls-tree --name-only HEAD issues/)" "$first"
 assert "split machine-local files stay uncommitted" empty \
-    "$(git -C .jit ls-tree -r --name-only HEAD | grep -E 'tmp/|\.lock|worktree\.json|server\.log|server\.pid' || true)"
+    "$(git -C .jit ls-tree -r --name-only HEAD | grep -E 'tmp/|control/|\.lock|worktree\.json|server\.log|server\.pid' || true)"
 assert "split machine-local files stay on disk" contains "$(git -C .jit status --short -uall)" .some.lock
 assert "split code repository gets only the merge" equal "$(git rev-list --count --first-parent "$code_prior"..HEAD)" 1
 assert "split merge has the branch as second parent" equal "$(git rev-parse HEAD^2)" "$(git rev-parse side)"

@@ -35,8 +35,10 @@ impl HumanRender for WorktreeInfo {
         let branch = self.branch.as_deref().unwrap_or("none");
         let root_path = self.root_path.as_deref().unwrap_or("none");
         let common_dir = self.common_dir.as_deref().unwrap_or("none");
+        let control_plane = self.control_plane.as_deref().unwrap_or("none");
+        let identity_file = self.identity_file.as_deref().unwrap_or("none");
         format!(
-            "Worktree Information:\n  ID:         {worktree_id}\n  Branch:     {branch}\n  Root:       {root_path}\n  Data root:  {}\n  Code root:  {}\n  Type:       {kind}\n  Common dir: {common_dir}\n",
+            "Worktree Information:\n  ID:         {worktree_id}\n  Branch:     {branch}\n  Root:       {root_path}\n  Data root:  {}\n  Code root:  {}\n  Type:       {kind}\n  Common dir: {common_dir}\n  Control:    {control_plane}\n  Identity:   {identity_file}\n",
             self.data_root, self.code_root
         )
     }

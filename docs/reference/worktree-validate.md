@@ -78,11 +78,17 @@ Worktree Information:
   Code root:  /home/user/project-wt
   Type:       secondary worktree
   Common dir: /home/user/project/.git
+  Control:    /home/user/project/.git/jit
+  Identity:   /home/user/project-wt/.jit/worktree.json
 ```
 
 `Type:` prints `main worktree` or `secondary worktree`. `Common dir:` is the
 shared git directory (the repository's `.git`) common to every worktree — not
-the main worktree's path.
+the main worktree's path. `Control:` is the claims control plane and
+`Identity:` the file recording this checkout's worktree identity; where each
+lies for every layout is in the storage-format reference's
+[control plane](storage-format.md#the-gitjit-control-plane) and
+[worktree identity](storage-format.md#worktree-identity) sections.
 
 For JSON output (the response envelope also carries `message` and `warnings`):
 ```json
@@ -93,13 +99,16 @@ For JSON output (the response envelope also carries `message` and `warnings`):
   "data_root": "/home/user/project-wt/.jit",
   "code_root": "/home/user/project-wt",
   "is_main_worktree": false,
-  "common_dir": "/home/user/project/.git"
+  "common_dir": "/home/user/project/.git",
+  "control_plane": "/home/user/project/.git/jit",
+  "identity_file": "/home/user/project-wt/.jit/worktree.json"
 }
 ```
 
 Outside Git and before the first commit, `worktree_id`, `branch`, `root_path`,
-`is_main_worktree`, and `common_dir` are `null`; `data_root` and `code_root`
-remain absolute paths. For example:
+`is_main_worktree`, `common_dir`, and `identity_file` are `null`;
+`control_plane` is `null` without claims coordination, as outside Git;
+`data_root` and `code_root` remain absolute paths. For example:
 
 ```json
 {
@@ -109,7 +118,9 @@ remain absolute paths. For example:
   "data_root": "/home/user/project/.jit",
   "code_root": "/home/user/project",
   "is_main_worktree": null,
-  "common_dir": null
+  "common_dir": null,
+  "control_plane": null,
+  "identity_file": null
 }
 ```
 
@@ -518,7 +529,7 @@ then runs, in sequence:
 1. Repair declaration-derived state through the `jit validate --fix` path
 2. When the `git` executable on `PATH` identifies a Git repository
    ([Git Optional](../concepts/guarantees.md#git-optional)), the coordination
-   routines under `.git/jit/` clear claim locks left by dead processes (checked by PID), evict expired leases,
+   routines in the control plane clear claim locks left by dead processes (checked by PID), evict expired leases,
    reclaim indefinite leases whose heartbeat is [stale](claim.md#staleness), and remove
    interrupted lease operations' `*.tmp` stage files under `leases/` older than
    the [cleanup threshold](runtime-defaults.md). Without Git they are skipped

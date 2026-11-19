@@ -1,0 +1,95 @@
+{
+  "epic_id": "166a32c0-9555-488b-a53d-beda83b0332f",
+  "epic_short_id": "166a32c0",
+  "current_wave": 1,
+  "waves": [
+    {
+      "wave_number": 1,
+      "issues": [
+        {
+          "id": "166a32c0-9555-488b-a53d-beda83b0332f",
+          "short_id": "166a32c0",
+          "title": "A separate store keeps its claims and leases out of the code repository's Git directory",
+          "status": "done",
+          "dispatch": {
+            "vendor": "anthropic",
+            "model": "opus",
+            "reason": "contract change, concurrency-critical lease migration; code-review gate is Codex gpt-6.1-sol"
+          }
+        }
+      ]
+    }
+  ],
+  "decisions": [
+    "Owner decision (2026-11-19): control plane and per-checkout identities for a store that is its own repository's top level live in gitignored <data root>/control/ (replaces the earlier store .git/jit/ choice)",
+    "Migration in one named module, performed by jit recover; control-plane commands refuse while legacy state remains",
+    "Owner decision (2026-11-19): no migration code; REQ-05 amended to a manual move procedure in the separate-store guide; a4dfa8a0 rejected (wont-fix)"
+  ],
+  "created_during_execution": [
+    {
+      "short_id": "a4dfa8a0",
+      "title": "Remove the store-repository control-plane migration after v1.0",
+      "reason": "canonical-cutover removal condition; under milestone v1.1, depends on 166a32c0",
+      "status": "rejected"
+    },
+    {
+      "short_id": "f7059f15",
+      "title": "Recovery keeps the claims lock's inode",
+      "reason": "pre-existing advisory finding from code-review",
+      "status": "backlog"
+    }
+  ],
+  "escalations": [
+    {
+      "kind": "rework past MAX_REWORK_ATTEMPTS",
+      "status": "resolved",
+      "date": "2026-11-19",
+      "decision": "owner: one more targeted round (F1, F2 only)"
+    }
+  ],
+  "rework_counts": {
+    "166a32c0": 3
+  },
+  "surfaced_pitfalls": [],
+  "started_at": "2026-11-19T00:00:00Z",
+  "review_rounds": [
+    {
+      "round": 1,
+      "verdict": "FAIL",
+      "findings": [
+        "location built as store .git/jit/ instead of owner-decided .jit/control/",
+        "REQ-02: git status may refresh code .git/index",
+        "REQ-05: prunable checkouts' identities not migrated",
+        "removal condition untracked (a4dfa8a0 created)"
+      ]
+    },
+    {
+      "round": 2,
+      "verdict": "code-review FAIL (run 10a00296)",
+      "findings": [
+        "F1 stale: reviewer read pre-amendment REQ-05 from the branch's tracker copy",
+        "F2 manual move suppresses copy errors then deletes source",
+        "F3 lock-meta and claim-log writes follow symlinks under control/"
+      ]
+    },
+    {
+      "round": 3,
+      "verdict": "code-review FAIL at e3bfc9376; cargo-ci passed",
+      "findings": [
+        "F1 medium: concurrent first use races create_dir in DirectoryHandles::open_or_create_dir (AlreadyExists unhandled) before identity lock",
+        "F2 medium: list_control_dir/read_control_file map non-NotFound metadata errors to absent"
+      ],
+      "prior_findings": "all round-1 and round-2 findings closed"
+    },
+    {
+      "round": 4,
+      "verdict": "code-review PASS at 121a2229d, re-run PASS at aaedb9542 after lead rustdoc fix; cargo-ci PASS",
+      "advisory": "pre-existing claims.lock unlink race in lock_cleanup.rs -> filed f7059f15"
+    }
+  ],
+  "gates": {
+    "cargo-ci": "passed at 35eb792f4"
+  },
+  "landed": "c400b5891",
+  "completed_at": "2026-11-19"
+}

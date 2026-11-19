@@ -599,32 +599,18 @@ fn execute_git_recovery(paths: &WorktreePaths, report: &mut RecoveryReport) -> R
     coordinator.init()?;
 
     // 1. Clean up stale locks.
-    let lock_dir = paths.shared_jit.join("locks");
-    if lock_dir.exists() {
-        let locks_before = std::fs::read_dir(&lock_dir)
-            .map(|entries| {
-                entries
-                    .filter_map(|e| e.ok())
-                    .filter(|e| e.path().extension().is_some_and(|ext| ext == "lock"))
-                    .count()
-            })
-            .unwrap_or(0);
-
-        report
-            .warnings
-            .extend(lock_cleanup::cleanup_stale_locks(&lock_dir)?);
-
-        let locks_after = std::fs::read_dir(&lock_dir)
-            .map(|entries| {
-                entries
-                    .filter_map(|e| e.ok())
-                    .filter(|e| e.path().extension().is_some_and(|ext| ext == "lock"))
-                    .count()
-            })
-            .unwrap_or(0);
-
-        report.stale_locks_cleaned = locks_before.saturating_sub(locks_after);
-    }
+    let lock_warnings = lock_cleanup::cleanup_stale_control_locks(paths)?;
+    report.stale_locks_cleaned = lock_warnings
+        .iter()
+        .filter(|warning| {
+            matches!(
+                warning,
+                StorageWarning::StaleLockRemoved { .. }
+                    | StorageWarning::LockFromDeadProcess { .. }
+            )
+        })
+        .count();
+    report.warnings.extend(lock_warnings);
 
     // 2. Evict expired leases and reclaim stale indefinite ones.
     let lapsed = coordinator.evict_lapsed()?;
@@ -633,9 +619,15 @@ fn execute_git_recovery(paths: &WorktreePaths, report: &mut RecoveryReport) -> R
 
     // 3. Remove interrupted control-file publications' stage files; lease
     // records, `claims.seq` and identities are not `*.tmp` files.
-    paths
-        .git_control_dirs()
-        .for_each(|dir| sweep_temp_files(&dir, report));
+    match crate::storage::temp_cleanup::cleanup_control_temp_files(
+        paths,
+        crate::runtime_defaults::TEMP_CLEANUP_THRESHOLD_SECS,
+    ) {
+        Ok(removed) => report.temp_files_removed += removed,
+        Err(e) => report.warnings.push(StorageWarning::TempCleanupFailed {
+            reason: e.to_string(),
+        }),
+    }
 
     Ok(())
 }

@@ -12,6 +12,14 @@ use std::path::{Component, Path, PathBuf};
 /// it so version control never carries a commit point a checkout never made.
 pub const RECORD_SCRATCH_DIR: &str = "tmp";
 
+/// The data root's machine-local control directory, which holds the claims
+/// control plane and checkout identities of a data root that is its own
+/// repository's top level (`@/charter/D-30`).
+///
+/// Reserved from every semantic identity like [`RECORD_SCRATCH_DIR`], and named
+/// by the data root's ignore file in every layout, so the region has one form.
+pub const CONTROL_DIR: &str = "control";
+
 /// The worktree's bootstrap lock file, which serializes every session sharing
 /// one worktree over the init publisher's sibling stage.
 pub const BOOTSTRAP_LOCK_FILE: &str = ".jit-bootstrap.lock";
@@ -188,15 +196,18 @@ mod identity {
             self.relative().as_path().file_name()?.to_str()
         }
 
-        /// The data root's scratch directory is the one namespace no semantic
-        /// identity may name: what sits there is engine state mid-publication,
-        /// which no repository path addresses. The worktree has no such
+        /// The data root's scratch and control directories are the namespaces
+        /// no semantic identity may name: what sits there is engine state
+        /// mid-publication or machine-local coordination, which no repository
+        /// path addresses. The worktree has no such
         /// namespace; its one engine-control file sits among repository content
         /// and is refused where mutation targets are validated, not here
         /// ([`is_bootstrap_lock`](super::is_bootstrap_lock)).
         fn checked(self) -> Result<Self, RepositoryLayoutError> {
             let reserved = matches!(self.root, RepositoryRootClass::Data)
-                && super::enters(self.relative.as_str(), super::RECORD_SCRATCH_DIR);
+                && [super::RECORD_SCRATCH_DIR, super::CONTROL_DIR]
+                    .iter()
+                    .any(|reserved| super::enters(self.relative.as_str(), reserved));
             if reserved {
                 Err(RepositoryLayoutError::ReservedControlPath(self))
             } else {
@@ -579,8 +590,8 @@ impl RepositoryLayout {
     /// input digest may contain.
     ///
     /// The data-root entries (issue records, the event log, gate-run records,
-    /// the index, the fixed lock set, the record scratch directory, and the
-    /// worktree identity) appear at the data root's worktree offset, and not at
+    /// the index, the fixed lock set, the record scratch and control
+    /// directories, and the worktree identity) appear at the data root's worktree offset, and not at
     /// all when the data root lies outside the worktree. Configuration under
     /// the data root is not in the set, so its edits reach a digest.
     pub(crate) fn tracker_written_paths(&self) -> Vec<RootRelativePath> {
@@ -594,6 +605,7 @@ impl RepositoryLayout {
                 INDEX_LOCK_FILE,
                 EVENTS_LOCK_FILE,
                 RECORD_SCRATCH_DIR,
+                CONTROL_DIR,
                 worktree_identity.relative().as_str(),
             ]);
         std::iter::once(RootRelativePath::Descendant(Cow::Borrowed(
@@ -999,13 +1011,15 @@ mod tests {
     }
 
     #[test]
-    fn test_virtual_path_reserves_the_data_scratch_and_nothing_in_the_worktree() {
-        // The data root's scratch directory and its subtree are the one namespace
-        // no semantic identity may name.
-        assert!(VirtualPath::data(RECORD_SCRATCH_DIR).is_err());
-        assert!(VirtualPath::data(format!("{RECORD_SCRATCH_DIR}/record.json")).is_err());
-        // A longer name that merely starts with it is ordinary.
-        assert!(VirtualPath::data(format!("{RECORD_SCRATCH_DIR}orary")).is_ok());
+    fn test_virtual_path_reserves_the_data_scratch_and_control_and_nothing_in_the_worktree() {
+        // The data root's scratch and control directories and their subtrees
+        // are the namespaces no semantic identity may name.
+        for reserved in [RECORD_SCRATCH_DIR, CONTROL_DIR] {
+            assert!(VirtualPath::data(reserved).is_err());
+            assert!(VirtualPath::data(format!("{reserved}/record.json")).is_err());
+            // A longer name that merely starts with it is ordinary.
+            assert!(VirtualPath::data(format!("{reserved}orary")).is_ok());
+        }
         // The worktree reserves nothing. Its one engine-control file sits among
         // repository content, is observable there, and is refused as a mutation
         // target rather than as an identity.
