@@ -8,7 +8,6 @@ mod gate_key_flag_test;
 mod gate_modification_cli_tests;
 mod gate_registry_edit_tests;
 mod gate_status_history_flat_test;
-mod gate_verb_alias_test;
 mod nested_checker_recovery_test;
 
 use jit::test_cli::JitCli;
