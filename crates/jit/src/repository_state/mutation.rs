@@ -464,9 +464,6 @@ pub enum MutationError {
     /// A record could not be serialized.
     #[error("failed to serialize repository record: {0}")]
     Serialize(#[from] serde_json::Error),
-    /// An authored gate registry could not be edited.
-    #[error("failed to edit authored gate registry: {0}")]
-    GateDeclaration(#[from] crate::declarations::GateDeclarationError),
     /// A captured record could not be parsed.
     #[error("captured record at {path:?} is malformed: {reason}")]
     MalformedRecord {
@@ -1271,10 +1268,7 @@ fn event_identities(body: &EventBody) -> (Option<IssueId>, EventSecondaryIdentit
         EventBody::GatePassed { gate_key, .. }
         | EventBody::GateFailed { gate_key, .. }
         | EventBody::GateAdded { gate_key, .. }
-        | EventBody::GateRemoved { gate_key, .. }
-        | EventBody::GateDefinitionCreated { gate_key, .. }
-        | EventBody::GateDefinitionUpdated { gate_key, .. }
-        | EventBody::GateDefinitionRemoved { gate_key, .. } => {
+        | EventBody::GateRemoved { gate_key, .. } => {
             (issue_id, EventSecondaryIdentity::Gate(gate_key.clone()))
         }
         EventBody::IssueClaimed { assignee, .. } => {
@@ -1881,9 +1875,7 @@ mod tests {
         );
 
         let event = crate::test_utils::stamped_event(
-            EventBody::GateDefinitionCreated {
-                gate_key: "cargo-ci".parse().unwrap(),
-            },
+            EventBody::draft_files_published(vec!["cargo-ci".into()]),
             "event-1",
             fixed_instant(),
         );
@@ -2164,9 +2156,7 @@ mod tests {
             .build();
         let intent = MutationIntent::RecordEvent {
             phase: 0,
-            event: Box::new(EventBody::GateDefinitionCreated {
-                gate_key: "cargo-ci".parse().unwrap(),
-            }),
+            event: Box::new(EventBody::draft_files_published(vec!["cargo-ci".into()])),
         };
         let context = ctx();
         let first = finalize(
@@ -2185,9 +2175,7 @@ mod tests {
             "the same image and context produce byte-identical provenance plans"
         );
         let expected_event = crate::test_utils::stamped_event(
-            EventBody::GateDefinitionCreated {
-                gate_key: "cargo-ci".parse().unwrap(),
-            },
+            EventBody::draft_files_published(vec!["cargo-ci".into()]),
             IdAuthority::from_seed([7u8; 32]).uuid_at(0),
             fixed_instant(),
         );
@@ -2225,9 +2213,7 @@ mod tests {
         };
         let provenance = MutationIntent::RecordEvent {
             phase: 5,
-            event: Box::new(EventBody::GateDefinitionCreated {
-                gate_key: "cargo-ci".parse().unwrap(),
-            }),
+            event: Box::new(EventBody::draft_files_published(vec!["cargo-ci".into()])),
         };
         let intents = [intent, provenance];
         let first = finalize(&synthetic_layout(), &image, &context, &intents, None).unwrap();
@@ -2256,9 +2242,7 @@ mod tests {
         assert_eq!(bytes, &serialize_gate_run(&expected).unwrap());
 
         let expected_event = crate::test_utils::stamped_event(
-            EventBody::GateDefinitionCreated {
-                gate_key: "cargo-ci".parse().unwrap(),
-            },
+            EventBody::draft_files_published(vec!["cargo-ci".into()]),
             IdAuthority::from_seed([7u8; 32]).uuid_at(1),
             fixed_instant(),
         );
@@ -2541,15 +2525,17 @@ mod tests {
             },
             MutationIntent::RecordEvent {
                 phase: 5,
-                event: Box::new(EventBody::GateDefinitionCreated {
-                    gate_key: "bbb".parse().unwrap(),
-                }),
+                event: Box::new(EventBody::draft_gate_added(
+                    created_id(),
+                    "bbb".parse().unwrap(),
+                )),
             },
             MutationIntent::RecordEvent {
                 phase: 5,
-                event: Box::new(EventBody::GateDefinitionCreated {
-                    gate_key: "aaa".parse().unwrap(),
-                }),
+                event: Box::new(EventBody::draft_gate_added(
+                    created_id(),
+                    "aaa".parse().unwrap(),
+                )),
             },
         ];
         let image = creation_image();
@@ -2567,8 +2553,8 @@ mod tests {
             events.iter().map(Event::body).collect::<Vec<_>>().as_slice(),
             [
                 EventBody::IssueCreated { .. },
-                EventBody::GateDefinitionCreated { gate_key: first_key, .. },
-                EventBody::GateDefinitionCreated { gate_key: second_key, .. },
+                EventBody::GateAdded { gate_key: first_key, .. },
+                EventBody::GateAdded { gate_key: second_key, .. },
             ] if events[0].id() == ids.uuid_at(1)
                 && events[0].timestamp() == fixed_instant()
                 && events[1].id() == ids.uuid_at(2)
@@ -2915,9 +2901,7 @@ mod tests {
     #[test]
     fn test_finalize_appends_at_the_committed_length_leaving_every_line_terminated() {
         let prior = serialize_event(&crate::test_utils::stamped_event(
-            EventBody::GateDefinitionCreated {
-                gate_key: "prior".parse().unwrap(),
-            },
+            EventBody::draft_files_published(vec!["prior".into()]),
             "e0",
             fixed_instant(),
         ))
@@ -2926,12 +2910,9 @@ mod tests {
         let unterminated = [terminated.as_slice(), b"{\"parti"].concat();
         // Final lines longer than the tail window, read back to their start.
         let long = serialize_event(&crate::test_utils::stamped_event(
-            EventBody::GateDefinitionCreated {
-                gate_key: "x"
-                    .repeat(2 * crate::repository_state::EVENT_LOG_TAIL_WINDOW as usize)
-                    .parse()
-                    .unwrap(),
-            },
+            EventBody::draft_files_published(vec![
+                "x".repeat(2 * crate::repository_state::EVENT_LOG_TAIL_WINDOW as usize)
+            ]),
             "e1",
             fixed_instant(),
         ))
@@ -2954,9 +2935,7 @@ mod tests {
         };
         let record = MutationIntent::RecordEvent {
             phase: 0,
-            event: Box::new(EventBody::GateDefinitionCreated {
-                gate_key: "cargo-ci".parse().unwrap(),
-            }),
+            event: Box::new(EventBody::draft_files_published(vec!["cargo-ci".into()])),
         };
         let cases = [Vec::new(), terminated.clone(), prior.clone(), unterminated]
             .map(captured)
@@ -3025,18 +3004,13 @@ mod tests {
         let (_, appended) = event_append(
             &image,
             &[
-                record(EventBody::GateDefinitionCreated {
-                    gate_key: "cargo-ci".parse().unwrap(),
-                }),
+                record(EventBody::draft_files_published(vec!["cargo-ci".into()])),
                 record(profile_lifecycle_event()),
             ],
         );
 
         let events = crate::domain::event_log::parse_known_events(&appended).unwrap();
-        assert!(matches!(
-            events[0].body(),
-            EventBody::GateDefinitionCreated { .. }
-        ));
+        assert!(matches!(events[0].body(), EventBody::FilesPublished { .. }));
         assert!(matches!(
             events[1].body(),
             EventBody::ProfileLifecycle { .. }
@@ -3045,9 +3019,8 @@ mod tests {
 
     #[test]
     fn test_event_identities_repository_scoped_event_sorts_before_issue_scoped() {
-        let (repository_scoped, _) = event_identities(&EventBody::GateDefinitionCreated {
-            gate_key: "g".parse().unwrap(),
-        });
+        let (repository_scoped, _) =
+            event_identities(&EventBody::draft_files_published(vec!["g".into()]));
         let (issue_scoped, _) = event_identities(&EventBody::draft_issue_deleted(
             crate::test_utils::issue_id(0x4000_8000_0000_0000_0001_0f0e_0d0c),
         ));

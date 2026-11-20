@@ -45,6 +45,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   removed. `jit init` writes `.jit/gates.toml` and `.jit/invariants.toml` as
   comment-only files, so an appended `[[gates]]` or `[[invariants]]` table
   extends them.
+- The `gate_definition_created`, `gate_definition_updated` and
+  `gate_definition_removed` events are no longer emitted or accepted. An
+  existing `.jit/events.jsonl` carrying them must drop those lines, the same
+  repair as for `artifact_archive_executed`.
 - Removed document relocation: archive previews, candidates, execution, artifact conformance,
   artifact classification and bundle discovery, destination planning, citation scanning,
   archival path configuration, evidence records and the archival execution event.

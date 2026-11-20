@@ -1391,32 +1391,6 @@ pub enum EventBody {
         /// Name of the enforce graph rule that was bypassed
         rule: String,
     },
-    /// A gate definition in the registry was edited.
-    ///
-    /// Registry-scoped: it carries no issue id
-    /// because it mutates the shared gate registry rather than a single issue.
-    GateDefinitionUpdated {
-        /// Registry key of the gate that was updated
-        gate_key: GateKey,
-    },
-    /// A gate definition was added to the registry.
-    ///
-    /// Registry-scoped, like [`EventBody::GateDefinitionUpdated`]: it carries no
-    /// issue id because it mutates the shared gate registry rather than a
-    /// single issue.
-    GateDefinitionCreated {
-        /// Registry key of the gate that was created
-        gate_key: GateKey,
-    },
-    /// A gate definition was removed from the registry.
-    ///
-    /// Registry-scoped, like [`EventBody::GateDefinitionUpdated`]: it carries no
-    /// issue id because it mutates the shared gate registry rather than a
-    /// single issue.
-    GateDefinitionRemoved {
-        /// Registry key of the gate that was removed
-        gate_key: GateKey,
-    },
     /// A complete profile lifecycle mutation reached its durable commit point.
     ///
     /// One record summarizes the requested operation and every profile in the
@@ -1707,7 +1681,7 @@ impl EventBody {
         EventBody::FilesPublished { paths }
     }
 
-    /// The issue this event names; `None` for repository- and registry-scoped events.
+    /// The issue this event names; `None` for repository-scoped events.
     pub fn issue_id(&self) -> Option<&crate::domain::identity::IssueId> {
         match self {
             EventBody::IssueCreated { issue_id, .. } => Some(issue_id),
@@ -1725,9 +1699,6 @@ impl EventBody {
             EventBody::LocalRuleBypassed { issue_id, .. } => Some(issue_id),
             EventBody::TransitionBlocked { issue_id, .. } => Some(issue_id),
             EventBody::GraphRuleBypassed { issue_id, .. } => Some(issue_id),
-            EventBody::GateDefinitionUpdated { .. } => None,
-            EventBody::GateDefinitionCreated { .. } => None,
-            EventBody::GateDefinitionRemoved { .. } => None,
             EventBody::ProfileLifecycle { .. } => None,
             EventBody::LinkedCheckoutWriteOverridden { .. } => None,
             EventBody::FilesPublished { .. } => None,

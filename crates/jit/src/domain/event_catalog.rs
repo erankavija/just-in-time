@@ -34,14 +34,12 @@ wire_vocabulary! {
     /// What an event is about: the state it records a change to.
     ///
     /// The scope decides whether a record carries an `issue_id`: only
-    /// [`EventScope::Issue`] events name a single issue, so registry- and
+    /// [`EventScope::Issue`] events name a single issue, so
     /// repository-scoped records omit the field entirely.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
     pub enum EventScope {
         /// Records a change to one issue; the record carries that issue's `issue_id`.
         Issue = "issue",
-        /// Records a change to a shared registry in `.jit/` (the gate registry).
-        Registry = "registry",
         /// Records a change to the repository as a whole.
         Repository = "repository",
     }
@@ -70,9 +68,6 @@ wire_vocabulary! {
         LocalRuleBypassed = "local_rule_bypassed",
         TransitionBlocked = "transition_blocked",
         GraphRuleBypassed = "graph_rule_bypassed",
-        GateDefinitionUpdated = "gate_definition_updated",
-        GateDefinitionCreated = "gate_definition_created",
-        GateDefinitionRemoved = "gate_definition_removed",
         ProfileLifecycle = "profile_lifecycle",
         LinkedCheckoutWriteOverridden = "linked_checkout_write_overridden",
         FilesPublished = "files_published",
@@ -98,9 +93,6 @@ impl EventTag {
             | EventTag::LocalRuleBypassed
             | EventTag::TransitionBlocked
             | EventTag::GraphRuleBypassed => EventScope::Issue,
-            EventTag::GateDefinitionUpdated
-            | EventTag::GateDefinitionCreated
-            | EventTag::GateDefinitionRemoved => EventScope::Registry,
             EventTag::ProfileLifecycle
             | EventTag::LinkedCheckoutWriteOverridden
             | EventTag::FilesPublished => EventScope::Repository,
@@ -145,9 +137,6 @@ impl EventTag {
                 "`--force` overrode an enforcing graph rule's error finding at a state \
                  transition; one record per bypassed rule."
             }
-            EventTag::GateDefinitionUpdated => "A registered gate definition was edited.",
-            EventTag::GateDefinitionCreated => "A gate definition was registered.",
-            EventTag::GateDefinitionRemoved => "A gate definition was unregistered.",
             EventTag::ProfileLifecycle => {
                 "A profile lifecycle operation reached its commit point, the redo record \
                  carrying its writes; the event summarizes per-profile actions, recording \
@@ -230,9 +219,6 @@ impl EventTag {
                 State::Done,
                 "children-complete".to_string(),
             ),
-            EventTag::GateDefinitionUpdated => EventBody::GateDefinitionUpdated { gate_key },
-            EventTag::GateDefinitionCreated => EventBody::GateDefinitionCreated { gate_key },
-            EventTag::GateDefinitionRemoved => EventBody::GateDefinitionRemoved { gate_key },
             EventTag::ProfileLifecycle => EventBody::draft_profile_lifecycle(
                 crate::domain::ProfileLifecycleOperation::Apply,
                 vec![crate::domain::ProfileLifecycleProfile {
@@ -293,9 +279,6 @@ impl EventBody {
             EventBody::LocalRuleBypassed { .. } => EventTag::LocalRuleBypassed,
             EventBody::TransitionBlocked { .. } => EventTag::TransitionBlocked,
             EventBody::GraphRuleBypassed { .. } => EventTag::GraphRuleBypassed,
-            EventBody::GateDefinitionUpdated { .. } => EventTag::GateDefinitionUpdated,
-            EventBody::GateDefinitionCreated { .. } => EventTag::GateDefinitionCreated,
-            EventBody::GateDefinitionRemoved { .. } => EventTag::GateDefinitionRemoved,
             EventBody::ProfileLifecycle { .. } => EventTag::ProfileLifecycle,
             EventBody::LinkedCheckoutWriteOverridden { .. } => {
                 EventTag::LinkedCheckoutWriteOverridden
@@ -369,7 +352,7 @@ pub fn render_event_reference() -> String {
         .collect::<Vec<_>>()
         .join("\n");
 
-    let [issue, registry, repository] = EventScope::ALL;
+    let [issue, repository] = EventScope::ALL;
     format!(
         "<!-- Generated from `jit::domain::event_catalog::event_catalog` — do not edit by hand. -->\n\
          \n\
@@ -382,8 +365,8 @@ pub fn render_event_reference() -> String {
          `events` array, by `jit --schema`.\n\
          \n\
          The **scope** is the state a record is about, and it decides the `issue_id` field:\n\
-         an `{issue}`-scoped record names the one issue it concerns, while `{registry}`- and\n\
-         `{repository}`-scoped records omit `issue_id` entirely, because they record a change\n\
+         an `{issue}`-scoped record names the one issue it concerns, while a\n\
+         `{repository}`-scoped record omits `issue_id` entirely, because it records a change\n\
          to shared state. The tags whose records carry no `issue_id` are exactly:\n\
          \n\
          {no_issue}\n\
@@ -589,7 +572,7 @@ mod tests {
         }
     }
 
-    /// REQ-02: repository- and registry-scoped records, including the linked
+    /// REQ-02: repository-scoped records, including the linked
     /// checkout override audit record, omit `issue_id`. Asserted as a set
     /// equality, so a tag that joins or leaves the no-issue set fails here.
     #[test]
@@ -605,9 +588,6 @@ mod tests {
             BTreeSet::from(
                 [
                     EventTag::FilesPublished,
-                    EventTag::GateDefinitionCreated,
-                    EventTag::GateDefinitionRemoved,
-                    EventTag::GateDefinitionUpdated,
                     EventTag::LinkedCheckoutWriteOverridden,
                     EventTag::ProfileLifecycle,
                 ]

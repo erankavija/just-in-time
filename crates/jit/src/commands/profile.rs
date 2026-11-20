@@ -3105,9 +3105,7 @@ template = true
     #[test]
     fn test_profile_application_overwrites_an_unterminated_event_tail_end_to_end() {
         let complete_record = serde_json::to_vec(&crate::test_utils::stamped_event(
-            EventBody::GateDefinitionCreated {
-                gate_key: "prior".parse().unwrap(),
-            },
+            EventBody::draft_files_published(vec!["prior".into()]),
             String::new(),
             chrono::DateTime::UNIX_EPOCH,
         ))
