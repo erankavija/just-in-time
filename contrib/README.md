@@ -21,5 +21,5 @@ Copy what you need into your repository and adapt it. [How-To: Custom
 Gates](../docs/how-to/custom-gates.md) is where these are wired up: [the AI
 review script](../docs/how-to/custom-gates.md#example-ai-review-script) as a
 gate checker and its reviewer command, and [the prompt
-library](../docs/how-to/custom-gates.md#prompt-library) as `--prompt-file`
-context.
+library](../docs/how-to/custom-gates.md#prompt-library) as a checker's
+`prompt_file`.

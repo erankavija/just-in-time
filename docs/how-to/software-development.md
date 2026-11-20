@@ -122,47 +122,61 @@ jit query all --state done --label "epic:auth"
 
 ### Recipe: Enforce Test-Driven Development
 
-**Step 1: Define TDD gates**
+**Step 1: Declare TDD gates in the gate registry**
 
-```bash
+```toml
+# .jit/gates.toml
 # Precheck: Reminder to write tests first
-jit gate define tdd-reminder \
-  --title "Write Tests First" \
-  --description "Did you write tests before implementation?" \
-  --stage precheck \
-  --mode manual
+
+[[gates]]
+key = "tdd-reminder"
+title = "Write Tests First"
+description = "Did you write tests before implementation?"
+stage = "precheck"
+mode = "manual"
 
 # Postcheck: Automated test execution
-jit gate define tests \
-  --title "All Tests Pass" \
-  --description "Run full test suite" \
-  --stage postcheck \
-  --mode auto \
-  --checker-command "cargo test --lib" \
-  --timeout 300
+
+[[gates]]
+key = "tests"
+title = "All Tests Pass"
+description = "Run full test suite"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo test --lib", timeout_seconds = 300 }
 
 # Postcheck: Code formatting
-jit gate define fmt \
-  --title "Code Formatted" \
-  --description "Rustfmt check" \
-  --stage postcheck \
-  --mode auto \
-  --checker-command "cargo fmt -- --check"
+
+[[gates]]
+key = "fmt"
+title = "Code Formatted"
+description = "Rustfmt check"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo fmt -- --check", timeout_seconds = 300 }
 
 # Postcheck: Linter
-jit gate define clippy \
-  --title "Clippy Lints Pass" \
-  --description "No clippy warnings" \
-  --stage postcheck \
-  --mode auto \
-  --checker-command "cargo clippy -- -D warnings"
+
+[[gates]]
+key = "clippy"
+title = "Clippy Lints Pass"
+description = "No clippy warnings"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo clippy -- -D warnings", timeout_seconds = 300 }
 
 # Manual: Code review
-jit gate define code-review \
-  --title "Code Review" \
-  --description "Peer review completed" \
-  --stage postcheck \
-  --mode manual
+
+[[gates]]
+key = "code-review"
+title = "Code Review"
+description = "Peer review completed"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 ```
 
 **Step 2: Apply gates to your work**
@@ -204,9 +218,8 @@ jit gate evaluate $TASK clippy
 # 6. Record manual code review
 jit gate evaluate $TASK code-review --by agent:reviewer
 
-# 7. Inspect gate status, then request completion explicitly
-jit gate status-all $TASK
-jit issue update $TASK --state done
+# 7. Inspect gate status (exits 0 only when every gate passed), then complete
+jit issue status $TASK && jit issue update $TASK --state done
 # Check final state
 jit issue show $TASK
 ```
@@ -429,12 +442,20 @@ jit query all --label "type:bug" --label "epic:auth"
 
 **Step 4: Add regression test gate**
 
-```bash
+```toml
+# .jit/gates.toml
 # Ensure regression test is written
-jit gate define regression-test \
-  --title "Regression Test" \
-  --description "Test case added to prevent recurrence" \
-  --mode manual
+
+[[gates]]
+key = "regression-test"
+title = "Regression Test"
+description = "Test case added to prevent recurrence"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 jit gate add $BUG_ID regression-test
 jit gate add $BUG_ID tests
@@ -450,9 +471,8 @@ jit issue update $BUG_ID --state in_progress
 # After fix, pass regression gate
 jit gate evaluate $BUG_ID regression-test --by agent:frontend-dev
 
-# Evaluate the regression gate, inspect status, then request completion
-jit gate status-all $BUG_ID
-jit issue update $BUG_ID --state done
+# Inspect gate status (exits 0 only when every gate passed), then complete
+jit issue status $BUG_ID && jit issue update $BUG_ID --state done
 ```
 
 ### Bug Severity Labels
@@ -502,24 +522,42 @@ For team coordination, claiming work, leases, and parallel work patterns, see th
 
 **Step 1: Configure automated gates**
 
-```bash
+```toml
+# .jit/gates.toml
 # Define CI-friendly gates
-jit gate define ci-tests \
-  --title "CI Test Suite" \
-  --mode auto \
-  --checker-command "make test" \
-  --working-dir "." \
-  --timeout 600
 
-jit gate define ci-lint \
-  --title "Lint Check" \
-  --mode auto \
-  --checker-command "make lint"
+[[gates]]
+key = "ci-tests"
+title = "CI Test Suite"
+description = "CI Test Suite"
+stage = "postcheck"
+mode = "auto"
 
-jit gate define ci-build \
-  --title "Build Check" \
-  --mode auto \
-  --checker-command "make build"
+[gates.checker]
+type = "exec"
+command = "make test"
+timeout_seconds = 600
+working_dir = "."
+
+[[gates]]
+key = "ci-lint"
+title = "Lint Check"
+description = "Lint Check"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "make lint", timeout_seconds = 300 }
+
+[[gates]]
+key = "ci-build"
+title = "Build Check"
+description = "Build Check"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "make build", timeout_seconds = 300 }
+```
+
+```bash
+jit validate
 ```
 
 **Step 2: CI pipeline script**
@@ -538,14 +576,10 @@ if [ -z "$ISSUE_ID" ]; then
   exit 0
 fi
 
-# Read readiness across EVERY required gate (auto + manual)
-jit gate status-all $ISSUE_ID --json > gate-results.json || true
-
-# `.all_passed` is true only when every required gate is green; when one is not,
-# the report sits under `.error.details`. `.results` holds recorded runs only, so
-# filtering it would miss gates never evaluated; `.gates` lists every required
-# gate with its status.
-if [ "$(jq -r '.all_passed // false' gate-results.json)" = "true" ]; then
+# Read readiness across EVERY required gate (auto + manual). The command exits
+# 0 only when every required gate has passed; otherwise its status object sits
+# under `.error.details`, with `.gates` listing each required gate's status.
+if jit issue status "$ISSUE_ID" --json > gate-results.json; then
   echo "ok: All required gates passed"
   exit 0
 else

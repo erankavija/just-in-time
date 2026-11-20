@@ -29,11 +29,27 @@ fi
 
 echo "📋 Phase 1: Setup Gate Registry"
 echo "--------------------------------"
-jit gate define unit-tests --title "Unit Tests" --description "Unit Tests" --auto --checker-command "true" 2>/dev/null || echo "  ↳ unit-tests already exists"
-jit gate define integration-tests --title "Integration Tests" --description "Integration Tests" --auto --checker-command "true" 2>/dev/null || echo "  ↳ integration-tests already exists"
-jit gate define review --title "Code Review" --description "Code Review" 2>/dev/null || echo "  ↳ review already exists"
-jit gate define security-scan --title "Security Scan" --description "Security Scan" --auto --checker-command "true" 2>/dev/null || echo "  ↳ security-scan already exists"
-jit gate define docs --title "Documentation" --description "Documentation" 2>/dev/null || echo "  ↳ docs already exists"
+# Gate definitions live in .jit/gates.toml; a fresh registry holds `gates = []`.
+GATES=.jit/gates.toml
+if grep -qx 'gates = \[\]' "$GATES"; then : > "$GATES"; fi
+declare_gate() {
+    local key=$1 title=$2 mode=$3
+    if grep -qx "key = \"$key\"" "$GATES"; then
+        echo "  ↳ $key already exists"
+        return
+    fi
+    printf '\n[[gates]]\nkey = "%s"\ntitle = "%s"\ndescription = "%s"\nstage = "postcheck"\nmode = "%s"\n' \
+        "$key" "$title" "$title" "$mode" >> "$GATES"
+    if [ "$mode" = auto ]; then
+        printf 'checker = { type = "exec", command = "true", timeout_seconds = 300 }\n' >> "$GATES"
+    fi
+}
+declare_gate unit-tests "Unit Tests" auto
+declare_gate integration-tests "Integration Tests" auto
+declare_gate review "Code Review" manual
+declare_gate security-scan "Security Scan" auto
+declare_gate docs "Documentation" manual
+jit validate
 echo "✅ Gate registry configured"
 echo ""
 

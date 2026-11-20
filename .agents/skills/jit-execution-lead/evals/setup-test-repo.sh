@@ -45,9 +45,24 @@ EOF
 
   git add -A && git commit -m "Initial commit"
 
-  # Define quality gates in registry
-  $JIT gate define tests --title "Tests" --description "All pytest tests pass" --mode auto --checker-command "cd '$TARGET' && python -m pytest tests/ -q"
-  $JIT gate define code-review --title "Code Review" --description "Code review by lead" --mode manual
+  # Declare quality gates in the registry
+  cat > .jit/gates.toml <<GATEEOF
+[[gates]]
+key = "tests"
+title = "Tests"
+description = "All pytest tests pass"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cd '$TARGET' && python -m pytest tests/ -q", timeout_seconds = 300 }
+
+[[gates]]
+key = "code-review"
+title = "Code Review"
+description = "Code review by lead"
+stage = "postcheck"
+mode = "manual"
+GATEEOF
+  $JIT validate
 
   # Create epic
   EPIC_ID=$($JIT issue create \
@@ -133,8 +148,23 @@ AGENTEOF
   mkdir -p src tests docs
   git add -A && git commit -m "Initial commit"
 
-  $JIT gate define tests --title "Tests" --description "All pytest tests pass" --mode auto --checker-command "python -m pytest tests/ -q"
-  $JIT gate define code-review --title "Code Review" --description "Code review" --mode manual
+  cat > .jit/gates.toml <<'GATEEOF'
+[[gates]]
+key = "tests"
+title = "Tests"
+description = "All pytest tests pass"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "python -m pytest tests/ -q", timeout_seconds = 300 }
+
+[[gates]]
+key = "code-review"
+title = "Code Review"
+description = "Code review"
+stage = "postcheck"
+mode = "manual"
+GATEEOF
+  $JIT validate
 
   EPIC_ID=$($JIT issue create \
     --title "Basic Arithmetic Endpoints" \
@@ -223,7 +253,15 @@ EOF
 
   git add -A && git commit -m "Initial commit"
 
-  $JIT gate define content-review --title "Content Review" --description "Content review by lead" --mode manual
+  cat > .jit/gates.toml <<'GATEEOF'
+[[gates]]
+key = "content-review"
+title = "Content Review"
+description = "Content review by lead"
+stage = "postcheck"
+mode = "manual"
+GATEEOF
+  $JIT validate
 
   EPIC_ID=$($JIT issue create \
     --title "Getting Started Documentation Set" \

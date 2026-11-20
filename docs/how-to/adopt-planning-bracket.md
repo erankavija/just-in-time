@@ -288,15 +288,18 @@ What each gate does:
   and prints `WARNING: EXTERNAL REVIEW PLACEHOLDER`. This is an unmistakable
   installation placeholder, not review evidence.
 
-Before relying on either review gate, replace its checker with your own external
-integration. For example:
+Before relying on either review gate, replace its checker in `.jit/gates.toml`
+with your own external integration. For example, `plan-review`'s checker table
+becomes:
 
-```bash
-jit gate update plan-review \
-  --checker-command './scripts/review-plan.sh'
-jit gate update breakdown-review \
-  --checker-command './scripts/review-breakdown.sh'
+```toml
+[gates.checker]
+type = "exec"
+command = "./scripts/review-plan.sh"
+timeout_seconds = 1800
 ```
+
+and `breakdown-review`'s names `./scripts/review-breakdown.sh` the same way.
 
 The commands and scripts are repository policy; JIT does not require a particular
 agent, JSON processor, or source checkout. See
@@ -304,11 +307,10 @@ agent, JSON processor, or source checkout. See
 external reviewer.
 
 Whichever route supplied them, the three definitions are then in your gate
-registry and inspectable there:
+registry, `.jit/gates.toml`. Check them:
 
 ```bash
-jit gate list
-jit gate show plan-review
+jit validate
 ```
 
 ## Step 5 — Scaffold a container

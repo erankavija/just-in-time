@@ -321,8 +321,12 @@ def build_fixture(binary, path, fixture, n, env):
     named = roles(ids["ids"], issues, w)
     target = named["target"]
     if gate := fixture.get("gate"):
+        (path / ".jit" / "gates.toml").write_text(
+            f'[[gates]]\nkey = "{gate}"\ntitle = "{gate}"\ndescription = "cost-slope fixture gate"\n'
+            'stage = "postcheck"\nmode = "auto"\n'
+            'checker = { type = "exec", command = "true", timeout_seconds = 300 }\n'
+        )
         for args in (
-            ["gate", "define", gate, "--title", gate, "--description", "cost-slope fixture gate", "--checker-command", "true"],
             ["gate", "add", target, gate],
             ["gate", "evaluate", target, gate],
         ):

@@ -23,6 +23,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `jit item search`). Default listings omit archived issues; add
   `jit query all --state archived --full --json` to cover them. The
   `snapshot`, `events` and `label` groups and `doc assets` no longer exist.
+- Removed the commands that edit or check repository declarations; edit the
+  file, then run `jit validate`, which reports what the commands checked:
+  `gate define`, `gate update` and `gate remove` (edit the `[[gates]]` entries
+  of `.jit/gates.toml`; a malformed entry, duplicate key or mode/checker
+  mismatch is a `gate-definition` finding), `gate show` and `gate list` (read
+  `.jit/gates.toml`), the `gate preset` group — `list`, `show`, `apply`,
+  `create` — (hand-edit `.jit/config/gate-presets/<name>.json`; a graph
+  template's `gates` entry naming a preset attaches its keys, `jit gate add`
+  attaches keys directly; a malformed preset or one naming an undeclared gate is
+  a `gate-preset` finding), `config set` (edit `.jit/config.toml`; read with
+  `jit config show` or `jit config get <key>`), `config show-hierarchy`
+  (`jit config get type_hierarchy`), `config validate` (a configuration that
+  fails to load is a `config` finding, exit 4), the `invariant` group and
+  `invariant check` (`enforcement-drift` findings), and `doc check-links`
+  (`document-link` findings for every document an issue owns or references;
+  `jit validate <id>` checks one issue's documents; external URLs and deep
+  relative paths are no longer checked). `gate status-all` is replaced by
+  `jit issue status <id>...`, which now exits 4 (`GATE_FAILED`) while a named
+  issue has a required gate pending or failed. The `PRESET_ERROR` error code is
+  removed.
 - Removed document relocation: archive previews, candidates, execution, artifact conformance,
   artifact classification and bundle discovery, destination planning, citation scanning,
   archival path configuration, evidence records and the archival execution event.

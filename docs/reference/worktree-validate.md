@@ -341,8 +341,18 @@ behavior depends on the arguments.
   an unresolved unpinned reference warns when the store is not versioned with
   the code checkout and its layout records that checkout as relocated; without
   that checkout it fails. Pinned references retain their commit-based checks.
+  Every document an issue owns or references is read for broken internal links
+  and missing local assets (`document-link`); a finding on a done, rejected, or
+  archived issue's document is a warning, any other an error. The declarations
+  are checked as well: a `.jit/gates.toml` that fails to load (naming the file
+  and entry), a duplicate gate key, and a gate whose mode and checker disagree
+  (`auto` without a checker, an `exec` checker with an empty command, `manual`
+  with a checker) are `gate-definition` findings; a malformed file in
+  `.jit/config/gate-presets/` or a preset naming a gate absent from the registry
+  is a `gate-preset` finding; an invariant whose `enforced-by` names a missing or
+  unloadable rule or gate is an `enforcement-drift` finding.
 - **Per-issue** (`jit validate <id>`): reports the findings concerning that
-  one issue. The id accepts a full UUID, 8-char short id, or unique prefix.
+  one issue, including the `document-link` findings of its documents only. The id accepts a full UUID, 8-char short id, or unique prefix.
 - **Selected rule** (`jit validate <id> --rule <rule>`): applies exactly one
   configured graph rule with that issue as its sole firing subject. The complete
   repository remains graph and identifier-resolution context only; a missing,
@@ -481,7 +491,13 @@ repository its repairs leave). It signals findings by exiting non-zero:
   isolated issue, a redundant edge, an unknown gate reference, a gate state
   naming an absent repository-data run record, or a stored record that fails
   fidelity checks. A `--scope` error finding reports the same way.
+- **Declaration and document findings** — `gate-definition`, `gate-preset`,
+  `enforcement-drift`, and error-severity `document-link` findings.
 - **Check failures** under `--explain`, `--branch-drift`, or `--leases`.
+- **Unloadable configuration** — `config.toml` syntax, an unknown key, an
+  invalid value or `[item_kinds]` table, or an invalid `templates.toml` or
+  `invariants.toml`. Every other command refuses to open such a repository;
+  `jit validate` reports the failure, in every mode, as its one `config` finding.
 
 It fails as a usage error when `--dry-run` is given without `--fix`, and on the
 hidden `--divergence` stub, which errors and redirects to `--branch-drift` or

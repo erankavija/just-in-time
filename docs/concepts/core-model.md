@@ -256,7 +256,7 @@ jit issue claim $ISSUE agent:worker-1
 
 ```bash
 # Inspect and evaluate required gates
-jit gate status-all $ISSUE
+jit issue status $ISSUE
 jit gate evaluate $ISSUE tests
 
 # Once every required gate is passed, request completion
@@ -596,7 +596,7 @@ flowchart LR
 - Used for objective, repeatable verification
 - Use either a native in-process checker or an `exec` checker command; see [Portable checker types](../reference/gate-presets.md#portable-checker-types)
 - `exec` checkers require command and timeout configuration and receive `JIT_ISSUE_ID`, `JIT_GATE_KEY`, `JIT_STAGE`, and `JIT_ISSUE_DOCS`; see [Environment Variables](../how-to/custom-gates.md#environment-variables) for the full contract, including `JIT_ISSUE_DOCS`'s JSON schema
-- **Context-aware `exec` mode** (`--pass-context`): the checker also receives `JIT_CONTEXT_FILE` with issue data, gate definition, prompt, and run history as JSON
+- **Context-aware `exec` mode** (`pass_context = true`): the checker also receives `JIT_CONTEXT_FILE` with issue data, gate definition, prompt, and run history as JSON
 
 ### Gate Status Tracking
 
@@ -637,7 +637,7 @@ Blockers:
   - code-review [pending]
 
 To fix:
-  - jit gate status-all abc123
+  - jit issue status abc123
   - jit gate evaluate abc123 tests
   - jit gate status abc123 tests --all  # run history
   - jit gate evaluate abc123 code-review --by <attestor>
@@ -689,11 +689,20 @@ Gates are defined globally in the **gate registry** (`.jit/gates.toml`):
 - Changes to gate definitions don't affect existing gate status
 
 **Define once, use many times:**
-```bash
-# Define in registry
-jit gate define tests --title "Tests Pass" --mode auto --checker-command "cargo test"
+```toml
+# .jit/gates.toml
+[[gates]]
+key = "tests"
+title = "Tests Pass"
+description = "Test suite passes"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo test", timeout_seconds = 300 }
+```
 
-# Apply to multiple issues
+```bash
+# Check the edit, then apply to multiple issues
+jit validate
 jit issue update --filter "label:epic:auth" --add-gate tests
 ```
 

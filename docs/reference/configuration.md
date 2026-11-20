@@ -79,7 +79,7 @@ engine never writes into the directory itself.
 Every file under the directory is one of the issue's documents, with no
 `jit doc add`: `jit doc list` reports it labelled `owned` beside the issue's
 `external` references, and `jit issue show`, the `JIT_ISSUE_DOCS` value gates
-receive, `jit doc check-links`, and the
+receive, `jit validate`'s document-link checks, and the
 server's document routes and single-issue read report the same listing. An
 explicit reference names a document outside the directory; `jit doc add`
 refuses a path inside it.
@@ -159,8 +159,7 @@ proceeds and the bypass is logged, at every level.
 > `config.toml` at load. Missing default rows still apply, including when
 > `rules.toml` is empty or holds only custom rules. Registry edits take effect
 > on the next command; `schemas/default-*.json` files are projections.
-> The next successful config write (`jit config set` or re-init), or
-> `jit validate --fix`, restores missing default rows in `rules.toml`, removes
+> Re-init or `jit validate --fix` restores missing default rows in `rules.toml`, removes
 > defaults the registry no longer derives, and refreshes their assertions and
 > schema projections. Custom rules and existing default rows' policy edits
 > (`severity`, `enforce`, `when`, and `description`) are preserved.
@@ -521,7 +520,7 @@ gate_run_records = "machine-local"
 An absent section or key means `"repository"`. Gate verdicts in issue records
 are repository data under either value. The declaration is read from
 `.jit/config.toml` alone; `jit config get storage.gate_run_records` reports
-it. Initialization, `jit config set` and `jit validate --fix` compose the
+it. Initialization and `jit validate --fix` compose the
 ignore region from it. [Gate Run Records](storage-format.md#gate-run-records)
 states how readers and validation treat an absent run record.
 
@@ -628,23 +627,13 @@ jit config get bogus_section
 # Error: unknown config key 'bogus_section'; valid top-level sections: ...
 ```
 
-### Set Value
+### Change a Value
 
-```bash
-jit config set worktree.enforce_leases warn
-```
-
-`jit config set` writes the repository config and refuses an edit after which
-the file would not load, leaving the file unchanged.
-
-### Validate Config
-
-```bash
-jit config validate
-```
-
-See the [command-specific `config validate` mapping in the generated exit-code
-reference](exit-codes.md#command-specific-mappings) for its outcomes.
+Edit `.jit/config.toml`, then run `jit validate`. An edit takes effect on the
+next command. A configuration that fails to load (a syntax error, an unknown
+key, an invalid value, an invalid `[item_kinds]` table, or an invalid
+`templates.toml` or `invariants.toml`) refuses every other command; `jit
+validate` reports it as a `config` finding and exits `4`.
 
 ## Example Configurations
 

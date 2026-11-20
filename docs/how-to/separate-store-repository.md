@@ -193,13 +193,20 @@ fi
 
 Declare the gate and require it on each issue that has dependents:
 
+```toml
+# .jit/gates.toml
+[[gates]]
+key = "landed"
+title = "Landed on main"
+description = "Every commit tagged with the issue's jit:<short-id> is on main"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "./scripts/landed.sh", timeout_seconds = 30 }
+```
+
 ```bash
-jit gate define landed \
-  --title "Landed on main" \
-  --description "Every commit tagged with the issue's jit:<short-id> is on main" \
-  --stage postcheck \
-  --checker-command ./scripts/landed.sh \
-  --timeout 30
+jit validate
+
 jit gate add $ISSUE landed
 ```
 

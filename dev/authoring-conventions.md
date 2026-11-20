@@ -2,34 +2,17 @@
 
 ## Link Validation
 
-The `jit doc check-links` command validates documents before sharing to ensure:
-- Assets (images, diagrams) exist and are accessible
-- Internal document links resolve correctly
-- Relative paths won't break when documents are moved
+`jit validate` reads every document an issue owns or references for broken
+internal links and missing local assets, and reports each as a `document-link`
+finding. `jit validate <issue-id>` checks that issue's documents only.
 
 Each reference is checked at the version it names: a commit-pinned reference at
 its commit, an unpinned one in the working tree. A pinned reference means a
 pinned document's file, assets, and links keep resolving once the working tree
 has moved past them.
 
-### Command Usage
-
-```bash
-# Check all documents
-jit doc check-links --scope all
-
-# Check documents for specific issue
-jit doc check-links --scope issue:abc123
-
-# Machine-readable output for automation
-jit doc check-links --json
-```
-
-### Exit Codes
-
-- **0** - All documents valid, ready to share
-- **1** - Errors found (missing assets, broken links) - **fix validation errors**
-- **2** - Warnings only (external URLs, risky paths) - Review before sharing
+A finding on a done, rejected, or archived issue's document is a warning; any
+other is an error and fails validation with exit code `4`.
 
 ## Asset Management Patterns
 
@@ -90,7 +73,7 @@ For external resources:
 [GitHub Issue](https://github.com/org/repo/issues/123)
 ```
 
-**Note:** External URLs are preserved but not bundled (marked as external references).
+**Note:** External URLs are not checked; their availability is not guaranteed.
 
 ## Link Safety Guidelines
 
@@ -124,7 +107,7 @@ See [architecture](/dev/architecture/core-system-design.md) for context.
 ![Asset](../../diagrams/shared/diagram.png)
 ```
 
-**Why risky:** Moving the document breaks the link. The validator will warn about these.
+**Why risky:** Moving the document breaks the link.
 
 **Better approach:**
 - Use per-doc assets pattern instead, OR
@@ -147,12 +130,8 @@ See [architecture](/dev/architecture/core-system-design.md) for context.
 
 ### Local Assets
 
-Images, diagrams, PDFs stored in the repository.
-
-**Validation:**
-- Checked in working tree first
-- Falls back to git history if not in working tree
-- Warns about deep relative paths (2+ `../`)
+Images, diagrams, PDFs stored in the repository. A missing local asset is a
+`document-link` finding.
 
 **Example:**
 ```markdown
@@ -161,16 +140,12 @@ Images, diagrams, PDFs stored in the repository.
 
 ### External Assets
 
-URLs to external resources.
-
-**Validation:**
-- Not validated (external availability not guaranteed)
-- Generates warnings for tracking
-- Consider downloading and storing locally for critical assets
+URLs to external resources. They are not checked; download and store critical
+assets locally.
 
 **Example:**
 ```markdown
-![External Diagram](https://example.com/diagram.png)  # WARNING
+![External Diagram](https://example.com/diagram.png)
 ```
 
 ## Internal Document Links
@@ -184,164 +159,27 @@ See [authentication design](authentication-design.md).
 
 ### ❌ Invalid
 ```markdown
-See [nonexistent doc](missing.md).  # ERROR: Document not found
+See [nonexistent doc](missing.md).  # document-link: Document 'missing.md' not found
 ```
 
 ## Document Checklist
 
-Before sharing a document:
+Before sharing a document, run validation for its issue:
 
-1. **Run validation:**
-   ```bash
-   jit doc check-links --scope issue:<issue-id>
-   ```
-
-2. **Exit code 0:** Ready to share
-3. **Exit code 1:** Fix validation errors
-4. **Exit code 2:** Review warnings, decide if acceptable
-
-## Validation Error Types
-
-### Errors (Exit code 1)
-
-| Type | Meaning | Action |
-|------|---------|--------|
-| `missing_document` | Reference doesn't resolve at the version it names | Check the path, or the commit it pins |
-| `missing_asset` | Asset not found at the version the reference names | Add asset or fix path |
-| `broken_link` | Internal doc link to nonexistent file | Fix link or create target |
-
-### Warnings (Exit code 2)
-
-| Type | Meaning | Action |
-|------|---------|--------|
-| `external_asset` | External URL not validated | Consider downloading locally |
-| `risky_link` | Deep relative path or untracked doc | Review if intentional |
-| `risky_asset_path` | Deep relative path to asset | Consider per-doc pattern |
-
-## JSON Output Format
-
-For automation and scripting:
-
-```json
-{
-  "success": true,
-  "data": {
-    "valid": true,
-    "errors": [],
-    "warnings": [
-      {
-        "issue_id": "abc123...",
-        "document": "<area>/<issue-directory>/design.md",
-        "type": "risky_asset_path",
-        "asset": "../../diagrams/diagram.png",
-        "message": "Deep relative path '../../diagrams/diagram.png' may break if document is moved"
-      }
-    ],
-    "summary": {
-      "total_documents": 1,
-      "valid": 1,
-      "errors": 0,
-      "warnings": 1
-    }
-  }
-}
-```
-
-## Examples
-
-### Example 1: Clean Document
-
-**File:** `<area>/<issue-directory>/auth-design.md`
-```markdown
-# Authentication Design
-
-![Auth Flow](auth-design/auth-flow.png)
-
-See [implementation notes](implementation-notes.md).
-```
-
-**Validation:**
 ```bash
-$ jit doc check-links --scope issue:<issue-id>
-Checking 1 document(s) in scope 'issue:<issue-id>'...
-
-All documents valid
-Summary: 1 document(s) checked, 0 error(s), 0 warning(s)
+jit validate <issue-id>
 ```
 
-**Result:** Ready to share
+Exit code `0` means its documents are ready to share; exit code `4` lists each
+broken link or missing asset to fix:
 
-### Example 2: Document with Warnings
-
-**File:** `<area>/<issue-directory>/feature.md`
-```markdown
-# Feature X Design
-
-![Old Diagram](../../old-diagrams/diagram.png)
-![External](https://example.com/reference.png)
+```text
+error [document-link] document '<area>/<issue-directory>/broken.md': broken link 'missing.md' (line 4): Document 'missing.md' not found (resolved to <area>/<issue-directory>/missing.md)
+Validation failed with 1 error(s)
 ```
 
-**Validation:**
-```bash
-$ jit doc check-links --scope issue:<issue-id>
-Checking 1 document(s) in scope 'issue:<issue-id>'...
-
-Warnings (2):
-  <area>/<issue-directory>/feature.md (risky_asset_path): Deep relative path '../../old-diagrams/diagram.png' may break if document is moved
-  <area>/<issue-directory>/feature.md (external_asset): External URL (not validated): https://example.com/reference.png
-
-Summary: 1 document(s) checked, 0 error(s), 2 warning(s)
-```
-
-**Result:** Review warnings, consider fixing before sharing
-
-### Example 3: Document with Errors
-
-**File:** `<area>/<issue-directory>/broken.md`
-```markdown
-# Broken Document
-
-![Missing](broken/gone.png)
-See [nonexistent](missing.md).
-```
-
-**Validation:**
-```bash
-$ jit doc check-links --scope issue:<issue-id>
-Checking 1 document(s) in scope 'issue:<issue-id>'...
-
-Errors found (2):
-  <area>/<issue-directory>/broken.md (missing_asset): Asset not found: broken/gone.png
-  <area>/<issue-directory>/broken.md (broken_link): Document 'missing.md' not found (resolved to <area>/<issue-directory>/missing.md)
-
-Summary: 1 document(s) checked, 2 error(s), 0 warning(s)
-```
-
-**Result:** fix validation errors - fix errors first
-
-## Technical Notes
-
-### Link Detection
-
-- **Markdown links:** `[text](url)` - Validated
-- **Image links:** `![alt](url)` - Validated as assets
-- **Anchor links:** `[text](#anchor)` - Skipped (same-document)
-- **External URLs:** `http://` or `https://` - Warning only
-
-### Git-based Asset Checking
-
-Assets are checked in:
-1. **Working tree** first (current files)
-2. **Git HEAD** as fallback (committed files)
-
-This allows validation even if assets were committed but not in working tree.
-
-### Scope Filtering
-
-- `--scope all`: Validates all documents across all issues
-- `--scope issue:ID`: Validates only documents linked to specific issue
-
-Use issue-scoped validation for specific features or epics.
+Under `--json`, each finding is an entry of `error.details.findings` with
+`rule: "document-link"`, its `issue_id`, `severity`, and `message`.
 
 ## Recommended Workflow
 
@@ -356,17 +194,14 @@ Use issue-scoped validation for specific features or epics.
 
 ### CI/CD Integration
 
-Add validation to pull request checks:
+Whole-repository validation in a pull request check covers every issue's
+documents, archived ones included:
 
 ```bash
-# In CI pipeline
-jit doc check-links --scope all --json > validation-results.json
-
-# Fail on errors
-if [ $? -eq 1 ]; then
-  echo "error: Document validation failed"
+jit validate --json > validation-results.json || {
+  echo "error: validation failed"
   exit 1
-fi
+}
 ```
 
 ## See Also

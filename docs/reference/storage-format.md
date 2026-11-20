@@ -130,7 +130,7 @@ that the event log is the one file the record extends rather than replaces,
 with new lines positioned at its committed length (`@/charter/D-17`). Every
 redo record over an existing data root appends at least one event, so the log's
 length counts every commit: a write that records no domain event, such as
-`jit config set` or `jit project render`, appends one `files_published` event
+`jit project render`, appends one `files_published` event
 naming the paths it writes, and a record without an append is refused before it
 commits. The mutation fails, before anything durable is written, if
 any path it creates, writes, or removes changed since it read it. The record is
@@ -176,16 +176,13 @@ commands read through the driver:
 
 - `jit validate`, except `--fix` without `--dry-run`, `--branch-drift` and
   `--leases`
-- `jit gate preset list` and `jit gate preset show`
-- `jit doc check-links`
-- `jit invariant check`
 - `jit issue batch-create --dry-run`
 - `jit profile apply --dry-run` and `jit profile diff`
 - `jit profile add --dry-run` and `jit profile pack --dry-run`
 - the declarations of `jit graph tree`, `jit query
   strategic`, `jit query divergence`, `jit item list`, `jit item search`,
-  `jit item show`, `jit item resolve`, `jit issue show`, `jit doc list`,
-  `jit doc dir` and `jit config show-hierarchy`
+  `jit item show`, `jit item resolve`, `jit issue show`, `jit doc list`
+  and `jit doc dir`
 - the declarations of the server's `/graph`, `/config/hierarchy`,
   `/config/namespaces`, issue and document routes
 
@@ -455,8 +452,7 @@ evidence behind it. Run records are repository data unless
 [`[storage].gate_run_records`](configuration.md#storage-section) declares them
 `machine-local`; then `gate-runs/`, the verdict records under it included, is
 listed in the data root's ignore region and stays on the machine that wrote it.
-A reader of latest runs, such as `jit issue show`, `jit issue status` and
-`jit gate status-all`, reports a gate whose named run has no record with the
+A reader of latest runs, such as `jit issue show` and `jit issue status`, reports a gate whose named run has no record with the
 verdict from its gate state and that run id as `absent_run_id`. Whether the
 absence is a defect is validation's decision: for repository-data run records
 `jit validate` reports each such gate state as a `gate-run-reference` error,
@@ -521,6 +517,10 @@ exclude = ["crates/*/fixtures/**"]
 [Timeouts](../how-to/custom-gates.md#timeouts) describes how jit ends a checker
 that reaches it.
 
+The registry is edited by hand; an edit takes effect on the next command. Run
+`jit validate` afterwards: a registry that fails to load, a duplicate key, and a
+gate whose mode and checker disagree are `gate-definition` findings.
+
 `[gates.inputs]` is optional. It names the repository files the checker reads,
 as roots minus glob exclusions; an evaluation digests them and reuses a prior
 run's verdict over the same digest instead of executing the checker again. A
@@ -583,8 +583,8 @@ enforced-by = "@/gate/cargo-ci"
 | `kind` | enum | `enforced` (a named rule or gate mechanically guards it) or `advisory` (documented intent, not yet mechanically asserted) |
 | `enforced-by` | string? | Address of the rule or gate that enforces it, when `kind = "enforced"` |
 
-`jit invariant check` surfaces enforcement drift between this registry and the
-rule/gate registries; `jit project render` projects it into a target document
+`jit validate` reports enforcement drift between this registry and the
+rule/gate registries as `enforcement-drift` findings; `jit project render` projects it into a target document
 via a `[projection.*]` table (see [Guarantees](../concepts/guarantees.md) for the
 concept and an example projection target).
 

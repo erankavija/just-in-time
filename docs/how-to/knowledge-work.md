@@ -53,11 +53,22 @@ jit query all --label "type:epic" --state ready
 # Learning goal
 jit issue create --title "Learn Spanish" \
   --label "type:epic" --label "skill:spanish"
+```
 
+```toml
+# .jit/gates.toml
 # Course with completion gate
-jit gate define course-complete \
-  --title "Course Completed" \
-  --description "All course units finished" --mode manual
+
+[[gates]]
+key = "course-complete"
+title = "Course Completed"
+description = "All course units finished"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 jit issue create --title "Duolingo Unit 1-10" \
   --label "type:task" --label "skill:spanish" \
@@ -78,9 +89,20 @@ jit query all --label "skill:*"
 # Certification with prerequisites
 jit issue create --title "AWS Solutions Architect" \
   --label "type:epic" --label "cert:aws-sa"
+```
 
-jit gate define exam-passed --title "Exam Passed" \
-  --description "Certification exam passed" --mode manual
+```toml
+# .jit/gates.toml
+[[gates]]
+key = "exam-passed"
+title = "Exam Passed"
+description = "Certification exam passed"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 jit issue create --title "Complete AWS training" \
   --label "type:task" --label "cert:aws-sa"
@@ -105,12 +127,29 @@ jit dep add <exam-id> <practice-id>
 # Book project
 jit issue create --title "Write: Cooking Guide" \
   --label "type:epic" --label "book:cooking"
+```
 
+```toml
+# .jit/gates.toml
 # Gates for writing workflow
-jit gate define draft-done --title "First Draft Complete" \
-  --description "First draft written" --mode manual
-jit gate define edited --title "Editor Approved" \
-  --description "Editor sign-off received" --mode manual
+
+[[gates]]
+key = "draft-done"
+title = "First Draft Complete"
+description = "First draft written"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "edited"
+title = "Editor Approved"
+description = "Editor sign-off received"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 # Chapters with sequential dependencies
 jit issue create --title "Chapter 1: Kitchen Basics" \
@@ -134,11 +173,27 @@ jit doc add <ch1-id> manuscript/chapter-01.md --doc-type design
 jit issue create --title "Blog: Remote Work Tips" \
   --label "type:task" --label "content:blog" \
   --gate draft-done --gate seo-reviewed --gate published
+```
 
-jit gate define seo-reviewed --title "SEO Check Done" \
-  --description "SEO review complete" --mode manual
-jit gate define published --title "Published Live" \
-  --description "Article published" --mode manual
+```toml
+# .jit/gates.toml
+[[gates]]
+key = "seo-reviewed"
+title = "SEO Check Done"
+description = "SEO review complete"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "published"
+title = "Published Live"
+description = "Article published"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 # Content calendar view
 jit query all --label "content:blog" --state ready
@@ -153,11 +208,22 @@ jit query all --label "content:blog" --state ready
 jit issue create --title "Annual Team Retreat 2026" \
   --label "type:epic" --label "event:retreat" \
   --priority critical
+```
 
+```toml
+# .jit/gates.toml
 # Approval gate
-jit gate define budget-approved \
-  --title "Budget Approved" \
-  --description "Budget signed off" --mode manual
+
+[[gates]]
+key = "budget-approved"
+title = "Budget Approved"
+description = "Budget signed off"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 # Tasks with dependencies
 jit issue create --title "Get budget approval" \
@@ -197,11 +263,27 @@ jit query available --label "event:retreat"
 jit issue create --title "Q4 Financial Report" \
   --label "type:task" --label "doc:finance" \
   --gate draft-done --gate fact-checked --gate cfo-approved
+```
 
-jit gate define fact-checked --title "Facts Verified" \
-  --description "All figures fact-checked" --mode manual
-jit gate define cfo-approved --title "CFO Sign-off" \
-  --description "CFO approval received" --mode manual
+```toml
+# .jit/gates.toml
+[[gates]]
+key = "fact-checked"
+title = "Facts Verified"
+description = "All figures fact-checked"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "cfo-approved"
+title = "CFO Sign-off"
+description = "CFO approval received"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 # Link the document
 jit doc add <report-id> reports/q4-2026.md

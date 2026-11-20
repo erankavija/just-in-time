@@ -28,7 +28,7 @@ Development documentation for Just-In-Time (JIT), written for contributors worki
    ```
 
 3. Keep assets and links portable — [authoring-conventions.md](authoring-conventions.md)
-   gives the patterns, and `jit doc check-links` validates them.
+   gives the patterns, and `jit validate` checks them.
 
 ## Regenerating a Generated Artifact
 

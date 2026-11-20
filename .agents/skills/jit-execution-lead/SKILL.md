@@ -31,7 +31,7 @@ escalations in `references/escalation-policy.md`.
 
 ## Start
 
-1. Run `jit recover`. Read the configuration, the gate list, the container, its
+1. Run `jit recover`. Read the configuration, the gate registry (`.jit/gates.toml`), the container, its
    children, and its linked documents.
 2. Claim the container.
 3. On resume, read `progress.json` and every `handoff*.md` in the container's

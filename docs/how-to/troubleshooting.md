@@ -48,7 +48,7 @@ Blockers:
   - code-review [pending]
 
 To fix:
-  - jit gate status-all def67890
+  - jit issue status def67890
   - jit gate evaluate def67890 code-review --by <attestor>
 
 Issue transitioned to `gated`. Evaluate or attest the listed gates; passing the
@@ -74,14 +74,14 @@ become ready or complete. Required gates must pass before an issue can become
    ```
 2. **Inspect gate blockers:**
    ```bash
-   jit gate status-all <issue-id>
+   jit issue status <issue-id>
    ```
 3. **Resolve the blocker:** complete/reject dependency issues, or pass required
    gates:
    ```bash
    jit gate evaluate <issue-id> <gate-key>                    # auto gate: runs the checker
    jit gate evaluate <issue-id> <gate-key> --by <attestor>    # manual gate: records attestation
-   jit gate status-all <issue-id>
+   jit issue status <issue-id>
    jit issue update <issue-id> --state done   # completes an in_progress issue; no change once done
    ```
 

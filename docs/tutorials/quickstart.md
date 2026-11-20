@@ -30,7 +30,7 @@ jit issue show <short-hash> --json
 # gate's evaluate requires --by <attestor>; an automated gate runs its checker.
 jit gate evaluate <short-hash> tests
 jit gate evaluate <short-hash> <manual-gate> --by "human:reviewer"
-jit gate status-all <short-hash>
+jit issue status <short-hash>
 
 # Complete
 jit issue update <short-hash> --state done
@@ -141,12 +141,22 @@ TASK3=$(jit issue create \
   --title "Implement user profile" \
   --priority high \
   -q)
+```
 
-# Define a separate manual gate for this tutorial
-jit gate define tutorial-review \
-  --title "Tutorial Review" \
-  --description "Peer review required" \
-  --mode manual
+Declare a manual gate for this tutorial in the gate registry, `.jit/gates.toml`.
+A new repository's registry holds `gates = []`; replace that line with:
+
+```toml
+[[gates]]
+key = "tutorial-review"
+title = "Tutorial Review"
+description = "Peer review required"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 # Add gate to the issue
 jit gate add $TASK3 tutorial-review

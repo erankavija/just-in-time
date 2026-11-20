@@ -61,44 +61,58 @@ mkdir -p src tests
 printf '"""Test utility library."""\n' > src/__init__.py
 : > tests/__init__.py
 
-# Seed the portable native coverage gate before defining the remaining gates so
-# the CLI definitions below append to, rather than replace, this registry.
-cat > .jit/gates.toml <<'GATEEOF'
+# Bracket gates the `plan` template references, then the impl-tier gates the
+# breakdown attaches to leaf work. plan-review / breakdown-review use a codex-based
+# AI reviewer in production; they are manual here so the eval runner attests them
+# after its own adversarial review pass. tests / code-review are never driven during
+# planning; they exist so breakdown can attach a standard gate tier to impl children.
+cat > .jit/gates.toml <<GATEEOF
 [[gates]]
-version = 1
 key = "coverage-preview"
 title = "Coverage Preview"
 description = "Evaluate the configured coverage-preview rule with the gated breakdown as its sole firing issue."
 stage = "postcheck"
 mode = "auto"
-priority = 100
+checker = { type = "rule_validation", rule = "coverage-preview" }
 
-[gates.checker]
-type = "rule_validation"
-rule = "coverage-preview"
+[[gates]]
+key = "repo-validate"
+title = "Repo Validate"
+description = "Whole-repository validation must pass (jit validate, no issue id)"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "jit validate", timeout_seconds = 300 }
+
+[[gates]]
+key = "plan-review"
+title = "Plan Review"
+description = "Adversarial plan review before fan-out (attested by the planning lead)"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "breakdown-review"
+title = "Breakdown Review"
+description = "Adversarial breakdown review (attested by the planning lead)"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "tests"
+title = "Tests"
+description = "All pytest tests pass"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cd '$TARGET' && python -m pytest tests/ -q", timeout_seconds = 300 }
+
+[[gates]]
+key = "code-review"
+title = "Code Review"
+description = "Code review by lead"
+stage = "postcheck"
+mode = "manual"
 GATEEOF
-
-# --- Bracket gates referenced by the `plan` template ---------------------------
-# repo-validate: whole-repo validation (real, portable).
-$JIT gate define repo-validate --title "Repo Validate" \
-  --description "Whole-repository validation must pass (jit validate, no issue id)" \
-  --mode auto --checker-command "jit validate" >/dev/null
-# plan-review / breakdown-review: production uses a codex-based AI reviewer; defined
-# manual here so the eval runner attests them after its own adversarial review pass.
-$JIT gate define plan-review --title "Plan Review" \
-  --description "Adversarial plan review before fan-out (attested by the planning lead)" \
-  --mode manual >/dev/null
-$JIT gate define breakdown-review --title "Breakdown Review" \
-  --description "Adversarial breakdown review (attested by the planning lead)" \
-  --mode manual >/dev/null
-# --- Impl-tier gates the breakdown attaches to leaf work ------------------------
-# Never driven during planning (execution does that); present so breakdown can
-# attach a standard gate tier to the impl children it creates.
-$JIT gate define tests --title "Tests" \
-  --description "All pytest tests pass" \
-  --mode auto --checker-command "cd '$TARGET' && python -m pytest tests/ -q" >/dev/null
-$JIT gate define code-review --title "Code Review" \
-  --description "Code review by lead" --mode manual >/dev/null
+$JIT validate >/dev/null
 
 git add -A && git commit -qm "chore: init test repo with plan bracket wired"
 

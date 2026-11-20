@@ -624,24 +624,6 @@ Error: Issue not found: abc123
 - Use `jit validate` to detect inconsistencies
 - Never manually delete issue files
 
-### Network Errors (External Assets)
-
-**Scenario:** Document references external URL, but network is unavailable.
-
-**Impact:** Link checking reports the URL unreachable, but core issue tracking unaffected.
-
-```bash
-jit doc check-links --scope all
-# reports an unreachable_url error for https://example.com/diagram.png
-# (referenced in dev/design.md) after the request timeout, and exits 4
-
-# Core functionality still works
-jit query available  # succeeds
-jit issue update abc123 --state done  # succeeds
-```
-
-**Mitigation:** Download critical assets locally using per-document asset pattern.
-
 ### Graceful Degradation
 
 JIT is designed with isolation and fault tolerance:

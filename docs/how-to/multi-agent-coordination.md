@@ -41,10 +41,19 @@ A linked worktree is a non-primary checkout; jit refuses state-mutating
 commands run inside one unless the repository declares the allowing write
 stance first (see [Configuration for
 Coordination](#configuration-for-coordination) below). Declare and commit
-it once, from your primary checkout, before creating any worktree:
+it once, from your primary checkout, before creating any worktree: set
+`write_policy` in `.jit/config.toml`, adding the `[worktree]` table if the file
+has none,
+
+```toml
+[worktree]
+write_policy = "allow"
+```
+
+then check and commit it:
 
 ```bash
-jit config set worktree.write_policy allow
+jit validate
 git add .jit/config.toml && git commit -m "Allow linked-checkout writes"
 ```
 

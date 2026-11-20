@@ -21,12 +21,11 @@ command is the defect.
 The command line is `jit <noun> <verb> [arguments] [flags]`.
 
 - A **noun** is a subcommand group naming a domain entity or subsystem: `issue`,
-  `gate`, `gate preset`, `dep`, `doc`, `graph`, `query`, `claim`, `config`,
-  `worktree`, `hooks`, `item`,
-  `invariant`, `reference`, `profile`, and `apply`'s target. Nouns
+  `gate`, `dep`, `doc`, `graph`, `query`, `claim`, `config`,
+  `worktree`, `hooks`, `item`, `project`, `profile`, and `apply`'s target. Nouns
   are singular (`issue`, not `issues`).
 - A **verb** is the action on that noun: `create`, `show`, `list`, `update`,
-  `add`, `remove`, `evaluate`, `define`, `acquire`. Verbs are imperative and shared
+  `add`, `remove`, `evaluate`, `acquire`. Verbs are imperative and shared
   across nouns where the action is the same (`list`, `show`, `add`, `remove`
   recur with consistent meaning).
 - A small set of **bare verbs** act on the whole repository and take no noun:
@@ -58,7 +57,7 @@ verb acts.
 Canonical rules:
 
 - **The subject is positional.** The issue id, gate key, document path, assignee,
-  dependency endpoints, template name, preset name, and qualified item id are
+  dependency endpoints, template name, and qualified item id are
   positional because the verb cannot run without them. Examples:
   `jit issue show <id>`, `jit gate evaluate <id> <gate-key>`,
   `jit dep add <from> <to>...`, and `jit doc add <id> <path>`.
@@ -73,19 +72,17 @@ Canonical rules:
 - **A list subject is a positional, space-separated list.** Where a verb acts on
   several subjects of one kind, they are trailing space-separated positionals, not
   a repeated flag: `jit gate add <id> <gate-key>...`,
-  `jit dep add <from> <to>...`, `jit issue show <id>...`,
-  `jit gate preset apply <name> [<id>...]` (its id list is optional; zero ids
-  applies the preset to nothing).
+  `jit dep add <from> <to>...`, and `jit issue show <id>...`.
 - **A list modifier is a repeated flag.** Where a list tunes the verb rather
   than naming its subjects, it is a flag repeated once per value:
   `--label a:b --label c:d`. A value is taken whole and a comma is part of it,
   never a separator. `--label` stores it only under `--force`, because the
   label-format rule blocks the write otherwise. `--gate`, `--add-gate`,
-  `--remove-gate`, `--except` and `--fields` always fail on it, as an invalid
+  `--remove-gate` and `--fields` always fail on it, as an invalid
   gate key or unknown field. `--remove-label` treats it as the name of one
   label: it removes a stored label of that exact name and fails only when the
   issue lacks it. This governs `--label`, `--gate`, `--add-gate`,
-  `--remove-label`, `--remove-gate`, `--except`, and `--fields`.
+  `--remove-label`, `--remove-gate`, and `--fields`.
 
 The positional-list-versus-flag-list split is the canonical reason
 `jit gate add abc tests clippy` (subjects) reads differently from
@@ -136,8 +133,8 @@ is never overloaded to mean different options on different commands.
 
 ### `-t` is reserved for `--title`
 
-`-t` binds to `--title` and nothing else. It means `--title` on `issue create`,
-`issue update`, and `gate define`. `doc add` exposes `--title` as a visible alias
+`-t` binds to `--title` and nothing else. It means `--title` on `issue create`
+and `issue update`. `doc add` exposes `--title` as a visible alias
 of its human label `--label` (`-l`), and its type selector is `--doc-type`,
 long-only, so `-t` stays free of it.
 
@@ -154,10 +151,10 @@ short letter to one meaning:
 | Short | Canonical meaning | Long-only exception | Note |
 |-------|-------------------|---------------------|------|
 | `-t` | `--title` | `--doc-type`, `--type` | `doc add` has no `-t`; its type selector is `--doc-type`. |
-| `-d` | `--description` |  | Uniform across `issue create`, `issue update`, and `gate define`. |
+| `-d` | `--description` |  | Uniform across `issue create` and `issue update`. |
 | `-l` | `--label` |  | Uniform across the commands that take labels. |
 | `-p` | `--priority` |  | Uniform across `issue create`, `issue update`, `issue list`, and `query *`. |
-| `-s` | `--state` | `--stage` | `gate define`'s `--stage` is long-only, so `-s` is `--state` everywhere. |
+| `-s` | `--state` |  | Uniform across the commands that filter or set state. |
 
 Each short flag above binds one meaning across the whole CLI.
 
@@ -168,14 +165,12 @@ Each short flag above binds one meaning across the whole CLI.
 The `gate` verbs divide by responsibility along one boundary. Every gate verb
 belongs to exactly one of three groups:
 
-**1. Configuration** shapes *what gates exist and which issues require them*.
-Mutating the registry, attaching gates to issues, and managing presets.
+**1. Configuration** shapes *which issues require which gates*.
 
-- Registry definition: `gate define`, `gate remove`.
 - Issue attachment: `gate add` (attach registered gates to an issue), and the
   attachment aliases `issue update --add-gate` / `--remove-gate`.
-- Presets (reusable attachment bundles): `gate preset list`, `gate preset show`,
-  `gate preset apply`, `gate preset create`.
+- Gate definitions (`.jit/gates.toml`) and presets
+  (`.jit/config/gate-presets/`) are files: edit them, then run `jit validate`.
 
 **2. Execution** *produces a verdict and may advance issue state*. These are the
 only gate verbs that mutate gate-run state.
@@ -183,18 +178,17 @@ only gate verbs that mutate gate-run state.
 - `gate evaluate` (alias `eval`), `gate evaluate-all`, `gate evaluate-many`,
   `gate fail`.
 
-**3. Inspection** *reports definitions or run results with no side effects*.
+**3. Inspection** *reports run results with no side effects*.
 Strictly read-only.
 
-- Registry reads: `gate list`, `gate show`.
-- Run-result reads: `gate status`, `gate status-all`. `gate status-all` is
-  read-only but exits nonzero (4) unless every required gate has passed: a
-  readiness signal, not a mutation.
+- Run-result reads: `gate status`. `issue status` reports every required gate's
+  status and exits nonzero (4) unless each has passed: a readiness signal, not a
+  mutation.
 
 ### The load-bearing invariant
 
 **Inspection never mutates; execution never merely reports.** `gate status` and
-`gate status-all` show recorded state and must stay non-mutating (their help
+`issue status` show recorded state and must stay non-mutating (their help
 already says "inspection only, non-mutating"). `gate evaluate` / `gate fail` /
 `gate evaluate-all` and `gate evaluate-many` run checkers, record verdicts, and can transition issues. The
 two must never be conflated: an inspection verb that quietly re-runs a checker, or
@@ -204,12 +198,8 @@ execution ÷ inspection partition is the contract the gate surface holds to.
 ### Notes for the gate surface
 
 - **`gate add` is attachment, not definition.** It attaches an already-registered
-  gate to an issue; it does not create a registry entry. Its name is distinct from
-  `gate define` (registry creation). Attachment (configuration) and definition
-  (configuration) are distinct verbs within the configuration group.
-- **`jit gate` is the single gate-registry surface.** Gate-registry
-  configuration lives solely under `jit gate` (`gate define` / `gate remove` /
-  `gate list` / `gate show`), so one operation has exactly one spelling.
+  gate to an issue; it does not create a registry entry. A gate definition is an
+  entry in `.jit/gates.toml`, so one operation has exactly one spelling.
 
 ---
 
@@ -221,8 +211,8 @@ execution ÷ inspection partition is the contract the gate surface holds to.
 | Positional subject vs flag modifier | Issue/gate/path/endpoint positionals; `--json`/filters as flags |
 | Positional list vs flag list | `gate add`, `dep add`, `issue show` (positional); `--label`/`--gate` (flag) |
 | Issue-id acceptance | `issue show`, and every gate, claim, and doc issue-subject command accept and document full id / short id / prefix uniformly |
-| `-t` = `--title` | `issue create`, `issue update`, `gate define`; `doc add` aliases `--title` to `--label`, with `--doc-type` long-only |
-| `-s` = `--state` | `issue list`, `issue search`, `query *`; `gate define`'s `--stage` is long-only |
+| `-t` = `--title` | `issue create`, `issue update`; `doc add` aliases `--title` to `--label`, with `--doc-type` long-only |
+| `-s` = `--state` | `issue list`, `issue search`, `query *` |
 | Gate config ÷ execution ÷ inspection | Group boundaries follow command behavior |
 
 ---
