@@ -50,7 +50,7 @@ Most commands draw only from the global taxonomy above. The rows below identify 
 | `profile apply` | `4` | Profile planning found packages being applied that define one target or declaration differently. A profile application would overwrite paths that differ from HEAD; committing or discarding those changes lets it proceed. |  |
 | `profile pack` | `6` | The requested resource already exists. |  |
 | `profile add` | `4` | Profile planning found packages being applied that define one target or declaration differently. |  |
-| `issue status` | `4` | A named issue has a required gate that is pending or failed; the findings report is the status output. | yes |
+| `issue status` | `4` | A named issue has a required gate that is pending or failed; stdout carries the same status output as on success. | yes |
 | `issue create` | `4` | Repository or domain validation failed. |  |
 | `issue update, issue claim, issue claim-next` | `4` | Unfinished dependencies block the operation. Repository or domain validation failed. |  |
 | `issue delete` | `2` | Issue deletion lacks the required operator confirmation. |  |

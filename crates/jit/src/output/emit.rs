@@ -84,6 +84,8 @@ fn write_warnings(err: &mut dyn Write, warnings: &[String], mode: OutputMode) ->
 /// as `error.details` and non-empty `warnings` beside `error` (`--json`), or the
 /// report's rendering to `out`, the outcome's `message` as one unprefixed line
 /// and the `Warning:` lines to `err`, and return the code's [`ErrorCode::exit_code`].
+/// A verdict writes what a message-less success writes and returns its code's
+/// exit status.
 /// `Exited` writes nothing and returns the child's status. A closed pipe yields
 /// [`ExitCode::BrokenPipe`]; the caller owns process exit.
 pub fn emit_outcome<R: Response>(
@@ -138,6 +140,21 @@ pub fn emit_outcome<R: Response>(
             out.write_all(report.render_human(mode).as_bytes())
                 .and_then(|()| writeln!(err, "{message}"))
                 .and_then(|()| write_warnings(err, warnings, mode)),
+            ErrorCode::exit_code(*code).into(),
+        ),
+        Outcome::Verdict { response, code } if mode.json => {
+            let envelope = JsonOutput {
+                data: response,
+                message: None,
+                warnings: Vec::new(),
+            };
+            (
+                writeln!(out, "{}", envelope.to_json_string()?),
+                ErrorCode::exit_code(*code).into(),
+            )
+        }
+        Outcome::Verdict { response, code } => (
+            out.write_all(response.render_human(mode).as_bytes()),
             ErrorCode::exit_code(*code).into(),
         ),
         Outcome::Exited(status) => (Ok(()), RunStatus::Passthrough(*status)),
@@ -239,6 +256,29 @@ mod tests {
         let printed: serde_json::Value = serde_json::from_slice(&out).unwrap();
         assert_eq!(printed["message"], "done");
         assert_eq!(printed["name"], "n");
+    }
+
+    /// A verdict writes exactly what a message-less success writes, in both
+    /// modes, and exits with its code's status.
+    #[test]
+    fn test_emit_outcome_verdict_writes_the_success_output_with_its_codes_status() {
+        for json in [false, true] {
+            let mode = OutputMode { json, quiet: false };
+            let emit = |outcome: Outcome<Unit>| {
+                let (mut out, mut err) = (Vec::new(), Vec::new());
+                let status = emit_outcome(&outcome, mode, &mut out, &mut err).unwrap();
+                (status, out, err)
+            };
+
+            let (status, out, err) = emit(Outcome::Verdict {
+                response: Unit,
+                code: ErrorCode::GateFailed,
+            });
+            let (_, success_out, success_err) = emit(Outcome::from(Unit));
+
+            assert_eq!(status, ErrorCode::GateFailed.exit_code().into());
+            assert_eq!((out, err), (success_out, success_err), "json: {json}");
+        }
     }
 
     #[test]

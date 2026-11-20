@@ -41,7 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `jit validate <id>` checks one issue's documents; external URLs and deep
   relative paths are no longer checked). `gate status-all` is replaced by
   `jit issue status <id>...`, which now exits 4 (`GATE_FAILED`) while a named
-  issue has a required gate pending or failed. The `PRESET_ERROR` error code is
+  issue has a required gate pending or failed; its output is unchanged. The `PRESET_ERROR` error code is
   removed. `jit init` writes `.jit/gates.toml` and `.jit/invariants.toml` as
   comment-only files, so an appended `[[gates]]` or `[[invariants]]` table
   extends them.

@@ -62,6 +62,9 @@ pub enum Outcome<R> {
         report: Box<dyn Report>,
         warnings: Vec<String>,
     },
+    /// A verdict the response itself reports: `response` renders exactly as
+    /// a message-less success, and `code`'s exit status signals the verdict.
+    Verdict { response: R, code: ErrorCode },
     /// A child process ran on this process's streams: nothing renders, and its
     /// exit status is the run's.
     Exited(i32),
@@ -354,7 +357,7 @@ impl LeafCodes {
     /// The undeclared findings code, naming the leaf.
     pub fn admit<R>(&self, outcome: Outcome<R>) -> anyhow::Result<Outcome<R>> {
         match &outcome {
-            Outcome::Findings { code, .. }
+            Outcome::Findings { code, .. } | Outcome::Verdict { code, .. }
                 if !self
                     .findings
                     .iter()

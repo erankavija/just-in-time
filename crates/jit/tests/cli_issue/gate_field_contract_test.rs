@@ -97,14 +97,13 @@ fn test_issue_show_summary_exposes_gates_array() {
 fn test_issue_status_exposes_gates_array() {
     let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
     let id = seed_gated_issue(&temp);
-    // The pending gate makes `issue status` fail; its status object is the
-    // failure's details.
+    // The pending gate sets the exit status; stdout is the status object.
     let output = temp
         .command(["issue", "status", &id, "--json"])
         .output()
         .unwrap();
-    let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_gates_array(&envelope["error"]["details"], "issue status --json");
+    let status: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_gates_array(&status, "issue status --json");
 }
 
 /// Pick the entry for `id` out of an `{issues: [...]}` list-envelope response.

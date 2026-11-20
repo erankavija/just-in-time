@@ -1088,10 +1088,10 @@ met). A single id yields a bare object; two or more wrap in the
 
 **Exit status.** `jit issue status` exits `4` (`GATE_FAILED`) when any named
 issue has a required gate pending or failed, and `0` otherwise; an issue with no
-required gate counts as passed. The printed rows are the same either way: text
-adds a summary line naming how many issues have an unpassed gate, and `--json`
-moves the object or list envelope into the failure envelope's `error.details`
-([failure contract](#cli-json-contracts)).
+required gate counts as passed. Stdout is the same either way, in text and
+under `--json`: the exit status alone carries the verdict, so `.gates` reads the
+same in both cases. A command error, such as an unknown issue, uses the
+[failure envelope](#cli-json-contracts).
 
 `jit issue status` does not accept the `--field`/`--fields` projection flags;
 those belong to `issue show`. Passing one is a usage error (exit code `2`).

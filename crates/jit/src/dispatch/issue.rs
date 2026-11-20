@@ -19,7 +19,6 @@ use crate::output::{
     IssueListing, IssueSearchFullResponse, IssueSearchQuery, IssueSearchResponse,
     IssueSearchResults, IssueShowListResponse, IssueShowOutput, IssueShowSummaryResponse,
     IssueStatusListResponse, IssueStatusOutput, IssueUpdateOutput, IssueUpdateResponse,
-    SummaryLine,
 };
 use crate::query_engine::QueryFilter;
 use crate::storage::IssueStore;
@@ -181,29 +180,24 @@ fn status<S: HandlerStore>(
             issues.issue_status_response(issues.show_issue(&resolve_issue(ctx.executor, id)?)?)
         })
         .collect::<anyhow::Result<Vec<IssueStatusResponse>>>()?;
-    let unpassed = statuses
-        .iter()
-        .filter(|status| {
-            status
-                .gates
-                .iter()
-                .any(|gate| gate.status != crate::domain::GateStatus::Passed)
-        })
-        .count();
+    let unpassed = statuses.iter().any(|status| {
+        status
+            .gates
+            .iter()
+            .any(|gate| gate.status != crate::domain::GateStatus::Passed)
+    });
     // A single id stays a bare object, like `issue show`.
     let output = match <[IssueStatusResponse; 1]>::try_from(statuses) {
         Ok([only]) => IssueStatusOutput::One(only),
         Err(many) => IssueStatusOutput::Many(IssueStatusListResponse::new(many)),
     };
-    Ok(match unpassed {
-        0 => output.into(),
-        count => Outcome::findings(
-            ErrorCode::GateFailed,
-            SummaryLine::new(format!(
-                "{count} issue(s) have a required gate pending or failed"
-            )),
-            output,
-        ),
+    Ok(if unpassed {
+        Outcome::Verdict {
+            response: output,
+            code: ErrorCode::GateFailed,
+        }
+    } else {
+        output.into()
     })
 }
 
@@ -639,7 +633,7 @@ command_group! {
             as union [IssueSearchResponse, IssueSearchFullResponse]
             "Default shape: lean MinimalIssue entries with no gate fields, plus the echoed query. With --full: complete stored issue records, whose gate list is carried under gates_required / gates_status.",
         "issue_status" => IssueCommands::Status { ids } => status(ids)
-            findings GateFailed "A named issue has a required gate that is pending or failed; the findings report is the status output." -> IssueStatusOutput
+            findings GateFailed "A named issue has a required gate that is pending or failed; stdout carries the same status output as on success." -> IssueStatusOutput
             as union [IssueStatusResponse, IssueStatusListResponse]
             "Single id: a bare IssueStatusResponse. Multiple ids: the {count, issues} envelope of IssueStatusResponse objects in argument order.",
         "issue_children" => IssueCommands::Children { id } => children(id) -> IssueChildrenResponse,
@@ -680,8 +674,9 @@ pub const ALIAS_GROUP: super::RegisteredGroup = super::RegisteredGroup {
 mod tests {
     use crate::dispatch::registered_output_schema;
 
-    /// The exit status follows the named issue's required-gate readiness; the
-    /// printed status is the same text in every case.
+    /// The exit status alone follows the named issue's required-gate
+    /// readiness: stdout is the status object, carrying the gate's status, in
+    /// every case.
     #[test]
     fn test_dispatch_status_exits_gate_failed_unless_every_required_gate_passed() {
         use crate::cli::IssueCommands;
@@ -719,21 +714,20 @@ mod tests {
                 .collect();
             let id = issue.id.to_string();
             seed_issue(executor.storage(), issue);
-            let mode = OutputMode {
-                json: false,
-                quiet: false,
-            };
             let ctx = CommandContext {
                 executor: &executor,
-                mode,
+                mode: OutputMode {
+                    json: true,
+                    quiet: false,
+                },
             };
-            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let mut out = Vec::new();
 
             let exit = super::dispatch(
                 IssueCommands::Status { ids: vec![id] },
                 &ctx,
                 &mut out,
-                &mut err,
+                &mut Vec::new(),
             )
             .unwrap();
 
@@ -743,12 +737,9 @@ mod tests {
                 crate::output::ExitCode::Success.into()
             };
             assert_eq!(exit, expected, "{status:?}");
-            let printed = String::from_utf8(out).unwrap();
+            let printed: serde_json::Value = serde_json::from_slice(&out).unwrap();
             let shown = status.unwrap_or(GateStatus::Pending);
-            assert!(
-                printed.contains(&format!("gates: tests={} ", shown.as_str())),
-                "{printed}"
-            );
+            assert_eq!(printed["gates"][0]["status"], shown.as_str(), "{printed}");
         }
     }
 

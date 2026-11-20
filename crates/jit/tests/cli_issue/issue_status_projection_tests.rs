@@ -97,14 +97,12 @@ mode = "manual"
     temp.run(["issue", "update", &id, "--add-gate", "tests"])
         .unwrap();
 
-    // The pending gate fails the command; the status object is the failure's
-    // details.
+    // The pending gate sets the exit status; stdout is the status object.
     let out = temp
         .command(["issue", "status", &id, "--json"])
         .output()
         .unwrap();
-    let envelope: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    let json = &envelope["error"]["details"];
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
 
     assert!(
         json.is_object(),

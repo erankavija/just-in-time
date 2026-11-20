@@ -83,14 +83,15 @@ fn test_issue_reads_succeed_with_unparseable_history() {
     corrupt_history(&repo);
 
     repo.cli.run_json(["issue", "show", &repo.target]).unwrap();
-    // The target's pending gate fails `issue status` after a successful read.
+    // The target's pending gate sets the exit status after a successful read.
     let status = repo
         .cli
         .command(["issue", "status", &repo.target, "--json"])
         .output()
         .unwrap();
-    let envelope: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
-    assert_eq!(envelope["error"]["code"], "GATE_FAILED", "{envelope}");
+    let object: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(status.status.code(), Some(4), "{object}");
+    assert!(object["gates"].is_array(), "{object}");
     repo.cli.run_json(["query", "available"]).unwrap();
 }
 
