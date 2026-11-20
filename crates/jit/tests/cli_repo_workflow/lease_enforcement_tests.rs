@@ -30,11 +30,8 @@ const REFUSES: &[(&str, &str)] = &[
     ("claim acquire", "claim acquire {x} --ttl 60"),
     ("gate add", "gate add {x} unused"),
     ("gate evaluate", "gate evaluate {x} auto"),
-    ("gate evaluate-all", "gate evaluate-all {x}"),
     // A refused entry reports its reason in the JSON findings.
-    ("gate evaluate-many", "gate evaluate-many auto {x} --json"),
     ("gate fail", "gate fail {w} manual --by agent:other"),
-    ("issue assign", "issue assign {x} agent:other"),
     ("issue claim", "issue claim {w} agent:other"),
     (
         "issue claim-next",
@@ -42,12 +39,11 @@ const REFUSES: &[(&str, &str)] = &[
     ),
     ("issue delete", "issue delete {x}"),
     ("issue reject", "issue reject {x} --reason wontfix"),
-    ("issue unassign", "issue unassign {x}"),
     ("issue update", "issue update {x} --priority high"),
 ];
 
 /// Leaves that write a leased issue by a path [`EXEMPT_PATHS`] proves.
-const EXEMPT: &[&str] = &["issue release", "recover", "validate"];
+const EXEMPT: &[&str] = &["recover", "validate"];
 
 /// Mutating leaves that write no existing issue record, run in order against one
 /// repository.
@@ -94,29 +90,20 @@ const READ_ONLY: &[(&str, &str)] = &[
     ("gate status", "deadbeef"),
     ("graph deps", "deadbeef"),
     ("graph rdeps", "deadbeef"),
-    ("graph roots", ""),
     ("graph tree", ""),
-    ("issue children", "deadbeef"),
     ("issue list", ""),
-    ("issue progress", "deadbeef"),
     ("issue search", "text"),
     ("issue show", "deadbeef"),
     ("issue status", "deadbeef"),
     ("item list", ""),
-    ("item resolve", "@/charter/D-1"),
     ("item search", "text"),
     ("item show", "@/charter/D-1"),
-    ("list", ""),
     ("profile diff", "--profile packages/p"),
     ("profile show", "--profile packages/p"),
-    ("query all", ""),
     ("query available", ""),
     ("query blocked", ""),
-    ("query closed", ""),
     ("query count", "--by state"),
     ("query divergence", ""),
-    ("query strategic", ""),
-    ("rdeps", "deadbeef"),
     ("status", ""),
     ("version", ""),
     ("worktree exec", "-- true"),
@@ -133,11 +120,6 @@ type ExemptProof = fn(&Repo);
 
 /// Writes that reach a leased issue by design, each with its reason and proof.
 const EXEMPT_PATHS: &[(&str, &str, ExemptProof)] = &[
-    (
-        "issue release",
-        "documented timeout recovery; a required reason, and its event names who released",
-        release_records_the_acting_identity_and_reason,
-    ),
     (
         "issue claim on an unleased issue",
         "assignment bookkeeping; a leased issue is covered by REFUSES",
@@ -273,8 +255,8 @@ timeout_seconds = 300
         repo.cli.commit("seed").unwrap();
         repo.owner(&["claim", "acquire", &repo.x, "--ttl", "600"]);
         repo.owner(&["claim", "acquire", &repo.w, "--ttl", "600"]);
-        repo.owner(&["issue", "unassign", &repo.x]);
-        repo.owner(&["issue", "unassign", &repo.w]);
+        repo.owner(&["issue", "update", &repo.x, "--unassign"]);
+        repo.owner(&["issue", "update", &repo.w, "--unassign"]);
         repo
     }
 
@@ -424,23 +406,6 @@ fn assert_ok(output: &Output) {
         String::from_utf8_lossy(&output.stdout),
         stderr(output)
     );
-}
-
-fn release_records_the_acting_identity_and_reason(seeded: &Repo) {
-    let repo = seeded.duplicate();
-    repo.owner(&["issue", "assign", &repo.x, OWNER]);
-
-    assert_ok(&repo.other(&["issue", "release", &repo.x, "lease lapsed"]));
-
-    let events = repo.events();
-    let released = events
-        .iter()
-        .rev()
-        .find(|event| event["type"] == "issue_released")
-        .expect("a release event");
-    assert_eq!(released["released_by"], OTHER);
-    assert_eq!(released["assignee"], OWNER);
-    assert_eq!(released["reason"], "lease lapsed");
 }
 
 fn claim_of_an_unleased_issue_writes(seeded: &Repo) {

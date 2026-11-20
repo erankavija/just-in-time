@@ -30,7 +30,6 @@ Filtering the log by `issue_id` therefore never returns them.
 | `gate_removed` | issue | yes | A quality gate was removed from the issue's required gates. |
 | `issue_completed` | issue | yes | An issue was completed. |
 | `issue_deleted` | issue | yes | An issue was permanently deleted. |
-| `issue_released` | issue | yes | An issue was released from its assignee; the record carries the former assignee, the reason, and who released it. |
 | `issue_updated` | issue | yes | An issue's fields were updated; the record names the changed fields. |
 | `dependency_reduced` | issue | yes | `jit validate --fix` removed the issue's redundant (transitively implied) dependency edges. |
 | `local_rule_bypassed` | issue | yes | `--force` overrode an enforcing validation rule's error finding on an issue write; one record per bypassed rule. |

@@ -562,7 +562,6 @@ fn test_issue_responses_do_not_open_unreferenced_gate_runs() {
     for args in [
         vec!["issue", "show", &child],
         vec!["issue", "status", &child],
-        vec!["issue", "children", &parent],
         vec!["issue", "create", "--title", "New"],
     ] {
         cli.run_json(args).unwrap();

@@ -45,7 +45,7 @@ fn count<S: IssueStore>(
     ctx: &CommandContext<'_, S>,
     label: String,
 ) -> HandlerResult<CountResponse> {
-    let issues = ctx.executor.issues().list_issues(None, None, None)?.len();
+    let issues = ctx.executor.queries().capture_issues()?.len();
     Ok(CountResponse { label, issues }.into())
 }
 

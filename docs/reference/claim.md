@@ -92,13 +92,12 @@ jit claim acquire abc123 --json
 When a later `jit claim acquire` finds an expired finite lease on the issue, the
 coordinator evicts it before deciding whether a new lease can be acquired. Lease expiry does
 not clear the issue's assignee, however. `jit query available` selects only
-ready, unassigned issues, so release or unassign the issue separately before
+ready, unassigned issues, so clear the assignee and restore `ready` before
 expecting it in that query:
 
 ```bash
 jit claim acquire abc123 --agent-id agent:worker-2
-jit issue release abc123 "return to the available pool"
-# Or: jit issue unassign abc123
+jit issue update abc123 --unassign --state ready
 jit query available
 ```
 
@@ -150,7 +149,7 @@ jit claim release [OPTIONS] <ISSUE_ID>
 
 Resolves the issue's active lease and releases it **without** requiring the lease
 UUID, making that lease immediately acquirable by another agent. It does not
-clear the issue assignee; use `jit issue release` or `jit issue unassign` when
+clear the issue assignee; use `jit issue update <id> --unassign --state ready` when
 the issue should again qualify as unassigned work.
 
 Release succeeds **regardless of which agent owns the lease** (it reuses the

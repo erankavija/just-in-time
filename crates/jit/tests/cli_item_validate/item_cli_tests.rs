@@ -104,7 +104,7 @@ fn test_item_graceful_degradation() {
 }
 
 #[test]
-fn test_item_show_and_resolve_by_qualified_id() {
+fn test_item_show_by_qualified_id() {
     let cli = JitCli::with_repository(
         profiled_repository_fixture(super::DEFAULT_PACKAGE, "packages").unwrap(),
     );
@@ -122,20 +122,18 @@ fn test_item_show_and_resolve_by_qualified_id() {
     let sugar = format!("{short}/REQ-01");
     let expected_qid = format!("@/issue/{short}/requirement/REQ-01");
 
-    for verb in ["show", "resolve"] {
-        let output = cli
-            .command(["item", verb, &sugar, "--json"])
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "item {verb} failed");
-        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(json["item"]["self_id"].as_str().unwrap(), "REQ-01");
-        assert_eq!(json["item"]["qualified_id"].as_str().unwrap(), expected_qid);
-        assert!(json["item"]["text"]
-            .as_str()
-            .unwrap()
-            .contains("atomic writes"));
-    }
+    let output = cli
+        .command(["item", "show", &sugar, "--json"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "item show failed");
+    let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["item"]["self_id"].as_str().unwrap(), "REQ-01");
+    assert_eq!(json["item"]["qualified_id"].as_str().unwrap(), expected_qid);
+    assert!(json["item"]["text"]
+        .as_str()
+        .unwrap()
+        .contains("atomic writes"));
 }
 
 #[test]
@@ -344,26 +342,24 @@ fn test_item_show_project_scope_resolves_through_real_cli() {
         Some("## Success Criteria\n\n- GLOSS-01: all writes are atomic\n"),
     );
 
-    for verb in ["show", "resolve"] {
-        let output = cli
-            .command(["item", verb, "@/glossary/GLOSS-01", "--json"])
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "@/glossary/GLOSS-01 must resolve via item {verb}: {}",
-            String::from_utf8_lossy(&output.stdout)
-        );
-        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(json["item"]["self_id"].as_str().unwrap(), "GLOSS-01");
-        assert_eq!(
-            json["item"]["qualified_id"].as_str().unwrap(),
-            "@/glossary/GLOSS-01"
-        );
-        assert_eq!(json["item"]["scope"].as_str().unwrap(), "@");
-        assert_eq!(json["item"]["kind"].as_str().unwrap(), "glossary");
-        assert!(json["item"]["text"].as_str().unwrap().contains("atomic"));
-    }
+    let output = cli
+        .command(["item", "show", "@/glossary/GLOSS-01", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "@/glossary/GLOSS-01 must resolve via item show: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["item"]["self_id"].as_str().unwrap(), "GLOSS-01");
+    assert_eq!(
+        json["item"]["qualified_id"].as_str().unwrap(),
+        "@/glossary/GLOSS-01"
+    );
+    assert_eq!(json["item"]["scope"].as_str().unwrap(), "@");
+    assert_eq!(json["item"]["kind"].as_str().unwrap(), "glossary");
+    assert!(json["item"]["text"].as_str().unwrap().contains("atomic"));
 
     // The same `@` id resolves through `jit issue show <qualified>` too.
     let output = cli

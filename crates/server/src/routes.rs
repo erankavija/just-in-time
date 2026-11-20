@@ -359,9 +359,7 @@ async fn get_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 /// List envelope: `count` is the number of entries in `nodes`, the primary
 /// collection. `edges` is a secondary collection, counted by its own length.
 /// This matches [`jit::commands::GraphTreeResponse`], where `count` likewise
-/// counts `nodes`, and [`jit::commands::IssueChildrenResponse`], where `count`
-/// counts the primary `issues` collection and leaves the secondary `dangling`
-/// list uncounted.
+/// counts `nodes`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GraphData {
     /// Number of entries in `nodes` (equals `nodes.len()`).

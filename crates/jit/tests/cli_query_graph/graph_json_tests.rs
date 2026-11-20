@@ -1,38 +1,6 @@
 use jit::test_cli::JitCli;
 use jit::test_taxonomy::setup_test_repo_with_taxonomy;
 
-#[test]
-fn test_graph_downstream_json_output() {
-    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let id1 = cli.create_issue(["-t", "Task A", "-d", "First"]).unwrap();
-    let id2 = cli.create_issue(["-t", "Task B", "-d", "Second"]).unwrap();
-    // id2 depends on id1
-    cli.run(["dep", "add", &id2, &id1]).unwrap();
-
-    let json = cli.run_json(["graph", "downstream", &id1]).unwrap();
-
-    assert_eq!(json["issue_id"], id1);
-    assert_eq!(json["dependents"].as_array().unwrap().len(), 1);
-}
-
-#[test]
-fn test_graph_roots_json_output() {
-    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let id1 = cli
-        .create_issue(["-t", "Root Task", "-d", "First"])
-        .unwrap();
-    let id2 = cli
-        .create_issue(["-t", "Dependent Task", "-d", "Second"])
-        .unwrap();
-    // id2 depends on id1
-    cli.run(["dep", "add", &id2, &id1]).unwrap();
-
-    let json = cli.run_json(["graph", "roots"]).unwrap();
-
-    assert_eq!(json["roots"].as_array().unwrap().len(), 1);
-    assert_eq!(json["roots"][0]["id"], id1);
-}
-
 /// Create a root issue and a dependent of it; returns `(root_id, dependent_id)`.
 fn seed_root_and_dependent(cli: &JitCli) -> (String, String) {
     let root = cli.create_issue(["-t", "Root Task", "-d", "Desc"]).unwrap();
@@ -60,14 +28,4 @@ fn test_graph_rdeps_human_output_ends_with_total() {
     let stdout = cli.run(["graph", "rdeps", &root]).unwrap();
 
     assert_indented_row_and_total(&stdout, &dependent);
-}
-
-#[test]
-fn test_graph_roots_human_output_ends_with_total() {
-    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let (root, _) = seed_root_and_dependent(&cli);
-
-    let stdout = cli.run(["graph", "roots"]).unwrap();
-
-    assert_indented_row_and_total(&stdout, &root);
 }

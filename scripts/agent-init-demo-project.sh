@@ -355,11 +355,11 @@ echo ""
 
 # Count by type
 echo "Issue Count by Type:"
-jit query all --json | jq -r '[.[] | .labels[] | select(startswith("type:"))] | group_by(.) | map("\(.[]): \(length)") | .[]' | sed 's/type:/  /'
+jit issue list --full --json | jq -r '[.issues[] | .labels[] | select(startswith("type:"))] | group_by(.) | map("\(.[]): \(length)") | .[]' | sed 's/type:/  /'
 
 echo ""
 echo "Strategic View (Milestone + Epics):"
-jit query strategic --json 2>/dev/null | jq -r '.[] | "  [\(.labels[] | select(startswith("type:")))] \(.title)"' || echo "  (Use 'jit query strategic' to view)"
+jit issue list --strategic --full --json 2>/dev/null | jq -r '.issues[] | "  [\(.labels[] | select(startswith("type:")))] \(.title)"' || echo "  (Use 'jit issue list --strategic' to view)"
 
 echo ""
 echo "Dependency Graph Visualization:"

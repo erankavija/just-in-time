@@ -15,7 +15,7 @@
 //! emitter renders (human) or lists (`--json`). Handlers resolve issue-id arguments with
 //! [`resolve_issue`].
 
-use crate::cli::{Cli, Commands, IssueCommands, ProfileCommands, WorktreeCommands};
+use crate::cli::{Cli, Commands, ProfileCommands, WorktreeCommands};
 use crate::commands::{open_repository, CommandExecutor, OpenedRepository, RepositoryInvocation};
 use crate::config_manager::{invocation_write_override, LINKED_CHECKOUT_WRITE_STANCE_ENV};
 use crate::domain::identity::{IssueId, IssueIdPrefix};
@@ -242,19 +242,13 @@ pub fn dispatch(
         Commands::Version => version::dispatch((), mode, out, err),
         Commands::Init(args) => init::dispatch(args, mode, out, err),
         Commands::Profile(command) => profile::dispatch(command, ctx()?, out, err),
-        Commands::List { filters, full } => {
-            issue::dispatch(IssueCommands::List { filters, full }, ctx()?, out, err)
-        }
-        Commands::Issue(command) => issue::dispatch(command, ctx()?, out, err),
+        Commands::Issue(command) => issue::dispatch(*command, ctx()?, out, err),
         Commands::Apply(args) => apply::dispatch(args, ctx()?, out, err),
         Commands::Dep(command) => dep::dispatch(command, ctx()?, out, err),
         Commands::Gate(command) => gate::dispatch(command, ctx()?, out, err),
         Commands::Graph(command) => graph::dispatch(command, ctx()?, out, err),
-        Commands::Rdeps { id, depth } => {
-            graph::rdeps::dispatch(graph::RdepsArgs { id, depth }, ctx()?, out, err)
-        }
         Commands::Doc(command) => doc::dispatch(command, ctx()?, out, err),
-        Commands::Query(args) => query::run(args, ctx()?, out, err),
+        Commands::Query(args) => query::dispatch(args, ctx()?, out, err),
         Commands::Config(command) => config::dispatch(command, ctx()?, out, err),
         Commands::Hooks(command) => hooks::dispatch(command, ctx()?, out, err),
         Commands::Item(command) => item::dispatch(command, ctx()?, out, err),
@@ -392,15 +386,12 @@ pub const REGISTERED_GROUPS: &[RegisteredGroup] = &[
     doc::GROUP,
     gate::GROUP,
     graph::GROUP,
-    graph::rdeps::GROUP,
     hooks::GROUP,
     init::GROUP,
     profile::GROUP,
     query::GROUP,
-    query::bare::GROUP,
     query::status::GROUP,
     issue::GROUP,
-    issue::ALIAS_GROUP,
     item::GROUP,
     project::GROUP,
     serve::GROUP,

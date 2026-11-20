@@ -219,7 +219,7 @@ flowchart TD
 ```bash
 # From any worktree - reads from all sources
 jit issue show <issue-id>
-jit query all
+jit issue list
 ```
 
 ### Sharing One Store
@@ -579,7 +579,7 @@ jit claim list
 jit claim status --agent agent:docs-worker
 
 # View work distribution
-jit query all --state in_progress
+jit issue list --state in_progress
 ```
 
 ### Completing Parallel Work

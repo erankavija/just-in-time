@@ -7,9 +7,7 @@ use crate::commands::{
     BatchDryRunOutcome, BatchIssueDef, DescriptionUpdate, IssueLocalUpdate, IssueMutation,
     ItemShowResult,
 };
-use crate::commands::{
-    ContainerProgressResponse, IssueChildrenResponse, IssueShowResponse, IssueStatusResponse,
-};
+use crate::commands::{IssueShowResponse, IssueStatusResponse};
 use crate::domain::identity::{GateKey, IssueIdPrefix, IssueSlug};
 use crate::domain::{Assignee, ContentFormat, Issue, MinimalIssue, Priority, State};
 use crate::errors::InvalidArgumentError;
@@ -107,18 +105,27 @@ fn show<S: HandlerStore>(
 /// The schema description of every [`IssueListing`] leaf.
 pub(super) const ISSUE_LISTING: &str = "Default shape: lean MinimalIssue entries (id, short_id, title, state, priority) with no gate fields. With --full: complete stored issue records, whose gate list is carried under gates_required / gates_status.";
 
-/// `jit issue list`, `jit list`, `jit query all` and bare `jit query`.
-pub(super) fn list<S: IssueStore>(
+/// `jit issue list`.
+fn list<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     filters: IssueFilterArgs,
     full: bool,
+    closed: bool,
+    strategic: bool,
+    no_dependencies: bool,
+    include_archived: bool,
 ) -> HandlerResult<IssueListing> {
-    let filters = filters.parse()?;
-    let issues = ctx.executor.queries().query_all(
-        filters.state,
-        filters.assignee,
-        filters.priority,
-        filters.labels,
+    let filters = crate::domain::queries::AllFilter {
+        include_archived,
+        ..filters.parse()?
+    };
+    let issues = ctx.executor.queries().list_issues(
+        filters,
+        crate::commands::ListingOptions {
+            closed,
+            strategic,
+            no_dependencies,
+        },
     )?;
     let message = count_message(issues.len(), "Found ", " issue(s)");
     Ok(Outcome::success_with(
@@ -199,28 +206,6 @@ fn status<S: HandlerStore>(
     } else {
         output.into()
     })
-}
-
-fn children<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: String,
-) -> HandlerResult<IssueChildrenResponse> {
-    let response = ctx
-        .executor
-        .issues()
-        .issue_children(&resolve_issue(ctx.executor, &id)?)?;
-    Ok(response.into())
-}
-
-fn progress<S: IssueStore>(
-    ctx: &CommandContext<'_, S>,
-    id: String,
-) -> HandlerResult<ContainerProgressResponse> {
-    let response = ctx
-        .executor
-        .issues()
-        .issue_progress(&resolve_issue(ctx.executor, &id)?)?;
-    Ok(response.into())
 }
 
 /// Read `--description-file` / `--append-description-file` content verbatim;
@@ -511,28 +496,6 @@ fn assignee_of(issue: &Issue) -> String {
         .map_or_else(|| "unknown".to_string(), ToString::to_string)
 }
 
-fn assign<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: String,
-    assignee: String,
-) -> HandlerResult<IssueLifecycleResponse> {
-    let mutation = ctx
-        .executor
-        .issues()
-        .assign_issue(&id.parse()?, assignee.parse()?)?;
-    lifecycle(
-        mutation,
-        |issue| {
-            format!(
-                "Assigned issue {} to {}",
-                issue.short_id(),
-                assignee_of(issue)
-            )
-        },
-        |issue| format!("Assigned issue: {}", issue.id),
-    )
-}
-
 fn claim<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     id: String,
@@ -561,17 +524,6 @@ fn claim<S: HandlerStore>(
     )
 }
 
-fn unassign<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: String,
-) -> HandlerResult<IssueLifecycleResponse> {
-    lifecycle(
-        ctx.executor.issues().unassign_issue(&id.parse()?)?,
-        |issue| format!("Unassigned issue {}", issue.short_id()),
-        |issue| format!("Unassigned issue: {}", issue.id),
-    )
-}
-
 fn reject<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     id: String,
@@ -586,22 +538,6 @@ fn reject<S: HandlerStore>(
             Some(reason) => format!("Rejected issue: {} (reason: {reason})", issue.id),
             None => format!("Rejected issue: {}", issue.id),
         },
-    )
-}
-
-fn release<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: String,
-    reason: String,
-) -> HandlerResult<IssueLifecycleResponse> {
-    let issue = ctx.executor.issues().release_issue(&id.parse()?, &reason)?;
-    lifecycle(
-        IssueMutation {
-            issue,
-            warnings: Vec::new(),
-        },
-        |issue| format!("Released issue {}", issue.short_id()),
-        |issue| format!("Released issue: {} (reason: {reason})", issue.id),
     )
 }
 
@@ -626,7 +562,7 @@ command_group! {
         "issue_show" => IssueCommands::Show { ids, summary, field, fields } => show(ids, summary, field, fields) raises [RetryableConflict] -> IssueShowOutput
             as union [IssueShowResponse, IssueShowSummaryResponse, IssueShowListResponse, ItemShowResult, FieldProjection]
             "Single id: a bare IssueShowResponse (IssueShowSummaryResponse with --summary; the addressed item for an <issue>/<self-id> argument; the projected value with --field/--fields). Multiple ids: the {count, issues} envelope of full IssueShowResponse objects in argument order.",
-        "issue_list" => IssueCommands::List { filters, full } => list(filters, full) raises [RetryableConflict] -> IssueListing
+        "issue_list" => IssueCommands::List { filters, full, closed, strategic, no_dependencies, include_archived } => list(filters, full, closed, strategic, no_dependencies, include_archived) raises [RetryableConflict] -> IssueListing
             as union [IssueListResponse, IssueListFullResponse]
             ISSUE_LISTING,
         "issue_search" => IssueCommands::Search { query, filters, full } => search(query, filters, full) raises [RetryableConflict] -> IssueSearchResults
@@ -636,8 +572,6 @@ command_group! {
             findings GateFailed "A named issue has a required gate that is pending or failed; stdout carries the same status output as on success." -> IssueStatusOutput
             as union [IssueStatusResponse, IssueStatusListResponse]
             "Single id: a bare IssueStatusResponse. Multiple ids: the {count, issues} envelope of IssueStatusResponse objects in argument order.",
-        "issue_children" => IssueCommands::Children { id } => children(id) -> IssueChildrenResponse,
-        "issue_progress" => IssueCommands::Progress { id } => progress(id) -> ContainerProgressResponse,
         "issue_create" => IssueCommands::Create { positional_title, title, description, description_file, priority, issue_type, gate, label, content_format, slug, force } => create(positional_title.or(title).unwrap_or_default(), description, description_file, priority, issue_type, gate, label, content_format, slug, force)
             raises [ValidationFailed] -> IssueCreateResponse,
         "issue_batch-create" => IssueCommands::BatchCreate { from_json, dry_run } => batch_create(from_json, dry_run) raises [RetryableConflict] -> IssueBatchCreateOutput
@@ -649,26 +583,13 @@ command_group! {
             "With an issue id: the updated issue's lean confirmation. With --filter: the batch result (matched, modified, skipped and failed ids with a summary).",
         "issue_delete" => IssueCommands::Delete { id } => delete(id)
             raises [DeletionNotConfirmed] -> IssueDeleteResponse,
-        "issue_assign" => IssueCommands::Assign { id, assignee } => assign(id, assignee) -> IssueLifecycleResponse,
         "issue_claim" => IssueCommands::Claim { id, assignee, assign_only } => claim(id, assignee, assign_only)
             raises [Blocked, ValidationFailed, RetryableConflict] -> IssueLifecycleResponse,
-        "issue_unassign" => IssueCommands::Unassign { id } => unassign(id) -> IssueLifecycleResponse,
         "issue_reject" => IssueCommands::Reject { id, reason } => reject(id, reason) -> IssueLifecycleResponse,
-        "issue_release" => IssueCommands::Release { id, reason } => release(id, reason) -> IssueLifecycleResponse,
         "issue_claim-next" => IssueCommands::ClaimNext { assignee, filter } => claim_next(assignee, filter)
             raises [Blocked, ValidationFailed, RetryableConflict] -> IssueLifecycleResponse,
     }
 }
-
-/// The top-level `list` alias shares `issue list`'s response and codes.
-pub const ALIAS_GROUP: super::RegisteredGroup = super::RegisteredGroup {
-    output_schema: |cmd_path| {
-        (cmd_path == "list")
-            .then(|| output_schema("issue_list"))
-            .flatten()
-    },
-    leaves: &[],
-};
 
 #[cfg(test)]
 mod tests {
@@ -743,25 +664,85 @@ mod tests {
         }
     }
 
+    fn run_update(
+        h: &crate::test_harness::TestHarness,
+        id: &str,
+        options: &[&str],
+    ) -> anyhow::Result<crate::output::RunStatus> {
+        use clap::Parser;
+        let argv = ["jit", "issue", "update", id]
+            .into_iter()
+            .chain(options.iter().copied());
+        let cli = crate::cli::Cli::try_parse_from(argv).unwrap();
+        let Some(crate::cli::Commands::Issue(command)) = cli.command else {
+            unreachable!()
+        };
+        let ctx = crate::dispatch::CommandContext {
+            executor: &h.executor,
+            mode: Default::default(),
+        };
+        super::dispatch(*command, &ctx, &mut Vec::new(), &mut Vec::new())
+    }
+
+    #[test]
+    fn test_issue_update_assignee_set_and_clear_reuse_assignment_events() {
+        use crate::domain::EventBody;
+        use crate::storage::IssueStore;
+        let h = crate::test_harness::TestHarness::new();
+        let id = h.create_ready_issue("Task");
+        let before = h.storage.read_events().unwrap().len();
+        run_update(&h, id.as_str(), &["--assignee", "agent:worker"]).unwrap();
+        assert_eq!(
+            h.get_issue(&id).assignee,
+            Some("agent:worker".parse().unwrap())
+        );
+        run_update(&h, id.as_str(), &["--unassign"]).unwrap();
+        assert!(h.get_issue(&id).assignee.is_none());
+        let events = h.storage.read_events().unwrap();
+        let assignment = events[before..]
+            .iter()
+            .filter_map(|event| match event.body() {
+                EventBody::IssueClaimed { issue_id, assignee } if issue_id == &id => {
+                    Some(assignee.to_string())
+                }
+                EventBody::IssueUpdated {
+                    issue_id,
+                    updated_by,
+                    fields,
+                } if issue_id == &id && fields.iter().any(|field| field == "assignee") => {
+                    Some(updated_by.clone())
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(assignment, ["agent:worker", "issue-unassign"]);
+    }
+
+    #[test]
+    fn test_issue_update_rejects_malformed_assignee_without_mutation() {
+        use crate::storage::IssueStore;
+        let h = crate::test_harness::TestHarness::new();
+        let id = h.create_ready_issue("Task");
+        let before = h.get_issue(&id);
+        let events = h.storage.read_events().unwrap();
+        assert!(run_update(&h, id.as_str(), &["--assignee", "invalid"]).is_err());
+        assert_eq!(h.get_issue(&id), before);
+        assert_eq!(h.storage.read_events().unwrap(), events);
+    }
+
     #[test]
     fn test_registered_output_schema_types_every_issue_leaf_and_unions_the_multi_shape_ones() {
         for (path, union) in [
             ("issue_show", true),
             ("issue_list", true),
-            ("list", true),
             ("issue_search", true),
             ("issue_status", true),
-            ("issue_children", false),
-            ("issue_progress", false),
             ("issue_create", false),
             ("issue_batch-create", true),
             ("issue_update", true),
             ("issue_delete", false),
-            ("issue_assign", false),
             ("issue_claim", false),
-            ("issue_unassign", false),
             ("issue_reject", false),
-            ("issue_release", false),
             ("issue_claim-next", false),
         ] {
             let schema = registered_output_schema(path)

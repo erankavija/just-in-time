@@ -26,7 +26,7 @@ fn write_batch(temp: &JitCli, json: &str) -> std::path::PathBuf {
 }
 
 fn count_issues(temp: &JitCli) -> usize {
-    temp.run_json(["query", "all"])
+    temp.run_json(["issue", "list"])
         .unwrap()
         .get("issues")
         .and_then(|i| i.as_array())

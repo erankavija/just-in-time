@@ -1,6 +1,5 @@
 mod batch_create_tests;
 mod bulk_update_cli_tests;
-mod command_alias_tests;
 mod command_exit_code_projection_tests;
 mod container_rollup_tests;
 mod error_json_tests;

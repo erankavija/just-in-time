@@ -61,7 +61,7 @@ Error responses use a stable top-level `error` object:
       "issue_id": "abc123"
     },
     "suggestions": [
-      "Run 'jit query all' to see available issues",
+      "Run 'jit issue list' to see available issues",
       "Check if the issue ID is correct"
     ]
   }
@@ -144,35 +144,11 @@ blocker the remediation hint names the attested form —
 `jit gate evaluate <id> <gate> --by <attestor>` — because a manual gate's
 bare `evaluate` exits 2 without an attestor.
 
-## Command and flag aliases
+## Command spellings
 
-A few convenience aliases exist for the names agents reach for most often. They
-behave identically to their canonical forms:
-
-| Alias | Canonical | Notes |
-|-------|-----------|-------|
-| `jit dependency ...` | `jit dep ...` | Dependency management commands |
-| `jit document ...` | `jit doc ...` | Document reference commands |
-| `jit issue list` | `jit query all` | Same filters/flags (`-s`/`-a`/`-p`/`-l`, `--full`, `--json`); identical output. `-l`/`--label` is repeatable and ANDed |
-| `jit list` | `jit issue list` | Top-level spelling of the same listing, with the same filters |
-| `jit rdeps <id>` | `jit graph rdeps <id>` | Top-level spelling; takes the same `--depth`/`--json` |
-| `jit graph dependencies` | `jit graph deps` | Long spelling of the upstream view |
-| `jit graph downstream` | `jit graph rdeps` | Long spelling of the reverse view |
-| `jit query ready` | `jit query available` | Visible alias |
-| `jit gate eval` | `jit gate evaluate` | Visible alias |
-| `jit item resolve` | `jit item show` | Distinct verb, identical behavior |
-| `jit issue update <id> --add-label <label>` | `... --label <label>` | `--add-label` is an accepted alias for `--label` |
-| `jit doc add <id> <path> --title <t>` | `... --label <t>` | `--title` is an accepted alias for `--label` |
-
-```bash
-# These pairs are equivalent
-jit dependency add a b      # == jit dep add a b
-jit document list <id>      # == jit doc list <id>
-jit issue list --json       # == jit query all --json
-jit list --json             # == jit issue list --json
-jit rdeps abc123            # == jit graph rdeps abc123
-jit issue update <id> --add-label area:foo  # == --label area:foo
-```
+Each capability has one command spelling. The command tree declares no command
+or flag aliases. List and filter issues with `jit issue list`; inspect dependency
+views with `jit graph deps`, `jit graph rdeps`, and `jit graph tree`.
 
 ### Wrong-verb hints (not aliases)
 
@@ -728,7 +704,7 @@ jit issue update --filter <QUERY> [OPTIONS]
 | `-p`, `--priority <PRIORITY>` | `low`, `normal`, `high`, or `critical`. |
 | `-s`, `--state <STATE>` | Requested lifecycle state. `rejected` is refused with exit code `2`; see Rejecting Issues. |
 | `--type <KIND>` | Replace the issue's `type:*` label with `type:<kind>`. Long-only. |
-| `-l`, `--label <LABEL>` | Add labels (alias `--add-label`). Repeatable; adds to the existing set. |
+| `-l`, `--label <LABEL>` | Add labels. Repeatable; adds to the existing set. |
 | `--remove-label <LABEL>` | Remove labels. Repeatable. Single-issue mode fails, removing nothing, when the issue lacks any named label. |
 | `--add-gate <GATE>` | Require additional registered gates. Repeatable. |
 | `--remove-gate <GATE>` | Drop gates from the issue's requirements. |
@@ -751,6 +727,8 @@ unapplied.
 
 ```bash
 jit issue update abc123 --state in_progress --assignee agent:worker-1
+# Return work to the available queue
+jit issue update abc123 --unassign --state ready
 jit issue update abc123 --description "New text"
 jit issue update abc123 --append-description "Follow-up note"
 cat notes.txt | jit issue update abc123 --append-description-file -
@@ -822,7 +800,7 @@ jit issue update --filter "label:milestone:v0.9" --remove-label "milestone:v0.9"
 
 `jit issue batch-create --from-json <file>` creates a whole set of issues and
 their dependency edges from one declarative JSON file, replacing hand-written
-`create` + `dependency add` loops. Entries reference each other by a symbolic
+`create` + `dep add` loops. Entries reference each other by a symbolic
 `key`, so you describe the dependency graph directly instead of threading
 generated IDs through follow-up commands.
 
@@ -1017,7 +995,7 @@ that point at a missing target, keeping those ids visible alongside the
 `unmet_dependencies` array: the subset of `dependencies` that are not yet **met**.
 A dependency is met exactly when it is in an effective terminal state (`done`,
 `rejected`, or `archived` from one of those) — the same readiness test `jit query
-ready` uses to decide whether an issue is blocked — so a `rejected` dependency
+available` uses to decide whether an issue is blocked — so a `rejected` dependency
 counts as met and is **not** listed.
 Each entry is a subset of the matching `dependencies` entry: `{id, short_id,
 title, state}`. The array is always present (empty `[]` when every dependency is
@@ -1096,124 +1074,18 @@ same in both cases. A command error, such as an unknown issue, uses the
 `jit issue status` does not accept the `--field`/`--fields` projection flags;
 those belong to `issue show`. Passing one is a usage error (exit code `2`).
 
-### Container children (`jit issue children`)
+### Direct children and delivery counts
 
-`jit issue children <id>` lists a container's **direct children** — its
-immediate dependencies (depth 1) — each rendered exactly like `issue status`.
-This replaces the loop where an agent reads a container, then runs a per-child
-`show`/`status` to see where each child stands.
-
-**Containment follows the dependency DAG.** A container's children are the
-issues it directly depends on; the dependency edges are authoritative for
-membership. Membership labels (e.g. an `epic:*` or `milestone:*` grouping label)
-are advisory and are **not** consulted here — to aggregate a label bucket use
-[`jit query count`](#state-aggregation-jit-query-count). Any issue can be a
-"container": a non-container leaf simply has no dependencies and lists nothing.
-This depth-1 view lists only immediate children; for a deep rollup use
-`jit graph deps <id> --depth <n>`.
-
-```bash
-# Text (default): one `issue status` line per child, ascending short-id order
-jit issue children epic123
-# -> aa11bb22 [done] gates: none unmet: none title: Parser
-# -> cc33dd44 [in_progress] gates: tests=pending unmet: none title: Lexer
-
-# JSON: container header + the list envelope over compact status objects
-jit issue children epic123 --json
-```
-
-**JSON shape:**
-
-```json
-{
-  "container": { "short_id": "ep1c2345", "title": "Auth epic", "state": "in_progress" },
-  "count": 2,
-  "issues": [
-    { "short_id": "aa11bb22", "state": "done", "gates": [], "unmet_dependencies": [], "title": "Parser" },
-    { "short_id": "cc33dd44", "state": "in_progress", "gates": [{ "key": "tests", "status": "pending" }], "unmet_dependencies": [], "title": "Lexer" }
-  ]
-}
-```
-
-- `container` is `{short_id, title, state}` for the queried issue.
-- `issues` is the same compact projection as `issue status` (one object per
-  child), and `count` equals its length (the standard `{count, issues}` list
-  envelope, plus the `container` header). `count`/`issues` cover **resolvable**
-  children only. Children are ordered by ascending short id.
-- `dangling` (optional) lists any dependency id that resolves to no stored
-  issue — a broken edge, e.g. from a raw storage mutation. Following the
-  `issue show` `dangling_dependency_ids` precedent, such an edge is surfaced
-  here rather than silently dropped; the key is omitted when there are none, and
-  text mode appends a `dangling: <id>,<id>` line. A genuine storage error (not a
-  missing id) is not treated as dangling — it propagates as a normal error.
-- A bad id under `--json` returns the refined error envelope
-  (`ISSUE_NOT_FOUND` / `INVALID_ID_PREFIX` / `AMBIGUOUS_ID`) and the matching
-  exit code, exactly like `issue show`.
-
-### Container progress (`jit issue progress`)
-
-`jit issue progress <id>` aggregates a container's **direct children** (depth 1)
-into counts by state plus a done/total delivery rollup — the numbers agents
-otherwise compute by looping a per-child `show` and tallying by hand.
-
-Membership follows the dependency DAG, exactly as for `issue children` (labels
-are advisory; use `jit query count` for a label bucket). For a deep rollup use
-`jit graph deps <id> --depth <n>`.
-
-```bash
-jit issue progress epic123
-# -> ep1c2345 [in_progress] title: Auth epic
-# -> by state: backlog=0 ready=1 in_progress=1 gated=0 done=2 rejected=1 archived=0
-# -> done 2/5 (40%)  open 2  rejected 1
-
-jit issue progress epic123 --json
-```
-
-**JSON shape:**
-
-```json
-{
-  "container": { "short_id": "ep1c2345", "title": "Auth epic", "state": "in_progress" },
-  "count": 7,
-  "by_state": [
-    { "state": "backlog", "count": 0 },
-    { "state": "ready", "count": 1 },
-    { "state": "in_progress", "count": 1 },
-    { "state": "gated", "count": 0 },
-    { "state": "done", "count": 2 },
-    { "state": "rejected", "count": 1 },
-    { "state": "archived", "count": 0 }
-  ],
-  "total": 5, "done": 2, "rejected": 1, "open": 2, "percent": 40
-}
-```
-
-- `by_state` has **one entry per lifecycle state**, in canonical order, with a
-  zero count for any state no child is in — a stable, complete shape. `count` is
-  the number of state buckets (the `{count, by_state}` list envelope). The
-  rollup fields are flattened alongside the `container` header.
-- **Totals cover resolvable children only.** `total` and every count are over
-  the direct children that resolve to a stored issue. A dependency id pointing
-  at a missing issue is surfaced in `dangling` (optional, omitted when empty;
-  text appends a `dangling: <id>` line) rather than counted or dropped — the
-  same `issue show` precedent as `issue children`. A real storage error (not a
-  missing id) propagates normally.
-- **Effective-terminal semantics** (`done`/`rejected`): `done` and `rejected`
-  are reported separately because a rejected child is terminal but **not
-  delivered**. `archived` is terminality-preserving, so a child archived from
-  `done` folds into `done` and one archived from `rejected` folds into
-  `rejected`; a child archived from a non-terminal state counts as `open`. `open` is every child that is not effectively
-  terminal (`total − done − rejected`). The exact `by state` counts still show
-  `archived` as its own bucket. The `done/total` ratio and `percent` (rounded;
-  `0` when `total` is `0`) measure delivery — `done` against `total`.
-- A bad id under `--json` returns the refined error envelope and matching exit
-  code, like `issue show`.
+A container's direct children are its immediate dependencies. Inspect them with
+`jit graph deps <id> --depth 1`. Count their states and delivery with
+`jit query count --by state --container <id>`; field filters can further narrow
+the children counted. Membership labels do not determine this scope.
 
 ### Assigning and Claiming Issues
 
 There are two ways to put an assignee on an issue:
 
-- **`jit issue assign <id> <assignee>`** sets the assignee and makes no state
+- **`jit issue update <id> --assignee <assignee>`** sets the assignee and makes no state
   change. The issue stays in whatever state it is in (`backlog`, `ready`, ...).
 - **`jit issue claim <id> <assignee>`** assigns the issue *and* transitions a
   `ready` issue to `in_progress` (the "start work" path). Claiming an
@@ -1223,12 +1095,12 @@ There are two ways to put an assignee on an issue:
 
 ```bash
 # Assign without starting work (no state change)
-jit issue assign $ISSUE agent:worker-1
+jit issue update $ISSUE --assignee agent:worker-1
 
 # Claim: assign and transition ready -> in_progress
 jit issue claim $ISSUE agent:worker-1
 
-# Claim but skip the state transition (equivalent to `issue assign`)
+# Claim but skip the state transition (equivalent to `issue update --assignee`)
 jit issue claim $ISSUE agent:worker-1 --assign-only
 ```
 
@@ -1242,12 +1114,12 @@ still `backlog` behind unmet dependencies, because it cannot transition to
 without starting work:
 
 ```text
-To assign without starting work (no state change): jit issue assign <issue-id> <assignee>
+To assign without starting work (no state change): jit issue update <issue-id> --assignee <assignee>
 ```
 
 In `--json` this hint appears in `error.suggestions` and
 `error.details.remediation`. To take ownership of a dependency-blocked issue,
-use `jit issue assign <id> <assignee>` (or `jit issue claim <id> <assignee>
+use `jit issue update <id> --assignee <assignee>` (or `jit issue claim <id> <assignee>
 --assign-only`).
 
 ### Rejecting Issues
@@ -1289,7 +1161,7 @@ jit issue show $ISSUE
 jit issue reject $ISSUE --reason "duplicate"
 
 # Query rejected issues
-jit query all --state rejected --json | jq -r '.issues[] | {id, title, labels}'
+jit issue list --state rejected --json | jq -r '.issues[] | {id, title, labels}'
 ```
 
 **State transition examples:**
@@ -1485,7 +1357,7 @@ jit gate status abc123 code-review --findings
 
 Run the checker (auto gates) or record attestation (manual gates) for a gate on
 an issue. This produces a verdict (which may be *fail*), so it is not an
-override. Short alias: `eval`.
+override.
 
 **Usage:**
 ```bash
@@ -1575,96 +1447,6 @@ jit gate evaluate abc123 tests --json
 # Checker ran, runner crashed  (exit 10): error.details.verdict == "error"
 ```
 
-### `jit gate evaluate-all`
-
-Evaluate all of an issue's required gates in one command, **fail-fast**.
-
-**Usage:**
-```bash
-jit gate evaluate-all <ISSUE_ID> [--by <WHO>] [--force]
-```
-
-**Options:**
-- `--by <WHO>` - Record who passed the gates (e.g., `human:alice`, `ci:github-actions`)
-- `--force` - Execute every gate's checker even where a prior run's verdict covers the gate's declared inputs
-
-**Behavior:**
-- Runs each required gate in declaration order, delegating to `jit gate evaluate`, so
-  every gate inherits the same exit-code taxonomy and `verdict` semantics.
-  Automated gates also inherit declared-input verdict reuse, while manual gates
-  record fresh evidence on every invocation.
-- **Manual gates require attestation:** every manual gate in the required set
-  needs `--by <attestor>` (applied uniformly; ignored by automated gates).
-  Without it, evaluation fails fast at the first manual gate reached in
-  declaration order with exit `2` and **no verdict recorded** for that gate —
-  automated gates evaluated before it keep their recorded verdicts.
-- **Fail-fast:** on the FIRST gate that does not pass, the command stops
-  immediately and exits with that gate's code from the
-  [`jit gate evaluate`](#jit-gate-evaluate) taxonomy (see the
-  [exit-code reference](exit-codes.md#command-specific-mappings)). Later gates are
-  never attempted.
-- An issue with **no required gates** succeeds with exit `0` and an empty
-  `gates` array.
-- `--json` emits a top-level `verdict: "pass"` plus a `gates` array, one entry
-  per gate (`key`, `status`, `verdict`); each gate's warnings join the
-  envelope's `warnings`, prefixed with `(<gate>): `. On the first
-  failure it emits the same JSON-error shape as `jit gate evaluate` (with
-  `error.details.key` naming the offending gate, and `error.details.verdict`
-  `fail` or `error`).
-
-```bash
-# All gates pass
-jit gate evaluate-all abc123 --json
-# {
-#   "issue_id": "abc123",
-#   "status": "passed",
-#   "verdict": "pass",
-#   "gates": [
-#     { "key": "tests",  "status": "passed", "verdict": "pass" },
-#     { "key": "clippy", "status": "passed", "verdict": "pass" }
-#   ],
-#   "message": "Passed 2 required gate(s) for issue abc123"
-# }
-
-# Fail-fast: first failing gate sets the exit code; later gates do not run.
-jit gate evaluate-all abc123
-# exit 4:  a checker's verdict was fail
-# exit 10: a checker's runner crashed
-```
-
-### `jit gate evaluate-many`
-
-Evaluate one named gate for several issues in sequence. Every issue receives
-its own gate evaluation and result; a failure does not stop later issues from
-being evaluated.
-
-**Usage:**
-```bash
-jit gate evaluate-many <GATE_KEY> <ISSUE_ID>... [--by <WHO>] [--force]
-```
-
-The gate key comes first, followed by one or more issue IDs. Use
-`--by <WHO>` for a manual gate; it is ignored for an automated gate. Use
-`--force` to execute an automated checker even when a declared-input verdict
-is reusable.
-
-Issues are evaluated in argument order. Evaluation is serialised per issue,
-and the command continues after a checker failure, runner error, lookup error,
-or manual-gate attestation error. Lease refusals are reported per entry under
-the [issue lease rule](configuration.md#enforce_leases), so other issues are
-still evaluated. Exit `0` means every issue passed; otherwise
-the command returns the first failing issue's code from the [`jit gate
-evaluate`](#jit-gate-evaluate) taxonomy.
-
-The report is the list envelope `{"count": N, "results": [...]}`. Each result
-contains `issue_id`, `key`, `status`, `verdict` when a verdict was produced,
-and `error`, the classified error object, when that issue did not pass. Each
-issue's warnings join the envelope's `warnings`, prefixed with `(<issue>): `.
-When every issue passed, `--json` prints the report as the success response.
-Otherwise it prints the failure envelope with the first failing issue's code
-and the report under `error.details`; in human mode the per-issue lines go to
-stdout and a one-line summary to stderr.
-
 ### `jit gate fail`
 
 Record a failed verdict for a **manual** gate. An automated gate is rejected
@@ -1741,12 +1523,12 @@ jit issue show abc123 --json | jq '.gates'
 **Find issues with specific gate status:**
 ```bash
 # Find all gated issues (waiting for gates)
-jit query all --state gated
+jit issue list --state gated
 
-# Filter by a specific gate's status. query all returns a minimal per-issue
+# Filter by a specific gate's status. issue list returns a minimal per-issue
 # shape (no gate detail); the full issue record with the gates_status map comes
-# from query all --full, whose issues are the on-disk issue fields.
-jit query all --full --json | jq '.issues[] | select(.gates_status.tests.status == "failed") | .id'
+# from issue list --full, whose issues are the on-disk issue fields.
+jit issue list --full --json | jq '.issues[] | select(.gates_status.tests.status == "failed") | .id'
 ```
 
 ### Exit Codes
@@ -1857,101 +1639,64 @@ unmet dependency auto-transitions a `backlog` issue to `ready`.
 
 ## Query Commands
 
-### Default (bare) form
+### Issue listings
 
-`jit query` with no subcommand returns all issues, equivalent to `jit query all`. All
-four filters work on the bare form:
+`jit issue list` is the issue listing command. It accepts `--state`, `--assignee`,
+`--priority`, and repeatable `--label` filters. Every supplied filter must match;
+labels accept `namespace:value` and `namespace:*` patterns. `--full` returns
+complete stored records and `--json` uses `{count, issues}`.
 
 ```bash
-jit query                                    # all issues
-jit query --state ready                      # filter by state
-jit query --assignee agent:worker-1          # filter by assignee
-jit query --priority critical                # filter by priority
-jit query --label component:api              # filter by label pattern
-jit query --label epic:auth --label component:api  # repeatable --label is ANDed
-jit query --state in_progress --json         # combine with --json
+jit issue list --state ready
+jit issue list --assignee agent:worker-1 --priority high
+jit issue list --label epic:auth --label component:api --json
+jit issue list --closed
+jit issue list --strategic
+jit issue list --no-dependencies --include-archived
 ```
 
-These filters belong to the bare form only. Supplying one before a subcommand
-(e.g. `jit query --state ready available`) is a usage error (exit code `2`)
-rather than a silent no-op, because the parent-level filter would otherwise be
-dropped. Put the filter on the subcommand (`jit query available --priority high`)
-or drop the subcommand to use the bare form.
+`--closed` selects effectively terminal issues (Done, Rejected, or Archived from
+one of those). `--strategic` selects types declared strategic by the repository;
+when `strategic_types` is absent, declared hierarchy levels 1–2 are strategic.
+`--no-dependencies` selects issues with no dependency edges. These selections
+intersect with each other and with the field filters.
 
-`--label`/`-l` (format `namespace:value`, or `namespace:*` for wildcard) is
-repeatable on the bare form, all filtering query subcommands, `jit list`,
-`jit issue list`, and `jit issue search`. Repeated occurrences are ANDed:
-an issue is returned only if it matches every pattern given. Each of these
-commands accepts `--state`, `--assignee`, `--priority`, and `--label`; every
-filter narrows the command's result by AND. For example, `query available
---assignee agent:worker-1` returns no issues because available work is unassigned.
-`query divergence` does not take field filters.
-
-Default issue listings omit `Archived`. Select `--state archived` to list them.
-The server applies the same policy at `GET /api/issues`; request
-`GET /api/issues?state=archived` for Archived issues. Graph captures include every
-state.
+Default listings omit Archived. Add `--include-archived` to include them alongside
+other states, or request `--state archived` to list only Archived. This also applies
+with `--closed`; every supplied field filter still narrows the result. The server applies the same visibility at
+`GET /api/issues`; `GET /api/issues?state=archived` includes Archived records.
 
 ### Subcommands
 
-| Subcommand | Alias | Description |
-|------------|-------|-------------|
-| `jit query all` | — | All issues with optional `--state`/`--assignee`/`--priority`/`--label` filters |
-| `jit query available` | `ready` | Unassigned, unblocked, state=ready issues |
-| `jit query ready` | — | Visible alias of `available` |
-| `jit query blocked` | — | Blocked issues with blocking reasons |
-| `jit query strategic` | — | Issues carrying labels from strategic namespaces |
-| `jit query closed` | — | Effectively terminal issues (Done, Rejected, or Archived from one of those) |
-| `jit query count` | — | Counts by a dimension over filtered issues, with a done/total rollup |
-| `jit query divergence` | — | Membership labels not backed by the DAG (advisory) |
+`jit query` requires a subcommand:
+
+| Command | Description |
+| --- | --- |
+| `jit query available` | Unassigned, unblocked, state=ready issues |
+| `jit query blocked` | Blocked issues with blocking reasons |
+| `jit query count` | State counts and a done/total rollup |
+| `jit query divergence` | Membership labels not backed by the DAG |
+
+Available, blocked, and count accept the field filters above. A filter narrows
+its command's computed population; available work is always unassigned.
 
 ### State aggregation (`jit query count`)
 
-`jit query count --by state [filters]` aggregates matching issues
-into counts by state plus a done/total delivery rollup — the same rollup
-[`jit issue progress`](#container-progress-jit-issue-progress) produces over a
-container's children, but with membership defined by field filters instead of the DAG.
-
-The bucket is every issue matching **all** supplied field filters; with no
-filters, the whole repository is aggregated. This is the advisory-grouping counterpart to
-`issue progress`: use `issue progress` when containment is a dependency edge,
-`query count` when it is a shared label.
+`jit query count --by state [--container <id>] [filters]` counts every matching
+issue, including Archived. With `--container`, only that issue's resolvable
+direct dependencies are counted; descendants beyond depth 1 are excluded.
+Without a container, field filters select the repository-wide bucket.
 
 ```bash
-jit query count --by state
-# -> by state: backlog=3 ready=4 in_progress=2 gated=0 done=8 rejected=1 archived=0
-# -> done 8/18 (44%)  open 6  rejected 1
-
+jit query count --by state --container epic123 --json
 jit query count --by state --label milestone:m1 --json
 ```
 
-**JSON shape:** the same rollup as `issue progress`, without the `container`
-header:
-
-```json
-{
-  "count": 7,
-  "by_state": [
-    { "state": "backlog", "count": 3 },
-    { "state": "ready", "count": 4 },
-    { "state": "in_progress", "count": 2 },
-    { "state": "gated", "count": 0 },
-    { "state": "done", "count": 8 },
-    { "state": "rejected", "count": 1 },
-    { "state": "archived", "count": 0 }
-  ],
-  "total": 18, "done": 8, "rejected": 1, "open": 6, "percent": 44
-}
-```
-
-- `--by` is required and typed: `state` is the only dimension today; an unknown
-  value is a usage error (exit code `2`).
-- `by_state` lists every lifecycle state (zero-count states included), `count`
-  is the number of state buckets (the `{count, by_state}` list envelope), and
-  the `done`/`rejected`/`open`/`percent` effective-terminal semantics are
-  identical to `issue progress` (done and rejected distinct, folding `archived`
-  by its recorded origin; open = not effectively terminal; `done/total` measures
-  delivery).
+JSON is `{count, by_state: [{state, count}], total, done, rejected, open, percent}`.
+Every lifecycle state has a bucket, including zero counts; `count` is the number
+of buckets. Effective-terminal accounting folds Archived by its recorded origin.
+Done and Rejected are counted separately; `open = total - done - rejected`.
+`percent` is rounded `100 * done / total`, or zero for an empty bucket.
 
 ### Membership divergence (`jit query divergence`)
 
@@ -2015,8 +1760,7 @@ event `type` tags is the generated [Event Log Tags reference](events.md).
 
 A document reference links a repository file to an issue, so an agent reading the
 issue can find the design note, spec, or report that belongs with it. The file
-itself stays in the repository; jit stores the reference. `jit document` is a
-visible alias of `jit doc`.
+itself stays in the repository; jit stores the reference.
 
 Reading a document at a commit requires both the `git` executable on `PATH` and
 a Git repository; `jit validate` reads a reference pinned with
@@ -2072,7 +1816,7 @@ jit doc add <ID> <PATH> [--commit <COMMIT>] [--label <LABEL>] [--doc-type <DOC_T
 | `<ID>` | Issue id (full, short, or a unique prefix). |
 | `<PATH>` | Document path relative to the repository root. |
 | `-c`, `--commit <COMMIT>` | Git commit to pin the reference to. Omitted, the reference is stored unpinned and reads as the current version. |
-| `-l`, `--label <LABEL>` | Human-readable label for the reference (alias `--title`). |
+| `-l`, `--label <LABEL>` | Human-readable label for the reference. |
 | `--doc-type <DOC_TYPE>` | Free-form document type, e.g. `design`, `implementation`, `notes`. |
 | `--skip-scan` | Skip scanning the document for asset references. |
 
@@ -2148,8 +1892,7 @@ naming no issue is `ISSUE_NOT_FOUND`, exit code `3`.
 ## Graph Commands
 
 The graph family reads the dependency DAG. `deps` walks upstream (what an issue
-needs); `rdeps` walks downstream (what needs it). `jit rdeps <id>` is a top-level
-spelling of `jit graph rdeps <id>`.
+needs); `rdeps` walks downstream (what needs it).
 
 ### `jit graph deps`
 
@@ -2212,23 +1955,11 @@ Show the issues that depend on this one. Symmetric to `deps`, with the same
 
 ```bash
 jit graph rdeps <ID> [--depth <N>]
-jit rdeps <ID> [--depth <N>]        # top-level spelling
 ```
 
 JSON uses the list envelope `{"count": N, "dependents": [...]}` over compact
 issue summaries. This reads dependency edges; membership labels play no part in
 it.
-
-### `jit graph roots`
-
-List the issues that have no dependencies of their own: the entry points of the
-DAG.
-
-```bash
-jit graph roots
-```
-
-JSON uses the list envelope `{"count": N, "roots": [...]}`.
 
 ### `jit graph tree`
 
@@ -2312,7 +2043,6 @@ JSON carries the same counts plus `gated` and `total`:
 `blocked` counts issues held by an unmet dependency, so an issue can appear
 in both `backlog` and `blocked`. For a rollup
 scoped to a container or a label bucket, use
-[`jit issue progress`](#container-progress-jit-issue-progress) or
 [`jit query count`](#state-aggregation-jit-query-count).
 
 ### `jit validate`
@@ -2572,15 +2302,13 @@ the list envelope `{"count": N, "items": [...]}`, where each item is
 `{kind, qualified_id, self_id, scope, text, ...}` and `scope` is the owning
 issue's short id, or `@` for a project item.
 
-### `jit item show` / `jit item resolve`
+### `jit item show`
 
 ```bash
 jit item show <QUALIFIED_ID>
-jit item resolve <QUALIFIED_ID>
 ```
 
-`resolve` is a distinct verb with identical behavior, for orchestrators that
-think in terms of resolving an address. JSON returns
+JSON returns
 `{item, issue_full_id, issue_title}`; the two issue fields are `null` for a
 project item, which no single issue owns.
 
@@ -2852,7 +2580,7 @@ echo "Created issue: $ISSUE_ID"
 jit issue update $ISSUE_ID --state done --quiet
 
 # Pipe to other commands without headers
-jit query all --quiet | grep "Bug"
+jit issue list --quiet | grep "Bug"
 jit query available --quiet | head -5
 
 # Dependency operations silently succeed
@@ -2871,7 +2599,7 @@ ISSUE_ID=$(jit issue create --title "Add feature" --quiet --json | jq -r '.id')
 jit issue show $ISSUE_ID --json --quiet | jq -r '.title'
 
 # Process lists
-jit query all --json --quiet | jq -r '.issues[] | select(.priority == "high") | .id'
+jit issue list --json --quiet | jq -r '.issues[] | select(.priority == "high") | .id'
 
 # Query and filter
 jit query available --json --quiet | jq -r '.issues[0].id'
@@ -2887,13 +2615,12 @@ shape. The collection key is command-specific:
 
 | Command | Collection key |
 | --- | --- |
-| `issue list`, `list`, `query all`/`available`(`ready`)/`blocked`/`strategic`/`closed`, `issue search`, `issue show <id> <id> …`, `issue status <id> <id> …`, `issue children` (plus a `container` header) | `issues` |
-| `issue progress` (plus a `container` header), `query count` | `by_state` |
+| `issue list`, `query available`, `query blocked`, `issue search`, `issue show <id> <id> …`, `issue status <id> <id> …` | `issues` |
+| `query count` | `by_state` |
 | `doc list` | `documents` |
 | `claim list`, `claim status` | `leases` |
 | `item list`, `item search` | `items` |
-| `graph roots` | `roots` |
-| `graph rdeps`, `rdeps` | `dependents` |
+| `graph rdeps` | `dependents` |
 | `graph deps` | `nodes` |
 | `gate status --all`/`--limit` | `results` |
 | `query divergence`, `worktree store-divergence` | `divergences` |
@@ -2910,11 +2637,11 @@ JIT handles broken pipes gracefully (no panics):
 
 ```bash
 # Safe to pipe to head/tail
-jit query all | head -1          # Clean exit, no error
+jit issue list | head -1          # Clean exit, no error
 jit query available --quiet | head -3  # Works perfectly
 
 # Chain with grep
-jit query all --quiet | grep -i "bug"
+jit issue list --quiet | grep -i "bug"
 
 # Use with while loops
 jit query available --quiet | while read -r line; do
@@ -2995,7 +2722,7 @@ echo ""
 
 # Get counts
 READY=$(jit query available --json --quiet | jq -r '.count')
-IN_PROGRESS=$(jit query all --state in_progress --json --quiet | jq -r '.count')
+IN_PROGRESS=$(jit issue list --state in_progress --json --quiet | jq -r '.count')
 BLOCKED=$(jit query blocked --json --quiet | jq -r '.count')
 # Counts done-transitions within the most recent 100 events, not a
 # calendar-day total. Raise the tail count or filter on .timestamp for a wider

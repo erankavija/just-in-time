@@ -1,26 +1,4 @@
-//! Cross-surface contract for how an issue's gate list is named in
-//! machine-readable output (jit:f40f1b0a).
-//!
-//! Two rules govern which shape the gate list takes:
-//!
-//! - Projected ISSUE VIEWS expose it as a `gates` array of `{key, status, ...}`
-//!   objects, never the raw storage names. Covered here: `issue show`,
-//!   `issue show --summary`, `issue status`, and `issue create` (which returns
-//!   the same enriched projection as `issue show`).
-//! - Raw RECORD DUMPS echo the on-disk issue record verbatim, so the gate list
-//!   stays under `gates_required` / `gates_status`. Covered here: the `--full`
-//!   list dumps (`query all --full`, `issue list --full`,
-//!   top-level `list --full`, `issue search --full`) and the single-issue
-//!   lifecycle mutation confirmations (`issue assign`, `unassign`, `reject`,
-//!   `release`, `claim`, `claim-next`). The `--full` list dumps additionally
-//!   omit the gate list from their default summary shape.
-//!
-//! A help-text assert guards the generated `issue show --help` against
-//! reintroducing the storage names.
-//!
-//! These asserts pin the emitted side; `crate::schema` unit tests pin the
-//! matching `jit --schema` declaration, so a rename on either side fails the
-//! build (REQ-04).
+//! Stored record dumps retain canonical gate fields; projected and lean views differ.
 
 use jit::test_cli::JitCli;
 use serde_json::Value;
@@ -146,27 +124,8 @@ fn assert_summary_omits_gates(record: &Value, ctx: &str) {
 }
 
 #[test]
-fn test_query_full_keeps_storage_gate_fields_and_summary_omits_them() {
-    let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
-    let id = seed_gated_issue(&temp);
-
-    let full = temp.run_json(["query", "all", "--full"]).unwrap();
-    assert_storage_record(
-        find_issue(&full, &id, "query all --full"),
-        "query all --full",
-    );
-
-    let summary = temp.run_json(["query", "all"]).unwrap();
-    assert_summary_omits_gates(find_issue(&summary, &id, "query all"), "query all");
-}
-
-#[test]
 fn test_query_variant_full_dumps_keep_storage_gate_fields() {
-    // The gated fixture issue is unassigned and unblocked, so it appears in
-    // `query available`; rejecting it afterwards makes it a `query closed`
-    // member. `query strategic` needs a strategic-typed issue, so one is
-    // created with the same gate. Together these pin every documented
-    // raw-record query variant to the storage shape.
+    // Available listings keep the stored gate fields with --full.
     let taxonomy_repo = jit::test_taxonomy::setup_test_repo_with_taxonomy();
     let temp = JitCli::with_repository(taxonomy_repo.temp);
     let id = seed_gated_issue(&temp);
@@ -184,43 +143,6 @@ fn test_query_variant_full_dumps_keep_storage_gate_fields() {
         ),
         "query available",
     );
-
-    let strategic_type = taxonomy_repo
-        .taxonomy
-        .strategic_types
-        .first()
-        .expect("the declared vocabulary names a strategic type")
-        .clone();
-    let strategic_id = temp
-        .create_issue([
-            "--title",
-            "Strategic gated",
-            "--type",
-            &strategic_type,
-            "--description",
-            "Body",
-        ])
-        .unwrap();
-    temp.run([
-        "issue",
-        "update",
-        &strategic_id,
-        "--add-gate",
-        "manual-gate",
-    ])
-    .unwrap();
-    let strategic = temp.run_json(["query", "strategic", "--full"]).unwrap();
-    assert_storage_record(
-        find_issue(&strategic, &strategic_id, "query strategic --full"),
-        "query strategic --full",
-    );
-
-    temp.run(["issue", "reject", &id]).unwrap();
-    let closed = temp.run_json(["query", "closed", "--full"]).unwrap();
-    assert_storage_record(
-        find_issue(&closed, &id, "query closed --full"),
-        "query closed --full",
-    );
 }
 
 #[test]
@@ -236,17 +158,6 @@ fn test_issue_list_full_keeps_storage_gate_fields_and_summary_omits_them() {
 
     let summary = temp.run_json(["issue", "list"]).unwrap();
     assert_summary_omits_gates(find_issue(&summary, &id, "issue list"), "issue list");
-}
-
-#[test]
-fn test_top_level_list_full_keeps_storage_gate_fields() {
-    let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
-    let id = seed_gated_issue(&temp);
-
-    // Top-level `list` normalizes to `issue list`, so `--full` must expose the
-    // same raw record.
-    let full = temp.run_json(["list", "--full"]).unwrap();
-    assert_storage_record(find_issue(&full, &id, "list --full"), "list --full");
 }
 
 #[test]
@@ -303,26 +214,6 @@ mode = "manual"
 }
 
 #[test]
-fn test_issue_assign_keeps_storage_gate_fields() {
-    let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
-    let id = seed_gated_issue(&temp);
-    let record = temp
-        .run_json(["issue", "assign", &id, "agent:worker-1"])
-        .unwrap();
-    assert_storage_record(&record, "issue assign");
-}
-
-#[test]
-fn test_issue_unassign_keeps_storage_gate_fields() {
-    let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
-    let id = seed_gated_issue(&temp);
-    temp.run(["issue", "assign", &id, "agent:worker-1"])
-        .unwrap();
-    let record = temp.run_json(["issue", "unassign", &id]).unwrap();
-    assert_storage_record(&record, "issue unassign");
-}
-
-#[test]
 fn test_issue_reject_keeps_storage_gate_fields() {
     let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
     let id = seed_gated_issue(&temp);
@@ -350,23 +241,6 @@ fn test_issue_claim_next_keeps_storage_gate_fields() {
         .run_json(["issue", "claim-next", "agent:worker-1"])
         .unwrap();
     assert_storage_record(&record, "issue claim-next");
-}
-
-#[test]
-fn test_issue_release_keeps_storage_gate_fields() {
-    let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
-    let id = seed_gated_issue(&temp);
-    temp.run(["issue", "claim", &id, "agent:worker-1"]).unwrap();
-    let output = temp
-        .command_with_env(
-            ["issue", "release", &id, "timeout", "--json"],
-            [("JIT_AGENT_ID", "agent:release-test")],
-        )
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "issue release failed: {output:?}");
-    let record: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_storage_record(&record, "issue release");
 }
 
 #[test]

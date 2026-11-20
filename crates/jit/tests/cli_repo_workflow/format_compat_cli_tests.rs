@@ -76,7 +76,7 @@ fn test_init_refuses_reinitializing_too_new_repo_format() {
 }
 
 fn listed_ids(cli: &JitCli) -> std::collections::BTreeSet<String> {
-    cli.run_json(["query", "all"]).unwrap()["issues"]
+    cli.run_json(["issue", "list"]).unwrap()["issues"]
         .as_array()
         .unwrap()
         .iter()
@@ -94,7 +94,7 @@ fn test_every_other_format_exits_10_naming_both_versions() {
         )
         .unwrap();
 
-        let out = cli.command(["query", "all"]).output().unwrap();
+        let out = cli.command(["issue", "list"]).output().unwrap();
 
         assert_eq!(out.status.code(), Some(10), "{out:?}");
         assert_eq!(

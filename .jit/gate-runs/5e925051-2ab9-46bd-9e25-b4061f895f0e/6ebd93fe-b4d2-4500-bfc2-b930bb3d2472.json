@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "c894311fa26056869b1d02b837667098c8b38e31",
+  "completed_at": "2026-11-20T19:39:40.680057806Z",
+  "duration_ms": 314838,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All eight hard criteria verified through individual patches, current source, read-only CLI probes, and covering gate evidence; no unresolved defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "5e925051-2ab9-46bd-9e25-b4061f895f0e",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "6ebd93fe-b4d2-4500-bfc2-b930bb3d2472",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-20T19:34:25.841369456Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:5e925051` — 154878cb0, f01edcfcb, 5c1438366, e120092b1, c894311fa; individual patches inspected; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`, `.jit/config.toml`.\nResolved items: `@/charter/D-4`, `@/charter/D-18`, `@/charter/D-20`, `@/charter/D-24` → `dev/vision/9db27a3a-charter.md`; `@/issue/bba2903f/requirement/REQ-08`, `@/issue/bba2903f/requirement/REQ-09`, `@/issue/bba2903f/requirement/REQ-12`, `@/issue/bba2903f/requirement/REQ-15` → parent issue description; `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/canonical-cutover`, `@/inv/one-computation`, `@/inv/assignee-format`, `@/inv/event-log`, `@/inv/convention-convergence`, `@/inv/architecture-dependency-direction`, `@/inv/semantic-test-assertions`, `@/inv/shared-test-contracts`, `@/inv/domain-agnostic`, `@/inv/single-source-prose` → `.jit/invariants.toml`; `@/gate/jit-validate` → `.jit/gates.toml`.\nGate evidence: cargo-ci passed, exit 0, 2026-11-20T19:32:22.376418543Z; docs-mechanical passed, exit 0, 2026-11-20T19:32:21.293767031Z; wrapper ancestry confirms both cover all five tagged commits; neither rerun.\nTruncation recovery: narrower reads recovered configuration, issue content, output patches, and core-model documentation; no relevant omissions remain.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All eight hard criteria verified through individual patches, current source, read-only CLI probes, and covering gate evidence; no unresolved defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

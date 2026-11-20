@@ -62,7 +62,6 @@ wire_vocabulary! {
         GateRemoved = "gate_removed",
         IssueCompleted = "issue_completed",
         IssueDeleted = "issue_deleted",
-        IssueReleased = "issue_released",
         IssueUpdated = "issue_updated",
         DependencyReduced = "dependency_reduced",
         LocalRuleBypassed = "local_rule_bypassed",
@@ -87,7 +86,6 @@ impl EventTag {
             | EventTag::GateRemoved
             | EventTag::IssueCompleted
             | EventTag::IssueDeleted
-            | EventTag::IssueReleased
             | EventTag::IssueUpdated
             | EventTag::DependencyReduced
             | EventTag::LocalRuleBypassed
@@ -114,10 +112,6 @@ impl EventTag {
             EventTag::GateRemoved => "A quality gate was removed from the issue's required gates.",
             EventTag::IssueCompleted => "An issue was completed.",
             EventTag::IssueDeleted => "An issue was permanently deleted.",
-            EventTag::IssueReleased => {
-                "An issue was released from its assignee; the record carries the former \
-                 assignee, the reason, and who released it."
-            }
             EventTag::IssueUpdated => {
                 "An issue's fields were updated; the record names the changed fields."
             }
@@ -189,12 +183,6 @@ impl EventTag {
             EventTag::GateRemoved => EventBody::draft_gate_removed(issue_id, gate_key),
             EventTag::IssueCompleted => EventBody::draft_issue_completed(issue_id),
             EventTag::IssueDeleted => EventBody::draft_issue_deleted(issue_id),
-            EventTag::IssueReleased => EventBody::draft_issue_released(
-                issue_id,
-                assignee.clone(),
-                "stale lease".to_string(),
-                assignee,
-            ),
             EventTag::IssueUpdated => EventBody::draft_issue_updated(
                 issue_id,
                 "agent:worker-1".to_string(),
@@ -273,7 +261,6 @@ impl EventBody {
             EventBody::GateRemoved { .. } => EventTag::GateRemoved,
             EventBody::IssueCompleted { .. } => EventTag::IssueCompleted,
             EventBody::IssueDeleted { .. } => EventTag::IssueDeleted,
-            EventBody::IssueReleased { .. } => EventTag::IssueReleased,
             EventBody::IssueUpdated { .. } => EventTag::IssueUpdated,
             EventBody::DependencyReduced { .. } => EventTag::DependencyReduced,
             EventBody::LocalRuleBypassed { .. } => EventTag::LocalRuleBypassed,

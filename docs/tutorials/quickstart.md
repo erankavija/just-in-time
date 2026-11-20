@@ -108,8 +108,8 @@ TASK2=$(jit issue create \
   --priority normal \
   -q)
 
-# List all issues
-jit query all
+# List visible issues
+jit issue list
 ```
 
 ## Try the Dependency Graph

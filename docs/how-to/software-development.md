@@ -109,13 +109,13 @@ jit query blocked --label "epic:auth"
 
 ```bash
 # All work for auth epic
-jit query all --label "epic:auth"
+jit issue list --label "epic:auth"
 
 # Ready work in auth epic
 jit query available --label "epic:auth"
 
 # Completed auth tasks
-jit query all --state done --label "epic:auth"
+jit issue list --state done --label "epic:auth"
 ```
 
 ## Implement TDD Workflow with Gates
@@ -305,11 +305,11 @@ jit issue create \
 
 ```bash
 # All v1.0 work
-jit query all --label "milestone:v1.0"
+jit issue list --label "milestone:v1.0"
 
 # v1.0 work by state
-jit query all --state done --label "milestone:v1.0"
-jit query all --state in_progress --label "milestone:v1.0"
+jit issue list --state done --label "milestone:v1.0"
+jit issue list --state in_progress --label "milestone:v1.0"
 jit query available --label "milestone:v1.0"
 
 # Find blockers
@@ -323,7 +323,7 @@ jit query blocked --label "milestone:v1.0"
 jit status
 
 # Milestone-specific status
-jit query all --label "milestone:v1.0" --json | \
+jit issue list --label "milestone:v1.0" --json | \
   jq '[.issues[] | .state] | group_by(.) | map({state: .[0], count: length})'
 
 # Output:
@@ -340,10 +340,10 @@ jit query all --label "milestone:v1.0" --json | \
 # Render the graph as in dependency-management.md "Render to Mermaid", then look for the longest chain
 
 # Find issues blocking multiple others
-jit query all --label "milestone:v1.0" --full --json | \
+jit issue list --label "milestone:v1.0" --full --json | \
   jq -r '.issues[] | select(.dependencies | length > 0) | .id' | \
   while read issue; do
-    COUNT=$(jit graph downstream $issue --json | jq '.dependents | length')
+    COUNT=$(jit graph rdeps $issue --json | jq '.dependents | length')
     echo "$COUNT dependents: $issue"
   done | sort -rn | head -5
 ```
@@ -357,8 +357,8 @@ jit issue create --title "Beta Features" --label "milestone:v1.1"
 jit issue create --title "Performance" --label "milestone:v2.0"
 
 # Query by milestone
-jit query all --label "milestone:v1.0"
-jit query all --label "milestone:v1.1"
+jit issue list --label "milestone:v1.0"
+jit issue list --label "milestone:v1.1"
 
 # Cross-milestone dependencies
 jit dep add $V2_ISSUE $V1_ISSUE  # v2.0 depends on v1.0 work
@@ -381,7 +381,7 @@ jit issue create --title "Changelog written" --label "epic:release"
 jit issue create --title "Version bumped" --label "epic:release"
 
 # Track completion
-jit query all --label "epic:release"
+jit issue list --label "epic:release"
 ```
 
 ## Track Bug Fixes
@@ -423,11 +423,11 @@ Actual: Token validation error" \
 
 ```bash
 # Query all bugs by severity
-jit query all --label "type:bug" --label "severity:critical"
-jit query all --label "type:bug" --label "severity:high"
+jit issue list --label "type:bug" --label "severity:critical"
+jit issue list --label "type:bug" --label "severity:high"
 
 # Assign to developer
-jit issue assign $BUG_ID agent:frontend-dev
+jit issue update $BUG_ID --assignee agent:frontend-dev
 ```
 
 **Step 3: Link to affected feature**
@@ -437,7 +437,7 @@ jit issue assign $BUG_ID agent:frontend-dev
 jit issue update $BUG_ID --label "epic:auth"
 
 # Query all auth-related bugs
-jit query all --label "type:bug" --label "epic:auth"
+jit issue list --label "type:bug" --label "epic:auth"
 ```
 
 **Step 4: Add regression test gate**
@@ -502,12 +502,12 @@ jit issue create --title "Typo in error message" \
 jit query available --label "type:bug" --label "severity:critical"
 
 # Stale bugs (in backlog > 7 days)
-jit query all --state backlog --label "type:bug" --full --json | \
+jit issue list --state backlog --label "type:bug" --full --json | \
   jq -r '.issues[] | select(.created_at < (now - 604800)) | "\(.id) - \(.title)"'
 
 # Bugs by component
-jit query all --label "type:bug" --label "component:backend"
-jit query all --label "type:bug" --label "component:frontend"
+jit issue list --label "type:bug" --label "component:backend"
+jit issue list --label "type:bug" --label "component:frontend"
 ```
 
 ## Coordinate Multiple Contributors

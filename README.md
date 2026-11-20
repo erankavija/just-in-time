@@ -72,7 +72,7 @@ jit issue update $TASK1 --state done
 # Where does everything stand?
 jit query available                  # ready, unassigned work
 jit issue status $EPIC $TASK2        # one line each: state, gates, unmet deps
-jit issue progress $EPIC             # counts by state, done/total
+jit query count --by state --container $EPIC             # counts by state, done/total
 ```
 
 Ordering between siblings is also a dependency edge: `jit dep add $TASK2 $TASK1 --reduce`. Edge operations are atomic and keep the graph transitively reduced. Here `--reduce` drops the epic's now-shortcut edge to `$TASK1` in the same step.
@@ -173,10 +173,10 @@ Machine output is first-class throughout the day-to-day command surface. See the
 
 ```bash
 jit issue status <id>...                 # state + gates + unmet deps, one line per issue
-jit issue children <id>                  # per-child status rollup for a container
+jit graph deps <id> --depth 1             # direct dependencies of a container
 jit query count --by state --label epic:auth   # aggregate over a label bucket
 jit config get type_hierarchy.types      # configuration by dotted key
-jit query all --full --json              # complete records for external tooling
+jit issue list --full --json              # complete records for external tooling
 tail .jit/events.jsonl                  # append-only event log, for verification
 ```
 
@@ -204,9 +204,9 @@ Labels provide advisory grouping on top of the authoritative DAG.
 jit issue create --title "Q1 2026" --label "type:milestone"
 jit issue create --title "Auth System" --label "type:epic" --label "milestone:q1-2026"
 
-jit query strategic                              # milestones and epics
-jit query all --label "epic:auth" --label "component:api"   # repeated labels AND
-jit query all --label "milestone:*"              # wildcard per namespace
+jit issue list --strategic                              # milestones and epics
+jit issue list --label "epic:auth" --label "component:api"   # repeated labels AND
+jit issue list --label "milestone:*"              # wildcard per namespace
 ```
 
 ## Documentation

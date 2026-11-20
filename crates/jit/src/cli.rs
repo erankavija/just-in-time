@@ -61,7 +61,7 @@ impl Cli {
 /// Wrong-command guess -> canonical-command hint, keyed by (group, guessed verb).
 /// Consulted only when clap rejects a subcommand, so a wrong verb prints its
 /// hint and clap's diagnostic on stderr and exits 2, outside the failure
-/// envelope. See docs/reference/cli-commands.md's "Command and flag aliases"
+/// envelope. See docs/reference/cli-commands.md's "Command spellings"
 /// section: these are hints, not aliases.
 const COMMAND_HINTS: &[(&str, &str, &str)] = &[
     ("dep", "remove", "jit dep rm"),
@@ -126,6 +126,7 @@ impl IssueFilterArgs {
             priority,
             assignee,
             labels: &self.labels,
+            ..Default::default()
         })
     }
 }
@@ -236,22 +237,7 @@ pub enum Commands {
 
     /// Issue management commands
     #[command(subcommand)]
-    Issue(IssueCommands),
-
-    /// List issues (top-level alias for `jit issue list`)
-    ///
-    /// Convenience first-guess spelling that routes to the canonical
-    /// `jit issue list`. Accepts the same filters and behaves identically.
-    ///
-    /// JSON output uses the list envelope `{"count": N, "issues": [...]}`.
-    List {
-        #[command(flatten)]
-        filters: IssueFilterArgs,
-
-        /// Return full issue objects instead of minimal summaries
-        #[arg(long)]
-        full: bool,
-    },
+    Issue(Box<IssueCommands>),
 
     /// Apply a graph template to a container (plan-before-fan-out scaffold)
     ///
@@ -274,7 +260,7 @@ pub enum Commands {
     Apply(ApplyArgs),
 
     /// Dependency management commands
-    #[command(subcommand, visible_alias = "dependency")]
+    #[command(subcommand)]
     Dep(DepCommands),
 
     /// Gate management commands
@@ -285,7 +271,7 @@ pub enum Commands {
     ///
     /// Verbs group by what they do to gate state:
     ///
-    /// Produce a verdict (MUTATE gate state): evaluate (alias eval), evaluate-all, fail.
+    /// Produce a verdict (MUTATE gate state): evaluate, fail.
     ///
     /// Report state (READ-ONLY): status.
     ///
@@ -303,38 +289,16 @@ pub enum Commands {
     Gate(GateCommands),
 
     /// Document reference commands
-    #[command(subcommand, visible_alias = "document")]
+    #[command(subcommand)]
     Doc(DocCommands),
 
     /// Graph query commands
     #[command(subcommand)]
     Graph(GraphCommands),
 
-    /// Reverse dependencies (top-level alias for `jit graph rdeps`)
-    ///
-    /// Convenience first-guess spelling that routes to the canonical
-    /// `jit graph rdeps <id>`: shows the issues that depend on `<id>`.
-    ///
-    /// JSON output uses the list envelope `{"count": N, "dependents": [...]}`.
-    Rdeps {
-        /// Issue ID
-        id: String,
-
-        /// Depth of traversal: 1 = immediate dependents (default), 0 = all
-        /// transitive dependents (unlimited, opt-in). Matches `jit graph rdeps`.
-        #[arg(long, default_value = "1")]
-        depth: u32,
-    },
-
-    /// Query issues for orchestrators
-    ///
-    /// With no subcommand, returns all issues (equivalent to `jit query all`).
-    /// Filters (`--state`, `--assignee`, `--priority`, `--label`) narrow the
-    /// default listing. `--label` is repeatable and ANDed. Use `jit query
-    /// ready` (alias of `available`) for unassigned, unblocked ready issues.
-    ///
-    /// JSON output uses the list envelope `{"count": N, "issues": [...]}`.
-    Query(QueryArgs),
+    /// Query available or blocked work, counts, and membership divergence
+    #[command(subcommand)]
+    Query(QueryCommands),
 
     /// Configuration commands
     #[command(subcommand)]
@@ -488,16 +452,6 @@ pub enum ItemCommands {
     ///   jit item show @/inv/dag-acyclic             # alias of @/invariant/dag-acyclic
     ///   jit item show 56ab0224/REQ-01 --json
     Show {
-        /// Qualified id of the item (`@/<kind>/<self-id>`,
-        /// `@/issue/<short-id>/<kind>/<self-id>`, or `<short-id>/<self-id>` sugar)
-        qualified_id: String,
-    },
-
-    /// Resolve a qualified id to its item (alias of `show`)
-    ///
-    /// Provided as a distinct verb for orchestrators that think in terms of
-    /// "resolve this qualified id"; behaves identically to `jit item show`.
-    Resolve {
         /// Qualified id of the item (`@/<kind>/<self-id>`,
         /// `@/issue/<short-id>/<kind>/<self-id>`, or `<short-id>/<self-id>` sugar)
         qualified_id: String,
@@ -787,55 +741,6 @@ pub enum IssueCommands {
         ids: Vec<String>,
     },
 
-    /// List a container's direct children — its immediate dependencies (depth 1)
-    /// — each rendered exactly like `issue status`.
-    ///
-    /// Containment follows the dependency DAG: a container's children are the
-    /// issues it directly depends on (membership labels are advisory grouping,
-    /// not consulted here). A non-container issue simply has no dependencies and
-    /// lists nothing. For a deep rollup use `jit graph deps <id> --depth`.
-    ///
-    /// Text form is one `issue status` line per child (state, per-gate status,
-    /// unmet deps), in ascending short-id order; an empty container prints
-    /// nothing.
-    ///
-    /// `--json` emits `{container: {short_id, title, state}, count, issues: [...]}`
-    /// where `issues` is one compact status object per child and `count` is their
-    /// number.
-    ///
-    /// Examples:
-    ///   jit issue children epic123
-    ///   jit issue children epic123 --json
-    Children {
-        /// Container id whose direct children (dependencies) to list.
-        id: String,
-    },
-
-    /// Summarize a container's direct children (depth 1) as counts by state plus
-    /// a done/total delivery rollup.
-    ///
-    /// Membership follows the dependency DAG (direct dependencies are the
-    /// children; labels are advisory and not consulted). `by state` lists every
-    /// lifecycle state, zero-count states included. The two terminal states are
-    /// counted distinctly — a rejected child is terminal but not delivered — and,
-    /// because archiving is terminality-preserving, an archived child counts
-    /// toward its terminal origin; `open` is every child that is
-    /// not effectively terminal; the `done/total` ratio and percent measure
-    /// delivery. For a deep rollup use `jit graph deps <id> --depth`; to
-    /// aggregate a label bucket use `jit query count --by state --label ns:v`.
-    ///
-    /// `--json` emits `{container: {short_id, title, state}, count, by_state:
-    /// [{state, count}], total, done, rejected, open, percent}` (`count` is the
-    /// number of state buckets).
-    ///
-    /// Examples:
-    ///   jit issue progress epic123
-    ///   jit issue progress epic123 --json
-    Progress {
-        /// Container id whose direct children to aggregate.
-        id: String,
-    },
-
     /// Update an issue or multiple issues. Returns a lightweight confirmation
     /// (id, short_id, state, updated_at); run `jit issue show` to fetch the
     /// full updated body.
@@ -924,7 +829,7 @@ pub enum IssueCommands {
         issue_type: Option<String>,
 
         /// Add label(s) (format: namespace:value, repeatable)
-        #[arg(short, long, visible_alias = "add-label")]
+        #[arg(short, long)]
         label: Vec<String>,
 
         /// Remove label(s) (repeatable)
@@ -943,7 +848,7 @@ pub enum IssueCommands {
         #[arg(long)]
         assignee: Option<String>,
 
-        /// Clear assignee
+        /// Clear assignee; add --state ready to return work to the available queue
         #[arg(long)]
         unassign: bool,
 
@@ -961,18 +866,6 @@ pub enum IssueCommands {
 
     /// Delete an issue
     Delete { id: String },
-
-    /// Assign issue to someone
-    ///
-    /// Assignment bookkeeping only, not a lease — for an exclusive, time-boxed
-    /// work lease, see `jit claim acquire` / `jit claim release`.
-    Assign {
-        /// Issue ID
-        id: String,
-
-        /// Assignee (format: type:identifier, e.g., agent:worker-1)
-        assignee: String,
-    },
 
     /// Claim an issue: assign it and promote it to in_progress
     ///
@@ -995,15 +888,6 @@ pub enum IssueCommands {
         assign_only: bool,
     },
 
-    /// Unassign an issue
-    ///
-    /// Assignment bookkeeping only, not a lease — for an exclusive, time-boxed
-    /// work lease, see `jit claim acquire` / `jit claim release`.
-    Unassign {
-        /// Issue ID
-        id: String,
-    },
-
     /// Reject an issue; the only command form that sets state `rejected`
     Reject {
         /// Issue ID
@@ -1012,18 +896,6 @@ pub enum IssueCommands {
         /// Reason for rejection (adds resolution:REASON label; the reason must be a valid label value)
         #[arg(long)]
         reason: Option<String>,
-    },
-
-    /// Release an issue from its assignee (for timeout recovery)
-    ///
-    /// Assignment bookkeeping only, not a lease — for an exclusive, time-boxed
-    /// work lease, see `jit claim acquire` / `jit claim release`.
-    Release {
-        /// Issue ID
-        id: String,
-
-        /// Reason for release (e.g., timeout, error)
-        reason: String,
     },
 
     /// Claim the next available ready issue
@@ -1039,12 +911,28 @@ pub enum IssueCommands {
         filter: Option<String>,
     },
 
-    /// List issues (equivalent to `jit query all`)
+    /// List issues with optional filters
     ///
     /// JSON output uses the list envelope `{"count": N, "issues": [...]}`.
     List {
         #[command(flatten)]
         filters: IssueFilterArgs,
+
+        /// Include archived issues alongside other states; field filters still apply
+        #[arg(long)]
+        include_archived: bool,
+
+        /// Select effectively terminal issues
+        #[arg(long)]
+        closed: bool,
+
+        /// Select issues whose types are strategic in repository configuration
+        #[arg(long)]
+        strategic: bool,
+
+        /// Select issues without dependencies
+        #[arg(long)]
+        no_dependencies: bool,
 
         /// Return full issue objects instead of minimal summaries
         #[arg(long)]
@@ -1100,8 +988,7 @@ pub enum DepCommands {
 ///   (`.jit/gates.toml`, `.jit/config/gate-presets/`): edit them, then run
 ///   `jit validate`.
 /// * Execution — produces a verdict and MUTATES per-issue gate state (and may
-///   advance issue state): `evaluate` (alias `eval`), `evaluate-all`,
-///   `evaluate-many`, `fail`.
+///   advance issue state): `evaluate`, `fail`.
 ///   `evaluate` runs an auto gate's checker or records a manual gate's
 ///   attestation; the verdict may be pass or fail.
 /// * Inspection — reports recorded state with NO side effects: `status`.
@@ -1113,8 +1000,6 @@ pub enum DepCommands {
 ///
 /// # Execution (mutating — produces a verdict)
 /// jit gate evaluate abc123 code-review       # run/attest, record a verdict
-/// jit gate evaluate-all abc123               # evaluate every required gate
-/// jit gate evaluate-many code-review abc123 def456 # one gate for many issues
 ///
 /// # Inspection (non-mutating — reports state)
 /// jit gate status abc123 code-review         # last recorded run for one gate
@@ -1144,7 +1029,7 @@ pub enum GateCommands {
     /// Evaluate a gate: run its checker (auto) or record attestation (manual)
     ///
     /// Mutating. Produces a verdict — which may legitimately be *fail*, so this
-    /// is not an override. `eval` is a short alias.
+    /// is not an override.
     ///
     /// The gate key may be supplied as a positional argument or via `--gate`:
     ///
@@ -1179,7 +1064,6 @@ pub enum GateCommands {
     ///
     /// A pass that clears the last unpassed gate of a gated issue moves it to
     /// done and promotes its dependents.
-    #[command(visible_alias = "eval")]
     Evaluate {
         /// Issue ID (full UUID, 8-char short id, or unique prefix)
         id: String,
@@ -1199,71 +1083,6 @@ pub enum GateCommands {
 
         /// Execute the checker even where a prior run's verdict covers the
         /// gate's declared inputs
-        #[arg(long)]
-        force: bool,
-    },
-
-    /// Evaluate all of an issue's required gates in one command, fail-fast
-    ///
-    /// Mutating. Runs each required gate in declaration order, stopping at the
-    /// FIRST gate that does not pass and exiting with that gate's code from the
-    /// `gate evaluate` taxonomy (0 pass / 2 bad-args / 3 not-found / 4
-    /// checker-failed / 10 runner-error). Later gates are not attempted once one
-    /// fails.
-    ///
-    /// Each required gate is passed via the same `gate evaluate` semantics: a
-    /// manual gate requires `--by <attestor>`, applied to every manual gate in
-    /// the set. If the set mixes manual and automated gates and `--by` is
-    /// omitted, evaluation fails fast at the first manual gate reached in
-    /// declaration order — the order gates appear on the issue's required
-    /// list (auto gates before it still run and record their verdict; later
-    /// gates are not attempted) — it never silently passes a manual gate.
-    ///
-    /// Automated gates inherit declared-input verdict reuse; every manual gate
-    /// records a fresh attestation. Use --force to execute every automated
-    /// checker. An issue with no required gates
-    /// succeeds (exit 0) with an empty result set. A gated issue moves to done
-    /// once every gate in the run has passed.
-    EvaluateAll {
-        /// Issue ID (full UUID, 8-char short id, or unique prefix)
-        id: String,
-
-        /// Who is passing the gates. Required for every manual gate in the
-        /// required set (applied uniformly); ignored for automated gates.
-        #[arg(short, long)]
-        by: Option<String>,
-
-        /// Execute every checker, even where a prior run's verdict covers a
-        /// gate's declared inputs
-        #[arg(long)]
-        force: bool,
-    },
-
-    /// Evaluate one named gate for several issues, continuing after failures
-    /// and reporting one result per issue.
-    ///
-    /// Mutating. Issues are evaluated in the order supplied, one at a time, so
-    /// each issue's per-issue lock is acquired and released before the next
-    /// evaluation begins. A checker failure for one issue does not prevent the
-    /// remaining issues from being evaluated.
-    ///
-    /// The gate key comes first: the argument common to every issue.
-    ///
-    /// Exit codes use the same taxonomy as `gate evaluate`: zero when every
-    /// issue passes, otherwise the first failing issue's code.
-    EvaluateMany {
-        /// Gate key to evaluate for every issue
-        gate_key: String,
-
-        /// Issue IDs (full UUID, 8-character short ID, or unique prefix)
-        #[arg(required = true)]
-        ids: Vec<String>,
-
-        /// Who is passing the gate. Required for a manual gate; ignored for an automated gate.
-        #[arg(short, long)]
-        by: Option<String>,
-
-        /// Execute the checker even where a prior run's verdict covers the gate's declared inputs
         #[arg(long)]
         force: bool,
     },
@@ -1392,8 +1211,8 @@ pub enum DocCommands {
         #[arg(short, long)]
         commit: Option<String>,
 
-        /// Human-readable label (alias: --title)
-        #[arg(short, long, visible_alias = "title")]
+        /// Human-readable label
+        #[arg(short, long)]
         label: Option<String>,
 
         /// Document type (e.g., design, implementation, notes)
@@ -1463,7 +1282,6 @@ pub enum GraphCommands {
     /// is the number of top-level `nodes`, distinct from `summary.total` (the
     /// unique-dependency count across the whole tree). The node collection was
     /// renamed from `tree` to `nodes` when the envelope landed.
-    #[command(alias = "dependencies")]
     Deps {
         /// Issue ID
         id: String,
@@ -1489,7 +1307,6 @@ pub enum GraphCommands {
     /// Note: This shows dependency relationships, not label hierarchy.
     ///
     /// JSON output uses the list envelope `{"count": N, "dependents": [...]}`.
-    #[command(alias = "downstream")]
     Rdeps {
         /// Issue ID
         id: String,
@@ -1498,11 +1315,6 @@ pub enum GraphCommands {
         #[arg(long, default_value = "1")]
         depth: u32,
     },
-
-    /// Show root issues (no dependencies)
-    ///
-    /// JSON output uses the list envelope `{"count": N, "roots": [...]}`.
-    Roots,
 
     /// Show the DAG-resolved containment hierarchy (parent/children per node)
     ///
@@ -1522,39 +1334,11 @@ pub enum GraphCommands {
     },
 }
 
-/// Arguments of `jit query`: the bare form's own filters, or a subcommand.
-#[derive(Args)]
-pub struct QueryArgs {
-    #[command(flatten)]
-    pub filters: IssueFilterArgs,
-
-    /// Subcommand — omit to list all issues
-    #[command(subcommand)]
-    pub subcommand: Option<QueryCommands>,
-
-    /// Return full issue objects instead of minimal summaries (used when no subcommand is given)
-    #[arg(long)]
-    pub full: bool,
-}
-
 #[derive(Subcommand)]
 pub enum QueryCommands {
-    /// Query all issues with optional filters
-    ///
-    /// JSON output uses the list envelope `{"count": N, "issues": [...]}`.
-    All {
-        #[command(flatten)]
-        filters: IssueFilterArgs,
-
-        /// Return full issue objects instead of minimal summaries
-        #[arg(long)]
-        full: bool,
-    },
-
     /// Query available issues (unassigned, state=ready, unblocked)
     ///
     /// JSON output uses the list envelope `{"count": N, "issues": [...]}`.
-    #[command(visible_alias = "ready")]
     Available {
         #[command(flatten)]
         filters: IssueFilterArgs,
@@ -1576,37 +1360,11 @@ pub enum QueryCommands {
         full: bool,
     },
 
-    /// Query strategic issues (those with labels from strategic namespaces)
-    ///
-    /// JSON output uses the list envelope `{"count": N, "issues": [...]}`.
-    Strategic {
-        #[command(flatten)]
-        filters: IssueFilterArgs,
-
-        /// Return full issue objects instead of minimal summaries
-        #[arg(long)]
-        full: bool,
-    },
-
-    /// Query closed issues: those effectively terminal (Done, Rejected, or
-    /// Archived from one of those)
-    ///
-    /// JSON output uses the list envelope `{"count": N, "issues": [...]}`.
-    Closed {
-        #[command(flatten)]
-        filters: IssueFilterArgs,
-
-        /// Return full issue objects instead of minimal summaries
-        #[arg(long)]
-        full: bool,
-    },
-
     /// Aggregate filtered issues into counts by a dimension, with a done/total delivery rollup.
     ///
     /// The bucket matches every supplied field filter (AND-combined;
-    /// none given means the whole repository), the
-    /// advisory grouping counterpart to the DAG-authoritative `issue progress`
-    /// over a container's children. `--by state` lists every lifecycle state,
+    /// none given means the whole repository). Use `--container <id>` to
+    /// count only a container's direct dependencies. `--by state` lists every lifecycle state,
     /// zero-count states included. The two terminal states are counted distinctly
     /// (a rejected issue is terminal but not delivered) and, because archiving is
     /// terminality-preserving, an archived issue counts toward its terminal
@@ -1622,6 +1380,10 @@ pub enum QueryCommands {
     Count {
         #[command(flatten)]
         filters: IssueFilterArgs,
+
+        /// Container whose direct dependencies to count
+        #[arg(long, value_name = "ID")]
+        container: Option<String>,
 
         /// Aggregation dimension.
         #[arg(long, value_name = "DIMENSION")]
@@ -1726,8 +1488,8 @@ pub enum ClaimCommands {
     /// a lease on an issue at a time, preventing conflicting edits.
     ///
     /// A work lease, not issue assignment — for simple assignee bookkeeping,
-    /// see `jit issue assign` / `jit issue claim` / `jit issue release` /
-    /// `jit issue unassign`.
+    /// see `jit issue update <id> --assignee <who>` /
+    /// `jit issue update <id> --unassign --state ready`.
     ///
     /// Examples:
     ///   jit claim acquire abc123 --ttl 600        # 10-minute lease
@@ -1757,8 +1519,8 @@ pub enum ClaimCommands {
     /// recorded in the audit trail. Errors if the issue has no active lease.
     ///
     /// A work lease, not issue assignment — for simple assignee bookkeeping,
-    /// see `jit issue assign` / `jit issue claim` / `jit issue release` /
-    /// `jit issue unassign`.
+    /// see `jit issue update <id> --assignee <who>` /
+    /// `jit issue update <id> --unassign --state ready`.
     ///
     /// Examples:
     ///   jit claim release abc123          # release whatever lease is active on issue abc123
@@ -2084,9 +1846,7 @@ impl Commands {
             Self::Project(command) => command.requires_recovery_dispatch(),
             Self::Validate(args) => args.fix && !args.dry_run,
             Self::Serve(args) => !args.status,
-            Self::List { .. }
-            | Self::Graph(_)
-            | Self::Rdeps { .. }
+            Self::Graph(_)
             | Self::Query(_)
             | Self::Worktree(_)
             | Self::Item(_)
@@ -2109,10 +1869,7 @@ impl Commands {
             Self::Gate(command) => command.coordinates_claims_first(),
             Self::Doc(command) => command.coordinates_claims_first(),
             Self::Graph(command) => command.coordinates_claims_first(),
-            Self::Query(QueryArgs {
-                subcommand: Some(command),
-                ..
-            }) => command.coordinates_claims_first(),
+            Self::Query(command) => command.coordinates_claims_first(),
             Self::Config(command) => command.coordinates_claims_first(),
             Self::Claim(command) => command.coordinates_claims_first(),
             Self::Worktree(command) => command.coordinates_claims_first(),
@@ -2121,11 +1878,6 @@ impl Commands {
             Self::Project(command) => command.coordinates_claims_first(),
             Self::Recover | Self::Apply(_) => true,
             Self::Init(_)
-            | Self::List { .. }
-            | Self::Rdeps { .. }
-            | Self::Query(QueryArgs {
-                subcommand: None, ..
-            })
             | Self::Validate(_)
             | Self::Serve(_)
             | Self::Version { .. }
@@ -2153,19 +1905,13 @@ impl IssueCommands {
             Self::Create { .. }
             | Self::Update { .. }
             | Self::Delete { .. }
-            | Self::Assign { .. }
             | Self::Claim { .. }
-            | Self::Unassign { .. }
             | Self::Reject { .. }
-            | Self::Release { .. }
             | Self::ClaimNext { .. } => true,
             Self::BatchCreate { dry_run, .. } => !*dry_run,
-            Self::Search { .. }
-            | Self::Show { .. }
-            | Self::Status { .. }
-            | Self::Children { .. }
-            | Self::Progress { .. }
-            | Self::List { .. } => false,
+            Self::Search { .. } | Self::Show { .. } | Self::Status { .. } | Self::List { .. } => {
+                false
+            }
         }
     }
 }
@@ -2181,11 +1927,7 @@ impl DepCommands {
 impl GateCommands {
     fn requires_recovery_dispatch(&self) -> bool {
         match self {
-            Self::Add { .. }
-            | Self::Evaluate { .. }
-            | Self::EvaluateAll { .. }
-            | Self::EvaluateMany { .. }
-            | Self::Fail { .. } => true,
+            Self::Add { .. } | Self::Evaluate { .. } | Self::Fail { .. } => true,
             Self::Status { .. } => false,
         }
     }
@@ -2256,9 +1998,7 @@ impl IssueCommands {
         match self {
             Self::Update { .. }
             | Self::Delete { .. }
-            | Self::Assign { .. }
             | Self::Claim { .. }
-            | Self::Unassign { .. }
             | Self::Reject { .. }
             | Self::ClaimNext { .. } => true,
             Self::Create { .. }
@@ -2266,9 +2006,6 @@ impl IssueCommands {
             | Self::Search { .. }
             | Self::Show { .. }
             | Self::Status { .. }
-            | Self::Children { .. }
-            | Self::Progress { .. }
-            | Self::Release { .. }
             | Self::List { .. } => false,
         }
     }
@@ -2285,11 +2022,7 @@ impl DepCommands {
 impl GateCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
-            Self::Add { .. }
-            | Self::Evaluate { .. }
-            | Self::EvaluateAll { .. }
-            | Self::EvaluateMany { .. }
-            | Self::Fail { .. } => true,
+            Self::Add { .. } | Self::Evaluate { .. } | Self::Fail { .. } => true,
             Self::Status { .. } => false,
         }
     }
@@ -2307,9 +2040,7 @@ impl DocCommands {
 impl GraphCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
-            Self::Deps { .. } | Self::Rdeps { .. } | Self::Roots { .. } | Self::Tree { .. } => {
-                false
-            }
+            Self::Deps { .. } | Self::Rdeps { .. } | Self::Tree { .. } => false,
         }
     }
 }
@@ -2317,11 +2048,8 @@ impl GraphCommands {
 impl QueryCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
-            Self::All { .. }
-            | Self::Available { .. }
+            Self::Available { .. }
             | Self::Blocked { .. }
-            | Self::Strategic { .. }
-            | Self::Closed { .. }
             | Self::Count { .. }
             | Self::Divergence { .. } => false,
         }
@@ -2368,9 +2096,7 @@ impl HooksCommands {
 impl ItemCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
-            Self::List { .. } | Self::Show { .. } | Self::Resolve { .. } | Self::Search { .. } => {
-                false
-            }
+            Self::List { .. } | Self::Show { .. } | Self::Search { .. } => false,
         }
     }
 }
@@ -2408,51 +2134,37 @@ mod recovery_dispatch_tests {
         "doc remove",
         "gate add",
         "gate evaluate",
-        "gate evaluate-all",
-        "gate evaluate-many",
         "gate fail",
         "gate status",
         "graph deps",
         "graph rdeps",
-        "graph roots",
         "graph tree",
         "hooks install",
         "init",
-        "issue assign",
         "issue batch-create",
-        "issue children",
         "issue claim",
         "issue claim-next",
         "issue create",
         "issue delete",
         "issue list",
-        "issue progress",
         "issue reject",
-        "issue release",
         "issue search",
         "issue show",
         "issue status",
-        "issue unassign",
         "issue update",
         "item list",
-        "item resolve",
         "item search",
         "item show",
-        "list",
         "profile add",
         "profile apply",
         "profile diff",
         "profile pack",
         "profile show",
         "project render",
-        "query all",
         "query available",
         "query blocked",
-        "query closed",
         "query count",
         "query divergence",
-        "query strategic",
-        "rdeps",
         "recover",
         "serve",
         "status",
@@ -2474,17 +2186,13 @@ mod recovery_dispatch_tests {
         "dep rm",
         "gate add",
         "gate evaluate",
-        "gate evaluate-all",
-        "gate evaluate-many",
         "gate fail",
         "doc add",
         "doc remove",
-        "issue assign",
         "issue claim",
         "issue claim-next",
         "issue delete",
         "issue reject",
-        "issue unassign",
         "issue update",
         "recover",
     ];
@@ -2511,6 +2219,96 @@ mod recovery_dispatch_tests {
 
     fn parsed_command(args: &[&str]) -> Commands {
         Cli::try_parse_from(args).unwrap().command.unwrap()
+    }
+
+    #[test]
+    fn test_command_tree_has_no_aliases_or_top_level_duplicates() {
+        use clap::CommandFactory;
+        fn walk(command: &clap::Command) {
+            assert!(
+                command.get_all_aliases().next().is_none(),
+                "{}",
+                command.get_name()
+            );
+            for argument in command.get_arguments() {
+                assert!(
+                    argument
+                        .get_all_aliases()
+                        .is_none_or(|aliases| aliases.is_empty()),
+                    "{}",
+                    argument.get_id()
+                );
+                assert!(
+                    argument
+                        .get_all_short_aliases()
+                        .is_none_or(|aliases| aliases.is_empty()),
+                    "{}",
+                    argument.get_id()
+                );
+            }
+            command.get_subcommands().for_each(walk);
+        }
+        let command = Cli::command();
+        walk(&command);
+        fn descendants(command: &clap::Command) -> Vec<&clap::Command> {
+            command
+                .get_subcommands()
+                .flat_map(|subcommand| std::iter::once(subcommand).chain(descendants(subcommand)))
+                .collect()
+        }
+        // Retained by the plan's "unchanged" row; each names a distinct capability.
+        let distinct_capabilities = [
+            (
+                "apply",
+                "Graph templates differ from profile packages and gate presets.",
+            ),
+            (
+                "claim",
+                "The lease command group differs from issue assignment.",
+            ),
+            (
+                "status",
+                "Repository summary differs from issue, gate, and lease status.",
+            ),
+            (
+                "validate",
+                "Repository integrity differs from config-file validation.",
+            ),
+        ];
+        let allowed = distinct_capabilities
+            .iter()
+            .map(|(name, reason)| {
+                assert!(!reason.is_empty());
+                name.to_string()
+            })
+            .collect::<BTreeSet<_>>();
+        let collisions = |command: &clap::Command| {
+            let grouped = command
+                .get_subcommands()
+                .flat_map(descendants)
+                .map(clap::Command::get_name)
+                .collect::<BTreeSet<_>>();
+            command
+                .get_subcommands()
+                .filter(|top| grouped.contains(top.get_name()))
+                .map(|top| top.get_name().to_string())
+                .collect::<BTreeSet<_>>()
+        };
+        assert_eq!(collisions(&command), allowed);
+        let with_list = command.clone().subcommand(
+            IssueFilterArgs::augment_args(clap::Command::new("list")).arg(
+                Arg::new("full")
+                    .long("full")
+                    .action(clap::ArgAction::SetTrue),
+            ),
+        );
+        assert_eq!(
+            collisions(&with_list)
+                .difference(&allowed)
+                .cloned()
+                .collect::<BTreeSet<_>>(),
+            BTreeSet::from(["list".to_string()])
+        );
     }
 
     #[test]
@@ -2553,10 +2351,10 @@ mod recovery_dispatch_tests {
         })
         .requires_recovery_dispatch());
         assert!(!Commands::Status.requires_recovery_dispatch());
-        assert!(!Commands::Issue(IssueCommands::BatchCreate {
+        assert!(!Commands::Issue(Box::new(IssueCommands::BatchCreate {
             from_json: "batch.json".into(),
             dry_run: true,
-        })
+        }))
         .requires_recovery_dispatch());
         assert!(!Commands::Serve(ServeArgs {
             port: 3000,
@@ -2573,11 +2371,6 @@ mod recovery_dispatch_tests {
     fn test_claim_first_classification_covers_exact_cli_callers() {
         let claim_first: &[(&str, &[&str])] = &[
             ("apply", &["jit", "apply", "plan", "deadbeef"]),
-            (
-                "issue assign",
-                &["jit", "issue", "assign", "deadbeef", "agent:test"],
-            ),
-            ("issue unassign", &["jit", "issue", "unassign", "deadbeef"]),
             ("gate add", &["jit", "gate", "add", "deadbeef", "tests"]),
             (
                 "doc add",
@@ -2597,14 +2390,6 @@ mod recovery_dispatch_tests {
             (
                 "gate evaluate",
                 &["jit", "gate", "evaluate", "deadbeef", "tests"],
-            ),
-            (
-                "gate evaluate-all",
-                &["jit", "gate", "evaluate-all", "deadbeef"],
-            ),
-            (
-                "gate evaluate-many",
-                &["jit", "gate", "evaluate-many", "tests", "deadbeef"],
             ),
             (
                 "gate fail",
@@ -2689,10 +2474,7 @@ mod recovery_dispatch_tests {
             assert!(command.requires_recovery_dispatch());
         }
 
-        let repository_first: &[(&str, &[&str])] = &[(
-            "issue release",
-            &["jit", "issue", "release", "deadbeef", "timeout"],
-        )];
+        let repository_first: &[(&str, &[&str])] = &[("init", &["jit", "init"])];
         let claim_readers: &[(&str, &[&str])] = &[
             ("claim status", &["jit", "claim", "status"]),
             ("claim list", &["jit", "claim", "list"]),

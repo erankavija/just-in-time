@@ -229,14 +229,14 @@ jq -c 'select(.type == "issue_state_changed")' .jit/events.jsonl
 
 JIT is designed as a standalone issue tracker that *enhances* git workflows but doesn't require them. This supports use cases beyond software development.
 
-Issue assignment (`jit issue assign` / `jit issue claim` / `jit issue release` / `jit issue unassign`) is bookkeeping on the issue record and works fully without Git. Advisory work leases (`jit claim acquire` and its sibling `jit claim` subcommands) coordinate exclusive, time-boxed access across worktrees; they need the executable and a Git repository with a resolvable `HEAD` for worktree identity and branch tracking. A missing repository, unavailable executable, or repository with zero commits fails with a typed `RequiresGitError` (exit code 10): `git init` alone is not enough, since `HEAD` does not resolve to a branch until the first commit exists.
+Issue assignment (`jit issue update --assignee` / `jit issue claim` / `jit issue update <id> --unassign --state ready`) is bookkeeping on the issue record and works fully without Git. Advisory work leases (`jit claim acquire` and its sibling `jit claim` subcommands) coordinate exclusive, time-boxed access across worktrees; they need the executable and a Git repository with a resolvable `HEAD` for worktree identity and branch tracking. A missing repository, unavailable executable, or repository with zero commits fails with a typed `RequiresGitError` (exit code 10): `git init` alone is not enough, since `HEAD` does not resolve to a branch until the first commit exists.
 
 **What works without git:**
 
 ✅ Issue creation, updates, queries  
 ✅ Dependency management  
 ✅ Quality gates (automated and manual)  
-✅ Issue assignment (`jit issue assign` / `jit issue claim` / `jit issue release` / `jit issue unassign`)  
+✅ Issue assignment (`jit issue update --assignee` / `jit issue claim` / `jit issue update <id> --unassign --state ready`)
 ✅ Event logging  
 ✅ Status and visualization  
 
@@ -570,9 +570,8 @@ jit recover
 # Or evict one issue's lease immediately
 jit claim force-evict abc123 --reason "agent crashed"
 
-# Clear the current assignee before looking for unassigned ready work.
-jit issue release abc123 "return to the available pool"
-# Or: jit issue unassign abc123
+# Clear the current assignee and restore ready before looking for available work.
+jit issue update abc123 --unassign --state ready
 jit query available
 ```
 
@@ -637,7 +636,7 @@ JIT is designed with isolation and fault tolerance:
 - Expired finite lease → evicted during a later lease acquisition; a stale
   indefinite lease remains until a heartbeat, `jit claim release`,
   `jit claim force-evict`, or `jit recover` reclaims it. Either way the issue stays
-  assigned until `jit issue release` or `jit issue unassign` clears its assignee
+  assigned until `jit issue update <id> --unassign --state ready` clears its assignee
 - Malformed newline-terminated `events.jsonl` line or unknown event tag → history reads and whole-repository validation fail with an error naming the line; an unterminated final line is ignored. Issue operations and claims keep working
 
 **✓ No cascading failures:**

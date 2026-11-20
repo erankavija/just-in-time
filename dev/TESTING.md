@@ -169,8 +169,8 @@ A suite that runs in-process imports the shared harness from the `jit` library:
 use jit::test_harness::TestHarness;
 ```
 
-`test_issue_lifecycle_works_without_coordinator` in `fast_issue/test_no_coordinator.rs` is a
-worked example: it creates, updates, claims and releases an issue through `h.executor`, and
+`test_gates_work_without_coordinator` in `fast_issue/test_no_coordinator.rs` is a
+worked example: it evaluates gates through `h.executor` and
 asserts the stored result.
 
 Run the whole suite with `cargo test --test contracts`, or one module with
@@ -250,8 +250,8 @@ fn test_create_and_query() {
     let cli = JitCli::initialised().unwrap();
     cli.create_issue(["--title", "Task", "--priority", "high"]).unwrap();
 
-    cli.command(["query", "ready", "--json"]).assert().success();
-    let json = cli.run_json(["query", "ready"]).unwrap();
+    cli.command(["query", "available", "--json"]).assert().success();
+    let json = cli.run_json(["query", "available"]).unwrap();
     assert!(json["issues"].is_array());
 }
 ```
@@ -263,7 +263,7 @@ belongs in the harness layer, where it runs faster and fails more legibly.
 `crates/jit/tests/cli_query_graph/query_tests.rs` shows the reduced shape: each `query`
 subcommand and flag has one wiring case that proves the command reaches the domain query
 and applies its filter. Selection, priority order and blocked reasons belong to the pure
-functions in `crates/jit/src/domain/queries.rs`, including `query all` filter conjunction
+functions in `crates/jit/src/domain/queries.rs`, including `issue list` filter conjunction
 and readiness with unpassed required gates. The CLI cases use `JitCli`, the shared
 `TaxonomyRepo`, and issue ids from JSON output; alias and flag-placement cases cover parsing
 boundaries. Claim and release commands live in `cli_repo_workflow/claim_integration_tests.rs`.
@@ -629,7 +629,7 @@ cargo test --test cli cli_query_graph::query_tests
 cargo test --doc
 
 # A single test by name
-cargo test test_issue_lifecycle_works_without_coordinator
+cargo test test_gates_work_without_coordinator
 
 # With stdout captured from passing tests
 cargo test -- --nocapture

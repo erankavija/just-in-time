@@ -172,7 +172,7 @@ fn invoke_success(json: bool) -> Vec<Output> {
 fn invoke_malformed_stored_record(json: bool) -> Vec<Output> {
     let cli = JitCli::initialised().unwrap();
     fs::write(cli.root().join(".jit/index.json"), b"{").unwrap();
-    vec![output_in_form(&cli, &["query", "all"], json)]
+    vec![output_in_form(&cli, &["issue", "list"], json)]
 }
 
 /// `*`/2: a missing template and a too-short id prefix are invalid invocations.
@@ -214,7 +214,7 @@ fn invoke_permission_denied(json: bool) -> Vec<Output> {
     denied.set_mode(0o000);
     fs::set_permissions(&index, denied).unwrap();
 
-    let output = output_in_form(&cli, &["query", "all"], json);
+    let output = output_in_form(&cli, &["issue", "list"], json);
 
     let mut restored = fs::metadata(&index).unwrap().permissions();
     restored.set_mode(0o755);
@@ -231,7 +231,7 @@ fn invoke_unsupported_format(json: bool) -> Vec<Output> {
         serde_json::from_str(&fs::read_to_string(&index_path).unwrap()).unwrap();
     index["schema_version"] = serde_json::json!(9999);
     fs::write(index_path, serde_json::to_string_pretty(&index).unwrap()).unwrap();
-    vec![output_in_form(&cli, &["query", "all"], json)]
+    vec![output_in_form(&cli, &["issue", "list"], json)]
 }
 
 /// `*`/11: a mutation queued behind another holder of the repository lock chain,
@@ -336,225 +336,6 @@ fn invoke_gate_evaluate_failure(json: bool) -> Vec<Output> {
         &["gate", "evaluate", &id, "projection-gate", "--force"],
         json,
     )]
-}
-
-/// `gate evaluate-many` over `target` (`None`: the issue requiring the gate)
-/// after the gate's checker is set to `checker_command`.
-fn evaluate_many_output(checker_command: &str, target: Option<&str>, json: bool) -> Output {
-    let cli = JitCli::initialised().unwrap();
-    let id = setup_auto_gate_issue(&cli, checker_command);
-    let target = match target {
-        Some(target) => target.to_owned(),
-        None => id,
-    };
-    evaluate_many_in(&cli, &target, json)
-}
-
-fn evaluate_many_in(cli: &JitCli, target: &str, json: bool) -> Output {
-    let output = output_in_form(
-        cli,
-        &[
-            "gate",
-            "evaluate-many",
-            "projection-gate",
-            target,
-            "--force",
-        ],
-        json,
-    );
-    assert_batch_report(&output, json);
-    output
-}
-
-fn assert_batch_report(output: &Output, json: bool) {
-    if json {
-        let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(
-            envelope["error"]["details"]["results"]
-                .as_array()
-                .unwrap()
-                .len(),
-            1
-        );
-    } else {
-        assert!(String::from_utf8_lossy(&output.stdout).contains("projection-gate"));
-    }
-}
-
-fn invoke_gate_evaluate_many_parse_error(json: bool) -> Vec<Output> {
-    let cli = JitCli::initialised().unwrap();
-    let id = setup_auto_gate_issue(&cli, "true");
-    fs::write(cli.root().join(".jit/gates.toml"), "gates = [").unwrap();
-    vec![evaluate_many_in(&cli, &id, json)]
-}
-
-#[cfg(unix)]
-fn invoke_gate_evaluate_many_permission_denied(json: bool) -> Vec<Output> {
-    use std::os::unix::fs::PermissionsExt;
-
-    let cli = JitCli::initialised().unwrap();
-    let id = setup_auto_gate_issue(&cli, "true");
-    let registry = cli.root().join(".jit/gates.toml");
-    let permissions = fs::metadata(&registry).unwrap().permissions();
-    fs::set_permissions(&registry, fs::Permissions::from_mode(0o000)).unwrap();
-    let output = evaluate_many_in(&cli, &id, json);
-    fs::set_permissions(&registry, permissions).unwrap();
-    vec![output]
-}
-
-#[cfg(unix)]
-fn invoke_gate_evaluate_many_mutation_lock_timeout(json: bool) -> Vec<Output> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    use std::time::Duration;
-
-    let cli = JitCli::initialised().unwrap();
-    let id = setup_auto_gate_issue(&cli, "true");
-    let record = cli.root().join(".jit/issues").join(format!("{id}.json"));
-    let bytes = fs::read(&record).unwrap();
-    fs::remove_file(&record).unwrap();
-    nix::unistd::mkfifo(
-        &record,
-        nix::sys::stat::Mode::S_IRUSR | nix::sys::stat::Mode::S_IWUSR,
-    )
-    .unwrap();
-
-    // The FIFO read starts after bootstrap, before the gate's mutation session.
-    let (ready, reader_started) = std::sync::mpsc::channel();
-    let fifo = record.clone();
-    let writer = std::thread::spawn(move || {
-        ready
-            .send(fs::OpenOptions::new().write(true).open(fifo).unwrap())
-            .unwrap();
-    });
-    let mut command = cli.command_with_env(
-        ["gate", "evaluate-many", "projection-gate", &id, "--force"],
-        [("JIT_LOCK_TIMEOUT", "0")],
-    );
-    if json {
-        command.arg("--json");
-    }
-    let child = std::thread::spawn(move || {
-        assert_cmd::Command::from_std(command)
-            .timeout(Duration::from_secs(5))
-            .output()
-            .unwrap()
-    });
-    let mut pipe = match reader_started.recv_timeout(Duration::from_secs(5)) {
-        Ok(pipe) => pipe,
-        Err(error) => {
-            let _unblock = fs::OpenOptions::new()
-                .read(true)
-                .custom_flags(nix::libc::O_NONBLOCK)
-                .open(&record)
-                .unwrap();
-            writer.join().unwrap();
-            let output = child.join().unwrap();
-            panic!("gate never read the fixture record: {error}; {output:?}");
-        }
-    };
-    writer.join().unwrap();
-    let _held = jit::storage::FileLocker::new(Duration::from_secs(1))
-        .lock_exclusive(
-            &cli.root()
-                .join(".jit")
-                .join(jit::repository_state::EVENTS_LOCK_FILE),
-        )
-        .unwrap();
-    fs::remove_file(&record).unwrap();
-    fs::write(&record, &bytes).unwrap();
-    pipe.write_all(&bytes).unwrap();
-    drop(pipe);
-    let output = child.join().unwrap();
-    assert_batch_report(&output, json);
-    vec![output]
-}
-
-/// `gate evaluate-many` whose read of its target meets a redo record that
-/// appeared after bootstrap: the target's record is a FIFO, held open until the
-/// redo record is written.
-#[cfg(unix)]
-fn invoke_gate_evaluate_many_retryable_read(json: bool) -> Vec<Output> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    use std::time::Duration;
-
-    let cli = JitCli::initialised().unwrap();
-    let id = setup_auto_gate_issue(&cli, "true");
-    let record = cli.root().join(".jit/issues").join(format!("{id}.json"));
-    let bytes = fs::read(&record).unwrap();
-    fs::remove_file(&record).unwrap();
-    nix::unistd::mkfifo(
-        &record,
-        nix::sys::stat::Mode::S_IRUSR | nix::sys::stat::Mode::S_IWUSR,
-    )
-    .unwrap();
-
-    let (ready, reader_started) = std::sync::mpsc::channel();
-    let fifo = record.clone();
-    let writer = std::thread::spawn(move || {
-        ready
-            .send(fs::OpenOptions::new().write(true).open(fifo).unwrap())
-            .unwrap();
-    });
-    let mut command = cli.command(["gate", "evaluate-many", "projection-gate", &id, "--force"]);
-    if json {
-        command.arg("--json");
-    }
-    let child = std::thread::spawn(move || {
-        assert_cmd::Command::from_std(command)
-            .timeout(Duration::from_secs(10))
-            .output()
-            .unwrap()
-    });
-    let mut pipe = match reader_started.recv_timeout(Duration::from_secs(5)) {
-        Ok(pipe) => pipe,
-        Err(error) => {
-            let _unblock = fs::OpenOptions::new()
-                .read(true)
-                .custom_flags(nix::libc::O_NONBLOCK)
-                .open(&record)
-                .unwrap();
-            writer.join().unwrap();
-            let output = child.join().unwrap();
-            panic!("gate never read the fixture record: {error}; {output:?}");
-        }
-    };
-    writer.join().unwrap();
-    let scratch = cli.root().join(".jit/tmp");
-    fs::create_dir_all(&scratch).unwrap();
-    fs::write(scratch.join("redo.record"), b"pending").unwrap();
-    fs::remove_file(&record).unwrap();
-    fs::write(&record, &bytes).unwrap();
-    pipe.write_all(&bytes).unwrap();
-    drop(pipe);
-    let output = child.join().unwrap();
-    assert_batch_report(&output, json);
-    vec![output]
-}
-
-/// `gate evaluate-many` over a target whose checker ran and failed.
-fn invoke_gate_evaluate_many_failure(json: bool) -> Vec<Output> {
-    vec![evaluate_many_output("false", None, json)]
-}
-
-/// `gate evaluate-many` over a target whose checker cannot run.
-fn invoke_gate_evaluate_many_runner_error(json: bool) -> Vec<Output> {
-    vec![evaluate_many_output(
-        "jit-projection-command-does-not-exist",
-        None,
-        json,
-    )]
-}
-
-/// `gate evaluate-many` over an id that resolves to no issue.
-fn invoke_gate_evaluate_many_missing_target(json: bool) -> Vec<Output> {
-    vec![evaluate_many_output("true", Some("0000000000000000"), json)]
-}
-
-/// `gate evaluate-many` over a too-short id prefix.
-fn invoke_gate_evaluate_many_invalid_target(json: bool) -> Vec<Output> {
-    vec![evaluate_many_output("true", Some("ab"), json)]
 }
 
 /// The prospective-cycle guard rejects template application before it mutates.
@@ -901,13 +682,11 @@ fn invoke_retryable_reads(json: bool) -> Vec<Output> {
     let manifest = cli.root().join("batch.json");
     fs::write(&manifest, "[]").unwrap();
     vec![
-        output_in_form(&cli, &["graph", "roots"], json),
         output_in_form(
             &cli,
             &["profile", "diff", "--profile", "packages/profile"],
             json,
         ),
-        output_in_form(&cli, &["query", "all"], json),
         output_in_form(&cli, &["issue", "list"], json),
         output_in_form(
             &cli,
@@ -927,7 +706,7 @@ fn invoke_retryable_reads(json: bool) -> Vec<Output> {
 
 row_bindings! {
     test_command_exit_codes_success_emits_0: ("*", 0, false) => invoke_success;
-    test_command_exit_codes_retryable_reads_emit_12: ("doc list, doc dir, gate evaluate, gate evaluate-all, graph deps, graph rdeps, graph roots, graph tree, rdeps, profile diff, profile apply, profile pack, profile add, query all, query available, query blocked, query strategic, query closed, query count, query divergence, query, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, item resolve, validate", 12, false) => invoke_retryable_reads;
+    test_command_exit_codes_retryable_reads_emit_12: ("doc list, doc dir, gate evaluate, graph deps, graph rdeps, graph tree, profile diff, profile apply, profile pack, profile add, query available, query blocked, query count, query divergence, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, validate", 12, false) => invoke_retryable_reads;
     test_command_exit_codes_malformed_stored_record_emits_1: ("*", 1, false) => invoke_malformed_stored_record;
     test_command_exit_codes_invalid_argument_emits_2: ("*", 2, false) => invoke_invalid_argument;
     test_command_exit_codes_not_found_emits_3: ("*", 3, false) => invoke_not_found;
@@ -940,18 +719,7 @@ row_bindings! {
     test_command_exit_codes_apply_and_dep_add_cycle_emit_4: ("apply, dep add", 4, false) => invoke_apply_and_dep_add_cycle;
     test_command_exit_codes_profile_pack_occupied_output_emits_6: ("profile pack", 6, false) => invoke_profile_pack_occupied_output;
     test_command_exit_codes_issue_status_pending_gate_emits_4: ("issue status", 4, true) => invoke_issue_status_pending_gate;
-    test_command_exit_codes_gate_evaluate_failure_emits_4: ("gate evaluate, gate evaluate-all", 4, false) => invoke_gate_evaluate_failure;
-    test_command_exit_codes_gate_evaluate_many_parse_error_emits_1: ("gate evaluate-many", 1, true) => invoke_gate_evaluate_many_parse_error;
-    #[cfg(unix)]
-    test_command_exit_codes_gate_evaluate_many_permission_denied_emits_5: ("gate evaluate-many", 5, true) => invoke_gate_evaluate_many_permission_denied;
-    #[cfg(unix)]
-    test_command_exit_codes_gate_evaluate_many_mutation_lock_timeout_emits_11: ("gate evaluate-many", 11, true) => invoke_gate_evaluate_many_mutation_lock_timeout;
-    #[cfg(unix)]
-    test_command_exit_codes_gate_evaluate_many_retryable_read_emits_12: ("gate evaluate-many", 12, true) => invoke_gate_evaluate_many_retryable_read;
-    test_command_exit_codes_gate_evaluate_many_failure_emits_4: ("gate evaluate-many", 4, true) => invoke_gate_evaluate_many_failure;
-    test_command_exit_codes_gate_evaluate_many_runner_error_emits_10: ("gate evaluate-many", 10, true) => invoke_gate_evaluate_many_runner_error;
-    test_command_exit_codes_gate_evaluate_many_missing_target_emits_3: ("gate evaluate-many", 3, true) => invoke_gate_evaluate_many_missing_target;
-    test_command_exit_codes_gate_evaluate_many_invalid_target_emits_2: ("gate evaluate-many", 2, true) => invoke_gate_evaluate_many_invalid_target;
+    test_command_exit_codes_gate_evaluate_failure_emits_4: ("gate evaluate", 4, false) => invoke_gate_evaluate_failure;
     test_command_exit_codes_profile_diff_conflicting_findings_emit_4: ("profile diff", 4, true) => invoke_profile_diff_conflict;
     test_command_exit_codes_profile_apply_conflict_emits_4: ("profile apply", 4, false) => invoke_profile_apply_conflict;
     test_command_exit_codes_profile_add_occupied_destination_emits_4: ("profile add", 4, false) => invoke_profile_add_occupied_destination;

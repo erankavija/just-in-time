@@ -49,7 +49,7 @@ fn test_quiet_mode_preserves_essential_output() {
     cli.create_issue(["--title", "Test Issue 1"]).unwrap();
     cli.create_issue(["--title", "Test Issue 2"]).unwrap();
 
-    cli.command(["query", "all", "--quiet"])
+    cli.command(["issue", "list", "--quiet"])
         .assert()
         .success()
         .stdout(predicate::str::contains("Test Issue 1"))

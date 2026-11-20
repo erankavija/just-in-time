@@ -119,7 +119,7 @@ Two corollaries follow:
 | Command | What it shows |
 |---------|---------------|
 | `jit graph tree` | The resolved parent/children/cluster/rank per node |
-| `jit issue children <id>` / `jit issue progress <id>` | A container's contents and their state rollup |
+| `jit graph deps <id>` / `jit query count --by state --container <id>` | A container's contents and their state rollup |
 | `jit query available` | Unblocked, unassigned, `Ready` work |
 | `jit query blocked` | Blocked issues with the dependency or gate that blocks each |
 | `jit query divergence` | Membership labels the DAG does not back |

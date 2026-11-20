@@ -36,13 +36,13 @@ jit issue update <id> --label "waiting:contractor-response" \
 
 ```bash
 # What's in progress?
-jit query all --state in_progress
+jit issue list --state in_progress
 
 # What's stuck waiting?
-jit query all --label "waiting:*"
+jit issue list --label "waiting:*"
 
 # Projects without next actions (need breakdown)
-jit query all --label "type:epic" --state ready
+jit issue list --label "type:epic" --state ready
 ```
 
 ## Track Learning Goals
@@ -80,7 +80,7 @@ jit issue create --title "Intermediate Spanish Course" \
 jit dep add <intermediate-id> <duolingo-id>
 
 # Track all learning
-jit query all --label "skill:*"
+jit issue list --label "skill:*"
 ```
 
 ### Recipe: Certification Path
@@ -196,7 +196,7 @@ mode = "manual"
 jit validate
 
 # Content calendar view
-jit query all --label "content:blog" --state ready
+jit issue list --label "content:blog" --state ready
 ```
 
 ## Plan Events

@@ -106,7 +106,7 @@ fn test_invalid_state_error_json() {
 
     // Try to query with invalid state
     let output = cli
-        .command(["query", "all", "--state", "invalid_state", "--json"])
+        .command(["issue", "list", "--state", "invalid_state", "--json"])
         .output()
         .unwrap();
 

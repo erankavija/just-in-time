@@ -29,7 +29,7 @@ schema = 2
 # children of the breakable `goal`.
 types = { goal = 2, experiment = 3, planning = 3, breakdown = 3 }
 
-# Strategic types - used by 'query strategic' command.
+# Strategic types - used by 'issue list --strategic' command.
 strategic_types = ["goal"]
 
 [type_hierarchy.label_associations]

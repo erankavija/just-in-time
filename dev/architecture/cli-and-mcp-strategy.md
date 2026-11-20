@@ -39,7 +39,7 @@
 
 #### Actions:
 - [ ] Add `--json` to all read commands (`list`, `show`, `search`, `validate`)
-- [ ] Add `--json` to all query commands (`query ready`, `status`, `graph show`)
+- [ ] Add `--json` to all query commands (`query available`, `status`, `graph show`)
 - [ ] Standardize JSON structure:
   ```json
   {
@@ -56,7 +56,7 @@
 
 **Before** (human-readable):
 ```bash
-$ jit query all
+$ jit issue list
 backlog: 5  ready: 3  in_progress: 2  done: 10
 
 abc123 | Feature: Add authentication | high | backlog
@@ -65,7 +65,7 @@ def456 | Bug: Fix login redirect     | critical | ready
 
 **After** (with --json):
 ```bash
-$ jit query all --json
+$ jit issue list --json
 {
   "success": true,
   "data": {
@@ -156,7 +156,7 @@ $ jit issue show nonexistent --json
       "requested_id": "nonexistent"
     },
     "suggestions": [
-      "Run 'jit query all' to see available issues",
+      "Run 'jit issue list' to see available issues",
       "Check if the issue ID is correct"
     ]
   },
@@ -477,7 +477,7 @@ await server.connect(transport);
 | MCP Tool | CLI Command | Description |
 |----------|-------------|-------------|
 | `jit_create_issue` | `jit issue create` | Create new issue |
-| `jit_list_issues` | `jit query all` | List issues with filters |
+| `jit_list_issues` | `jit issue list` | List issues with filters |
 | `jit_show_issue` | `jit issue show` | Get issue details |
 | `jit_update_issue` | `jit issue update` | Update issue fields |
 | `jit_claim_issue` | `jit issue claim` | Claim issue for agent |

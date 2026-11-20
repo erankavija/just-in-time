@@ -80,7 +80,7 @@ fn test_stored_record_parse_failure_uses_typed_registered_code() {
         .expect("corrupt stored repository index");
 
     let output = repository
-        .command(["query", "all", "--json"])
+        .command(["issue", "list", "--json"])
         .output()
         .expect("run stored-record failure fixture");
 
@@ -244,7 +244,7 @@ fn test_validate_json_branch_drift_failure_emits_one_registered_envelope() {
 fn test_startup_repository_not_found_json_emits_envelope() {
     let cli = JitCli::uninitialised().unwrap();
 
-    let output = cli.command(["query", "all", "--json"]).output().unwrap();
+    let output = cli.command(["issue", "list", "--json"]).output().unwrap();
 
     assert!(!output.status.success());
     let json: serde_json::Value = serde_json::from_slice(&output.stdout)
@@ -260,7 +260,7 @@ fn test_startup_repository_not_found_json_emits_envelope() {
 fn test_startup_repository_not_found_without_json_leaves_stdout_empty() {
     let cli = JitCli::uninitialised().unwrap();
 
-    let output = cli.command(["query", "all"]).output().unwrap();
+    let output = cli.command(["issue", "list"]).output().unwrap();
 
     assert!(!output.status.success());
     assert!(output.stdout.is_empty(), "non-json stdout must stay empty");
@@ -276,7 +276,7 @@ fn test_startup_repository_format_unsupported_json_emits_envelope() {
     index["schema_version"] = serde_json::json!(9999);
     fs::write(&index_path, serde_json::to_string_pretty(&index).unwrap()).unwrap();
 
-    let output = cli.command(["query", "all", "--json"]).output().unwrap();
+    let output = cli.command(["issue", "list", "--json"]).output().unwrap();
 
     assert!(!output.status.success());
     let json: serde_json::Value = serde_json::from_slice(&output.stdout)

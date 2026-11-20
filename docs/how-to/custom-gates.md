@@ -954,7 +954,7 @@ Declare `fmt`, `clippy`, and `tests` in `.jit/gates.toml` as in
 ```bash
 jit validate
 
-# Apply to all issues in epic
+# Apply to visible issues in epic
 jit issue update --filter "label:epic:auth" --add-gate fmt --add-gate clippy --add-gate tests
 
 # Developer evaluates the required automated gates

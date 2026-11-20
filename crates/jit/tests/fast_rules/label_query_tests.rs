@@ -5,22 +5,6 @@ use jit::domain::identity::IssueId;
 use jit::domain::Priority;
 use jit::storage::InMemoryStorage;
 
-#[test]
-fn test_query_all_invalid_label_pattern() {
-    let storage = InMemoryStorage::new();
-    let executor = memory_executor(storage);
-
-    // Invalid pattern (no colon)
-    let result = executor
-        .queries()
-        .query_all(None, None, None, &["invalidlabel".to_string()]);
-    assert!(result.is_err());
-    assert!(result
-        .unwrap_err()
-        .to_string()
-        .contains("Invalid label pattern"));
-}
-
 fn create_labeled(
     executor: &jit::commands::CommandExecutor<InMemoryStorage>,
     title: &str,
@@ -42,32 +26,6 @@ fn create_labeled(
         .unwrap()
         .issue
         .id
-}
-
-#[test]
-fn test_search_issues_with_filters_namespace_wildcard_matches_query_all_label_set() {
-    let executor = memory_executor(InMemoryStorage::new());
-    create_labeled(&executor, "Task one", &["type:task"]);
-    create_labeled(&executor, "Epic one", &["type:epic", "area:auth"]);
-    create_labeled(&executor, "Unlabelled-ish", &["area:auth"]);
-
-    let pattern = "type:*".to_string();
-    let searched = executor
-        .queries()
-        .search_issues_with_filters("", None, None, None, std::slice::from_ref(&pattern))
-        .unwrap();
-    let queried = executor
-        .queries()
-        .query_all(None, None, None, &[pattern])
-        .unwrap();
-
-    let ids = |issues: &[jit::domain::Issue]| {
-        let mut ids: Vec<IssueId> = issues.iter().map(|i| i.id.clone()).collect();
-        ids.sort();
-        ids
-    };
-    assert_eq!(searched.len(), 2);
-    assert_eq!(ids(&searched), ids(&queried));
 }
 
 #[test]

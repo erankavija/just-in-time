@@ -27,8 +27,7 @@ pub struct StateCount {
 }
 
 /// Counts-by-state aggregation with a terminal-state rollup over a set of
-/// issues, shared by `jit issue progress` (over a container's direct children)
-/// and `jit query count --by state` (over a label bucket or the whole repo).
+/// issues selected by `jit query count --by state`.
 ///
 /// `by_state` has one [`StateCount`] per [`State`] variant in [`State::ALL`]
 /// order, zero-count states included, so the shape is stable and complete
@@ -106,6 +105,14 @@ impl ListEnvelope<ByStateKey, StateCount, RollupTotals> {
     }
 }
 
+/// Additional selections for the visible issue listing; selections are AND-combined.
+#[derive(Default)]
+pub struct ListingOptions {
+    pub closed: bool,
+    pub strategic: bool,
+    pub no_dependencies: bool,
+}
+
 /// Query, search, and event-log operations of a [`CommandExecutor`].
 pub struct QueryOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
@@ -119,11 +126,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> QueryOps<'_, S> {
-    pub fn query_ready(&self) -> Result<Vec<Issue>> {
-        let issues = self.exec.storage.list_issues()?;
-        Ok(crate::domain::queries::query_ready(&issues))
-    }
-
     pub fn query_blocked(
         &self,
     ) -> Result<Vec<(Issue, Vec<crate::domain::queries::BlockingReason>)>> {
@@ -131,73 +133,50 @@ impl<S: IssueStore> QueryOps<'_, S> {
         Ok(crate::domain::queries::query_blocked(&issues))
     }
 
-    pub fn query_by_assignee(&self, assignee: &crate::domain::Assignee) -> Result<Vec<Issue>> {
-        let issues = self.exec.storage.list_issues()?;
-        Ok(crate::domain::queries::query_by_assignee(&issues, assignee))
-    }
-
-    pub fn query_strategic(&self) -> Result<Vec<Issue>>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let declarations = self.exec.captured_declarations()?;
-        let namespaces = declarations.namespaces();
-
-        // Get strategic types from config, or fall back to hierarchy-based approach
-        let strategic_types: Vec<String> = if let Some(types) = &namespaces.strategic_types {
-            types.clone()
-        } else {
-            // Fallback: use hierarchy levels 1-2
-            let type_hierarchy = namespaces.declared_type_hierarchy();
-            type_hierarchy
-                .iter()
-                .filter(|(_, &level)| level <= 2)
-                .map(|(type_name, _)| type_name.clone())
-                .collect()
-        };
-
-        let issues = self.exec.storage.list_issues()?;
-        Ok(crate::domain::queries::query_strategic(
-            &issues,
-            &strategic_types,
-        ))
-    }
-
-    pub fn query_closed(&self) -> Result<Vec<Issue>> {
-        let issues = self.exec.storage.list_issues()?;
-        Ok(crate::domain::queries::query_closed(&issues))
-    }
-
     /// Complete issue input for graph captures, including hidden states.
     pub fn capture_issues(&self) -> Result<Vec<Issue>> {
         self.exec.storage.list_issues()
     }
 
-    /// Query all issues with optional filters
-    ///
-    /// `label_filters` is repeatable and AND-combined: an issue is kept only
-    /// when it matches every pattern given. An empty slice applies no label
-    /// filtering, matching the pre-repeatable single-label behavior exactly.
-    pub fn query_all(
+    /// List visible issues matching every field and selection filter.
+    pub fn list_issues(
         &self,
-        state_filter: Option<State>,
-        assignee_filter: Option<crate::domain::Assignee>,
-        priority_filter: Option<Priority>,
-        label_filters: &[String],
-    ) -> Result<Vec<Issue>> {
-        let issues = self.capture_issues()?;
-        label_filters
+        filter: AllFilter<'_>,
+        selection: ListingOptions,
+    ) -> Result<Vec<Issue>>
+    where
+        S: crate::storage::RepositoryStateStore,
+    {
+        filter
+            .labels
             .iter()
             .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;
-        Ok(query_listing(
-            &issues,
-            crate::domain::queries::AllFilter {
-                state: state_filter,
-                assignee: assignee_filter,
-                priority: priority_filter,
-                labels: label_filters,
-            },
-        ))
+        let mut issues = self.capture_issues()?;
+        if selection.closed {
+            issues = crate::domain::queries::query_closed(&issues);
+        }
+        if selection.strategic {
+            let declarations = self.exec.captured_declarations()?;
+            let namespaces = declarations.namespaces();
+            let types = namespaces.strategic_types.clone().unwrap_or_else(|| {
+                namespaces
+                    .declared_type_hierarchy()
+                    .iter()
+                    .filter(|(_, level)| **level <= 2)
+                    .map(|(name, _)| name.clone())
+                    .collect()
+            });
+            issues = crate::domain::queries::query_strategic(&issues, &types);
+        }
+        if selection.no_dependencies {
+            let refs = issues.iter().collect::<Vec<_>>();
+            issues = crate::graph::DependencyGraph::new(&refs)
+                .get_roots()
+                .into_iter()
+                .cloned()
+                .collect();
+        }
+        Ok(query_listing(&issues, filter))
     }
 
     /// Query available work, narrowed by every supplied field filter.
@@ -219,12 +198,11 @@ impl<S: IssueStore> QueryOps<'_, S> {
         &self,
         filter: AllFilter<'_>,
     ) -> Result<Vec<(Issue, Vec<crate::domain::queries::BlockingReason>)>> {
-        let matches = self.query_all(
-            filter.state,
-            filter.assignee,
-            filter.priority,
-            filter.labels,
-        )?;
+        filter
+            .labels
+            .iter()
+            .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;
+        let matches = query_listing(&self.capture_issues()?, filter);
         let ids: std::collections::HashSet<_> = matches.iter().map(|issue| &issue.id).collect();
         Ok(self
             .query_blocked()?
@@ -233,24 +211,12 @@ impl<S: IssueStore> QueryOps<'_, S> {
             .collect())
     }
 
-    /// Query strategic issues, narrowed by every supplied field filter.
-    pub fn query_strategic_filtered(&self, filter: AllFilter<'_>) -> Result<Vec<Issue>>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        filter
-            .labels
-            .iter()
-            .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;
-        Ok(query_listing(&self.query_strategic()?, filter))
-    }
-
     /// Aggregate filtered issues into the counts-by-state
     /// [`StateRollup`] behind `jit query count --by
     /// state`.
     ///
     /// Every supplied field filter narrows the bucket. Label patterns use the
-    /// same validation as [`Self::query_all`].
+    /// same validation as [`Self::list_issues`].
     ///
     /// # Examples
     ///
@@ -277,7 +243,7 @@ impl<S: IssueStore> QueryOps<'_, S> {
     ///     .unwrap();
     ///
     /// // No filters aggregates the whole repository.
-    /// let rollup = executor.queries().query_count_by_state(Default::default()).unwrap();
+    /// let rollup = executor.queries().query_count_by_state(Default::default(), None).unwrap();
     /// assert_eq!(rollup.extras.total, 2);
     /// assert_eq!(rollup.extras.done, 1);
     /// assert_eq!(rollup.extras.percent, 50);
@@ -287,30 +253,179 @@ impl<S: IssueStore> QueryOps<'_, S> {
     pub fn query_count_by_state(
         &self,
         filter: AllFilter<'_>,
+        container: Option<&IssueId>,
     ) -> Result<crate::commands::StateRollup> {
         filter
             .labels
             .iter()
             .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;
         let issues = self.exec.storage.list_issues()?;
+        let scoped = match container {
+            Some(id) => {
+                let index = crate::domain::queries::IdIndex::new(&issues);
+                let container = index.get(&issues, id).ok_or_else(|| {
+                    crate::errors::NotFoundError::new(format!("Issue not found: {id}"))
+                })?;
+                container
+                    .dependencies
+                    .iter()
+                    .filter_map(|id| index.get(&issues, id).cloned())
+                    .collect()
+            }
+            None => issues,
+        };
         Ok(crate::commands::StateRollup::from_issues(&query_all(
-            &issues, filter,
+            &scoped, filter,
         )))
-    }
-
-    /// Query closed issues, narrowed by every supplied field filter.
-    pub fn query_closed_filtered(&self, filter: AllFilter<'_>) -> Result<Vec<Issue>> {
-        filter
-            .labels
-            .iter()
-            .try_for_each(|pattern| crate::labels::validate_label_pattern(pattern))?;
-        Ok(query_listing(&self.query_closed()?, filter))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn listing_fixture() -> CommandExecutor<crate::storage::InMemoryStorage> {
+        use crate::commands::test_helpers::seed_issue;
+        let storage = crate::storage::InMemoryStorage::new();
+        let mut done = crate::test_utils::fixture_issue("Delivered".into(), String::new());
+        done.state = State::Done;
+        done.labels = vec!["type:epic".into()];
+        let mut pending = crate::test_utils::fixture_issue("Pending".into(), String::new());
+        pending.dependencies = vec![done.id.clone()];
+        let mut archived = done.clone();
+        archived.id = crate::domain::identity::IssueId::from_uuid(uuid::Uuid::new_v4());
+        archived.state = State::Archived;
+        archived.archived_from = Some(State::Done);
+        [done, pending, archived]
+            .into_iter()
+            .for_each(|issue| seed_issue(&storage, issue));
+        crate::commands::test_helpers::memory_executor_declaring(storage,
+            crate::commands::test_helpers::MemoryDeclarations {
+                config: Some("[type_hierarchy]\ntypes = { task = 3, epic = 2, milestone = 1 }\nstrategic_types = [\"epic\", \"milestone\"]\n"),
+                ..Default::default()
+            })
+    }
+
+    #[test]
+    fn test_list_issues_closed_matches_terminal_query_and_listing_visibility() {
+        let executor = listing_fixture();
+        let issues = executor.storage.list_issues().unwrap();
+        let expected = query_listing(
+            &crate::domain::queries::query_closed(&issues),
+            AllFilter::default(),
+        );
+        assert_eq!(
+            executor
+                .queries()
+                .list_issues(
+                    AllFilter::default(),
+                    ListingOptions {
+                        closed: true,
+                        ..Default::default()
+                    }
+                )
+                .unwrap(),
+            expected
+        );
+    }
+
+    #[test]
+    fn test_list_issues_strategic_matches_configured_membership_and_listing_visibility() {
+        let executor = listing_fixture();
+        let issues = executor.storage.list_issues().unwrap();
+        let expected = query_listing(
+            &crate::domain::queries::query_strategic(&issues, &["epic".into(), "milestone".into()]),
+            AllFilter::default(),
+        );
+        assert_eq!(
+            executor
+                .queries()
+                .list_issues(
+                    AllFilter::default(),
+                    ListingOptions {
+                        strategic: true,
+                        ..Default::default()
+                    }
+                )
+                .unwrap(),
+            expected
+        );
+    }
+
+    #[test]
+    fn test_list_issues_without_dependencies_including_archived_matches_graph_roots() {
+        let executor = listing_fixture();
+        let issues = executor.storage.list_issues().unwrap();
+        let refs = issues.iter().collect::<Vec<_>>();
+        let roots = crate::graph::DependencyGraph::new(&refs)
+            .get_roots()
+            .into_iter()
+            .cloned()
+            .collect::<Vec<_>>();
+        let ids = |issues: Vec<Issue>| {
+            issues
+                .into_iter()
+                .map(|issue| issue.id)
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let expected = roots;
+        assert_eq!(
+            ids(executor
+                .queries()
+                .list_issues(
+                    AllFilter {
+                        include_archived: true,
+                        ..Default::default()
+                    },
+                    ListingOptions {
+                        no_dependencies: true,
+                        ..Default::default()
+                    }
+                )
+                .unwrap()),
+            ids(expected)
+        );
+    }
+
+    #[test]
+    fn test_query_count_by_state_container_counts_only_direct_children() {
+        let executor = listing_fixture();
+        let issues = executor.storage.list_issues().unwrap();
+        let container = issues
+            .iter()
+            .find(|issue| !issue.dependencies.is_empty())
+            .unwrap();
+        let mut child = issues
+            .iter()
+            .find(|issue| container.dependencies.contains(&issue.id))
+            .unwrap()
+            .clone();
+        let grandchild = crate::test_utils::fixture_issue("Grandchild".into(), String::new());
+        child.dependencies = vec![grandchild.id.clone()];
+        crate::commands::test_helpers::seed_issue(&executor.storage, grandchild);
+        crate::commands::test_helpers::seed_issue(&executor.storage, child);
+        let rollup = executor
+            .queries()
+            .query_count_by_state(AllFilter::default(), Some(&container.id))
+            .unwrap();
+        assert_eq!(
+            (
+                rollup.extras.done,
+                rollup.extras.total,
+                rollup.extras.percent
+            ),
+            (1, 1, 100)
+        );
+        assert!(executor
+            .queries()
+            .query_count_by_state(
+                AllFilter::default(),
+                Some(&crate::domain::identity::IssueId::from_uuid(
+                    uuid::Uuid::new_v4()
+                ))
+            )
+            .is_err());
+    }
 
     #[test]
     fn test_query_available_delegates_filters_to_domain() {

@@ -348,7 +348,7 @@ jit issue show nonexistent
 Error: Issue not found: nonexistent
   
 Suggestions:
-  • Check the issue ID (use 'jit query all' to list issues)
+  • Check the issue ID (use 'jit issue list' to list issues)
   • Try a longer prefix if using short hash
 ```
 

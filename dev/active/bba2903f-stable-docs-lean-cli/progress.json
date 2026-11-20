@@ -1,7 +1,7 @@
 {
   "epic_id": "bba2903f-10ea-4721-ac0d-18c611b9d9de",
   "epic_short_id": "bba2903f",
-  "current_wave": 4,
+  "current_wave": 5,
   "wave_policy": "Serial: every code task edits crates/jit/src/cli.rs, output.rs, docs/reference/cli-commands.md and skills (plan RISK-1); 47f1f24a last because it moves dev/ trees the others' docs cite.",
   "baseline": {
     "rev": "7728baa911f7c369c3e722c6378f4f9a2dfa3176",
@@ -49,7 +49,7 @@
           "id": "5e925051-2ab9-46bd-9e25-b4061f895f0e",
           "short_id": "5e925051",
           "title": "Each issue, dependency and gate capability has one command spelling",
-          "status": "in_progress"
+          "status": "done"
         }
       ]
     },
@@ -60,7 +60,7 @@
           "id": "a69e3988-5fe2-44b5-9817-81dedc25e431",
           "short_id": "a69e3988",
           "title": "Registries are edited as TOML and checked by one validation command",
-          "status": "pending"
+          "status": "in_progress"
         }
       ]
     },
@@ -74,6 +74,17 @@
           "status": "pending"
         }
       ]
+    },
+    {
+      "wave_number": 7,
+      "issues": [
+        {
+          "id": "77194044-ca01-4ca6-8463-198c4c876a11",
+          "short_id": "77194044",
+          "title": "Demo script and sw-with-children eval run clean on the current CLI",
+          "status": "pending"
+        }
+      ]
     }
   ],
   "created_during_execution": [
@@ -82,6 +93,12 @@
       "title": "Pin cargo-nextest 0.9.152",
       "status": "done",
       "note": "Made a dependency of the epic so the graph stays connected."
+    },
+    {
+      "short_id": "77194044",
+      "title": "Demo script and sw-with-children eval run clean on the current CLI",
+      "status": "pending",
+      "note": "Owner chose a task inside the epic; found by a69e3988's docs sweep."
     }
   ],
   "escalations": [
@@ -106,12 +123,44 @@
       "kind": "tracker data",
       "issue": "0efc3ea2",
       "decision": "User approved dropping 88 artifact_archive_executed lines from .jit/events.jsonl (7718097a8)."
+    },
+    {
+      "kind": "interface",
+      "issue": "a69e3988",
+      "decision": "Owner: validate drops external-URL checks and ureq; broken links are errors for non-terminal issues, warnings for terminal ones; risky-path advisory dropped."
+    },
+    {
+      "kind": "event vocabulary",
+      "issue": "5e925051",
+      "decision": "Owner: retire issue_released with issue release; REQ-05 amended; drop 4 log lines at landing."
+    },
+    {
+      "kind": "event vocabulary",
+      "issue": "a69e3988",
+      "decision": "Owner: retire gate_definition_* events; drop 22 log lines at landing."
+    },
+    {
+      "kind": "interface",
+      "issue": "a69e3988",
+      "decision": "issue status --json on unmet gate: same status object on stdout, exit 4; failure envelope only for real errors (lead recommendation, owner asked; pending explicit confirmation)."
+    },
+    {
+      "kind": "scope",
+      "issue": "77194044",
+      "decision": "Owner: stray demo-script and eval failures become a task inside the epic."
+    },
+    {
+      "kind": "data model",
+      "issue": "a69e3988",
+      "decision": "Owner: gate presets become TOML (no JSON fallback)."
     }
   ],
   "rework_counts": {
     "ed7f6f5f": 2,
     "0efc3ea2": 1,
-    "f8077672": 2
+    "f8077672": 2,
+    "5e925051": 2,
+    "a69e3988": 1
   },
   "surfaced_pitfalls": [
     "ed7f6f5f left archival code paths that no longer run (owner-stripping and archiving owned documents by location are gone; doc conformance removed). 0efc3ea2 deletes the remainder.",
@@ -133,7 +182,8 @@
   "production_lines": {
     "ff2a4580f": 78360,
     "9952ef27c": 72466,
-    "d4bfe6080": 69802
+    "d4bfe6080": 69802,
+    "c894311fa": 68868
   },
   "dispatches": [
     {
@@ -161,6 +211,13 @@
       "model": "gpt-6.1-sol",
       "effort": "high",
       "reason": "contract-level CLI consolidation over shared listing computations; Codex turn"
+    },
+    {
+      "issue": "5e925051",
+      "vendor": "codex",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "reason": "owner-directed event retirement, narrow footprint"
     }
   ],
   "review_rounds": {
@@ -203,10 +260,26 @@
         "round": 5,
         "verdict": "pass"
       }
+    ],
+    "5e925051": [
+      {
+        "round": 1,
+        "findings": 5
+      },
+      {
+        "round": 2,
+        "findings": 2
+      },
+      {
+        "round": 3,
+        "verdict": "pass",
+        "note": "after owner-directed issue_released retirement"
+      }
     ]
   },
   "worktree_policy": "User directive (session 2): reuse /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2 for every remaining task on a new branch worktree-agent-<id> cut from main; keep target/, clean the rest; no cache-pool seed or reclaim.",
   "pending_for_47f1f24a": [
     "Slugs may be written to the issue record's top-level `slug` field (gf2 did this by hand for 257 issues; validate passes). A slug may not start with a digit: a directory slug part starting with a digit needs a renamed slug, which changes the resolved directory name."
-  ]
+  ],
+  "parallelism": "Owner approved running a69e3988 in parallel with 5e925051 (second worktree agent-a69e3988)."
 }

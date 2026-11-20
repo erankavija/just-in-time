@@ -93,10 +93,6 @@ fn test_label_operations_json_output() {
         !json["labels"].as_array().unwrap().is_empty(),
         "Labels array should not be empty"
     );
-
-    // Query with JSON output
-    let json = cli.run_json(["query", "strategic"]).unwrap();
-    assert!(json.is_array() || json.is_object());
 }
 
 // ============================================================================

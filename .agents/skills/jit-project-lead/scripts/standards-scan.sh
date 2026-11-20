@@ -62,9 +62,9 @@
 #   stderr — a one-line summary (counts); never mixed into stdout.
 #
 # Storage boundary:
-#   Issues are read through `jit issue list --full --json`, including a
-#   separate `--state archived` request. Issue directories come from `jit doc
-#   dir <id> --json`; persisted issue files are never parsed directly.
+#   Issues are read through `jit issue list --include-archived --full --json`.
+#   Issue directories come from `jit doc dir <id> --json`; persisted issue files
+#   are never parsed directly.
 #   <store>/config.toml supplies strategic label associations. Adopter docs
 #   resolve under the code root; issue docs follow the CLI's absolute path.
 #
@@ -133,26 +133,23 @@ if [[ -f "$config" ]]; then
 fi
 
 # --- Load every issue through the jit CLI (sanctioned storage path) --------
-# The default listing and explicit Archived listing together cover all states.
+# Include Archived so the scan covers all states.
 # Cache and sort by id so later passes and output remain deterministic.
 raw="$(mktemp)"
 issues_json="$(mktemp)"
-archived_json="$(mktemp)"
-trap 'rm -f "$raw" "$issues_json" "$archived_json"' EXIT
+trap 'rm -f "$raw" "$issues_json"' EXIT
 
-if ! (cd "$root" && jit issue list --full --json) > "$issues_json" 2>/dev/null \
-    || ! (cd "$root" && jit issue list --state archived --full --json) > "$archived_json" 2>/dev/null; then
+if ! (cd "$root" && jit issue list --include-archived --full --json) > "$issues_json" 2>/dev/null; then
     echo "ERROR: all-state issue listing failed in $root." >&2
     exit 2
 fi
 python3 -c '
 import json, sys
-issues = {issue["id"]: issue
-          for path in sys.argv[1:]
-          for issue in json.load(open(path, encoding="utf-8"))["issues"]}
+with open(sys.argv[1], encoding="utf-8") as stream:
+    issues = json.load(stream)["issues"]
 with open(sys.argv[1], "w", encoding="utf-8") as stream:
-    json.dump({"issues": sorted(issues.values(), key=lambda issue: issue["id"])}, stream)
-' "$issues_json" "$archived_json"
+    json.dump({"issues": sorted(issues, key=lambda issue: issue["id"])}, stream)
+' "$issues_json"
 
 # --- Finding emitter (raw TSV; JSON built + sorted at the end) -------------
 emit() {

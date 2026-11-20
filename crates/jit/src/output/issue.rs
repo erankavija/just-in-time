@@ -2,11 +2,10 @@
 
 use super::{
     minimal_blocked_reason, plain_issue_rows, render_issue_list, BlockedFullListResponse,
-    BlockedIssue, BlockedListResponse, BlockedReason, ContainerProgressResponse, FieldProjection,
-    HumanRender, IssueChildrenResponse, IssueColumn, IssueCreateResponse, IssueListFullResponse,
-    IssueListResponse, IssueSearchFullResponse, IssueSearchResponse, IssueShowListResponse,
-    IssueShowResponse, IssueShowSummaryResponse, IssueStatusListResponse, IssueStatusResponse,
-    IssueUpdateResponse, ListedIssue, OutputMode,
+    BlockedIssue, BlockedListResponse, BlockedReason, FieldProjection, HumanRender, IssueColumn,
+    IssueCreateResponse, IssueListFullResponse, IssueListResponse, IssueSearchFullResponse,
+    IssueSearchResponse, IssueShowListResponse, IssueShowResponse, IssueShowSummaryResponse,
+    IssueStatusListResponse, IssueStatusResponse, IssueUpdateResponse, ListedIssue, OutputMode,
 };
 use crate::commands::{BatchCreateOutcome, BatchDryRunOutcome, BulkUpdateResult, ItemShowResult};
 use crate::domain::identity::IssueId;
@@ -139,42 +138,6 @@ impl HumanRender for IssueStatusOutput {
     }
 }
 
-impl HumanRender for IssueChildrenResponse {
-    fn render_human(&self, _: OutputMode) -> String {
-        let mut text: String = self
-            .items
-            .iter()
-            .map(|child| format!("{}\n", child.to_line()))
-            .collect();
-        append_dangling(&mut text, &self.extras.dangling);
-        text
-    }
-}
-
-impl HumanRender for ContainerProgressResponse {
-    fn render_human(&self, _: OutputMode) -> String {
-        let mut text = format!(
-            "{} [{}] title: {}\n",
-            self.container.short_id,
-            self.container.state.as_str(),
-            self.container.title
-        );
-        self.rollup
-            .to_lines()
-            .iter()
-            .for_each(|line| text.push_str(&format!("{line}\n")));
-        append_dangling(&mut text, &self.dangling);
-        text
-    }
-}
-
-fn append_dangling(text: &mut String, dangling: &[crate::domain::identity::IssueId]) {
-    if !dangling.is_empty() {
-        let ids = dangling.iter().map(|id| id.as_str()).collect::<Vec<_>>();
-        let _ = writeln!(text, "dangling: {}", ids.join(","));
-    }
-}
-
 /// The issue-list text of `issues`: `header(count)` and `Total: N` around the
 /// rows, or the rows alone under `quiet` (nothing when there are none).
 fn list_text<I: ListedIssue>(
@@ -233,55 +196,28 @@ impl HumanRender for IssueListing {
     }
 }
 
-/// The subset of issues a `jit query` leaf lists; it picks the human heading
-/// and columns.
-#[derive(Debug, Clone, Copy)]
-pub enum QuerySubset {
-    Available,
-    Strategic,
-    Closed,
-}
-
-impl QuerySubset {
-    fn header(self) -> &'static str {
-        match self {
-            Self::Available => "Available issues (unassigned, unblocked):",
-            Self::Strategic => "Strategic issues:",
-            Self::Closed => "Closed issues (Done or Rejected):",
-        }
-    }
-
-    fn columns(self) -> &'static [IssueColumn] {
-        match self {
-            Self::Available | Self::Strategic => &[IssueColumn::Priority],
-            Self::Closed => &[IssueColumn::State],
-        }
-    }
-}
-
-/// Response of `jit query available|strategic|closed`: an [`IssueListing`]
+/// Response of `jit query available`: an [`IssueListing`]
 /// under the subset's own human heading.
 #[derive(Serialize, JsonSchema)]
 #[serde(transparent)]
 pub struct SubsetListing {
     listing: IssueListing,
-    #[serde(skip)]
-    #[schemars(skip)]
-    subset: QuerySubset,
 }
 
 impl SubsetListing {
-    pub fn new(subset: QuerySubset, issues: Vec<Issue>, full: bool) -> Self {
+    pub fn new(issues: Vec<Issue>, full: bool) -> Self {
         Self {
             listing: IssueListing::new(issues, full),
-            subset,
         }
     }
 }
 
 impl HumanRender for SubsetListing {
     fn render_human(&self, mode: OutputMode) -> String {
-        let (header, columns) = (|_| self.subset.header().to_owned(), self.subset.columns());
+        let (header, columns) = (
+            |_| "Available issues (unassigned, unblocked):".to_owned(),
+            &[IssueColumn::Priority][..],
+        );
         match &self.listing {
             IssueListing::Summary(list) => list_text(header, &list.items, columns, mode.quiet),
             IssueListing::Full(list) => list_text(header, &list.items, columns, mode.quiet),
@@ -608,34 +544,6 @@ mod tests {
             .iter()
             .map(|title| crate::test_utils::fixture_issue((*title).to_owned(), String::new()))
             .collect()
-    }
-
-    #[test]
-    fn test_subset_listing_renders_each_subset_under_its_own_heading_and_columns() {
-        let listed = issues(&["One"]);
-        let render = |subset| {
-            SubsetListing::new(subset, listed.clone(), false).render_human(OutputMode::default())
-        };
-
-        let (available, closed) = (render(QuerySubset::Available), render(QuerySubset::Closed));
-
-        assert!(available.starts_with(QuerySubset::Available.header()));
-        assert!(closed.starts_with(QuerySubset::Closed.header()));
-        assert!(available.contains(&listed[0].priority.to_string()));
-        assert!(closed.contains(&listed[0].state.to_string()));
-        assert!(!available.contains(&listed[0].state.to_string()));
-    }
-
-    #[test]
-    fn test_subset_listing_serializes_as_the_plain_listing() {
-        let listed = issues(&["One"]);
-
-        let subset = SubsetListing::new(QuerySubset::Strategic, listed.clone(), true);
-
-        assert_eq!(
-            serde_json::to_value(subset).unwrap(),
-            serde_json::to_value(IssueListing::new(listed, true)).unwrap()
-        );
     }
 
     #[test]

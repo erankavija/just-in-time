@@ -1485,7 +1485,7 @@ mod derived_guidance_tests {
 
         assert_eq!(json.error.code, ErrorCode::IssueNotFound);
         assert_eq!(details_of(&json)["issue_id"], issue_id(7).to_string());
-        assert_suggestions(&json, &[&["query all"], &["Check", "issue ID"]]);
+        assert_suggestions(&json, &[&["issue list"], &["Check", "issue ID"]]);
         assert_eq!(json.error.message, error.to_string());
     }
 
@@ -1515,7 +1515,7 @@ mod derived_guidance_tests {
             &[
                 &["graph deps", &issue],
                 &["validate", "missing dependency", &missing],
-                &["issue assign", &issue],
+                &["issue update", &issue],
             ],
         );
     }
@@ -1658,7 +1658,7 @@ mod derived_guidance_tests {
             details["issue_id"], "ghost",
             "the dominant edge's own details survive"
         );
-        assert_suggestions(&json, &[&["query all"], &["Check", "issue ID"]]);
+        assert_suggestions(&json, &[&["issue list"], &["Check", "issue ID"]]);
     }
 
     #[test]
