@@ -598,17 +598,16 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                 .and_then(|path| self.locate_document(path).ok())
                 .is_some_and(|location| location.file.exists())
         };
-        // A working-tree document recorded without assets (an owned file, or a
-        // reference added unscanned) is scanned now; its local assets are
-        // judged like recorded ones.
+        // A working-tree document's assets are discovered from its current
+        // content; a pinned reference's recorded assets were scanned from the
+        // content its commit fixes.
         let scanner =
             crate::document::AssetScanner::new(crate::document::AdapterRegistry::with_builtins());
         let assets = all_documents
             .iter()
             .zip(&readings)
             .map(|((_, document), reading)| {
-                if !(document.assets.is_empty() && matches!(reading, CheckedDocument::WorkingTree))
-                {
+                if !matches!(reading, CheckedDocument::WorkingTree) {
                     return document.assets.clone();
                 }
                 self.locate_document(&document.path)

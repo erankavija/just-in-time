@@ -105,3 +105,36 @@ fn test_validate_resolves_a_store_document_link_into_the_code_checkout() {
         "{findings:?}"
     );
 }
+
+/// An image added to an unpinned reference after `doc add` scanned it is
+/// judged from the document's current content.
+#[test]
+fn test_validate_reports_a_missing_image_added_after_the_document_was_scanned() {
+    let cli = JitCli::initialised().unwrap();
+    let id = cli.create_issue(["--title", "Documented"]).unwrap();
+    let document = cli.root().join("docs/ref.md");
+    fs::create_dir_all(document.parent().unwrap()).unwrap();
+    fs::write(cli.root().join("docs/present.png"), b"png").unwrap();
+    fs::write(&document, "# Notes\n\n![present](present.png)\n").unwrap();
+    cli.run(["doc", "add", &id, "docs/ref.md"]).unwrap();
+    fs::write(
+        &document,
+        "# Notes\n\n![present](present.png)\n\n![new](missing.png)\n",
+    )
+    .unwrap();
+
+    let findings = document_link_findings(&cli, &["validate", "--json"]);
+
+    assert!(
+        findings
+            .iter()
+            .any(|message| message.contains("docs/ref.md'") && message.contains("missing.png")),
+        "{findings:?}"
+    );
+    assert!(
+        findings
+            .iter()
+            .all(|message| !message.contains("present.png")),
+        "{findings:?}"
+    );
+}

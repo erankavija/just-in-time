@@ -644,13 +644,11 @@ wire_vocabulary! {
         /// A state-mutating command was refused because it ran inside a linked
         /// non-primary checkout whose write stance refuses one.
         LinkedCheckoutWriteRefused = "LINKED_CHECKOUT_WRITE_REFUSED",
-        /// No resolution route found the requested profile.
         /// Profile planning or final-state validation rejected the operation.
         ProfileConflict = "PROFILE_CONFLICT",
         /// A profile application was refused because a path it writes differs
         /// from `HEAD`.
         ProfileUncommittedTargets = "PROFILE_UNCOMMITTED_TARGETS",
-        /// A gate-preset command failed.
         /// An issue item-address lookup failed before resolving an item.
         ItemNotFound = "ITEM_NOT_FOUND",
         /// A profile command failed without a more specific public classification.
