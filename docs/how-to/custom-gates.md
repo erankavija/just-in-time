@@ -879,8 +879,8 @@ template in `.jit/templates.toml`, along with the gate keys that template names
 
 Capture a repeated gate set — a Rust CI bundle, a security review, your team's
 standard workflow — as a TOML file in `.jit/config/gate-presets/`. The file's
-`name` equals its filename stem, and `gates` lists registry keys. This is
-`.jit/config/gate-presets/rust-ci.toml`:
+`name` equals its filename stem, and `gates` lists registry keys. Save this as
+`rust-ci.toml`:
 
 ```toml
 name = "rust-ci"
