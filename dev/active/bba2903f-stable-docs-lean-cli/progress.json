@@ -153,6 +153,11 @@
       "kind": "data model",
       "issue": "a69e3988",
       "decision": "Owner: gate presets become TOML (no JSON fallback)."
+    },
+    {
+      "kind": "rework limit",
+      "issue": "a69e3988",
+      "decision": "Owner: delete the stored asset list (archival-era, not perf); validation scans content (working tree or pinned commit); fresh Opus worker. Lead strips 'assets' arrays from 42 issue records at landing."
     }
   ],
   "rework_counts": {
@@ -160,7 +165,7 @@
     "0efc3ea2": 1,
     "f8077672": 2,
     "5e925051": 2,
-    "a69e3988": 1
+    "a69e3988": 2
   },
   "surfaced_pitfalls": [
     "ed7f6f5f left archival code paths that no longer run (owner-stripping and archiving owned documents by location are gone; doc conformance removed). 0efc3ea2 deletes the remainder.",
@@ -218,6 +223,12 @@
       "model": "gpt-6-luna",
       "effort": "xhigh",
       "reason": "owner-directed event retirement, narrow footprint"
+    },
+    {
+      "issue": "a69e3988",
+      "vendor": "claude",
+      "model": "opus",
+      "reason": "post-limit redesign, owner's choice"
     }
   ],
   "review_rounds": {
@@ -275,11 +286,32 @@
         "verdict": "pass",
         "note": "after owner-directed issue_released retirement"
       }
+    ],
+    "a69e3988": [
+      {
+        "round": 1,
+        "findings": 3
+      },
+      {
+        "round": 2,
+        "findings": 2
+      },
+      {
+        "round": 3,
+        "findings": 2,
+        "note": "limit reached"
+      }
     ]
   },
   "worktree_policy": "User directive (session 2): reuse /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2 for every remaining task on a new branch worktree-agent-<id> cut from main; keep target/, clean the rest; no cache-pool seed or reclaim.",
   "pending_for_47f1f24a": [
     "Slugs may be written to the issue record's top-level `slug` field (gf2 did this by hand for 257 issues; validate passes). A slug may not start with a digit: a directory slug part starting with a digit needs a renamed slug, which changes the resolved directory name."
   ],
-  "parallelism": "Owner approved running a69e3988 in parallel with 5e925051 (second worktree agent-a69e3988)."
+  "parallelism": "Owner approved running a69e3988 in parallel with 5e925051 (second worktree agent-a69e3988).",
+  "landing_repairs": {
+    "a69e3988": [
+      "drop 22 gate_definition_* lines from .jit/events.jsonl",
+      "strip documents[].assets from 42 .jit/issues records"
+    ]
+  }
 }
