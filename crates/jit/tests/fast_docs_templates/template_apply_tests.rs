@@ -1047,7 +1047,7 @@ applies_to  = ["epic"]
     // The malformed-preset load error PROPAGATES rather than being swallowed as
     // "not a preset".
     assert!(
-        format!("{err:#}").contains("repo-validate.json"),
+        format!("{err:#}").contains("repo-validate.toml"),
         "apply must surface the malformed-preset error: {err:#}"
     );
 
