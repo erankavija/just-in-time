@@ -2270,10 +2270,6 @@ mod recovery_dispatch_tests {
                 "status",
                 "Repository summary differs from issue, gate, and lease status.",
             ),
-            (
-                "validate",
-                "Repository integrity differs from config-file validation.",
-            ),
         ];
         let allowed = distinct_capabilities
             .iter()
