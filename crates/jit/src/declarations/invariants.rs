@@ -87,9 +87,7 @@ struct RawInvariantsFile {
 ///
 /// Entries keep their authored order, so a round trip through
 /// [`InvariantRegistry::from_toml_str`] returns the same registry. An empty
-/// registry renders as the empty array rather than as nothing, which is what
-/// initialization writes: the file is present and declares no invariant, so the
-/// `invariant` kind resolves against a registry that exists.
+/// registry renders as the empty array rather than as nothing.
 pub fn serialize_invariant_registry(
     registry: &InvariantRegistry,
 ) -> Result<Vec<u8>, InvariantConfigError> {

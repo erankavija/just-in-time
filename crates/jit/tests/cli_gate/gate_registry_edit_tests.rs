@@ -9,18 +9,20 @@ use std::fs;
 const REVIEW_GATE: &str = "[[gates]]\nkey = \"review\"\ntitle = \"Review\"\n\
                            description = \"Review\"\nstage = \"postcheck\"\nmode = \"manual\"\n";
 
-/// Adding a gate to `.jit/gates.toml` makes it requirable on the next command;
-/// removing it makes the next requirement fail as not found.
+/// A gate appended to the `.jit/gates.toml` that `jit init` wrote is
+/// requirable on the next command; removing it makes the next requirement
+/// fail as not found.
 #[test]
 fn test_gate_add_follows_each_edit_of_gates_toml() {
     let cli = JitCli::initialised().unwrap();
     let gates = cli.root().join(".jit/gates.toml");
+    let initialised = fs::read_to_string(&gates).unwrap();
     let id = cli.create_issue(["--title", "Gated"]).unwrap();
 
-    fs::write(&gates, REVIEW_GATE).unwrap();
+    fs::write(&gates, format!("{initialised}\n{REVIEW_GATE}")).unwrap();
     cli.run(["gate", "add", &id, "review"]).unwrap();
 
-    fs::write(&gates, "gates = []\n").unwrap();
+    fs::write(&gates, &initialised).unwrap();
     let other = cli.create_issue(["--title", "Other"]).unwrap();
     let refused = cli
         .command(["gate", "add", &other, "review", "--json"])

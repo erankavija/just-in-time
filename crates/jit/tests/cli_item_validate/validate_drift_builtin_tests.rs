@@ -140,7 +140,7 @@ fn test_validate_clean_when_no_invariant_is_declared() {
     // declared and the drift pass is dormant. `jit validate` must report ZERO
     // enforcement-drift findings.
     let registry = std::fs::read_to_string(cli.root().join(".jit/invariants.toml")).unwrap();
-    assert!(!registry.contains("[[invariants]]"));
+    assert!(!registry.lines().any(|line| line.trim() == "[[invariants]]"));
 
     let (succeeded, json) = validate_report(&cli.command(["validate", "--json"]).output().unwrap());
     let messages = finding_messages(&json);

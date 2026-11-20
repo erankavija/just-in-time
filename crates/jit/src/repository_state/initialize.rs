@@ -20,8 +20,16 @@ use std::collections::BTreeMap;
 
 use crate::config::ProjectName;
 use crate::config_manager::namespaces_from_config;
-use crate::declarations::invariants::{serialize_invariant_registry, InvariantRegistry};
-use crate::declarations::{serialize_gate_registry, GateRegistry};
+
+/// The `gates.toml` initialization writes: no gate, and a document an
+/// appended `[[gates]]` table extends.
+const GATES_SCAFFOLD: &str =
+    "# Gate registry: declare each gate as a [[gates]] table, then run `jit validate`.\n";
+
+/// The `invariants.toml` initialization writes: no invariant, and a document
+/// an appended `[[invariants]]` table extends.
+const INVARIANTS_SCAFFOLD: &str =
+    "# Invariant registry: declare each invariant as an [[invariants]] table, then run `jit validate`.\n";
 use crate::domain::identity::ProfileId;
 use crate::domain::{
     EventBody, ProfileLifecycleOperation, ProfileLifecycleProfile, ProfileLifecycleStatus,
@@ -232,10 +240,8 @@ impl InitializationScaffold {
             config,
             index: fresh_index_bytes()
                 .map_err(|error| InitializationError::Config(error.to_string()))?,
-            gates: serialize_gate_registry(&GateRegistry::default())
-                .map_err(|error| InitializationError::Config(error.to_string()))?,
-            invariants: serialize_invariant_registry(&InvariantRegistry::empty())
-                .map_err(|error| InitializationError::Config(error.to_string()))?,
+            gates: GATES_SCAFFOLD.as_bytes().to_vec(),
+            invariants: INVARIANTS_SCAFFOLD.as_bytes().to_vec(),
             rules: serialized.rules_toml.into_bytes(),
             schemas,
             profile,

@@ -243,17 +243,11 @@ impl JitCli {
         serde_json::from_str(&stdout).context("parse jit --json output")
     }
 
-    /// Append `[[gates]]` TOML to `.jit/gates.toml`, dropping the empty
-    /// `gates = []` array `jit init` writes.
+    /// Append `[[gates]]` TOML to `.jit/gates.toml`, as an author adds a gate.
     pub fn declare_gates(&self, toml: &str) -> Result<&Self> {
         let path = self.root().join(".jit/gates.toml");
         let existing = std::fs::read_to_string(&path).unwrap_or_default();
-        let kept: String = existing
-            .lines()
-            .filter(|line| line.trim() != "gates = []")
-            .map(|line| format!("{line}\n"))
-            .collect();
-        std::fs::write(&path, format!("{kept}\n{toml}\n")).context("write .jit/gates.toml")?;
+        std::fs::write(&path, format!("{existing}\n{toml}\n")).context("write .jit/gates.toml")?;
         Ok(self)
     }
 
