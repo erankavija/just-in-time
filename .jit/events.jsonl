@@ -26692,3 +26692,9 @@
 {"gate_key":"code-review","id":"89dc3ad1-8bab-42ad-979e-1b3c4b521e04","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-19T22:24:39.771986125Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"fd39e9b2-64e8-4f8d-9ce6-68490516a1cb","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-19T22:24:51.550141485Z","to":"done","type":"issue_state_changed"}
 {"id":"08c59db3-dd31-4697-8d0e-1359856a77a6","issue_id":"f8077672-fac7-4112-9f61-8256de02fae4","timestamp":"2026-11-19T22:24:51.550141485Z","type":"issue_completed"}
+{"from":"ready","id":"249b2e06-3702-4280-9b9e-36cf49c34aae","issue_id":"a69e3988-5fe2-44b5-9817-81dedc25e431","timestamp":"2026-11-19T23:00:19.522459738Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:lead-bba2903f","id":"7cc1d4ce-7e74-4a0b-bef8-e51a18130453","issue_id":"a69e3988-5fe2-44b5-9817-81dedc25e431","timestamp":"2026-11-19T23:00:19.522459738Z","type":"issue_claimed"}
+{"fields":["description"],"id":"2169572e-5348-4c7a-937c-47484251d68d","issue_id":"5e925051-2ab9-46bd-9e25-b4061f895f0e","timestamp":"2026-11-20T19:15:57.693300933Z","type":"issue_updated","updated_by":"issue-update"}
+{"id":"e6562f2a-18e6-4a46-adbd-865178a1bd46","issue_id":"77194044-ca01-4ca6-8463-198c4c876a11","priority":"normal","timestamp":"2026-11-20T19:16:37.439895061Z","title":"Demo script and sw-with-children eval run clean on the current CLI","type":"issue_created"}
+{"fields":["labels"],"id":"3d3c7425-bfe1-414f-9f3d-104561151512","issue_id":"77194044-ca01-4ca6-8463-198c4c876a11","timestamp":"2026-11-20T19:16:43.055438Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["dependencies"],"id":"71c1b9fb-6fe8-4350-89c3-2c2a14c63225","issue_id":"bba2903f-10ea-4721-ac0d-18c611b9d9de","timestamp":"2026-11-20T19:16:43.438057244Z","type":"issue_updated","updated_by":"dependency-add"}

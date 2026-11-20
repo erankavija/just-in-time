@@ -60,7 +60,7 @@
           "id": "a69e3988-5fe2-44b5-9817-81dedc25e431",
           "short_id": "a69e3988",
           "title": "Registries are edited as TOML and checked by one validation command",
-          "status": "pending"
+          "status": "in_progress"
         }
       ]
     },
@@ -74,6 +74,17 @@
           "status": "pending"
         }
       ]
+    },
+    {
+      "wave_number": 7,
+      "issues": [
+        {
+          "id": "77194044-ca01-4ca6-8463-198c4c876a11",
+          "short_id": "77194044",
+          "title": "Demo script and sw-with-children eval run clean on the current CLI",
+          "status": "pending"
+        }
+      ]
     }
   ],
   "created_during_execution": [
@@ -82,6 +93,12 @@
       "title": "Pin cargo-nextest 0.9.152",
       "status": "done",
       "note": "Made a dependency of the epic so the graph stays connected."
+    },
+    {
+      "short_id": "77194044",
+      "title": "Demo script and sw-with-children eval run clean on the current CLI",
+      "status": "pending",
+      "note": "Owner chose a task inside the epic; found by a69e3988's docs sweep."
     }
   ],
   "escalations": [
@@ -106,6 +123,31 @@
       "kind": "tracker data",
       "issue": "0efc3ea2",
       "decision": "User approved dropping 88 artifact_archive_executed lines from .jit/events.jsonl (7718097a8)."
+    },
+    {
+      "kind": "interface",
+      "issue": "a69e3988",
+      "decision": "Owner: validate drops external-URL checks and ureq; broken links are errors for non-terminal issues, warnings for terminal ones; risky-path advisory dropped."
+    },
+    {
+      "kind": "event vocabulary",
+      "issue": "5e925051",
+      "decision": "Owner: retire issue_released with issue release; REQ-05 amended; drop 4 log lines at landing."
+    },
+    {
+      "kind": "event vocabulary",
+      "issue": "a69e3988",
+      "decision": "Owner: retire gate_definition_* events; drop 22 log lines at landing."
+    },
+    {
+      "kind": "interface",
+      "issue": "a69e3988",
+      "decision": "issue status --json on unmet gate: same status object on stdout, exit 4; failure envelope only for real errors (lead recommendation, owner asked; pending explicit confirmation)."
+    },
+    {
+      "kind": "scope",
+      "issue": "77194044",
+      "decision": "Owner: stray demo-script and eval failures become a task inside the epic."
     }
   ],
   "rework_counts": {
@@ -208,5 +250,6 @@
   "worktree_policy": "User directive (session 2): reuse /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2 for every remaining task on a new branch worktree-agent-<id> cut from main; keep target/, clean the rest; no cache-pool seed or reclaim.",
   "pending_for_47f1f24a": [
     "Slugs may be written to the issue record's top-level `slug` field (gf2 did this by hand for 257 issues; validate passes). A slug may not start with a digit: a directory slug part starting with a digit needs a renamed slug, which changes the resolved directory name."
-  ]
+  ],
+  "parallelism": "Owner approved running a69e3988 in parallel with 5e925051 (second worktree agent-a69e3988)."
 }

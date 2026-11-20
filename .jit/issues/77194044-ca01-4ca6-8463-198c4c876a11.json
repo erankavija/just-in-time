@@ -1,0 +1,27 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-20T19:16:37.439895061Z",
+  "dependencies": [],
+  "description": "Repair two repository scripts that fail on the current CLI, so every script and skill eval this repository ships runs clean after the command-surface cleanup.\n\n## Background\n\nA documentation sweep during `a69e3988` found two failures that predate it and involve no command this epic removes:\n\n- `scripts/agent-init-demo-project.sh` passes `--desc` to a command that no longer accepts that flag, so the script stops after its gate step.\n- The `sw-with-children` eval in `.agents/skills/` fails because `jit dep add` refuses a redundant edge the eval tries to add.\n\n## Success Criteria\n\n- [hard] REQ-01: `scripts/agent-init-demo-project.sh` runs to completion against this repository's binary and exits 0.\n- [hard] REQ-02: The `sw-with-children` skill eval runs to completion and passes; its fixture adds only edges `jit dep add` accepts.\n- [hard] REQ-03: Neither change alters CLI behaviour; only the script and the eval fixture change.\n\n## Notes\n\nLands after `5e925051` and `a69e3988`, whose command removals these scripts must also respect.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-20T19:16:37.439895061Z",
+  "gates_required": [
+    "code-review",
+    "cargo-ci"
+  ],
+  "gates_status": {},
+  "id": "77194044-ca01-4ca6-8463-198c4c876a11",
+  "labels": [
+    "type:task",
+    "epic:stable-docs-lean-cli",
+    "milestone:v1.0",
+    "component:docs",
+    "satisfies:bba2903f/REQ-12"
+  ],
+  "priority": "normal",
+  "slug": "demo-and-eval-repair",
+  "state": "ready",
+  "title": "Demo script and sw-with-children eval run clean on the current CLI",
+  "updated_at": "2026-11-20T19:16:43.055438Z"
+}
