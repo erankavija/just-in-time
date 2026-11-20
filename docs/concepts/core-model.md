@@ -1178,18 +1178,16 @@ not-found error.
 - Use `jit claim acquire <issue-id>` for an exclusive lease before work starts
 - If no ready issues, `claim-next` returns an error
 
-### Clearing ownership
+### Returning work to the ready queue
 
-Clear an assignee through the update command:
+Clear the assignee and restore `ready` through the update command:
 
 ```bash
-jit issue update abc123 --unassign
+jit issue update abc123 --unassign --state ready
 ```
 
-This records an assignee update without changing the issue's state. A ready,
-unblocked issue becomes available after its assignee is cleared. To return work
-from `in_progress` to `ready`, request that state explicitly with
-`jit issue update abc123 --unassign --state ready`.
+An unblocked issue becomes available again to `query available` and `issue claim-next`.
+Omit `--state ready` to clear only the assignee and preserve the current state.
 
 Use `jit claim release` separately to release an advisory lease.
 
@@ -1235,7 +1233,7 @@ match. Use a separate query plus a lease when the selection must be exclusive.
 ISSUE=$(jit issue claim-next agent:worker-1)
 timeout 300 work_on_issue "$ISSUE" || {
   # Timeout exceeded, release for others
-  jit issue update "$ISSUE" --unassign
+  jit issue update "$ISSUE" --unassign --state ready
 }
 ```
 

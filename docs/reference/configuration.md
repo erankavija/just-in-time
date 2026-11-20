@@ -402,7 +402,8 @@ gate-definition changes that affect issues requiring the gate.
 
 `jit issue claim` has a separate claim-availability check that refuses another
 agent's active lease regardless of this mode. Clear an assignee through
-`jit issue update <id> --unassign`; it follows the same write lease policy.
+`jit issue update <id> --unassign --state ready` to return work to the available
+queue; it follows the same write lease policy.
 
 System-derived writes do not check leases on the issues they update. This
 includes readiness corrections of dependents, dependent rewrites after

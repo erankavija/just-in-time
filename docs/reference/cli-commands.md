@@ -728,6 +728,8 @@ unapplied.
 
 ```bash
 jit issue update abc123 --state in_progress --assignee agent:worker-1
+# Return work to the available queue
+jit issue update abc123 --unassign --state ready
 jit issue update abc123 --description "New text"
 jit issue update abc123 --append-description "Follow-up note"
 cat notes.txt | jit issue update abc123 --append-description-file -

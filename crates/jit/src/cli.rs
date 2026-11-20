@@ -887,7 +887,7 @@ pub enum IssueCommands {
         #[arg(long)]
         assignee: Option<String>,
 
-        /// Clear assignee
+        /// Clear assignee; add --state ready to return work to the available queue
         #[arg(long)]
         unassign: bool,
 
@@ -1836,7 +1836,8 @@ pub enum ClaimCommands {
     /// a lease on an issue at a time, preventing conflicting edits.
     ///
     /// A work lease, not issue assignment — for simple assignee bookkeeping,
-    /// see `jit issue update --assignee` / `jit issue update --unassign`.
+    /// see `jit issue update <id> --assignee <who>` /
+    /// `jit issue update <id> --unassign --state ready`.
     ///
     /// Examples:
     ///   jit claim acquire abc123 --ttl 600        # 10-minute lease
@@ -1866,7 +1867,8 @@ pub enum ClaimCommands {
     /// recorded in the audit trail. Errors if the issue has no active lease.
     ///
     /// A work lease, not issue assignment — for simple assignee bookkeeping,
-    /// see `jit issue update --assignee` / `jit issue update --unassign`.
+    /// see `jit issue update <id> --assignee <who>` /
+    /// `jit issue update <id> --unassign --state ready`.
     ///
     /// Examples:
     ///   jit claim release abc123          # release whatever lease is active on issue abc123
@@ -2676,30 +2678,65 @@ mod recovery_dispatch_tests {
         }
         let command = Cli::command();
         walk(&command);
-        let grouped = command
-            .get_subcommands()
-            .flat_map(|group| group.get_subcommands())
-            .collect::<Vec<_>>();
-        let arguments = |command: &clap::Command| {
+        fn descendants(command: &clap::Command) -> Vec<&clap::Command> {
             command
-                .get_arguments()
-                .map(|arg| arg.get_id().to_string())
-                .collect::<std::collections::BTreeSet<_>>()
-        };
-        for top in command
-            .get_subcommands()
-            .filter(|top| !top.has_subcommands())
-        {
-            // Repository status/validation differ from the grouped capabilities.
-            assert!(
-                !grouped
-                    .iter()
-                    .any(|leaf| leaf.get_name() == top.get_name()
-                        && arguments(leaf) == arguments(top)),
-                "{}",
-                top.get_name()
-            );
+                .get_subcommands()
+                .flat_map(|subcommand| std::iter::once(subcommand).chain(descendants(subcommand)))
+                .collect()
         }
+        // Retained by the plan's "unchanged" row; each names a distinct capability.
+        let distinct_capabilities = [
+            (
+                "apply",
+                "Graph templates differ from profile packages and gate presets.",
+            ),
+            (
+                "claim",
+                "The lease command group differs from issue assignment.",
+            ),
+            (
+                "status",
+                "Repository summary differs from issue, gate, and lease status.",
+            ),
+            (
+                "validate",
+                "Repository integrity differs from config-file validation.",
+            ),
+        ];
+        let allowed = distinct_capabilities
+            .iter()
+            .map(|(name, reason)| {
+                assert!(!reason.is_empty());
+                name.to_string()
+            })
+            .collect::<BTreeSet<_>>();
+        let collisions = |command: &clap::Command| {
+            let grouped = command
+                .get_subcommands()
+                .flat_map(descendants)
+                .map(clap::Command::get_name)
+                .collect::<BTreeSet<_>>();
+            command
+                .get_subcommands()
+                .filter(|top| grouped.contains(top.get_name()))
+                .map(|top| top.get_name().to_string())
+                .collect::<BTreeSet<_>>()
+        };
+        assert_eq!(collisions(&command), allowed);
+        let with_list = command.clone().subcommand(
+            IssueFilterArgs::augment_args(clap::Command::new("list")).arg(
+                Arg::new("full")
+                    .long("full")
+                    .action(clap::ArgAction::SetTrue),
+            ),
+        );
+        assert_eq!(
+            collisions(&with_list)
+                .difference(&allowed)
+                .cloned()
+                .collect::<BTreeSet<_>>(),
+            BTreeSet::from(["list".to_string()])
+        );
     }
 
     #[test]

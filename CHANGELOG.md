@@ -16,8 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gate eval` → `gate evaluate`; `dependency` → `dep`; `document` → `doc`;
   `graph dependencies` → `graph deps`; `graph downstream` → `graph rdeps`;
   `issue assign` → `issue update <id> --assignee <who>`;
-  `issue unassign` and `issue release` → `issue update <id> --unassign`
-  (request `--state ready` explicitly when returning work to the ready queue);
+  `issue unassign` → `issue update <id> --unassign`;
+  `issue release` → `issue update <id> --unassign --state ready`;
   `issue children` → `graph deps <id> --depth 1`;
   `issue progress` → `query count --by state --container <id>`;
   `gate evaluate-all` and `gate evaluate-many` → shell loops over `gate evaluate`.
