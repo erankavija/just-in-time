@@ -1,176 +1,25 @@
-//! Gate definitions, presets, status and evaluation.
+//! Gate requirements, status and evaluation.
 
 use super::{
     count_message, resolve_gate_key, resolve_gate_key_for, resolve_issue, CommandContext,
     HandlerResult, HandlerStore, Outcome,
 };
-use crate::cli::{GateCommands, PresetCommands};
-use crate::commands::{FieldEdit, GateStatusArgumentsTransposedError, GateUpdate};
-use crate::commands::{GateStatusEntry, NamedGateRun};
-use crate::declarations::{GateChecker, GateMode, GateStage};
+use crate::cli::GateCommands;
+use crate::commands::GateStatusArgumentsTransposedError;
+use crate::commands::NamedGateRun;
 use crate::domain::identity::{GateKey, GateRunId, IssueId};
-use crate::domain::{GateRunResult, GateRunStatus, GateStatus};
+use crate::domain::{GateRunStatus, GateStatus};
 use crate::errors::InvalidArgumentError;
 use crate::output::failure::classify;
 use crate::output::gate::{
-    ForIssue, GateAddResponse, GateDefinitionResponse, GateEvaluateAllResponse,
-    GateEvaluateResponse, GateFailResponse, GateMutationResponse, GateNeverRun,
-    GatePresetApplyResponse, GatePresetCreateResponse, GatePresetError, GatePresetShowResponse,
-    GatePresetSuccess, GateRunAbsent, GateStatusOutput,
+    ForIssue, GateAddResponse, GateEvaluateAllResponse, GateEvaluateResponse, GateFailResponse,
+    GateNeverRun, GateRunAbsent, GateStatusOutput,
 };
 use crate::output::{
-    BatchTarget, ErrorCode, GateCheckAllResponse, GateCheckSummary, GateDefinition,
-    GateEvaluateManyResponse, GateEvaluateManyResult, GateFindingsResponse, GateFlatReportResponse,
-    GateListResponse, GatePresetListResponse, GateRunHistoryResponse, GateRunSummary, SummaryLine,
+    BatchTarget, ErrorCode, GateEvaluateManyResponse, GateEvaluateManyResult, GateFindingsResponse,
+    GateFlatReportResponse, GateRunHistoryResponse, GateRunSummary, SummaryLine,
 };
-use std::collections::HashMap;
 use std::str::FromStr;
-
-fn parse_env(env: Vec<String>) -> anyhow::Result<HashMap<String, String>> {
-    env.into_iter()
-        .map(|pair| {
-            pair.split_once('=')
-                .map(|(key, value)| (key.to_owned(), value.to_owned()))
-                .ok_or_else(|| {
-                    InvalidArgumentError::new(format!(
-                        "Invalid --env format '{}': expected KEY=VALUE",
-                        pair
-                    ))
-                    .into()
-                })
-        })
-        .collect()
-}
-
-fn field_edit<T>(set: Option<T>, clear: bool, flag: &str) -> anyhow::Result<FieldEdit<T>> {
-    match (set, clear) {
-        (Some(_), true) => Err(InvalidArgumentError::new(format!(
-            "--{flag} and --clear-{flag} are mutually exclusive; provide only one."
-        ))
-        .into()),
-        (Some(value), false) => Ok(FieldEdit::Set(value)),
-        (None, true) => Ok(FieldEdit::Clear),
-        (None, false) => Ok(FieldEdit::Keep),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn define<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    key: String,
-    title: String,
-    description: String,
-    stage: GateStage,
-    mode: Option<GateMode>,
-    auto: bool,
-    checker_command: Option<String>,
-    timeout: u64,
-    working_dir: Option<String>,
-    pass_context: bool,
-    prompt: Option<String>,
-    prompt_file: Option<String>,
-    env: Vec<String>,
-    priority: u32,
-) -> HandlerResult<GateMutationResponse> {
-    let key = key.parse()?;
-    let mode = if auto {
-        GateMode::Auto
-    } else {
-        match mode {
-            Some(GateMode::Manual) if checker_command.is_some() => {
-                return Err(InvalidArgumentError::new(format!(
-                    "--mode manual conflicts with --checker-command for gate '{}': a manual gate cannot have a checker. Drop --checker-command, or omit --mode to define an automated gate.", key
-                )).into());
-            }
-            Some(explicit) => explicit,
-            None if checker_command.is_some() => GateMode::Auto,
-            None => GateMode::Manual,
-        }
-    };
-    let env = parse_env(env)?;
-    let checker = checker_command.map(|command| GateChecker::Exec {
-        command,
-        timeout_seconds: timeout,
-        working_dir,
-        env,
-        pass_context,
-        prompt,
-        prompt_file,
-    });
-    ctx.executor
-        .gates()
-        .define_gate(&key, title, description, stage, mode, checker, priority)?;
-    Ok(GateMutationResponse::new(key, "Defined").into())
-}
-
-#[allow(clippy::too_many_arguments)]
-fn update<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    key: String,
-    title: Option<String>,
-    description: Option<String>,
-    stage: Option<GateStage>,
-    mode: Option<GateMode>,
-    auto: bool,
-    checker_command: Option<String>,
-    timeout: Option<u64>,
-    working_dir: Option<String>,
-    clear_working_dir: bool,
-    pass_context: Option<bool>,
-    prompt: Option<String>,
-    clear_prompt: bool,
-    prompt_file: Option<String>,
-    clear_prompt_file: bool,
-    env: Vec<String>,
-    clear_env: bool,
-    priority: Option<u32>,
-) -> HandlerResult<GateDefinitionResponse> {
-    let key = key.parse()?;
-    let working_dir = field_edit(working_dir, clear_working_dir, "working-dir")?;
-    let prompt = field_edit(prompt, clear_prompt, "prompt")?;
-    let prompt_file = field_edit(prompt_file, clear_prompt_file, "prompt-file")?;
-    let env = if env.is_empty() {
-        None
-    } else {
-        Some(parse_env(env)?)
-    };
-    let update = GateUpdate {
-        title,
-        description,
-        stage,
-        mode: if auto { Some(GateMode::Auto) } else { mode },
-        priority,
-        checker_command,
-        timeout,
-        working_dir,
-        pass_context,
-        prompt,
-        prompt_file,
-        env: field_edit(env, clear_env, "env")?,
-    };
-    if update.is_empty() {
-        return Err(InvalidArgumentError::new(
-            "no fields to update; provide at least one field to change \
-             (e.g. --title, --description, --mode, --checker-command)",
-        )
-        .into());
-    }
-    let (gate, warnings) = ctx.executor.gates().update_gate(&key, update)?;
-    let message = format!("Updated gate '{}'", gate.key);
-    Ok(
-        Outcome::success_with(GateDefinitionResponse::updated(gate), message)
-            .with_warnings(warnings),
-    )
-}
-
-fn remove<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    key: String,
-) -> HandlerResult<GateMutationResponse> {
-    let key = key.parse()?;
-    let warnings = ctx.executor.gates().remove_gate_definition(&key)?;
-    Ok(Outcome::from(GateMutationResponse::new(key, "Removed")).with_warnings(warnings))
-}
 
 fn add<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
@@ -187,145 +36,6 @@ fn add<S: HandlerStore>(
         Outcome::from(GateAddResponse::new(id, result.added, result.already_exist))
             .with_warnings(warnings),
     )
-}
-
-fn list<S: HandlerStore>(ctx: &CommandContext<'_, S>) -> HandlerResult<GateListResponse> {
-    let gates = ctx.executor.gates().list_gates()?;
-    let message = count_message(gates.len(), "", " gate definition(s)");
-    Ok(Outcome::success_with(
-        GateListResponse::new(gates.into_iter().map(GateDefinition::from).collect()),
-        message,
-    ))
-}
-
-fn show<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    key: String,
-) -> HandlerResult<GateDefinitionResponse> {
-    let gate = ctx.executor.gates().show_gate_definition(&key.parse()?)?;
-    let message = format!("Gate {}: {}", gate.key, gate.title);
-    Ok(Outcome::success_with(
-        GateDefinitionResponse::shown(gate),
-        message,
-    ))
-}
-
-fn preset_list<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-) -> HandlerResult<GatePresetListResponse> {
-    let presets = ctx.executor.gates().list_gate_presets()?;
-    let message = count_message(presets.len(), "", " preset(s)");
-    Ok(Outcome::success_with(
-        GatePresetListResponse::new(presets),
-        message,
-    ))
-}
-
-fn preset_show<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    name: String,
-) -> HandlerResult<GatePresetShowResponse> {
-    let preset = ctx.executor.gates().show_gate_preset(&name)?;
-    let message = format!("Preset {}: {}", preset.name, preset.description);
-    Ok(Outcome::success_with(preset.into(), message))
-}
-
-fn preset_create<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    from_issue: String,
-    name: String,
-) -> HandlerResult<GatePresetCreateResponse> {
-    let id = resolve_issue(ctx.executor, &from_issue)?;
-    let path = ctx.executor.gates().create_gate_preset(&name, &id)?;
-    let message = format!("Created preset '{}'", name);
-    Ok(Outcome::success_with(
-        GatePresetCreateResponse {
-            name,
-            path: path.display().to_string(),
-        },
-        message,
-    ))
-}
-
-fn preset_apply<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    name: String,
-    ids: Vec<String>,
-    timeout: Option<u64>,
-    no_precheck: bool,
-    no_postcheck: bool,
-    except: Vec<String>,
-) -> HandlerResult<GatePresetApplyResponse> {
-    let except = except
-        .into_iter()
-        .map(|key| key.parse())
-        .collect::<Result<Vec<GateKey>, _>>()?;
-    let mut report = GatePresetApplyResponse {
-        preset: name,
-        success: Vec::new(),
-        errors: Vec::new(),
-    };
-    let mut warnings = Vec::new();
-    for id in ids {
-        match resolve_issue(ctx.executor, &id).and_then(|id| {
-            ctx.executor.gates().apply_gate_preset(
-                &id,
-                &report.preset,
-                timeout,
-                no_precheck,
-                no_postcheck,
-                &except,
-            )
-        }) {
-            Ok((result, issue_warnings)) => {
-                warnings.extend(
-                    issue_warnings
-                        .into_iter()
-                        .map(|warning| format!("({id}): {warning}")),
-                );
-                report.success.push(GatePresetSuccess {
-                    issue_id: id,
-                    gates_added: result.added,
-                    already_existed: result.already_exist,
-                });
-            }
-            // Contention fails the run, so it exits as a lock timeout; a foreign
-            // lease is an authorization failure, not a per-gate error.
-            Err(error)
-                if crate::storage::is_lock_timeout(&error)
-                    || error
-                        .downcast_ref::<crate::errors::ForeignLeaseError>()
-                        .is_some() =>
-            {
-                return Err(error)
-            }
-            Err(error) => {
-                report.errors.push(GatePresetError {
-                    issue_id: id,
-                    error: error.to_string(),
-                });
-            }
-        }
-    }
-    let outcome = if report.errors.is_empty() {
-        let message = format!(
-            "Applied preset '{}' to {} issue(s)",
-            report.preset,
-            report.success.len()
-        );
-        Outcome::success_with(report, message)
-    } else {
-        Outcome::findings(
-            ErrorCode::PresetError,
-            SummaryLine::new(format!(
-                "Failed to apply preset '{}' to {} issue(s)",
-                report.preset,
-                report.errors.len()
-            )),
-            report,
-        )
-    };
-    Ok(outcome.with_warnings(warnings))
 }
 
 /// The last `tail` lines of `text`, or all of it without `--tail`.
@@ -492,75 +202,6 @@ fn gate_status<S: HandlerStore>(
     })
 }
 
-fn status_all<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    id: String,
-    full: bool,
-) -> HandlerResult<ForIssue<GateCheckAllResponse>> {
-    let issue_id = resolve_issue(ctx.executor, &id)?;
-    let gates = ctx.executor.gates();
-    let runs = gates.get_last_gate_runs_for_issue(&issue_id)?;
-    // Readiness across every required gate, automated and manual.
-    let statuses = gates.get_required_gate_statuses_for_issue(&issue_id)?;
-    let total = statuses.len();
-    let passed = statuses
-        .iter()
-        .filter(|(_, status)| *status == GateStatus::Passed)
-        .count();
-    let not_run: Vec<GateKey> = statuses
-        .iter()
-        .filter(|(_, status)| *status == GateStatus::Pending)
-        .map(|(key, _)| key.clone())
-        .collect();
-    let all_passed = total == passed;
-    let message = if all_passed {
-        format!("{passed}/{total} required gates passed")
-    } else {
-        format!(
-            "{passed}/{total} required gates passed ({} pending, {} failed)",
-            not_run.len(),
-            total - passed - not_run.len()
-        )
-    };
-    // Human output always shows each run's report text.
-    let summarize = |run: &GateRunResult| {
-        if full || !ctx.mode.json {
-            GateRunSummary::full(run)
-        } else {
-            GateRunSummary::lean(run)
-        }
-    };
-    let response = ForIssue {
-        issue_id,
-        response: GateCheckAllResponse::with_extras(
-            statuses
-                .into_iter()
-                .map(|(key, status)| GateStatusEntry {
-                    absent_run_id: runs
-                        .absent
-                        .iter()
-                        .find(|(absent, _)| absent == &key)
-                        .map(|(_, run)| run.clone()),
-                    key,
-                    status,
-                })
-                .collect(),
-            GateCheckSummary {
-                results: runs.recorded.iter().map(summarize).collect(),
-                passed,
-                total,
-                not_run,
-                all_passed,
-            },
-        ),
-    };
-    Ok(if all_passed {
-        Outcome::success_with(response, message)
-    } else {
-        Outcome::findings(ErrorCode::GateFailed, SummaryLine::new(message), response)
-    })
-}
-
 fn evaluate<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     id: String,
@@ -710,23 +351,10 @@ command_group! {
     command: GateCommands,
     storage: [HandlerStore],
     leaves: {
-        "gate_define" => GateCommands::Define { key, title, description, stage, mode, auto, checker_command, timeout, working_dir, pass_context, prompt, prompt_file, env, priority } => define(key, title, description, stage, mode, auto, checker_command, timeout, working_dir, pass_context, prompt, prompt_file, env, priority)
-            raises [AlreadyExists] -> GateMutationResponse,
-        "gate_update" => GateCommands::Update { key, title, description, stage, mode, auto, checker_command, timeout, working_dir, clear_working_dir, pass_context, prompt, clear_prompt, prompt_file, clear_prompt_file, env, clear_env, priority } => update(key, title, description, stage, mode, auto, checker_command, timeout, working_dir, clear_working_dir, pass_context, prompt, clear_prompt, prompt_file, clear_prompt_file, env, clear_env, priority) -> GateDefinitionResponse,
-        "gate_remove" => GateCommands::Remove { key } => remove(key) -> GateMutationResponse,
         "gate_add" => GateCommands::Add { id, gate_keys } => add(id, gate_keys) -> GateAddResponse,
-        "gate_list" => GateCommands::List => list() -> GateListResponse,
-        "gate_show" => GateCommands::Show { key } => show(key) -> GateDefinitionResponse,
-        "gate_preset_list" => GateCommands::Preset(PresetCommands::List) => preset_list() -> GatePresetListResponse,
-        "gate_preset_show" => GateCommands::Preset(PresetCommands::Show { name }) => preset_show(name) -> GatePresetShowResponse,
-        "gate_preset_apply" => GateCommands::Preset(PresetCommands::Apply { name, ids, timeout, no_precheck, no_postcheck, except }) => preset_apply(name, ids, timeout, no_precheck, no_postcheck, except)
-            findings PresetError "One or more preset targets failed; the findings report retains successful targets and per-target errors." -> GatePresetApplyResponse,
-        "gate_preset_create" => GateCommands::Preset(PresetCommands::Create { from_issue, name }) => preset_create(from_issue, name) -> GatePresetCreateResponse,
         "gate_status" => GateCommands::Status { id, gate_key, gate_flag, all, limit, status, stdout, stderr, tail, findings } => gate_status(id, gate_key, gate_flag, all, limit, status, stdout, stderr, tail, findings) -> GateStatusOutput
             as union [GateRunSummary, GateRunHistoryResponse, GateFlatReportResponse, GateFindingsResponse, GateNeverRun, GateRunAbsent]
             "Default shape: the gate's latest run. With --all or --limit: the count-wrapped run history. With --stdout, --stderr or --tail: the stored report text. With --findings: the structured findings and verdict. GateNeverRun when the selected gate has not run. GateRunAbsent when its state names a run whose record is absent.",
-        "gate_status-all" => GateCommands::StatusAll { id, full } => status_all(id, full)
-            findings GateFailed "One or more required gates have not passed." -> ForIssue<GateCheckAllResponse>,
         "gate_evaluate" => GateCommands::Evaluate { id, gate_key, gate_flag, by, force } => evaluate(id, gate_key, gate_flag, by, force)
             raises [GateFailed, RetryableConflict] -> GateEvaluateResponse,
         "gate_evaluate-all" => GateCommands::EvaluateAll { id, by, force } => evaluate_all(id, by, force)
@@ -751,6 +379,7 @@ mod tests {
     use crate::schema::OutputSchema;
     use crate::storage::InMemoryStorage;
     use crate::test_harness::seed_memory_repository_file;
+    use std::collections::HashMap;
 
     /// An executor whose one issue requires the manual gate `tests`; returns the issue id.
     fn requiring_manual_gate() -> (CommandExecutor<InMemoryStorage>, String) {
@@ -809,45 +438,6 @@ mod tests {
             tail: None,
             findings: false,
         }
-    }
-
-    #[test]
-    fn test_dispatch_status_all_with_an_unrun_gate_fails_with_the_report_in_error_details() {
-        let (executor, id) = requiring_manual_gate();
-
-        let (status, printed) =
-            run(&executor, GateCommands::StatusAll { id, full: false }).unwrap();
-
-        assert_eq!(status.code(), 4);
-        assert_eq!(printed["error"]["code"], "GATE_FAILED");
-        let details = &printed["error"]["details"];
-        assert_eq!(details["all_passed"], false);
-        assert_eq!(details["not_run"], serde_json::json!(["tests"]));
-        assert_eq!(details["gates"][0]["status"], "pending");
-    }
-
-    #[test]
-    fn test_dispatch_status_all_names_the_run_whose_record_is_absent() {
-        let executor = memory_executor(InMemoryStorage::new());
-        crate::test_harness::seed_memory_gate_keys(executor.storage(), &["tests".parse().unwrap()]);
-        let absent = crate::test_utils::gate_run_id(1);
-        let issue = crate::commands::test_helpers::seed_issue_naming_absent_runs(
-            executor.storage(),
-            1,
-            &[("tests", absent.clone())],
-        );
-
-        let (status, printed) = run(
-            &executor,
-            GateCommands::StatusAll {
-                id: issue.id.to_string(),
-                full: false,
-            },
-        )
-        .unwrap();
-
-        assert_eq!(status, ExitCode::Success.into(), "{printed}");
-        assert_eq!(printed["gates"][0]["absent_run_id"], absent.as_str());
     }
 
     #[test]
@@ -984,28 +574,7 @@ mod tests {
     #[test]
     fn test_output_schema_gate_leaves_publish_registered_response_types() {
         for (path, expected) in [
-            ("gate_define", OutputSchema::of::<GateMutationResponse>()),
-            ("gate_update", OutputSchema::of::<GateDefinitionResponse>()),
-            ("gate_remove", OutputSchema::of::<GateMutationResponse>()),
             ("gate_add", OutputSchema::of::<GateAddResponse>()),
-            ("gate_list", OutputSchema::of::<GateListResponse>()),
-            ("gate_show", OutputSchema::of::<GateDefinitionResponse>()),
-            (
-                "gate_preset_list",
-                OutputSchema::of::<GatePresetListResponse>(),
-            ),
-            (
-                "gate_preset_show",
-                OutputSchema::of::<GatePresetShowResponse>(),
-            ),
-            (
-                "gate_preset_apply",
-                OutputSchema::of::<GatePresetApplyResponse>(),
-            ),
-            (
-                "gate_preset_create",
-                OutputSchema::of::<GatePresetCreateResponse>(),
-            ),
             ("gate_evaluate", OutputSchema::of::<GateEvaluateResponse>()),
             (
                 "gate_evaluate-all",

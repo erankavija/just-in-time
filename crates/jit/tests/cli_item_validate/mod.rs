@@ -1,12 +1,11 @@
 mod decision_kind_tests;
 mod decision_risk_story_tests;
 mod derived_state_repair_tests;
-mod invariant_check_cli_tests;
+mod document_link_validate_tests;
 mod invariant_registry_story_tests;
 mod item_cli_tests;
 mod markdown_kind_source_path_tests;
 mod project_render_cli_tests;
-mod registry_json_tests;
 mod risk_kind_tests;
 mod type_hierarchy_fix_tests;
 mod validate_cli_rule_tests;

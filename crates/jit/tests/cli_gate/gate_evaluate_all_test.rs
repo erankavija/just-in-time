@@ -347,11 +347,13 @@ fn test_evaluate_many_reports_each_issue_and_continues_after_failure() {
 fn test_evaluate_many_strict_refuses_only_the_entry_another_agent_leases() {
     let cli = JitCli::initialised().unwrap();
     cli.init_git().unwrap().commit("init").unwrap();
-    let set = cli
-        .command(["config", "set", "worktree.enforce_leases", "strict"])
-        .output()
-        .unwrap();
-    assert!(set.status.success(), "{set:?}");
+    let config = cli.root().join(".jit/config.toml");
+    let declared = fs::read_to_string(&config).unwrap();
+    fs::write(
+        &config,
+        declared + "\n[worktree]\nenforce_leases = \"strict\"\n",
+    )
+    .unwrap();
     define_gate(&cli, "wave-gate", "true");
     let leased = create_issue_requiring(&cli, &["wave-gate"]);
     let unleased = create_issue_requiring(&cli, &["wave-gate"]);

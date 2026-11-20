@@ -15,8 +15,16 @@ fn repository_text(root: &std::path::Path, id: &str) -> [String; 3] {
 fn test_issue_update_rejected_label_leaves_gate_and_assignee_changes_unapplied() {
     let temp = JitCli::initialised().unwrap();
     let root = temp.root();
-    temp.run(["gate", "define", "review", "-t", "Review", "-d", "Review"])
-        .unwrap();
+    temp.declare_gates(
+        r#"[[gates]]
+key = "review"
+title = "Review"
+description = "Review"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
+    .unwrap();
     let id = temp.create_issue(["--title", "Target"]).unwrap();
     let before = repository_text(root, &id);
 

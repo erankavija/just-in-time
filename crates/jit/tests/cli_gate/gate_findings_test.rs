@@ -117,43 +117,6 @@ fn test_findings_surface_in_history_json() {
 }
 
 // ---------------------------------------------------------------------------
-// REQ-01: findings surface (and survive lean projection) in status-all
-// ---------------------------------------------------------------------------
-
-#[test]
-fn test_findings_survive_lean_projection_in_status_all() {
-    let temp = JitCli::initialised().unwrap();
-    // A PASSING checker whose stdout is dropped by the lean projection, but
-    // whose structured findings must be retained.
-    let checker = concat!(
-        "printf '%s\\n' ",
-        "'<<<JIT-FINDINGS-JSON' ",
-        r#"'{"verdict":"pass","summary":"all clear","findings":[]}' "#,
-        "'JIT-FINDINGS-JSON>>>'; exit 0"
-    );
-    define_auto_gate(&temp, "code-review", checker);
-    let id = create_issue_requiring(&temp, &["code-review"]);
-    run_gate_forced(&temp, &id, "code-review");
-
-    let out = temp
-        .command(["gate", "status-all", &id, "--json"])
-        .assert()
-        .get_output()
-        .stdout
-        .clone();
-    let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
-    let results = json["results"].as_array().unwrap();
-    let review = results
-        .iter()
-        .find(|r| r["key"] == "code-review")
-        .expect("code-review run present");
-    // Lean form drops stdout for a passing run...
-    assert!(review["stdout"].is_null());
-    // ...but the structured findings survive.
-    assert_eq!(review["findings"]["verdict"], "pass");
-}
-
-// ---------------------------------------------------------------------------
 // REQ-03: --findings text view prints only findings + verdict
 // ---------------------------------------------------------------------------
 

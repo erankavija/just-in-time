@@ -132,7 +132,7 @@ pub enum ProjectNameError {
 /// [`EnforcementMode`] pattern: an invalid value is a
 /// descriptive parse error, not a silent fallback, so a misconfigured
 /// `[project] name` is rejected at configuration assembly and surfaces
-/// through `jit config validate`.
+/// through `jit validate`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProjectName(String);
 

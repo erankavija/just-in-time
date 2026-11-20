@@ -15,7 +15,7 @@
 //! emitter renders (human) or lists (`--json`). Handlers resolve issue-id arguments with
 //! [`resolve_issue`].
 
-use crate::cli::{Cli, Commands, ConfigCommands, IssueCommands, ProfileCommands, WorktreeCommands};
+use crate::cli::{Cli, Commands, IssueCommands, ProfileCommands, WorktreeCommands};
 use crate::commands::{open_repository, CommandExecutor, OpenedRepository, RepositoryInvocation};
 use crate::config_manager::{invocation_write_override, LINKED_CHECKOUT_WRITE_STANCE_ENV};
 use crate::domain::identity::{IssueId, IssueIdPrefix};
@@ -121,7 +121,8 @@ fn count_message(count: usize, prefix: &str, suffix: &str) -> String {
 /// Repository authority or the result of a diagnostic that needs only data.
 pub enum BootstrapResult {
     Repository(Box<OpenedRepository>),
-    ConfigValidation(crate::commands::ConfigValidationReport),
+    /// `jit validate`'s configuration finding, which refuses a repository open.
+    InvalidConfiguration(crate::declarations::ConfigurationAssemblyError),
     WorktreeExec(Box<crate::commands::worktree::WorktreeExec>),
 }
 
@@ -154,10 +155,10 @@ pub fn bootstrap(cli: &Cli) -> anyhow::Result<Option<BootstrapResult>> {
                 .as_deref(),
         )?,
     };
-    if matches!(command, Commands::Config(ConfigCommands::Validate)) {
-        return crate::commands::ConfigValidationReport::for_invocation(&invocation)
-            .map(BootstrapResult::ConfigValidation)
-            .map(Some);
+    if matches!(command, Commands::Validate(_)) {
+        if let Some(error) = crate::commands::configuration_error(&invocation)? {
+            return Ok(Some(BootstrapResult::InvalidConfiguration(error)));
+        }
     }
     if matches!(command, Commands::Worktree(WorktreeCommands::Exec { .. })) {
         return Ok(Some(BootstrapResult::WorktreeExec(Box::new(
@@ -210,12 +211,12 @@ pub fn dispatch(
             };
             return worktree::dispatch_exec(*operation, command, mode, out, err);
         }
-        Some(BootstrapResult::ConfigValidation(report)) => {
+        Some(BootstrapResult::InvalidConfiguration(error)) => {
             anyhow::ensure!(
-                matches!(command, Commands::Config(ConfigCommands::Validate)),
-                "config diagnostic provided for another command"
+                matches!(command, Commands::Validate(_)),
+                "configuration finding provided for another command"
             );
-            return config::dispatch_validation(report, mode, out, err);
+            return validate::dispatch_configuration_finding(&error, mode, out, err);
         }
         Some(BootstrapResult::Repository(repository)) => Some(repository),
         None => None,
@@ -254,7 +255,6 @@ pub fn dispatch(
         Commands::Config(command) => config::dispatch(command, ctx()?, out, err),
         Commands::Hooks(command) => hooks::dispatch(command, ctx()?, out, err),
         Commands::Item(command) => item::dispatch(command, ctx()?, out, err),
-        Commands::Invariant(command) => invariant::dispatch(command, ctx()?, out, err),
         Commands::Project(command) => project::dispatch(command, ctx()?, out, err),
         Commands::Status => query::status::dispatch((), ctx()?, out, err),
         Commands::Validate(args) => validate::dispatch(args, ctx()?, out, err),
@@ -392,7 +392,6 @@ pub const REGISTERED_GROUPS: &[RegisteredGroup] = &[
     graph::rdeps::GROUP,
     hooks::GROUP,
     init::GROUP,
-    invariant::GROUP,
     profile::GROUP,
     query::GROUP,
     query::bare::GROUP,
@@ -579,7 +578,6 @@ pub mod gate;
 pub mod graph;
 pub mod hooks;
 pub mod init;
-pub mod invariant;
 pub mod issue;
 pub mod item;
 pub mod profile;
@@ -663,7 +661,6 @@ mod tests {
         ErrorCode::InvalidIdPrefix,
         ErrorCode::IssueNotFound,
         ErrorCode::GateNotFound,
-        ErrorCode::PresetError,
         ErrorCode::RepositoryNotFound,
         ErrorCode::DocumentNotFound,
         ErrorCode::PermissionDenied,

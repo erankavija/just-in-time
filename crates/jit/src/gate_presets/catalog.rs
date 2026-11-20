@@ -1,7 +1,6 @@
-use super::{load_presets_from_custom_files, GatePresetDefinition, PresetInfo};
+use super::{load_presets_from_custom_files, GatePresetDefinition};
 use crate::domain::identity::GateKey;
 use crate::repository_state::{CaptureError, RepositoryEntry, RepositoryImage, VirtualPath};
-use crate::storage::PresetNotFoundError;
 use anyhow::Result;
 use std::collections::HashMap;
 
@@ -51,27 +50,11 @@ impl GatePresetCatalog {
         Ok(Self { presets })
     }
 
-    /// Preset metadata in name order.
-    pub fn list(&self) -> Vec<PresetInfo> {
-        let mut listed = self
-            .presets
-            .values()
-            .map(|preset| PresetInfo {
-                name: preset.name.clone(),
-                description: preset.description.clone(),
-                gate_count: preset.gates.len(),
-            })
-            .collect::<Vec<_>>();
-        listed.sort_by(|left, right| left.name.cmp(&right.name));
-        listed
-    }
-
-    /// Look up a preset, returning [`PresetNotFoundError`] when absent.
-    pub fn get(&self, name: &str) -> Result<&GatePresetDefinition, PresetNotFoundError> {
+    /// The preset named `name`, if the catalog holds one.
+    pub fn get(&self, name: &str) -> Option<&GatePresetDefinition> {
         name.parse::<GateKey>()
             .ok()
             .and_then(|key| self.presets.get(&key))
-            .ok_or_else(|| PresetNotFoundError::new(name))
     }
 
     pub(crate) fn definitions(&self) -> &HashMap<GateKey, GatePresetDefinition> {
@@ -155,11 +138,11 @@ mod tests {
     fn test_catalog_missing_directory_lists_no_presets() {
         let catalog =
             GatePresetCatalog::from_image(&image(RepositoryEntry::Absent, vec![])).unwrap();
-        assert!(catalog.list().is_empty());
+        assert!(catalog.definitions().is_empty());
     }
 
     #[test]
-    fn test_catalog_lists_presets_sorted_with_their_gate_counts() {
+    fn test_catalog_loads_every_listed_preset_by_name() {
         let presets = [preset("zeta", 2), preset("alpha", 1)];
         let captured = image(
             directory(),
@@ -170,23 +153,10 @@ mod tests {
             ],
         );
         let catalog = GatePresetCatalog::from_image(&captured).unwrap();
-        let mut expected = presets.iter().collect::<Vec<_>>();
-        expected.sort_by_key(|preset| &preset.name);
-        let listed = catalog.list();
-        assert_eq!(listed.len(), expected.len());
-        for (info, preset) in listed.iter().zip(expected) {
-            assert_eq!(info.name, preset.name);
-            assert_eq!(info.description, preset.description);
-            assert_eq!(info.gate_count, preset.gates.len());
-            assert_eq!(catalog.get(&info.name).unwrap(), preset);
+        assert_eq!(catalog.definitions().len(), presets.len());
+        for preset in &presets {
+            assert_eq!(catalog.get(&preset.name), Some(preset));
         }
-    }
-
-    #[test]
-    fn test_catalog_lookup_absent_preset_returns_preset_not_found() {
-        let catalog = GatePresetCatalog::from_image(&image(directory(), vec![])).unwrap();
-        let error: crate::storage::PresetNotFoundError = catalog.get("absent").unwrap_err();
-        assert!(error.to_string().contains("absent"));
     }
 
     #[test]

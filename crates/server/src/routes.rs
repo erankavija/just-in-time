@@ -56,7 +56,6 @@ fn status_of(code: ErrorCode) -> StatusCode {
         | ErrorCode::ParseError
         | ErrorCode::RequiresGit
         | ErrorCode::RepositoryFormatUnsupported
-        | ErrorCode::PresetError
         | ErrorCode::ProfileError
         | ErrorCode::SearchFailed
         | ErrorCode::RipgrepNotFound
@@ -1295,18 +1294,13 @@ mod tests {
         let (temp, executor) =
             setup_test_repo_with_config("[worktree]\nenforce_leases = \"off\"\n").unwrap();
         let gate_key: jit::domain::identity::GateKey = "review".parse().unwrap();
-        executor
-            .gates()
-            .define_gate(
-                &gate_key,
-                "Review".to_string(),
-                "Manual review".to_string(),
-                jit::declarations::GateStage::Postcheck,
-                jit::declarations::GateMode::Manual,
-                None,
-                100,
-            )
-            .unwrap();
+        jit::test_harness::declare_gate(
+            &executor,
+            &gate_key,
+            "Review",
+            jit::declarations::GateMode::Manual,
+            None,
+        );
         let id = executor
             .issues()
             .create_issue(
@@ -3024,7 +3018,7 @@ unique = false
     /// files in the issue's document directory, then its external references.
     #[tokio::test]
     async fn test_every_issue_surface_reports_the_same_documents() {
-        use jit::declarations::{GateChecker, GateMode, GateStage};
+        use jit::declarations::{GateChecker, GateMode};
         use jit::domain::Priority;
         use std::collections::HashMap;
 
@@ -3059,26 +3053,21 @@ unique = false
             .unwrap();
         let observed = temp.path().join("observed-issue-docs.json");
         let gate_key = "docs-gate".parse().unwrap();
-        executor
-            .gates()
-            .define_gate(
-                &gate_key,
-                "Docs".to_string(),
-                "Records JIT_ISSUE_DOCS".to_string(),
-                GateStage::Postcheck,
-                GateMode::Auto,
-                Some(GateChecker::Exec {
-                    command: format!("printf '%s' \"$JIT_ISSUE_DOCS\" > {}", observed.display()),
-                    timeout_seconds: 10,
-                    working_dir: None,
-                    env: HashMap::new(),
-                    pass_context: false,
-                    prompt: None,
-                    prompt_file: None,
-                }),
-                100,
-            )
-            .unwrap();
+        jit::test_harness::declare_gate(
+            &executor,
+            &gate_key,
+            "Docs",
+            GateMode::Auto,
+            Some(GateChecker::Exec {
+                command: format!("printf '%s' \"$JIT_ISSUE_DOCS\" > {}", observed.display()),
+                timeout_seconds: 10,
+                working_dir: None,
+                env: HashMap::new(),
+                pass_context: false,
+                prompt: None,
+                prompt_file: None,
+            }),
+        );
         executor.gates().add_gate(&id, &gate_key).unwrap();
         executor.gates().check_gate(&id, &gate_key).unwrap();
 

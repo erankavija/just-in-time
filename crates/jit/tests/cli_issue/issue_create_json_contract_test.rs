@@ -19,17 +19,15 @@ fn test_issue_create_json_has_short_id_and_gates_array() {
     let repo = JitCli::initialised().unwrap();
 
     // Define a gate so the created issue carries it.
-    repo.run([
-        "gate",
-        "define",
-        "cargo-ci",
-        "--title",
-        "CI",
-        "--description",
-        "Runs CI",
-        "--mode",
-        "manual",
-    ])
+    repo.declare_gates(
+        r#"[[gates]]
+key = "cargo-ci"
+title = "CI"
+description = "Runs CI"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
 
     // Create the issue with that gate.

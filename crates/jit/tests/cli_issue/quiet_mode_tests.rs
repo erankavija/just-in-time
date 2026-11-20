@@ -163,17 +163,16 @@ fn test_quiet_flag_position_independent() {
 fn test_quiet_with_gate_commands() {
     let cli = JitCli::initialised().unwrap();
 
-    cli.command([
-        "gate",
-        "define",
-        "test-gate",
-        "--title",
-        "Test Gate",
-        "--description",
-        "A test gate",
-    ])
-    .assert()
-    .success();
+    cli.declare_gates(
+        r#"[[gates]]
+key = "test-gate"
+title = "Test Gate"
+description = "A test gate"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
+    .unwrap();
 
     let issue_id = cli.create_issue(["--title", "Test Issue"]).unwrap();
 

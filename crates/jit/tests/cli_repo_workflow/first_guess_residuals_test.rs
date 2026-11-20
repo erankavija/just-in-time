@@ -1,40 +1,16 @@
 //! Integration tests for REQ-05 first-guess command/flag residuals (jit:a1623187).
 //!
 //! Each test pins one residual from the issue's success criteria:
-//!   1. `gate define --auto` records mode=auto.
-//!   2. `doc add --title` is an alias for the human label (`--label`).
-//!   3. A gate-inspection call with the gate key and issue id transposed yields an
+//!   1. `doc add --title` is an alias for the human label (`--label`).
+//!   2. A gate-inspection call with the gate key and issue id transposed yields an
 //!      actionable did-you-mean (non-zero) rather than a silent misparse.
-//!   4. A top-level reverse-deps / issue-listing first guess (`jit rdeps`,
+//!   3. A top-level reverse-deps / issue-listing first guess (`jit rdeps`,
 //!      `jit list`) resolves to the canonical command.
 
 use jit::test_cli::JitCli;
 use std::fs;
 
-// 1. `gate define --auto` sets mode to auto.
-#[test]
-fn test_gate_define_auto_sets_mode_auto() {
-    let cli = JitCli::initialised().unwrap();
-
-    cli.run([
-        "gate",
-        "define",
-        "auto-gate",
-        "--title",
-        "Auto Gate",
-        "--description",
-        "Defined via --auto",
-        "--auto",
-        "--checker-command",
-        "true",
-    ])
-    .unwrap();
-
-    let json = cli.run_json(["gate", "show", "auto-gate"]).unwrap();
-    assert_eq!(json["mode"], "auto", "expected --auto to record mode=auto");
-}
-
-// 2. `doc add --title X` sets the human label identically to `--label X`.
+// 1. `doc add --title X` sets the human label identically to `--label X`.
 #[test]
 fn test_doc_add_title_alias_sets_label() {
     let cli = JitCli::initialised().unwrap();
@@ -50,20 +26,20 @@ fn test_doc_add_title_alias_sets_label() {
     );
 }
 
-// 3. Transposed gate-inspection args yield an actionable did-you-mean (non-zero).
+// 2. Transposed gate-inspection args yield an actionable did-you-mean (non-zero).
 #[test]
 fn test_gate_status_transposed_args_did_you_mean() {
     let cli = JitCli::initialised().unwrap();
     let id = cli.create_issue(["--title", "Gated issue"]).unwrap();
-    cli.run([
-        "gate",
-        "define",
-        "tests",
-        "--title",
-        "Tests",
-        "--description",
-        "Test gate",
-    ])
+    cli.declare_gates(
+        r#"[[gates]]
+key = "tests"
+title = "Tests"
+description = "Test gate"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
 
     // Canonical form is `jit gate status <issue> <gate-key>`. Pass them transposed.
@@ -97,22 +73,7 @@ fn test_gate_status_transposed_args_did_you_mean() {
     );
 }
 
-#[test]
-fn test_invariant_list_rejection_mentions_item_list_route() {
-    let cli = JitCli::uninitialised().unwrap();
-    let output = cli.command(["invariant", "list"]).output().unwrap();
-    assert!(
-        !output.status.success(),
-        "an unsupported invariant subcommand is rejected"
-    );
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("jit item list --kind invariant"),
-        "the rejected invariant list should name the canonical enumeration route, got: {stderr}"
-    );
-}
-
-// 4a. Top-level `jit rdeps` routes to the canonical `jit graph rdeps`.
+// 3a. Top-level `jit rdeps` routes to the canonical `jit graph rdeps`.
 #[test]
 fn test_top_level_rdeps_routes_to_graph_rdeps() {
     let cli = JitCli::initialised().unwrap();
@@ -134,7 +95,7 @@ fn test_top_level_rdeps_routes_to_graph_rdeps() {
     );
 }
 
-// 4a-bis. Top-level `jit rdeps` shares the canonical bounded default: depth 1
+// 3a-bis. Top-level `jit rdeps` shares the canonical bounded default: depth 1
 // (immediate dependents only) by default; `--depth 0` opts into transitive.
 // Multi-level chain A <- B <- C so bounded and unbounded outputs differ.
 #[test]
@@ -170,7 +131,7 @@ fn test_top_level_rdeps_default_is_bounded_multi_level() {
     );
 }
 
-// 4b. Top-level `jit list` routes to the canonical `jit issue list`.
+// 3b. Top-level `jit list` routes to the canonical `jit issue list`.
 #[test]
 fn test_top_level_list_routes_to_issue_list() {
     let cli = JitCli::initialised().unwrap();

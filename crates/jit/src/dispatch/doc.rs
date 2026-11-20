@@ -3,12 +3,8 @@
 use super::{count_message, resolve_issue, CommandContext, HandlerResult, HandlerStore, Outcome};
 use crate::cli::DocCommands;
 use crate::commands::DocumentDirectoryResponse;
-use crate::commands::{
-    DocumentAddResult, DocumentListResult, DocumentRemoveResult, LinkCheckResult,
-};
-use crate::domain::identity::{IssueId, IssueIdPrefix};
-use crate::domain::issue_scope::IssueScope;
-use crate::output::{ErrorCode, SummaryLine};
+use crate::commands::{DocumentAddResult, DocumentListResult, DocumentRemoveResult};
+use crate::domain::identity::IssueId;
 use crate::storage::IssueStore;
 
 fn issue<S: IssueStore>(ctx: &CommandContext<'_, S>, id: &str) -> anyhow::Result<IssueId> {
@@ -77,35 +73,6 @@ fn dir<S: HandlerStore>(
     Ok(directory.into())
 }
 
-/// Broken links are a findings outcome; warnings alone succeed.
-fn check_links<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    scope: &str,
-) -> HandlerResult<LinkCheckResult> {
-    let scope = scope
-        .parse::<IssueScope<IssueIdPrefix>>()?
-        .resolve(|prefix| ctx.executor.issues().resolve_issue_id(prefix))?;
-    let result = ctx.executor.documents().check_document_links(&scope)?;
-    let summary = &result.summary;
-    let message = if summary.errors == 0 && summary.warnings == 0 {
-        "All links valid".to_owned()
-    } else {
-        format!(
-            "{} error(s), {} warning(s)",
-            summary.errors, summary.warnings
-        )
-    };
-    Ok(if result.valid {
-        Outcome::success_with(result, message)
-    } else {
-        Outcome::findings(
-            ErrorCode::ValidationFailed,
-            SummaryLine::new(message),
-            result,
-        )
-    })
-}
-
 command_group! {
     command: DocCommands,
     storage: [HandlerStore],
@@ -116,8 +83,5 @@ command_group! {
         "doc_list" => DocCommands::List { id } => list(&id) raises [RetryableConflict] -> DocumentListResult,
         "doc_remove" => DocCommands::Remove { id, path } => remove(&id, &path) -> DocumentRemoveResult,
         "doc_dir" => DocCommands::Dir { id } => dir(&id) raises [RetryableConflict] -> DocumentDirectoryResponse,
-        "doc_check-links" => DocCommands::CheckLinks { scope } => check_links(&scope)
-            raises [RetryableConflict]
-            findings ValidationFailed "One or more documents have broken links. Documents with only risky-link warnings exit `0`: warnings are reported, never fatal." -> LinkCheckResult,
     }
 }

@@ -367,9 +367,7 @@ harness that produces both.
 - **Dependency features** — `jsonschema` (`crates/jit/Cargo.toml`) sets
   `default-features = false`: repository schemas only use local fragment refs
   (`#/types/Priority`, `#/types/State`), so the crate's remote `$ref`-resolution
-  infrastructure is never exercised. `ureq` (the remote-document-access client) also sets
-  `default-features = false` and enables exactly `rustls` and `gzip`: one deliberately chosen
-  TLS backend, plus the content-decoding feature the remote-document path relies on.
+  infrastructure is never exercised.
 
 ### Benchmarking a build-topology change
 
@@ -407,8 +405,6 @@ test target or dependency feature:
 - **Remote resolver reintroduction** — `jsonschema` in `crates/jit/Cargo.toml` no longer sets
   `default-features = false`, or explicitly re-enables a `resolve-*`/`tls-*` feature. Disable
   default features (and drop the explicit feature) again.
-- **Duplicate TLS backend / TLS backend drift** — `ureq` enables `native-tls` alongside
-  `rustls`, or no longer enables `rustls`. Keep exactly the `rustls` feature (plus `gzip`).
 
 ## 5. Inherent Test Costs
 

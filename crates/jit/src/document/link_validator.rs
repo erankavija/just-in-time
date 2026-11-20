@@ -151,29 +151,8 @@ impl LinkValidator {
                     normalized.display()
                 ),
             }
-        } else if self.all_document_paths.contains(&normalized) {
-            // Check if it's risky
-            if self.is_risky_path(&link.target) {
-                LinkValidationResult::Risky {
-                    warning: format!(
-                        "Deep relative path '{}' may break if document is moved",
-                        link.target
-                    ),
-                }
-            } else {
-                LinkValidationResult::Valid
-            }
-        } else if link.link_type == LinkType::RootRelative && self.is_permanent_path(&normalized) {
-            // Root-relative links to permanent paths (docs/, README.md) are safe.
-            LinkValidationResult::Valid
         } else {
-            // The file exists at the named version but is not tracked as a document.
-            LinkValidationResult::Risky {
-                warning: format!(
-                    "Link to '{}' exists but is not tracked as a document",
-                    link.target
-                ),
-            }
+            LinkValidationResult::Valid
         }
     }
 
@@ -210,27 +189,6 @@ impl LinkValidator {
             }
         }
         components.iter().collect()
-    }
-
-    /// Check if a path is to permanent documentation
-    ///
-    /// These shared documentation paths are independent of document ownership.
-    fn is_permanent_path(&self, path: &Path) -> bool {
-        let path_str = path.to_string_lossy();
-
-        // Permanent documentation paths
-        path_str.starts_with("docs/")
-            || path_str.starts_with("README.md")
-            || path_str.starts_with("CONTRIBUTING.md")
-            || path_str.starts_with("LICENSE")
-            || path_str.starts_with("dev/architecture/") // Architecture docs are permanent
-    }
-
-    /// Check if a path is risky (deep relative traversal)
-    fn is_risky_path(&self, path: &str) -> bool {
-        // Count ../ occurrences
-        let parent_count = path.matches("../").count();
-        parent_count >= 2
     }
 }
 
@@ -280,7 +238,6 @@ pub enum LinkType {
 pub enum LinkValidationResult {
     Valid,
     Broken { reason: String },
-    Risky { warning: String },
 }
 
 #[cfg(test)]
@@ -477,15 +434,6 @@ mod tests {
             ),
             None
         );
-    }
-
-    #[test]
-    fn test_risky_path_detection() {
-        let validator = rooted(PathBuf::from("/tmp"), vec![]);
-
-        assert!(validator.is_risky_path("../../other/doc.md"));
-        assert!(!validator.is_risky_path("../doc.md"));
-        assert!(!validator.is_risky_path("doc.md"));
     }
 
     #[test]

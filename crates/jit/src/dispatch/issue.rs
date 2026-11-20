@@ -14,11 +14,12 @@ use crate::domain::identity::{GateKey, IssueIdPrefix, IssueSlug};
 use crate::domain::{Assignee, ContentFormat, Issue, MinimalIssue, Priority, State};
 use crate::errors::InvalidArgumentError;
 use crate::output::{
-    BatchCreateResponse, FieldProjection, IssueBatchCreateOutput, IssueCreateResponse,
+    BatchCreateResponse, ErrorCode, FieldProjection, IssueBatchCreateOutput, IssueCreateResponse,
     IssueDeleteResponse, IssueLifecycleResponse, IssueListFullResponse, IssueListResponse,
     IssueListing, IssueSearchFullResponse, IssueSearchQuery, IssueSearchResponse,
     IssueSearchResults, IssueShowListResponse, IssueShowOutput, IssueShowSummaryResponse,
     IssueStatusListResponse, IssueStatusOutput, IssueUpdateOutput, IssueUpdateResponse,
+    SummaryLine,
 };
 use crate::query_engine::QueryFilter;
 use crate::storage::IssueStore;
@@ -180,12 +181,30 @@ fn status<S: HandlerStore>(
             issues.issue_status_response(issues.show_issue(&resolve_issue(ctx.executor, id)?)?)
         })
         .collect::<anyhow::Result<Vec<IssueStatusResponse>>>()?;
+    let unpassed = statuses
+        .iter()
+        .filter(|status| {
+            status
+                .gates
+                .iter()
+                .any(|gate| gate.status != crate::domain::GateStatus::Passed)
+        })
+        .count();
     // A single id stays a bare object, like `issue show`.
     let output = match <[IssueStatusResponse; 1]>::try_from(statuses) {
         Ok([only]) => IssueStatusOutput::One(only),
         Err(many) => IssueStatusOutput::Many(IssueStatusListResponse::new(many)),
     };
-    Ok(output.into())
+    Ok(match unpassed {
+        0 => output.into(),
+        count => Outcome::findings(
+            ErrorCode::GateFailed,
+            SummaryLine::new(format!(
+                "{count} issue(s) have a required gate pending or failed"
+            )),
+            output,
+        ),
+    })
 }
 
 fn children<S: HandlerStore>(
@@ -619,7 +638,8 @@ command_group! {
         "issue_search" => IssueCommands::Search { query, filters, full } => search(query, filters, full) raises [RetryableConflict] -> IssueSearchResults
             as union [IssueSearchResponse, IssueSearchFullResponse]
             "Default shape: lean MinimalIssue entries with no gate fields, plus the echoed query. With --full: complete stored issue records, whose gate list is carried under gates_required / gates_status.",
-        "issue_status" => IssueCommands::Status { ids } => status(ids) -> IssueStatusOutput
+        "issue_status" => IssueCommands::Status { ids } => status(ids)
+            findings GateFailed "A named issue has a required gate that is pending or failed; the findings report is the status output." -> IssueStatusOutput
             as union [IssueStatusResponse, IssueStatusListResponse]
             "Single id: a bare IssueStatusResponse. Multiple ids: the {count, issues} envelope of IssueStatusResponse objects in argument order.",
         "issue_children" => IssueCommands::Children { id } => children(id) -> IssueChildrenResponse,
@@ -659,6 +679,78 @@ pub const ALIAS_GROUP: super::RegisteredGroup = super::RegisteredGroup {
 #[cfg(test)]
 mod tests {
     use crate::dispatch::registered_output_schema;
+
+    /// The exit status follows the named issue's required-gate readiness; the
+    /// printed status is the same text in every case.
+    #[test]
+    fn test_dispatch_status_exits_gate_failed_unless_every_required_gate_passed() {
+        use crate::cli::IssueCommands;
+        use crate::commands::test_helpers::{memory_executor, seed_issue, ExecutorTestAccess};
+        use crate::dispatch::CommandContext;
+        use crate::domain::{GateState, GateStatus};
+        use crate::output::{ErrorCode, OutputMode};
+        use crate::storage::InMemoryStorage;
+
+        for (status, failing) in [
+            (None, true),
+            (Some(GateStatus::Failed), true),
+            (Some(GateStatus::Passed), false),
+        ] {
+            let executor = memory_executor(InMemoryStorage::new());
+            crate::test_harness::seed_memory_gate_keys(
+                executor.storage(),
+                &["tests".parse().unwrap()],
+            );
+            let mut issue = crate::test_utils::fixture_issue("Gated".into(), String::new());
+            issue.gates_required = vec!["tests".parse().unwrap()];
+            issue.gates_status = status
+                .map(|status| {
+                    (
+                        "tests".parse().unwrap(),
+                        GateState {
+                            status,
+                            updated_by: None,
+                            updated_at: chrono::DateTime::default(),
+                            run_id: None,
+                        },
+                    )
+                })
+                .into_iter()
+                .collect();
+            let id = issue.id.to_string();
+            seed_issue(executor.storage(), issue);
+            let mode = OutputMode {
+                json: false,
+                quiet: false,
+            };
+            let ctx = CommandContext {
+                executor: &executor,
+                mode,
+            };
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+
+            let exit = super::dispatch(
+                IssueCommands::Status { ids: vec![id] },
+                &ctx,
+                &mut out,
+                &mut err,
+            )
+            .unwrap();
+
+            let expected = if failing {
+                ErrorCode::GateFailed.exit_code().into()
+            } else {
+                crate::output::ExitCode::Success.into()
+            };
+            assert_eq!(exit, expected, "{status:?}");
+            let printed = String::from_utf8(out).unwrap();
+            let shown = status.unwrap_or(GateStatus::Pending);
+            assert!(
+                printed.contains(&format!("gates: tests={} ", shown.as_str())),
+                "{printed}"
+            );
+        }
+    }
 
     #[test]
     fn test_registered_output_schema_types_every_issue_leaf_and_unions_the_multi_shape_ones() {

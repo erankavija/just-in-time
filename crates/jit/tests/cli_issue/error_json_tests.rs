@@ -150,15 +150,15 @@ fn test_gate_operation_error_json() {
 #[test]
 fn test_blocked_by_gates_human_diverts_to_gated_then_completes_on_pass() {
     let cli = JitCli::initialised().unwrap();
-    cli.run([
-        "gate",
-        "define",
-        "--title",
-        "Tests",
-        "--description",
-        "Tests",
-        "tests",
-    ])
+    cli.declare_gates(
+        r#"[[gates]]
+key = "tests"
+title = "Tests"
+description = "Tests"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
     let id = cli
         .create_issue(["--title", "Test issue", "--gate", "tests"])
@@ -193,15 +193,15 @@ fn test_blocked_by_gates_human_diverts_to_gated_then_completes_on_pass() {
 #[test]
 fn test_blocked_by_gates_json_details_and_remediation() {
     let cli = JitCli::initialised().unwrap();
-    cli.run([
-        "gate",
-        "define",
-        "--title",
-        "Tests",
-        "--description",
-        "Tests",
-        "tests",
-    ])
+    cli.declare_gates(
+        r#"[[gates]]
+key = "tests"
+title = "Tests"
+description = "Tests"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
     let id = cli
         .create_issue(["--title", "Test issue", "--gate", "tests"])
@@ -234,7 +234,7 @@ fn test_blocked_by_gates_json_details_and_remediation() {
             .any(|cmd| cmd.as_str().unwrap().contains(&expected))
     };
     assert!(suggests(format!("jit gate evaluate {id} tests")));
-    assert!(suggests(format!("jit gate status-all {id}")));
+    assert!(suggests(format!("jit issue status {id}")));
     assert!(remediation.iter().any(|cmd| {
         let cmd = cmd.as_str().unwrap();
         cmd.contains(&format!("jit gate status {id} tests")) && cmd.contains("--all")

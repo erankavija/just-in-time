@@ -268,7 +268,7 @@ pub fn evaluate_local_with_engine(
                     message: format!(
                         "rule '{}' uses checker-command, which jit does not execute (neither on \
                          the write path nor during `jit validate`); its `enforced-by` binding is \
-                         a declaration only — use `jit invariant check` for enforcement-drift",
+                         a declaration only — `jit validate` reports enforcement drift",
                         rule.name
                     ),
                 },

@@ -55,17 +55,6 @@ sha2 = "0.10"
 semver = { version = "1.0", features = ["serde"] }
 tar = "0.4"
 pulldown-cmark = { workspace = true }
-# Remote document access (external-link reachability checks, commands::document)
-# needs exactly one TLS backend (jit:3398bc19), and Rustls is the only reachable
-# one: the timed `Agent::config_builder()` uses the default TLS provider, building its
-# `TlsConfig` from `TlsProvider::default()`, which is unconditionally Rustls, and
-# ureq's native-tls provider docs state that choice "is never picked up
-# automatically" (selecting it would take an explicit `.provider(...)` code
-# change). Rustls needs no system TLS library and uses the `ring` crypto backend
-# selected by ureq's `_ring` feature. `gzip` is named explicitly because
-# content-decoding is a deliberate capability of the remote-document path, not an
-# implicit default.
-ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
 tempfile = { workspace = true }
 dirs = "5.0"
 nix = { version = "0.31.1", features = ["fs", "signal"] }
@@ -110,14 +99,3 @@ assert_cmd = { workspace = true }
 predicates = { workspace = true }
 proptest = { workspace = true }
 ulid = { workspace = true }
-# Test-only local HTTPS server for the remote-document TLS/gzip coverage
-# (jit:3398bc19 REQ-05): generates an ephemeral self-signed certificate so the
-# test never touches the network. `rcgen` is trimmed to exactly its `ring`
-# feature so certificate generation selects the crypto backend already present
-# in the graph via ureq, never aws-lc-rs. `rustls`/`flate2` are already
-# transitive dependencies of `ureq` (rustls, gzip features); declared directly
-# here so the test can drive the server side of the same TLS/gzip capability
-# the client uses.
-rcgen = { version = "0.14", default-features = false, features = ["ring"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-flate2 = "1"

@@ -145,31 +145,31 @@ fn test_workflow_gates() {
     let cli = JitCli::initialised().unwrap();
 
     // Add gate definitions
-    cli.command([
-        "gate",
-        "define",
-        "review",
-        "--title",
-        "Code Review",
-        "--description",
-        "Manual review",
-    ])
-    .output()
+    cli.declare_gates(
+        r#"[[gates]]
+key = "review"
+title = "Code Review"
+description = "Manual review"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
 
-    cli.command([
-        "gate",
-        "define",
-        "tests",
-        "--title",
-        "Tests",
-        "--description",
-        "Unit tests",
-        "--auto",
-        "--checker-command",
-        "true",
-    ])
-    .output()
+    cli.declare_gates(
+        r#"[[gates]]
+key = "tests"
+title = "Tests"
+description = "Unit tests"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "true"
+timeout_seconds = 300
+"#,
+    )
     .unwrap();
 
     // Create issue with both gates

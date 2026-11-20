@@ -1,6 +1,5 @@
 mod bracket_coverage_gate_run_test;
 mod gate_cli_integration_test;
-mod gate_definition_dispatch_test;
 mod gate_evaluate_all_test;
 mod gate_evaluate_exit_code_test;
 mod gate_evaluate_rerun_test;
@@ -8,46 +7,24 @@ mod gate_evaluation_durability_test;
 mod gate_findings_test;
 mod gate_key_flag_test;
 mod gate_modification_cli_tests;
-mod gate_preset_apply_json_failure_test;
-mod gate_status_all_lean_response_test;
-mod gate_status_all_strict_test;
+mod gate_registry_edit_tests;
 mod gate_status_history_flat_test;
-mod gate_update_test;
+mod gate_verb_alias_test;
 mod nested_checker_recovery_test;
 
 use jit::test_cli::JitCli;
 
 pub(crate) fn define_auto_gate(cli: &JitCli, key: &str, checker: &str) {
-    cli.run([
-        "gate",
-        "define",
-        key,
-        "--title",
-        key,
-        "--description",
-        "Test",
-        "--mode",
-        "auto",
-        "--checker-command",
-        checker,
-        "--timeout",
-        "10",
-    ])
+    cli.declare_gates(&format!(
+        "[[gates]]\nkey = \"{key}\"\ntitle = \"{key}\"\ndescription = \"Test\"\nstage = \"postcheck\"\nmode = \"auto\"\n\n[gates.checker]\ntype = \"exec\"\ncommand = {checker:?}\ntimeout_seconds = 10\n"
+    ))
     .unwrap();
 }
 
 pub(crate) fn define_manual_gate(cli: &JitCli, key: &str) {
-    cli.run([
-        "gate",
-        "define",
-        key,
-        "--title",
-        key,
-        "--description",
-        "Test",
-        "--mode",
-        "manual",
-    ])
+    cli.declare_gates(&format!(
+        "[[gates]]\nkey = \"{key}\"\ntitle = \"{key}\"\ndescription = \"Test\"\nstage = \"postcheck\"\nmode = \"manual\"\n"
+    ))
     .unwrap();
 }
 

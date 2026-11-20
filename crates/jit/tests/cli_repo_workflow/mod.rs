@@ -10,7 +10,6 @@ mod document_asset_scan_tests;
 mod external_data_root_tests;
 mod first_guess_residuals_test;
 mod format_compat_cli_tests;
-mod gate_preset_tests;
 mod git_hook_tests;
 #[cfg(unix)]
 mod git_process_budget_tests;
@@ -71,7 +70,7 @@ pub(crate) fn create_epic(cli: &jit::test_cli::JitCli, title: &str) -> String {
     .unwrap()
 }
 
-/// Install `templates_toml` as `.jit/templates.toml` and define every gate key
+/// Install `templates_toml` as `.jit/templates.toml` and declare every gate key
 /// its templates name; a template's gate entries resolve against the
 /// repository's own gate registry.
 pub(crate) fn install_templates(cli: &jit::test_cli::JitCli, templates_toml: &str) {
@@ -85,15 +84,11 @@ pub(crate) fn install_templates(cli: &jit::test_cli::JitCli, templates_toml: &st
         .collect::<std::collections::BTreeSet<_>>()
         .iter()
         .for_each(|key| {
-            cli.run([
-                "gate",
-                "define",
-                key.as_str(),
-                "--title",
-                &format!("{key} gate"),
-                "--description",
-                &format!("Repository-declared {key} gate"),
-            ])
+            cli.declare_gates(&format!(
+                "[[gates]]\nkey = \"{key}\"\ntitle = \"{key} gate\"\n\
+                 description = \"Repository-declared {key} gate\"\n\
+                 stage = \"postcheck\"\nmode = \"manual\"\n"
+            ))
             .unwrap();
         });
 }

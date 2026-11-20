@@ -39,12 +39,12 @@ Filtering the log by `issue_id` therefore never returns them.
 | `local_rule_bypassed` | issue | yes | `--force` overrode an enforcing validation rule's error finding on an issue write; one record per bypassed rule. |
 | `transition_blocked` | issue | yes | An enforcing graph rule refused a state transition; the record carries the target state and the rule. |
 | `graph_rule_bypassed` | issue | yes | `--force` overrode an enforcing graph rule's error finding at a state transition; one record per bypassed rule. |
-| `gate_definition_updated` | registry | no | `jit gate update` edited a registered gate. |
-| `gate_definition_created` | registry | no | `jit gate define` registered a gate. |
-| `gate_definition_removed` | registry | no | `jit gate remove` unregistered a gate. |
+| `gate_definition_updated` | registry | no | A registered gate definition was edited. |
+| `gate_definition_created` | registry | no | A gate definition was registered. |
+| `gate_definition_removed` | registry | no | A gate definition was unregistered. |
 | `profile_lifecycle` | repository | no | A profile lifecycle operation reached its commit point, the redo record carrying its writes; the event summarizes per-profile actions, recording each package's id, version and applied variable values. |
 | `linked_checkout_write_overridden` | repository | no | An explicit per-invocation override permitted a state-mutating command inside a linked checkout that the declared write stance refuses; the record names the checkout, the refusing stance, and the permitting override. |
-| `files_published` | repository | no | A write that records no domain event, such as `jit config set` or `jit project render`, reached its commit point; the record names the sorted repository-relative paths it wrote, made or deleted. |
+| `files_published` | repository | no | A write that records no domain event, such as `jit project render`, reached its commit point; the record names the sorted repository-relative paths it wrote, made or deleted. |
 
 For the commands that read the log, see
 [Event Log](cli-commands.md#event-log); for the file's place in

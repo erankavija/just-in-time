@@ -339,8 +339,7 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         return ErrorCode::InvalidArgument;
     }
     // A manual gate evaluated without --by (jit:1d59070d REQ-03): a usage
-    // error, raised before any write, in the same family as gate define's
-    // manual+checker-command conflict.
+    // error, raised before any write.
     if error
         .downcast_ref::<crate::commands::ManualGateAttestationRequiredError>()
         .is_some()
@@ -443,8 +442,7 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
             RepositoryStateError::Projection(_)
             | RepositoryStateError::ManagedDocument(_)
             | RepositoryStateError::ProfileTargetConflicts(_)
-            | RepositoryStateError::AmbiguousOwnership(_)
-            | RepositoryStateError::GateRegistryEdit(_) => ErrorCode::ValidationFailed,
+            | RepositoryStateError::AmbiguousOwnership(_) => ErrorCode::ValidationFailed,
             RepositoryStateError::Layout(_) => ErrorCode::InvalidArgument,
             RepositoryStateError::Producer(_)
             | RepositoryStateError::Initialization(_)
@@ -536,8 +534,8 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
     }
 
     // A missing storage-backed resource is a typed not-found condition (exit 3):
-    // an issue or gate key (either backend), a gate-run record, a gate preset, the
-    // repository itself, or a lease. Classified by downcast, not message text.
+    // an issue or gate key (either backend), a gate-run record, the repository
+    // itself, or a lease. Classified by downcast, not message text.
     if error
         .downcast_ref::<crate::storage::IssueNotFoundError>()
         .is_some()
@@ -557,12 +555,6 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         return ErrorCode::GateNotFound;
     }
     if error
-        .downcast_ref::<crate::storage::PresetNotFoundError>()
-        .is_some()
-    {
-        return ErrorCode::PresetError;
-    }
-    if error
         .downcast_ref::<crate::storage::RepositoryNotFoundError>()
         .is_some()
     {
@@ -575,14 +567,11 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         return ErrorCode::IssueNotFound;
     }
 
-    // An already-exists condition is typed: the gate-registry case plus the shared
-    // AlreadyExistsError carrier (e.g. an occupied snapshot output path).
+    // An already-exists condition is typed by the shared AlreadyExistsError
+    // carrier (e.g. an occupied snapshot output path).
     if error
-        .downcast_ref::<crate::storage::GateAlreadyExistsError>()
+        .downcast_ref::<crate::errors::AlreadyExistsError>()
         .is_some()
-        || error
-            .downcast_ref::<crate::errors::AlreadyExistsError>()
-            .is_some()
     {
         return ErrorCode::AlreadyExists;
     }
@@ -932,10 +921,6 @@ mod exit_code_projection_tests {
                 4,
             ),
             (
-                crate::storage::GateAlreadyExistsError::new(&"tests".parse().unwrap()).into(),
-                6,
-            ),
-            (
                 crate::errors::AlreadyExistsError::new("Output path already exists: taken").into(),
                 6,
             ),
@@ -1055,8 +1040,8 @@ mod repository_state_classifier_tests {
     use super::classify;
     use crate::domain::identity::ProfileId;
     use crate::repository_state::{
-        AmbiguousOwnershipError, Contribution, GateRegistryEditError, InitializationError,
-        ManagedDocumentError, ProducerError, ProfileTargetConflict, ProfileTargetConflictEntry,
+        AmbiguousOwnershipError, Contribution, InitializationError, ManagedDocumentError,
+        ProducerError, ProfileTargetConflict, ProfileTargetConflictEntry,
         ProfileTargetConflictsError, ProfileTargetSubject, ProjectionError, RepositoryLayoutError,
         RepositoryStateError, ScalarTarget, VirtualPath,
     };
@@ -1110,7 +1095,6 @@ mod repository_state_classifier_tests {
                 AmbiguousOwnershipError::DuplicateRuleName("dup".into()).into(),
                 4,
             ),
-            (GateRegistryEditError::MissingEdit.into(), 4),
             (RepositoryLayoutError::LexicalEscape("p".into()).into(), 2),
             (ProducerError::UnknownProjection("p".into()).into(), 1),
             (
@@ -1557,7 +1541,7 @@ mod derived_guidance_tests {
         assert_suggestions(
             &json,
             &[
-                &["gate status-all", &issue],
+                &["issue status", &issue],
                 &["gate evaluate", "--by", &issue, "tests"],
                 &["gate status", "--all", &issue, "tests"],
             ],

@@ -8,7 +8,7 @@
 //! (`@/inv/orthogonal-tests`).
 
 use jit::commands::CommandExecutor;
-use jit::declarations::{GateChecker, GateMode, GateStage};
+use jit::declarations::{GateChecker, GateMode};
 use jit::domain::{GateRunStatus, GateStatus, Priority};
 use jit::storage::{IssueStore, JsonFileStorage};
 use jit::test_cli::JitCli;
@@ -39,26 +39,21 @@ fn test_check_gate_records_its_run_evidence_with_the_issue_verdict_it_explains()
         .profiles()
         .initialize_fresh_repository(repo.root(), None)
         .expect("initialize fresh repository");
-    executor
-        .gates()
-        .define_gate(
-            &"durability-check".parse().unwrap(),
-            "Durability check".to_string(),
-            "Durability check".to_string(),
-            GateStage::Postcheck,
-            GateMode::Auto,
-            Some(GateChecker::Exec {
-                command: "exit 0".to_string(),
-                timeout_seconds: 10,
-                working_dir: None,
-                env: Default::default(),
-                pass_context: false,
-                prompt: None,
-                prompt_file: None,
-            }),
-            100,
-        )
-        .expect("define durability gate");
+    jit::test_harness::declare_gate(
+        &executor,
+        &"durability-check".parse().unwrap(),
+        "Durability check",
+        GateMode::Auto,
+        Some(GateChecker::Exec {
+            command: "exit 0".to_string(),
+            timeout_seconds: 10,
+            working_dir: None,
+            env: Default::default(),
+            pass_context: false,
+            prompt: None,
+            prompt_file: None,
+        }),
+    );
     let issue_id = executor
         .issues()
         .create_issue(
@@ -113,35 +108,29 @@ fn test_check_gate_records_its_run_evidence_with_the_issue_verdict_it_explains()
     );
 
     // A separate process reading the same repository reports that same pair.
-    // `gate status-all` is the CLI's gate-readiness report; what its exit status
-    // says about readiness is its own suite's property.
-    let output = repo
-        .command(["gate", "status-all", issue_id.as_str(), "--json"])
-        .output()
-        .expect("spawn the jit gate readiness subprocess");
-    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
-        panic!(
-            "the readiness report must be one JSON document ({error}); stderr: {}",
-            String::from_utf8_lossy(&output.stderr)
-        )
-    });
-    let reported = json["gates"]
+    let status = repo
+        .run_json(["issue", "status", issue_id.as_str()])
+        .expect("read the issue status in a separate process");
+    let reported = status["gates"]
         .as_array()
-        .expect("the readiness report lists every required gate")
+        .expect("the status lists every required gate")
         .iter()
         .find(|entry| entry["key"] == "durability-check")
-        .expect("the required gate appears in the readiness report");
+        .expect("the required gate appears in the status");
     assert_eq!(
         reported["status"],
         serde_json::to_value(GateStatus::Passed).expect("a gate status serializes"),
-        "the separate process must report the durable verdict; report: {json}"
+        "the separate process must report the durable verdict; status: {status}"
     );
+    let runs = repo
+        .run_json(["gate", "status", issue_id.as_str(), "--all"])
+        .expect("read the gate runs in a separate process");
     assert_eq!(
-        json["results"]
+        runs["results"]
             .as_array()
-            .expect("the readiness report lists the runs it found")
+            .expect("the run history lists the runs it found")
             .len(),
         1,
-        "the separate process must find the run evidence for that verdict; report: {json}"
+        "the separate process must find the run evidence for that verdict; runs: {runs}"
     );
 }

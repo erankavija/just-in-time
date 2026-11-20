@@ -52,9 +52,9 @@ pub use capability_fs::DataRoot;
 pub use claim_coordinator::{ClaimAcquireLimits, ClaimCoordinator, Lease};
 pub use clock::{Clock, SystemClock};
 pub use errors::{
-    AmbiguousIdError, GateAlreadyExistsError, GateNotFoundError, GateRunNotFoundError,
-    IssueNotFoundError, PresetNotFoundError, RepositoryFormatUnsupportedError,
-    RepositoryNotFoundError, StoreRepositoryWithoutCodeCheckoutError,
+    AmbiguousIdError, GateNotFoundError, GateRunNotFoundError, IssueNotFoundError,
+    RepositoryFormatUnsupportedError, RepositoryNotFoundError,
+    StoreRepositoryWithoutCodeCheckoutError,
 };
 pub use git::PinnedTargetRead;
 pub use json::{

@@ -112,6 +112,15 @@ impl<S: IssueStore> CommandExecutor<S> {
     }
 }
 
+/// Budget of the gate-preset validation capture: the preset directory's one
+/// listing and the files it names.
+const GATE_PRESET_CAPTURE_BUDGET: crate::repository_state::CaptureBudget =
+    crate::repository_state::CaptureBudget {
+        max_listings: 1,
+        max_bytes: super::CAPTURE_MAX_BYTES,
+        max_depth: 16,
+    };
+
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> {
     /// Derive all repairs from one capture, publish once, then report the resulting repository.
     ///
@@ -163,7 +172,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
         } else {
             "No fixes applied".into()
         });
-        let (report, divergences) = self.capture_validation_report()?;
+        let (report, divergences) = self.validate_repository_report_with_divergences()?;
         Ok((count, messages, report, divergences))
     }
 
@@ -846,14 +855,71 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
         Ok(self.capture_validation_report()?.0)
     }
 
-    /// Validate and derive advisory hierarchy divergences from one captured image.
+    /// Validate and derive advisory hierarchy divergences from one captured
+    /// image, with the document-link findings of every issue.
     pub fn validate_repository_report_with_divergences(
         &self,
     ) -> Result<(
         crate::validation::ValidationReport,
         crate::commands::DivergenceResponse,
     )> {
-        self.capture_validation_report()
+        let (report, divergences) = self.capture_validation_report()?;
+        let report = self.with_gate_presets(report)?;
+        let issues = report.issues().to_vec();
+        Ok((self.with_document_links(report, issues)?, divergences))
+    }
+
+    /// `report` with the gate-preset findings of one capture of the presets and
+    /// the gate registry appended; a registry that does not load is the
+    /// report's own finding.
+    fn with_gate_presets(
+        &self,
+        mut report: crate::validation::ValidationReport,
+    ) -> Result<crate::validation::ValidationReport> {
+        use crate::gate_presets::GatePresetCatalog;
+        use crate::repository_state::{CaptureSpec, VirtualPath};
+
+        let layout = self.exec.require_layout()?;
+        let findings = with_read_session(
+            self.exec.storage(),
+            &layout,
+            "gate preset validation",
+            |session| {
+                let mut spec = CaptureSpec::new(
+                    [VirtualPath::GATE_PRESETS, VirtualPath::GATES],
+                    GATE_PRESET_CAPTURE_BUDGET,
+                )?;
+                spec.discover_listings([VirtualPath::GATE_PRESETS])?;
+                let Some(image) = super::capture_discovering(session, spec, |image, spec| {
+                    // A preset root that is not a directory is the catalog's finding.
+                    Ok(spec.discover_paths(GatePresetCatalog::paths(image).unwrap_or_default())?)
+                })?
+                else {
+                    return Ok(None);
+                };
+                Ok(Some(
+                    crate::repository_state::captured_gates(&image)
+                        .map(|gates| {
+                            crate::validation::repository::gate_preset_findings(&image, &gates)
+                        })
+                        .unwrap_or_default(),
+                ))
+            },
+        )?;
+        report.findings.extend(findings);
+        Ok(report)
+    }
+
+    /// `report` with the document-link findings of `issues` appended.
+    fn with_document_links(
+        &self,
+        mut report: crate::validation::ValidationReport,
+        issues: Vec<Issue>,
+    ) -> Result<crate::validation::ValidationReport> {
+        report
+            .findings
+            .extend(self.exec.documents().document_link_findings(issues)?);
+        Ok(report)
     }
 
     fn capture_validation_report(
@@ -968,7 +1034,8 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
         )
     }
 
-    /// Compute a report without history, resolving only `selection`'s documents.
+    /// Compute a report without history, resolving only `selection`'s
+    /// documents, with the document-link findings of its issues.
     pub fn selection_report(
         &self,
         selection: &crate::validation::report::Selection,
@@ -1018,7 +1085,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                 else {
                     return Ok(None);
                 };
-                Ok(Some(crate::validation::report(
+                let report = crate::validation::report(
                     &captured,
                     &crate::validation::ReportInputs {
                         document_references,
@@ -1026,9 +1093,11 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                         now: chrono::Utc::now(),
                         history: None,
                     },
-                )))
+                );
+                Ok(Some((report, issues)))
             },
         )
+        .and_then(|(report, issues)| self.with_document_links(report, issues))
     }
 
     /// Capture the whole-repository validation base with the issue records and
@@ -3108,18 +3177,23 @@ depends_on = ["planning"]
             vec!["type:task".to_string()],
         );
         let key: GateKey = "attested".parse().unwrap();
-        executor
-            .gates()
-            .define_gate(
-                &key,
-                "Attested".to_string(),
-                String::new(),
-                crate::declarations::GateStage::Postcheck,
-                crate::declarations::GateMode::Manual,
-                None,
-                100,
-            )
-            .unwrap();
+        crate::test_harness::edit_gate_registry(executor, |registry| {
+            registry.gates.insert(
+                key.clone(),
+                crate::declarations::GateDefinition {
+                    version: 1,
+                    key: key.clone(),
+                    title: "Attested".to_string(),
+                    description: String::new(),
+                    stage: crate::declarations::GateStage::Postcheck,
+                    mode: crate::declarations::GateMode::Manual,
+                    checker: None,
+                    inputs: None,
+                    priority: 100,
+                    reserved: std::collections::HashMap::new(),
+                },
+            );
+        });
         let issue = executor.storage().list_issues().unwrap().remove(0);
         executor.gates().add_gate(&issue.id, &key).unwrap();
         executor

@@ -73,10 +73,7 @@ fn invocations(seeded: &Seeded) -> Vec<Invocation> {
         invocation("issue status", &[container, dependency], "issues"),
         invocation("issue children", &[container], "issues"),
         invocation("issue progress", &[container], "by_state"),
-        invocation("gate list", &[], "gates"),
-        invocation("gate preset list", &[], "presets"),
         invocation("gate status", &[container, "--all"], "results"),
-        invocation("gate status-all", &[container], "gates"),
         invocation(
             "gate evaluate-many",
             &[GATE_KEY, container, dependency, "--by", "human:envelope"],
@@ -93,7 +90,6 @@ fn invocations(seeded: &Seeded) -> Vec<Invocation> {
         invocation("rdeps", &[dependency], "dependents"),
         invocation("graph deps", &[container], "nodes"),
         invocation("graph tree", &[], "nodes"),
-        invocation("invariant check", &[], "findings"),
         invocation("project render", &[], "projections"),
         invocation("profile show", &["--profile", PACKAGE], "profiles"),
         invocation("profile diff", &["--profile", PACKAGE], "profiles"),
@@ -147,15 +143,10 @@ fn seed_repository(cli: &JitCli) -> Seeded {
     fs::write(cli.root().join(DOCUMENT), "# Design\n\nBody.\n").unwrap();
     cli.run(["doc", "add", &container, DOCUMENT, "--doc-type", "design"])
         .unwrap();
-    cli.run([
-        "gate",
-        "define",
-        GATE_KEY,
-        "--title",
-        "Envelope gate",
-        "--description",
-        "Gate for the envelope contract",
-    ])
+    cli.declare_gates(&format!(
+        "[[gates]]\nkey = \"{GATE_KEY}\"\ntitle = \"Envelope gate\"\n\
+         description = \"Gate for the envelope contract\"\nstage = \"postcheck\"\nmode = \"manual\"\n"
+    ))
     .unwrap();
     cli.run(["gate", "add", &container, GATE_KEY]).unwrap();
     jit::test_utils::copy_package_tree(

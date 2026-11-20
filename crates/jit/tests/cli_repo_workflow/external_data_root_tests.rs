@@ -17,23 +17,22 @@ type SharedStoreLayout = fn() -> anyhow::Result<(JitCli, JitCli, PathBuf)>;
 #[test]
 fn test_gate_evaluation_refuses_an_invocation_from_another_checkout_before_starting_checker() {
     let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
-    json_over(
-        &primary,
-        &store,
-        &[
-            "gate",
-            "define",
-            "checkout",
-            "--title",
-            "Checkout",
-            "--description",
-            "Checkout",
-            "--mode",
-            "auto",
-            "--checker-command",
-            "touch checker-started",
-        ],
-    );
+    primary
+        .declare_gates(
+            r#"[[gates]]
+key = "checkout"
+title = "Checkout"
+description = "Checkout"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "touch checker-started"
+timeout_seconds = 300
+"#,
+        )
+        .unwrap();
     let issue = create_issue(&primary, &store, "Refused checker");
     json_over(&primary, &store, &["gate", "add", &issue, "checkout"]);
     let output = linked
@@ -65,25 +64,23 @@ fn test_gate_evaluation_refuses_an_invocation_from_another_checkout_before_start
 #[test]
 fn test_gate_evaluation_over_store_repository_records_each_invoking_checkouts_directory_and_head() {
     let (primary, linked, store) = JitCli::linked_checkouts_over_store_repository().unwrap();
-    json_over(
-        &primary,
-        &store,
-        &[
-            "gate",
-            "define",
-            "checkout",
-            "--title",
-            "Checkout",
-            "--description",
-            "Checkout",
-            "--mode",
-            "auto",
-            "--checker-command",
-            "pwd",
-            "--working-dir",
-            "checks",
-        ],
-    );
+    primary
+        .declare_gates(
+            r#"[[gates]]
+key = "checkout"
+title = "Checkout"
+description = "Checkout"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "pwd"
+timeout_seconds = 300
+working_dir = "checks"
+"#,
+        )
+        .unwrap();
     std::fs::write(linked.root().join("branch.txt"), "linked commit").unwrap();
     linked.commit("distinct linked head").unwrap();
     for checkout in [&primary, &linked] {

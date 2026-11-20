@@ -13,9 +13,9 @@
 //!   validating, snapshotting anchors, and committing the expanded delta
 //! - `template_expand`: pure expansion of a graph template into the delta the
 //!   apply engine commits (issues to create, edges to add/remove, anchor gates)
-//! - `config`: `jit config set` write (target-file resolution, typed value
-//!   validation incl. `project.name`, atomic write) and `jit config get`'s
-//!   generic dotted-path accessor over the whole configuration surface
+//! - `config`: `jit config get`'s generic dotted-path accessor over the whole
+//!   configuration surface, and the configuration check `jit validate` runs
+//!   before it opens a repository
 //! - `gate`: Quality gate operations
 //! - `graph`: Graph visualization and traversal
 //! - `query`: Issue query operations
@@ -38,11 +38,9 @@ mod document;
 mod event_tail_tests;
 mod gate;
 mod gate_check;
-mod gate_cli_tests;
 pub mod graph;
 pub mod hooks;
 mod init;
-pub mod invariant;
 mod issue;
 pub mod item;
 mod profile;
@@ -74,16 +72,13 @@ pub use batch_create::{
 pub use bootstrap::{open_repository, OpenedRepository, RepositoryInvocation};
 pub use bulk_update::{BulkUpdateResult, UpdateOperations};
 pub use claim::ClaimOps;
-pub use config::{
-    resolve_dotted_key, ConfigGetOutcome, ConfigKeyError, ConfigOps, ConfigSetOutcome,
-    ConfigValidationReport,
-};
+pub(crate) use config::configuration_error;
+pub use config::{resolve_dotted_key, ConfigGetOutcome, ConfigKeyError, ConfigOps};
 pub use document::DocumentDirectoryResponse;
 pub use document::DocumentOps;
 pub use gate::{
-    FieldEdit, GateNotRequiredError, GateOps, GatePassAllEntry, GatePassFailed, GatePassOutcome,
-    GateStatusArgumentsTransposedError, GateUpdate, ManualGateAttestationRequiredError,
-    PassAllOutcome,
+    GateNotRequiredError, GateOps, GatePassAllEntry, GatePassFailed, GatePassOutcome,
+    GateStatusArgumentsTransposedError, ManualGateAttestationRequiredError, PassAllOutcome,
 };
 pub use gate_check::{LatestGateRuns, NamedGateRun, VerdictSource};
 pub use graph::GraphOps;
@@ -93,7 +88,6 @@ pub use graph::{
     GraphTreeResponse, HierarchyNodeView, MembershipDivergencesKey, RootsKey, TreeRoot,
 };
 pub use init::FreshInitResult;
-pub use invariant::InvariantCheckResult;
 pub use issue::{
     ChildrenKey, ChildrenScope, ContainerHeader, ContainerProgressResponse, GateStatusEntry,
     GateView, IssueChildrenResponse, IssueShowResponse, IssueStatusResponse, UnmetDependency,
@@ -692,7 +686,7 @@ fn read_optimistically<S: crate::storage::RepositoryStateStore, T>(
 
 /// Closed issue-local operations whose final record is derived from the issue
 /// captured by the mutation session: a field update's gate and assignee steps,
-/// gate preset application, and manual gate status.
+/// and manual gate status.
 #[derive(Clone)]
 enum CapturedIssueMutation {
     Assign {
@@ -727,7 +721,6 @@ enum CapturedIssueMutationOutcome {
 }
 
 struct DerivedCapturedIssueMutation {
-    outcome: CapturedIssueMutationOutcome,
     intents: Vec<crate::repository_state::MutationIntent>,
 }
 
@@ -2048,10 +2041,10 @@ fn derive_captured_issue_mutation(
 
     let AppliedIssueMutation {
         issue,
-        outcome,
         events,
         gate_runs,
         changed,
+        ..
     } = apply_captured_issue_mutation(issue, registry, request, context)?;
     let intents = if changed {
         std::iter::once(MutationIntent::UpdateIssue {
@@ -2076,7 +2069,7 @@ fn derive_captured_issue_mutation(
     } else {
         Vec::new()
     };
-    Ok(DerivedCapturedIssueMutation { outcome, intents })
+    Ok(DerivedCapturedIssueMutation { intents })
 }
 
 /// One issue-local operation applied to a captured record, with its audit events
@@ -2366,26 +2359,6 @@ pub struct DocumentAddResult {
 pub struct DocumentRemoveResult {
     pub issue_id: IssueId,
     pub path: String,
-}
-
-/// Result of checking document links
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct LinkCheckResult {
-    pub valid: bool,
-    pub errors: Vec<serde_json::Value>,
-    pub link_warnings: Vec<serde_json::Value>,
-    #[serde(skip)]
-    pub scope: String,
-    pub summary: LinkCheckSummary,
-}
-
-/// Summary of link check results
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct LinkCheckSummary {
-    pub total_documents: usize,
-    pub valid: usize,
-    pub errors: usize,
-    pub warnings: usize,
 }
 
 /// How `jit dep add` treats an edge that would break transitive reduction.
@@ -4707,10 +4680,6 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
             derived.intents.is_empty(),
             "rebased no-op must write nothing"
         );
-        assert!(matches!(
-            derived.outcome,
-            CapturedIssueMutationOutcome::Unchanged
-        ));
     }
 
     #[test]

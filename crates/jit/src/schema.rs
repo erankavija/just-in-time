@@ -732,7 +732,7 @@ pub fn render_exit_code_reference() -> String {
          identify the codes a specific command family emits, derived from the \
          codes each command's handler registration declares. An **exception** is \
          a code a completed run emits to signal findings (for example, \
-         `doc check-links` exits `4` for broken links), or the broken-pipe status. \
+         `validate` exits `4` for error findings), or the broken-pipe status. \
          `*` marks a code every command can reach: `0` on successful completion, \
          and the failure codes through the shared classifier.\n\n",
     );
@@ -1260,32 +1260,6 @@ mod tests {
         assert!(mismatched.is_empty(), "mismatched: {mismatched:?}");
     }
 
-    /// Regression (jit:c505031a): `gate status-all`'s output schema lookup
-    /// key must match its canonical clap subcommand path (`gate_status-all`),
-    /// not a retired alias spelling (`gate_check-all`). The lookup key is
-    /// keyed by the canonical name regardless of what visible aliases a
-    /// command carries, so a stale key silently drops the schema rather than
-    /// raising a compile error.
-    #[test]
-    fn test_schema_gate_status_all_has_output_schema() {
-        let schema = CommandSchema::generate();
-        let status_all = schema
-            .commands
-            .get("gate")
-            .and_then(|c| c.subcommands.as_ref())
-            .and_then(|s| s.get("status-all"))
-            .expect("gate status-all subcommand");
-        let output = status_all
-            .output
-            .as_ref()
-            .expect("gate status-all should have an output schema");
-        assert_eq!(output.success, "GateCheckAllResponse");
-        assert!(
-            output.success_schema.is_some(),
-            "gate status-all success_schema should be present"
-        );
-    }
-
     #[test]
     fn test_graph_deps_schema_matches_tree_response() {
         let schema = CommandSchema::generate();
@@ -1679,7 +1653,6 @@ mod tests {
             (&["doc", "list"][..], "documents"),
             (&["item", "list"], "items"),
             (&["item", "search"], "items"),
-            (&["invariant", "check"], "findings"),
             (&["project", "render"], "projections"),
         ] {
             let props = declared_property_names(&published_output_schema(path));

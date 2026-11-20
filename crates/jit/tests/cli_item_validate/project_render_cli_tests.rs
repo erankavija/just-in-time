@@ -261,32 +261,11 @@ fn appended_and_changed(cli: &JitCli, args: &[&str]) -> (Vec<Value>, Vec<String>
 }
 
 #[test]
-fn test_config_set_and_project_render_each_append_one_files_published_event() {
+fn test_project_render_appends_one_files_published_event() {
     let cli = JitCli::with_repository(
         jit::test_utils::profiled_repository_fixture(super::DEFAULT_PACKAGE, "packages").unwrap(),
     );
     let render = ["project", "render"];
-    let config_set = ["config", "set", "project.name", "renamed-project"];
-    let published_by = |args: &[&str]| {
-        let (appended, changed) = appended_and_changed(&cli, args);
-        assert!(!changed.is_empty(), "{args:?} must write a changed file");
-        assert_eq!(
-            appended.len(),
-            1,
-            "{args:?} appends one event: {appended:?}"
-        );
-        assert_eq!(appended[0]["type"], "files_published", "{args:?}");
-        assert_eq!(
-            appended[0]["paths"],
-            serde_json::json!(changed),
-            "{args:?} names the paths it wrote"
-        );
-        appended[0].clone()
-    };
-
-    let configured = published_by(&config_set);
-    // Advisory only: an enforced invariant naming no rule fails the validation
-    // the no-op `config set` below runs.
     std::fs::write(
         cli.root().join(".jit/invariants.toml"),
         "[[invariants]]\nid = \"advisory\"\nstatement = \"Prefer clarity.\"\nkind = \"advisory\"\n",
@@ -302,23 +281,25 @@ fn test_config_set_and_project_render_each_append_one_files_published_event() {
         "[projection.invariants]\nkind = \"invariant\"\nmode = \"region\"\n\
          target = \"ARCHITECTURE.md\"\nstyle = \"id-anchor\"\n",
     );
-    let rendered = published_by(&render);
 
-    assert_ne!(configured["id"], rendered["id"]);
-    assert_ne!(configured["timestamp"], rendered["timestamp"]);
-    for event in [&configured, &rendered] {
-        let timestamp =
-            chrono::DateTime::parse_from_rfc3339(event["timestamp"].as_str().unwrap()).unwrap();
-        assert!(
-            timestamp.timestamp() > 0,
-            "{event} carries a real timestamp"
-        );
-    }
-    for args in [&render[..], &config_set[..]] {
-        assert_eq!(
-            appended_and_changed(&cli, args),
-            (Vec::new(), Vec::new()),
-            "a no-op {args:?} appends nothing"
-        );
-    }
+    let (appended, changed) = appended_and_changed(&cli, &render);
+    assert!(!changed.is_empty(), "render must write a changed file");
+    assert_eq!(appended.len(), 1, "render appends one event: {appended:?}");
+    assert_eq!(appended[0]["type"], "files_published");
+    assert_eq!(
+        appended[0]["paths"],
+        serde_json::json!(changed),
+        "render names the paths it wrote"
+    );
+    let timestamp =
+        chrono::DateTime::parse_from_rfc3339(appended[0]["timestamp"].as_str().unwrap()).unwrap();
+    assert!(
+        timestamp.timestamp() > 0,
+        "the event carries a real timestamp"
+    );
+    assert_eq!(
+        appended_and_changed(&cli, &render),
+        (Vec::new(), Vec::new()),
+        "a no-op render appends nothing"
+    );
 }

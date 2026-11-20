@@ -8,7 +8,7 @@
 //!
 //! Every view supports `--json`, and argument errors are machine-readable.
 
-use super::{create_issue_requiring, define_auto_gate, run_gate_forced};
+use super::{create_issue_requiring, define_auto_gate, define_manual_gate, run_gate_forced};
 use assert_cmd::prelude::*;
 use jit::test_cli::JitCli;
 use predicates::prelude::*;
@@ -65,19 +65,7 @@ fn test_gate_status_reused_verdict_names_source_issue_and_run() {
 #[test]
 fn test_status_latest_run_shows_manual_attestation_with_attestor_and_time() {
     let temp = JitCli::initialised().unwrap();
-    temp.command([
-        "gate",
-        "define",
-        "review",
-        "--title",
-        "review",
-        "--description",
-        "Review",
-        "--mode",
-        "manual",
-    ])
-    .assert()
-    .success();
+    define_manual_gate(&temp, "review");
     let id = create_issue_requiring(&temp, &["review"]);
     temp.command(["gate", "evaluate", &id, "review", "--by", "human:me"])
         .assert()

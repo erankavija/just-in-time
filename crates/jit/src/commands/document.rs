@@ -36,9 +36,6 @@ impl DocumentReading {
     }
 }
 
-const EXTERNAL_URL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
-const EXTERNAL_URL_WORKERS: usize = 4;
-
 /// Bounds for one document reference edit, which mutates one named issue while
 /// also reading the document and its assets: the shared issue-mutation bounds
 /// at the depth those worktree paths reach.
@@ -83,8 +80,9 @@ const LINK_CHECK_CAPTURE_BUDGET: crate::repository_state::CaptureBudget =
 
 /// One document reference as the link checker read it at the version it names.
 enum CheckedDocument {
-    /// The reference's file does not exist at that version.
-    Unresolved(crate::document::UnresolvedDocumentReference),
+    /// The reference's file does not exist at that version: the
+    /// document-reference pass's finding.
+    Unresolved,
     /// An unpinned reference, whose neighbourhood the working tree answers for.
     WorkingTree,
     /// A commit-pinned reference, read at its commit.
@@ -533,76 +531,44 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         self.exec.storage.read_path_bytes(path, at_commit)
     }
 
-    fn validate_external_url(agent: &ureq::Agent, url: &str) -> bool {
-        agent.head(url).call().is_ok_and(|response| {
-            response.status().is_success() || response.status().is_redirection()
-        })
-    }
-
-    /// Check document links and assets for validity
+    /// The broken internal links and missing local assets of every document
+    /// `issues` own or reference: the document-link findings `jit validate`
+    /// reports, each naming its document and target.
     ///
     /// Every reference is checked at the version it names: a commit-pinned
-    /// reference at its commit — its file, its assets, and its internal links
-    /// alike — and an unpinned reference in the working tree. Reference
-    /// resolution shares the rule whole-repository validation applies
-    /// ([`resolve_document_reference`](crate::document::resolve_document_reference)),
-    /// so the two commands classify a reference the same way.
-    ///
-    /// A pin is a claim about Git history. Where Git cannot resolve it the
-    /// reference is reported unresolved, carrying the capture boundary's reason;
-    /// unpinned references still resolve from the working tree, so link checking
-    /// stays usable in a repository without Git (`@/charter/D-4`).
-    pub fn check_document_links(
+    /// reference at its commit, and an unpinned reference in the working tree.
+    /// A reference whose file does not resolve is the document-reference pass's
+    /// finding, not this one's. A finding on a terminal issue's document is a
+    /// warning: that document is history. Each document path resolves through
+    /// [`locate_document`](crate::storage::document_location::locate_document),
+    /// so a link from a separate store into the code checkout resolves there.
+    pub(crate) fn document_link_findings(
         &self,
-        scope: &crate::domain::issue_scope::IssueScope<crate::domain::identity::IssueId>,
-    ) -> Result<crate::commands::LinkCheckResult>
+        issues: Vec<crate::domain::Issue>,
+    ) -> Result<Vec<crate::validation::report::ReportFinding>>
     where
         S: crate::storage::RepositoryStateStore,
     {
+        use crate::declarations::rules::Severity;
         use crate::document::{AssetType, LinkValidationResult, LinkValidator};
-        use crate::domain::issue_scope::{select_issues, IssueScope};
         use crate::storage::git::GitObjectType;
+        use crate::validation::report::{BuiltInPass, ReportFinding};
         use std::path::PathBuf;
 
         let layout = self.exec.require_layout()?;
-
-        // Read only the named issue for a single-issue scope.
-        let issues = match scope {
-            IssueScope::All | IssueScope::Label { .. } => self.exec.storage.list_issues()?,
-            IssueScope::Issue(issue_id) => vec![self.exec.storage.load_issue(issue_id)?],
-        };
-
-        // Every document in scope, owned or referenced, is checked and tracked.
-        let documented = self.with_issue_documents(select_issues(&issues, scope))?;
+        let documented = self.with_issue_documents(issues)?;
         let all_documents = documented
             .iter()
             .flat_map(|(issue, documents)| {
                 documents
                     .iter()
-                    .map(move |listed| (issue.id.clone(), &listed.document))
+                    .map(move |listed| (issue, &listed.document))
             })
             .collect::<Vec<_>>();
-        let all_document_paths = all_documents
-            .iter()
-            .map(|(_, document)| PathBuf::from(&document.path))
-            .collect::<Vec<_>>();
-
         if all_documents.is_empty() {
-            return Ok(crate::commands::LinkCheckResult {
-                valid: true,
-                errors: Vec::new(),
-                link_warnings: Vec::new(),
-                scope: scope.to_string(),
-                summary: crate::commands::LinkCheckSummary {
-                    total_documents: 0,
-                    valid: 0,
-                    errors: 0,
-                    warnings: 0,
-                },
-            });
+            return Ok(Vec::new());
         }
 
-        // Create link validator
         let link_validator = LinkValidator::new(
             {
                 let paths = self.exec.require_worktree_paths()?.clone();
@@ -614,23 +580,61 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                         .map(|location| location.file)
                 })
             },
-            all_document_paths,
+            all_documents
+                .iter()
+                .map(|(_, document)| PathBuf::from(&document.path))
+                .collect(),
         );
-
+        let references = all_documents
+            .iter()
+            .map(|(issue, document)| (issue.id.clone(), *document))
+            .collect::<Vec<_>>();
         // Read every reference at the version it names, before any classification.
         let readings =
-            self.read_documents_at_named_versions(&layout, &all_documents, &link_validator)?;
+            self.read_documents_at_named_versions(&layout, &references, &link_validator)?;
 
         let in_worktree = |path: &std::path::Path| {
             path.to_str()
                 .and_then(|path| self.locate_document(path).ok())
                 .is_some_and(|location| location.file.exists())
         };
-        let committed_assets = all_documents
+        // A working-tree document recorded without assets (an owned file, or a
+        // reference added unscanned) is scanned now; its local assets are
+        // judged like recorded ones.
+        let scanner =
+            crate::document::AssetScanner::new(crate::document::AdapterRegistry::with_builtins());
+        let assets = all_documents
+            .iter()
+            .zip(&readings)
+            .map(|((_, document), reading)| {
+                if !(document.assets.is_empty() && matches!(reading, CheckedDocument::WorkingTree))
+                {
+                    return document.assets.clone();
+                }
+                self.locate_document(&document.path)
+                    .ok()
+                    .and_then(|location| std::fs::read_to_string(location.file).ok())
+                    .and_then(|content| {
+                        scanner
+                            .discover_assets(std::path::Path::new(&document.path), &content)
+                            .ok()
+                    })
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|mut asset| {
+                        if asset.resolved_path.is_some() {
+                            asset.asset_type = AssetType::Local;
+                        }
+                        asset
+                    })
+                    .collect()
+            })
+            .collect::<Vec<_>>();
+        let committed_assets = assets
             .iter()
             .zip(&readings)
             .filter(|(_, reading)| matches!(reading, CheckedDocument::WorkingTree))
-            .flat_map(|((_, document), _)| &document.assets)
+            .flat_map(|(assets, _)| assets)
             .filter(|asset| asset.asset_type == AssetType::Local)
             .filter_map(|asset| asset.resolved_path.as_ref())
             .filter(|path| !in_worktree(path))
@@ -669,213 +673,101 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             .flatten()
             .collect::<std::collections::BTreeSet<_>>();
 
-        let mut urls = all_documents
-            .iter()
-            .zip(&readings)
-            .filter(|(_, reading)| !matches!(reading, CheckedDocument::Unresolved(_)))
-            .flat_map(|((_, document), _)| &document.assets)
-            .filter(|asset| asset.asset_type == AssetType::External)
-            .map(|asset| asset.original_path.as_str())
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .map(|url| (url, false))
-            .collect::<Vec<_>>();
-        let agent = ureq::Agent::new_with_config(
-            ureq::Agent::config_builder()
-                .timeout_global(Some(EXTERNAL_URL_TIMEOUT))
-                .build(),
-        );
-        let chunk_size = urls.len().div_ceil(EXTERNAL_URL_WORKERS).max(1);
-        std::thread::scope(|scope| {
-            urls.chunks_mut(chunk_size).for_each(|urls| {
-                let agent = &agent;
-                scope.spawn(move || {
-                    urls.iter_mut().for_each(|(url, reachable)| {
-                        *reachable = Self::validate_external_url(agent, url);
-                    });
-                });
-            });
-        });
-        let reachable = urls
-            .into_iter()
-            .collect::<std::collections::BTreeMap<_, _>>();
-
-        // Validate each document
-        let mut errors = Vec::new();
-        let mut warnings = Vec::new();
-
-        for ((issue_id, doc), reading) in all_documents.iter().zip(&readings) {
+        let mut findings = Vec::new();
+        for (((issue, doc), reading), assets) in all_documents.iter().zip(&readings).zip(&assets) {
             // A pinned reference answers every question about itself from its
             // commit; an unpinned one answers from the working tree.
             let pinned = match reading {
-                CheckedDocument::Unresolved(reason) => {
-                    errors.push(serde_json::json!({
-                        "issue_id": issue_id,
-                        "document": doc.path,
-                        "type": "missing_document",
-                        "message": reason.to_string(),
-                    }));
-                    continue;
-                }
+                CheckedDocument::Unresolved => continue,
                 CheckedDocument::Pinned(pinned) => Some(pinned),
                 CheckedDocument::WorkingTree => None,
             };
+            let severity = if issue.state.is_terminal() || issue.state == State::Archived {
+                Severity::Warn
+            } else {
+                Severity::Error
+            };
+            let mut report = |severity: Severity, message: String| {
+                findings.push(ReportFinding::built_in(
+                    BuiltInPass::DocumentLink,
+                    Some(issue.id.clone()),
+                    severity,
+                    format!("document '{}': {message}", doc.path),
+                ));
+            };
 
-            // Check assets
-            for asset in &doc.assets {
-                match asset.asset_type {
+            let doc_path = PathBuf::from(&doc.path);
+            let scanned = match pinned {
+                Some(pinned) => pinned.links(),
+                None => link_validator
+                    .scan_document_links(&doc_path)
+                    .map_err(|error| error.to_string()),
+            };
+            // A target reported as a broken link is not reported again as an asset.
+            let mut broken = std::collections::HashSet::new();
+            match scanned {
+                Ok(links) => links.iter().for_each(|link| {
+                    let result = match pinned {
+                        Some(pinned) => {
+                            link_validator.validate_link_at(&doc_path, link, |target| {
+                                pinned.target_kind(target)
+                            })
+                        }
+                        None => link_validator.validate_link(&doc_path, link),
+                    };
+                    if let LinkValidationResult::Broken { reason } = result {
+                        broken.insert(link.target.clone());
+                        report(
+                            severity,
+                            format!(
+                                "broken link '{}' (line {}): {reason}",
+                                link.target, link.line_number
+                            ),
+                        );
+                    }
+                }),
+                Err(message) => report(
+                    Severity::Warn,
+                    format!("links could not be scanned: {message}"),
+                ),
+            }
+
+            for asset in assets
+                .iter()
+                .filter(|asset| !broken.contains(&asset.original_path))
+            {
+                let missing = match asset.asset_type {
                     AssetType::Local => {
-                        if let Some(ref resolved) = asset.resolved_path {
-                            let present = match pinned {
+                        asset
+                            .resolved_path
+                            .as_ref()
+                            .is_some_and(|resolved| !match pinned {
                                 Some(pinned) => pinned.target_kind(resolved).is_file(),
                                 None => {
                                     in_worktree(resolved) || committed_assets.contains(resolved)
                                 }
-                            };
-
-                            if !present {
-                                errors.push(serde_json::json!({
-                                    "issue_id": issue_id,
-                                    "document": doc.path,
-                                    "type": "missing_asset",
-                                    "asset": asset.original_path,
-                                    "resolved": resolved.display().to_string(),
-                                    "message": format!("Asset not found: {}", asset.original_path),
-                                }));
-                            } else {
-                                // Check if path is risky (deep relative traversal)
-                                let parent_count = asset.original_path.matches("../").count();
-                                if parent_count >= 2 {
-                                    warnings.push(serde_json::json!({
-                                        "issue_id": issue_id,
-                                        "document": doc.path,
-                                        "type": "risky_asset_path",
-                                        "asset": asset.original_path,
-                                        "message": format!(
-                                            "Deep relative path '{}' may break if document is moved",
-                                            asset.original_path
-                                        ),
-                                    }));
-                                }
-                            }
-                        }
+                            })
                     }
-                    AssetType::Missing => {
-                        errors.push(serde_json::json!({
-                            "issue_id": issue_id,
-                            "document": doc.path,
-                            "type": "missing_asset",
-                            "asset": asset.original_path,
-                            "message": format!("Asset classified as missing: {}", asset.original_path),
-                        }));
-                    }
-                    AssetType::Directory => {
-                        // Directories are Markdown navigation targets, not assets.
-                    }
+                    AssetType::Missing => true,
                     AssetType::Unsupported => {
-                        errors.push(serde_json::json!({
-                            "issue_id": issue_id,
-                            "document": doc.path,
-                            "type": "unsupported_asset",
-                            "asset": asset.original_path,
-                            "message": format!(
-                                "Asset resolves to an unsupported artifact type: {}",
+                        report(
+                            severity,
+                            format!(
+                                "asset '{}' resolves to an unsupported artifact type",
                                 asset.original_path
                             ),
-                        }));
+                        );
+                        false
                     }
-                    AssetType::External => {
-                        if reachable.get(asset.original_path.as_str()) != Some(&true) {
-                            errors.push(serde_json::json!({
-                                "issue_id": issue_id,
-                                "document": doc.path,
-                                "type": "unreachable_url",
-                                "asset": asset.original_path,
-                                "message": format!("External URL is unreachable: {}", asset.original_path),
-                            }));
-                        }
-                    }
-                }
-            }
-
-            // Check internal document links
-            let doc_path_rel = PathBuf::from(&doc.path);
-            let scanned = match pinned {
-                Some(pinned) => pinned.links(),
-                None => link_validator
-                    .scan_document_links(&doc_path_rel)
-                    .map_err(|error| format!("Failed to scan document for links: {error}")),
-            };
-            match scanned {
-                Ok(links) => {
-                    for link in links {
-                        let result = match pinned {
-                            Some(pinned) => {
-                                link_validator.validate_link_at(&doc_path_rel, &link, |target| {
-                                    pinned.target_kind(target)
-                                })
-                            }
-                            None => link_validator.validate_link(&doc_path_rel, &link),
-                        };
-                        match result {
-                            LinkValidationResult::Broken { reason } => {
-                                errors.push(serde_json::json!({
-                                    "issue_id": issue_id,
-                                    "document": doc.path,
-                                    "type": "broken_link",
-                                    "link": link.target,
-                                    "line": link.line_number,
-                                    "message": reason,
-                                }));
-                            }
-                            LinkValidationResult::Risky { warning } => {
-                                warnings.push(serde_json::json!({
-                                    "issue_id": issue_id,
-                                    "document": doc.path,
-                                    "type": "risky_link",
-                                    "link": link.target,
-                                    "line": link.line_number,
-                                    "message": warning,
-                                }));
-                            }
-                            LinkValidationResult::Valid => {}
-                        }
-                    }
-                }
-                Err(message) => {
-                    warnings.push(serde_json::json!({
-                        "issue_id": issue_id,
-                        "document": doc.path,
-                        "type": "scan_error",
-                        "message": message,
-                    }));
+                    // Directories are navigation targets; URLs are not judged.
+                    AssetType::Directory | AssetType::External => false,
+                };
+                if missing {
+                    report(severity, format!("missing asset '{}'", asset.original_path));
                 }
             }
         }
-
-        // Count unique documents with errors (a document might have multiple errors)
-        let mut error_docs = std::collections::HashSet::new();
-        for error in &errors {
-            if let Some(doc) = error["document"].as_str() {
-                error_docs.insert(doc);
-            }
-        }
-
-        let error_count = error_docs.len();
-        let warning_count = warnings.len();
-
-        Ok(crate::commands::LinkCheckResult {
-            valid: errors.is_empty(),
-            errors,
-            link_warnings: warnings,
-            scope: scope.to_string(),
-            summary: crate::commands::LinkCheckSummary {
-                total_documents: all_documents.len(),
-                valid: all_documents.len() - error_count,
-                errors: error_count,
-                warnings: warning_count,
-            },
-        })
+        Ok(findings)
     }
 
     /// Read every document reference at the version it names, from one closed
@@ -1266,9 +1158,11 @@ fn read_document(
 ) -> Result<CheckedDocument> {
     use crate::document::LinkValidator;
 
-    if let Some(reason) = crate::document::resolve_document_reference(image, document)?.unresolved()
+    if crate::document::resolve_document_reference(image, document)?
+        .unresolved()
+        .is_some()
     {
-        return Ok(CheckedDocument::Unresolved(reason.clone()));
+        return Ok(CheckedDocument::Unresolved);
     }
     let Some(commit) = document.commit.as_deref() else {
         return Ok(CheckedDocument::WorkingTree);
@@ -1850,38 +1744,6 @@ mod tests {
         assert_eq!(reading.text(), "caf\u{FFFD}");
     }
 
-    #[test]
-    fn test_validate_external_url_times_out_when_server_never_answers() {
-        use std::net::TcpListener;
-        use std::time::{Duration, Instant};
-
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/stalled", listener.local_addr().unwrap());
-        let (release, waiting) = std::sync::mpsc::channel();
-        let timeout = Duration::from_millis(50);
-        let agent = ureq::Agent::new_with_config(
-            ureq::Agent::config_builder()
-                .timeout_global(Some(timeout))
-                .build(),
-        );
-        std::thread::scope(|scope| {
-            scope.spawn(move || {
-                let (stream, _) = listener.accept().unwrap();
-                let _ = waiting.recv_timeout(Duration::from_secs(1));
-                drop(stream);
-            });
-            let started = Instant::now();
-            let reachable = DocumentOps::<InMemoryStorage>::validate_external_url(&agent, &url);
-            let elapsed = started.elapsed();
-            let _ = release.send(());
-            assert!(!reachable);
-            assert!(
-                elapsed < Duration::from_millis(500),
-                "probe took {elapsed:?}"
-            );
-        });
-    }
-
     fn capture_spec(paths: impl IntoIterator<Item = VirtualPath>) -> CaptureSpec {
         document_capture_spec(paths.into_iter().collect::<BTreeSet<_>>()).unwrap()
     }
@@ -1963,24 +1825,33 @@ mod tests {
     }
 
     #[test]
-    fn test_check_document_links_for_one_issue_completes_beside_a_held_mutation_session() {
+    fn test_document_link_findings_for_one_issue_complete_beside_a_held_mutation_session() {
         let executor = crate::commands::test_helpers::setup();
         executor
             .storage()
             .add_worktree_file("docs/guide.md", "# Guide\n");
         let mut issue = crate::test_utils::fixture_issue("Docs".into(), String::new());
         issue.documents.push(document_reference("docs/guide.md"));
-        let scope = crate::domain::issue_scope::IssueScope::Issue(issue.id.clone());
-        crate::commands::test_helpers::seed_issue(executor.storage(), issue);
+        crate::commands::test_helpers::seed_issue(executor.storage(), issue.clone());
 
         let checked = crate::commands::test_helpers::read_beside_held_mutation_session(
             executor.storage(),
             &executor.require_layout().unwrap(),
-            || executor.documents().check_document_links(&scope).unwrap(),
+            || {
+                executor
+                    .documents()
+                    .document_link_findings(vec![issue])
+                    .unwrap()
+            },
         );
 
-        assert_eq!(checked.summary.total_documents, 1);
-        assert!(checked.valid, "{:?}", checked.errors);
+        assert!(
+            checked
+                .iter()
+                .all(|finding| finding.reported.severity
+                    != crate::declarations::rules::Severity::Error),
+            "{checked:?}"
+        );
     }
 
     #[test]

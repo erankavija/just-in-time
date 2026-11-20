@@ -28,15 +28,12 @@ const REFUSES: &[(&str, &str)] = &[
     ("doc add", "doc add {x} docs/b.md"),
     ("doc remove", "doc remove {x} docs/a.md"),
     ("claim acquire", "claim acquire {x} --ttl 60"),
-    ("gate remove", "gate remove auto"),
-    ("gate update", "gate update auto --title Renamed"),
     ("gate add", "gate add {x} unused"),
     ("gate evaluate", "gate evaluate {x} auto"),
     ("gate evaluate-all", "gate evaluate-all {x}"),
     // A refused entry reports its reason in the JSON findings.
     ("gate evaluate-many", "gate evaluate-many auto {x} --json"),
     ("gate fail", "gate fail {w} manual --by agent:other"),
-    ("gate preset apply", "gate preset apply seeded {x}"),
     ("issue assign", "issue assign {x} agent:other"),
     ("issue claim", "issue claim {w} agent:other"),
     (
@@ -55,17 +52,6 @@ const EXEMPT: &[&str] = &["issue release", "recover", "validate"];
 /// Mutating leaves that write no existing issue record, run in order against one
 /// repository.
 const NO_RECORD_WRITERS: &[(&str, &str, &str)] = &[
-    (
-        "config set",
-        OTHER,
-        "config set validation.default_type task",
-    ),
-    (
-        "gate define",
-        OTHER,
-        "gate define extra --title E --description d --stage postcheck --mode manual",
-    ),
-    ("gate preset create", OTHER, "gate preset create {y} second"),
     ("hooks install", OTHER, "hooks install"),
     ("init", OTHER, "init"),
     (
@@ -103,22 +89,13 @@ const READ_ONLY: &[(&str, &str)] = &[
     ("claim status", ""),
     ("config get", "worktree.enforce_leases"),
     ("config show", ""),
-    ("config show-hierarchy", ""),
-    ("config validate", ""),
-    ("doc check-links", ""),
     ("doc dir", "deadbeef"),
     ("doc list", "deadbeef"),
-    ("gate list", ""),
-    ("gate preset list", ""),
-    ("gate preset show", "seeded"),
-    ("gate show", "auto"),
     ("gate status", "deadbeef"),
-    ("gate status-all", "deadbeef"),
     ("graph deps", "deadbeef"),
     ("graph rdeps", "deadbeef"),
     ("graph roots", ""),
     ("graph tree", ""),
-    ("invariant check", ""),
     ("issue children", "deadbeef"),
     ("issue list", ""),
     ("issue progress", "deadbeef"),
@@ -251,13 +228,38 @@ impl Repo {
         repo.y = repo.create("Free");
         repo.z = repo.create("Blocker");
         repo.w = repo.create("Critical");
-        const GATE: &str = "--title G --description d --stage postcheck --mode";
+        repo.cli
+            .declare_gates(
+                r#"[[gates]]
+key = "manual"
+title = "G"
+description = "d"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "unused"
+title = "G"
+description = "d"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "auto"
+title = "G"
+description = "d"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "true"
+timeout_seconds = 300
+"#,
+            )
+            .unwrap();
         for line in [
-            format!("gate define manual {GATE} manual"),
-            format!("gate define unused {GATE} manual"),
-            format!("gate define auto {GATE} auto --checker-command true"),
             format!("gate add {} manual", repo.y),
-            format!("gate preset create {} seeded", repo.y),
             format!("gate add {} auto", repo.x),
             format!("gate add {} manual", repo.w),
             format!("dep add {} {}", repo.x, repo.z),
@@ -712,21 +714,22 @@ fn test_strict_lease_enforced_mutation_leaves_the_claims_log_unchanged() {
 #[test]
 fn test_strict_lease_refusal_precedes_the_external_precheck() {
     let repo = Repo::new();
-    repo.owner(&[
-        "gate",
-        "define",
-        "precheck",
-        "--title",
-        "P",
-        "--description",
-        "d",
-        "--stage",
-        "precheck",
-        "--mode",
-        "auto",
-        "--checker-command",
-        "touch precheck-ran",
-    ]);
+    repo.cli
+        .declare_gates(
+            r#"[[gates]]
+key = "precheck"
+title = "P"
+description = "d"
+stage = "precheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "touch precheck-ran"
+timeout_seconds = 300
+"#,
+        )
+        .unwrap();
     repo.owner(&["gate", "add", &repo.w, "precheck"]);
     repo.owner(&["issue", "update", &repo.w, "--state", "ready"]);
     let marker = repo.cli.root().join("precheck-ran");

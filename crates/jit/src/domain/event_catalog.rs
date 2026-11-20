@@ -145,9 +145,9 @@ impl EventTag {
                 "`--force` overrode an enforcing graph rule's error finding at a state \
                  transition; one record per bypassed rule."
             }
-            EventTag::GateDefinitionUpdated => "`jit gate update` edited a registered gate.",
-            EventTag::GateDefinitionCreated => "`jit gate define` registered a gate.",
-            EventTag::GateDefinitionRemoved => "`jit gate remove` unregistered a gate.",
+            EventTag::GateDefinitionUpdated => "A registered gate definition was edited.",
+            EventTag::GateDefinitionCreated => "A gate definition was registered.",
+            EventTag::GateDefinitionRemoved => "A gate definition was unregistered.",
             EventTag::ProfileLifecycle => {
                 "A profile lifecycle operation reached its commit point, the redo record \
                  carrying its writes; the event summarizes per-profile actions, recording \
@@ -159,8 +159,7 @@ impl EventTag {
                  checkout, the refusing stance, and the permitting override."
             }
             EventTag::FilesPublished => {
-                "A write that records no domain event, such as `jit config set` or \
-                 `jit project render`, reached its commit point; the record names the sorted \
+                "A write that records no domain event, such as `jit project render`, reached its commit point; the record names the sorted \
                  repository-relative paths it wrote, made or deleted."
             }
         }
@@ -231,9 +230,9 @@ impl EventTag {
                 State::Done,
                 "children-complete".to_string(),
             ),
-            EventTag::GateDefinitionUpdated => EventBody::draft_gate_definition_updated(gate_key),
-            EventTag::GateDefinitionCreated => EventBody::draft_gate_definition_created(gate_key),
-            EventTag::GateDefinitionRemoved => EventBody::draft_gate_definition_removed(gate_key),
+            EventTag::GateDefinitionUpdated => EventBody::GateDefinitionUpdated { gate_key },
+            EventTag::GateDefinitionCreated => EventBody::GateDefinitionCreated { gate_key },
+            EventTag::GateDefinitionRemoved => EventBody::GateDefinitionRemoved { gate_key },
             EventTag::ProfileLifecycle => EventBody::draft_profile_lifecycle(
                 crate::domain::ProfileLifecycleOperation::Apply,
                 vec![crate::domain::ProfileLifecycleProfile {

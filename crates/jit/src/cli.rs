@@ -70,11 +70,8 @@ const COMMAND_HINTS: &[(&str, &str, &str)] = &[
     ("issue", "remove", "jit issue delete"),
     ("issue", "complete", "jit issue update <id> --state done"),
     ("issue", "edit", "jit issue update <id>"),
-    ("gate", "rm", "jit gate remove"),
-    ("gate", "delete", "jit gate remove"),
     ("doc", "rm", "jit doc remove"),
     ("doc", "delete", "jit doc remove"),
-    ("invariant", "list", "jit item list --kind invariant"),
 ];
 
 /// The canonical command for a parser-level unknown subcommand, if the
@@ -290,16 +287,16 @@ pub enum Commands {
     ///
     /// Produce a verdict (MUTATE gate state): evaluate (alias eval), evaluate-all, fail.
     ///
-    /// Report state (READ-ONLY): list, show, status, status-all.
+    /// Report state (READ-ONLY): status.
     ///
-    /// Shape gates and requirements (MUTATE): define, update, remove, add, preset.
+    /// Shape requirements (MUTATE): add.
     ///
-    /// Only the verdict and configuration verbs mutate; the report-state verbs
-    /// never change anything. `status-all` is read-only but exits nonzero unless
-    /// every required gate has passed.
+    /// Only the verdict and requirement verbs mutate; `status` never changes
+    /// anything. Gate definitions live in `.jit/gates.toml`: edit the file, then
+    /// run `jit validate`.
     ///
     /// Common workflow:
-    ///   1. Define gates in registry: jit gate define code-review --title "Code Review" ...
+    ///   1. Declare gates in .jit/gates.toml, then run: jit validate
     ///   2. Add to issues: jit issue create --gate code-review ...
     ///   3. Evaluate gates: jit gate evaluate \<issue\> code-review
     #[command(subcommand)]
@@ -374,15 +371,6 @@ pub enum Commands {
     /// canonical output always uses the registry name.
     #[command(subcommand)]
     Item(ItemCommands),
-
-    /// Invariant enforcement-drift check
-    ///
-    /// `check` reports invariants whose `enforced-by` binding names a missing or
-    /// unloadable rule/gate. To render the invariant registry into documentation,
-    /// use `jit project render` (the generic `[projection.*]` command).
-    /// To enumerate the declared invariants, use `jit item list --kind invariant`.
-    #[command(subcommand)]
-    Invariant(InvariantCommands),
 
     /// Render documentation projections declared in `[projection.*]`
     ///
@@ -534,32 +522,6 @@ pub enum ItemCommands {
     },
 }
 
-/// Project-invariant subcommands.
-///
-/// `check` runs the enforcement-drift check between the registry and the declared
-/// rules/gates, reporting the sole declared-but-unenforced direction (an invariant
-/// whose `enforced-by` resolves to no loadable rule/gate).
-///
-/// To enumerate the declared invariants, use `jit item list --kind invariant`.
-#[derive(Subcommand)]
-pub enum InvariantCommands {
-    /// Check enforcement drift between invariants and declared rules/gates
-    ///
-    /// Reports the declared-but-unenforced direction: an invariant whose
-    /// `enforced-by` names a missing/unloadable rule or gate. This is a
-    /// declaration-consistency check (bindings are never executed). Exits
-    /// non-zero when any drift is present.
-    ///
-    /// Examples:
-    ///   jit invariant check           # Human-readable drift report
-    ///   jit invariant check --json    # Machine-readable result
-    ///
-    /// Successful JSON output uses the list envelope `{"count": N, "findings": [...]}`.
-    /// Enforcement drift is a failing JSON error envelope with the report under
-    /// `error.details`.
-    Check,
-}
-
 /// Documentation-projection subcommands.
 ///
 /// `render` projects each `[projection.<name>]` config table (an addressable item
@@ -653,7 +615,7 @@ pub enum IssueCommands {
         /// Gate keys from registry to require (e.g., 'tests', 'code-review').
         /// Gates are quality checkpoints that must pass before issue completion.
         /// Repeat the flag for several gates (--gate tests --gate clippy).
-        /// Gates must be defined in registry first with 'jit gate define'.
+        /// Gates must be declared in `.jit/gates.toml` first.
         #[arg(short, long)]
         gate: Vec<String>,
 
@@ -759,9 +721,8 @@ pub enum IssueCommands {
     ///
     /// For a compact one-line status (state, per-gate status, unmet
     /// dependencies) without the description, see `jit issue status`. For
-    /// per-gate readiness/history, see `jit gate status-all` (every required
-    /// gate) or `jit gate status <id> <gate>` (one gate; add --all for its
-    /// run history).
+    /// one gate's recorded run, see `jit gate status <id> <gate>` (add --all
+    /// for its run history).
     ///
     /// Field projection (single id only):
     ///   --field `<name>`   print one top-level field as plain text (arrays/objects
@@ -1134,22 +1095,21 @@ pub enum DepCommands {
 /// Gate commands, partitioned along the grammar standard's three
 /// responsibilities (see docs/reference/cli-command-grammar.md):
 ///
-/// * Configuration — shapes what gates exist and which issues require them:
-///   `define`, `update`, `remove`, `add`, and `preset *`. These MUTATE the
-///   registry or an issue's requirements.
+/// * Configuration — shapes which issues require which gates: `add` MUTATES
+///   an issue's requirements. Gate definitions and presets are files
+///   (`.jit/gates.toml`, `.jit/config/gate-presets/`): edit them, then run
+///   `jit validate`.
 /// * Execution — produces a verdict and MUTATES per-issue gate state (and may
 ///   advance issue state): `evaluate` (alias `eval`), `evaluate-all`,
 ///   `evaluate-many`, `fail`.
 ///   `evaluate` runs an auto gate's checker or records a manual gate's
 ///   attestation; the verdict may be pass or fail.
-/// * Inspection — reports definitions or recorded state with NO side effects:
-///   `list`, `show`, `status`, `status-all`. `status-all` additionally exits
-///   nonzero (4) unless every required gate has passed.
+/// * Inspection — reports recorded state with NO side effects: `status`.
+///   `jit issue status` additionally exits nonzero (4) unless every required
+///   gate has passed.
 ///
 /// # Configuration
-/// jit gate define code-review --title "Code Review" --description "Human review"
 /// jit gate add abc123 code-review            # attach a registered gate to an issue
-/// jit gate preset apply ci abc123            # attach a project-defined preset bundle
 ///
 /// # Execution (mutating — produces a verdict)
 /// jit gate evaluate abc123 code-review       # run/attest, record a verdict
@@ -1157,176 +1117,15 @@ pub enum DepCommands {
 /// jit gate evaluate-many code-review abc123 def456 # one gate for many issues
 ///
 /// # Inspection (non-mutating — reports state)
-/// jit gate list                              # registered gate definitions
 /// jit gate status abc123 code-review         # last recorded run for one gate
-/// jit gate status-all abc123                 # readiness of every required gate
 #[derive(Subcommand)]
 pub enum GateCommands {
-    // ===== Configuration: define what gates exist and which issues require them =====
-    /// Define a new gate in the registry
-    ///
-    /// Mode resolution when `--mode` is not given: a gate defined with
-    /// `--checker-command` becomes automated; otherwise it defaults to manual.
-    /// An explicit `--mode manual` combined with `--checker-command` is a
-    /// usage error (exit 2) — a manual gate cannot carry a checker, so the
-    /// conflict is rejected rather than silently dropping the checker.
-    Define {
-        /// Unique gate key
-        key: String,
-
-        /// Human-readable title
-        #[arg(short, long)]
-        title: String,
-
-        /// Description of what this gate checks
-        #[arg(short = 'd', long)]
-        description: String,
-
-        /// Gate stage: precheck or postcheck (long-only; `-s` is reserved for `--state`)
-        #[arg(long, value_enum, default_value_t = crate::declarations::GateStage::Postcheck)]
-        stage: crate::declarations::GateStage,
-
-        /// Gate mode: manual or auto. Defaults to auto when --checker-command
-        /// is given, manual otherwise. Explicit `--mode manual` with
-        /// --checker-command is a usage error (exit 2).
-        #[arg(short, long, value_enum)]
-        mode: Option<crate::declarations::GateMode>,
-
-        /// Convenience flag for `--mode auto`: define the gate as automated.
-        /// When set it overrides `--mode`.
-        #[arg(long)]
-        auto: bool,
-
-        /// Command to execute for automated gates
-        #[arg(long)]
-        checker_command: Option<String>,
-
-        /// Timeout in seconds for checker command
-        #[arg(long, default_value = "300")]
-        timeout: u64,
-
-        /// Working directory for checker (relative to repo root)
-        #[arg(long)]
-        working_dir: Option<String>,
-
-        /// Pass structured context (issue data, run history, prompt) to checker
-        #[arg(long)]
-        pass_context: bool,
-
-        /// Inline prompt/instructions for the checker process
-        #[arg(long)]
-        prompt: Option<String>,
-
-        /// Path to a prompt file (relative to repo root), read at check time
-        #[arg(long)]
-        prompt_file: Option<String>,
-
-        /// Environment variables to pass to the checker (repeatable, format: KEY=VALUE)
-        #[arg(long)]
-        env: Vec<String>,
-
-        /// Execution priority (lower number runs first, default: 100)
-        #[arg(long, default_value = "100")]
-        priority: u32,
-    },
-
-    /// Update an existing gate definition in the registry
-    ///
-    /// Edits only the fields you pass; every other field keeps its current
-    /// value. The gate KEY is the gate's identity and cannot be changed. This
-    /// edits the registry definition only — per-issue gate status is untouched.
-    ///
-    /// Examples:
-    ///   jit gate update tests --title "All Tests Pass"
-    ///   jit gate update tests --timeout 600 --checker-command "cargo test"
-    Update {
-        /// Gate key to update (exact registry key)
-        key: String,
-
-        /// New human-readable title
-        #[arg(short, long)]
-        title: Option<String>,
-
-        /// New description of what this gate checks
-        #[arg(short = 'd', long)]
-        description: Option<String>,
-
-        /// New gate stage: precheck or postcheck (long-only; `-s` is reserved for `--state`)
-        #[arg(long, value_enum)]
-        stage: Option<crate::declarations::GateStage>,
-
-        /// New gate mode: manual or auto
-        #[arg(short, long, value_enum)]
-        mode: Option<crate::declarations::GateMode>,
-
-        /// Convenience flag for `--mode auto`: switch the gate to automated.
-        /// When set it overrides `--mode`.
-        #[arg(long)]
-        auto: bool,
-
-        /// New command to execute for automated gates
-        #[arg(long)]
-        checker_command: Option<String>,
-
-        /// New timeout in seconds for the checker command
-        #[arg(long)]
-        timeout: Option<u64>,
-
-        /// New working directory for the checker (relative to repo root)
-        #[arg(long)]
-        working_dir: Option<String>,
-
-        /// Clear the checker's working directory (mutually exclusive with --working-dir)
-        #[arg(long)]
-        clear_working_dir: bool,
-
-        /// Set whether structured context (issue data, run history, prompt) is
-        /// passed to the checker: `--pass-context true` or `--pass-context false`
-        #[arg(long)]
-        pass_context: Option<bool>,
-
-        /// New inline prompt/instructions for the checker process
-        #[arg(long)]
-        prompt: Option<String>,
-
-        /// Clear the checker's inline prompt (mutually exclusive with --prompt)
-        #[arg(long)]
-        clear_prompt: bool,
-
-        /// New path to a prompt file (relative to repo root), read at check time
-        #[arg(long)]
-        prompt_file: Option<String>,
-
-        /// Clear the checker's prompt file (mutually exclusive with --prompt-file)
-        #[arg(long)]
-        clear_prompt_file: bool,
-
-        /// Environment variables for the checker (repeatable, format: KEY=VALUE).
-        /// When provided, replaces the gate's existing environment set.
-        #[arg(long)]
-        env: Vec<String>,
-
-        /// Clear the checker's environment set (mutually exclusive with --env)
-        #[arg(long)]
-        clear_env: bool,
-
-        /// New execution priority (lower number runs first)
-        #[arg(long)]
-        priority: Option<u32>,
-    },
-
-    /// Remove a gate definition from the registry
-    Remove {
-        /// Gate key
-        key: String,
-    },
-
+    // ===== Configuration: which issues require which gates =====
     /// Add a gate requirement to an issue
     ///
     /// Gates are quality checkpoints (e.g., tests, reviews) that must pass before
     /// an issue can transition to ready or done states. Gate keys must exist in the
-    /// registry - use 'jit gate list' to see available gates or 'jit gate define'
-    /// to create new ones.
+    /// registry, `.jit/gates.toml`.
     ///
     /// Examples:
     ///   jit gate add abc123 code-review
@@ -1340,10 +1139,6 @@ pub enum GateCommands {
         #[arg(required = true)]
         gate_keys: Vec<String>,
     },
-
-    /// Gate preset management
-    #[command(subcommand)]
-    Preset(PresetCommands),
 
     // ===== Execution: produce a verdict and may advance issue state =====
     /// Evaluate a gate: run its checker (auto) or record attestation (manual)
@@ -1452,8 +1247,7 @@ pub enum GateCommands {
     /// evaluation begins. A checker failure for one issue does not prevent the
     /// remaining issues from being evaluated.
     ///
-    /// The gate key comes first, matching the common-argument-first shape of
-    /// other multi-issue gate commands such as `gate preset apply`.
+    /// The gate key comes first: the argument common to every issue.
     ///
     /// Exit codes use the same taxonomy as `gate evaluate`: zero when every
     /// issue passes, otherwise the first failing issue's code.
@@ -1487,23 +1281,12 @@ pub enum GateCommands {
         by: Option<String>,
     },
 
-    // ===== Inspection: report definitions or run results, no side effects =====
-    /// List all gate definitions
-    ///
-    /// JSON output uses the list envelope `{"count": N, "gates": [...]}`.
-    List,
-
-    /// Show gate definition details
-    Show {
-        /// Gate key
-        key: String,
-    },
-
+    // ===== Inspection: report run results, no side effects =====
     /// Inspect gate run results (inspection only, non-mutating)
     ///
     /// `gate status` is the unified gate-run inspection surface. It only reports
     /// recorded state and never exits nonzero on a pending/failed gate (that
-    /// readiness contract belongs to `gate status-all`). By default it shows
+    /// readiness contract belongs to `issue status`). By default it shows
     /// the latest run for one gate:
     ///
     ///   jit gate status <ISSUE_ID> <GATE_KEY>
@@ -1581,102 +1364,6 @@ pub enum GateCommands {
         #[arg(long)]
         findings: bool,
     },
-
-    /// Report readiness of every required gate on an issue (strict exit)
-    ///
-    /// Inspection only — never mutates gate state. Considers EVERY required
-    /// gate, automated and manual: a required gate is green only when its
-    /// recorded status is `passed`; a pending (auto never run, or manual never
-    /// attested) or failed gate is not green. Exits 0 only when all required
-    /// gates are green, otherwise 4 (pending and failed share the one nonzero
-    /// code; `--json` distinguishes them per gate). This readiness contract is
-    /// a single behaviour with no flag.
-    ///
-    /// With `--json`, stdout/stderr are omitted from passing runs by default;
-    /// pass `--full` to include them. Failing runs always include stdout/stderr.
-    ///
-    /// JSON output uses the list envelope `{"count": N, "gates": [...]}`,
-    /// where `count` is the number of required gates (one `gates` entry
-    /// each). The `results` / `not_run` / `total` / `passed` tallies remain
-    /// alongside; `total` / `passed` are readiness counts, not the collection
-    /// size.
-    StatusAll {
-        /// Issue ID (full UUID, 8-char short id, or unique prefix)
-        id: String,
-
-        /// Include stdout/stderr for every run in the --json response
-        /// (default behaviour omits them for passing runs).
-        #[arg(long)]
-        full: bool,
-    },
-}
-
-#[derive(Subcommand)]
-pub enum PresetCommands {
-    /// List available gate presets
-    ///
-    /// JSON output uses the list envelope `{"count": N, "presets": [...]}`.
-    List,
-
-    /// Show preset details
-    Show {
-        /// Preset name
-        name: String,
-    },
-
-    /// Apply preset gates to issues
-    ///
-    /// A preset is a named list of gate keys from the gate registry
-    /// (.jit/gates.toml). Each named gate is added to the issues' required gates,
-    /// as the registry defines it; a key absent from the registry fails the
-    /// application before anything is written. Use 'jit gate preset list' to see
-    /// available presets.
-    ///
-    /// Examples:
-    ///   jit gate preset apply ci abc123                 # Single issue
-    ///   jit gate preset apply ci abc123 def456          # Multiple issues
-    ///   jit query all --json | jq -r '.issues[].id' | xargs jit gate preset apply ci  # From query
-    ///   jit gate preset apply ci abc123 --except lint   # Skip specific gates
-    Apply {
-        /// Preset name
-        name: String,
-
-        /// Issue ID(s) - can specify multiple
-        ids: Vec<String>,
-
-        /// Set the registry timeout of each applied exec checker (seconds)
-        #[arg(long)]
-        timeout: Option<u64>,
-
-        /// Skip precheck gates
-        #[arg(long, default_value_t = false)]
-        no_precheck: bool,
-
-        /// Skip postcheck gates
-        #[arg(long, default_value_t = false)]
-        no_postcheck: bool,
-
-        /// Exclude specific gates (repeatable)
-        #[arg(long)]
-        except: Vec<String>,
-    },
-
-    /// Create custom preset from issue gates
-    ///
-    /// Saves the keys of all gates currently required by an issue as a custom
-    /// preset. The preset is stored in .jit/config/gate-presets/ and can be
-    /// applied to other issues.
-    ///
-    /// Examples:
-    ///   jit gate preset create abc123 my-workflow      # Create from issue
-    ///   jit gate preset create abc123 team-standard    # Reusable preset
-    Create {
-        /// Issue ID to copy gates from
-        from_issue: String,
-
-        /// Preset name
-        name: String,
-    },
 }
 
 #[derive(Subcommand)]
@@ -1753,13 +1440,6 @@ pub enum DocCommands {
     Dir {
         /// Issue ID
         id: String,
-    },
-
-    /// Check document links and assets for validity
-    CheckLinks {
-        /// Scope of validation: all, issue:ID, or label:namespace:value
-        #[arg(long, default_value = "all")]
-        scope: String,
     },
 }
 
@@ -2036,35 +1716,6 @@ pub enum ConfigCommands {
         /// Configuration key (e.g., coordination.max_indefinite_leases_per_agent)
         key: String,
     },
-
-    /// Set a configuration value
-    ///
-    /// Sets the value in the repository config (.jit/config.toml).
-    ///
-    /// Examples:
-    ///   jit config set coordination.max_indefinite_leases_per_agent 3
-    Set {
-        /// Configuration key (e.g., coordination.max_indefinite_leases_per_agent)
-        key: String,
-        /// Value to set
-        value: String,
-    },
-
-    /// Validate configuration files for errors
-    ///
-    /// Checks configuration for:
-    /// - Syntax errors in TOML files
-    /// - Invalid values (e.g., unknown mode values)
-    /// - Deprecated options
-    /// - Missing required fields
-    ///
-    /// Exit codes (see docs/reference/exit-codes.md, the generated reference):
-    ///   0 - Valid configuration
-    ///   4 - Errors found (invalid configuration)
-    Validate,
-
-    /// Show current type hierarchy
-    ShowHierarchy,
 }
 
 #[derive(Subcommand)]
@@ -2430,7 +2081,6 @@ impl Commands {
             Self::Config(command) => command.requires_recovery_dispatch(),
             Self::Claim(command) => command.requires_recovery_dispatch(),
             Self::Hooks(command) => command.requires_recovery_dispatch(),
-            Self::Invariant(command) => command.requires_recovery_dispatch(),
             Self::Project(command) => command.requires_recovery_dispatch(),
             Self::Validate(args) => args.fix && !args.dry_run,
             Self::Serve(args) => !args.status,
@@ -2468,7 +2118,6 @@ impl Commands {
             Self::Worktree(command) => command.coordinates_claims_first(),
             Self::Hooks(command) => command.coordinates_claims_first(),
             Self::Item(command) => command.coordinates_claims_first(),
-            Self::Invariant(command) => command.coordinates_claims_first(),
             Self::Project(command) => command.coordinates_claims_first(),
             Self::Recover | Self::Apply(_) => true,
             Self::Init(_)
@@ -2532,28 +2181,12 @@ impl DepCommands {
 impl GateCommands {
     fn requires_recovery_dispatch(&self) -> bool {
         match self {
-            Self::Define { .. }
-            | Self::Remove { .. }
-            | Self::Add { .. }
+            Self::Add { .. }
             | Self::Evaluate { .. }
             | Self::EvaluateAll { .. }
             | Self::EvaluateMany { .. }
-            | Self::Fail { .. }
-            | Self::Update { .. } => true,
-            Self::Preset(command) => command.requires_recovery_dispatch(),
-            Self::List { .. }
-            | Self::Show { .. }
-            | Self::Status { .. }
-            | Self::StatusAll { .. } => false,
-        }
-    }
-}
-
-impl PresetCommands {
-    fn requires_recovery_dispatch(&self) -> bool {
-        match self {
-            Self::Apply { .. } | Self::Create { .. } => true,
-            Self::List { .. } | Self::Show { .. } => false,
+            | Self::Fail { .. } => true,
+            Self::Status { .. } => false,
         }
     }
 }
@@ -2562,7 +2195,7 @@ impl DocCommands {
     fn requires_recovery_dispatch(&self) -> bool {
         match self {
             Self::Add { .. } | Self::Remove { .. } => true,
-            Self::List { .. } | Self::Dir { .. } | Self::CheckLinks { .. } => false,
+            Self::List { .. } | Self::Dir { .. } => false,
         }
     }
 }
@@ -2570,11 +2203,7 @@ impl DocCommands {
 impl ConfigCommands {
     fn requires_recovery_dispatch(&self) -> bool {
         match self {
-            Self::Set { .. } => true,
-            Self::Show { .. }
-            | Self::Get { .. }
-            | Self::Validate { .. }
-            | Self::ShowHierarchy { .. } => false,
+            Self::Show { .. } | Self::Get { .. } => false,
         }
     }
 }
@@ -2596,14 +2225,6 @@ impl HooksCommands {
     fn requires_recovery_dispatch(&self) -> bool {
         match self {
             Self::Install { .. } => true,
-        }
-    }
-}
-
-impl InvariantCommands {
-    fn requires_recovery_dispatch(&self) -> bool {
-        match self {
-            Self::Check { .. } => false,
         }
     }
 }
@@ -2664,28 +2285,12 @@ impl DepCommands {
 impl GateCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
-            Self::Preset(command) => command.coordinates_claims_first(),
-            Self::Remove { .. }
-            | Self::Add { .. }
+            Self::Add { .. }
             | Self::Evaluate { .. }
             | Self::EvaluateAll { .. }
             | Self::EvaluateMany { .. }
-            | Self::Fail { .. }
-            | Self::Update { .. } => true,
-            Self::Define { .. }
-            | Self::List { .. }
-            | Self::Show { .. }
-            | Self::Status { .. }
-            | Self::StatusAll { .. } => false,
-        }
-    }
-}
-
-impl PresetCommands {
-    fn coordinates_claims_first(&self) -> bool {
-        match self {
-            Self::Apply { .. } => true,
-            Self::List { .. } | Self::Show { .. } | Self::Create { .. } => false,
+            | Self::Fail { .. } => true,
+            Self::Status { .. } => false,
         }
     }
 }
@@ -2694,7 +2299,7 @@ impl DocCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
             Self::Add { .. } | Self::Remove { .. } => true,
-            Self::List { .. } | Self::Dir { .. } | Self::CheckLinks { .. } => false,
+            Self::List { .. } | Self::Dir { .. } => false,
         }
     }
 }
@@ -2726,11 +2331,7 @@ impl QueryCommands {
 impl ConfigCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
-            Self::Show { .. }
-            | Self::Get { .. }
-            | Self::Set { .. }
-            | Self::Validate { .. }
-            | Self::ShowHierarchy { .. } => false,
+            Self::Show { .. } | Self::Get { .. } => false,
         }
     }
 }
@@ -2774,14 +2375,6 @@ impl ItemCommands {
     }
 }
 
-impl InvariantCommands {
-    fn coordinates_claims_first(&self) -> bool {
-        match self {
-            Self::Check { .. } => false,
-        }
-    }
-}
-
 impl ProjectCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
@@ -2806,40 +2399,25 @@ mod recovery_dispatch_tests {
         "claim renew",
         "claim status",
         "config get",
-        "config set",
         "config show",
-        "config show-hierarchy",
-        "config validate",
         "dep add",
         "dep rm",
         "doc add",
-        "doc check-links",
         "doc dir",
         "doc list",
         "doc remove",
         "gate add",
-        "gate define",
         "gate evaluate",
         "gate evaluate-all",
         "gate evaluate-many",
         "gate fail",
-        "gate list",
-        "gate preset apply",
-        "gate preset create",
-        "gate preset list",
-        "gate preset show",
-        "gate remove",
-        "gate show",
         "gate status",
-        "gate status-all",
-        "gate update",
         "graph deps",
         "graph rdeps",
         "graph roots",
         "graph tree",
         "hooks install",
         "init",
-        "invariant check",
         "issue assign",
         "issue batch-create",
         "issue children",
@@ -2899,9 +2477,6 @@ mod recovery_dispatch_tests {
         "gate evaluate-all",
         "gate evaluate-many",
         "gate fail",
-        "gate preset apply",
-        "gate update",
-        "gate remove",
         "doc add",
         "doc remove",
         "issue assign",
@@ -3004,11 +2579,6 @@ mod recovery_dispatch_tests {
             ),
             ("issue unassign", &["jit", "issue", "unassign", "deadbeef"]),
             ("gate add", &["jit", "gate", "add", "deadbeef", "tests"]),
-            ("gate remove", &["jit", "gate", "remove", "tests"]),
-            (
-                "gate update",
-                &["jit", "gate", "update", "tests", "--title", "updated"],
-            ),
             (
                 "doc add",
                 &[
@@ -3063,10 +2633,6 @@ mod recovery_dispatch_tests {
             (
                 "issue claim-next",
                 &["jit", "issue", "claim-next", "agent:test"],
-            ),
-            (
-                "gate preset apply",
-                &["jit", "gate", "preset", "apply", "plan-review", "deadbeef"],
             ),
             ("claim acquire", &["jit", "claim", "acquire", "deadbeef"]),
             ("claim release", &["jit", "claim", "release", "deadbeef"]),
@@ -3123,16 +2689,10 @@ mod recovery_dispatch_tests {
             assert!(command.requires_recovery_dispatch());
         }
 
-        let repository_first: &[(&str, &[&str])] = &[
-            (
-                "issue release",
-                &["jit", "issue", "release", "deadbeef", "timeout"],
-            ),
-            (
-                "gate preset create",
-                &["jit", "gate", "preset", "create", "deadbeef", "custom"],
-            ),
-        ];
+        let repository_first: &[(&str, &[&str])] = &[(
+            "issue release",
+            &["jit", "issue", "release", "deadbeef", "timeout"],
+        )];
         let claim_readers: &[(&str, &[&str])] = &[
             ("claim status", &["jit", "claim", "status"]),
             ("claim list", &["jit", "claim", "list"]),

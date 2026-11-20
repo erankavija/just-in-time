@@ -55,21 +55,22 @@ fn test_status_text_lists_gate_key_status() {
     let id = temp
         .create_issue(["--title", "Gated task", "--description", "Body"])
         .unwrap();
-    temp.run([
-        "gate",
-        "define",
-        "tests",
-        "--title",
-        "Tests",
-        "--description",
-        "Run tests",
-    ])
+    temp.declare_gates(
+        r#"[[gates]]
+key = "tests"
+title = "Tests"
+description = "Run tests"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
     temp.run(["issue", "update", &id, "--add-gate", "tests"])
         .unwrap();
 
-    let out = temp.run(["issue", "status", &id]).unwrap().into_bytes();
-    let line = String::from_utf8_lossy(&out).trim().to_string();
+    // The pending gate fails the command; stdout still carries the line.
+    let out = temp.command(["issue", "status", &id]).output().unwrap();
+    let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
     assert!(
         line.contains("gates: tests=pending"),
         "gate renders as key=status: {line:?}"
@@ -83,24 +84,27 @@ fn test_status_single_id_json_small_object() {
     let id = temp
         .create_issue(["--title", "Solo task", "--description", "Body"])
         .unwrap();
-    temp.run([
-        "gate",
-        "define",
-        "tests",
-        "--title",
-        "Tests",
-        "--description",
-        "Run tests",
-    ])
+    temp.declare_gates(
+        r#"[[gates]]
+key = "tests"
+title = "Tests"
+description = "Run tests"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
     temp.run(["issue", "update", &id, "--add-gate", "tests"])
         .unwrap();
 
+    // The pending gate fails the command; the status object is the failure's
+    // details.
     let out = temp
-        .run(["issue", "status", &id, "--json"])
-        .unwrap()
-        .into_bytes();
-    let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        .command(["issue", "status", &id, "--json"])
+        .output()
+        .unwrap();
+    let envelope: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let json = &envelope["error"]["details"];
 
     assert!(
         json.is_object(),

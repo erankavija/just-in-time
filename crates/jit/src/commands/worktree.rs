@@ -4,7 +4,6 @@ use super::{CommandExecutor, RepositoryInvocation};
 use crate::domain::identity::WorktreeId;
 use crate::domain::store_divergence::{compare_stores, StoreDivergence, StoreRecords};
 
-use crate::storage::git::BaseComparison;
 use crate::storage::repository_state_store::DataRootHold;
 use crate::storage::worktree_identity::{
     identity_path, load_or_create_worktree_identity_with_warnings,
@@ -106,26 +105,6 @@ pub struct WorktreeOps<'a, S: IssueStore> {
 impl<S: IssueStore> CommandExecutor<S> {
     pub fn worktrees(&self) -> WorktreeOps<'_, S> {
         WorktreeOps { exec: self }
-    }
-
-    /// Refuse shared registry edits when the selected data root's checkout diverges
-    /// from `origin/main`; absent git, an unresolved base or unrelated histories allow them.
-    pub(crate) fn require_common_history_with_main(&self) -> Result<()> {
-        let Some(checkout) = self.require_worktree_paths()?.git() else {
-            return Ok(());
-        };
-        match checkout.compare_with_base("origin/main")? {
-            BaseComparison::Compared {
-                merge_base,
-                base_commit,
-            } if merge_base != base_commit => anyhow::bail!(
-                "Global operations require common history with main\n\n\
-                 Your branch has diverged from origin/main. To proceed:\n  \
-                 git fetch origin\n  \
-                 git rebase origin/main"
-            ),
-            _ => Ok(()),
-        }
     }
 }
 
@@ -409,51 +388,6 @@ mod tests {
         assert_eq!(info.is_main_worktree, Some(true));
 
         Ok(())
-    }
-
-    #[test]
-    fn test_common_history_guard_uses_data_checkout_with_separate_code() {
-        use crate::test_harness::git::GitRepository;
-        let dir = tempfile::tempdir().unwrap();
-        let data = GitRepository::init(dir.path().join("data"));
-        let code = GitRepository::init(dir.path().join("code"));
-        for repo in [&data, &code] {
-            repo.write("base", "base").commit("base");
-        }
-        let advance_base = |repo: &GitRepository| {
-            repo.write("later", "later").commit("later");
-            repo.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
-            repo.git(&["reset", "--hard", "HEAD^"]);
-        };
-        advance_base(&code);
-        let selected = crate::storage::WorktreePaths::detect_for_data_root(
-            &data.root().join(".jit"),
-            data.root(),
-        )
-        .unwrap()
-        .with_worktree_root(code.root())
-        .unwrap();
-        let executor = crate::commands::test_helpers::setup().with_worktree_paths(selected);
-        assert!(executor.require_common_history_with_main().is_ok());
-        code.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
-        advance_base(&data);
-        let selected = crate::storage::WorktreePaths::detect_for_data_root(
-            &data.root().join(".jit"),
-            data.root(),
-        )
-        .unwrap()
-        .with_worktree_root(code.root())
-        .unwrap();
-        let executor = crate::commands::test_helpers::setup().with_worktree_paths(selected);
-        assert!(executor.require_common_history_with_main().is_err());
-        let external = dir.path().join("external");
-        std::fs::create_dir(&external).unwrap();
-        let selected = crate::storage::WorktreePaths::detect_for_data_root(&external, code.root())
-            .unwrap()
-            .with_worktree_root(code.root())
-            .unwrap();
-        let executor = crate::commands::test_helpers::setup().with_worktree_paths(selected);
-        assert!(executor.require_common_history_with_main().is_ok());
     }
 
     mod store_divergence {

@@ -15,7 +15,6 @@ use crate::declarations::{GateDefinition, GateRegistry};
 use crate::domain::identity::GateKey;
 use crate::storage::GateNotFoundError;
 use anyhow::{anyhow, Context, Result};
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -161,17 +160,6 @@ fn load_presets_from_custom_files(
         presets.insert(preset.name.clone(), preset);
     }
     Ok(presets)
-}
-
-/// Preset metadata for listing
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct PresetInfo {
-    /// Preset name
-    pub name: String,
-    /// Description
-    pub description: String,
-    /// Number of gates
-    pub gate_count: usize,
 }
 
 #[cfg(test)]

@@ -157,28 +157,29 @@ fn test_validate_clean_when_no_invariant_is_declared() {
 #[test]
 fn test_validate_clean_when_invariants_fully_consistent() {
     let cli = JitCli::initialised().unwrap();
-    // Author a rules.toml with one rule claimed by one invariant, and a second
+    // Add one rule to rules.toml claimed by one invariant, and a second
     // invariant claiming a defined gate. Every binding resolves -> no drift,
     // validate clean.
+    let rules = cli.root().join(".jit/rules.toml");
+    let defaults = std::fs::read_to_string(&rules).unwrap();
     std::fs::write(
-        cli.root().join(".jit/rules.toml"),
-        "[[rules]]\nname = \"only-rule\"\nseverity = \"warn\"\n\
-         assert = { require-section = { heading = \"Goal\" } }\n",
+        &rules,
+        defaults
+            + "\n[[rules]]\nname = \"only-rule\"\nseverity = \"warn\"\n\
+               assert = { require-section = { heading = \"Goal\" } }\n",
     )
     .unwrap();
-    // Define the gate the second invariant claims.
-    cli.run([
-        "gate",
-        "define",
-        "only-gate",
-        "--title",
-        "Only",
-        "--description",
-        "gate for second-invariant",
-        "--mode",
-        "manual",
-    ])
-    .expect("define the gate");
+    // Declare the gate the second invariant claims.
+    cli.declare_gates(
+        r#"[[gates]]
+key = "only-gate"
+title = "Only"
+description = "gate for second-invariant"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
+    .unwrap();
     std::fs::write(
         cli.root().join(".jit/invariants.toml"),
         "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\nkind = \"enforced\"\n\

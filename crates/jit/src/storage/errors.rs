@@ -76,7 +76,7 @@ impl IssueNotFoundError {
 /// Error raised when one or more gate keys are absent from the gate registry.
 ///
 /// Returned by the gate-registry membership checks (`jit gate add`, gate-check,
-/// template expansion, `gate show`/`remove`, gate preset resolution). The CLI
+/// template expansion, preset resolution). The CLI
 /// downcasts to this type to classify the failure as a not-found condition (exit
 /// code `3`) and to render a `GATE_NOT_FOUND` JSON error, rather than scanning the
 /// message text. Each variant preserves one of the distinct phrasings the callers
@@ -90,16 +90,7 @@ pub enum GateNotFoundError {
     /// A single gate-key lookup missed (gate-check / template expansion).
     #[error("Gate '{0}' not found in registry")]
     Single(GateKey),
-    /// A single gate-key lookup missed, phrased without the "in registry" suffix
-    /// (`gate show` / `gate remove`).
-    #[error("Gate '{0}' not found")]
-    ByKey(GateKey),
-    /// A single gate-key lookup missed during preset creation, phrased
-    /// "Gate not found in registry: `<key>`" (`gate preset create`).
-    #[error("Gate not found in registry: {0}")]
-    InRegistry(GateKey),
-    /// A preset names keys the registry lacks (`gate preset apply`/`show`,
-    /// template expansion).
+    /// A preset names keys the registry lacks (template expansion).
     #[error(
         "Preset '{preset}' names gates not found in registry: {}",
         .keys.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")
@@ -122,18 +113,6 @@ impl GateNotFoundError {
     /// ("Gate '`<key>`' not found in registry").
     pub fn single(key: &GateKey) -> Self {
         Self::Single(key.clone())
-    }
-
-    /// Build a [`GateNotFoundError::ByKey`] for one missing gate key, using the
-    /// `gate show`/`gate remove` phrasing ("Gate '`<key>`' not found").
-    pub fn by_key(key: &GateKey) -> Self {
-        Self::ByKey(key.clone())
-    }
-
-    /// Build a [`GateNotFoundError::InRegistry`] for one missing gate key, using
-    /// the `gate preset create` phrasing ("Gate not found in registry: `<key>`").
-    pub fn in_registry(key: &GateKey) -> Self {
-        Self::InRegistry(key.clone())
     }
 
     /// Build a [`GateNotFoundError::InPreset`] for the keys of `preset` the
@@ -161,24 +140,6 @@ impl GateRunNotFoundError {
     /// Build a [`GateRunNotFoundError`] for the given run id.
     pub fn new(run_id: GateRunId) -> Self {
         Self { run_id }
-    }
-}
-
-/// Error raised when a gate preset cannot be found by name.
-///
-/// The CLI downcasts to this type to classify the failure as a not-found
-/// condition (exit code `3`). `Display` reproduces the previous `anyhow!`
-/// phrasing verbatim.
-#[derive(Debug, Error, PartialEq, Eq, Clone)]
-#[error("Preset not found: {name}")]
-pub struct PresetNotFoundError {
-    name: String,
-}
-
-impl PresetNotFoundError {
-    /// Build a [`PresetNotFoundError`] for the given preset name.
-    pub fn new(name: impl Into<String>) -> Self {
-        Self { name: name.into() }
     }
 }
 
@@ -273,30 +234,6 @@ impl StoreRepositoryWithoutCodeCheckoutError {
             invocation_dir: invocation_dir.to_path_buf(),
             ..self
         }
-    }
-}
-
-/// Error raised when defining a gate whose key already exists in the registry.
-///
-/// Returned by the gate-define path when the requested key is already present.
-/// The CLI downcasts to this type to classify the failure as an already-exists
-/// condition (exit code `6`) instead of scanning the message text. `Display`
-/// reproduces the previous `anyhow!` phrasing verbatim.
-#[derive(Debug, Error, PartialEq, Eq, Clone)]
-#[error("Gate '{key}' already exists")]
-pub struct GateAlreadyExistsError {
-    key: GateKey,
-}
-
-impl GateAlreadyExistsError {
-    /// Build a [`GateAlreadyExistsError`] for the given gate key.
-    pub fn new(key: &GateKey) -> Self {
-        Self { key: key.clone() }
-    }
-
-    /// The gate key that already exists in the registry.
-    pub fn key(&self) -> &GateKey {
-        &self.key
     }
 }
 
@@ -458,38 +395,16 @@ mod tests {
     }
 
     #[test]
-    fn test_gate_not_found_by_key_and_in_registry_messages() {
-        // Per-origin Display lock: each variant reproduces the exact original text
-        // of the call site it replaced (gate show/remove vs gate preset create),
-        // so a gate-not-found is the dedicated type without changing user output.
-        let by_key = GateNotFoundError::by_key(&"lint".parse().unwrap());
-        assert_eq!(by_key.to_string(), "Gate 'lint' not found");
-
-        let in_registry = GateNotFoundError::in_registry(&"lint".parse().unwrap());
-        assert_eq!(in_registry.to_string(), "Gate not found in registry: lint");
-
-        // Both still downcast to the dedicated type for exit-code classification.
-        let any: anyhow::Error = by_key.into();
-        assert!(any.downcast_ref::<GateNotFoundError>().is_some());
-        let any: anyhow::Error = in_registry.into();
-        assert!(any.downcast_ref::<GateNotFoundError>().is_some());
-    }
-
-    #[test]
     fn test_gate_not_found_downcasts_from_anyhow() {
         let err: anyhow::Error = GateNotFoundError::single(&"lint".parse().unwrap()).into();
         assert!(err.downcast_ref::<GateNotFoundError>().is_some());
     }
 
     #[test]
-    fn test_gate_run_preset_repository_not_found_messages() {
+    fn test_gate_run_repository_not_found_messages() {
         assert_eq!(
             GateRunNotFoundError::new(crate::test_utils::gate_run_id(1)).to_string(),
             format!("Gate run '{}' not found", crate::test_utils::gate_run_id(1))
-        );
-        assert_eq!(
-            PresetNotFoundError::new("rust-ci").to_string(),
-            "Preset not found: rust-ci"
         );
         let repo = RepositoryNotFoundError::new("/tmp/x/.jit");
         assert!(repo.to_string().starts_with("JIT repository not found at"));
@@ -501,23 +416,8 @@ mod tests {
         let run: anyhow::Error =
             GateRunNotFoundError::new(crate::test_utils::gate_run_id(1)).into();
         assert!(run.downcast_ref::<GateRunNotFoundError>().is_some());
-        let preset: anyhow::Error = PresetNotFoundError::new("p").into();
-        assert!(preset.downcast_ref::<PresetNotFoundError>().is_some());
         let repo: anyhow::Error = RepositoryNotFoundError::new("d").into();
         assert!(repo.downcast_ref::<RepositoryNotFoundError>().is_some());
-    }
-
-    #[test]
-    fn test_gate_already_exists_message_and_accessor() {
-        let err = GateAlreadyExistsError::new(&"lint".parse().unwrap());
-        assert_eq!(err.to_string(), "Gate 'lint' already exists");
-        assert_eq!(err.key(), &"lint".parse().unwrap());
-    }
-
-    #[test]
-    fn test_gate_already_exists_downcasts_from_anyhow() {
-        let err: anyhow::Error = GateAlreadyExistsError::new(&"lint".parse().unwrap()).into();
-        assert!(err.downcast_ref::<GateAlreadyExistsError>().is_some());
     }
 
     #[test]

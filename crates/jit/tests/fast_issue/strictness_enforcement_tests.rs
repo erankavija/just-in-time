@@ -221,7 +221,7 @@ fn test_invalid_strictness_is_rejected_not_ignored() {
     // Rejection is eager: the invalid strictness makes the config fail to load,
     // so the operation errors at config load before any rule evaluation — the
     // opposite of a silently-inert value. (That the message names the bad value
-    // is proven at the deserialize/`config set` boundaries in the config unit
+    // is proven at the deserialize boundary in the config unit
     // tests, where the error is not re-wrapped by the config-load context.)
     let executor = memory_executor_declaring(
         InMemoryStorage::new(),

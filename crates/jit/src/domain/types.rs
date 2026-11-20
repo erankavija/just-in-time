@@ -1391,7 +1391,7 @@ pub enum EventBody {
         /// Name of the enforce graph rule that was bypassed
         rule: String,
     },
-    /// A gate definition in the registry was edited (`jit gate update`).
+    /// A gate definition in the registry was edited.
     ///
     /// Registry-scoped: it carries no issue id
     /// because it mutates the shared gate registry rather than a single issue.
@@ -1399,7 +1399,7 @@ pub enum EventBody {
         /// Registry key of the gate that was updated
         gate_key: GateKey,
     },
-    /// A gate definition was added to the registry (`jit gate define`).
+    /// A gate definition was added to the registry.
     ///
     /// Registry-scoped, like [`EventBody::GateDefinitionUpdated`]: it carries no
     /// issue id because it mutates the shared gate registry rather than a
@@ -1408,7 +1408,7 @@ pub enum EventBody {
         /// Registry key of the gate that was created
         gate_key: GateKey,
     },
-    /// A gate definition was removed from the registry (`jit gate remove`).
+    /// A gate definition was removed from the registry.
     ///
     /// Registry-scoped, like [`EventBody::GateDefinitionUpdated`]: it carries no
     /// issue id because it mutates the shared gate registry rather than a
@@ -1669,34 +1669,6 @@ impl EventBody {
             target,
             rule,
         }
-    }
-
-    /// Create a gate-definition-updated event.
-    ///
-    /// Registry-scoped (issue-less): records that the
-    /// gate registry entry `gate_key` was edited via `jit gate update`.
-    pub fn draft_gate_definition_updated(gate_key: GateKey) -> Self {
-        EventBody::GateDefinitionUpdated { gate_key }
-    }
-
-    /// Create a gate-definition-created event.
-    ///
-    /// Registry-scoped (issue-less, like
-    /// [`draft_gate_definition_updated`](Self::draft_gate_definition_updated)):
-    /// records that `gate_key` was added to the gate registry via `jit gate
-    /// define`.
-    pub fn draft_gate_definition_created(gate_key: GateKey) -> Self {
-        EventBody::GateDefinitionCreated { gate_key }
-    }
-
-    /// Create a gate-definition-removed event.
-    ///
-    /// Registry-scoped (issue-less, like
-    /// [`draft_gate_definition_updated`](Self::draft_gate_definition_updated)):
-    /// records that `gate_key` was removed from the gate registry via `jit
-    /// gate remove`.
-    pub fn draft_gate_definition_removed(gate_key: GateKey) -> Self {
-        EventBody::GateDefinitionRemoved { gate_key }
     }
 
     /// Create the aggregate profile lifecycle audit event.

@@ -1506,7 +1506,9 @@ fn test_backends_publish_prebuilt_gate_run_and_event_bytes() {
         evaluation_stability: crate::domain::GateEvaluationStability::Stable,
     };
     let provenance = crate::test_utils::stamped_event(
-        EventBody::draft_gate_definition_created("cargo-ci".parse().unwrap()),
+        EventBody::GateDefinitionCreated {
+            gate_key: "cargo-ci".parse().unwrap(),
+        },
         "prov-1",
         timestamp,
     );

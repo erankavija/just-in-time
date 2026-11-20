@@ -17,23 +17,12 @@ fn history_repo() -> HistoryRepo {
     let cli = JitCli::uninitialised().unwrap();
     cli.init_git().unwrap().commit("Initial commit").unwrap();
     cli.run(["init"]).unwrap();
-    cli.command([
-        "gate",
-        "define",
-        GATE,
-        "--title",
-        "History isolation",
-        "--description",
-        "Test gate",
-        "--mode",
-        "auto",
-        "--checker-command",
-        "true",
-        "--timeout",
-        "10",
-    ])
-    .assert()
-    .success();
+    cli.declare_gates(&format!(
+        "[[gates]]\nkey = \"{GATE}\"\ntitle = \"History isolation\"\n\
+         description = \"Test gate\"\nstage = \"postcheck\"\nmode = \"auto\"\n\n\
+         [gates.checker]\ntype = \"exec\"\ncommand = \"true\"\ntimeout_seconds = 10\n"
+    ))
+    .unwrap();
 
     let target = cli
         .create_issue(["--title", "Target", "--gate", GATE])
@@ -94,9 +83,14 @@ fn test_issue_reads_succeed_with_unparseable_history() {
     corrupt_history(&repo);
 
     repo.cli.run_json(["issue", "show", &repo.target]).unwrap();
-    repo.cli
-        .run_json(["issue", "status", &repo.target])
+    // The target's pending gate fails `issue status` after a successful read.
+    let status = repo
+        .cli
+        .command(["issue", "status", &repo.target, "--json"])
+        .output()
         .unwrap();
+    let envelope: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(envelope["error"]["code"], "GATE_FAILED", "{envelope}");
     repo.cli.run_json(["query", "available"]).unwrap();
 }
 

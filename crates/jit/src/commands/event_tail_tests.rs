@@ -41,22 +41,36 @@ impl Fixture {
             )?
             .issue
             .id;
-        executor.gates().define_gate(
-            &"check".parse()?,
-            "Check".into(),
-            String::new(),
-            GateStage::Postcheck,
-            GateMode::Auto,
-            Some(GateChecker::Exec {
-                command: "true".into(),
-                timeout_seconds: 10,
-                working_dir: None,
-                env: Default::default(),
-                pass_context: false,
-                prompt: None,
-                prompt_file: None,
-            }),
-            100,
+        let key: crate::domain::identity::GateKey = "check".parse()?;
+        let registry = crate::declarations::GateRegistry {
+            gates: [(
+                key.clone(),
+                crate::declarations::GateDefinition {
+                    version: 1,
+                    key,
+                    title: "Check".into(),
+                    description: String::new(),
+                    stage: GateStage::Postcheck,
+                    mode: GateMode::Auto,
+                    checker: Some(GateChecker::Exec {
+                        command: "true".into(),
+                        timeout_seconds: 10,
+                        working_dir: None,
+                        env: Default::default(),
+                        pass_context: false,
+                        prompt: None,
+                        prompt_file: None,
+                    }),
+                    inputs: None,
+                    priority: 100,
+                    reserved: Default::default(),
+                },
+            )]
+            .into(),
+        };
+        fs::write(
+            repo.path().join(".jit/gates.toml"),
+            crate::declarations::serialize_gate_registry(&registry)?,
         )?;
         executor.gates().add_gate(&issue, &"check".parse()?)?;
         fs::create_dir_all(repo.path().join("docs"))?;
@@ -68,25 +82,6 @@ impl Fixture {
             None,
             None,
             false,
-        )?;
-        executor.gates().define_gate(
-            &"bundled".parse()?,
-            "Bundled".into(),
-            String::new(),
-            GateStage::Postcheck,
-            GateMode::Manual,
-            None,
-            100,
-        )?;
-        fs::create_dir_all(repo.path().join(".jit/config/gate-presets"))?;
-        let preset = crate::gate_presets::GatePresetDefinition {
-            name: "review".into(),
-            description: "Review".into(),
-            gates: vec!["bundled".parse()?],
-        };
-        fs::write(
-            repo.path().join(".jit/config/gate-presets/review.json"),
-            serde_json::to_vec(&preset)?,
         )?;
         let package = crate::test_utils::copy_package_tree(
             &profile_package_fixture("planner-asset-only"),
@@ -161,23 +156,6 @@ fn test_mutations_append_over_unparseable_history_without_capturing_the_whole_lo
         ("gate evaluation", |f| {
             f.executor.gates().check_gate(&f.issue, &"check".parse()?)?;
             Ok(())
-        }),
-        ("gate preset", |f| {
-            f.executor
-                .gates()
-                .apply_gate_preset(&f.issue, "review", None, false, false, &[])?;
-            Ok(())
-        }),
-        ("gate registry", |f| {
-            f.executor.gates().define_gate(
-                &"review".parse()?,
-                "Review".into(),
-                String::new(),
-                GateStage::Postcheck,
-                GateMode::Manual,
-                None,
-                100,
-            )
         }),
         ("template", |f| {
             f.executor.templates().apply_template_with(

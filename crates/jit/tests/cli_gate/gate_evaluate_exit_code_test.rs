@@ -8,7 +8,7 @@
 //!   gate not required   -> no verdict
 //!   manual gate, no --by -> no verdict (jit:1d59070d REQ-03)
 
-use super::add_auto_gate_issue;
+use super::{add_auto_gate_issue, define_manual_gate};
 use jit::test_cli::JitCli;
 
 #[test]
@@ -204,20 +204,7 @@ fn test_gate_evaluate_gate_not_required_reports_no_verdict() {
 fn test_gate_evaluate_manual_gate_success_verdict_pass() {
     let temp = JitCli::initialised().unwrap();
 
-    // Define a manual gate.
-    temp.command([
-        "gate",
-        "define",
-        "review",
-        "--title",
-        "Review",
-        "--description",
-        "Manual review",
-        "--mode",
-        "manual",
-    ])
-    .output()
-    .unwrap();
+    define_manual_gate(&temp, "review");
 
     let id = temp
         .create_issue(["--title", "Work", "--gate", "review"])
@@ -249,19 +236,7 @@ fn test_gate_evaluate_manual_gate_success_verdict_pass() {
 fn test_gate_evaluate_manual_gate_without_by_reports_no_verdict() {
     let temp = JitCli::initialised().unwrap();
 
-    temp.command([
-        "gate",
-        "define",
-        "review",
-        "--title",
-        "Review",
-        "--description",
-        "Manual review",
-        "--mode",
-        "manual",
-    ])
-    .output()
-    .unwrap();
+    define_manual_gate(&temp, "review");
 
     let id = temp
         .create_issue(["--title", "Work", "--gate", "review"])

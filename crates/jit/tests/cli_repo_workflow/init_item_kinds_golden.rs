@@ -129,8 +129,8 @@ fn test_init_authored_table_indexes_all_kinds() {
     // `rule` items come for free here: initialization also scaffolds
     // `.jit/rules.toml` with the rules the registry generates, unlike
     // `invariants.toml` below, which this test writes by hand. `gate`'s registry
-    // (`.jit/gates.toml`) starts EMPTY, so this test defines one gate through
-    // the real `jit gate define` CLI before asserting.
+    // (`.jit/gates.toml`) starts EMPTY, so this test declares one gate there
+    // before asserting.
     let cli = JitCli::with_repository(
         jit::test_utils::profiled_repository_fixture(DEFAULT_PACKAGE, "packages")
             .expect("clone a coherent default-package repository fixture"),
@@ -151,16 +151,16 @@ fn test_init_authored_table_indexes_all_kinds() {
     )
     .unwrap();
 
-    cli.run([
-        "gate",
-        "define",
-        "cargo-ci",
-        "--title",
-        "Cargo CI",
-        "--description",
-        "Full Rust CI pipeline must pass.",
-    ])
-    .expect("gate define failed");
+    cli.declare_gates(
+        r#"[[gates]]
+key = "cargo-ci"
+title = "Cargo CI"
+description = "Full Rust CI pipeline must pass."
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
+    .unwrap();
 
     let all = item_list(&cli, None);
     let kinds: Vec<&str> = all["items"]

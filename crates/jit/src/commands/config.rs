@@ -1,9 +1,4 @@
-//! Config accessor and mutation commands (`jit config get` / `jit config set`).
-//!
-//! `jit config set` (see [`ConfigOps::set_config`]): key parsing,
-//! per-type value dispatch, and parsing the edited document as configuration,
-//! so an edit that would not load never reaches the file. Edits publish through
-//! a repository-state mutation session.
+//! Configuration read commands (`jit config show` / `jit config get`).
 //!
 //! `jit config get` (see [`ConfigOps::get_config`]): a dotted-key
 //! accessor covering the WHOLE configuration surface (jit:043ae624), built by
@@ -12,39 +7,13 @@
 //! adding a field to a config section needs no change here, only to that
 //! section's own `Serialize` derive.
 //!
-//! The CLI layer only parses args and formats the returned
-//! [`ConfigSetOutcome`] / [`ConfigGetOutcome`].
+//! Before `jit validate` opens a repository, [`configuration_error`] reports
+//! the configuration assembly failure that would refuse the open.
 
 use super::*;
 use crate::config::EffectiveConfig;
 use crate::errors::InvalidArgumentError;
 use schemars::JsonSchema;
-use std::path::PathBuf;
-
-/// Result of a `jit config set` write, carrying what the CLI needs to print.
-///
-/// Returned by [`ConfigOps::set_config`]. `file` is the config file that
-/// was written.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct ConfigSetOutcome {
-    /// The `section.field` key that was set.
-    pub key: String,
-    /// The value as written (the raw string the user supplied).
-    pub value: String,
-    /// The config file that was written, rendered as its display text so a
-    /// non-UTF-8 path serializes as the same lossy string the human output prints.
-    #[serde(serialize_with = "serialize_path_display")]
-    #[schemars(with = "String")]
-    pub file: PathBuf,
-}
-
-/// Serialize a path as its [`Path::display`](std::path::Path::display) text.
-fn serialize_path_display<S: serde::Serializer>(
-    path: &std::path::Path,
-    serializer: S,
-) -> std::result::Result<S::Ok, S::Error> {
-    serializer.collect_str(&path.display())
-}
 
 /// Result of a `jit config get` lookup, carrying what the CLI needs to print.
 ///
@@ -60,38 +29,27 @@ pub struct ConfigGetOutcome {
     pub value: serde_json::Value,
 }
 
-/// Result of `jit config validate`: one message per invalid configuration
-/// source. Valid when no source failed.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct ConfigValidationReport {
-    /// Whether every configuration source loaded with valid values.
-    pub valid: bool,
-    /// One message per failing source, in check order.
-    pub errors: Vec<String>,
-}
-
-impl ConfigValidationReport {
-    /// The report of an invocation that opens no repository, whose one
-    /// observation parses through the invocation's own memo.
-    pub(crate) fn for_invocation(invocation: &super::RepositoryInvocation) -> Result<Self> {
-        let selected = super::bootstrap::select_data_root(invocation);
-        Self::at_data_root(
-            &selected.data_root,
-            invocation.worktree_root_override.as_deref(),
+/// The configuration assembly error of the data root `invocation` selects,
+/// if any: the one finding class `jit validate` reports from configuration
+/// that refuses a repository open, so it is judged before the open.
+///
+/// # Errors
+///
+/// An unusable worktree root (explicit or configured), a pending redo record,
+/// or a data root that is not initialized: failures, not findings.
+pub(crate) fn configuration_error(
+    invocation: &super::RepositoryInvocation,
+) -> Result<Option<crate::declarations::ConfigurationAssemblyError>> {
+    use crate::errors::WorktreeRootSource;
+    use crate::storage::repository_state_store::ConfigurationObservation;
+    let selected = super::bootstrap::select_data_root(invocation);
+    let data_root = &selected.data_root;
+    (|| {
+        let observation = ConfigurationObservation::capture_initialized(
+            data_root,
             &crate::declarations::DeclarationMemo::default(),
-        )
-        .map_err(|error| selected.explain_missing(error))
-    }
-
-    fn at_data_root(
-        data_root: &std::path::Path,
-        root_override: Option<&std::path::Path>,
-        memo: &crate::declarations::DeclarationMemo,
-    ) -> Result<Self> {
-        use crate::errors::WorktreeRootSource;
-        use crate::storage::repository_state_store::ConfigurationObservation;
-        let observation = ConfigurationObservation::capture_initialized(data_root, memo)?;
-        if let Some(root) = root_override {
+        )?;
+        if let Some(root) = invocation.worktree_root_override.as_deref() {
             super::bootstrap::validate_worktree_root(
                 data_root,
                 WorktreeRootSource::Environment,
@@ -106,23 +64,9 @@ impl ConfigValidationReport {
                 )?;
             }
         }
-        // Projection errors are authored errors in the same document's full view.
-        let errors = observation
-            .assemble()
-            .err()
-            .map(|error| format!("repo config: {error}"))
-            .into_iter()
-            .collect();
-        Ok(Self::new(errors))
-    }
-
-    /// Build the report from the failing sources' messages.
-    pub fn new(errors: Vec<String>) -> Self {
-        Self {
-            valid: errors.is_empty(),
-            errors,
-        }
-    }
+        Ok(observation.assemble().err())
+    })()
+    .map_err(|error| selected.explain_missing(error))
 }
 
 /// Error resolving a dotted `jit config get` key against an assembled
@@ -231,39 +175,6 @@ pub fn resolve_dotted_key(
     Ok(current.clone())
 }
 
-/// Apply one `section.field = value` edit to a config `DocumentMut`, typing the
-/// value.
-///
-/// The edit is preservation-safe (toml_edit keeps every unrelated byte, comment,
-/// and ordering); nothing is mutated on disk until the caller persists the
-/// edited document.
-fn edit_config_document(doc: &mut toml_edit::DocumentMut, key: &str, value: &str) -> Result<()> {
-    let parts: Vec<&str> = key.split('.').collect();
-    if parts.len() != 2 {
-        anyhow::bail!(
-            "Config key must be in format 'section.field' (e.g., coordination.max_indefinite_leases_per_agent)"
-        );
-    }
-    let (section, field) = (parts[0], parts[1]);
-
-    if doc.get(section).is_none() {
-        doc[section] = toml_edit::Item::Table(toml_edit::Table::new());
-    }
-
-    let parsed_value: toml_edit::Item = match key {
-        k if k.ends_with("_secs") || k.ends_with("_pct") || k.contains("max_") => {
-            let num: i64 = value
-                .parse()
-                .map_err(|_| anyhow!("Expected numeric value for {}", key))?;
-            toml_edit::value(num)
-        }
-        _ => toml_edit::value(value),
-    };
-
-    doc[section][field] = parsed_value;
-    Ok(())
-}
-
 /// Configuration operations of a [`CommandExecutor`].
 pub struct ConfigOps<'a, S: IssueStore> {
     exec: &'a CommandExecutor<S>,
@@ -282,124 +193,6 @@ impl<S: IssueStore> ConfigOps<'_, S> {
         self.exec.repository_layout()
     }
 
-    /// Set a `section.field` key in the repository `config.toml`, returning
-    /// what the CLI needs to print.
-    ///
-    /// Edits a formatting-preserving TOML document and publishes it through the
-    /// mutation session. The edited configuration is assembled BEFORE the write,
-    /// so an edit that would not load is rejected as an invalid argument and the
-    /// file is left untouched; assembling the POST-edit document makes a valid
-    /// replacement the repair path for an invalid value or unknown key. Numeric
-    /// (`*_secs`/`*_pct`/`max_*`) keys are parsed into TOML integers; any other
-    /// key is stored as a string.
-    pub fn set_config(&self, key: &str, value: &str) -> Result<ConfigSetOutcome>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let layout = self.exec.require_layout()?;
-        let config_path = layout.resolve(&crate::repository_state::VirtualPath::CONFIG)?;
-        self.set_repo_config(key, value)?;
-        Ok(ConfigSetOutcome {
-            key: key.to_string(),
-            value: value.to_string(),
-            file: config_path,
-        })
-    }
-
-    /// Publish a repo `config.toml` edit plus its coupled derived state through one
-    /// mutation session, in one redo record.
-    ///
-    /// The edited, preservation-safe `config.toml` bytes are produced with
-    /// toml_edit over the captured document, then
-    /// [`finalize_config_edit`](crate::repository_state::finalize_config_edit)
-    /// composes them with the COMPLETE producer set — default rules and schemas
-    /// re-derive and every configured projection regenerates from the edited
-    /// configuration in the same delta, so `@/rule/<name>` addressability and the
-    /// `schemas/default-*.json` projections never lag a registry edit. The proposal
-    /// is validated by overlaying the finalized delta before it is applied.
-    fn set_repo_config(&self, key: &str, value: &str) -> Result<()>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        use crate::repository_state::{
-            apply_overlay, finalize_config_edit, CaptureSpec, VirtualPath,
-        };
-        let layout = self.exec.require_layout()?;
-        let config_vpath = VirtualPath::CONFIG;
-        let context = super::production_mutation_context();
-        with_mutation_session(self.exec.storage(), &layout, "config set", |session| {
-            // Read the current config for a preservation-safe edit from the closed
-            // image, so a concurrent edit is caught by the apply-time preimage check.
-            let Some(config_image) = capture_or_retry(session.capture(CaptureSpec::new(
-                [config_vpath.clone()],
-                super::validate::MUTATION_CAPTURE_BUDGET,
-            )?))?
-            else {
-                return Ok(SessionStep::Retry);
-            };
-            let current = super::image_virtual_bytes(&config_image, &VirtualPath::CONFIG)?
-                .unwrap_or_default();
-            let mut doc = String::from_utf8(current)
-                .context("existing .jit/config.toml is not UTF-8")?
-                .parse::<toml_edit::DocumentMut>()
-                .context("existing .jit/config.toml is not valid TOML")?;
-            edit_config_document(&mut doc, key, value)?;
-            let edited_bytes = doc.to_string().into_bytes();
-
-            // Grow the same round to the whole-repository closure over the EDITED
-            // config (so a new projection source/target enters the closure), then
-            // finalize, validate the finalized-delta overlay, and publish under one
-            // held session.
-            let overrides =
-                std::iter::once((config_vpath.clone(), Some(edited_bytes.clone()))).collect();
-            let Some((base, edited_config)) =
-                self.exec
-                    .capture_proposed_base(session, &overrides, &[], Some(config_image))?
-            else {
-                return Ok(SessionStep::Retry);
-            };
-            // Declarations are read from the config-overlaid image so the effective
-            // ruleset and projection inputs reflect the EDITED configuration (the
-            // base may not carry config.toml yet on a first-time creation); the
-            // discovery overlaid the same edit, so its assembly is the edited one.
-            let edited_config = match edited_config {
-                Err(crate::repository_state::ProducerError::Configuration(error)) => {
-                    return Err(InvalidArgumentError::new(error.to_string()).into());
-                }
-                edited_config => edited_config,
-            };
-            let overlaid = apply_overlay(&base, overrides)?;
-            let declarations =
-                crate::repository_state::declarations_with_config(&overlaid, edited_config)?;
-            let plan =
-                finalize_config_edit(&base, &context, &edited_bytes, declarations.borrowed())?;
-            let proposed = apply_overlay(
-                &base,
-                crate::repository_state::action_overrides(plan.delta().actions()),
-            )?;
-            let validation = crate::validation::report(
-                &crate::validation::CapturedValidation::from_image(&proposed),
-                &crate::validation::ReportInputs {
-                    document_references: Vec::new(),
-                    gate_run_references: Vec::new(),
-                    now: chrono::Utc::now(),
-                    history: None,
-                },
-            );
-            let (failure, rule_report) = validation.into_parts();
-            if let Some(error) = failure {
-                return Err(error);
-            }
-            if rule_report.has_errors() {
-                anyhow::bail!(
-                    "config set would leave {} validation error finding(s)",
-                    rule_report.error_count()
-                );
-            }
-            Ok(SessionStep::Apply(plan, ()))
-        })
-    }
-
     /// The effective-configuration snapshot behind both `jit config get` and
     /// `jit config show`.
     ///
@@ -415,25 +208,6 @@ impl<S: IssueStore> ConfigOps<'_, S> {
         EffectiveConfig::new(config).full_snapshot()
     }
 
-    /// Diagnose all admitted repository declarations; storage and input failures remain errors.
-    pub fn validate(&self) -> Result<ConfigValidationReport>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        crate::config_manager::invocation_write_override(
-            std::env::var(crate::config_manager::LINKED_CHECKOUT_WRITE_STANCE_ENV)
-                .ok()
-                .as_deref(),
-        )?;
-        let root_override = std::env::var_os("JIT_WORKTREE_ROOT").map(PathBuf::from);
-        let layout = self.exec.storage().repository_layout()?;
-        ConfigValidationReport::at_data_root(
-            layout.data_root(),
-            root_override.as_deref(),
-            self.exec.storage().declaration_memo(),
-        )
-    }
-
     /// The repository's declaration files, and the rule schemas `rules.toml`
     /// names, captured in one read-driver snapshot and parsed once.
     pub fn captured_declarations(
@@ -443,18 +217,6 @@ impl<S: IssueStore> ConfigOps<'_, S> {
         S: crate::storage::RepositoryStateStore,
     {
         self.exec.captured_declarations()
-    }
-
-    /// The type hierarchy declared by the repository's namespace configuration.
-    pub fn declared_type_hierarchy(&self) -> Result<std::collections::HashMap<String, u8>>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        Ok(self
-            .exec
-            .captured_declarations()?
-            .namespaces()
-            .declared_type_hierarchy())
     }
 
     /// Resolve a dotted `section[.field[.subfield...]]` key against the WHOLE
@@ -489,6 +251,7 @@ impl<S: IssueStore> ConfigOps<'_, S> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::declarations::ConfigurationAssemblyError;
 
     #[test]
     fn test_resolve_dotted_key_scalar_leaf() {
@@ -711,57 +474,6 @@ schema = 1
     }
 
     #[test]
-    fn test_set_config_rejects_invalid_strictness() {
-        // F1: `jit config set validation.strictness <invalid>` must be rejected
-        // eagerly, and must not overwrite a previously-valid persisted value.
-        let dir = tempfile::TempDir::new().unwrap();
-        // A repo `config set` publishes through the mutation session and validates
-        // the proposed repository, so it needs an initialized, layout-backed repo.
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        std::fs::write(dir.path().join("config.toml"), taxonomy.config_fragment()).unwrap();
-        let storage = crate::storage::JsonFileStorage::new(dir.path());
-        let layout =
-            crate::storage::discover_repository_layout(dir.path().parent().unwrap(), dir.path())
-                .unwrap();
-        let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();
-        executor
-            .profiles()
-            .initialize_fresh_repository(dir.path().parent().unwrap(), None)
-            .unwrap();
-
-        // A recognized level is accepted and persisted.
-        executor
-            .config()
-            .set_config("validation.strictness", "strict")
-            .unwrap();
-        assert_eq!(
-            executor
-                .config()
-                .get_config("validation.strictness")
-                .unwrap()
-                .value,
-            serde_json::json!("strict")
-        );
-
-        // An unrecognized level is rejected with a message naming the bad value.
-        let err = executor
-            .config()
-            .set_config("validation.strictness", "banana")
-            .unwrap_err();
-        assert!(err.to_string().contains("banana"), "{err}");
-
-        // The rejected set persisted nothing: the good value survives on disk.
-        assert_eq!(
-            executor
-                .config()
-                .get_config("validation.strictness")
-                .unwrap()
-                .value,
-            serde_json::json!("strict")
-        );
-    }
-
-    #[test]
     fn test_get_config_unknown_top_level_key_is_invalid_argument() {
         let dir = tempfile::TempDir::new().unwrap();
         let storage = crate::storage::JsonFileStorage::new(dir.path());
@@ -776,19 +488,91 @@ schema = 1
         assert!(err.to_string().contains("valid top-level sections"));
     }
 
+    /// The configuration error `jit validate` reports for an initialized
+    /// repository whose data-root `file` holds `bytes`.
+    fn configuration_error_with(
+        file: &str,
+        bytes: &[u8],
+    ) -> crate::declarations::ConfigurationAssemblyError {
+        let dir = tempfile::TempDir::new().unwrap();
+        let data = dir.path().join(".jit");
+        std::fs::create_dir(&data).unwrap();
+        let layout = crate::storage::discover_repository_layout(dir.path(), &data).unwrap();
+        CommandExecutor::new(crate::storage::JsonFileStorage::new(&data))
+            .with_layout(layout)
+            .unwrap()
+            .profiles()
+            .initialize_fresh_repository(dir.path(), None)
+            .unwrap();
+        std::fs::write(data.join(file), bytes).unwrap();
+        configuration_error(&crate::commands::RepositoryInvocation {
+            current_dir: dir.path().to_path_buf(),
+            data_dir_override: Some(data),
+            worktree_root_override: None,
+            is_init: false,
+            opens_mutation_session: false,
+            coordinates_claims_first: false,
+            is_validation_exempt: false,
+            is_recover: false,
+            write_override: None,
+        })
+        .unwrap()
+        .expect("the configuration fails to assemble")
+    }
+
     #[test]
-    fn test_config_set_outcome_serializes_file_as_display_text_for_non_utf8_path() {
-        use std::os::unix::ffi::OsStringExt;
+    fn test_configuration_error_reports_config_toml_that_is_not_utf8() {
+        let error = configuration_error_with("config.toml", b"name = \"\xff\"\n");
+        assert!(matches!(error, ConfigurationAssemblyError::ConfigUtf8(_)));
+        assert!(error.to_string().contains("config.toml"), "{error}");
+    }
 
-        let path = PathBuf::from(std::ffi::OsString::from_vec(b"config-\xff.toml".to_vec()));
-        let outcome = ConfigSetOutcome {
-            key: "project.name".to_string(),
-            value: "demo".to_string(),
-            file: path.clone(),
-        };
+    #[test]
+    fn test_configuration_error_reports_a_config_toml_value_it_rejects() {
+        let error = configuration_error_with("config.toml", b"[project]\nname = \"Bad_Name\"\n");
+        assert!(matches!(error, ConfigurationAssemblyError::Config(_)));
+        assert!(error.to_string().contains("config.toml"), "{error}");
+    }
 
-        let serialized = serde_json::to_value(&outcome).unwrap();
+    #[test]
+    fn test_configuration_error_reports_malformed_item_kinds() {
+        let error =
+            configuration_error_with("config.toml", b"[item_kinds.custom]\nsection = \"Items\"\n");
+        assert!(matches!(error, ConfigurationAssemblyError::ItemKinds(_)));
+        assert!(error.to_string().contains("[item_kinds]"), "{error}");
+    }
 
-        assert_eq!(serialized["file"], path.display().to_string());
+    #[test]
+    fn test_configuration_error_reports_templates_toml_that_is_not_utf8() {
+        let error = configuration_error_with("templates.toml", b"\xff");
+        assert!(matches!(
+            error,
+            ConfigurationAssemblyError::TemplatesUtf8(_)
+        ));
+        assert!(error.to_string().contains("templates.toml"), "{error}");
+    }
+
+    #[test]
+    fn test_configuration_error_reports_an_invalid_templates_toml() {
+        let error = configuration_error_with("templates.toml", b"not = valid = toml");
+        assert!(matches!(error, ConfigurationAssemblyError::Templates(_)));
+        assert!(error.to_string().contains("templates.toml"), "{error}");
+    }
+
+    #[test]
+    fn test_configuration_error_reports_invariants_toml_that_is_not_utf8() {
+        let error = configuration_error_with("invariants.toml", b"\xff");
+        assert!(matches!(
+            error,
+            ConfigurationAssemblyError::InvariantsUtf8(_)
+        ));
+        assert!(error.to_string().contains("invariants.toml"), "{error}");
+    }
+
+    #[test]
+    fn test_configuration_error_reports_an_invalid_invariants_toml() {
+        let error = configuration_error_with("invariants.toml", b"not = valid = toml");
+        assert!(matches!(error, ConfigurationAssemblyError::Invariants(_)));
+        assert!(error.to_string().contains("invariants.toml"), "{error}");
     }
 }

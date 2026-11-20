@@ -110,39 +110,6 @@ fn test_doc_add_refuses_a_path_inside_the_issue_directory_and_writes_nothing() {
     );
 }
 
-/// Run `args --json` in `cli` over the store at `store`, parsing stdout.
-fn json_over_store(cli: &JitCli, store: &Path, args: &[&str]) -> Value {
-    let args = args.iter().copied().chain(["--json"]).collect::<Vec<_>>();
-    let output = cli
-        .command_with_env(&args, [("JIT_DATA_DIR", store)])
-        .output()
-        .unwrap();
-    serde_json::from_slice(&output.stdout)
-        .unwrap_or_else(|error| panic!("jit {args:?} prints JSON ({error}): {output:?}"))
-}
-
-#[test]
-fn test_doc_check_links_reads_an_owned_document_of_a_relocated_store() {
-    let (primary, _linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
-    let created = json_over_store(&primary, &store, &["issue", "create", "Owner"]);
-    let id = created["short_id"].as_str().unwrap();
-    let resolved = json_over_store(&primary, &store, &["doc", "dir", id]);
-    let path = Path::new(resolved["path"].as_str().unwrap());
-    write_file(&path.join("plan.md"), "[gone](missing.md)\n");
-
-    let scope = format!("issue:{id}");
-    let envelope = json_over_store(&primary, &store, &["doc", "check-links", "--scope", &scope]);
-    let plan = format!("{}/plan.md", resolved["directory"].as_str().unwrap());
-    assert!(
-        envelope["error"]["details"]["errors"]
-            .as_array()
-            .is_some_and(|errors| errors
-                .iter()
-                .any(|error| error["document"] == plan.as_str() && error["link"] == "missing.md")),
-        "the owned document is read where the store keeps it: {envelope}"
-    );
-}
-
 #[test]
 fn test_doc_add_references_another_issues_owned_document() {
     let cli = JitCli::initialised().unwrap();

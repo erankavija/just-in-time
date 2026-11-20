@@ -1359,7 +1359,6 @@ wire_vocabulary! {
         DataRootIgnore = "data-root-ignore",
         DefaultRuleMembership = "default-rule-membership",
         DefaultSchema = "default-schema",
-        AuthoredConfig = "authored-config",
     }
 }
 

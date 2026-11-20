@@ -106,25 +106,6 @@ fn test_schema_has_json_flags() {
 }
 
 #[test]
-fn test_schema_has_standardized_json_output_types() {
-    let schema = CommandSchema::generate();
-
-    let gate_list = schema
-        .commands
-        .get("gate")
-        .unwrap()
-        .subcommands
-        .as_ref()
-        .unwrap()
-        .get("list")
-        .unwrap();
-    assert_eq!(
-        gate_list.output.as_ref().unwrap().success,
-        jit::schema::OutputSchema::of::<jit::output::GateListResponse>().success
-    );
-}
-
-#[test]
 fn test_schema_declares_list_envelope_outputs_for_count_bearing_commands() {
     let schema = CommandSchema::generate();
     let declared = |path: &[&str]| {
@@ -142,8 +123,7 @@ fn test_schema_declares_list_envelope_outputs_for_count_bearing_commands() {
     };
 
     for (path, response) in [
-        (&["gate", "preset", "list"][..], "GatePresetListResponse"),
-        (&["claim", "status"], "LeaseListResponse"),
+        (&["claim", "status"][..], "LeaseListResponse"),
         (&["claim", "list"], "LeaseListResponse"),
         (&["graph", "rdeps"], "GraphDownstreamResponse"),
         (&["rdeps"], "GraphDownstreamResponse"),
