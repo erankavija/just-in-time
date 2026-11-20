@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gate evaluate-all` and `gate evaluate-many` → shell loops over `gate evaluate`.
   Flag aliases are removed: use `issue update --label` and `doc add --label`.
 
+- The `issue_released` event is no longer emitted. Existing logs carrying it
+  must drop those lines with `grep -v '"type":"issue_released"'`, the
+  same repair as for `artifact_archive_executed`.
+
 - Removed the commands that wrap `git`, `cat`, `tail` and `jq`; the shell
   provides each:
   `doc show` (read the file, or `git show <ref>:<path>`), `doc history`
