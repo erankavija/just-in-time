@@ -29,7 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   of `.jit/gates.toml`; a malformed entry, duplicate key or mode/checker
   mismatch is a `gate-definition` finding), `gate show` and `gate list` (read
   `.jit/gates.toml`), the `gate preset` group — `list`, `show`, `apply`,
-  `create` — (hand-edit `.jit/config/gate-presets/<name>.json`; a graph
+  `create` — (hand-edit `.jit/config/gate-presets/<name>.toml`; a graph
   template's `gates` entry naming a preset attaches its keys, `jit gate add`
   attaches keys directly; a malformed preset or one naming an undeclared gate is
   a `gate-preset` finding), `config set` (edit `.jit/config.toml`; read with
@@ -64,6 +64,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Gate presets are TOML files.** Each preset is
+  `.jit/config/gate-presets/<name>.toml` with `name`, `description` and `gates`
+  keys; a `.json` file in that directory no longer loads. Rewrite an existing
+  JSON preset as TOML, then run `jit validate`.
 - **Each issue owns one document directory in the data root.** The directory
   is `<data root>/docs/<short-id>-<slug>`, or `<short-id>` alone, where the
   slug is chosen at creation (`jit issue create --slug`, batch entry `slug`) and

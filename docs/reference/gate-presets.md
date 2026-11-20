@@ -6,12 +6,14 @@
 
 A gate preset is a named list of gate keys a project declares for itself. Each
 key names a gate in the project's gate registry (`.jit/gates.toml`), the sole
-source of that gate's definition. A preset is a hand-edited file: every JSON file
+source of that gate's definition. A preset is a hand-edited file: every TOML file
 in `.jit/config/gate-presets/` loads as a preset whose name must equal its
-filename stem:
+filename stem, so `ci.toml` declares the `ci` preset:
 
-```json
-{"name": "ci", "description": "CI bundle", "gates": ["tests", "code-review"]}
+```toml
+name = "ci"
+description = "CI bundle"
+gates = ["tests", "code-review"]
 ```
 
 A file whose `gates` entries are gate definitions instead of keys fails to load.

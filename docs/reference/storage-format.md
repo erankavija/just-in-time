@@ -26,7 +26,7 @@ in [Storage Record Layout](storage-records.md).
 ├── rules.toml        # Validation rules
 ├── invariants.toml   # Invariants registry
 ├── config/
-│   └── gate-presets/ # Gate presets: registry gate keys, one <name>.json each
+│   └── gate-presets/ # Gate presets: registry gate keys, one <name>.toml each
 ├── events.jsonl      # Append-only event log
 ├── issues/           # One JSON file per issue
 │   └── <uuid>.json   # Issue data

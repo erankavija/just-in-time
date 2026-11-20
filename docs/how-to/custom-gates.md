@@ -878,15 +878,14 @@ template in `.jit/templates.toml`, along with the gate keys that template names
 ### Declaring a Project Preset
 
 Capture a repeated gate set — a Rust CI bundle, a security review, your team's
-standard workflow — as a JSON file in `.jit/config/gate-presets/`. The file's
-`name` equals its filename stem, and `gates` lists registry keys:
+standard workflow — as a TOML file in `.jit/config/gate-presets/`. The file's
+`name` equals its filename stem, and `gates` lists registry keys. This is
+`.jit/config/gate-presets/rust-ci.toml`:
 
-```json
-{
-  "name": "rust-ci",
-  "description": "Rust CI bundle",
-  "gates": ["tests", "clippy", "fmt", "code-review"]
-}
+```toml
+name = "rust-ci"
+description = "Rust CI bundle"
+gates = ["tests", "clippy", "fmt", "code-review"]
 ```
 
 Each key names a gate declared in `.jit/gates.toml`:
@@ -925,7 +924,7 @@ mode = "manual"
 ```
 
 Then run `jit validate`. It reports a malformed preset file and a preset naming
-a gate absent from the registry as `gate-preset` findings. Commit the JSON file,
+a gate absent from the registry as `gate-preset` findings. Commit the preset file,
 together with `.jit/gates.toml`, to share the preset with everyone who clones
 the repository. Delete the file to remove the preset.
 
@@ -936,7 +935,7 @@ the keys directly:
 
 ```bash
 # One issue
-jit gate add $ISSUE $(jq -r '.gates[]' .jit/config/gate-presets/rust-ci.json)
+jit gate add $ISSUE tests clippy fmt code-review
 
 # Every issue in an epic
 jit issue update --filter "label:epic:auth" \
