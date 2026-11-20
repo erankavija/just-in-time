@@ -29,9 +29,8 @@ fi
 
 echo "📋 Phase 1: Setup Gate Registry"
 echo "--------------------------------"
-# Gate definitions live in .jit/gates.toml; a fresh registry holds `gates = []`.
+# Gate definitions live in .jit/gates.toml; each gate is an appended [[gates]] table.
 GATES=.jit/gates.toml
-if grep -qx 'gates = \[\]' "$GATES"; then : > "$GATES"; fi
 declare_gate() {
     local key=$1 title=$2 mode=$3
     if grep -qx "key = \"$key\"" "$GATES"; then

@@ -7,8 +7,8 @@ Quality gates enforce process requirements before issues can be completed. This 
 ## Create Your First Gate
 
 Gate definitions live in the gate registry, `.jit/gates.toml`, one `[[gates]]`
-entry per gate. A fresh repository's registry holds `gates = []`; replace that
-line with the first entry. An edit takes effect on the next command. Run
+entry per gate. `jit init` writes a registry holding only a comment; append
+each entry to it. An edit takes effect on the next command. Run
 `jit validate` after each edit: it reports a malformed file (naming the file and
 entry), a duplicate key, and a gate whose mode and checker disagree (`auto`
 without a checker, an `exec` checker with an empty command, `manual` with a

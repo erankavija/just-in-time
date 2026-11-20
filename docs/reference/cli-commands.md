@@ -2041,9 +2041,9 @@ unsupported artifact types also remain errors.
 
 Validation also reads every document an issue owns or references, at the version
 its reference names, for broken internal links and missing local assets
-(`document-link`). A finding on a done, rejected, or archived issue's document is
-a warning; any other is an error. `jit validate <id>` checks that issue's
-documents only. External URLs are not probed.
+(`document-link`; severity in
+[Worktree Validation](worktree-validate.md)). `jit validate <id>` checks that
+issue's documents only. External URLs are not probed.
 
 ### `jit doc add`
 

@@ -25,8 +25,8 @@ This tutorial demonstrates the full power of JIT for multi-agent workflows.
 ## Setup: Define Quality Gates
 
 First, declare the gates we'll use for quality control in the gate registry,
-`.jit/gates.toml`. A new repository's registry holds `gates = []`; replace that
-line with these entries:
+`.jit/gates.toml`. A new repository's registry holds only a comment; append
+these entries to it:
 
 ```toml
 # Automated gate - runs a checker command when evaluated.

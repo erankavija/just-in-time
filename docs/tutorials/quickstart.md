@@ -144,7 +144,7 @@ TASK3=$(jit issue create \
 ```
 
 Declare a manual gate for this tutorial in the gate registry, `.jit/gates.toml`.
-A new repository's registry holds `gates = []`; replace that line with:
+A new repository's registry holds only a comment; append:
 
 ```toml
 [[gates]]
