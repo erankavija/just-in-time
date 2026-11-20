@@ -1786,8 +1786,10 @@ unsupported artifact types also remain errors.
 Validation also reads every document an issue owns or references, at the version
 its reference names, for broken internal links and missing local assets
 (`document-link`; severity in
-[Worktree Validation](worktree-validate.md)). `jit validate <id>` checks that
-issue's documents only. External URLs are not probed.
+[Worktree Validation](worktree-validate.md)). Assets are discovered from that
+content, and each asset target is judged at that version; a target that
+resolves outside the repository is reported by name. `jit validate <id>` checks
+that issue's documents only. External URLs are not probed.
 
 ### `jit doc add`
 
@@ -1801,14 +1803,13 @@ for the path. The commit pin always reflects the invocation, exactly as on a
 fresh add: a supplied `--commit` pins the reference, an omitted one records it
 unpinned (the current version), so a re-run re-points a stale pin. An omitted
 `--label`/`--doc-type` on the re-add leaves the existing value alone; a
-supplied one overwrites it. The scanned
-`format`/assets are always the freshly computed result unless `--skip-scan` is
-given. The JSON result's `updated` field is `true` for a refresh and `false`
+supplied one overwrites it. The document's `format` is detected afresh on
+every add. The JSON result's `updated` field is `true` for a refresh and `false`
 for a genuinely new reference; the appended `issue_updated` event records the
 refresh under the `doc-update` tag rather than `doc-add`.
 
 ```bash
-jit doc add <ID> <PATH> [--commit <COMMIT>] [--label <LABEL>] [--doc-type <DOC_TYPE>] [--skip-scan]
+jit doc add <ID> <PATH> [--commit <COMMIT>] [--label <LABEL>] [--doc-type <DOC_TYPE>]
 ```
 
 | Argument / flag | Description |
@@ -1818,7 +1819,6 @@ jit doc add <ID> <PATH> [--commit <COMMIT>] [--label <LABEL>] [--doc-type <DOC_T
 | `-c`, `--commit <COMMIT>` | Git commit to pin the reference to. Omitted, the reference is stored unpinned and reads as the current version. |
 | `-l`, `--label <LABEL>` | Human-readable label for the reference. |
 | `--doc-type <DOC_TYPE>` | Free-form document type, e.g. `design`, `implementation`, `notes`. |
-| `--skip-scan` | Skip scanning the document for asset references. |
 
 ```bash
 jit doc add abc123 docs/design/auth.md --label "Auth design" --doc-type design

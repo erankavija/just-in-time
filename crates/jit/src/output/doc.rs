@@ -24,9 +24,6 @@ impl HumanRender for DocumentAddResult {
                 let _ = writeln!(rendered, "  {name}: {value}");
             }
         }
-        if !document.assets.is_empty() {
-            let _ = writeln!(rendered, "  Assets: {} discovered", document.assets.len());
-        }
         rendered
     }
 }

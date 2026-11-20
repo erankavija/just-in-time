@@ -2493,10 +2493,9 @@ unique = false
             .issue
             .id;
         std::fs::write(worktree.join(HTML_DOC), "<html><body>hello</body></html>").unwrap();
-        // skip_scan avoids the git dependency.
         executor
             .documents()
-            .add_document_reference(&id, HTML_DOC, None, None, None, true)
+            .add_document_reference(&id, HTML_DOC, None, None, None)
             .unwrap();
         id
     }
@@ -2520,7 +2519,7 @@ unique = false
         let issue_path = format!(".jit/issues/{id}.json");
         executor
             .documents()
-            .add_document_reference(&id, &issue_path, None, None, None, true)
+            .add_document_reference(&id, &issue_path, None, None, None)
             .unwrap();
         let server = test_app(executor);
         let response = server
@@ -2568,7 +2567,7 @@ unique = false
         std::fs::write(temp.path().join(doc_rel), doc_content).unwrap();
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
         let server = test_app(executor);
         let hits = search_hits(&server, "linked-needle").await;
@@ -2730,7 +2729,7 @@ unique = false
 
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         // Keep tempdir alive.
@@ -2983,11 +2982,10 @@ unique = false
             .issue
             .id;
 
-        // Link the directory path as a document (skip_scan=true avoids the read
-        // during registration so we can store the bad reference).
+        // Link the directory path as a document, storing the bad reference.
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         Box::leak(Box::new(temp));
@@ -3047,7 +3045,7 @@ unique = false
         std::fs::write(temp.path().join(&derived), "plan\n").unwrap();
         executor
             .documents()
-            .add_document_reference(&id, "linked.md", None, Some("Linked"), Some("design"), true)
+            .add_document_reference(&id, "linked.md", None, Some("Linked"), Some("design"))
             .unwrap();
         let observed = temp.path().join("observed-issue-docs.json");
         let gate_key = "docs-gate".parse().unwrap();
@@ -3307,7 +3305,7 @@ unique = false
             .id;
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, false)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         Box::leak(Box::new(temp));
@@ -3365,7 +3363,7 @@ unique = false
 
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         Box::leak(Box::new(temp));
@@ -3740,7 +3738,7 @@ unique = false
         fs::write(temp.path().join(doc_rel), original).unwrap();
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         Box::leak(Box::new(temp));
@@ -3900,7 +3898,7 @@ unique = false
             .id;
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         let tracker = Arc::new(ChangeTracker::new(16));

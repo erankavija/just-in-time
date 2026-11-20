@@ -91,7 +91,6 @@ impl ScopeFixtureStore for jit::storage::JsonFileStorage {
                     document.commit.as_deref(),
                     document.label.as_deref(),
                     document.doc_type.as_deref(),
-                    false,
                 )
                 .unwrap();
         }

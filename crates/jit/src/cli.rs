@@ -1218,10 +1218,6 @@ pub enum DocCommands {
         /// Document type (e.g., design, implementation, notes)
         #[arg(long)]
         doc_type: Option<String>,
-
-        /// Skip scanning document for assets (default: false)
-        #[arg(long, default_value_t = false)]
-        skip_scan: bool,
     },
 
     /// List an issue's documents: the files in its own directory and its
@@ -2370,14 +2366,7 @@ mod recovery_dispatch_tests {
             ("gate add", &["jit", "gate", "add", "deadbeef", "tests"]),
             (
                 "doc add",
-                &[
-                    "jit",
-                    "doc",
-                    "add",
-                    "deadbeef",
-                    "docs/guide.md",
-                    "--skip-scan",
-                ],
+                &["jit", "doc", "add", "deadbeef", "docs/guide.md"],
             ),
             (
                 "doc remove",

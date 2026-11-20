@@ -180,7 +180,7 @@ impl Default for AdapterRegistry {
 ///   as an absolute-URI autolink
 ///
 /// External http/https URLs are collected here and classified as external by
-/// [`AssetScanner`](crate::document::AssetScanner).
+/// [`discover_assets`](crate::document::discover_assets).
 pub struct MarkdownAdapter;
 
 impl DocFormatAdapter for MarkdownAdapter {

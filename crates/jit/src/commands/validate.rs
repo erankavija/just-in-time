@@ -2594,11 +2594,11 @@ kind = \"enforced\"
         seed_issue(executor.storage(), issue);
         executor
             .documents()
-            .add_document_reference(&issue_id, "dev/notes.md", None, None, None, true)
+            .add_document_reference(&issue_id, "dev/notes.md", None, None, None)
             .unwrap();
         executor
             .documents()
-            .add_document_reference(&issue_id, "dev/pinned.md", Some("HEAD"), None, None, true)
+            .add_document_reference(&issue_id, "dev/pinned.md", Some("HEAD"), None, None)
             .unwrap();
         let document = VirtualPath::worktree("dev/notes.md").unwrap();
         let layout = executor.require_layout().unwrap();

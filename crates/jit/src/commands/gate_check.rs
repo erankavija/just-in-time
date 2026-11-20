@@ -5887,7 +5887,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         std::fs::write(repo.path().join("dev/notes.md"), "# Notes\n").unwrap();
         executor
             .documents()
-            .add_document_reference(&issue_id, "dev/notes.md", None, None, None, true)
+            .add_document_reference(&issue_id, "dev/notes.md", None, None, None)
             .unwrap();
         crate::test_utils::transition_issue(&executor, &issue_id, State::Ready).unwrap();
 
@@ -7194,7 +7194,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
                 None,
                 Some("Implementation Plan"),
                 Some("design"),
-                true, // skip_scan: the path need not exist on disk for this test
             )
             .unwrap();
 

@@ -106,35 +106,57 @@ fn test_validate_resolves_a_store_document_link_into_the_code_checkout() {
     );
 }
 
-/// An image added to an unpinned reference after `doc add` scanned it is
-/// judged from the document's current content.
+/// A pinned reference's assets are discovered from its content at the commit
+/// and judged there: an image absent at that commit is reported even when the
+/// working tree now holds it.
 #[test]
-fn test_validate_reports_a_missing_image_added_after_the_document_was_scanned() {
+fn test_validate_reports_a_missing_image_in_a_pinned_document_at_its_commit() {
     let cli = JitCli::initialised().unwrap();
-    let id = cli.create_issue(["--title", "Documented"]).unwrap();
-    let document = cli.root().join("docs/ref.md");
-    fs::create_dir_all(document.parent().unwrap()).unwrap();
-    fs::write(cli.root().join("docs/present.png"), b"png").unwrap();
-    fs::write(&document, "# Notes\n\n![present](present.png)\n").unwrap();
-    cli.run(["doc", "add", &id, "docs/ref.md"]).unwrap();
+    cli.init_git().unwrap();
+    let id = cli.create_issue(["--title", "Pinned"]).unwrap();
+    fs::create_dir_all(cli.root().join("docs")).unwrap();
     fs::write(
-        &document,
-        "# Notes\n\n![present](present.png)\n\n![new](missing.png)\n",
+        cli.root().join("docs/pinned.md"),
+        "# Pinned\n\n![diagram](missing.png)\n",
     )
     .unwrap();
+    cli.commit("pinned document").unwrap();
+    cli.run(["doc", "add", &id, "docs/pinned.md", "--commit", "HEAD"])
+        .unwrap();
+    fs::write(cli.root().join("docs/missing.png"), b"png").unwrap();
 
     let findings = document_link_findings(&cli, &["validate", "--json"]);
 
     assert!(
         findings
             .iter()
-            .any(|message| message.contains("docs/ref.md'") && message.contains("missing.png")),
+            .any(|message| message.contains("docs/pinned.md'") && message.contains("missing.png")),
         "{findings:?}"
     );
-    assert!(
-        findings
-            .iter()
-            .all(|message| !message.contains("present.png")),
-        "{findings:?}"
-    );
+}
+
+/// An asset target that escapes the repository is reported, and every other
+/// asset of the document is still checked.
+#[test]
+fn test_validate_reports_an_escaping_asset_beside_a_missing_one() {
+    let cli = JitCli::initialised().unwrap();
+    let id = cli.create_issue(["--title", "Documented"]).unwrap();
+    fs::create_dir_all(cli.root().join("docs")).unwrap();
+    fs::write(
+        cli.root().join("docs/ref.md"),
+        "# Notes\n\n![escape](../../outside.png)\n\n![missing](missing.png)\n",
+    )
+    .unwrap();
+    cli.run(["doc", "add", &id, "docs/ref.md"]).unwrap();
+
+    let findings = document_link_findings(&cli, &["validate", "--json"]);
+
+    for target in ["../../outside.png", "missing.png"] {
+        assert!(
+            findings
+                .iter()
+                .any(|message| message.contains("docs/ref.md'") && message.contains(target)),
+            "no finding names docs/ref.md and {target}: {findings:?}"
+        );
+    }
 }

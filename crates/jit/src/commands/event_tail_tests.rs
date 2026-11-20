@@ -75,14 +75,9 @@ impl Fixture {
         executor.gates().add_gate(&issue, &"check".parse()?)?;
         fs::create_dir_all(repo.path().join("docs"))?;
         fs::write(repo.path().join("docs/guide.md"), "Guide\n")?;
-        executor.documents().add_document_reference(
-            &issue,
-            "docs/guide.md",
-            None,
-            None,
-            None,
-            false,
-        )?;
+        executor
+            .documents()
+            .add_document_reference(&issue, "docs/guide.md", None, None, None)?;
         let package = crate::test_utils::copy_package_tree(
             &profile_package_fixture("planner-asset-only"),
             &repo.path().join("vendor"),
@@ -143,7 +138,6 @@ fn test_mutations_append_over_unparseable_history_without_capturing_the_whole_lo
                 None,
                 None,
                 None,
-                true,
             )?;
             Ok(())
         }),

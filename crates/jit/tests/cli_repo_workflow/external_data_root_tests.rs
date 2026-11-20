@@ -159,15 +159,7 @@ fn test_validate_pinned_documents_use_shared_code_history(layout: SharedStoreLay
         json_over(
             &linked,
             &store,
-            &[
-                "doc",
-                "add",
-                &issue,
-                path,
-                "--commit",
-                revision.trim(),
-                "--skip-scan",
-            ],
+            &["doc", "add", &issue, path, "--commit", revision.trim()],
         )
     };
     pin(&commit);

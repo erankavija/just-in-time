@@ -246,7 +246,7 @@ Each issue is stored as `issues/<uuid>.json`:
 | `gates_status` | object | Per-gate status with timestamps; `run_id` names the gate run the status was projected from, the run every latest-run view shows, and is absent until a run is recorded |
 | `labels` | string[] | Format: `namespace:value` |
 | `content_format` | enum? | `markdown`, `html`, or `xml`; selects the parser for `description`. Absent inherits `[validation].content_format`, falling back to `markdown`. Omitted from JSON when unset |
-| `documents` | object[] | Explicit references to documents outside the issue's own directory |
+| `documents` | object[] | Explicit references to documents outside the issue's own directory. Each holds `path` (repository-relative), `commit` (the pinned commit, `null` when unpinned), `label`, `doc_type`, and `format` (the detected document format, omitted when none is detected) |
 | `context` | object | Arbitrary metadata |
 | `created_at` | timestamp | When the issue was created (RFC 3339) |
 | `updated_at` | timestamp | When the issue was last modified (RFC 3339) |

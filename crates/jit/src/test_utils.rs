@@ -77,7 +77,7 @@ pub fn toml_string_array<T: std::fmt::Display>(values: &[T]) -> String {
     format!("[{}]", quoted.join(", "))
 }
 
-/// A reference to `path` at HEAD with no label, type, format, or assets.
+/// A reference to `path` at HEAD with no label, type, or format.
 pub fn document_reference(path: impl Into<String>) -> DocumentReference {
     DocumentReference {
         path: path.into(),
@@ -85,7 +85,6 @@ pub fn document_reference(path: impl Into<String>) -> DocumentReference {
         label: None,
         doc_type: None,
         format: None,
-        assets: Vec::new(),
     }
 }
 

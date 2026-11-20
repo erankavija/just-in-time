@@ -19,7 +19,6 @@ fn add<S: HandlerStore>(
     commit: Option<&str>,
     label: Option<&str>,
     doc_type: Option<&str>,
-    skip_scan: bool,
 ) -> HandlerResult<DocumentAddResult> {
     let (result, warnings) = ctx.executor.documents().add_document_reference(
         &issue(ctx, id)?,
@@ -27,7 +26,6 @@ fn add<S: HandlerStore>(
         commit,
         label,
         doc_type,
-        skip_scan,
     )?;
     let verb = if result.updated { "Updated" } else { "Added" };
     let message = format!("{verb} document reference on issue {}", result.issue_id);
@@ -77,8 +75,8 @@ command_group! {
     command: DocCommands,
     storage: [HandlerStore],
     leaves: {
-        "doc_add" => DocCommands::Add { id, path, commit, label, doc_type, skip_scan }
-            => add(&id, &path, commit.as_deref(), label.as_deref(), doc_type.as_deref(), skip_scan)
+        "doc_add" => DocCommands::Add { id, path, commit, label, doc_type }
+            => add(&id, &path, commit.as_deref(), label.as_deref(), doc_type.as_deref())
             -> DocumentAddResult,
         "doc_list" => DocCommands::List { id } => list(&id) raises [RetryableConflict] -> DocumentListResult,
         "doc_remove" => DocCommands::Remove { id, path } => remove(&id, &path) -> DocumentRemoveResult,

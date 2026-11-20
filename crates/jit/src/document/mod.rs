@@ -12,7 +12,7 @@ pub mod parser;
 mod reference;
 
 pub use adapter::{AdapterRegistry, DocFormatAdapter, HtmlAdapter, MarkdownAdapter};
-pub use assets::{Asset, AssetScanner, AssetType};
+pub use assets::{discover_assets, AssetLocation, AssetReference};
 pub use link_validator::{InternalLink, LinkType, LinkValidationResult, LinkValidator};
 pub use parser::{
     content_parser_for, slugify_heading, ContentParser, ContentParserError, MarkdownContentParser,

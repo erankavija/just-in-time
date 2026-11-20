@@ -23,6 +23,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gate evaluate-all` and `gate evaluate-many` → shell loops over `gate evaluate`.
   Flag aliases are removed: use `issue update --label` and `doc add --label`.
 
+- Removed `doc add --skip-scan` and the `assets` array stored on each document
+  reference; `jit validate` discovers a document's assets from its content.
+  Existing issue records must drop their documents' `assets` arrays
+  (`documents[].assets` in `.jit/issues/<id>.json`), for example with
+  `jq 'del(.documents[]?.assets)'`.
+
 - The `issue_released` event is no longer emitted. Existing logs carrying it
   must drop those lines with `grep -v '"type":"issue_released"'`, the
   same repair as for `artifact_archive_executed`.
