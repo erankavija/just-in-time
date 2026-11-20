@@ -26694,3 +26694,8 @@
 {"id":"e6562f2a-18e6-4a46-adbd-865178a1bd46","issue_id":"77194044-ca01-4ca6-8463-198c4c876a11","priority":"normal","timestamp":"2026-11-20T19:16:37.439895061Z","title":"Demo script and sw-with-children eval run clean on the current CLI","type":"issue_created"}
 {"fields":["labels"],"id":"3d3c7425-bfe1-414f-9f3d-104561151512","issue_id":"77194044-ca01-4ca6-8463-198c4c876a11","timestamp":"2026-11-20T19:16:43.055438Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["dependencies"],"id":"71c1b9fb-6fe8-4350-89c3-2c2a14c63225","issue_id":"bba2903f-10ea-4721-ac0d-18c611b9d9de","timestamp":"2026-11-20T19:16:43.438057244Z","type":"issue_updated","updated_by":"dependency-add"}
+{"gate_key":"docs-mechanical","id":"16ef3c93-c126-4446-9f1e-2fa1a3767e9b","issue_id":"5e925051-2ab9-46bd-9e25-b4061f895f0e","timestamp":"2026-11-20T19:32:22.197313721Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"5dd1b3ff-ed47-4f2e-b8cc-8af2f39ebb0b","issue_id":"5e925051-2ab9-46bd-9e25-b4061f895f0e","timestamp":"2026-11-20T19:34:25.739362484Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"b728a398-c0f0-4bac-854f-8056dbe90c8d","issue_id":"5e925051-2ab9-46bd-9e25-b4061f895f0e","timestamp":"2026-11-20T19:39:40.682854172Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"44cb053c-a7e4-4513-98bf-9ce3dbb7941d","issue_id":"5e925051-2ab9-46bd-9e25-b4061f895f0e","timestamp":"2026-11-20T19:52:06.948882407Z","to":"done","type":"issue_state_changed"}
+{"id":"75b7b427-b999-4eb4-8800-82ce65710038","issue_id":"5e925051-2ab9-46bd-9e25-b4061f895f0e","timestamp":"2026-11-20T19:52:06.948882407Z","type":"issue_completed"}

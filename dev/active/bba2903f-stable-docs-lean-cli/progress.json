@@ -1,7 +1,7 @@
 {
   "epic_id": "bba2903f-10ea-4721-ac0d-18c611b9d9de",
   "epic_short_id": "bba2903f",
-  "current_wave": 4,
+  "current_wave": 5,
   "wave_policy": "Serial: every code task edits crates/jit/src/cli.rs, output.rs, docs/reference/cli-commands.md and skills (plan RISK-1); 47f1f24a last because it moves dev/ trees the others' docs cite.",
   "baseline": {
     "rev": "7728baa911f7c369c3e722c6378f4f9a2dfa3176",
@@ -49,7 +49,7 @@
           "id": "5e925051-2ab9-46bd-9e25-b4061f895f0e",
           "short_id": "5e925051",
           "title": "Each issue, dependency and gate capability has one command spelling",
-          "status": "in_progress"
+          "status": "done"
         }
       ]
     },
@@ -148,12 +148,19 @@
       "kind": "scope",
       "issue": "77194044",
       "decision": "Owner: stray demo-script and eval failures become a task inside the epic."
+    },
+    {
+      "kind": "data model",
+      "issue": "a69e3988",
+      "decision": "Owner: gate presets become TOML (no JSON fallback)."
     }
   ],
   "rework_counts": {
     "ed7f6f5f": 2,
     "0efc3ea2": 1,
-    "f8077672": 2
+    "f8077672": 2,
+    "5e925051": 2,
+    "a69e3988": 1
   },
   "surfaced_pitfalls": [
     "ed7f6f5f left archival code paths that no longer run (owner-stripping and archiving owned documents by location are gone; doc conformance removed). 0efc3ea2 deletes the remainder.",
@@ -175,7 +182,8 @@
   "production_lines": {
     "ff2a4580f": 78360,
     "9952ef27c": 72466,
-    "d4bfe6080": 69802
+    "d4bfe6080": 69802,
+    "c894311fa": 68868
   },
   "dispatches": [
     {
@@ -203,6 +211,13 @@
       "model": "gpt-6.1-sol",
       "effort": "high",
       "reason": "contract-level CLI consolidation over shared listing computations; Codex turn"
+    },
+    {
+      "issue": "5e925051",
+      "vendor": "codex",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "reason": "owner-directed event retirement, narrow footprint"
     }
   ],
   "review_rounds": {
@@ -244,6 +259,21 @@
       {
         "round": 5,
         "verdict": "pass"
+      }
+    ],
+    "5e925051": [
+      {
+        "round": 1,
+        "findings": 5
+      },
+      {
+        "round": 2,
+        "findings": 2
+      },
+      {
+        "round": 3,
+        "verdict": "pass",
+        "note": "after owner-directed issue_released retirement"
       }
     ]
   },
