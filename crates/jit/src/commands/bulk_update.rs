@@ -1471,7 +1471,7 @@ mod tests {
                 FieldChange::Assign(assignee) => {
                     executor.issues().assign_issue(&prefix, assignee).map(drop).unwrap()
                 }
-                FieldChange::Unassign => executor.issues().unassign_issue(&prefix).map(drop).unwrap(),
+                FieldChange::Unassign => executor.issues().update_issue_resolved(&prefix, None, None, None, None, vec![], vec![], None, None, IssueLocalUpdate { unassign: true, ..Default::default() }, false).map(drop).unwrap(),
                 FieldChange::AttachGates(keys) => {
                     executor.gates().add_gates(&id, &keys).map(drop).unwrap()
                 }

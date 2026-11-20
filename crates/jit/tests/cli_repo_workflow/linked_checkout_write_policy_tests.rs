@@ -191,7 +191,7 @@ fn test_invalid_env_write_stance_token_fails_the_invocation_naming_accepted_toke
     // fails the invocation rather than being silently dropped.
     let output = JitCli::uninitialised()
         .unwrap()
-        .command_with_env(["list"], [(WRITE_STANCE_ENV, "sometimes")])
+        .command_with_env(["issue", "list"], [(WRITE_STANCE_ENV, "sometimes")])
         .output()
         .expect("spawn the jit process");
 
@@ -352,7 +352,7 @@ fn test_read_only_invocation_in_a_linked_checkout_succeeds_under_either_stance()
 
     for stance in ["refuse", "allow"] {
         linked
-            .command_with_env(["list", "--json"], [(WRITE_STANCE_ENV, stance)])
+            .command_with_env(["issue", "list", "--json"], [(WRITE_STANCE_ENV, stance)])
             .assert()
             .success();
     }

@@ -1,9 +1,9 @@
 //! Typed gate definition and preset responses and human rendering.
 
 use super::{
-    render_gate_run_status, GateCheckAllResponse, GateDefinition, GateEvaluateManyResponse,
-    GateFindingsResponse, GateFlatReportResponse, GateListResponse, GatePresetListResponse,
-    GateRunHistoryResponse, GateRunLine, GateRunSummary, HumanRender, OutputMode,
+    render_gate_run_status, GateCheckAllResponse, GateDefinition, GateFindingsResponse,
+    GateFlatReportResponse, GateListResponse, GatePresetListResponse, GateRunHistoryResponse,
+    GateRunLine, GateRunSummary, HumanRender, OutputMode,
 };
 use crate::declarations::GateChecker;
 use crate::domain::identity::{GateKey, GateRunId, IssueId};
@@ -361,90 +361,6 @@ impl GateEvaluateResponse {
 impl HumanRender for GateEvaluateResponse {
     fn render_human(&self, mode: OutputMode) -> String {
         render_line(&self.message, mode)
-    }
-}
-
-/// One passed gate of `jit gate evaluate-all`.
-#[derive(Serialize, JsonSchema)]
-pub struct GatePassedEntry {
-    key: GateKey,
-    status: GateStatus,
-    verdict: &'static str,
-}
-
-/// Response of `jit gate evaluate-all`: every required gate passed, in order.
-#[derive(Serialize, JsonSchema)]
-pub struct GateEvaluateAllResponse {
-    issue_id: String,
-    status: GateStatus,
-    verdict: &'static str,
-    gates: Vec<GatePassedEntry>,
-    message: String,
-}
-
-impl GateEvaluateAllResponse {
-    pub fn new(issue_id: String, keys: Vec<GateKey>) -> Self {
-        Self {
-            message: format!(
-                "Passed {} required gate(s) for issue {issue_id}",
-                keys.len()
-            ),
-            issue_id,
-            status: GateStatus::Passed,
-            verdict: PASS_VERDICT,
-            gates: keys
-                .into_iter()
-                .map(|key| GatePassedEntry {
-                    key,
-                    status: GateStatus::Passed,
-                    verdict: PASS_VERDICT,
-                })
-                .collect(),
-        }
-    }
-}
-
-impl HumanRender for GateEvaluateAllResponse {
-    fn render_human(&self, mode: OutputMode) -> String {
-        if self.gates.is_empty() {
-            return render_line(
-                &format!("No required gates for issue {}", self.issue_id),
-                mode,
-            );
-        }
-        self.gates
-            .iter()
-            .map(|gate| {
-                render_line(
-                    &render_gate_run_status(GateRunLine::Passed, &gate.key, &self.issue_id),
-                    mode,
-                )
-            })
-            .collect()
-    }
-}
-
-impl HumanRender for GateEvaluateManyResponse {
-    fn render_human(&self, mode: OutputMode) -> String {
-        self.items
-            .iter()
-            .map(|result| match &result.error {
-                None => render_line(
-                    &render_gate_run_status(
-                        GateRunLine::Passed,
-                        &result.key,
-                        result.target.as_str(),
-                    ),
-                    mode,
-                ),
-                Some(error) => format!(
-                    "Failed gate '{}' for issue {}: {}\n",
-                    result.key,
-                    result.target.as_str(),
-                    error["message"].as_str().unwrap_or_default()
-                ),
-            })
-            .collect()
     }
 }
 

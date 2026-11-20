@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 /// Optional restrictions on all issues; every supplied filter must match.
 #[derive(Debug, Default, Clone)]
 pub struct AllFilter<'a> {
+    pub include_archived: bool,
     pub state: Option<State>,
     pub assignee: Option<Assignee>,
     pub priority: Option<Priority>,
@@ -47,9 +48,9 @@ pub fn query_all(issues: &[Issue], filter: AllFilter<'_>) -> Vec<Issue> {
         .collect()
 }
 
-/// A listing hides archived issues unless their state is explicitly requested.
+/// A listing hides archived issues unless explicitly included or selected by state.
 pub fn query_listing(issues: &[Issue], filter: AllFilter<'_>) -> Vec<Issue> {
-    let show_archived = filter.state == Some(State::Archived);
+    let show_archived = filter.include_archived || filter.state == Some(State::Archived);
     query_all(issues, filter)
         .into_iter()
         .filter(|issue| show_archived || issue.state != State::Archived)
@@ -1030,22 +1031,30 @@ mod tests {
     }
 
     #[test]
-    fn test_query_listing_hides_archived_unless_the_state_is_requested() {
+    fn test_query_listing_hides_archived_unless_explicitly_included_or_selected() {
         let visible = state_issue(0, State::Done);
         let mut hidden = state_issue(1, State::Archived);
         hidden.archived_from = Some(State::Done);
         let issues = [visible.clone(), hidden.clone()];
-        assert_eq!(query_listing(&issues, AllFilter::default()), vec![visible]);
-        assert_eq!(
-            query_listing(
-                &issues,
-                AllFilter {
-                    state: Some(State::Archived),
-                    ..AllFilter::default()
-                }
-            ),
-            vec![hidden]
-        );
+        for (state, include_archived, expected) in [
+            (None, false, vec![visible.clone()]),
+            (None, true, issues.to_vec()),
+            (Some(State::Archived), false, vec![hidden.clone()]),
+            (Some(State::Archived), true, vec![hidden]),
+            (Some(State::Done), true, vec![visible]),
+        ] {
+            assert_eq!(
+                query_listing(
+                    &issues,
+                    AllFilter {
+                        state,
+                        include_archived,
+                        ..Default::default()
+                    }
+                ),
+                expected
+            );
+        }
     }
 
     #[test]
@@ -1169,7 +1178,7 @@ mod tests {
                 .filter(|issue| admitted.iter().flatten()
                     .all(|matches| matches.iter().any(|candidate| candidate.id == issue.id)))
                 .map(|issue| &issue.id).collect();
-            let actual = query_all(&issues, AllFilter { state, assignee, priority, labels: &labels });
+            let actual = query_all(&issues, AllFilter { state, assignee, priority, labels: &labels, ..Default::default() });
             prop_assert_eq!(ids_of(&actual), expected);
         }
     }

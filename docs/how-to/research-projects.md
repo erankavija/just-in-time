@@ -60,7 +60,7 @@ jit doc add <smith-id> notes/smith-2024-notes.md
 jit query available --label "lit-review:*"
 
 # What's been reviewed?
-jit query closed --label "lit-review:topic-x"
+jit issue list --closed --label "lit-review:topic-x"
 ```
 
 ## Coordinate Experiments
@@ -146,7 +146,7 @@ jit issue create --title "Address Reviewer 2 comments" \
   --label "revision:r1"
 
 # Track by revision round
-jit query all --label "revision:r1"
+jit issue list --label "revision:r1"
 ```
 
 ## See Also

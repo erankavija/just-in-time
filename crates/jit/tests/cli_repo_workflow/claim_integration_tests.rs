@@ -16,24 +16,6 @@ use std::path::Path;
 use std::process::Output;
 use std::str::FromStr;
 
-#[test]
-fn test_issue_release() {
-    let cli = JitCli::initialised().unwrap();
-    let id = cli.create_issue(["--title", "Task"]).unwrap();
-    cli.run(["issue", "claim", &id, "agent:worker-1"]).unwrap();
-
-    let release = cli
-        .command_with_env(
-            ["issue", "release", &id, "timeout"],
-            [("JIT_AGENT_ID", "agent:worker-1")],
-        )
-        .output()
-        .unwrap();
-    assert!(release.status.success(), "{release:?}");
-
-    assert!(cli.run_json(["issue", "show", &id]).unwrap()["assignee"].is_null());
-}
-
 /// Declared by every invocation selecting a linked checkout's store, rather
 /// than inheriting a default (jit:f52567ed REQ-05).
 #[test]
@@ -152,8 +134,9 @@ fn test_lifecycle_lease_check_uses_selected_linked_authority_from_foreign_primar
         .command_with_env(
             [
                 "issue",
-                "assign",
+                "update",
                 &issue_id,
+                "--assignee",
                 "human:selected-owner",
                 "--json",
             ],
@@ -1368,25 +1351,6 @@ fn test_claim_acquire_json_in_git_repo_without_commits_hints_commit_not_git_init
     );
 }
 
-// ============================================================================
-// REQ-03 (jit:30a3b5c1): assignment-command help and lease-command help each
-// cross-reference the other, since `issue claim`/`release` and `claim
-// acquire`/`release` share verbs but are different mechanisms (assignee
-// bookkeeping vs. an exclusive, time-boxed lease).
-// ============================================================================
-
-#[test]
-fn test_issue_assign_help_cross_references_lease_commands() {
-    let help = JitCli::uninitialised()
-        .unwrap()
-        .run(["issue", "assign", "--help"])
-        .unwrap();
-    assert!(
-        help.contains("jit claim acquire"),
-        "issue assign --help should cross-reference jit claim acquire, got: {help}"
-    );
-}
-
 #[test]
 fn test_issue_claim_help_cross_references_lease_commands() {
     let help = JitCli::uninitialised()
@@ -1427,38 +1391,14 @@ fn test_issue_claim_help_documents_promotion_and_reclaim_idempotency() {
 }
 
 #[test]
-fn test_issue_release_help_cross_references_lease_commands() {
-    let help = JitCli::uninitialised()
-        .unwrap()
-        .run(["issue", "release", "--help"])
-        .unwrap();
-    assert!(
-        help.contains("jit claim acquire"),
-        "issue release --help should cross-reference jit claim acquire, got: {help}"
-    );
-}
-
-#[test]
-fn test_issue_unassign_help_cross_references_lease_commands() {
-    let help = JitCli::uninitialised()
-        .unwrap()
-        .run(["issue", "unassign", "--help"])
-        .unwrap();
-    assert!(
-        help.contains("jit claim acquire"),
-        "issue unassign --help should cross-reference jit claim acquire, got: {help}"
-    );
-}
-
-#[test]
 fn test_claim_acquire_help_cross_references_assignment_commands() {
     let help = JitCli::uninitialised()
         .unwrap()
         .run(["claim", "acquire", "--help"])
         .unwrap();
     assert!(
-        help.contains("jit issue claim"),
-        "claim acquire --help should cross-reference jit issue claim, got: {help}"
+        help.contains("jit issue update"),
+        "claim acquire --help should cross-reference jit issue update, got: {help}"
     );
 }
 
@@ -1469,8 +1409,8 @@ fn test_claim_release_help_cross_references_assignment_commands() {
         .run(["claim", "release", "--help"])
         .unwrap();
     assert!(
-        help.contains("jit issue claim"),
-        "claim release --help should cross-reference jit issue claim, got: {help}"
+        help.contains("jit issue update"),
+        "claim release --help should cross-reference jit issue update, got: {help}"
     );
 }
 
@@ -1811,7 +1751,7 @@ fn test_issue_claim_blocked_by_dependencies_human_error_names_assign() {
 
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("jit issue assign"), "stderr: {stderr}");
+    assert!(stderr.contains("jit issue update"), "stderr: {stderr}");
     assert!(stderr.contains(&dependent), "stderr: {stderr}");
 }
 
@@ -1828,7 +1768,7 @@ fn test_issue_claim_blocked_by_dependencies_json_error_names_assign() {
     assert!(!output.status.success());
     let json: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(json["error"]["code"], "BLOCKED");
-    let assign = format!("jit issue assign {dependent}");
+    let assign = format!("jit issue update {dependent} --assignee");
     assert!(json["error"]["suggestions"]
         .as_array()
         .unwrap()

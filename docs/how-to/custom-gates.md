@@ -936,8 +936,8 @@ jit gate preset apply rust-ci abc123 def456 ghi789
 
 **From query results:**
 ```bash
-# Apply to all issues in an epic
-jit query all --label "epic:auth" --json | jq -r '.issues[].id' | xargs jit gate preset apply rust-ci
+# Apply to visible issues in an epic
+jit issue list --label "epic:auth" --json | jq -r '.issues[].id' | xargs jit gate preset apply rust-ci
 
 # Apply to all ready issues
 jit query available --json | jq -r '.issues[].id' | xargs jit gate preset apply rust-ci
@@ -1067,7 +1067,7 @@ jit gate define fmt --mode auto --stage postcheck --checker-command "cargo fmt -
 jit gate define clippy --mode auto --stage postcheck --checker-command "cargo clippy -- -D warnings"
 jit gate define tests --mode auto --stage postcheck --checker-command "cargo test"
 
-# Apply to all issues in epic (batch mode still uses --add-gate)
+# Apply to visible issues in epic (batch mode still uses --add-gate)
 jit issue update --filter "label:epic:auth" --add-gate fmt --add-gate clippy --add-gate tests
 
 # Developer evaluates the required automated gates

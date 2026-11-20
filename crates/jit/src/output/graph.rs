@@ -2,7 +2,7 @@
 
 use super::{
     plain_issue_rows, render_issue_list, GraphDepsTreeResponse, GraphDownstreamResponse,
-    GraphRootsResponse, GraphTreeResponse, HumanRender, OutputMode,
+    GraphTreeResponse, HumanRender, OutputMode,
 };
 use crate::commands::DependencyTreeNode;
 use crate::domain::identity::IssueId;
@@ -82,17 +82,6 @@ impl HumanRender for GraphDownstreamResponse {
     fn render_human(&self, mode: OutputMode) -> String {
         render_issue_list(
             &format!("Reverse dependencies of {}:", self.extras.issue_id),
-            plain_issue_rows(&self.items),
-            &[],
-            mode.quiet,
-        )
-    }
-}
-
-impl HumanRender for GraphRootsResponse {
-    fn render_human(&self, mode: OutputMode) -> String {
-        render_issue_list(
-            "Root issues (no dependencies):",
             plain_issue_rows(&self.items),
             &[],
             mode.quiet,

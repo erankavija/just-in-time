@@ -182,9 +182,8 @@ commands read through the driver:
 - `jit issue batch-create --dry-run`
 - `jit profile apply --dry-run` and `jit profile diff`
 - `jit profile add --dry-run` and `jit profile pack --dry-run`
-- the declarations of `jit graph tree`, `jit query
-  strategic`, `jit query divergence`, `jit item list`, `jit item search`,
-  `jit item show`, `jit item resolve`, `jit issue show`, `jit doc list`,
+- the declarations of `jit graph tree`, `jit issue list --strategic`, `jit query divergence`, `jit item list`, `jit item search`,
+  `jit item show`, `jit issue show`, `jit doc list`,
   `jit doc dir` and `jit config show-hierarchy`
 - the declarations of the server's `/graph`, `/config/hierarchy`,
   `/config/namespaces`, issue and document routes
@@ -264,26 +263,17 @@ Each issue is stored as `issues/<uuid>.json`:
 The `gates_required` / `gates_status` split above is the **on-disk record
 shape**. Three rules govern how it reaches a command's `--json` output:
 
-- **Every command that hands back a stored issue record verbatim emits it
-  under `gates_required` / `gates_status`.** Current members: the `--full`
-  record dumps (`jit query all`,
-  `available`, `strategic`, and `closed` with `--full`, including the
-  bare `jit query --full` spelling that defaults to `all`; `jit issue
-  list --full` and its top-level `jit list --full` alias; `jit issue
-  search --full`); the single-issue lifecycle mutation confirmations (`jit issue
-  assign`, `unassign`, `reject`, `release`, `claim`, `claim-next`); and `jit
-  apply`'s `created_issues` map.
-- **Every projected issue view exposes the gate list as a single `gates`
-  array** (`{key, status, …}` per required gate), never `gates_required` /
-  `gates_status`. Current members: `jit issue create`, `jit issue show`, `jit
-  issue show --summary`, `jit issue status`, and `jit issue children`.
-
-- **Every lean list summary omits the gate list entirely, under every
-  spelling.** The default (non-`--full`) output of `jit query` and its
-  subcommands, `jit issue list` / `jit list`, and `jit issue search` carries
-  no `gates`, `gates_required`, or `gates_status` field at all; consult
-  `jit --schema` for the exact per-command projection, so an absent field is
-  attributable to this rule rather than to an ungated issue.
+- **Stored issue records use `gates_required` / `gates_status`.** Current members:
+  `jit issue list --full`, `jit query available --full`, `jit issue search --full`;
+  lifecycle confirmations from `jit issue reject`, `jit issue claim`, and
+  `jit issue claim-next`; and `jit apply`'s `created_issues` map.
+- **Projected issue views use a single `gates` array**, never the storage names.
+  Current members: `jit issue create`, `jit issue show`,
+  `jit issue show --summary`, and `jit issue status`.
+- **Lean list summaries omit gate fields.** The default output of `jit issue list`,
+  `jit query available`, `jit query blocked`, and `jit issue search` carries no
+  gate list. A blocked listing may name a gate in a blocking reason. Consult
+  `jit --schema` for each command's exact projection.
 
 `jit query blocked` belongs to none of the record-shape rules: both its shapes (default, and the
 reason-enriched `--full`) build on the lean summary projection and carry no

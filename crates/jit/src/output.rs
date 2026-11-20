@@ -5,9 +5,9 @@
 //! AI agents and automation tools.
 
 use crate::commands::{
-    ContainerProgressResponse, DivergenceResponse, DivergenceView, DocumentDirectoryResponse,
-    GateStatusEntry, GraphDepsTreeResponse, GraphRootsResponse, GraphTreeResponse,
-    IssueChildrenResponse, IssueShowResponse, IssueStatusResponse, StateRollup, UpstreamMoveReport,
+    DivergenceResponse, DivergenceView, DocumentDirectoryResponse, GateStatusEntry,
+    GraphDepsTreeResponse, GraphTreeResponse, IssueShowResponse, IssueStatusResponse, StateRollup,
+    UpstreamMoveReport,
 };
 use crate::domain::identity::GateKey;
 use crate::domain::Assignee;
@@ -52,7 +52,7 @@ pub use emit::{emit_failure, emit_outcome, HumanRender, Report, Response, Summar
 pub use issue::{
     BatchCreateResponse, BlockedListing, IssueBatchCreateOutput, IssueDeleteResponse,
     IssueLifecycleResponse, IssueListing, IssueSearchResults, IssueShowOutput, IssueStatusOutput,
-    IssueUpdateOutput, QuerySubset, SubsetListing,
+    IssueUpdateOutput, SubsetListing,
 };
 pub use projection::FieldProjection;
 pub use serve::{ServeResponse, WebUiSource};
@@ -65,8 +65,7 @@ use crate::domain::queries::BlockingReason;
 use crate::domain::store_divergence::StoreDivergence;
 use crate::domain::vocabulary::wire_vocabulary;
 use crate::domain::{
-    GateRunResult, GateRunStatus, GateStatus, Issue, MinimalBlockedIssue, MinimalIssue, Priority,
-    State,
+    GateRunResult, GateRunStatus, Issue, MinimalBlockedIssue, MinimalIssue, Priority, State,
 };
 use crate::errors::{TransitionBlockedError, TransitionBlocker};
 
@@ -849,7 +848,7 @@ impl JsonError {
             format!("Issue not found: {}", requested),
         )
         .with_details(serde_json::json!({"issue_id": requested}))
-        .with_suggestion("Run 'jit query all' to see available issues")
+        .with_suggestion("Run 'jit issue list' to see available issues")
         .with_suggestion("Check if the issue ID is correct")
     }
 
@@ -1023,8 +1022,6 @@ collection_keys! {
     /// Collection key of [`GateCheckAllResponse`].
     GateReadinessKey = "gates" as "GateCheckAllResponse";
     ResultsKey = "results";
-    /// Collection key of [`GateEvaluateManyResponse`].
-    GateEvaluationsKey = "results" as "GateEvaluateManyResponse";
     /// Collection key of [`GatePresetListResponse`].
     PresetsKey = "presets" as "GatePresetListResponse";
 }
@@ -1156,7 +1153,7 @@ pub enum BlockedReasonType {
 // Graph Response Types
 // ============================================================================
 
-/// Response for `graph downstream` command
+/// Response for `graph rdeps` command
 pub type GraphDownstreamResponse = ListEnvelope<DependentsKey, MinimalIssue, IssueScope>;
 
 /// The issue a graph traversal starts from.
@@ -1542,81 +1539,6 @@ pub struct GateCheckSummary {
     pub all_passed: bool,
 }
 
-/// A resolved issue id or the request text that failed lookup, serialized as a string.
-#[derive(Debug, Clone, Serialize, JsonSchema)]
-#[serde(untagged)]
-pub enum BatchTarget {
-    Resolved(IssueId),
-    Unresolved(String),
-}
-
-impl BatchTarget {
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Resolved(id) => id.as_str(),
-            Self::Unresolved(requested) => requested.as_str(),
-        }
-    }
-}
-
-/// One per-issue result from `jit gate evaluate-many`.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct GateEvaluateManyResult {
-    #[serde(rename = "issue_id")]
-    pub target: BatchTarget,
-    /// Gate key evaluated for this issue.
-    pub key: GateKey,
-    /// `passed` when the gate passed, otherwise `failed`.
-    pub status: GateStatus,
-    /// `pass` or `fail`/`error` when a checker produced a verdict. Pre-verdict
-    /// lookup and argument errors leave this absent.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub verdict: Option<String>,
-    /// The classified `error` object of the entry's failure.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<Value>,
-}
-
-impl GateEvaluateManyResult {
-    pub fn passed(target: BatchTarget, key: GateKey) -> Self {
-        Self {
-            target,
-            key,
-            status: GateStatus::Passed,
-            verdict: Some("pass".to_owned()),
-            error: None,
-        }
-    }
-
-    /// A failed entry carrying `failure`, the classified envelope of its error.
-    pub fn failed(
-        target: BatchTarget,
-        key: GateKey,
-        failure: &JsonError,
-    ) -> serde_json::Result<Self> {
-        let verdict = failure
-            .error
-            .details
-            .as_ref()
-            .and_then(|details| details.get("verdict"))
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-        Ok(Self {
-            target,
-            key,
-            status: GateStatus::Failed,
-            verdict,
-            error: Some(serde_json::to_value(&failure.error)?),
-        })
-    }
-}
-
-/// Report of `jit gate evaluate-many`: the success payload, or `error.details`
-/// when an entry failed.
-///
-/// `results` holds one entry per requested issue, in argument order.
-pub type GateEvaluateManyResponse = ListEnvelope<GateEvaluationsKey, GateEvaluateManyResult>;
-
 /// JSON payload of `jit gate status --all` / `--limit` (the history view).
 ///
 /// `results` holds one [`GateRunSummary`] per matching run, newest-first, after
@@ -1758,6 +1680,7 @@ pub struct StoreComparison {
 #[cfg(test)]
 mod tests {
     use crate::commands::DependencyTreeNode;
+    use crate::domain::GateStatus;
     /// REQ-05: the machine-readable status of a reused verdict is
     /// distinguishable from a derived one and names the run behind it.
     #[test]
@@ -1865,18 +1788,6 @@ mod tests {
                 .map(String::as_str)
                 .collect::<Vec<_>>()
         );
-    }
-
-    #[test]
-    fn test_batch_target_serializes_resolved_and_unresolved_as_plain_strings() {
-        let id = crate::test_utils::issue_id(0x4000_8000_0000_0000_0001_1234_5678);
-        for target in [
-            BatchTarget::Resolved(id),
-            BatchTarget::Unresolved("missing-prefix".into()),
-        ] {
-            let expected = serde_json::to_string(target.as_str()).unwrap();
-            assert_eq!(serde_json::to_string(&target).unwrap(), expected);
-        }
     }
 
     #[test]

@@ -1909,9 +1909,22 @@ mod tests {
         acquire()?;
         assert_eq!(claim_events_for(&storage, &issue_id, "agent:worker"), 1);
 
-        executor
-            .issues()
-            .unassign_issue(&IssueIdPrefix::from(&issue_id))?;
+        executor.issues().update_issue_resolved(
+            &IssueIdPrefix::from(&issue_id),
+            None,
+            None,
+            None,
+            None,
+            vec![],
+            vec![],
+            None,
+            None,
+            crate::commands::IssueLocalUpdate {
+                unassign: true,
+                ..Default::default()
+            },
+            false,
+        )?;
         acquire()?;
         assert_eq!(claim_events_for(&storage, &issue_id, "agent:worker"), 2);
         Ok(())

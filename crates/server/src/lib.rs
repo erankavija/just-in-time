@@ -181,8 +181,8 @@ mod repository_startup_tests {
                 .expect("startup over a relative data directory");
             let ids: Vec<_> = opened
                 .executor
-                .issues()
-                .list_issues(None, None, None)
+                .queries()
+                .list_issues(Default::default(), Default::default())
                 .expect("reads bind the layout")
                 .iter()
                 .map(|issue| issue.id.clone())

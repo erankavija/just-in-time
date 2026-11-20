@@ -52,7 +52,7 @@ fn test_worktree_exec_child_jit_mutation_fails_on_its_bounded_lock_wait() {
     );
 
     assert_refused(&output, ErrorCode::LockTimeout);
-    assert_eq!(cli.run_json(["query", "all"]).unwrap()["count"], 0);
+    assert_eq!(cli.run_json(["issue", "list"]).unwrap()["count"], 0);
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn test_worktree_exec_child_jit_read_does_not_wait_for_the_lock() {
     let cli = JitCli::initialised().unwrap();
     let jit = jit_binary();
 
-    let output = exec(&cli, &[jit.to_str().unwrap(), "query", "all", "--json"]);
+    let output = exec(&cli, &[jit.to_str().unwrap(), "issue", "list", "--json"]);
 
     assert!(output.status.success());
 }

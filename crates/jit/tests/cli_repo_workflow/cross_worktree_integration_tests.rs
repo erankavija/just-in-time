@@ -47,55 +47,6 @@ fn test_issue_show_reads_from_main_worktree_uncommitted() {
 }
 
 #[test]
-fn test_query_all_shows_issues_from_all_sources() {
-    let (primary, linked) = JitCli::linked_checkouts().unwrap();
-    let id_a = primary.create_issue(["--title", "Issue A"]).unwrap();
-    primary.commit("Add issue A").unwrap();
-    linked.git(["merge", "-q", "--ff-only", "main"]).unwrap();
-    // Issue B stays uncommitted in the primary checkout.
-    let id_b = primary.create_issue(["--title", "Issue B"]).unwrap();
-    assert!(linked
-        .command_with_env(["init"], [super::ALLOW_LINKED_WRITES])
-        .status()
-        .unwrap()
-        .success());
-    let created_c = linked
-        .command_with_env(
-            ["issue", "create", "--title", "Issue C", "--json"],
-            [super::ALLOW_LINKED_WRITES],
-        )
-        .output()
-        .unwrap();
-    assert!(created_c.status.success(), "{created_c:?}");
-    let id_c = jit::test_cli::created_issue_id(&serde_json::from_slice(&created_c.stdout).unwrap())
-        .unwrap();
-
-    // Query all from secondary - should see A (merged), B (primary), C (local)
-    let result = linked.run_json(["query", "all"]).unwrap();
-    let issues_array = result["issues"].as_array().unwrap();
-
-    assert_eq!(issues_array.len(), 3, "Should see all 3 issues");
-
-    let ids: Vec<&str> = issues_array
-        .iter()
-        .map(|i| i["id"].as_str().unwrap())
-        .collect();
-
-    assert!(
-        ids.contains(&id_a.as_str()),
-        "Should include issue A from the local store"
-    );
-    assert!(
-        ids.contains(&id_b.as_str()),
-        "Should include issue B from main worktree"
-    );
-    assert!(
-        ids.contains(&id_c.as_str()),
-        "Should include issue C from local"
-    );
-}
-
-#[test]
 fn test_graph_show_works_across_worktrees() {
     let (primary, linked) = JitCli::linked_checkouts().unwrap();
     let id1 = primary.create_issue(["--title", "Dependency"]).unwrap();
@@ -110,7 +61,7 @@ fn test_graph_show_works_across_worktrees() {
         .success());
 
     // Graph show should work - verify we can query from secondary
-    let query = linked.run_json(["query", "all"]).unwrap();
+    let query = linked.run_json(["issue", "list"]).unwrap();
 
     // Should see both issues in the query
     let issues = query["issues"].as_array().unwrap();
@@ -210,7 +161,7 @@ fn test_issue_creates_on_two_branches_merge_without_an_index_conflict() {
         .git(["merge", "-q", "--no-edit", branch.trim()])
         .unwrap();
 
-    let listed = primary.run_json(["query", "all"]).unwrap();
+    let listed = primary.run_json(["issue", "list"]).unwrap();
     let ids: Vec<&str> = listed["issues"]
         .as_array()
         .unwrap()
@@ -227,7 +178,7 @@ fn test_deletion_requires_env_var() {
     cli.init_git().unwrap().commit("Initial commit").unwrap();
     let issue_id = cli.create_issue(["-t", "Test", "-d", "desc"]).unwrap();
     let listed_ids = || {
-        cli.run_json(["query", "all"]).unwrap()["issues"]
+        cli.run_json(["issue", "list"]).unwrap()["issues"]
             .as_array()
             .unwrap()
             .iter()

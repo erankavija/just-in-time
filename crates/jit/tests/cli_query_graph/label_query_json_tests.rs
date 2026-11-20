@@ -11,7 +11,7 @@ fn test_query_label_json_invalid_pattern() {
 
     // Query with invalid pattern (no colon)
     let output = cli
-        .command(["query", "all", "--label", "invalidlabel", "--json"])
+        .command(["issue", "list", "--label", "invalidlabel", "--json"])
         .output()
         .unwrap();
 

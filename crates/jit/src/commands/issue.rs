@@ -2,16 +2,10 @@
 
 use super::*;
 use crate::domain::identity::{GateKey, GateRunId, IssueIdPrefix};
-use crate::domain::list_envelope::{collection_keys, ListEnvelope};
 use crate::domain::{GateRunResult, MinimalIssue};
 use crate::errors::{DeletionNotConfirmedError, TransitionBlocker};
 use schemars::JsonSchema;
 use serde::Serialize;
-
-collection_keys! {
-    /// Collection key of [`IssueChildrenResponse`].
-    ChildrenKey = "issues" as "IssueChildrenResponse";
-}
 
 /// Per-gate view emitted in `issue show --json`.
 ///
@@ -323,79 +317,6 @@ impl IssueStatusResponse {
     }
 }
 
-/// Compact container header — `{short_id, title, state}` — carried at the top of
-/// `jit issue children` and `jit issue progress` JSON so a consumer sees which
-/// container the child listing or rollup is for without a second lookup.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct ContainerHeader {
-    /// Short ID (first 8 chars of the full UUID).
-    pub short_id: String,
-    /// The container's title.
-    pub title: String,
-    /// The container's own lifecycle state.
-    pub state: State,
-}
-
-impl From<&Issue> for ContainerHeader {
-    fn from(issue: &Issue) -> Self {
-        Self {
-            short_id: issue.short_id(),
-            title: issue.title.clone(),
-            state: issue.state,
-        }
-    }
-}
-
-/// Response for `jit issue children`: a container header plus one compact
-/// [`IssueStatusResponse`] per resolvable direct child (its immediate
-/// dependencies, depth 1), and the ids of any child edges that no longer
-/// resolve.
-///
-/// `issues` and `count` form the standard `{count, issues}` list envelope, with
-/// `container` added on top. `dangling` follows
-/// the [`IssueShowResponse::dangling_dependency_ids`] precedent: a dependency id
-/// that points at no stored issue is surfaced here rather than silently dropped,
-/// and is omitted from the JSON when empty. Children are ordered by ascending
-/// short id (stored dependency order is set-derived and not meaningful).
-///
-/// `issues` holds one compact status projection per resolvable direct child,
-/// ascending short id.
-pub type IssueChildrenResponse = ListEnvelope<ChildrenKey, IssueStatusResponse, ChildrenScope>;
-
-/// Fields of [`IssueChildrenResponse`] beside its `issues`.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct ChildrenScope {
-    /// `{short_id, title, state}` of the queried container.
-    pub container: ContainerHeader,
-    /// Dependency ids that resolve to no stored issue (dangling edges), omitted
-    /// when empty. `count`/`issues` cover resolvable children only.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dangling: Vec<IssueId>,
-}
-
-/// Response for `jit issue progress`: a container header, the counts-by-state
-/// [`StateRollup`] over its resolvable direct children, and any dangling child
-/// edges.
-///
-/// The [`StateRollup`] fields are flattened to the top level, so the JSON is the `StateRollup`
-/// shape plus `container` (and `dangling` when non-empty). `total` and every
-/// count are over **resolvable** children only; a dependency id resolving to no
-/// stored issue is surfaced in `dangling` (the [`IssueShowResponse`] precedent)
-/// rather than counted or dropped.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct ContainerProgressResponse {
-    /// `{short_id, title, state}` of the queried container.
-    pub container: ContainerHeader,
-    /// The counts-by-state rollup over resolvable direct children, flattened to
-    /// the top level.
-    #[serde(flatten)]
-    pub rollup: StateRollup,
-    /// Dependency ids that resolve to no stored issue (dangling edges), omitted
-    /// when empty. The rollup counts resolvable children only.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dangling: Vec<IssueId>,
-}
-
 /// Per-required-gate readiness entry in `gate status-all`.
 ///
 /// Reports one required gate's authoritative per-issue [`GateStatus`] so a
@@ -636,17 +557,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         Ok(IssueCreation { issue, findings })
     }
 
-    pub fn list_issues(
-        &self,
-        state_filter: Option<State>,
-        assignee_filter: Option<crate::domain::Assignee>,
-        priority_filter: Option<Priority>,
-    ) -> Result<Vec<Issue>> {
-        self.exec
-            .queries()
-            .query_all(state_filter, assignee_filter, priority_filter, &[])
-    }
-
     pub fn show_issue(&self, id: &IssueId) -> Result<Issue> {
         let full_id = id.clone();
         self.exec.storage.load_issue(&full_id)
@@ -712,9 +622,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// Loads the issue's enriched dependencies and gate runs, builds the full
     /// [`IssueShowResponse`], and projects it
     /// down to the compact status shape — so the projection is byte-for-byte the
-    /// same one `jit issue show`/`jit issue status` produce. Shared by
-    /// `issue status` and `issue children` (the latter is this projection over a
-    /// container's direct dependencies).
+    /// same one `jit issue show`/`jit issue status` produce.
     pub fn issue_status_response(
         &self,
         issue: Issue,
@@ -725,168 +633,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         Ok(crate::commands::IssueStatusResponse::from_show(
             &self.gate_projected_response(issue)?,
         ))
-    }
-
-    /// Resolve a container's direct dependency edges (its depth-1 children) into
-    /// the resolvable child issues and the ids of any dangling edges.
-    ///
-    /// A dependency id resolving to no stored issue is a *dangling* edge and is
-    /// collected separately (following the `issue show`
-    /// [`dangling_dependency_ids`](crate::commands::IssueShowResponse::dangling_dependency_ids)
-    /// precedent) rather than silently dropped. Only a not-found id is treated
-    /// as dangling: any genuine storage error (I/O, deserialization) propagates
-    /// via `?` instead of being swallowed. Dangling ids are returned sorted.
-    fn resolve_direct_children(&self, container: &Issue) -> Result<(Vec<Issue>, Vec<IssueId>)> {
-        let mut children = Vec::new();
-        let mut dangling = Vec::new();
-        for dep_id in &container.dependencies {
-            match self.exec.storage.load_issue_or_not_found(dep_id) {
-                Ok(child) => children.push(child),
-                Err(crate::storage::PathReadError::NotFound(_)) => dangling.push(dep_id.clone()),
-                // A real lookup failure is not a dangling edge — surface it.
-                Err(other) => return Err(other.into()),
-            }
-        }
-        dangling.sort();
-        Ok((children, dangling))
-    }
-
-    /// Build the `jit issue children` response: the container's direct children
-    /// (depth-1 dependencies), each projected to the compact `issue status`
-    /// shape, plus any dangling edges.
-    ///
-    /// Containment follows the dependency DAG (membership labels are advisory
-    /// and not consulted). The container id is resolved the same way as
-    /// `issue show`, so a bad id yields the typed id-resolution error unwrapped.
-    /// Children are ordered by ascending short id, since stored dependency
-    /// order is set-derived and not meaningful.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use jit::commands::CommandExecutor;
-    /// use jit::domain::Priority;
-    /// use jit::storage::InMemoryStorage;
-    ///
-    /// let storage = InMemoryStorage::new();
-    /// storage.add_data_file("config.toml", "");
-    /// let layout = storage.repository_layout();
-    /// let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();
-    /// let new = |title: &str| {
-    ///     executor
-    ///         .issues().create_issue(title.into(), String::new(), Priority::Normal,
-    ///             vec![], vec![], None, None, None, false)
-    ///         .unwrap()
-    ///         .issue.id
-    /// };
-    ///
-    /// let epic = new("Epic");
-    /// let child = new("Child");
-    /// executor
-    ///     .graph()
-    ///     .add_dependencies_with_policy(
-    ///         &epic,
-    ///         std::slice::from_ref(&child),
-    ///         jit::commands::RedundancyPolicy::Reduce,
-    ///     )
-    ///     .unwrap();
-    ///
-    /// let response = executor.issues().issue_children(&epic).unwrap();
-    /// assert_eq!(response.extras.container.title, "Epic");
-    /// assert_eq!(response.items.len(), 1);
-    /// assert_eq!(response.items[0].title, "Child");
-    /// assert!(response.extras.dangling.is_empty());
-    /// ```
-    pub fn issue_children(&self, id: &IssueId) -> Result<crate::commands::IssueChildrenResponse>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let container = self.show_issue(id)?;
-        let (children, dangling) = self.resolve_direct_children(&container)?;
-
-        let mut issues = children
-            .into_iter()
-            .map(|child| self.issue_status_response(child))
-            .collect::<Result<Vec<_>>>()?;
-        issues.sort_by(|a, b| a.short_id.cmp(&b.short_id));
-
-        Ok(crate::commands::IssueChildrenResponse::with_extras(
-            issues,
-            crate::commands::ChildrenScope {
-                container: crate::commands::ContainerHeader::from(&container),
-                dangling,
-            },
-        ))
-    }
-
-    /// Build the `jit issue progress` response: the counts-by-state rollup over
-    /// the container's direct children (depth 1), plus any dangling edges.
-    ///
-    /// Membership follows the dependency DAG, as for [`Self::issue_children`].
-    /// The rollup counts resolvable children only; dangling edges are surfaced
-    /// separately rather than counted or dropped.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use jit::commands::CommandExecutor;
-    /// use jit::domain::{Priority, State};
-    /// use jit::storage::InMemoryStorage;
-    ///
-    /// let storage = InMemoryStorage::new();
-    /// storage.add_data_file("config.toml", "");
-    /// let layout = storage.repository_layout();
-    /// let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();
-    /// let new = |title: &str| {
-    ///     executor
-    ///         .issues().create_issue(title.into(), String::new(), Priority::Normal,
-    ///             vec![], vec![], None, None, None, false)
-    ///         .unwrap()
-    ///         .issue.id
-    /// };
-    ///
-    /// let epic = new("Epic");
-    /// let done = new("Done child");
-    /// let todo = new("Todo child");
-    /// executor
-    ///     .graph()
-    ///     .add_dependencies_with_policy(
-    ///         &epic,
-    ///         std::slice::from_ref(&done),
-    ///         jit::commands::RedundancyPolicy::Reduce,
-    ///     )
-    ///     .unwrap();
-    /// executor
-    ///     .graph()
-    ///     .add_dependencies_with_policy(
-    ///         &epic,
-    ///         std::slice::from_ref(&todo),
-    ///         jit::commands::RedundancyPolicy::Reduce,
-    ///     )
-    ///     .unwrap();
-    /// executor
-    ///     .issues().update_issue(&done, None, None, None, Some(State::Done),
-    ///         vec![], vec![], None, None, false)
-    ///     .unwrap();
-    ///
-    /// let progress = executor.issues().issue_progress(&epic).unwrap();
-    /// assert_eq!(progress.rollup.extras.total, 2);
-    /// assert_eq!(progress.rollup.extras.done, 1);
-    /// assert_eq!(progress.rollup.extras.percent, 50);
-    /// assert!(progress.dangling.is_empty());
-    /// ```
-    pub fn issue_progress(
-        &self,
-        id: &IssueId,
-    ) -> Result<crate::commands::ContainerProgressResponse> {
-        let container = self.show_issue(id)?;
-        let (children, dangling) = self.resolve_direct_children(&container)?;
-
-        Ok(crate::commands::ContainerProgressResponse {
-            container: crate::commands::ContainerHeader::from(&container),
-            rollup: crate::commands::StateRollup::from_issues(&children),
-            dangling,
-        })
     }
 
     /// Update issue fields.
@@ -1149,22 +895,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
             })
     }
 
-    /// Unassign an issue.
-    ///
-    /// Returns the persisted issue and any lease warnings.
-    pub fn unassign_issue(&self, id: &IssueIdPrefix) -> Result<IssueMutation>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        self.publish_issue_local(
-            id,
-            IssueLocalUpdate {
-                unassign: true,
-                ..IssueLocalUpdate::default()
-            },
-        )
-    }
-
     fn publish_issue_local(
         &self,
         id: &IssueIdPrefix,
@@ -1181,33 +911,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
             issue: outcome.issue,
             warnings: outcome.warnings,
         })
-    }
-
-    pub fn release_issue(&self, id: &IssueIdPrefix, reason: &str) -> Result<Issue>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let full_id = self.exec.storage.resolve_issue_id(id)?;
-        let actor = claim::resolve_release_actor(self.exec.require_worktree_paths()?)?;
-        self.exec
-            .publish_captured_release(&full_id, reason.to_string(), actor)
-    }
-
-    /// Release an issue with an explicit audit actor, without resolving invocation identity.
-    ///
-    /// Returns the persisted issue.
-    pub fn release_issue_as(
-        &self,
-        id: &IssueIdPrefix,
-        reason: &str,
-        actor: crate::domain::Assignee,
-    ) -> Result<Issue>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let full_id = self.exec.storage.resolve_issue_id(id)?;
-        self.exec
-            .publish_captured_release(&full_id, reason.to_string(), actor)
     }
 
     /// Claim the highest-priority ready issue matching `filter`, a
@@ -1355,44 +1058,6 @@ mod tests {
         let id = issue.id.clone();
         crate::commands::test_helpers::seed_issue(storage, issue);
         id
-    }
-
-    /// Progress counts done and rejected children apart and every non-terminal
-    /// child as open; children are the direct dependencies in short-id order.
-    #[test]
-    fn test_issue_progress_and_issue_children_over_children_in_mixed_states() {
-        let storage = InMemoryStorage::new();
-        let done = seed_in_state(&storage, "Done child", State::Done, &[]);
-        let wip = seed_in_state(&storage, "WIP child", State::InProgress, &[]);
-        let rejected = seed_in_state(&storage, "Rejected child", State::Rejected, &[]);
-        let ready = seed_in_state(&storage, "Ready child", State::Ready, &[]);
-        let epic = seed_in_state(
-            &storage,
-            "Epic",
-            State::Backlog,
-            &[&done, &wip, &rejected, &ready],
-        );
-        let executor = crate::commands::test_helpers::memory_executor(storage);
-
-        let progress = executor.issues().issue_progress(&epic).unwrap();
-        assert_eq!(progress.container.title, "Epic");
-        assert!(progress.dangling.is_empty());
-        let rollup = &progress.rollup;
-        assert_eq!(rollup.extras.total, 4);
-        assert_eq!(rollup.extras.done, 1);
-        assert_eq!(rollup.extras.rejected, 1);
-        assert_eq!(rollup.extras.open, 2);
-        assert_eq!(rollup.extras.percent, 25);
-        assert_eq!(rollup.items.len(), State::ALL.len());
-        let bucket = |s: State| rollup.items.iter().find(|c| c.state == s).unwrap().count;
-        assert_eq!(bucket(State::Done), 1);
-        assert_eq!(bucket(State::Gated), 0);
-
-        let children = executor.issues().issue_children(&epic).unwrap();
-        assert_eq!(children.items.len(), 4);
-        assert!(children.extras.dangling.is_empty());
-        let short_ids: Vec<&str> = children.items.iter().map(|c| c.short_id.as_str()).collect();
-        assert!(short_ids.is_sorted(), "children sorted by short id");
     }
 
     /// The status projection carries the issue's per-gate status and its
@@ -2451,210 +2116,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             after.updated_at, updated_after_first,
             "idempotent edit must not bump updated_at"
         );
-    }
-
-    #[test]
-    fn test_assign_same_assignee_is_noop() {
-        let storage = InMemoryStorage::new();
-        seed_scenario_gates(&storage);
-        let executor = memory_executor_declaring(
-            storage,
-            MemoryDeclarations {
-                config: Some(&scenario_config()),
-                ..MemoryDeclarations::default()
-            },
-        );
-
-        let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
-        let issue_id = issue.id.clone();
-        crate::commands::test_helpers::seed_issue(&executor.storage, issue);
-
-        executor
-            .issues()
-            .assign_issue(&IssueIdPrefix::from(&issue_id), "agent:a".parse().unwrap())
-            .unwrap();
-        let updated_after_assign = executor.storage.load_issue(&issue_id).unwrap().updated_at;
-
-        // Re-assigning the same assignee is a no-op.
-        executor
-            .issues()
-            .assign_issue(&IssueIdPrefix::from(&issue_id), "agent:a".parse().unwrap())
-            .unwrap();
-        assert_eq!(
-            executor.storage.load_issue(&issue_id).unwrap().updated_at,
-            updated_after_assign,
-            "re-assigning the same assignee must not bump updated_at"
-        );
-    }
-
-    #[test]
-    fn test_unassign_already_unassigned_is_noop() {
-        let storage = InMemoryStorage::new();
-        seed_scenario_gates(&storage);
-        let executor = memory_executor_declaring(
-            storage,
-            MemoryDeclarations {
-                config: Some(&scenario_config()),
-                ..MemoryDeclarations::default()
-            },
-        );
-
-        let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
-        let issue_id = issue.id.clone();
-        crate::commands::test_helpers::seed_issue(&executor.storage, issue);
-        let updated_before = executor.storage.load_issue(&issue_id).unwrap().updated_at;
-
-        // Unassigning an issue that has no assignee is a no-op.
-        executor
-            .issues()
-            .unassign_issue(&IssueIdPrefix::from(&issue_id))
-            .unwrap();
-        assert_eq!(
-            executor.storage.load_issue(&issue_id).unwrap().updated_at,
-            updated_before,
-            "unassigning an already-unassigned issue must not bump updated_at"
-        );
-    }
-
-    /// An issue in a claims-coordinated repository enforcing `mode`, leased by
-    /// another agent when `leased`; answers the executor, the issue and its holder.
-    fn assign_lease_fixture(
-        mode: &str,
-        leased: bool,
-    ) -> (
-        CommandExecutor<InMemoryStorage>,
-        IssueId,
-        Option<crate::domain::Assignee>,
-    ) {
-        let executor = crate::commands::test_helpers::setup_coordinated_with_enforcement(mode);
-        let issue = crate::test_utils::fixture_issue("Leased".to_string(), String::new());
-        let issue_id = issue.id.clone();
-        crate::commands::test_helpers::seed_issue(&executor.storage, issue);
-        let holder = leased
-            .then(|| crate::commands::test_helpers::plant_foreign_lease(&executor, &issue_id));
-        (executor, issue_id, holder)
-    }
-
-    #[test]
-    fn test_assign_issue_strict_refuses_another_agents_lease_without_writing() {
-        let (executor, issue_id, holder) = assign_lease_fixture("strict", true);
-        let before = executor.storage.load_issue(&issue_id).unwrap();
-
-        let error = executor
-            .issues()
-            .assign_issue(&IssueIdPrefix::from(&issue_id), "agent:a".parse().unwrap())
-            .unwrap_err();
-
-        let refusal = error
-            .downcast_ref::<crate::errors::ForeignLeaseError>()
-            .expect("the refusal is a ForeignLeaseError");
-        assert_eq!(
-            refusal
-                .leases()
-                .iter()
-                .map(|lease| (&lease.issue_id, &lease.holder))
-                .collect::<Vec<_>>(),
-            [(&issue_id, holder.as_ref().unwrap())]
-        );
-        assert_eq!(executor.storage.load_issue(&issue_id).unwrap(), before);
-    }
-
-    #[test]
-    fn test_assign_issue_warn_assigns_another_agents_leased_issue_with_a_warning() {
-        let (executor, issue_id, holder) = assign_lease_fixture("warn", true);
-        let assignee: crate::domain::Assignee = "agent:a".parse().unwrap();
-
-        let mutation = executor
-            .issues()
-            .assign_issue(&IssueIdPrefix::from(&issue_id), assignee.clone())
-            .unwrap();
-
-        assert!(
-            mutation
-                .warnings
-                .iter()
-                .any(|warning| warning.contains(&holder.as_ref().unwrap().to_string())),
-            "{:?}",
-            mutation.warnings
-        );
-        assert_eq!(
-            executor.storage.load_issue(&issue_id).unwrap().assignee,
-            Some(assignee)
-        );
-    }
-
-    #[test]
-    fn test_assign_issue_strict_assigns_an_unleased_issue() {
-        let (executor, issue_id, _) = assign_lease_fixture("strict", false);
-        let assignee: crate::domain::Assignee = "agent:a".parse().unwrap();
-
-        let mutation = executor
-            .issues()
-            .assign_issue(&IssueIdPrefix::from(&issue_id), assignee.clone())
-            .unwrap();
-
-        assert!(mutation.warnings.is_empty(), "{:?}", mutation.warnings);
-        assert_eq!(
-            executor.storage.load_issue(&issue_id).unwrap().assignee,
-            Some(assignee)
-        );
-    }
-
-    #[test]
-    fn test_assign_issue_refused_by_enforcing_local_rule_that_refuses_update_assignee() {
-        let storage = InMemoryStorage::new();
-        seed_scenario_gates(&storage);
-        let executor = memory_executor_declaring(
-            storage,
-            MemoryDeclarations {
-                config: Some(&scenario_config()),
-                rules: Some(
-                    "[[rules]]\nname = \"team-required\"\nseverity = \"error\"\nenforce = true\n\
-                     assert = { require-label = { label = \"team:*\" } }\n",
-                ),
-                ..MemoryDeclarations::default()
-            },
-        );
-        let issue = crate::test_utils::fixture_issue("Unteamed".to_string(), String::new());
-        let issue_id = issue.id.clone();
-        crate::commands::test_helpers::seed_issue(&executor.storage, issue);
-        let before = executor.storage.load_issue(&issue_id).unwrap();
-        let prefix = IssueIdPrefix::from(&issue_id);
-        let assignee: crate::domain::Assignee = "agent:a".parse().unwrap();
-
-        let update = executor
-            .issues()
-            .update_issue_resolved(
-                &prefix,
-                None,
-                None,
-                None,
-                None,
-                vec![],
-                vec![],
-                None,
-                None,
-                IssueLocalUpdate {
-                    assignee: Some(assignee.clone()),
-                    ..IssueLocalUpdate::default()
-                },
-                false,
-            )
-            .unwrap_err();
-        let assign = executor
-            .issues()
-            .assign_issue(&prefix, assignee)
-            .unwrap_err();
-
-        for error in [update, assign] {
-            assert!(
-                error
-                    .downcast_ref::<crate::errors::ValidationFailedError>()
-                    .is_some(),
-                "{error:?}"
-            );
-        }
-        assert_eq!(executor.storage.load_issue(&issue_id).unwrap(), before);
     }
 
     #[test]
@@ -3915,7 +3376,13 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                     .map(drop),
                 None => executor
                     .issues()
-                    .unassign_issue(&IssueIdPrefix::from(&separate))
+                    .publish_issue_local(
+                        &IssueIdPrefix::from(&separate),
+                        IssueLocalUpdate {
+                            unassign: true,
+                            ..Default::default()
+                        },
+                    )
                     .map(drop),
             }
             .unwrap();

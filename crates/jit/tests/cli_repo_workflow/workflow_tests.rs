@@ -217,58 +217,6 @@ fn test_workflow_gates() {
 }
 
 // ============================================================================
-// Workflow Test: Task Release and Reassignment
-// ============================================================================
-
-#[test]
-fn test_workflow_task_release_and_reassignment() {
-    let cli = JitCli::initialised().unwrap();
-
-    // Create and claim a task (auto-transitions to Ready)
-    let id = cli.create_issue(["-t", "Task"]).unwrap();
-    cli.command(["issue", "claim", &id, "agent:worker-1"])
-        .output()
-        .unwrap();
-
-    // Verify claimed
-    let output = cli
-        .command(["query", "all", "--assignee", "agent:worker-1"])
-        .output()
-        .unwrap();
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains(&id));
-
-    // Release with reason
-    let output = cli
-        .command_with_env(
-            ["issue", "release", &id, "timeout"],
-            [("JIT_AGENT_ID", "agent:worker-1")],
-        )
-        .output()
-        .unwrap();
-    assert!(output.status.success());
-
-    // Verify released (back to ready)
-    let output = cli.command(["query", "available"]).output().unwrap();
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains(&id));
-
-    // Different agent can claim it
-    let output = cli
-        .command(["issue", "claim", &id, "agent:worker-2"])
-        .output()
-        .unwrap();
-    assert!(output.status.success());
-
-    let output = cli
-        .command(["query", "all", "--assignee", "agent:worker-2"])
-        .output()
-        .unwrap();
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains(&id));
-}
-
-// ============================================================================
 // Workflow Test: Auto-transition to Ready on Done dependency
 // ============================================================================
 
@@ -447,13 +395,20 @@ fn test_short_hash_with_json_flag() {
     assert!(output.status.success());
 
     let output = cli
-        .command(["issue", "assign", short_hash, "agent:test", "--json"])
+        .command([
+            "issue",
+            "update",
+            short_hash,
+            "--assignee",
+            "agent:test",
+            "--json",
+        ])
         .output()
         .unwrap();
     assert!(output.status.success());
 
     let output = cli
-        .command(["issue", "unassign", short_hash, "--json"])
+        .command(["issue", "update", short_hash, "--unassign", "--json"])
         .output()
         .unwrap();
     assert!(output.status.success());

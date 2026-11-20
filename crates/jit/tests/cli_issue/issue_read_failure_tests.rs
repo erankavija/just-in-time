@@ -4,7 +4,7 @@
 use jit::test_cli::JitCli;
 use std::fs;
 
-const READ_COMMANDS: [&str; 4] = ["show", "status", "children", "progress"];
+const READ_COMMANDS: [&str; 2] = ["show", "status"];
 
 fn exit_codes(repository: &JitCli, args: &[&str]) -> (i32, i32, serde_json::Value) {
     let json = repository

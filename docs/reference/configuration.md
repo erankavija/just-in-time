@@ -103,7 +103,7 @@ story = "story"
 | Field | Description |
 |-------|-------------|
 | `types` | Type name → hierarchy level (lower = more strategic) |
-| `strategic_types` | Types shown in `jit query strategic` |
+| `strategic_types` | Types shown in `jit issue list --strategic` |
 | `label_associations` | Type → membership label namespace mapping |
 
 The hierarchy is repository configuration: its type names are not a fixed JIT
@@ -396,14 +396,14 @@ Every user-requested write to an existing issue follows this lease rule:
 `strict` refuses if another agent holds an active lease on any issue the write
 targets; `warn` reports the conflict and allows the write, and `off` skips the
 check. Unleased targets need no lease. This rule applies to issue updates
-(including bulk updates), `dep add` and `dep rm`, assign and unassign, template
+(including bulk updates and assignee changes), `dep add` and `dep rm`, template
 application, and gate operations that target existing issues, including
 gate-definition changes that affect issues requiring the gate.
 
 `jit issue claim` has a separate claim-availability check that refuses another
-agent's active lease regardless of this mode. `jit issue release` is a timeout-
-recovery exception: it requires a reason, and its event records who released
-the assignee.
+agent's active lease regardless of this mode. Clear an assignee through
+`jit issue update <id> --unassign --state ready` to return work to the available
+queue; it follows the same write lease policy.
 
 System-derived writes do not check leases on the issues they update. This
 includes readiness corrections of dependents, dependent rewrites after
