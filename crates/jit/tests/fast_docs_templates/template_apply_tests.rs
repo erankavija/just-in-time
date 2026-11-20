@@ -809,8 +809,8 @@ applies_to  = ["epic"]
 /// Declare the preset `bundle` naming `keys`.
 fn declare_bundle_preset(h: &TestHarness, keys: &[&str]) {
     h.storage.add_data_file(
-        "config/gate-presets/bundle.json",
-        &serde_json::json!({"name": "bundle", "description": "Bundle", "gates": keys}).to_string(),
+        "config/gate-presets/bundle.toml",
+        &format!("name = \"bundle\"\ndescription = \"Bundle\"\ngates = {keys:?}\n"),
     );
 }
 
@@ -991,8 +991,8 @@ fn test_apply_propagates_malformed_preset_error_instead_of_falling_back_to_regis
     let presets_dir = temp.path().join("config").join("gate-presets");
     std::fs::create_dir_all(&presets_dir).unwrap();
     std::fs::write(
-        presets_dir.join("repo-validate.json"),
-        "{ this is not valid json",
+        presets_dir.join("repo-validate.toml"),
+        "this is not valid toml",
     )
     .unwrap();
 

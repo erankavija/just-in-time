@@ -1026,10 +1026,10 @@ impl RepositoryImage {
         &self.data.listings
     }
 
-    /// The `*.json` files `directory`'s captured listing names, in name order;
+    /// The `*.toml` files `directory`'s captured listing names, in name order;
     /// an occupant other than a directory is refused as
     /// [`CaptureError::NotADirectory`], and an absent directory lists nothing.
-    pub fn listed_json_files(
+    pub fn listed_toml_files(
         &self,
         directory: &VirtualPath,
     ) -> Result<Vec<VirtualPath>, CaptureError> {
@@ -1045,7 +1045,7 @@ impl RepositoryImage {
             .ok_or_else(|| CaptureError::IncompleteListing(directory.clone()))?
             .names()
             .iter()
-            .filter(|name| name.ends_with(".json"))
+            .filter(|name| name.ends_with(".toml"))
             .map(|name| {
                 Ok(VirtualPath::from_root(
                     directory.root_class(),
@@ -1743,10 +1743,10 @@ mod tests {
     use crate::repository_state::RepositoryRootEvidence;
 
     #[test]
-    fn test_listed_json_files_lists_json_names_and_refuses_a_non_directory_occupant() {
+    fn test_listed_toml_files_lists_toml_names_and_refuses_a_non_directory_occupant() {
         let directory = VirtualPath::GATE_PRESETS;
         let listing =
-            DirectoryListing::new(["a.json".to_string(), "notes.txt".to_string()]).unwrap();
+            DirectoryListing::new(["a.toml", "b.json", "notes.txt"].map(String::from)).unwrap();
         let listed = crate::test_harness::image::ImageBuilder::new()
             .entry(directory.clone(), RepositoryEntry::Absent)
             .listing(directory.clone(), listing.clone())
@@ -1757,11 +1757,11 @@ mod tests {
             .build();
 
         assert_eq!(
-            listed.listed_json_files(&directory).unwrap(),
-            vec![VirtualPath::data("config/gate-presets/a.json").unwrap()]
+            listed.listed_toml_files(&directory).unwrap(),
+            vec![VirtualPath::data("config/gate-presets/a.toml").unwrap()]
         );
         assert!(matches!(
-            occupied.listed_json_files(&directory),
+            occupied.listed_toml_files(&directory),
             Err(CaptureError::NotADirectory(path)) if path == directory
         ));
     }

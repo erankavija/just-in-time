@@ -219,6 +219,12 @@ pub struct ReportInputs {
     /// Findings resolved from captured latest-run evidence, from
     /// [`gate_run_reference_findings`].
     pub gate_run_references: Vec<ReportFinding>,
+    /// The preset catalog's findings, from [`gate_preset_findings`]; only
+    /// whole-repository validation supplies them.
+    pub gate_presets: Vec<ReportFinding>,
+    /// The broken links and missing assets of the documents of the issues in
+    /// scope, each attributed to its issue.
+    pub document_links: Vec<ReportFinding>,
 }
 
 /// Verdicts whose evidence lies outside the captured image. Each `Err` holds
@@ -338,13 +344,6 @@ impl ValidationReport {
             .is_some_and(|error| error.downcast_ref::<RepositoryJudgedInvalid>().is_some())
     }
 
-    /// The issue records the report read; none when they could not be read.
-    pub(crate) fn issues(&self) -> &[Issue] {
-        self.selectable
-            .as_ref()
-            .map_or(&[], |selectable| selectable.records.records())
-    }
-
     /// Every finding in wire form.
     pub fn rule_report(&self) -> RuleReport {
         RuleReport {
@@ -422,19 +421,28 @@ fn image_read(image: &RepositoryImage, repo_rel: &str) -> Result<Option<Vec<u8>>
 /// state.
 pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> ValidationReport {
     let image = &*captured.image;
-    let failed = |error: anyhow::Error| {
+    let failed_with = |error: anyhow::Error, findings: Vec<ReportFinding>| {
         let error = Arc::new(error);
         ValidationReport {
             passes: Vec::new(),
             structural_failure: Some(Arc::clone(&error)),
             has_history: inputs.history.is_some(),
-            findings: Vec::new(),
+            findings,
             selectable: Err(error),
         }
     };
+    let failed = |error: anyhow::Error| failed_with(error, Vec::new());
     let declarations = match captured.declarations() {
         Ok(declarations) => declarations,
-        Err(error) => return failed(anyhow!(error).context("declaration validation pass")),
+        Err(error) => {
+            let drift = match &*error {
+                crate::repository_state::DeclarationParseError::Gate(_) => {
+                    unloadable_gate_drift_findings(image)
+                }
+                _ => Vec::new(),
+            };
+            return failed_with(anyhow!(error).context("declaration validation pass"), drift);
+        }
     };
     if let Some(error) = undeclared_template_node_types(declarations) {
         return failed(anyhow!(error).context("declaration validation pass"));
@@ -473,6 +481,8 @@ pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> Valid
     let rules_loaded = declarations.rules_loaded();
     let mut findings = inputs.document_references.clone();
     findings.extend(inputs.gate_run_references.iter().cloned());
+    findings.extend(inputs.gate_presets.iter().cloned());
+    findings.extend(inputs.document_links.iter().cloned());
     let rules_file_message = declarations
         .rules_load_error()
         .map(|error| format!("config error: {error:#}"));
@@ -549,7 +559,7 @@ pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> Valid
             namespace_and_hierarchy_complete = false;
         }
     }
-    findings.extend(collect_enforcement_drift_findings(declarations));
+    findings.extend(collect_enforcement_drift_findings(declarations, true));
     findings.extend(collect_review_placeholder_findings(gates));
     findings.extend(collect_gate_definition_findings(gates));
     if namespace_and_hierarchy_complete {
@@ -828,10 +838,23 @@ fn collect_rule_findings(
     Ok(reported)
 }
 
+/// The drift of `image`, whose gate registry did not load: every gate binding
+/// is unresolvable. Declarations that fail for another reason leave none.
+fn unloadable_gate_drift_findings(image: &RepositoryImage) -> Vec<ReportFinding> {
+    crate::repository_state::validation_declarations_seeded(
+        image,
+        crate::repository_state::assemble_config(image),
+        Some(GateRegistry::default()),
+    )
+    .map(|declarations| collect_enforcement_drift_findings(&declarations, false))
+    .unwrap_or_default()
+}
+
 fn collect_enforcement_drift_findings(
     declarations: &crate::repository_state::CapturedRepositoryDeclarations,
+    gates_loaded: bool,
 ) -> Vec<ReportFinding> {
-    crate::validation::drift::from_declarations(declarations)
+    crate::validation::drift::from_declarations(declarations, gates_loaded)
         .into_iter()
         .map(|finding| {
             ReportFinding::built_in(
@@ -897,7 +920,7 @@ pub(crate) fn gate_preset_findings(
                     let absent = preset.absent_keys(gates);
                     (!absent.is_empty()).then(|| {
                         finding(format!(
-                            "{}/{}.json: preset '{}' names gates absent from {}: {}",
+                            "{}/{}.toml: preset '{}' names gates absent from {}: {}",
                             VirtualPath::GATE_PRESETS.repository_relative(),
                             preset.name,
                             preset.name,
@@ -1320,6 +1343,8 @@ mod tests {
                 history: None,
                 document_references: Vec::new(),
                 gate_run_references: Vec::new(),
+                gate_presets: Vec::new(),
+                document_links: Vec::new(),
             },
         )
     }
@@ -1409,11 +1434,11 @@ mod tests {
                 )
                 .listing(
                     presets.clone(),
-                    crate::repository_state::DirectoryListing::new([format!("{name}.json")])
+                    crate::repository_state::DirectoryListing::new([format!("{name}.toml")])
                         .unwrap(),
                 )
                 .file(
-                    VirtualPath::data(format!("{}/{name}.json", presets.relative().as_str()))
+                    VirtualPath::data(format!("{}/{name}.toml", presets.relative().as_str()))
                         .unwrap(),
                     bytes,
                 )
@@ -1424,13 +1449,16 @@ mod tests {
             (
                 preset_image(
                     "ci",
-                    r#"{"name":"ci","description":"d","gates":["tests","ghost"]}"#,
+                    "name = \"ci\"\ndescription = \"d\"\ngates = [\"tests\", \"ghost\"]\n",
                 ),
                 "preset 'ci' names gates absent from .jit/gates.toml: ghost",
             ),
-            (preset_image("broken", "{ not json"), "broken.json"),
+            (preset_image("broken", "gates = ["), "broken.toml"),
             (
-                preset_image("ok", r#"{"name":"ok","description":"d","gates":["tests"]}"#),
+                preset_image(
+                    "ok",
+                    "name = \"ok\"\ndescription = \"d\"\ngates = [\"tests\"]\n",
+                ),
                 "",
             ),
         ] {
@@ -1514,6 +1542,8 @@ mod tests {
                     history,
                     document_references: Vec::new(),
                     gate_run_references: Vec::new(),
+                    gate_presets: Vec::new(),
+                    document_links: Vec::new(),
                 },
             ))
         };

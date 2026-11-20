@@ -21,7 +21,7 @@ pub struct DriftFinding {
     /// The dangling binding: the `enforced-by` value that resolves to neither a
     /// loadable rule nor a known gate.
     pub subject: String,
-    /// Whether the binding names a rule in an unloadable rule set.
+    /// Whether the binding names an entry of an unloadable rule set or gate registry.
     pub unloadable: bool,
 }
 
@@ -50,7 +50,7 @@ impl DriftFinding {
     }
 }
 
-/// The rule set's load state; an unloadable set cannot satisfy rule bindings.
+/// An enforcement source's load state; an unloadable source satisfies no binding.
 #[derive(Debug, Clone, Copy)]
 pub enum SourceState<'a, T> {
     /// The source loaded; the contained set names every entry it declares.
@@ -71,8 +71,8 @@ impl<T: Ord> SourceState<'_, T> {
 
 /// Report unresolved enforcement bindings in authored invariant order.
 ///
-/// Gates must be loaded; an unloadable rule set yields findings with
-/// [`DriftFinding::unloadable`] set for rule bindings only.
+/// A binding into an unloadable source (rule set or gate registry) yields a
+/// finding with [`DriftFinding::unloadable`] set.
 ///
 /// # Examples
 ///
@@ -92,7 +92,7 @@ impl<T: Ord> SourceState<'_, T> {
 /// let findings = enforcement_drift(
 ///     &reg.invariants,
 ///     SourceState::Unloadable,
-///     &gates,
+///     SourceState::Loaded(&gates),
 /// );
 /// let f = &findings[0];
 /// assert_eq!(f.subject, "@/rule/coverage-preview");
@@ -102,13 +102,13 @@ impl<T: Ord> SourceState<'_, T> {
 pub fn enforcement_drift(
     invariants: &[Invariant],
     rules: SourceState<'_, &str>,
-    gates: &BTreeSet<GateKey>,
+    gates: SourceState<'_, GateKey>,
 ) -> Vec<DriftFinding> {
     invariants
         .iter()
         .filter_map(|inv| {
             let binding = inv.enforced_by.as_deref()?;
-            resolve_binding(binding, &rules, gates).map(|unloadable| DriftFinding {
+            resolve_binding(binding, &rules, &gates).map(|unloadable| DriftFinding {
                 invariant_id: inv.id.clone(),
                 subject: binding.to_string(),
                 unloadable,
@@ -117,9 +117,12 @@ pub fn enforcement_drift(
         .collect()
 }
 
-/// Compute drift from the same parsed declarations used by validation.
+/// Compute drift from the same parsed declarations used by validation; when
+/// `gates_loaded` is false the gate registry did not load and `declarations`
+/// carry none.
 pub(crate) fn from_declarations(
     declarations: &crate::repository_state::CapturedRepositoryDeclarations,
+    gates_loaded: bool,
 ) -> Vec<DriftFinding> {
     let rule_names: BTreeSet<&str> = declarations
         .rules()
@@ -132,15 +135,20 @@ pub(crate) fn from_declarations(
     } else {
         SourceState::Unloadable
     };
-    let gates = declarations.gates().gates.keys().cloned().collect();
-    enforcement_drift(&declarations.config().invariants.invariants, rules, &gates)
+    let gate_keys = declarations.gates().gates.keys().cloned().collect();
+    let gates = if gates_loaded {
+        SourceState::Loaded(&gate_keys)
+    } else {
+        SourceState::Unloadable
+    };
+    enforcement_drift(&declarations.config().invariants.invariants, rules, gates)
 }
 
 /// `None` means resolved; `Some` carries the finding's unloadable-rule flag.
 fn resolve_binding(
     binding: &str,
     rules: &SourceState<'_, &str>,
-    gates: &BTreeSet<GateKey>,
+    gates: &SourceState<'_, GateKey>,
 ) -> Option<bool> {
     let Ok(addr) = parse_kind_segmented_address(binding) else {
         return Some(false);
@@ -153,10 +161,13 @@ fn resolve_binding(
             SourceState::Loaded(set) => (!set.contains(addr.self_id.as_str())).then_some(false),
             SourceState::Unloadable => Some(true),
         },
-        "gate" => addr
-            .self_id
-            .parse::<GateKey>()
-            .map_or(Some(false), |key| (!gates.contains(&key)).then_some(false)),
+        "gate" => match gates {
+            SourceState::Unloadable => Some(true),
+            SourceState::Loaded(_) => addr
+                .self_id
+                .parse::<GateKey>()
+                .map_or(Some(false), |key| (!gates.contains(&key)).then_some(false)),
+        },
         _ => Some(false),
     }
 }
@@ -178,7 +189,11 @@ mod tests {
         );
         let rules: BTreeSet<&str> = BTreeSet::new();
         let gates: BTreeSet<GateKey> = BTreeSet::new();
-        let findings = enforcement_drift(&r.invariants, SourceState::Loaded(&rules), &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Loaded(&gates),
+        );
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].invariant_id, "sample-invariant");
         assert_eq!(findings[0].subject, "@/rule/ghost-rule");
@@ -194,7 +209,11 @@ mod tests {
         );
         let rules: BTreeSet<&str> = ["dag-no-cycles"].into_iter().collect();
         let gates: BTreeSet<GateKey> = BTreeSet::new();
-        let findings = enforcement_drift(&r.invariants, SourceState::Loaded(&rules), &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Loaded(&gates),
+        );
         // The binding resolves, so no drift.
         assert!(findings.is_empty(), "{findings:?}");
     }
@@ -210,7 +229,11 @@ mod tests {
             .into_iter()
             .map(|key| key.parse().unwrap())
             .collect();
-        let findings = enforcement_drift(&r.invariants, SourceState::Loaded(&rules), &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Loaded(&gates),
+        );
         assert!(findings.is_empty(), "{findings:?}");
     }
 
@@ -227,7 +250,11 @@ mod tests {
             .into_iter()
             .map(|key| key.parse().unwrap())
             .collect();
-        let findings = enforcement_drift(&r.invariants, SourceState::Loaded(&rules), &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Loaded(&gates),
+        );
         // rule-b and gate-x are unclaimed but reported nowhere; rule-a resolves.
         assert!(findings.is_empty(), "{findings:?}");
     }
@@ -241,14 +268,21 @@ mod tests {
         );
         let rules: BTreeSet<&str> = ["only-rule"].into_iter().collect();
         let gates: BTreeSet<GateKey> = BTreeSet::new();
-        let findings = enforcement_drift(&r.invariants, SourceState::Loaded(&rules), &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Loaded(&gates),
+        );
         assert!(findings.is_empty(), "{findings:?}");
     }
 
     #[test]
     fn test_no_invariants_no_rules_no_gates_is_clean() {
-        let findings =
-            enforcement_drift(&[], SourceState::Loaded(&BTreeSet::new()), &BTreeSet::new());
+        let findings = enforcement_drift(
+            &[],
+            SourceState::Loaded(&BTreeSet::new()),
+            SourceState::Loaded(&BTreeSet::new()),
+        );
         assert!(findings.is_empty());
     }
 
@@ -261,7 +295,11 @@ mod tests {
         );
         let rules: BTreeSet<&str> = ["real-rule"].into_iter().collect();
         let gates: BTreeSet<GateKey> = BTreeSet::new();
-        let findings = enforcement_drift(&r.invariants, SourceState::Loaded(&rules), &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Loaded(&gates),
+        );
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].subject, "@/rule/ghost");
         assert!(!findings[0].unloadable);
@@ -278,7 +316,11 @@ mod tests {
         );
         let rules: BTreeSet<&str> = ["label-format"].into_iter().collect();
         let gates: BTreeSet<GateKey> = BTreeSet::new();
-        let findings = enforcement_drift(&r.invariants, SourceState::Loaded(&rules), &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Loaded(&gates),
+        );
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert!(!findings[0].unloadable);
     }
@@ -297,7 +339,11 @@ mod tests {
             .into_iter()
             .map(|key| key.parse().unwrap())
             .collect();
-        let findings = enforcement_drift(&r.invariants, SourceState::Loaded(&rules), &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Loaded(&gates),
+        );
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].subject, "cargo-ci");
     }
@@ -312,7 +358,11 @@ mod tests {
         );
         let rules: BTreeSet<&str> = ["old-rule"].into_iter().collect();
         let gates: BTreeSet<GateKey> = BTreeSet::new();
-        let findings = enforcement_drift(&r.invariants, SourceState::Loaded(&rules), &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Loaded(&gates),
+        );
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].subject, "legacy:old-rule");
     }
@@ -328,10 +378,33 @@ mod tests {
                      enforced-by = \"@/rule/bad-rule\"\n",
         );
         let gates: BTreeSet<GateKey> = BTreeSet::new();
-        let findings = enforcement_drift(&r.invariants, SourceState::Unloadable, &gates);
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Unloadable,
+            SourceState::Loaded(&gates),
+        );
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert_eq!(findings[0].subject, "@/rule/bad-rule");
         assert!(findings[0].unloadable, "unloadable flag set");
         assert!(findings[0].message().contains("failed to load"));
+    }
+
+    #[test]
+    fn test_enforcement_drift_unloadable_gate_source_flags_gate_bindings_only() {
+        let r = reg(
+            "[[invariants]]\nid = \"gated\"\nstatement = \"s\"\nkind = \"enforced\"\n\
+                     enforced-by = \"@/gate/code-review\"\n\
+             [[invariants]]\nid = \"ruled\"\nstatement = \"s\"\nkind = \"enforced\"\n\
+                     enforced-by = \"@/rule/real-rule\"\n",
+        );
+        let rules: BTreeSet<&str> = ["real-rule"].into_iter().collect();
+        let findings = enforcement_drift(
+            &r.invariants,
+            SourceState::Loaded(&rules),
+            SourceState::Unloadable,
+        );
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].invariant_id, "gated");
+        assert!(findings[0].unloadable, "{findings:?}");
     }
 }

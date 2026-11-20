@@ -94,43 +94,55 @@ fn test_validate_fails_on_declared_but_unenforced_drift() {
     );
 }
 
+/// REQ-04: an invariant bound into a rule set or gate registry that does not
+/// load is reported as unresolvable beside the load error, and validation fails.
 #[test]
 fn test_validate_reports_unloadable_target_drift_not_parse_error() {
-    // REQ-01 "unloadable" half (the named gap): an invariant binds to `bad-rule`
-    // and `.jit/rules.toml` is MALFORMED. `jit validate --json` must surface the
-    // declared-but-unenforced drift finding (worded as unloadable), not exit with a
-    // raw parse error that loses the finding.
-    let cli = JitCli::initialised().unwrap();
-    std::fs::write(
-        cli.root().join(".jit/rules.toml"),
-        "[[rules]]\nname = \"bad-rule\"\nseverity = \"error\"\n\
-         assert = { this-is-not-a-valid-kind = { foo = 1 } }\n",
-    )
-    .unwrap();
-    std::fs::write(
-        cli.root().join(".jit/invariants.toml"),
-        "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\nkind = \"enforced\"\n\
-         enforced-by = \"@/rule/bad-rule\"\n",
-    )
-    .unwrap();
+    for (registry, malformed, binding, load_error) in [
+        (
+            ".jit/rules.toml",
+            "[[rules]]\nname = \"bad-rule\"\nseverity = \"error\"\n\
+             assert = { this-is-not-a-valid-kind = { foo = 1 } }\n",
+            "@/rule/bad-rule",
+            "failed to parse rules file",
+        ),
+        (
+            ".jit/gates.toml",
+            "[[gates]]\nkey = \"bad-gate\"\ntitel = \"T\"\n",
+            "@/gate/bad-gate",
+            ".jit/gates.toml",
+        ),
+    ] {
+        let cli = JitCli::initialised().unwrap();
+        std::fs::write(cli.root().join(registry), malformed).unwrap();
+        std::fs::write(
+            cli.root().join(".jit/invariants.toml"),
+            format!(
+                "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\n\
+                 kind = \"enforced\"\nenforced-by = \"{binding}\"\n"
+            ),
+        )
+        .unwrap();
 
-    let (succeeded, json) = validate_report(&cli.command(["validate", "--json"]).output().unwrap());
-    let messages = finding_messages(&json);
+        let (succeeded, json) =
+            validate_report(&cli.command(["validate", "--json"]).output().unwrap());
+        let messages = finding_messages(&json);
 
-    // The drift finding is present (worded to make the unloadable source clear).
-    assert!(
-        messages
-            .iter()
-            .any(|m| m.contains("declared-but-unenforced")
-                && m.contains("bad-rule")
-                && m.contains("failed to load")),
-        "validate did not surface the unloadable-target drift finding: {messages:?}"
-    );
-    // And validation fails (drift Error + ruleset parse config-error).
-    assert!(
-        !succeeded,
-        "validate must fail when the ruleset is unloadable"
-    );
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.contains("declared-but-unenforced")
+                    && m.contains("sample-invariant")
+                    && m.contains(binding)
+                    && m.contains("failed to load")),
+            "{registry}: no unloadable-target drift finding: {messages:?} in {json}"
+        );
+        assert!(
+            json.to_string().contains(load_error),
+            "{registry}: the load error is not reported: {json}"
+        );
+        assert!(!succeeded, "{registry}: validate must fail");
+    }
 }
 
 #[test]

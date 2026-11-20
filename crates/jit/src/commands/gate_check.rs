@@ -123,6 +123,11 @@ pub(super) struct SharedValidation {
 /// A built-in checker's findings and whether they fail its gate.
 type Judgement = (Vec<GateFinding>, bool);
 
+/// The document-link findings of the issues a validation judges, read through
+/// the executor that runs the checker.
+pub(super) type DocumentLinks<'a> =
+    &'a dyn Fn(Vec<Issue>) -> Result<Vec<crate::validation::report::ReportFinding>>;
+
 impl SharedValidation {
     pub(super) fn with_relocated_checkout(mut self, has_relocated_checkout: bool) -> Self {
         self.has_relocated_checkout = has_relocated_checkout;
@@ -135,16 +140,27 @@ impl SharedValidation {
     }
 
     /// The [`ReportInputs`](crate::validation::ReportInputs) of `issues`'
-    /// captured evidence beside `history`, gate run records judged under
-    /// `residence`.
+    /// captured evidence and document links beside `history`, gate run records
+    /// judged under `residence`; whole-repository judgement (with `history`)
+    /// also judges the image's gate presets.
     fn evidence_inputs(
         &self,
         captured: &crate::validation::CapturedValidation<'_>,
         issues: &[Issue],
         history: Option<crate::validation::HistoryVerdicts>,
         residence: crate::config::RecordResidence,
+        links: DocumentLinks<'_>,
     ) -> Result<crate::validation::ReportInputs> {
+        let gate_presets = match (&history, captured.declarations()) {
+            (Some(_), Ok(declarations)) => crate::validation::repository::gate_preset_findings(
+                &captured.image,
+                declarations.gates(),
+            ),
+            _ => Vec::new(),
+        };
         Ok(crate::validation::ReportInputs {
+            gate_presets,
+            document_links: links(issues.to_vec())?,
             document_references: crate::validation::repository::document_reference_findings(
                 &captured.image,
                 issues.iter().flat_map(|issue| {
@@ -193,10 +209,11 @@ impl SharedValidation {
         &self,
         image: &crate::repository_state::RepositoryImage,
         config: &crate::config::JitConfig,
+        links: DocumentLinks<'_>,
     ) -> Result<Judgement> {
         self.whole
             .get_or_init(|| {
-                self.compute_whole_judgement(image, config)
+                self.compute_whole_judgement(image, config, links)
                     .map_err(std::sync::Arc::new)
             })
             .clone()
@@ -207,6 +224,7 @@ impl SharedValidation {
         &self,
         image: &crate::repository_state::RepositoryImage,
         config: &crate::config::JitConfig,
+        links: DocumentLinks<'_>,
     ) -> Result<Judgement> {
         let history = self
             .history
@@ -223,6 +241,7 @@ impl SharedValidation {
             captured.issues.as_deref().unwrap_or_default(),
             Some(super::validate::history_verdicts(&captured, history)?),
             config.gate_run_records(),
+            links,
         )?;
         selected_gate_findings(
             &crate::validation::report(&captured, &inputs),
@@ -234,10 +253,11 @@ impl SharedValidation {
         &self,
         image: &crate::repository_state::RepositoryImage,
         config: &crate::config::JitConfig,
+        links: DocumentLinks<'_>,
     ) -> Result<&crate::validation::ValidationReport> {
         self.captured
             .get_or_init(|| {
-                self.compute_report(image, config)
+                self.compute_report(image, config, links)
                     .map_err(std::sync::Arc::new)
             })
             .as_ref()
@@ -248,6 +268,7 @@ impl SharedValidation {
         &self,
         image: &crate::repository_state::RepositoryImage,
         config: &crate::config::JitConfig,
+        links: DocumentLinks<'_>,
     ) -> Result<crate::validation::ValidationReport> {
         let captured = crate::validation::CapturedValidation::with_config(
             image,
@@ -262,6 +283,7 @@ impl SharedValidation {
                 &self.validation_issues,
                 None,
                 config.gate_run_records(),
+                links,
             )?,
         ))
     }
@@ -1627,12 +1649,16 @@ impl<S: IssueStore> CommandExecutor<S> {
         };
         // An `Err` is a fault: the checker could not judge the repository.
         // An `Ok` carries a verdict on the content.
+        let links = |issues| self.documents().document_link_findings(issues);
         let select_over_image = |selection: Selection| {
-            selected_gate_findings(validation.report(repository_image, config)?, &selection)
+            selected_gate_findings(
+                validation.report(repository_image, config, &links)?,
+                &selection,
+            )
         };
         let judged: Result<(Vec<GateFinding>, bool)> = match checker {
             GateChecker::RepositoryValidation => {
-                validation.whole_judgement(repository_image, config)
+                validation.whole_judgement(repository_image, config, &links)
             }
             GateChecker::IssueValidation => select_over_image(Selection::Issue(issue_id.into())),
             GateChecker::RuleValidation { rule } => select_over_image(Selection::Rule {
@@ -1640,7 +1666,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                 rule: rule.clone(),
             }),
             GateChecker::LabelTargetValidation { label_namespace } => validation
-                .report(repository_image, config)
+                .report(repository_image, config, &links)
                 .and_then(|report| label_target(report.record(issue_id)?, label_namespace))
                 .and_then(|target| {
                     select_over_image(Selection::Scope(target.clone())).with_context(|| {
@@ -2309,7 +2335,7 @@ mod tests {
             let preflight = &preflights[0];
             let report = preflight
                 .validation
-                .report(&preflight.image, &preflight.config)
+                .report(&preflight.image, &preflight.config, &|_| Ok(Vec::new()))
                 .expect("only captured document evidence is judged");
             assert!(report.findings.iter().any(|finding| {
                 finding.reported.issue_id.as_ref() == Some(&target)
@@ -4271,6 +4297,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             &crate::validation::ReportInputs {
                 document_references: Vec::new(),
                 gate_run_references: Vec::new(),
+                gate_presets: Vec::new(),
+                document_links: Vec::new(),
                 now: chrono::Utc::now(),
                 history: None,
             },
@@ -5456,8 +5484,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         let config = crate::repository_state::assemble_config(&image).unwrap();
         reset();
         let shared = super::SharedValidation::default();
-        let _ = shared.report(&image, &config);
-        let _ = shared.whole_judgement(&image, &config);
+        let _ = shared.report(&image, &config, &|_| Ok(Vec::new()));
+        let _ = shared.whole_judgement(&image, &config, &|_| Ok(Vec::new()));
         let malformed_gates_counts = resolutions(&[Resolution::Registry]);
 
         for (case, counts) in [

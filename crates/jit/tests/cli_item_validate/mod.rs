@@ -8,6 +8,7 @@ mod markdown_kind_source_path_tests;
 mod project_render_cli_tests;
 mod risk_kind_tests;
 mod type_hierarchy_fix_tests;
+mod validate_checker_parity_tests;
 mod validate_cli_rule_tests;
 mod validate_document_tests;
 mod validate_drift_builtin_tests;

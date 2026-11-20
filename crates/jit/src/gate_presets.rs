@@ -129,7 +129,12 @@ pub fn validate_preset_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Parse a captured set of a project's preset JSON files.
+/// Parse one preset file's TOML bytes.
+fn parse_preset(bytes: &[u8]) -> Result<GatePresetDefinition> {
+    Ok(toml::from_str(std::str::from_utf8(bytes)?)?)
+}
+
+/// Parse a captured set of a project's preset TOML files.
 ///
 /// Enforces canonical names, filename/name agreement, and deterministic
 /// file-order diagnostics for the catalog.
@@ -139,15 +144,15 @@ fn load_presets_from_custom_files(
     files.sort_by(|left, right| left.0.cmp(&right.0));
     let mut presets = HashMap::new();
     for (filename, bytes) in files {
-        let preset: GatePresetDefinition = serde_json::from_slice(&bytes)
+        let preset = parse_preset(&bytes)
             .with_context(|| format!("Failed to parse custom gate preset file '{filename}'"))?;
         preset.validate().map_err(|_| {
             crate::errors::InvalidArgumentError::new(format!("Invalid preset in file: {filename}"))
         })?;
         let basename = filename.rsplit('/').next().unwrap_or_default();
-        let stem = basename.strip_suffix(".json").ok_or_else(|| {
+        let stem = basename.strip_suffix(".toml").ok_or_else(|| {
             crate::errors::InvalidArgumentError::new(format!(
-                "Custom preset file '{filename}' must have a .json extension"
+                "Custom preset file '{filename}' must have a .toml extension"
             ))
         })?;
         if stem != preset.name {
@@ -219,18 +224,21 @@ mod tests {
     /// REQ-01: a preset's `gates` is a list of registry gate keys.
     #[test]
     fn test_preset_deserialization_of_a_key_list() {
-        let json = r#"{"name": "test-preset", "description": "A test preset", "gates": ["tests", "review"]}"#;
-        let parsed: GatePresetDefinition = serde_json::from_str(json).unwrap();
+        let parsed = parse_preset(
+            b"name = \"test-preset\"\ndescription = \"A test preset\"\n\
+              gates = [\"tests\", \"review\"]\n",
+        )
+        .unwrap();
         assert_eq!(parsed, preset(&["tests", "review"]));
     }
 
     /// REQ-04: a preset carrying an embedded gate definition is rejected.
     #[test]
     fn test_preset_deserialization_rejects_embedded_gate_definitions() {
-        let json = r#"{"name": "test-preset", "description": "A test preset",
-            "gates": [{"key": "tests", "title": "Tests", "description": "Run tests",
-                       "stage": "postcheck", "mode": "manual"}]}"#;
-        assert!(serde_json::from_str::<GatePresetDefinition>(json).is_err());
+        let embedded = b"name = \"test-preset\"\ndescription = \"A test preset\"\n\
+              [[gates]]\nkey = \"tests\"\ntitle = \"Tests\"\ndescription = \"Run tests\"\n\
+              stage = \"postcheck\"\nmode = \"manual\"\n";
+        assert!(parse_preset(embedded).is_err());
     }
 
     /// REQ-02: resolution reads each definition from the registry it is given,

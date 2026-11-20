@@ -1148,6 +1148,8 @@ fn final_validation_refusal(plan: &MaterializationPlan) -> Result<Option<Profile
         &crate::validation::ReportInputs {
             document_references: Vec::new(),
             gate_run_references: Vec::new(),
+            gate_presets: Vec::new(),
+            document_links: Vec::new(),
             now: chrono::Utc::now(),
             history: None,
         },

@@ -18,8 +18,9 @@ pub(crate) mod test_support {
 }
 
 /// A preset file in its canonical shape: a name, a description, and gate keys.
-const PRESET_FILE_EXAMPLE: &str =
-    r#"{"name": "ci", "description": "CI bundle", "gates": ["tests", "code-review"]}"#;
+const PRESET_FILE_EXAMPLE: &str = r#"name = "ci"
+description = "CI bundle"
+gates = ["tests", "code-review"]"#;
 
 /// Canonical `.jit/gates.toml` syntax for every native checker type.
 const PORTABLE_CHECKER_REGISTRY_EXAMPLES: &str = r#"[[gates]]
@@ -101,11 +102,11 @@ pub fn render_reference_markdown() -> String {
          \n\
          A gate preset is a named list of gate keys a project declares for itself. Each\n\
          key names a gate in the project's gate registry (`.jit/gates.toml`), the sole\n\
-         source of that gate's definition. A preset is a hand-edited file: every JSON file\n\
+         source of that gate's definition. A preset is a hand-edited file: every TOML file\n\
          in `.jit/config/gate-presets/` loads as a preset whose name must equal its\n\
-         filename stem:\n\
+         filename stem, so `ci.toml` declares the `ci` preset:\n\
          \n\
-         ```json\n\
+         ```toml\n\
          {preset_file_example}\n\
          ```\n\
          \n\
@@ -204,8 +205,7 @@ mod tests {
     /// The page's preset file is one the preset loader accepts as a key list.
     #[test]
     fn test_preset_file_example_parses_as_a_key_list() {
-        let preset: crate::gate_presets::GatePresetDefinition =
-            serde_json::from_str(PRESET_FILE_EXAMPLE).unwrap();
+        let preset = crate::gate_presets::parse_preset(PRESET_FILE_EXAMPLE.as_bytes()).unwrap();
         preset.validate().unwrap();
         assert!(render_reference_markdown().contains(PRESET_FILE_EXAMPLE));
     }

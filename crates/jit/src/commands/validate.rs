@@ -112,15 +112,6 @@ impl<S: IssueStore> CommandExecutor<S> {
     }
 }
 
-/// Budget of the gate-preset validation capture: the preset directory's one
-/// listing and the files it names.
-const GATE_PRESET_CAPTURE_BUDGET: crate::repository_state::CaptureBudget =
-    crate::repository_state::CaptureBudget {
-        max_listings: 1,
-        max_bytes: super::CAPTURE_MAX_BYTES,
-        max_depth: 16,
-    };
-
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> {
     /// Derive all repairs from one capture, publish once, then report the resulting repository.
     ///
@@ -852,77 +843,12 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> CommandExecutor<S> {
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> {
     /// Capture the validation image and compute its whole-repository report.
     pub fn validate_repository_report(&self) -> Result<crate::validation::ValidationReport> {
-        Ok(self.capture_validation_report()?.0)
+        Ok(self.validate_repository_report_with_divergences()?.0)
     }
 
     /// Validate and derive advisory hierarchy divergences from one captured
     /// image, with the document-link findings of every issue.
     pub fn validate_repository_report_with_divergences(
-        &self,
-    ) -> Result<(
-        crate::validation::ValidationReport,
-        crate::commands::DivergenceResponse,
-    )> {
-        let (report, divergences) = self.capture_validation_report()?;
-        let report = self.with_gate_presets(report)?;
-        let issues = report.issues().to_vec();
-        Ok((self.with_document_links(report, issues)?, divergences))
-    }
-
-    /// `report` with the gate-preset findings of one capture of the presets and
-    /// the gate registry appended; a registry that does not load is the
-    /// report's own finding.
-    fn with_gate_presets(
-        &self,
-        mut report: crate::validation::ValidationReport,
-    ) -> Result<crate::validation::ValidationReport> {
-        use crate::gate_presets::GatePresetCatalog;
-        use crate::repository_state::{CaptureSpec, VirtualPath};
-
-        let layout = self.exec.require_layout()?;
-        let findings = with_read_session(
-            self.exec.storage(),
-            &layout,
-            "gate preset validation",
-            |session| {
-                let mut spec = CaptureSpec::new(
-                    [VirtualPath::GATE_PRESETS, VirtualPath::GATES],
-                    GATE_PRESET_CAPTURE_BUDGET,
-                )?;
-                spec.discover_listings([VirtualPath::GATE_PRESETS])?;
-                let Some(image) = super::capture_discovering(session, spec, |image, spec| {
-                    // A preset root that is not a directory is the catalog's finding.
-                    Ok(spec.discover_paths(GatePresetCatalog::paths(image).unwrap_or_default())?)
-                })?
-                else {
-                    return Ok(None);
-                };
-                Ok(Some(
-                    crate::repository_state::captured_gates(&image)
-                        .map(|gates| {
-                            crate::validation::repository::gate_preset_findings(&image, &gates)
-                        })
-                        .unwrap_or_default(),
-                ))
-            },
-        )?;
-        report.findings.extend(findings);
-        Ok(report)
-    }
-
-    /// `report` with the document-link findings of `issues` appended.
-    fn with_document_links(
-        &self,
-        mut report: crate::validation::ValidationReport,
-        issues: Vec<Issue>,
-    ) -> Result<crate::validation::ValidationReport> {
-        report
-            .findings
-            .extend(self.exec.documents().document_link_findings(issues)?);
-        Ok(report)
-    }
-
-    fn capture_validation_report(
         &self,
     ) -> Result<(
         crate::validation::ValidationReport,
@@ -965,18 +891,28 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                 else {
                     return Ok(None);
                 };
-                let report = crate::validation::report(
-                    &captured,
-                    &crate::validation::ReportInputs {
-                        document_references,
-                        gate_run_references,
-                        now: chrono::Utc::now(),
-                        history: Some(crate::validation::HistoryVerdicts { record_fidelity }),
-                    },
-                );
-                Ok(Some((report, divergences)))
+                let Some(gate_presets) = capture_gate_preset_validation(session)? else {
+                    return Ok(None);
+                };
+                let inputs = crate::validation::ReportInputs {
+                    document_references,
+                    gate_run_references,
+                    gate_presets,
+                    document_links: Vec::new(),
+                    now: chrono::Utc::now(),
+                    history: Some(crate::validation::HistoryVerdicts { record_fidelity }),
+                };
+                Ok(Some((captured, inputs, divergences)))
             },
         )
+        .and_then(|(captured, inputs, divergences)| {
+            let issues = captured.issues.as_deref().unwrap_or_default().to_vec();
+            let inputs = crate::validation::ReportInputs {
+                document_links: self.exec.documents().document_link_findings(issues)?,
+                ..inputs
+            };
+            Ok((crate::validation::report(&captured, &inputs), divergences))
+        })
     }
 
     /// Repair declaration-derived targets for `jit recover`, without decoding issue records.
@@ -1085,19 +1021,24 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                 else {
                     return Ok(None);
                 };
-                let report = crate::validation::report(
-                    &captured,
-                    &crate::validation::ReportInputs {
-                        document_references,
-                        gate_run_references,
-                        now: chrono::Utc::now(),
-                        history: None,
-                    },
-                );
-                Ok(Some((report, issues)))
+                let inputs = crate::validation::ReportInputs {
+                    document_references,
+                    gate_run_references,
+                    gate_presets: Vec::new(),
+                    document_links: Vec::new(),
+                    now: chrono::Utc::now(),
+                    history: None,
+                };
+                Ok(Some((captured, inputs, issues)))
             },
         )
-        .and_then(|(report, issues)| self.with_document_links(report, issues))
+        .and_then(|(captured, inputs, issues)| {
+            let inputs = crate::validation::ReportInputs {
+                document_links: self.exec.documents().document_link_findings(issues)?,
+                ..inputs
+            };
+            Ok(crate::validation::report(&captured, &inputs))
+        })
     }
 
     /// Capture the whole-repository validation base with the issue records and
@@ -1447,6 +1388,39 @@ fn capture_gate_run_reference_validation(
         .transpose()
 }
 
+/// The gate-preset findings of one capture of the preset catalog and the gate
+/// registry; a registry that does not load is the report's own finding.
+/// `None` restarts the enclosing capture after a read conflict.
+fn capture_gate_preset_validation(
+    session: &mut (dyn crate::storage::RepositoryReadSession + '_),
+) -> Result<Option<Vec<crate::validation::report::ReportFinding>>> {
+    use crate::repository_state::{CaptureSpec, VirtualPath};
+
+    let spec = CaptureSpec::new([VirtualPath::GATES], MUTATION_CAPTURE_BUDGET)?;
+    Ok(
+        super::capture_discovering(session, spec, discover_gate_presets)?.map(|image| {
+            crate::repository_state::captured_gates(&image)
+                .map(|gates| crate::validation::repository::gate_preset_findings(&image, &gates))
+                .unwrap_or_default()
+        }),
+    )
+}
+
+/// Add the preset directory, its listing, and the preset files it names to `spec`.
+pub(super) fn discover_gate_presets(
+    image: &crate::repository_state::RepositoryImage,
+    spec: &mut crate::repository_state::CaptureSpec,
+) -> Result<()> {
+    use crate::repository_state::VirtualPath;
+
+    spec.discover_paths([VirtualPath::GATE_PRESETS])?;
+    spec.discover_listings([VirtualPath::GATE_PRESETS])?;
+    // A listing not yet captured names no path; a preset root that is not a
+    // directory is the catalog's finding.
+    Ok(spec
+        .discover_paths(crate::gate_presets::GatePresetCatalog::paths(image).unwrap_or_default())?)
+}
+
 /// Resolve each reference without retaining the other references' bytes.
 /// `None` restarts the enclosing capture after a read conflict.
 fn capture_document_reference_validation(
@@ -1510,8 +1484,9 @@ impl RepositoryHistory {
     }
 }
 
-/// Add whole-repository evidence to `spec`: every gate-run and verdict record, and every document reference and named latest
-/// run of `issues` validation requires under `residence`.
+/// Add whole-repository evidence to `spec`: every gate-run and verdict record,
+/// the gate presets, and every document reference and named latest run of
+/// `issues` validation requires under `residence`.
 pub(super) fn discover_repository_history(
     image: &crate::repository_state::RepositoryImage,
     spec: &mut crate::repository_state::CaptureSpec,
@@ -1520,6 +1495,7 @@ pub(super) fn discover_repository_history(
 ) -> Result<()> {
     spec.widen_budget(RECORD_FIDELITY_CAPTURE_BUDGET);
     super::discover_gate_records(image, spec)?;
+    discover_gate_presets(image, spec)?;
     discover_gate_run_references(residence, issues, spec)?;
     discover_document_references(issues.iter().flat_map(|issue| &issue.documents), spec)
 }
@@ -3100,6 +3076,8 @@ depends_on = ["planning"]
             &crate::validation::ReportInputs {
                 document_references: Vec::new(),
                 gate_run_references: Vec::new(),
+                gate_presets: Vec::new(),
+                document_links: Vec::new(),
                 now: Utc::now(),
                 history: None,
             },
@@ -3139,6 +3117,8 @@ depends_on = ["planning"]
             &crate::validation::ReportInputs {
                 document_references: Vec::new(),
                 gate_run_references: Vec::new(),
+                gate_presets: Vec::new(),
+                document_links: Vec::new(),
                 now: Utc::now(),
                 history: None,
             },
