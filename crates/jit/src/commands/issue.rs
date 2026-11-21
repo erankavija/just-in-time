@@ -504,6 +504,21 @@ pub struct IssueOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
 
+fn validate_explicit_type(
+    issue_type: Option<&str>,
+    labels: &[String],
+) -> std::result::Result<(), crate::errors::InvalidArgumentError> {
+    let Some(kind) = issue_type else {
+        return Ok(());
+    };
+    if let Some(label_type) = label_utils::type_label_values(labels).find(|value| *value != kind) {
+        return Err(crate::errors::InvalidArgumentError::new(format!(
+            "--type '{kind}' conflicts with explicit label 'type:{label_type}'"
+        )));
+    }
+    Ok(())
+}
+
 impl<S: IssueStore> CommandExecutor<S> {
     /// The issue-lifecycle family.
     pub fn issues(&self) -> IssueOps<'_, S> {
@@ -533,12 +548,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        // REQ-02: an explicit `--type <kind>` derives the canonical `type:<kind>`
-        // label, replacing any caller-supplied `type:*` label. The command layer
-        // owns this derivation (the CLI only forwards the typed value). Applied
-        // BEFORE the default-type fallback so an explicit type suppresses the
-        // default. The captured publisher validates kind membership and the final
-        // shape against the declarations in its mutation read set.
+        validate_explicit_type(issue_type.as_deref(), &labels)?;
         let explicit_type = issue_type.is_some();
         if let Some(kind) = issue_type {
             labels.retain(|label| !label_utils::is_type_label(label));
@@ -707,6 +717,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
+        validate_explicit_type(issue_type.as_deref(), &add_labels)?;
         let id = self.exec.storage.resolve_issue_id(id)?;
         let outcome = self
             .exec
@@ -3172,6 +3183,80 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         assert_eq!(resolved[0].id, dep_id);
     }
 
+    #[test]
+    fn test_issue_commands_conflicting_explicit_type_write_nothing() {
+        for update in [false, true] {
+            for force in [false, true] {
+                let executor = memory_executor_declaring(
+                    InMemoryStorage::new(),
+                    MemoryDeclarations {
+                        config: Some(&scenario_config()),
+                        ..MemoryDeclarations::default()
+                    },
+                );
+                let issue = crate::test_utils::fixture_issue("Original".into(), String::new());
+                let id = issue.id.clone();
+                crate::commands::test_helpers::seed_issue(&executor.storage, issue);
+                let before_issues =
+                    serde_json::to_value(executor.storage.list_issues().unwrap()).unwrap();
+                let before_events =
+                    serde_json::to_value(executor.storage.read_events().unwrap()).unwrap();
+                let taxonomy = crate::test_taxonomy::test_taxonomy();
+                let flag_type = taxonomy.type_at_level(4);
+                let labels = vec![
+                    label_utils::type_label(flag_type),
+                    label_utils::type_label(taxonomy.type_at_level(3)),
+                ];
+
+                let error = if update {
+                    executor
+                        .issues()
+                        .update_issue(
+                            &id,
+                            Some("Changed".into()),
+                            None,
+                            None,
+                            None,
+                            labels,
+                            vec![],
+                            None,
+                            Some(flag_type.into()),
+                            force,
+                        )
+                        .unwrap_err()
+                } else {
+                    executor
+                        .issues()
+                        .create_issue(
+                            "New".into(),
+                            String::new(),
+                            Priority::Normal,
+                            vec![],
+                            labels,
+                            None,
+                            Some(flag_type.into()),
+                            None,
+                            force,
+                        )
+                        .unwrap_err()
+                };
+
+                assert!(
+                    error.is::<crate::errors::InvalidArgumentError>(),
+                    "{error:?}"
+                );
+                assert_eq!(
+                    serde_json::to_value(executor.storage.list_issues().unwrap()).unwrap(),
+                    before_issues
+                );
+                assert_eq!(
+                    serde_json::to_value(executor.storage.read_events().unwrap()).unwrap(),
+                    before_events
+                );
+            }
+        }
+    }
+
     /// REQ-02: an explicit `--type` whose kind IS declared in the configured
     /// `[type_hierarchy]` is accepted and the canonical `type:<kind>` label is
     /// written. Acceptance is decided by the rule engine: the
@@ -3200,7 +3285,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 String::new(),
                 crate::domain::Priority::Normal,
                 vec![],
-                vec![],
+                vec![label_utils::type_label(&declared); 2],
                 None,
                 Some(declared.clone()),
                 None,
@@ -3210,13 +3295,9 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .issue
             .id;
         let issue = executor.storage.load_issue(&id).unwrap();
-        assert!(
-            issue
-                .labels
-                .iter()
-                .any(|l| l == &format!("type:{declared}")),
-            "declared --type must write the canonical label, got: {:?}",
-            issue.labels
+        assert_eq!(
+            label_utils::type_label_values(&issue.labels).collect::<Vec<_>>(),
+            vec![declared.as_str()]
         );
     }
 
@@ -3290,7 +3371,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 None,
                 None,
                 None,
-                vec![],
+                vec![label_utils::type_label(&declared); 2],
                 vec![],
                 None,
                 Some(declared.clone()),

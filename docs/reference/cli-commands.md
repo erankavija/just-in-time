@@ -647,7 +647,7 @@ jit issue create --title <TITLE> [OPTIONS]
 | `-d`, `--description <DESCRIPTION>` | Issue body. Defaults to the empty string. |
 | `--description-file <PATH>` | Read the issue body from `PATH`, or from standard input when `PATH` is `-`; content is stored verbatim, including trailing newlines. Mutually exclusive with `--description`. |
 | `-p`, `--priority <PRIORITY>` | `low`, `normal` (default), `high`, or `critical`. |
-| `--type <KIND>` | Issue type, written as a `type:<kind>` label. Must be declared in `[type_hierarchy]` in `config.toml`. Long-only, because `-t` is `--title`. |
+| `--type <KIND>` | Issue type, written as a `type:<kind>` label. Must be declared in `[type_hierarchy]` in `config.toml`. A different `type:` label in the same command is refused with exit code `2`, writing nothing; a matching label is recorded once. Long-only, because `-t` is `--title`. |
 | `-g`, `--gate <GATE>` | Gate keys the issue requires. Repeatable. Keys are persisted as given without a registry lookup; `jit validate` later flags any that no gate defines. |
 | `-l`, `--label <LABEL>` | Labels in `namespace:value` form. Repeatable. |
 | `--content-format <FORMAT>` | Parser for the description body during validation: `markdown`, `html`, or `xml`. Omitted, the repository default (`[validation].content_format`) applies, falling back to the default content format in [Runtime Defaults](runtime-defaults.md). `html`/`xml` require the matching cargo feature. |
@@ -704,7 +704,7 @@ jit issue update --filter <QUERY> [OPTIONS]
 | `--append-description-file <PATH>` | Append the contents of `PATH` (`-` reads stdin) to the description. |
 | `-p`, `--priority <PRIORITY>` | `low`, `normal`, `high`, or `critical`. |
 | `-s`, `--state <STATE>` | Requested lifecycle state. `rejected` is refused with exit code `2`; see Rejecting Issues. |
-| `--type <KIND>` | Replace the issue's `type:*` label with `type:<kind>`. Long-only. |
+| `--type <KIND>` | Replace the issue's `type:*` label with `type:<kind>`. A different `type:` label in the same command is refused with exit code `2`, writing nothing; a matching label is recorded once. Long-only. |
 | `-l`, `--label <LABEL>` | Add labels. Repeatable; adds to the existing set. |
 | `--remove-label <LABEL>` | Remove labels. Repeatable. Single-issue mode fails, removing nothing, when the issue lacks any named label. |
 | `--add-gate <GATE>` | Require additional registered gates. Repeatable. |
