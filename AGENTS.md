@@ -15,7 +15,7 @@ Run checks for the workspace you changed:
 - **Rust:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets` (zero warnings), and `cargo test`.
 - **Web UI:** `cd web && npm test && npm run lint && npm run build`.
 
-See `dev/TESTING.md` for focused Rust test commands. Configured gates in `.jit/gates.toml` are authoritative for completion. Install the dogfood binary with `./scripts/install-jit.sh`.
+See `dev/TESTING.md` for focused Rust test commands. Configured gates in `.jit/gates.toml` are authoritative for completion. Install the dogfood binaries (`jit` and `jit-server`) with `./scripts/install-jit.sh`.
 
 ## Workspace Structure
 

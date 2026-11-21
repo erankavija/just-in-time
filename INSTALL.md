@@ -114,18 +114,17 @@ answers its API and serves no UI. [Building the web
 UI](docs/how-to/deployment.md#building-the-web-ui) covers producing that bundle
 before the server is compiled.
 
-### Install The CLI From A Checkout
+### Install From A Checkout
 
 ```bash
-./scripts/install-jit.sh              # installs the jit CLI to ~/.cargo/bin
-./scripts/install-jit.sh --force      # extra arguments reach cargo install
+./scripts/install-jit.sh              # installs jit and jit-server to ~/.cargo/bin
+./scripts/install-jit.sh --force      # extra arguments reach each cargo install
 ```
 
-The wrapper is `cargo install --path crates/jit` resolved relative to the
-script, so it works from any directory inside the checkout.
-
-`jit-server` is not part of that install; copy the binary built above to a
-directory on `PATH` when a source checkout needs to serve a repository.
+The wrapper runs `cargo install --path` for `crates/jit` and `crates/server`,
+resolved relative to the script, so it works from any directory inside the
+checkout. Build the web UI first when the installed server should embed a
+current bundle.
 
 ---
 
