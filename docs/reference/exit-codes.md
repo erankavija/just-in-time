@@ -34,7 +34,7 @@ Most commands draw only from the global taxonomy above. The rows below identify 
 | `*` | `10` | The repository's on-disk format is not the one this binary accepts, or a filesystem/subprocess I/O operation failed. |  |
 | `*` | `11` | A lock wait expired while another jit process held the lock (`JIT_LOCK_TIMEOUT`); the command changed nothing and may be retried. |  |
 | `*` | `141` | A downstream reader closed the pipe while jit was still writing. | yes |
-| `apply, dep add` | `4` | The dependency would create a cycle. Repository or domain validation failed. |  |
+| `apply, dep add` | `4` | A dependency cycle exists or would be created; the error names its issues in order. Repository or domain validation failed. |  |
 | `claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict, hooks install` | `10` | The command requires Git. |  |
 | `config validate` | `4` | The repo or environment-variable configuration failed to load or carried an invalid value. | yes |
 | `config show-hierarchy, doc list, doc dir, doc check-links, gate evaluate, graph deps, graph rdeps, graph tree, invariant check, profile diff, profile apply, profile pack, profile add, query available, query blocked, query count, query divergence, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, validate` | `12` | The repository changed or is busy; retry. If a pending redo record persists, run `jit recover`. |  |

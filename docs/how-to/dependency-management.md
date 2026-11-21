@@ -173,21 +173,12 @@ jit dep add $TASK_B $TASK_C
 # Try to create cycle: C → A
 jit dep add $TASK_C $TASK_A
 # Error: Rejected 1 dependency edge for <task-c>; none were added:
-#   - <task-a>: Cycle detected: adding dependency would create a cycle
+#   - <task-a>: Dependency cycle: <task-a> → <task-b> → <task-c> → <task-a>
 ```
 
 ### How Cycle Detection Works
 
-JIT uses depth-first search (DFS) to detect potential cycles:
-
-```
-Adding edge FROM → TO creates a cycle if:
-  There's already a path TO → ... → FROM
-
-Algorithm: Check if FROM is reachable from TO
-  If yes: Cycle would be created
-  If no: Safe to add dependency
-```
+One iterative depth-first search detects cycles. Before adding `FROM → TO`, it searches from TO over the current graph plus the new edge. The search visits only what TO reaches, and it reports the first cycle it closes as the ordered issues along it. `jit validate` runs the same search over the whole graph.
 
 **Example:**
 
@@ -200,14 +191,12 @@ flowchart LR
     C -.->|attempted| A
 ```
 
-Check: is A reachable from C?
-
-1. Start at C
+1. Start at A, the new edge's target
 2. Follow the edge to B
-3. Follow the edge to A
-4. Found A, so A is reachable
+3. Follow the edge to C
+4. Follow the attempted edge back to A, which is still on the search path
 
-Result: CYCLE, reject the add operation.
+Result: the cycle A → B → C → A, so the add is rejected and the error names all three issues.
 
 ### Validate Repository Health
 
