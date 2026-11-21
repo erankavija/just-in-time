@@ -2365,8 +2365,10 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     }
 
     #[test]
-    fn test_delete_issue_index_lookups_grow_linearly_with_the_dependent_count() {
-        let lookups = |dependents: usize| {
+    fn test_delete_issue_index_lookups_grow_linearly_with_the_dependents_records() {
+        // Index lookups made by deleting a Done target with `dependents`
+        // dependents, each also depending on `dependencies - 1` Done issues.
+        let lookups = |dependents: u128, dependencies: u128| {
             let storage = InMemoryStorage::new();
             seed_scenario_gates(&storage);
             let executor = memory_executor_declaring(
@@ -2376,31 +2378,40 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                     ..MemoryDeclarations::default()
                 },
             );
-            let mut target = crate::test_utils::fixture_issue("Target".into(), String::new());
-            target.id = crate::test_utils::issue_id(0);
-            target.state = State::Ready;
-            crate::commands::test_helpers::seed_issue(&executor.storage, target);
+            let seed = |id: u128, state: State, dependencies: Vec<IssueId>| {
+                let mut issue = crate::test_utils::fixture_issue(format!("{id}"), String::new());
+                issue.id = crate::test_utils::issue_id(id);
+                issue.state = state;
+                issue.dependencies = dependencies;
+                crate::commands::test_helpers::seed_issue(&executor.storage, issue);
+            };
+            let terminal = (0..dependencies)
+                .map(|n| crate::test_utils::issue_id(0x1000 + n))
+                .collect::<Vec<_>>();
+            (0..dependencies).for_each(|n| seed(0x1000 + n, State::Done, vec![]));
+            // Half are promoted once unblocked; half need no transition.
             (1..=dependents).for_each(|n| {
-                let mut dependent =
-                    crate::test_utils::fixture_issue("Dependent".into(), String::new());
-                dependent.id = crate::test_utils::issue_id(n as u128);
-                // Half are promoted once unblocked; half need no transition.
-                dependent.state = [State::Backlog, State::Ready][n % 2];
-                dependent.dependencies = vec![crate::test_utils::issue_id(0)];
-                crate::commands::test_helpers::seed_issue(&executor.storage, dependent);
+                seed(
+                    n,
+                    [State::Backlog, State::Ready][n as usize % 2],
+                    terminal.clone(),
+                )
             });
             let (deleted, reads) = crate::domain::queries::count_repository_reads(|| {
                 executor
                     .issues()
-                    .delete_issue(&IssueIdPrefix::from(&crate::test_utils::issue_id(0)), true)
+                    .delete_issue(&IssueIdPrefix::from(&terminal[0]), true)
             });
             deleted.unwrap();
             reads.lookups
         };
+        let assert_linear = |[small, medium, large]: [usize; 3]| {
+            assert!(medium > small);
+            assert_eq!(large - medium, 2 * (medium - small));
+        };
 
-        let [small, medium, large] = [8, 16, 32].map(lookups);
-        assert!(medium > small);
-        assert_eq!(large - medium, 2 * (medium - small));
+        assert_linear([8, 16, 32].map(|dependents| lookups(dependents, 2)));
+        assert_linear([8, 16, 32].map(|dependencies| lookups(1, dependencies)));
     }
 
     #[test]
