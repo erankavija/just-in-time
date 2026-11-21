@@ -96,10 +96,11 @@ pub struct ProjectedSection {
     pub level: u8,
     /// The raw text of the top-level list items under this heading, in order.
     pub items: Vec<String>,
-    /// The document-order position of each entry of `items` across sections.
+    /// The byte range of each entry of `items`' source content in the parsed
+    /// document (see [`Section::spans`](crate::document::Section::spans)).
     #[serde(skip)]
     #[schemars(skip)]
-    pub ordinals: Vec<usize>,
+    pub spans: Vec<std::ops::Range<usize>>,
 }
 
 impl From<crate::document::Section> for ProjectedSection {
@@ -108,7 +109,7 @@ impl From<crate::document::Section> for ProjectedSection {
             heading: s.heading,
             level: s.level,
             items: s.items,
-            ordinals: s.ordinals,
+            spans: s.spans,
         }
     }
 }

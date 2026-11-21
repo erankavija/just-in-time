@@ -2,10 +2,10 @@
 //! Repository configuration supplies the node types, roles, and bindings.
 //! Application checks declared prerequisites through [`GraphTemplate::requirements`].
 
-use crate::document::MarkdownContentParser;
+use crate::document::content_parser_for;
 use crate::domain::identity::{GateKey, IssueId};
-use crate::domain::item::{index_items, ItemError, ItemKind};
-use crate::domain::{Issue, State};
+use crate::domain::item::{index_items, ItemKind};
+use crate::domain::{ContentFormat, Issue, State};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
@@ -809,20 +809,22 @@ pub(crate) struct InterpolationContext {
 impl InterpolationContext {
     /// Resolve the container tokens and `container_dir` (the directory the
     /// container owns) once per container; `item_kinds` are the repository's
-    /// declared kinds that `{container.criteria}` draws from. `{doc}` is unset
-    /// until a node is selected via [`for_node`](Self::for_node).
+    /// declared kinds that `{container.criteria}` draws from, and
+    /// `content_format` its default content format. `{doc}` is unset until a
+    /// node is selected via [`for_node`](Self::for_node).
     ///
     /// # Errors
     ///
-    /// The container's items do not index under `item_kinds`
-    /// (see [`index_items`]).
+    /// The container's content format has no compiled parser, or its items do
+    /// not index under `item_kinds` (see [`index_items`]).
     pub(crate) fn for_container(
         container: &Issue,
         container_dir: &str,
         item_kinds: &[ItemKind],
-    ) -> Result<Self, ItemError> {
+        content_format: ContentFormat,
+    ) -> anyhow::Result<Self> {
         Ok(Self {
-            criteria: Some(container_criteria(container, item_kinds)?),
+            criteria: Some(container_criteria(container, item_kinds, content_format)?),
             directory: Some(container_dir.to_string()),
             ..Self::identity(container)
         })
@@ -907,16 +909,22 @@ pub(crate) fn declared_container_label(
 }
 
 /// The `{container.criteria}` expansion: the container's items of every
-/// issue-scope kind that declares a marker, one source text per line.
-fn container_criteria(container: &Issue, item_kinds: &[ItemKind]) -> Result<String, ItemError> {
+/// issue-scope kind that declares a marker, one source text per line, parsed
+/// in the container's own content format or else `repo_format`.
+fn container_criteria(
+    container: &Issue,
+    item_kinds: &[ItemKind],
+    repo_format: ContentFormat,
+) -> anyhow::Result<String> {
     let marked: Vec<ItemKind> = item_kinds
         .iter()
         .filter(|kind| !kind.kind_scope().is_project() && !kind.markers().is_empty())
         .cloned()
         .collect();
-    Ok(index_items(container, &marked, &MarkdownContentParser)?
+    let parser = content_parser_for(container.content_format, repo_format)?;
+    Ok(index_items(container, &marked, parser.as_ref())?
         .into_iter()
-        .map(|item| item.text)
+        .map(|item| item.source)
         .collect::<Vec<_>>()
         .join("\n"))
 }
@@ -1040,7 +1048,15 @@ depends_on = ["planning"]
 
     /// `{container.criteria}` interpolated for `description` under `kinds`.
     fn criteria_of(description: &str, kinds: &[ItemKind]) -> String {
-        let issue = crate::test_utils::fixture_issue("Epic".to_string(), description.to_string());
+        criteria_in(None, description, kinds)
+    }
+
+    /// [`criteria_of`] for a container declaring its own `format` over a
+    /// Markdown repository default.
+    fn criteria_in(format: Option<ContentFormat>, description: &str, kinds: &[ItemKind]) -> String {
+        let mut issue =
+            crate::test_utils::fixture_issue("Epic".to_string(), description.to_string());
+        issue.content_format = format;
         let node = TemplateNode {
             role: "planning".to_string(),
             type_name: "planning".to_string(),
@@ -1050,7 +1066,7 @@ depends_on = ["planning"]
             labels: vec![],
             depends_on: vec![],
         };
-        InterpolationContext::for_container(&issue, "dir", kinds)
+        InterpolationContext::for_container(&issue, "dir", kinds, ContentFormat::Markdown)
             .unwrap()
             .for_node(&node)
             .interpolate("{container.criteria}")
@@ -1079,6 +1095,60 @@ source-of-truth = "markdown-first"
         assert_eq!(
             criteria_of(description, &declared_kinds(ACCEPTANCE_KIND)),
             "[must] AC-1: first\n[must] AC-4: second"
+        );
+    }
+
+    #[test]
+    fn test_interpolate_criteria_expands_markdown_item_source_text() {
+        let source = "[must] AC-1: use `--json`; see [spec](docs/spec.md) **now**";
+        assert_eq!(
+            criteria_of(
+                &format!("## Acceptance\n\n- {source}\n"),
+                &declared_kinds(ACCEPTANCE_KIND)
+            ),
+            source
+        );
+    }
+
+    #[cfg(feature = "html")]
+    #[test]
+    fn test_interpolate_criteria_expands_html_item_source_text() {
+        let source = r#"[must] AC-1: use <code>--json</code>; see <a href="docs/spec.md">spec</a>"#;
+        assert_eq!(
+            criteria_in(
+                Some(ContentFormat::Html),
+                &format!("<h2>Acceptance</h2>\n<ul>\n  <li>{source}</li>\n</ul>\n"),
+                &declared_kinds(ACCEPTANCE_KIND)
+            ),
+            source
+        );
+    }
+
+    #[cfg(feature = "xml")]
+    #[test]
+    fn test_interpolate_criteria_expands_xml_item_source_text() {
+        let source = r#"[must] AC-1: use <code>--json</code> &amp; see <link href="docs/spec.md">spec</link>"#;
+        assert_eq!(
+            criteria_in(
+                Some(ContentFormat::Xml),
+                &format!(
+                    "<document><section><heading level=\"2\">Acceptance</heading>\
+                     <item>{source}</item></section></document>"
+                ),
+                &declared_kinds(ACCEPTANCE_KIND)
+            ),
+            source
+        );
+    }
+
+    #[test]
+    fn test_interpolate_criteria_accepts_checkbox_before_marker() {
+        assert_eq!(
+            criteria_of(
+                "## Acceptance\n\n- [ ] [must] AC-1: a\n",
+                &declared_kinds(ACCEPTANCE_KIND)
+            ),
+            "[ ] [must] AC-1: a"
         );
     }
 
@@ -1112,7 +1182,7 @@ source-of-truth = "markdown-first"
             labels: vec![],
             depends_on: vec![],
         };
-        let ctx = InterpolationContext::for_container(&issue, "dir", &[])
+        let ctx = InterpolationContext::for_container(&issue, "dir", &[], ContentFormat::Markdown)
             .unwrap()
             .for_node(&node);
         assert_eq!(

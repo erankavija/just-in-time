@@ -26,7 +26,7 @@ use anyhow::{anyhow, Result};
 
 use crate::domain::identity::IssueId;
 use crate::domain::item::ItemKind;
-use crate::domain::{Issue, Priority};
+use crate::domain::{ContentFormat, Issue, Priority};
 use crate::labels as label_utils;
 use crate::templates::{GraphTemplate, InterpolationContext, TemplateNode, TransformKind};
 
@@ -128,7 +128,8 @@ pub struct TemplateDelta {
 ///
 /// `container_dir` is the repository-relative document directory the
 /// container owns, the value of `{container.dir}`. `item_kinds` are the
-/// repository's declared item kinds, the source of `{container.criteria}`.
+/// repository's declared item kinds, the source of `{container.criteria}`, and
+/// `content_format` the repository's default content format.
 ///
 /// # Errors
 ///
@@ -142,7 +143,7 @@ pub struct TemplateDelta {
 ///
 /// ```
 /// use jit::commands::expand_template;
-/// use jit::domain::Issue;
+/// use jit::domain::{ContentFormat, Issue};
 /// use jit::templates::TemplateRegistry;
 /// use std::collections::BTreeMap;
 ///
@@ -176,6 +177,7 @@ pub struct TemplateDelta {
 ///     &snapshots,
 ///     ".jit/docs/00000000",
 ///     &[],
+///     ContentFormat::Markdown,
 /// )
 /// .unwrap();
 /// assert_eq!(delta.creates.len(), 1);
@@ -189,10 +191,11 @@ pub fn expand_template(
     anchor_dependency_snapshots: &BTreeMap<String, Vec<IssueId>>,
     container_dir: &str,
     item_kinds: &[ItemKind],
+    content_format: ContentFormat,
 ) -> Result<TemplateDelta> {
     let inherited = inherited_membership_labels(container);
     let container_context =
-        InterpolationContext::for_container(container, container_dir, item_kinds)?;
+        InterpolationContext::for_container(container, container_dir, item_kinds, content_format)?;
 
     let creates: Vec<PlannedNode> = template
         .nodes
@@ -560,6 +563,7 @@ applies_to = ["epic"]
             anchor_dependency_snapshots,
             &container_dir(container),
             &[],
+            ContentFormat::default(),
         )
     }
 }
@@ -915,9 +919,14 @@ applies_to = ["epic"]
             labels: vec![],
             depends_on: vec![],
         };
-        let ctx = InterpolationContext::for_container(&issue, &container_dir(&issue), &[])
-            .unwrap()
-            .for_node(&node);
+        let ctx = InterpolationContext::for_container(
+            &issue,
+            &container_dir(&issue),
+            &[],
+            ContentFormat::default(),
+        )
+        .unwrap()
+        .for_node(&node);
         let rendered = node_description(&node, &ctx);
         assert!(!rendered.is_empty());
         assert!(rendered.contains("Epic X"));
@@ -938,9 +947,14 @@ applies_to = ["epic"]
                 labels: vec![],
                 depends_on: vec![],
             };
-            let ctx = InterpolationContext::for_container(&issue, &container_dir(&issue), &[])
-                .unwrap()
-                .for_node(&node);
+            let ctx = InterpolationContext::for_container(
+                &issue,
+                &container_dir(&issue),
+                &[],
+                ContentFormat::default(),
+            )
+            .unwrap()
+            .for_node(&node);
             let rendered = node_description(&node, &ctx);
             assert!(!rendered.trim().is_empty(), "desc {desc:?} yielded empty");
             assert!(rendered.contains("Epic Y"));
@@ -968,9 +982,14 @@ applies_to = ["epic"]
             depends_on: vec![],
         };
         let inherited = inherited_membership_labels(&container);
-        let ctx = InterpolationContext::for_container(&container, &container_dir(&container), &[])
-            .unwrap()
-            .for_node(&node);
+        let ctx = InterpolationContext::for_container(
+            &container,
+            &container_dir(&container),
+            &[],
+            ContentFormat::default(),
+        )
+        .unwrap()
+        .for_node(&node);
         let labels = node_labels(&node, &inherited, &ctx);
 
         // Inherited non-type label is carried; the container's `type:epic` is not.

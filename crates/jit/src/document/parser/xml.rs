@@ -74,6 +74,11 @@ fn heading_level(start: &quick_xml::events::BytesStart) -> u8 {
         .unwrap_or(1)
 }
 
+/// The reader's byte offset in the document it reads.
+fn position(reader: &Reader<&[u8]>) -> usize {
+    usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX)
+}
+
 impl ContentParser for XmlContentParser {
     fn id(&self) -> &str {
         "xml"
@@ -100,8 +105,11 @@ impl ContentParser for XmlContentParser {
         // Nesting depth of <item> elements; we capture text at any depth into the
         // top-level item so nested <item>s fold into their parent's text.
         let mut item_depth: usize = 0;
+        // Where the open top-level item's content starts.
+        let mut item_start = 0;
 
         loop {
+            let before = position(&reader);
             match reader.read_event() {
                 Ok(Event::Start(start)) => {
                     let name = start.name();
@@ -114,7 +122,7 @@ impl ContentParser for XmlContentParser {
                                 heading: String::new(),
                                 level: heading_level(&start),
                                 items: Vec::new(),
-                                ordinals: Vec::new(),
+                                spans: Vec::new(),
                             });
                             in_heading = true;
                             text_buf.clear();
@@ -122,6 +130,7 @@ impl ContentParser for XmlContentParser {
                         b"item" => {
                             if item_depth == 0 {
                                 text_buf.clear();
+                                item_start = position(&reader);
                             }
                             item_depth += 1;
                         }
@@ -141,7 +150,7 @@ impl ContentParser for XmlContentParser {
                         if item_depth == 0 {
                             let item = normalize_ws(&text_buf);
                             if let Some(section) = current.as_mut() {
-                                push_item(&result, section, item);
+                                push_item(section, item, content, item_start..before);
                             }
                             text_buf.clear();
                         }

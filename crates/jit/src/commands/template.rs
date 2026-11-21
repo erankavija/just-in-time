@@ -550,8 +550,12 @@ fn template_document_paths(
 ) -> Result<Vec<String>> {
     let container_dir = issue_document_directory(container, config)?.repository_relative();
     let item_kinds = crate::domain::item::resolve_item_kinds(config.item_kinds.as_ref())?;
-    let container_context =
-        InterpolationContext::for_container(container, &container_dir, &item_kinds)?;
+    let container_context = InterpolationContext::for_container(
+        container,
+        &container_dir,
+        &item_kinds,
+        config.content_format(),
+    )?;
     Ok(template
         .nodes
         .iter()
@@ -704,7 +708,12 @@ fn derive_template_apply(
             roles,
             &breakdown_id,
             issues,
-            &InterpolationContext::for_container(&container, &container_dir, item_kinds)?,
+            &InterpolationContext::for_container(
+                &container,
+                &container_dir,
+                item_kinds,
+                config.content_format(),
+            )?,
             &mut events,
         )?;
         (
@@ -725,6 +734,7 @@ fn derive_template_apply(
             &anchor_dependency_snapshots,
             &container_dir,
             item_kinds,
+            config.content_format(),
         )?;
         prevalidate_captured_delta(template, &delta, issues)?;
         let derivation = derive_fresh_template(
@@ -1363,6 +1373,7 @@ mod tests {
                     &container,
                     &declared::container_dir(&container),
                     &[],
+                    crate::domain::ContentFormat::default(),
                 )
                 .unwrap(),
                 &mut events,
