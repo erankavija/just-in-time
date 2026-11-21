@@ -7,7 +7,7 @@ unedited output.
 
 ## Harness, build and conditions
 
-- **Harness:** [`scripts/benchmark-mutation-cost.sh`](../../../../../scripts/benchmark-mutation-cost.sh),
+- **Harness:** `scripts/benchmark-mutation-cost.sh` (removed in `a9c8783f7`),
   validation suite, run as
   `BENCH_JIT_REPO=<worktree> BENCH_WORK_ROOT=/mnt/nvme/jit/tmp/9876-workers/bench flock -o /tmp/jit-ci-turnstile.lock flock -o -x /tmp/jit-full-ci.lock scripts/benchmark-mutation-cost.sh target/release/jit run validation`.
   Seven interleaved pairs; every other scenario is the median of five runs.
