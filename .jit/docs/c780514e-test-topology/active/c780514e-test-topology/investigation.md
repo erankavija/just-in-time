@@ -76,7 +76,7 @@ The Background misses six facts:
 
 ## 2. Prior-art sweep
 
-- `dev/archive/4b7c06d0-test-suite-performance/active/plan.md` (Archived): origin of the `suite-clock`, `nextest-reporter-evidence`, and `suite-timing-evidence` contracts.
+- `.jit/docs/4b7c06d0-test-suite-performance/active/plan.md` (Archived): origin of the `suite-clock`, `nextest-reporter-evidence`, and `suite-timing-evidence` contracts.
 - `dev/benchmarks/rust-build-budgets/README.md` (`0708d692`): derives the three limits. Warm clocks were 24,171/22,437/21,841 ms. The first run after clearing the fixture cache was 29,726 ms. That 5.5–8 s difference is the cold-key cost REQ-11 addresses.
 - `dev/benchmarks/applied-profile-baselines-ae17798d/` (`ae17798d`, Done): introduced the nextest setup recipes and their named-test filters.
 - `dev/benchmarks/ephemeral-nextest-receipts-4ee95d17/` (Rejected, `no_change`): measured setup scripts summing to about 10.6 s at the time. Today a warm cache takes 0.54 s for all three.
@@ -627,6 +627,6 @@ Matches that are not suites testing a repository script:
 | `scripts/test-concurrent-mcp.sh`, `scripts/test-label-hierarchy-walkthrough.sh` | manual exercises of the `jit` binary (lock contention, a label-hierarchy walkthrough) | they test the product, not a script; the Rust suites own those properties |
 | `scripts/test-podman.sh` | builds the server image and smoke-tests it with Podman | a deployment smoke of the Dockerfile, not a script self-test |
 | `scripts/validate-setup.sh`, `.agents/skills/jit-execution-lead/scripts/check-leak-into-main.sh` | file-presence and worktree-leak checks | operational checks, not tests of a script |
-| `*/evals/setup-test-repo.sh`, `dev/active/9c9ac88e/*.sh`, `crates/jit/tests/fixtures/**/check.sh`, `scripts/hooks/pre-*` | eval setup, benchmark harnesses, test fixture data, git hooks | none tests a script |
+| `*/evals/setup-test-repo.sh`, `.jit/docs/9c9ac88e/*.sh`, `crates/jit/tests/fixtures/**/check.sh`, `scripts/hooks/pre-*` | eval setup, benchmark harnesses, test fixture data, git hooks | none tests a script |
 
 Python tests of scripts (`scripts/release_version_contract_test.py`, `scripts/rust_version_policy_test.py`, `test-vectors/container-image/test_image_contract.py`, `dev/eval/steering/test_run_eval.py`, `dev/benchmarks/nextest-concurrency-934985ca/validate_selftest.py`) are not shell-script self-tests. The first three run in `.github/workflows/`.

@@ -1742,7 +1742,7 @@
           "touches": [
             "dev/architecture/repository-state-materialization.md",
             "dev/architecture/core-system-design.md",
-            "dev/studies/architecture-pitfalls.md"
+            "dev/unowned/studies/architecture-pitfalls.md"
           ]
         }
       }

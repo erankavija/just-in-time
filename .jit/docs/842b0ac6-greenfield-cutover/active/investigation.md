@@ -151,7 +151,7 @@ Recommended shape: one private non-`cfg` function `resolve_agent_id_from(cli, en
 #### 2. Consumer sweep
 - Src: `json.rs:395-397,442,1304-1333`; `lock.rs:440-492`; `storage/mod.rs:193-224` (trait doc on `list_issues` also references `read_issues`); `commands/document.rs:215`.
 - Tests: `json.rs:2305` (`secondary_storage.read_issues()` → `list_issues`), `json.rs:2411-2437`, `2439-2470+`; `lock.rs:1015-1080` (3 tests); `tests/cli_repo_workflow/artifact_conformance_cli_tests.rs:415-427,464-467` (plants a sidecar to prove conformance leaves it — meaningless after removal).
-- Docs: `docs/reference/storage-format.md:77-82`. Prose: `dev/studies/perf/session-cost-27ffbd2d.md` (study record, leave).
+- Docs: `docs/reference/storage-format.md:77-82`. Prose: `dev/unowned/studies/perf/session-cost-27ffbd2d.md` (study record, leave).
 - No `InMemoryStorage` override of `read_issues`.
 
 #### 3. Primitive verification

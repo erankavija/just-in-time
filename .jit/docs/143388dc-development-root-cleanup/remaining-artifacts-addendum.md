@@ -54,7 +54,7 @@ that population, so it is counted rather than exempted.
 
 | path | what happened |
 |---|---|
-| `dev/active/planning-bracket-showcase/themes/gruvbox.css` | relocated by the re-run of container `2fbd2a82` and now at `dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-showcase/themes/gruvbox.css`, recorded in `dev/active/8e071e18-dev-artifact-layout/disposition-showcase-theme.md` |
+| `dev/active/planning-bracket-showcase/themes/gruvbox.css` | relocated by the re-run of container `2fbd2a82` and now at `.jit/docs/2fbd2a82-planning-bracket/active/planning-bracket-showcase/themes/gruvbox.css`, recorded in `dev/active/8e071e18-dev-artifact-layout/disposition-showcase-theme.md` |
 
 Its former parent directory `dev/active/planning-bracket-showcase/themes` is now empty. Git records
 no empty directory, so it is absent from a checkout built from the committed tree while the path
@@ -83,7 +83,7 @@ arithmetic: 20 files added, 1 removed.
 | `dev/presentations/8e071e18-dev-artifact-layout/` | 17 | live owner — `8e071e18`; the feature showcase deck, its two themes, and its vendored reveal.js and font files |
 
 One file left over the same span: `dev/active/fdb039ee-modular-document-rendering.md`, archived by
-`d8d7f317` into `dev/archive/41d07c6b-usability/`.
+`d8d7f317` into `.jit/docs/41d07c6b-usability/`.
 
 145 + 20 − 1 = **164**, which `git ls-files` over the eight areas confirms at the commit that adds
 this section. Every added file has a live owner, so none is an artifact archival has failed to

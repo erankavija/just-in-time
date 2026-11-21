@@ -90,7 +90,7 @@ The following wording needs transparent reconciliation after approval, separatel
 
 | Authoritative location | Stale or incomplete wording | Required reconciliation |
 | --- | --- | --- |
-| `dev/active/f4d9502a-git-cli-module/plan.md`, `git-pinned-reads` capability | Methods hold the existing bridge's “logic and semantics.” | State original-expression resolution followed by canonical-object peeling, one shared unary/bulk/session operation and the explicit error boundaries. |
+| `.jit/docs/f4d9502a-git-cli-module/plan.md`, `git-pinned-reads` capability | Methods hold the existing bridge's “logic and semantics.” | State original-expression resolution followed by canonical-object peeling, one shared unary/bulk/session operation and the explicit error boundaries. |
 | Same plan, `git-object-reads` capability | “A name containing a newline is rejected before git sees it.” | After the approved a273 cutover, state `-Z`, LF acceptance and NUL rejection; retain one parser and the process budgets. |
 | Same plan, DEC-13 and DEC-14 | `--batch`/`--batch-check` protocol lacks the new framing qualification; snapshot uses `resolve_commit` without its corrected semantic contract. | Record approved framing and shared resolution while preserving the existing API and one-reader decision. |
 | Same plan, `snapshot-metadata-through-module` summary row; `breakdown.json` node of that name | Two-file migration footprint. | Record the explicitly approved four-file producer correction as a scope amendment, retaining the original migration history and c140 criteria. |

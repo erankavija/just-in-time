@@ -44,12 +44,12 @@ Counts: already-done 0, valid-and-open 11, invalid-as-stated 2.
 jit already has a code root separate from the data root's parent:
 
 - `[worktree].root` (`crates/jit/src/config.rs:1056-1058`) and `JIT_WORKTREE_ROOT` (`dispatch/mod.rs:143`, `dispatch/init.rs:29`, `crates/server/src/lib.rs:85`) select it. Environment wins over configuration (`bootstrap.rs:116-125`). Both resolve relative to the selected data root (`bootstrap.rs:247`). `validate_worktree_root` rejects empty, symlinked, missing and data-root-overlapping roots with `InvalidWorktreeRootError` (`bootstrap.rs:242-266`, `crates/jit/src/errors.rs:1364`).
-- `WorktreePaths::with_worktree_root` keeps data and coordination authority and replaces only code facts (`worktree_paths.rs:277-287`). This was issue 5046408a; its design is `dev/active/5046408a/design.md`.
+- `WorktreePaths::with_worktree_root` keeps data and coordination authority and replaces only code facts (`worktree_paths.rs:277-287`). This was issue 5046408a; its design is `.jit/docs/5046408a/design.md`.
 - Documented at `docs/reference/storage-format.md:305-336`, which already names "a `.jit/` directory with its own `.git`".
 
 What the claim gets right, restated precisely:
 
-- `jit worktree info` derives `root_path` from `checkout_top_level()` (`crates/jit/src/commands/worktree.rs:151`), which is the data checkout, or the relocated checkout for a store outside every checkout (`worktree_paths.rs:383-387`). `data_root` is `layout.data_root()` (`worktree.rs:152-157`). `common_dir` is the data checkout's common directory (`worktree.rs:159`, `worktree_paths.rs:196-205`). `branch` is the head of `write_checkout()` (`worktree.rs:133-143`, `worktree_paths.rs:291-297`). `worktree_id` comes from the identity file (`worktree.rs:145`). The code root is not reported (E5). 5046408a ruled this deliberately: "`worktree` output identifies the coordination checkout consistently with its branch, not an unrelated selected code root" (`dev/active/5046408a/design.md`, authority table, row `commands/claim.rs …`).
+- `jit worktree info` derives `root_path` from `checkout_top_level()` (`crates/jit/src/commands/worktree.rs:151`), which is the data checkout, or the relocated checkout for a store outside every checkout (`worktree_paths.rs:383-387`). `data_root` is `layout.data_root()` (`worktree.rs:152-157`). `common_dir` is the data checkout's common directory (`worktree.rs:159`, `worktree_paths.rs:196-205`). `branch` is the head of `write_checkout()` (`worktree.rs:133-143`, `worktree_paths.rs:291-297`). `worktree_id` comes from the identity file (`worktree.rs:145`). The code root is not reported (E5). 5046408a ruled this deliberately: "`worktree` output identifies the coordination checkout consistently with its branch, not an unrelated selected code root" (`.jit/docs/5046408a/design.md`, authority table, row `commands/claim.rs …`).
 - The gate checker's working directory is `layout.worktree_root()` (`crates/jit/src/commands/gate_check.rs:1033-1040`), joined with the checker's `working_dir` (`gate_check.rs:1702-1709`). The recorded head comes from `code_checkout()` (`gate_check.rs:1718-1723`, `worktree_paths.rs:266-270`).
 - A data-relative `[worktree].root` names one directory. It cannot name each linked worktree, so with only `JIT_DATA_DIR` set, checkers run in the primary and record its branch (E6). Only a per-process `JIT_WORKTREE_ROOT` makes the invoking checkout the code root (E7). Issue ba7aa27a records the same limit in its Background.
 
@@ -123,9 +123,9 @@ The homes are in §2 and §3.7. No document describes mounting the store as its 
 
 | Document | Facts recorded |
 |---|---|
-| `dev/active/5046408a/design.md` (also archived under `dev/archive/b697a3f7-one-mutation-path/active/5046408a/`) | Code root independent of data root; data versus code authority table; worktree output names the coordination checkout; gate-registry guard uses data history; process budget per distinct checkout context; D-26 root binding of redo records |
-| `dev/active/f4d9502a-git-cli-module/` (`plan.md`, `investigation.md`, `layout-probe-investigation.md`) | D-21 git module; one probe per distinct checkout context; layout probe semantics |
-| `dev/archive/4a559332-gf2-adopter-reliability/investigation.md` | Earlier gf2 worktree safety and gate durability findings |
+| `.jit/docs/5046408a/design.md` (also archived under `.jit/docs/5046408a/`) | Code root independent of data root; data versus code authority table; worktree output names the coordination checkout; gate-registry guard uses data history; process budget per distinct checkout context; D-26 root binding of redo records |
+| `.jit/docs/f4d9502a-git-cli-module/` (`plan.md`, `investigation.md`, `layout-probe-investigation.md`) | D-21 git module; one probe per distinct checkout context; layout probe semantics |
+| `.jit/docs/4a559332-gf2-adopter-reliability/investigation.md` | Earlier gf2 worktree safety and gate durability findings |
 | Issue aeafc378 (done) | Neutral sync commit under the write lock; `jit worktree exec`; per-checkout stores rejected (index and issue-record conflicts in 4 of 4 runs) |
 | Issues 7dd59ebf, c4e07f6d (done, no documents) | Separate identities and claims from linked worktrees over an external non-Git store |
 | Issue ba7aa27a (ready) | `JIT_DATA_DIR` costs across about 17 gf2 worktrees; a data-relative `[worktree].root` cannot name many worktrees |
@@ -262,7 +262,7 @@ Canonical homes under `@/charter/D-13`: setting, precedence and layout classific
 |---|---|---|
 | Separate store as a declared layout | `@/charter/D-1` "versioned by the project's own git history" (`dev/vision/9db27a3a-charter.md:53-65`) | The store is versioned by its own repository; the decision text names the project's history. Charter wording decision needed |
 | Discovery reaching the primary's store | `@/charter/D-4`, `@/charter/D-24` git optional (`dev/vision/9db27a3a-charter.md:89`, `:458`) | Preserved if non-Git discovery is unchanged and the git step runs only where a `.git` boundary stopped the walk |
-| Discovery adding a git probe | `@/charter/D-21`, process budget (`dev/active/5046408a/design.md` "Process budget") | Preserved if the probe goes through `Git::probe` and reuses `LayoutContext` |
+| Discovery adding a git probe | `@/charter/D-21`, process budget (`.jit/docs/5046408a/design.md` "Process budget") | Preserved if the probe goes through `Git::probe` and reuses `LayoutContext` |
 | Store commit after publication | `@/inv/atomic-writes` (`.jit/invariants.toml:41-44`) | File publication stays atomic. The commit is a second state; an interruption between apply and commit leaves published, uncommitted files with no record of the write set |
 | Store commit | `@/charter/D-17`, `@/inv/history-independent-cost` (`.jit/invariants.toml:133-136`) | At risk. `git commit` reads and writes the store index, whose size grows with every record kept (this repository tracks 8883 gate-run files). Cost scales with record count, not with the mutation's write set |
 | Store commit | `@/inv/derived-state-coherence` (`.jit/invariants.toml:46-49`) | Preserved if the commit takes only the record's Data-class paths inside the session |

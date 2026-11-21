@@ -1,7 +1,7 @@
 # Handoff: Keep issue documents at stable paths and give each CLI capability one command (bba2903f), session 2
 
 **Date:** 2026-11-21
-**Prior handoffs:** `dev/active/bba2903f-stable-docs-lean-cli/handoff.md`
+**Prior handoffs:** `.jit/docs/bba2903f-stable-docs-lean-cli/handoff.md`
 
 ## Current state
 
@@ -89,6 +89,6 @@ None.
 
 ## References
 
-- Plan: `dev/active/bba2903f-stable-docs-lean-cli/plan.md`
-- Progress: `dev/active/bba2903f-stable-docs-lean-cli/progress.json`
+- Plan: `.jit/docs/bba2903f-stable-docs-lean-cli/plan.md`
+- Progress: `.jit/docs/bba2903f-stable-docs-lean-cli/progress.json`
 - Review history: `jit gate status <id> code-review --all --json`

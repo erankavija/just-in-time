@@ -293,7 +293,7 @@ filters, or reconcile the 120 s lock budget with the 20 s test bound — neither
 ## 2. Prior-art sweep
 
 The archived plan is
-`dev/archive/cdc840ad-repository-materialization/cdc840ad-plan.md`, `## Decisions` at
+`.jit/docs/cdc840ad-repository-materialization/cdc840ad-plan.md`, `## Decisions` at
 `:186`.
 
 ### D11 — transaction guarantee (`cdc840ad-plan.md:198`)
@@ -350,8 +350,8 @@ Not touching this area: D1, D8, D9, D10, D13, D16, D18.
    `capture_gate_run_results`. "Phase" names two different things. The plan should say
    "capture rounds" and state the count.
 2. **Captures-per-mutation is contradicted four ways.**
-   `dev/active/9c9ac88e/baseline.md:69-72` says 2; `9c9ac88e/benchmark.md:28` computes a
-   git budget for 2; `dev/active/b5bb1ccd/benchmark.md:25, 29` says "about seven";
+   `.jit/docs/9c9ac88e/baseline.md:69-72` says 2; `9c9ac88e/benchmark.md:28` computes a
+   git budget for 2; `.jit/docs/b5bb1ccd/benchmark.md:25, 29` says "about seven";
    `9750b151`'s own description says "about seven times: three phases in a preflight
    session; three phases again in the attempt session; one read-set revalidation".
    HEAD is **six**. None is qualified as point-in-time. Quoting any of them is a defect.
@@ -359,7 +359,7 @@ Not touching this area: D1, D8, D9, D10, D13, D16, D18.
    `capture_mutation_preflight` (`validate.rs:244-291`) captures twice and reads no issue
    closure — commit `73aee4376` landed inside `9750b151` after the description was
    written. `intake.md:59` is the accurate statement.
-4. **`dev/studies/perf/session-cost-27ffbd2d.md:32, 41-42` is three fix-generations
+4. **`dev/unowned/studies/perf/session-cost-27ffbd2d.md:32, 41-42` is three fix-generations
    stale** — 3720.6 ms attributed to "base two-full-capture materialization". Current is
    110/119 ms (`intake.md:45`). The shape of the finding (system-time and page-fault
    dominated, capture-bound not lock-bound) still holds; the numbers do not.
@@ -389,7 +389,7 @@ Not touching this area: D1, D8, D9, D10, D13, D16, D18.
 - One `MutationContext` created before the retry loop and reused across attempts, retry
   8× (`-10:90`).
 - Retries must stay cheap and **must never re-run a gate checker**
-  (`dev/active/25b2d530/plan.md:9-11, 22-33`; `GateEvaluationStability::{Stable,InputsMoved}`
+  (`.jit/docs/25b2d530/plan.md:9-11, 22-33`; `GateEvaluationStability::{Stable,InputsMoved}`
   at `:29-33`).
 
 ---
@@ -1432,8 +1432,8 @@ The outer `<!-- jit:dogfood-guidance -->` region (`AGENTS.md:122-157`) is a
 | `dev/TESTING.md` | 405 ("a real transaction round trip through the storage journal") | **MUST CHANGE** |
 | | 471-476, 510-511 (`transaction-benchmark-evidence` contract: 249 ms, **1,046 directory fsync calls**) | **MUST CHANGE if profile publication moves** — the fsync count is a property of the journal's phase barriers |
 | | 535-536, 548 (`test_concurrent_writer_observes_failed_apply_preimage_then_publishes`) | **MUST CHANGE if renamed/retired** |
-| `dev/studies/architecture-pitfalls.md` | 167-169 | **MUST CHANGE (minor)** |
-| `dev/studies/perf/session-cost-27ffbd2d.md`, `multi-agent-parallelism-analysis.md` | — | unaffected (different senses / pinned study) |
+| `dev/unowned/studies/architecture-pitfalls.md` | 167-169 | **MUST CHANGE (minor)** |
+| `dev/unowned/studies/perf/session-cost-27ffbd2d.md`, `multi-agent-parallelism-analysis.md` | — | unaffected (different senses / pinned study) |
 | `AGENTS.md` (= `CLAUDE.md` symlink) | 46-48 ("### Storage") | **add `tmp/` mention** |
 | | 125-147 generated invariants region | change via registry + render |
 | | 102-120 generated charter region (`:116` D-14, `:119` D-17 already name redo records) | re-render only |
@@ -1456,7 +1456,7 @@ The outer `<!-- jit:dogfood-guidance -->` region (`AGENTS.md:122-157`) is a
 design doc
 (`dev/archive/4b7c06d0-test-suite-performance/architecture/repository-state-materialization.md`,
 `dev/archive/1cc809de-repository-state-quality/architecture/repository-state-materialization.md`)
-and the whole `dev/archive/cdc840ad-repository-materialization/` epic.
+and the whole `.jit/docs/cdc840ad-repository-materialization/` epic.
 
 **Archived docs are pinned, not maintained.** No sentence says so outright; the policy is
 structural, in four places: `.jit/config.toml:14-15`;

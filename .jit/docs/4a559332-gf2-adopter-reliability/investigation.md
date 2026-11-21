@@ -76,7 +76,7 @@ This design is **confirmed intentional**, not an accident of implementation, by 
 independent lines of evidence: (a) the original design document specifies exactly this
 layered resolution order and states "worktrees contain write copies of claimed issues, but
 all issues remain readable from any worktree via git"
-(`dev/archive/ad601a15-parallel-work/design/worktree-parallel-work.md:451-472`); (b) the
+(`.jit/docs/ad601a15-parallel-work/design/worktree-parallel-work.md:451-472`); (b) the
 current adopter-facing tutorial documents the same 3-tier fallback verbatim
 (`docs/tutorials/parallel-work-worktrees.md:81-95`, mermaid diagram at `:190-201`); (c) the
 current adopter-facing how-to guide repeats it with its own diagram
@@ -318,11 +318,11 @@ agents into them).
 
 **There is a real, documented tension between two generations of the sanctioned protocol on
 exactly the signal a refuse-by-default policy would most naturally key on.** The *original*
-design (`dev/archive/ad601a15-parallel-work/design/worktree-parallel-work.md`, 2026-01-03/04)
+design (`.jit/docs/ad601a15-parallel-work/design/worktree-parallel-work.md`, 2026-01-03/04)
 and every current worktree test (§3.c, claim 17) have agents run `jit init` explicitly inside
 a new linked worktree before mutating anything there — `jit init` is the closest thing that
 exists today to an "explicit, auditable opt-in" signal. But
-`dev/studies/multi-agent-parallelism-analysis.md:248-251,335-337` (found by the worktree-area
+`dev/unowned/studies/multi-agent-parallelism-analysis.md:248-251,335-337` (found by the worktree-area
 pass) records that the *newer* dispatch protocol instructs agents **not** to run `jit init`
 when `.jit` is already Git-tracked (because a normal `git worktree add` already checks out
 whatever `.jit/` content is tracked at that commit). If REQ-01's opt-in is implemented as "was
@@ -333,7 +333,7 @@ during implementation.
 
 **The repository already lived through, and partly fixed, this exact class of problem once
 before, via a different mechanism than a worktree write-refusal.**
-`dev/archive/4a00b2b0-agent-validation/studies/worktree-merge-analysis.md` (2026-02-17) is a
+`.jit/docs/4a00b2b0-agent-validation/studies/worktree-merge-analysis.md` (2026-02-17) is a
 first-hand friction report from an early two-agent worktree session: "Issue state changes
 (.jit/) are conflict magnets" — both agents wrote the same issue JSON, one claiming it, one
 completing it; "Forgotten `.jit/` commits create a second merge round" — issue state updates
@@ -391,7 +391,7 @@ for where and how a REQ-01 guard should be implemented — see §5.
 
 **No prior design note prohibits restore-vs-capture guidance in JSON errors (REQ-04); the
 prior profile-lifecycle epic's own documents anticipate exactly this kind of follow-on
-work.** `dev/archive/c639cfb5-jit-profiles-complete/active/plan.md:20-35,48-53,94-105,217-231`
+work.** `.jit/docs/c639cfb5-jit-profiles-complete/active/plan.md:20-35,48-53,94-105,217-231`
 defines the delivered typed three-way conflict/decision model and requires coordinated
 updates across schema/MCP/tests/docs for any structural change — i.e., the plan for REQ-04
 should expect to touch the generated schema, the MCP bridge, and the profile test suite
@@ -462,7 +462,7 @@ not break a single one of these tests as written.
 Documented (not just tested) sanctioned linked-worktree mutation:
 `docs/how-to/multi-agent-coordination.md:193-203` ("Writes go to LOCAL `.jit/` only"),
 `docs/tutorials/parallel-work-worktrees.md:134-152` (issue state updates and completion from a
-secondary worktree). Historical: `dev/archive/ad601a15-parallel-work/experiments/worktree-manual-coordination-experiment.md:83-109`
+secondary worktree). Historical: `.jit/docs/ad601a15-parallel-work/experiments/worktree-manual-coordination-experiment.md:83-109`
 documents `jit issue update` run from a linked worktree in the earliest manual experiment.
 
 ### 3.d Consumers of profile conflict/divergence JSON and selector error text

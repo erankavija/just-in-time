@@ -2,7 +2,7 @@
 
 Verdict: **FAIL — not ready for implementation.** The plan correctly identifies its bootstrap blocker and respects the data-history guard ruling, but current redo authority cannot resolve that blocker for all permitted invocations. Findings 1–2 require an accepted design before implementation; findings 3–4 need concrete plan corrections.
 
-Reviewed the assigned worktree's `AGENTS.md`, issue brief, `dev/active/5046408a/design.md`, actual shared bootstrap/storage/configuration code, and external plan DEC-04/23/27. This is a design review, not validation of an implementation. No source, plan, tracker, or Git changes; no builds or gates.
+Reviewed the assigned worktree's `AGENTS.md`, issue brief, `.jit/docs/5046408a/design.md`, actual shared bootstrap/storage/configuration code, and external plan DEC-04/23/27. This is a design review, not validation of an implementation. No source, plan, tracker, or Git changes; no builds or gates.
 
 ## Findings
 

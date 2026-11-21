@@ -4,11 +4,11 @@
 
 **Session number:** 4
 
-**Prior handoffs:** `dev/active/b80e3c70-v1-release/handoff-3.md` and `dev/active/b80e3c70-v1-release/handoff.md`
+**Prior handoffs:** `.jit/docs/b80e3c70-v1-release/handoff-3.md` and `.jit/docs/b80e3c70-v1-release/handoff.md`
 
 **Main baseline before this handoff:** `25657567`
 
-**Progress authority:** `dev/active/b80e3c70-v1-release/progress.json`
+**Progress authority:** `.jit/docs/b80e3c70-v1-release/progress.json`
 
 ## Current state
 
@@ -40,7 +40,7 @@
 ## Surfaced path-format risk
 
 - The exact full-slug defect owned by `7b29019c` is closed: zero `dev/archive/<container>/<area>/<same-container>/...` paths remain.
-- A distinct bare-short-ID family remains deliberately untouched: 46 paths total, 25 under current `presentations` and 21 under legacy `features`, such as `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/...`.
+- A distinct bare-short-ID family remains deliberately untouched: 46 paths total, 25 under current `presentations` and 21 under legacy `features`, such as `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/...`.
 - Do not silently treat a short-ID prefix as equivalent to a full container slug. That requires separate planning because prefix matching can create false owner classifications.
 - `vendor/reveal.js/reveal.js` is legitimate third-party structure and must remain allowed.
 
@@ -76,5 +76,5 @@
 - Next issue: `jit issue show e0fed1bb`
 - Serialized audit issue: `jit issue show f7f80d53`
 - Later topology cutover: `jit issue show 3a3b5704`
-- Progress: `dev/active/b80e3c70-v1-release/progress.json`
-- Prior handoff: `dev/active/b80e3c70-v1-release/handoff-3.md`
+- Progress: `.jit/docs/b80e3c70-v1-release/progress.json`
+- Prior handoff: `.jit/docs/b80e3c70-v1-release/handoff-3.md`

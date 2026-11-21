@@ -2,7 +2,7 @@
 
 Verdict: **FAIL — two bounded corrections remain before implementation.** The revised design incorporates D-26 and closes the original missing-target representation problem. It also fixes the consumer authority inventory, removed HEAD-tier statement, and symlink policy. The remaining recovery/policy ordering gap and incomplete exact footprint prevent accepting the full implementation plan.
 
-Authority checked read-only: `git show main:dev/vision/9db27a3a-charter.md`, D-26 at line 479. D-26 requires the original absolute no-follow root and identity, validation before replay, tentative lock selection followed by revalidation, recovery before new root selection, and unchanged D-25 reads. Reviewed the revised `dev/active/5046408a/design.md` and the current implementation; no builds, gates, implementation, tracker edits, or commits.
+Authority checked read-only: `git show main:dev/vision/9db27a3a-charter.md`, D-26 at line 479. D-26 requires the original absolute no-follow root and identity, validation before replay, tentative lock selection followed by revalidation, recovery before new root selection, and unchanged D-25 reads. Reviewed the revised `.jit/docs/5046408a/design.md` and the current implementation; no builds, gates, implementation, tracker edits, or commits.
 
 ## Findings
 

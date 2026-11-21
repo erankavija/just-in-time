@@ -2,7 +2,7 @@
 
 Verdict: **PASS — design review.** Both revision-2 findings are closed. No unresolved design finding remains from this review. Steward acceptance of the exact footprint is still required before implementation, as the design explicitly states.
 
-Reviewed `dev/active/5046408a/design.md` in the assigned isolated worktree and read the authoritative charter from `main` at `59a4306a1ee466be5164964baab4756c9d85596a`. D-26 is at `dev/vision/9db27a3a-charter.md:480`; D-27 is at `:502`. This review makes no claim that the design has been implemented or tested.
+Reviewed `.jit/docs/5046408a/design.md` in the assigned isolated worktree and read the authoritative charter from `main` at `59a4306a1ee466be5164964baab4756c9d85596a`. D-26 is at `dev/vision/9db27a3a-charter.md:480`; D-27 is at `:502`. This review makes no claim that the design has been implemented or tested.
 
 ## Finding closures
 

@@ -6,7 +6,7 @@
 
 **Main baseline before this handoff commit:** `b63835b1`
 
-**Progress authority:** `dev/active/b80e3c70-v1-release/progress.json`
+**Progress authority:** `.jit/docs/b80e3c70-v1-release/progress.json`
 
 ## Current state
 

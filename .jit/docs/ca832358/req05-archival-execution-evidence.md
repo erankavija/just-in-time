@@ -30,30 +30,30 @@ containers previewed and executed in the order above.
 
 | container | destination root | relocated | mirrored | retained | already archived | retained carrying a reference change | execute stderr bytes |
 |---|---|---|---|---|---|---|---|
-| `14303b30` | `dev/archive/14303b30-phase5-2` | 8 | 1 | 4 | 3 | 0 | 0 |
-| `2821e177` | `dev/archive/2821e177-addressing-v2` | 11 | 0 | 5 | 2 | 0 | 0 |
-| `53e3fa36` | `dev/archive/53e3fa36-agent-ergonomics` | 2 | 0 | 1 | 1 | 0 | 0 |
-| `2e926e39` | `dev/archive/2e926e39-agent-seamlessness` | 5 | 0 | 1 | 0 | 0 | 0 |
-| `4a00b2b0` | `dev/archive/4a00b2b0-agent-validation` | 3 | 0 | 0 | 0 | 0 | 0 |
-| `7095769d` | `dev/archive/7095769d-code-smell-cleanup` | 1 | 0 | 0 | 0 | 0 | 0 |
-| `6eb585bc` | `dev/archive/6eb585bc-core-maintenance` | 17 | 7 | 10 | 6 | 0 | 0 |
-| `71373e37` | `dev/archive/71373e37-docs-lifecycle` | 6 | 2 | 1 | 1 | 0 | 0 |
-| `94f873c8` | `dev/archive/94f873c8-docs-lifecycle-p2` | 3 | 0 | 0 | 0 | 0 | 0 |
-| `cfb3ba94` | `dev/archive/cfb3ba94-docs` | 1 | 1 | 2 | 1 | 0 | 0 |
-| `a4e3cfb0` | `dev/archive/a4e3cfb0` | 1 | 0 | 0 | 0 | 0 | 0 |
-| `2d109173` | `dev/archive/2d109173-docs-exhaustive-audit` | 16 | 0 | 10 | 6 | 0 | 0 |
-| `9ac9fdac` | `dev/archive/9ac9fdac-graph-templates` | 6 | 0 | 2 | 1 | 0 | 0 |
-| `90a2dbfd` | `dev/archive/90a2dbfd-item-sources` | 2 | 0 | 1 | 1 | 0 | 0 |
-| `d7bfd4a4` | `dev/archive/d7bfd4a4-observability` | 3 | 0 | 0 | 0 | 0 | 0 |
-| `ad601a15` | `dev/archive/ad601a15-parallel-work` | 15 | 0 | 0 | 0 | 0 | 0 |
-| `2fbd2a82` | `dev/archive/2fbd2a82-planning-bracket` | 4 | 0 | 3 | 1 | 0 | 0 |
-| `9d427a6b` | `dev/archive/9d427a6b-production-polish` | 13 | 0 | 2 | 2 | 0 | 0 |
-| `5fe00921` | `dev/archive/5fe00921-production-stability` | 14 | 0 | 0 | 0 | 0 | 0 |
-| `f2532a2d` | `dev/archive/f2532a2d-jit-project-lead` | 11 | 4 | 30 | 1 | 0 | 0 |
-| `93f3e4df` | `dev/archive/93f3e4df-rejection-state` | 1 | 0 | 0 | 0 | 0 | 0 |
-| `9b7b5f9c` | `dev/archive/9b7b5f9c-jit-profiles` | 10 | 0 | 1 | 1 | 0 | 0 |
-| `1cc809de` | `dev/archive/1cc809de-repository-state-quality` | 18 | 4 | 5 | 3 | 0 | 0 |
-| `25064508` | `dev/archive/25064508-structured-knowledge` | 5 | 0 | 5 | 3 | 0 | 0 |
+| `14303b30` | `.jit/docs/14303b30-phase5-2` | 8 | 1 | 4 | 3 | 0 | 0 |
+| `2821e177` | `.jit/docs/2821e177-addressing-v2` | 11 | 0 | 5 | 2 | 0 | 0 |
+| `53e3fa36` | `.jit/docs/53e3fa36-agent-ergonomics` | 2 | 0 | 1 | 1 | 0 | 0 |
+| `2e926e39` | `.jit/docs/2e926e39-agent-seamlessness` | 5 | 0 | 1 | 0 | 0 | 0 |
+| `4a00b2b0` | `.jit/docs/4a00b2b0-agent-validation` | 3 | 0 | 0 | 0 | 0 | 0 |
+| `7095769d` | `.jit/docs/7095769d-code-smell-cleanup` | 1 | 0 | 0 | 0 | 0 | 0 |
+| `6eb585bc` | `.jit/docs/6eb585bc-core-maintenance` | 17 | 7 | 10 | 6 | 0 | 0 |
+| `71373e37` | `.jit/docs/71373e37-docs-lifecycle` | 6 | 2 | 1 | 1 | 0 | 0 |
+| `94f873c8` | `.jit/docs/94f873c8-docs-lifecycle-p2` | 3 | 0 | 0 | 0 | 0 | 0 |
+| `cfb3ba94` | `.jit/docs/cfb3ba94-docs` | 1 | 1 | 2 | 1 | 0 | 0 |
+| `a4e3cfb0` | `.jit/docs/a4e3cfb0` | 1 | 0 | 0 | 0 | 0 | 0 |
+| `2d109173` | `.jit/docs/2d109173-docs-exhaustive-audit` | 16 | 0 | 10 | 6 | 0 | 0 |
+| `9ac9fdac` | `.jit/docs/9ac9fdac-graph-templates` | 6 | 0 | 2 | 1 | 0 | 0 |
+| `90a2dbfd` | `.jit/docs/90a2dbfd-item-sources` | 2 | 0 | 1 | 1 | 0 | 0 |
+| `d7bfd4a4` | `.jit/docs/d7bfd4a4-observability` | 3 | 0 | 0 | 0 | 0 | 0 |
+| `ad601a15` | `.jit/docs/ad601a15-parallel-work` | 15 | 0 | 0 | 0 | 0 | 0 |
+| `2fbd2a82` | `.jit/docs/2fbd2a82-planning-bracket` | 4 | 0 | 3 | 1 | 0 | 0 |
+| `9d427a6b` | `.jit/docs/9d427a6b-production-polish` | 13 | 0 | 2 | 2 | 0 | 0 |
+| `5fe00921` | `.jit/docs/5fe00921-production-stability` | 14 | 0 | 0 | 0 | 0 | 0 |
+| `f2532a2d` | `.jit/docs/f2532a2d-jit-project-lead` | 11 | 4 | 30 | 1 | 0 | 0 |
+| `93f3e4df` | `.jit/docs/93f3e4df-rejection-state` | 1 | 0 | 0 | 0 | 0 | 0 |
+| `9b7b5f9c` | `.jit/docs/9b7b5f9c-jit-profiles` | 10 | 0 | 1 | 1 | 0 | 0 |
+| `1cc809de` | `.jit/docs/1cc809de-repository-state-quality` | 18 | 4 | 5 | 3 | 0 | 0 |
+| `25064508` | `.jit/docs/25064508-structured-knowledge` | 5 | 0 | 5 | 3 | 0 | 0 |
 
 Every preview and every execution exited 0, and every execution's stderr was
 empty. No plan reported a blocker: 0 across all 24, and no plan was

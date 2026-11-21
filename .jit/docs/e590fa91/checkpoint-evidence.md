@@ -236,7 +236,7 @@ artifacts): `dev/architecture/repository-state-materialization.md` hits are the
 current mechanism (root-capability revalidation, init's stage directory);
 `dev/vision/9db27a3a-charter.md:306-357` is `@/charter/D-17` naming what it
 supersedes; `dev/architecture/cli-and-mcp-strategy.md:308,637` (a batch `--atomic`
-idea), `dev/studies/multi-agent-parallelism-analysis.md` (an `updated_at`
+idea), `dev/unowned/studies/multi-agent-parallelism-analysis.md` (an `updated_at`
 rollback bug) and `dev/benchmarks/rust-build-efficiency/report.md:30` (a harness
 file backup) are unrelated.
 

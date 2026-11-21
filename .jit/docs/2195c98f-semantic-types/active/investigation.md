@@ -67,8 +67,8 @@ On-disk data check (this repository): all 1,185 issue records, every `dependenci
 
 - `dev/active/842b0ac6-greenfield-cutover/plan.md:169` DEC-domain-path: domain types resolve only as `crate::domain::<Type>`; new types follow it. `:168` DEC-backfill-parse: the backfill tag is skipped by `parse_known_events`'s unknown-tag rule. `:191` DEC-follow-ups: archive short-id destination fallback (`artifact_classifier.rs:417-431`, `storage/artifact_planning.rs:27-75`, `commands/archive.rs:203-224`) was reported, not planned. `:197`: 16d63038 overlaps `IssueStore` edits with `remove-read-lock-sidecar-sweep`.
 - `dev/active/842b0ac6-greenfield-cutover/investigation.md:131`: agent id is a validated-then-discarded `String`; typing deferred to this epic. `:546`: `flatten` is used in `visualization.rs`, `output.rs`, `claim_coordinator.rs`.
-- `dev/active/b80e3c70-v1-release/handoff-4.md:43-44`: short-id prefix must not be treated as equivalent to a full container slug.
-- `dev/archive/7095769d-code-smell-cleanup/active/7095769d-smell-hunt-report.md:29`: introduced `read_worktree_id` (now `storage/worktree_identity.rs:217`).
+- `.jit/docs/b80e3c70-v1-release/handoff-4.md:43-44`: short-id prefix must not be treated as equivalent to a full container slug.
+- `.jit/docs/7095769d-code-smell-cleanup/active/7095769d-smell-hunt-report.md:29`: introduced `read_worktree_id` (now `storage/worktree_identity.rs:217`).
 - a122b9b3 (Rejected, `resolution:ill-planned`): earlier attempt at mechanical semantic-type enforcement. No dev/ doc records an `IssueId` design.
 - `storage/reference.rs:56` const-asserts `SHORT_ID_LENGTH >= MIN_ID_PREFIX_LENGTH`; `:517-527` projects both into the storage reference page; `:765-790` test `test_full_id_resolves_only_in_canonical_form` asserts today's case/hyphen behaviour, which 16d63038 flips.
 
@@ -242,8 +242,8 @@ Summary: 9 claims or REQs are valid-and-open, 2 are invalid-as-stated, none is a
 
 - `dev/vision/9db27a3a-charter.md:145-185`: D-8, which decides the profile surface.
 - `dev/active/842b0ac6-greenfield-cutover/investigation.md:628-687`: deleting the V1 manifest wire. Records that the dogfood manifest edit changes package hashes but not target hashes (`:661`), that this repository has no applied record (`:662`), and that the 3d9a0ce3 REQ-04/06/07/09-13 children are unfiled (`:684`). `:921` records the convention that a type added to `domain/types.rs` is reachable only as `domain::X`, and a new submodule only by its module path.
-- `dev/archive/cdc840ad-repository-materialization/cdc840ad-plan.md:31`: the origin of the "producer/ownership identity" on each action. `:57` lets schema deletion rely on "recorded producer ownership". That is a design intent; the current code does not read owners for it (see section 3).
-- `dev/archive/c639cfb5-jit-profiles-complete/active/{plan.md,investigation.md,handoff-4.md,handoff-6.md}` and `dev/archive/e204e63d-derived-package-sources/active/*`: history of the ownership lifecycle that D-8 rejects. None of it records an identity-typing decision.
+- `.jit/docs/cdc840ad-repository-materialization/cdc840ad-plan.md:31`: the origin of the "producer/ownership identity" on each action. `:57` lets schema deletion rely on "recorded producer ownership". That is a design intent; the current code does not read owners for it (see section 3).
+- `.jit/docs/c639cfb5-jit-profiles-complete/active/{plan.md,investigation.md,handoff-4.md,handoff-6.md}` and `.jit/docs/e204e63d-derived-package-sources/active/*`: history of the ownership lifecycle that D-8 rejects. None of it records an identity-typing decision.
 - `docs/` has no hit for `ProfilePackageId`, reserved application targets or action owners.
 
 ### 3. Consumer sweep
@@ -388,8 +388,8 @@ Tally: 19 background claims in scope, all checked: 0 already-done, 18 valid-and-
   - REQ-04 §4 at `:600-606` recommends typed `Raw*` structs with `deny_unknown_fields` that keep the table payload.
   - Open decision 4 at `:883-885` defers full payload typing "to a semantic-types refactor", which is this epic's REQ-16.
   - REQ-09 at `:689-729` recommends exact-match state parsing. Its open decision 2 (`:877-879`) leaves `Priority::from_str` case folding to this epic.
-- `dev/archive/a2546471-json-error-contract/active/investigation-guard-docs.md:470-500` records the `ErrorCode` conversion from a struct of constants to an enum with a hand-written `ALL` and `as_str`. That produced today's `output.rs:770-830` pattern: a hand-written table plus a schemars conformance test. No study evaluated strum or a macro.
-- `dev/active/b80e3c70-v1-release/handoff-4.md:49`: a122b9b3, which tried to enforce semantic types mechanically, was Rejected as `ill-planned` for an overbroad enforcement promise. This epic should not promise a grep-style enforcement check.
+- `.jit/docs/a2546471-json-error-contract/active/investigation-guard-docs.md:470-500` records the `ErrorCode` conversion from a struct of constants to an enum with a hand-written `ALL` and `as_str`. That produced today's `output.rs:770-830` pattern: a hand-written table plus a schemars conformance test. No study evaluated strum or a macro.
+- `.jit/docs/b80e3c70-v1-release/handoff-4.md:49`: a122b9b3, which tried to enforce semantic types mechanically, was Rejected as `ill-planned` for an overbroad enforcement promise. This epic should not promise a grep-style enforcement check.
 - No other `dev/` or `docs/` study covers these vocabularies, `HierarchyConfig` construction, or the typing of graph-assertion tables.
 
 ### 3. Consumer sweep

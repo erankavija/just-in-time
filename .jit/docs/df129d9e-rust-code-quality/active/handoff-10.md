@@ -79,4 +79,4 @@ None.
 - Plan: [plan.md](plan.md); decisions D-23 (foreground serve exit) and D-26 (line target)
 - Breakdown: [breakdown.json](breakdown.json); investigation: [investigation.md](investigation.md)
 - Line baseline: [line-count-baseline.md](line-count-baseline.md); counter: `scripts/production-lines.py`
-- Coordination: `dev/active/9db27a3a-v1-0/handoff-2026-10-23-codex.md`; user skill `codex-subagents`
+- Coordination: `.jit/docs/9db27a3a-v1-0/handoff-2026-10-23-codex.md`; user skill `codex-subagents`

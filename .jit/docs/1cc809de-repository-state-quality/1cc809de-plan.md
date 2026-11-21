@@ -223,7 +223,7 @@ Generated from `dev/active/1cc809de-breakdown.json`; do not edit by hand.
 | cli-error-code-doc-correction | Correct the CLI project-render error-code documentation | task | The CLI reference describes the typed error-code split for project render under --json as implemented. | — | plan-story-structure, dev/studies/cdc840ad-audit-2026-07-23.md | touches docs/reference/cli-commands.md | — | planning-boundary-collapse |
 | fail-closed-manual-ci-script | Make the manual CI script fail closed on skipped audits | task | The manual CI script no longer reports success while a security audit is skipped or failing. | — | plan-story-structure, dev/studies/cdc840ad-audit-2026-07-23.md | touches scripts/test-ci-manual.sh | — | planning-boundary-collapse |
 | successor-deck | Corrected successor deck for the repository-materialization story | task | One vendored successor deck re-derives its figures from repository artifacts and the final issue tree. | — | plan-pd2-deck-assets | creates dev/presentations/1cc809de/ | — | enforced-guarantees, performance-contract, hygiene-and-docs |
-| predecessor-deck-tombstone | Archive the predecessor deck behind a tombstone | task | The predecessor deck moves into the feature archive and a tombstone remains at its original path. | — | plan-story-structure | creates dev/archive/features/cdc840ad/showcase/; touches dev/presentations/cdc840ad/ | — | successor-deck |
+| predecessor-deck-tombstone | Archive the predecessor deck behind a tombstone | task | The predecessor deck moves into the feature archive and a tombstone remains at its original path. | — | plan-story-structure | creates .jit/docs/cdc840ad-repository-materialization/showcase/; touches dev/presentations/cdc840ad/ | — | successor-deck |
 
 ```mermaid
 flowchart LR

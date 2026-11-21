@@ -12,7 +12,7 @@
 # bytes. BENCH_RUNS defaults to 3.
 #
 # The validation suite (jit:5d774061, committed run
-# dev/active/9876a23a-one-validation-report/benchmark/) times, on a fresh copy
+# .jit/docs/9876a23a-one-validation-report/active/benchmark/) times, on a fresh copy
 # of just-in-time only, BENCH_PAIRS (default 7) interleaved pairs of
 # `jit validate` and `jit validate <BENCH_ISSUE>`, alternating which runs first,
 # and reports each pair's difference (per-issue minus whole) with their median

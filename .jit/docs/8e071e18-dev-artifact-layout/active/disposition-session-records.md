@@ -45,36 +45,36 @@ basename by construction.
 
 | path | disposition | archived location |
 |---|---|---|
-| `dev/sessions/session-2024-12-24-check-links-incomplete.md` | archived location | `dev/archive/71373e37-docs-lifecycle/sessions/session-2024-12-24-check-links-incomplete.md` |
-| `dev/sessions/session-2025-12-21-short-hash-progress.md` | archived location | `dev/archive/14303b30-phase5-2/sessions/session-2025-12-21-short-hash-progress.md` |
-| `dev/sessions/session-2025-12-22-doc-consolidation.md` | archived location | `dev/archive/71373e37-docs-lifecycle/sessions/session-2025-12-22-doc-consolidation.md` |
-| `dev/sessions/session-2025-12-26-config-consolidation.md` | archived location | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-26-config-consolidation.md` |
-| `dev/sessions/session-2025-12-27-doc-archive.md` | archived location | `dev/archive/71373e37-docs-lifecycle/sessions/session-2025-12-27-doc-archive.md` |
-| `dev/sessions/session-2025-12-29-quiet-flag-implementation.md` | archived location | `dev/archive/14303b30-phase5-2/sessions/session-2025-12-29-quiet-flag-implementation.md` |
-| `dev/sessions/session-2025-12-30-bulk-cli-integration.md` | archived location | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-cli-integration.md` |
-| `dev/sessions/session-2025-12-30-bulk-operations-progress.md` | archived location | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-operations-progress.md` |
-| `dev/sessions/session-2025-12-30-bulk-phase5-docs.md` | archived location | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-phase5-docs.md` |
-| `dev/sessions/session-2025-12-30-bulk-state-decision.md` | archived location | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-state-decision.md` |
-| `dev/sessions/session-2025-12-30-bulk-validation.md` | archived location | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-validation.md` |
-| `dev/sessions/session-2026-01-01-example-md-migration.md` | archived location | `dev/archive/cfb3ba94-docs/sessions/session-2026-01-01-example-md-migration.md` |
-| `dev/sessions/session-20260103-parallel-work-design-review.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260103-parallel-work-design-review.md` |
-| `dev/sessions/session-20260109-query-consolidation.md` | archived location | `dev/archive/9d427a6b-production-polish/sessions/session-20260109-query-consolidation.md` |
-| `dev/sessions/session-20260111-validate-implementation.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260111-validate-implementation.md` |
-| `dev/sessions/session-20260115-cli-quality-phase3.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260115-cli-quality-phase3.md` |
-| `dev/sessions/session-20260115-phase3-issue7-complete.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260115-phase3-issue7-complete.md` |
-| `dev/sessions/session-20260115-story-review-f023.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260115-story-review-f023.md` |
-| `dev/sessions/session-20260118-f849-manual-testing.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260118-f849-manual-testing.md` |
-| `dev/sessions/session-20260201-cli-enforcement-82b17394.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260201-cli-enforcement-82b17394.md` |
-| `dev/sessions/session-20260201-enforcement-modes-5e1d5f02.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260201-enforcement-modes-5e1d5f02.md` |
-| `dev/sessions/session-20260201-refactor-1bdc5395-analysis.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260201-refactor-1bdc5395-analysis.md` |
-| `dev/sessions/session-20260201-refactor-items-5-7.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-20260201-refactor-items-5-7.md` |
-| `dev/sessions/session-20260620-planning-skill-design.md` | archived location | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260620-planning-skill-design.md` |
-| `dev/sessions/session-20260622-planning-failures-and-churn.md` | archived location | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260622-planning-failures-and-churn.md` |
-| `dev/sessions/session-20260623-planning-skill-observations.md` | archived location | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260623-planning-skill-observations.md` |
-| `dev/sessions/session-20260624-project-lead-role-design.md` | archived location | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260624-project-lead-role-design.md` |
-| `dev/sessions/session-20260625-planning-skill-authoring.md` | archived location | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260625-planning-skill-authoring.md` |
-| `dev/sessions/session-claim-coordination-parallel.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-claim-coordination-parallel.md` |
-| `dev/sessions/session-claim-coordination-review.md` | archived location | `dev/archive/ad601a15-parallel-work/sessions/session-claim-coordination-review.md` |
+| `dev/sessions/session-2024-12-24-check-links-incomplete.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/sessions/session-2024-12-24-check-links-incomplete.md` |
+| `dev/sessions/session-2025-12-21-short-hash-progress.md` | archived location | `.jit/docs/14303b30-phase5-2/sessions/session-2025-12-21-short-hash-progress.md` |
+| `dev/sessions/session-2025-12-22-doc-consolidation.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/sessions/session-2025-12-22-doc-consolidation.md` |
+| `dev/sessions/session-2025-12-26-config-consolidation.md` | archived location | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-26-config-consolidation.md` |
+| `dev/sessions/session-2025-12-27-doc-archive.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/sessions/session-2025-12-27-doc-archive.md` |
+| `dev/sessions/session-2025-12-29-quiet-flag-implementation.md` | archived location | `.jit/docs/14303b30-phase5-2/sessions/session-2025-12-29-quiet-flag-implementation.md` |
+| `dev/sessions/session-2025-12-30-bulk-cli-integration.md` | archived location | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-cli-integration.md` |
+| `dev/sessions/session-2025-12-30-bulk-operations-progress.md` | archived location | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-operations-progress.md` |
+| `dev/sessions/session-2025-12-30-bulk-phase5-docs.md` | archived location | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-phase5-docs.md` |
+| `dev/sessions/session-2025-12-30-bulk-state-decision.md` | archived location | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-state-decision.md` |
+| `dev/sessions/session-2025-12-30-bulk-validation.md` | archived location | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-validation.md` |
+| `dev/sessions/session-2026-01-01-example-md-migration.md` | archived location | `.jit/docs/cfb3ba94-docs/sessions/session-2026-01-01-example-md-migration.md` |
+| `dev/sessions/session-20260103-parallel-work-design-review.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260103-parallel-work-design-review.md` |
+| `dev/sessions/session-20260109-query-consolidation.md` | archived location | `.jit/docs/9d427a6b-production-polish/sessions/session-20260109-query-consolidation.md` |
+| `dev/sessions/session-20260111-validate-implementation.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260111-validate-implementation.md` |
+| `dev/sessions/session-20260115-cli-quality-phase3.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260115-cli-quality-phase3.md` |
+| `dev/sessions/session-20260115-phase3-issue7-complete.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260115-phase3-issue7-complete.md` |
+| `dev/sessions/session-20260115-story-review-f023.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260115-story-review-f023.md` |
+| `dev/sessions/session-20260118-f849-manual-testing.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260118-f849-manual-testing.md` |
+| `dev/sessions/session-20260201-cli-enforcement-82b17394.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260201-cli-enforcement-82b17394.md` |
+| `dev/sessions/session-20260201-enforcement-modes-5e1d5f02.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260201-enforcement-modes-5e1d5f02.md` |
+| `dev/sessions/session-20260201-refactor-1bdc5395-analysis.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260201-refactor-1bdc5395-analysis.md` |
+| `dev/sessions/session-20260201-refactor-items-5-7.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-20260201-refactor-items-5-7.md` |
+| `dev/sessions/session-20260620-planning-skill-design.md` | archived location | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260620-planning-skill-design.md` |
+| `dev/sessions/session-20260622-planning-failures-and-churn.md` | archived location | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260622-planning-failures-and-churn.md` |
+| `dev/sessions/session-20260623-planning-skill-observations.md` | archived location | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260623-planning-skill-observations.md` |
+| `dev/sessions/session-20260624-project-lead-role-design.md` | archived location | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260624-project-lead-role-design.md` |
+| `dev/sessions/session-20260625-planning-skill-authoring.md` | archived location | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260625-planning-skill-authoring.md` |
+| `dev/sessions/session-claim-coordination-parallel.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-claim-coordination-parallel.md` |
+| `dev/sessions/session-claim-coordination-review.md` | archived location | `.jit/docs/ad601a15-parallel-work/sessions/session-claim-coordination-review.md` |
 
 The owning issue behind each row, and the run that produced each location, are the corresponding
 `move` rows of `archive-run-evidence.md`; every row above has one, in exactly one run.

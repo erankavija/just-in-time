@@ -174,7 +174,7 @@ Other surfaces:
 
 Recommendation: option 1 in 66986f88, and file option 2 or 3 as a separate decision.
 
-**Link counts in this repository:** 542 explicit links across 300 issues. 11 point inside the owner's own canonical directory (10 bare `dev/active/<sid>/`, 1 `dev/active/9db27a3a-v1-0/…`). 1 points inside another issue's directory. 530 are outside: 460 in `dev/archive/`, 25 in `.agents/skills`, 30 in `docs/`, and 15 elsewhere. 4 links are pinned. `doc_type` values: design 189, notes 71, unset 69, research 31, documentation 31, reference 28.
+**Link counts in this repository:** 542 explicit links across 300 issues. 11 point inside the owner's own canonical directory (10 bare `dev/active/<sid>/`, 1 `.jit/docs/9db27a3a-v1-0/…`). 1 points inside another issue's directory. 530 are outside: 460 in `dev/archive/`, 25 in `.agents/skills`, 30 in `docs/`, and 15 elsewhere. 4 links are pinned. `doc_type` values: design 189, notes 71, unset 69, research 31, documentation 31, reference 28.
 
 ### (d) REQ-05: words, not emoji
 

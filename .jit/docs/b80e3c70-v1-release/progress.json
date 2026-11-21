@@ -155,7 +155,7 @@
      "reported": "no",
      "branch": "worktree-agent-985ab96d",
      "lead_actions_on_main": [
-      "jit doc add 985ab96d dev/active/985ab96d/985ab96d-decision.md",
+      "jit doc add 985ab96d .jit/docs/985ab96d/985ab96d-decision.md",
       "Mirror the REQ-01 remove-vs-wire decision into the issue as a ## Decisions item"
      ]
     }

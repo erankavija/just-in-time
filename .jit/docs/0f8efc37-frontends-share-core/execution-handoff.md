@@ -9,7 +9,7 @@ succeeded without force. A fresh execution lead may dispatch the ready frontier.
 
 ## Authoritative inputs
 
-- `dev/active/0f8efc37-frontends-share-core/plan.md`: approved contracts and scope.
+- `.jit/docs/0f8efc37-frontends-share-core/plan.md`: approved contracts and scope.
 - `breakdown.json` in that directory: authoritative worker assignments.
 - `instantiation.json`: existing semantic-key-to-UUID map and all external edges.
 - `investigation.md`: evidence and caller inventories; refresh line locations and

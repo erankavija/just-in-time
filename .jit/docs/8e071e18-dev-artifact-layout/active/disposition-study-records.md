@@ -18,7 +18,7 @@ nineteen judgements (`@/issue/8e071e18/decision/D-15`). The enumeration below st
 
 ## The carve-out
 
-`dev/studies/perf/` is carved out of the blanket call and retained where it is, because a committed
+`dev/unowned/studies/perf/` is carved out of the blanket call and retained where it is, because a committed
 self-test script opens one of its measurement records by path at runtime:
 `scripts/benchmark-session-cost-selftest.sh:89` reads `dev/studies/perf/session-cost-27ffbd2d.json`
 as the template its output is validated against. Relocating that record would break the script.
@@ -53,25 +53,25 @@ configured development root beneath the container's directory in the archive.
 
 | path | disposition | location |
 |---|---|---|
-| `dev/studies/addressing-v2-item-use-cases.md` | archived location | `dev/archive/2821e177-addressing-v2/studies/addressing-v2-item-use-cases.md` |
-| `dev/studies/addressing-v2-rule-gate-items.md` | archived location | `dev/archive/2821e177-addressing-v2/studies/addressing-v2-rule-gate-items.md` |
-| `dev/studies/agent-ux-observations.md` | archived location | `dev/archive/9d427a6b-production-polish/studies/agent-ux-observations.md` |
-| `dev/studies/ai-tool-worktree-compatibility.md` | archived location | `dev/archive/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md` |
-| `dev/studies/architecture-pitfalls.md` | retained | `dev/studies/architecture-pitfalls.md` |
-| `dev/studies/cdc840ad-audit-2026-07-23.md` | archived location | `dev/archive/1cc809de-repository-state-quality/studies/cdc840ad-audit-2026-07-23.md` |
-| `dev/studies/clippy-suppressions.md` | retained | `dev/studies/clippy-suppressions.md` |
-| `dev/studies/documentation-lifecycle-strategy.md` | archived location | `dev/archive/71373e37-docs-lifecycle/studies/documentation-lifecycle-strategy.md` |
-| `dev/studies/documentation-organization-strategy.md` | mirrored location | `dev/archive/71373e37-docs-lifecycle/studies/documentation-organization-strategy.md`, `dev/archive/cfb3ba94-docs/studies/documentation-organization-strategy.md`, source retained at `dev/studies/documentation-organization-strategy.md` |
-| `dev/studies/documentation-tooling-evaluation.md` | archived location | `dev/archive/a4e3cfb0/studies/documentation-tooling-evaluation.md` |
-| `dev/studies/jit-vs-agentic-trends-2026.md` | retained | `dev/studies/jit-vs-agentic-trends-2026.md` |
-| `dev/studies/multi-agent-parallelism-analysis.md` | retained | `dev/studies/multi-agent-parallelism-analysis.md` |
+| `dev/studies/addressing-v2-item-use-cases.md` | archived location | `.jit/docs/2821e177-addressing-v2/studies/addressing-v2-item-use-cases.md` |
+| `dev/studies/addressing-v2-rule-gate-items.md` | archived location | `.jit/docs/2821e177-addressing-v2/studies/addressing-v2-rule-gate-items.md` |
+| `dev/studies/agent-ux-observations.md` | archived location | `.jit/docs/9d427a6b-production-polish/studies/agent-ux-observations.md` |
+| `dev/studies/ai-tool-worktree-compatibility.md` | archived location | `.jit/docs/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md` |
+| `dev/unowned/studies/architecture-pitfalls.md` | retained | `dev/unowned/studies/architecture-pitfalls.md` |
+| `dev/studies/cdc840ad-audit-2026-07-23.md` | archived location | `.jit/docs/1cc809de-repository-state-quality/studies/cdc840ad-audit-2026-07-23.md` |
+| `dev/unowned/studies/clippy-suppressions.md` | retained | `dev/unowned/studies/clippy-suppressions.md` |
+| `dev/studies/documentation-lifecycle-strategy.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/studies/documentation-lifecycle-strategy.md` |
+| `dev/studies/documentation-organization-strategy.md` | mirrored location | `.jit/docs/71373e37-docs-lifecycle/studies/documentation-organization-strategy.md`, `.jit/docs/cfb3ba94-docs/studies/documentation-organization-strategy.md`, source retained at `dev/studies/documentation-organization-strategy.md` |
+| `dev/studies/documentation-tooling-evaluation.md` | archived location | `.jit/docs/a4e3cfb0/studies/documentation-tooling-evaluation.md` |
+| `dev/unowned/studies/jit-vs-agentic-trends-2026.md` | retained | `dev/unowned/studies/jit-vs-agentic-trends-2026.md` |
+| `dev/unowned/studies/multi-agent-parallelism-analysis.md` | retained | `dev/unowned/studies/multi-agent-parallelism-analysis.md` |
 | `dev/studies/perf/session-cost-27ffbd2d.json` | retained | `dev/studies/perf/session-cost-27ffbd2d.json` |
-| `dev/studies/perf/session-cost-27ffbd2d.md` | retained | `dev/studies/perf/session-cost-27ffbd2d.md` |
+| `dev/unowned/studies/perf/session-cost-27ffbd2d.md` | retained | `dev/unowned/studies/perf/session-cost-27ffbd2d.md` |
 | `dev/studies/perf/session-cost-c488ef85.json` | retained | `dev/studies/perf/session-cost-c488ef85.json` |
-| `dev/studies/research-workflow-examples.md` | retained | `dev/studies/research-workflow-examples.md` |
-| `dev/studies/session-mining-jit-improvements.md` | archived location | `dev/archive/53e3fa36-agent-ergonomics/studies/session-mining-jit-improvements.md` |
-| `dev/studies/short-hash-implementation-plan.md` | archived location | `dev/archive/14303b30-phase5-2/studies/short-hash-implementation-plan.md` |
-| `dev/studies/worktree-merge-analysis.md` | archived location | `dev/archive/4a00b2b0-agent-validation/studies/worktree-merge-analysis.md` |
+| `dev/unowned/studies/research-workflow-examples.md` | retained | `dev/unowned/studies/research-workflow-examples.md` |
+| `dev/studies/session-mining-jit-improvements.md` | archived location | `.jit/docs/53e3fa36-agent-ergonomics/studies/session-mining-jit-improvements.md` |
+| `dev/studies/short-hash-implementation-plan.md` | archived location | `.jit/docs/14303b30-phase5-2/studies/short-hash-implementation-plan.md` |
+| `dev/studies/worktree-merge-analysis.md` | archived location | `.jit/docs/4a00b2b0-agent-validation/studies/worktree-merge-analysis.md` |
 
 Three of the retained rows are the carve-out; the other five carry the project-scoped
 reclassification the blanket call assigns to a record no terminal owner claims. The owning issue
@@ -87,8 +87,8 @@ established from the tree and cross-read against the `move`/`copy` rows of
 
 | path | the mapping states | the runs did | recorded as |
 |---|---|---|---|
-| `dev/studies/architecture-pitfalls.md` | mirrored to 7 container directories, source retained | nothing — no run planned it, and no copy of it exists under the archive root | retained |
-| `dev/studies/clippy-suppressions.md` | mirrored to 7 container directories, source retained | nothing — no run planned it, and no copy of it exists under the archive root | retained |
+| `dev/unowned/studies/architecture-pitfalls.md` | mirrored to 7 container directories, source retained | nothing — no run planned it, and no copy of it exists under the archive root | retained |
+| `dev/unowned/studies/clippy-suppressions.md` | mirrored to 7 container directories, source retained | nothing — no run planned it, and no copy of it exists under the archive root | retained |
 | `dev/studies/documentation-organization-strategy.md` | mirrored to 8 container directories | mirrored to 2 — `71373e37` and `cfb3ba94`; the other 6 named directories hold no copy | mirrored location, at the 2 that exist |
 | `dev/studies/cdc840ad-audit-2026-07-23.md` | mirrored to `1cc809de`, source retained | relocated to `1cc809de`: the destination exists and the source is gone | archived location |
 

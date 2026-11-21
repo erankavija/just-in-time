@@ -153,7 +153,7 @@ Each failure is removed by a named D-8 Consequence. **Premise holds.**
 - **Charter D-8** (`dev/vision/9db27a3a-charter.md:145-186`, revised 2026-10-15 in commit 2917cf319). Index line at :31, mirrored at `AGENTS.md:110` and `CLAUDE.md:110`.
 - **c639cfb5** (archived) built the machinery D-8 deletes.
   - REQ-05: records. REQ-07: three-way reconfigure/upgrade. REQ-13: capture. REQ-14: pack/add.
-  - `dev/archive/c639cfb5-jit-profiles-complete/active/plan.md:39-128` is the contract list (selector, graph, ownership composition, applied record, three-way decision, capture tree, package archive); :217-232 is the decision table.
+  - `.jit/docs/c639cfb5-jit-profiles-complete/active/plan.md:39-128` is the contract list (selector, graph, ownership composition, applied record, three-way decision, capture tree, package archive); :217-232 is the decision table.
   - `c639cfb5-research.md` §5 (:468-590) argues for one source-neutral pipeline and one tagged selector. That is the prior design REQ-06 restores.
 - **9b7b5f9c** (archived): MVP with the minimal `.jit/profiles/` record (REQ-05).
 - **42c8c9c1** (done): ownership claims, aggregate publication, three-way reconfigure/upgrade. Children 7156f64b and 9a81ab12.
@@ -164,8 +164,8 @@ Each failure is removed by a named D-8 Consequence. **Premise holds.**
   - Capture and diff: 6a479c58, acf49914, 96268a98 (diff).
   - Remedies: dd26c204, 7b820ccc, 03678c53.
   - Selection and graph: eac6ec13, 474a90a8, 7835fdc0, 5d12a79f, 1c0eb82e.
-- **`dev/archive/4a559332-gf2-adopter-reliability/plan.md:98-126`**: the `profile-remedy-data` contract, deleted.
-- **`dev/archive/e204e63d-derived-package-sources/`**: why `jit-dogfood` packages live assets drawn from repository files. These survive through `pack`.
+- **`.jit/docs/4a559332-gf2-adopter-reliability/plan.md:98-126`**: the `profile-remedy-data` contract, deleted.
+- **`.jit/docs/e204e63d-derived-package-sources/`**: why `jit-dogfood` packages live assets drawn from repository files. These survive through `pack`.
 - **`dev/architecture/repository-state-materialization.md:158-175`** describes `ApplyProfileSelection` / `derive_profile_applications`. **:197-214** describes repair and `AmbiguousOwnershipError` over two installed profiles; stale after D-8.
 - **`dev/active/842b0ac6-greenfield-cutover/investigation.md:625-688`** (REQ-06 v1→v2):
   - It deletes `wire.rs:240`.
@@ -174,7 +174,7 @@ Each failure is removed by a named D-8 Consequence. **Premise holds.**
   - It couples to that epic's REQ-10 on `profiles/jit-dogfood/manifest.toml`.
 - **`dev/active/df129d9e-rust-code-quality/`** is empty. Its epic touches `main.rs::profile_json_error` (one of ten JSON-error emitters, its REQ-11).
 - **8376299c** has no profile content.
-- **Older canonical-JSON origin:** `dev/archive/cdc840ad-repository-materialization/cdc840ad-handoff-6.md:24`, where the owner approved "local canonical JSON serialization". This is the likely origin of the `mutation.rs` copy.
+- **Older canonical-JSON origin:** `.jit/docs/cdc840ad-repository-materialization/cdc840ad-handoff-6.md:24`, where the owner approved "local canonical JSON serialization". This is the likely origin of the `mutation.rs` copy.
 
 ---
 

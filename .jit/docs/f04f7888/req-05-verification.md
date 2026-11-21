@@ -43,7 +43,7 @@ brief's requirement that no blanket advisory allowlist be introduced; it is
 not configuration and grants no exception.
 
 `jit doc list f04f7888` reports no linked documents. Before this record,
-`dev/active/f04f7888/` did not exist. The upstream active epic handoff has one
+`.jit/docs/f04f7888/` did not exist. The upstream active epic handoff has one
 `## Open questions needing invoker input` marker; it says none are blocking
 and contains no shutdown, dependency, audit, or MSRV deferral. No deferred
 marker changes REQ-05's checks.

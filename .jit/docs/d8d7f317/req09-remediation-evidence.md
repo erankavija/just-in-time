@@ -19,7 +19,7 @@ whose only artifact is retained relocates nothing, so it fell outside the set of
 
 The pin had no recorded purpose. `git log -S` locates it in `fe7667ed`, the commit that created that
 issue structure, rather than in any decision to hold the document at a historical version — unlike
-the two `dev/studies/perf` records, which `d9e70703` pinned deliberately because
+the two `dev/unowned/studies/perf` records, which `d9e70703` pinned deliberately because
 `scripts/benchmark-session-cost-selftest.sh` reads one of them by path at runtime. No committed
 script reads this path.
 
@@ -36,12 +36,12 @@ then reported it as `[HEAD]` rather than pinned.
 | step | result |
 |---|---|
 | preview before unpinning | eligible, one artifact, action `retain`, no destination |
-| preview after unpinning | eligible, zero blockers, `destination_root` `dev/archive/41d07c6b-usability`, action `move` |
+| preview after unpinning | eligible, zero blockers, `destination_root` `.jit/docs/41d07c6b-usability`, action `move` |
 | in-content citation warnings | 0, confirmed independently by grepping the configured scan roots for the path outside `dev/archive` and this epic's own records |
 | execution | `2 publication(s), 1 reference change(s), 1 source deletion(s)`, exit 0 |
 
 Afterwards the artifact is at
-`dev/archive/41d07c6b-usability/active/fdb039ee-modular-document-rendering.md`, the source is
+`.jit/docs/41d07c6b-usability/active/fdb039ee-modular-document-rendering.md`, the source is
 absent, the `.jit-container` marker holds `41d07c6b-24ff-4d4d-8f7f-56daba93bfd7`, the document
 reference resolves to the new path, and `41d07c6b` retired to `archived`.
 

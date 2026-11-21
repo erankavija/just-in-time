@@ -111,7 +111,7 @@ explicitly. `dev/` also holds 3 loose files (`index.md`, `authoring-conventions.
 ```
 eligible: false
 policy_status: "configured"
-destination_root: "dev/archive/1cc809de-repository-state-quality"
+destination_root: ".jit/docs/1cc809de-repository-state-quality"
 action_counts: {"move":2,"copy":1,"retain":24,"block":0,
                 "already_archived":3,"pending_deletions":2}
 count: 27
@@ -125,7 +125,7 @@ warnings: []
 
 Exactly the three blockers claimed — the architecture document, the successor deck, and the
 tombstone. Two artifact-level warnings also present, neither blocking:
-`dev/archive/features/cdc840ad/showcase/talk.html` → `external-edge`;
+`.jit/docs/cdc840ad-repository-materialization/showcase/talk.html` → `external-edge`;
 `dev/presentations/1cc809de/vendor/reveal.js/reveal.css` → `dynamic-loading-suspected`.
 
 Document preview on a deck owned by a terminal issue —
@@ -264,8 +264,8 @@ boundary — hence the mid-word `...-directory-n`.
 
 | Directory | Slug source | Marker | REQ-07 action |
 |---|---|---|---|
-| `dev/archive/7d3a3a47` | **bare short id** (legacy, predates a9b5dd08) | `7d3a3a47-c03c-473d-b1c2-c89eefcc9bbc` | none — already conformant |
-| `dev/archive/a9b5dd08-use-strategic-label-slugs-in-archive-directory-n` | **TITLE FALLBACK** | `a9b5dd08-c6ae-4add-99f1-275289e43f0c` | rename to `dev/archive/a9b5dd08` |
+| `.jit/docs/7d3a3a47` | **bare short id** (legacy, predates a9b5dd08) | `7d3a3a47-c03c-473d-b1c2-c89eefcc9bbc` | none — already conformant |
+| `dev/archive/a9b5dd08-use-strategic-label-slugs-in-archive-directory-n` | **TITLE FALLBACK** | `a9b5dd08-c6ae-4add-99f1-275289e43f0c` | rename to `.jit/docs/a9b5dd08` |
 
 **Exactly one directory requires renaming.** The 5 hand-made semantic directories are not
 short-id-shaped and carry no marker, so they are out of scope per D-9.
@@ -273,7 +273,7 @@ short-id-shaped and carry no marker, so they are out of scope per D-9.
 Pleasing detail for the plan: a9b5dd08 is `type:enhancement`, and `.jit/config.toml`'s
 `[type_hierarchy.label_associations]` maps only `epic`/`milestone`/`story`. So it has no
 membership namespace, meaning under REQ-07's no-fallback rule its name becomes the bare
-`dev/archive/a9b5dd08` — **which is exactly the shape the resolver already supports as
+`.jit/docs/a9b5dd08` — **which is exactly the shape the resolver already supports as
 `legacy_root`** (`artifact_classifier.rs:241-249`). The rename converges on an existing
 supported shape rather than inventing one.
 
@@ -290,7 +290,7 @@ relationship to the directory name.
   immediate children and matches
   `ArtifactEvidence::File(owner) if owner.trim_ascii() == container_id.as_bytes()` (`:222`).
 - Confirmed on disk: `dev/archive/a9b5dd08-use-strategic-label-slugs-in-archive-directory-n/.jit-container`
-  contains `a9b5dd08-c6ae-4add-99f1-275289e43f0c`; `dev/archive/7d3a3a47/.jit-container`
+  contains `a9b5dd08-c6ae-4add-99f1-275289e43f0c`; `.jit/docs/7d3a3a47/.jit-container`
   contains `7d3a3a47-c03c-473d-b1c2-c89eefcc9bbc`.
 - The doc comment at `artifact_classifier.rs:136` states the contract: *"Its `.jit-container`
   marker names this exact full container id."*
@@ -348,8 +348,8 @@ scan of arbitrary prose path mentions. REQ-08 needs to decide what counts as a "
 | Precedent | Confirmed |
 |---|---|
 | `dev/presentations/<short-id>/` | 4 instances: `1cc809de/`, `2e926e39/`, `9b7b5f9c/`, `cdc840ad/` |
-| `dev/archive/features/<short-id>/` | 4 instances: `25064508/`, `2821e177/`, `cdc840ad/`, `dbe1e821/` |
-| planner `<short-id>-<slug>/` | `preferred_container_destination_root`, `artifact_classifier.rs:1054-1081`; on disk `dev/archive/a9b5dd08-...` and legacy `dev/archive/7d3a3a47/` |
+| `dev/unowned/archive/features/<short-id>/` | 4 instances: `25064508/`, `2821e177/`, `cdc840ad/`, `dbe1e821/` |
+| planner `<short-id>-<slug>/` | `preferred_container_destination_root`, `artifact_classifier.rs:1054-1081`; on disk `.jit/docs/a9b5dd08-...` and legacy `.jit/docs/7d3a3a47/` |
 
 D-2 cites `dev/archive/features/25064508/` as the filename model. That directory is
 **conformant**: `completion-report.md`, `plan.md`, `progress.json`, `dogfood-9ac9fdac.md`,
@@ -459,7 +459,7 @@ retention-window-and-category-subfolder lifecycle that contradicts the shipped m
 (`cli-commands.md:255-256` says archival "has no age, retention, category, suggestion, or
 default target behavior"; `:299` gives the real `<archive_root>/<container-short-id>-<slug>/`
 destination). `dev/authoring-conventions.md` contradicts **itself**: `:65-71` shows
-`mv dev/active/... dev/archive/features/` while `:279-280` states "archival has no category
+`mv dev/active/... dev/unowned/archive/features/` while `:279-280` states "archival has no category
 input."
 
 ---
@@ -635,7 +635,7 @@ REQ-02's acceptance test — it already asserts the negative on this exact block
   decision**, not a bug fix. The plan should say so; `a9b5dd08` passed `code-review` and
   `doc-review`. Its REQ-03 (freeze the name at first archive) and REQ-04 (adopt legacy id-only
   directories with no migration) are what make the single rename safe.
-- **`dev/archive/7d3a3a47/active/7d3a3a47-plan.md`** — the archival mechanism's own design.
+- **`.jit/docs/7d3a3a47/active/7d3a3a47-plan.md`** — the archival mechanism's own design.
   **D-12** (`:90-109`): the destination is one container-owned directory mirroring the
   repository-relative source subtree — rationale is relative-offset preservation,
   collision-freedom, and invertibility for rerun convergence. **D-21** (`:766-773`): archival
@@ -815,7 +815,7 @@ All 31 `dev/active` occurrences under `profiles/` mirror the `.agents/skills` ro
 | `scripts/rust-build-budget.sh:34,142,165`, `scripts/cargo-ci.sh:88`, `CHANGELOG.md:43,85`, `dev/TESTING.md:255` | `dev/active/73482aa1-rust-build-efficiency.md` | **(c)** live cross-references to one existing file — **6 references that break if 73482aa1 is archived under REQ-09** |
 | `scripts/docs-check-citations.sh:29` | ``(`dev/active/<plan>.md` §2, M3)`` | (b) |
 | `CLAUDE.md:100`, `AGENTS.md:100` | `dev/vision/9db27a3a-charter.md` | (c) projection source |
-| `dev/authoring-conventions.md:68,69` | `mv dev/active/authentication-design.md dev/archive/features/` | (b) **stale**, contradicts `:279-280` |
+| `dev/authoring-conventions.md:68,69` | `mv dev/active/authentication-design.md dev/unowned/archive/features/` | (b) **stale**, contradicts `:279-280` |
 | `dev/authoring-conventions.md:245,268,271,290,310,322-323,332,344-345` | `dev/active/...` samples | (b) |
 | `web/src`, `mcp-server/src` | — | **no hits** |
 
@@ -973,7 +973,7 @@ The `.jit-container` marker holds only the full container UUID
 directory. Reword to assert the marker **remains valid and continues to resolve the renamed
 directory**, and note that REQ-07's real scope is **one** directory
 (`dev/archive/a9b5dd08-use-strategic-label-slugs-in-archive-directory-n` →
-`dev/archive/a9b5dd08`). Also confirm the plan should record that REQ-07 **reverses a shipped,
+`.jit/docs/a9b5dd08`). Also confirm the plan should record that REQ-07 **reverses a shipped,
 reviewed decision** (a9b5dd08's own REQ-05 introduced this fallback).
 
 **Q6 (REQ-10) — scope is 3x the implied size.**
@@ -1097,7 +1097,7 @@ three epics — `epic:jit-project-lead` → **f2532a2d**, `epic:core-maintenance
 ```
 jit archive container f2532a2d --json
   eligible: false | policy: configured | count: 173
-  destination_root: dev/archive/f2532a2d-jit-project-lead
+  destination_root: .jit/docs/f2532a2d-jit-project-lead
   action_counts: {move:11, copy:90, retain:47, block:25, already_archived:1, pending_deletions:11}
   TARGET blockers: 26 (all unmanaged-selected-root)
     .agents/skills/jit-execution-lead/trigger_eval.json
@@ -1129,7 +1129,7 @@ jit archive container f2532a2d --json
 
 jit archive container 6eb585bc --json
   eligible: false | policy: configured | count: 140
-  destination_root: dev/archive/6eb585bc-core-maintenance
+  destination_root: .jit/docs/6eb585bc-core-maintenance
   action_counts: {move:15, copy:90, retain:10, block:25, already_archived:6, pending_deletions:15}
   TARGET blockers: 6 (all unmanaged-selected-root)
     CHANGELOG.md
@@ -1141,7 +1141,7 @@ jit archive container 6eb585bc --json
 
 jit archive container 2d109173 --json
   eligible: false | policy: configured | count: 139
-  destination_root: dev/archive/2d109173-docs-exhaustive-audit
+  destination_root: .jit/docs/2d109173-docs-exhaustive-audit
   action_counts: {move:16, copy:90, retain:8, block:25, already_archived:6, pending_deletions:16}
   TARGET blockers: 1 (unmanaged-selected-root)
     scripts/docs-check-selftest.sh

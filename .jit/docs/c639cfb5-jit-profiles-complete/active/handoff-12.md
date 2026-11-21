@@ -58,7 +58,7 @@
 - **`codex exec` hangs on stdin.** This session dispatched a read-only investigation of the REQ-12 question; it produced zero bytes in four hours and was killed. Pitfall 10 in `progress.json` already recorded this and the lead dispatched it anyway. **The REQ-12 finding therefore rests on the lead's own trace with no independent check** — noted in its record.
 - **Do not let a documentation sweep touch `dev/active/**` or `dev/archive/**`.** Still in force. A prior session's sweep rewrote seven handoffs and was reverted in full. This session's Tier 2.5 sweeps hit those paths repeatedly and correctly left them; the rework instruction to the `0708d692` worker bounded its sweep explicitly for this reason.
 - **`jit gate status` reads the `.jit` of the checkout you run it from.** A gate evaluated in a worker's worktree writes its record there, and querying from main reports "has not been run yet". Query from the same tree.
-- **Every measurement in `dev/archive/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md` is obsolete** (owner, 2026-08-13). Its baseline table records 92 GiB `target/`, 19 GiB incremental, 140 integration targets, 712 executables; the tree now reports 10 targets and 14 executables. **Five sites still cite it as their justification** — see the open question below. Do not cite it as current, and do not add new citations to it.
+- **Every measurement in `.jit/docs/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md` is obsolete** (owner, 2026-08-13). Its baseline table records 92 GiB `target/`, 19 GiB incremental, 140 integration targets, 712 executables; the tree now reports 10 targets and 14 executables. **Five sites still cite it as their justification** — see the open question below. Do not cite it as current, and do not add new citations to it.
 - Prior handoffs' traps otherwise remain in force. **Superseded from handoff-11: the `flock -o` trap, the three-lock protocol, the "gate a freshly merged worktree twice" remedy** (replaced by `0708d692`'s fix), **and the `find … -name incremental -not -empty` check** (already retired there, now removed from the gate entirely).
 
 ## Open questions needing invoker input
@@ -79,6 +79,6 @@
 - Next issues: `jit issue show 0708d692`, `jit issue show 5a3ecba0`, `jit issue show cb26de35`
 - Planning docs in this directory: `plan.md`, `breakdown.json`, `progress.json`, `investigation.md`, `c639cfb5-research.md`
 - Gate determinism evidence: `dev/benchmarks/cold-warm-verdict-0708d692/README.md` plus its `raw/` runs — cold and warm verdicts, the attribution of the cold penalty, and the deliberate suite-lengthening regression
-- Obsolete but still cited: `dev/archive/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md`
+- Obsolete but still cited: `.jit/docs/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md`
 - Threat model binding `b3d92595`: `dev/active/15cc28c5/15cc28c5-threat-model.md` — the archive digest establishes integrity, not authenticity; no documentation may describe it as proof of origin
 - Charter: `dev/vision/9db27a3a-charter.md`

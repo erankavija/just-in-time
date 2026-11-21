@@ -299,4 +299,4 @@ flowchart LR
 
 - [Investigation](investigation.md) holds the consumer sweeps, primitive verification and option analyses for gate runs, leases and claims, and the event log, archive, search and history boundary.
 - [Drift audit](drift-audit.md) holds the audit of every issue body against the code at 804acc4d6, including the REQ-08 reachable-state table.
-- [Format 3 window](../../archive/3d9a0ce3-lead-friction/active/format3-window.sh) is the precedent for `format-rewrite-tooling`.
+- [Format 3 window](../../../3d9a0ce3-lead-friction/active/format3-window.sh) is the precedent for `format-rewrite-tooling`.

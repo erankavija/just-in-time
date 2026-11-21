@@ -2,7 +2,7 @@
   {
     "key": "layout-binding",
     "title": "Reject incompatible repository layout bindings",
-    "description": "One fallible binding API cutover includes its mechanically migrated implementations and inventoried callers.\n\n## Background\n\n`IssueStore::configure_repository_layout` and `CommandExecutor::with_layout` currently bind without returning mismatch errors. The investigation inventories implementations and callers.\n\n## Success Criteria\n\n- [hard] REQ-01: Layout binding returns an error before side effects when roots differ, preserving same-root refresh and recovery ordering; callers propagate errors and tests cover mismatch and same-root binding.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "One fallible binding API cutover includes its mechanically migrated implementations and inventoried callers.\n\n## Background\n\n`IssueStore::configure_repository_layout` and `CommandExecutor::with_layout` currently bind without returning mismatch errors. The investigation inventories implementations and callers.\n\n## Success Criteria\n\n- [hard] REQ-01: Layout binding returns an error before side effects when roots differ, preserving same-root refresh and recovery ordering; callers propagate errors and tests cover mismatch and same-root binding.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -43,7 +43,7 @@
   {
     "key": "watch-paths",
     "title": "Centralize watcher path selection",
-    "description": "The storage predicate and its watcher consumer form one small behavior cutover.\n\n## Success Criteria\n\n- [hard] REQ-01: The storage-owned predicate derives watched paths from storage constants, includes config.toml, and emits configuration changes; watcher tests cover included and unrelated paths.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "The storage predicate and its watcher consumer form one small behavior cutover.\n\n## Success Criteria\n\n- [hard] REQ-01: The storage-owned predicate derives watched paths from storage constants, includes config.toml, and emits configuration changes; watcher tests cover included and unrelated paths.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -82,7 +82,7 @@
   {
     "key": "config-refresh",
     "title": "Reload browser hierarchy on configuration events",
-    "description": "One event-triggered hierarchy reload and its browser test form one behavior.\n\n## Success Criteria\n\n- [hard] REQ-01: A configuration change reloads hierarchy from the fresh configuration path; browser tests cover changed hierarchy after an event.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "One event-triggered hierarchy reload and its browser test form one behavior.\n\n## Success Criteria\n\n- [hard] REQ-01: A configuration change reloads hierarchy from the fresh configuration path; browser tests cover changed hierarchy after an event.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -168,7 +168,7 @@
   {
     "key": "executor-offload",
     "title": "Offload executor work in server handlers",
-    "description": "One server helper and its route-wide migration establish the runtime isolation property.\n\n## Background\n\nThe server already maps classified errors through `reject`; keep classification there while moving synchronous executor work off async workers.\n\n## Success Criteria\n\n- [hard] REQ-01: Every executor-reaching handler uses one server-owned blocking execution helper, mapping errors through the existing reject and classifier; multiple calls within a request share one offloaded closure.\n- [hard] REQ-02: Tests cover offload and error mapping.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "One server helper and its route-wide migration establish the runtime isolation property.\n\n## Background\n\nThe server already maps classified errors through `reject`; keep classification there while moving synchronous executor work off async workers.\n\n## Success Criteria\n\n- [hard] REQ-01: Every executor-reaching handler uses one server-owned blocking execution helper, mapping errors through the existing reject and classifier; multiple calls within a request share one offloaded closure.\n- [hard] REQ-02: Tests cover offload and error mapping.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -210,7 +210,7 @@
   {
     "key": "semantic-search",
     "title": "Unify issue and linked-document search",
-    "description": "Unify semantic issue and linked-document search for HTTP and the browser while preserving raw repository search as a distinct CLI capability.\n\n## Background\n\n`QueryOps::search_issues_with_filters` owns issue search today. HTTP currently uses ripgrep on serialized issue records; top-level `jit search` intentionally searches raw repository files and history.\n\n## Success Criteria\n\n- [hard] REQ-01: The existing issue-search computation serves both `jit issue search` and HTTP semantic issue matches over ID, title and description; default issue search retains case-insensitive whole-query substring, ID prefix and filters.\n- [hard] REQ-02: HTTP regex and case options apply to semantic issue fields and linked-document content, while ripgrep never reads serialized issue records for this HTTP search; an empty linked-document path list does not broaden the search.\n- [hard] REQ-03: Top-level `jit search` retains its raw-file and history corpus and existing regex, glob, case, context and limit behavior; shared ripgrep machinery is reused. Documentation distinguishes the raw search capability from semantic issue and document search.\n- [hard] REQ-04: Focused tests cover semantic matches, HTTP options, linked-document empty paths and preservation of raw history search.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "Unify semantic issue and linked-document search for HTTP and the browser while preserving raw repository search as a distinct CLI capability.\n\n## Background\n\n`QueryOps::search_issues_with_filters` owns issue search today. HTTP currently uses ripgrep on serialized issue records; top-level `jit search` intentionally searches raw repository files and history.\n\n## Success Criteria\n\n- [hard] REQ-01: The existing issue-search computation serves both `jit issue search` and HTTP semantic issue matches over ID, title and description; default issue search retains case-insensitive whole-query substring, ID prefix and filters.\n- [hard] REQ-02: HTTP regex and case options apply to semantic issue fields and linked-document content, while ripgrep never reads serialized issue records for this HTTP search; an empty linked-document path list does not broaden the search.\n- [hard] REQ-03: Top-level `jit search` retains its raw-file and history corpus and existing regex, glob, case, context and limit behavior; shared ripgrep machinery is reused. Documentation distinguishes the raw search capability from semantic issue and document search.\n- [hard] REQ-04: Focused tests cover semantic matches, HTTP options, linked-document empty paths and preservation of raw history search.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -254,7 +254,7 @@
   {
     "key": "browser-search",
     "title": "Use server search results in browser",
-    "description": "One search hook replaces the local scorer and guards stale responses.\n\n## Success Criteria\n\n- [hard] REQ-01: Browser uses server issue and linked-document matches, preserves navigation, and ignores stale in-flight results after query or version changes; the App passes its SSE version to the hook and routes issue matches to issue details and document matches to the viewer. Actual asynchronous hook tests cover out-of-order completion; obsolete scorer-only tests are removed or replaced.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "One search hook replaces the local scorer and guards stale responses.\n\n## Success Criteria\n\n- [hard] REQ-01: Browser uses server issue and linked-document matches, preserves navigation, and ignores stale in-flight results after query or version changes; the App passes its SSE version to the hook and routes issue matches to issue details and document matches to the viewer. Actual asynchronous hook tests cover out-of-order completion; obsolete scorer-only tests are removed or replaced.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -298,7 +298,7 @@
   {
     "key": "documents",
     "title": "Converge document operation adapters",
-    "description": "One command method family and its CLI and HTTP adapters converge after the external Git primitives land.\n\n## Background\n\n`DocumentOps` currently has parallel content, history and diff methods; the Git owner supplies version selection and Git primitives.\n\n## Success Criteria\n\n- [hard] REQ-01: CLI and HTTP consume one core content, history and diff method family, removing obsolete parallel methods.\n- [hard] REQ-02: Preserve binary bytes, linked-document validation, working-tree edits for unpinned documents and supported HTTP diff; tests compare selected-version bytes and exercise diff.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "One command method family and its CLI and HTTP adapters converge after the external Git primitives land.\n\n## Background\n\n`DocumentOps` currently has parallel content, history and diff methods; the Git owner supplies version selection and Git primitives.\n\n## Success Criteria\n\n- [hard] REQ-01: CLI and HTTP consume one core content, history and diff method family, removing obsolete parallel methods.\n- [hard] REQ-02: Preserve binary bytes, linked-document validation, working-tree edits for unpinned documents and supported HTTP diff; tests compare selected-version bytes and exercise diff.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -342,7 +342,7 @@
   {
     "key": "api-pruning",
     "title": "Remove explicitly unused API routes and client methods",
-    "description": "One bounded HTTP and web client removal includes matching result type reuse.\n\n## Success Criteria\n\n- [hard] REQ-01: Remove /status, /config/strategic-types, /changes and /gates/:key and the currently unused `getStatus`, `getGateDefinition` and `getDocumentDiff` web methods; preserve /issues, /health and HTTP document diff. Keep `listIssues` while App still calls it; its removal belongs to the graph-summary cutover.\n- [hard] REQ-02: Reuse matching core response types and cover route presence and removal.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "One bounded HTTP and web client removal includes matching result type reuse.\n\n## Success Criteria\n\n- [hard] REQ-01: Remove /status, /config/strategic-types, /changes and /gates/:key and the currently unused `getStatus`, `getGateDefinition` and `getDocumentDiff` web methods; preserve /issues, /health and HTTP document diff. Keep `listIssues` while App still calls it; its removal belongs to the graph-summary cutover.\n- [hard] REQ-02: Reuse matching core response types and cover route presence and removal.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -386,7 +386,7 @@
   {
     "key": "server-modules",
     "title": "Compile server modules through the library",
-    "description": "The binary imports its existing library modules and drops unused manifest dependencies.\n\n## Success Criteria\n\n- [hard] REQ-01: The binary imports library modules without redeclaring them; unused server dependencies are removed and existing server tests compile and run once.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "The binary imports its existing library modules and drops unused manifest dependencies.\n\n## Success Criteria\n\n- [hard] REQ-01: The binary imports library modules without redeclaring them; unused server dependencies are removed and existing server tests compile and run once.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -423,7 +423,7 @@
   {
     "key": "raw-responses",
     "title": "Unify raw document response construction",
-    "description": "One server response builder owns MIME and percent codec consolidation.\n\n## Success Criteria\n\n- [hard] REQ-01: Raw documents use one response builder, mime_guess and one percent codec while preserving HTML base injection, CSP and traversal rejection; tests cover binary MIME, HTML and invalid paths.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "One server response builder owns MIME and percent codec consolidation.\n\n## Success Criteria\n\n- [hard] REQ-01: Raw documents use one response builder, mime_guess and one percent codec while preserving HTML base injection, CSP and traversal rejection; tests cover binary MIME, HTML and invalid paths.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -466,7 +466,7 @@
   {
     "key": "graph-summary",
     "title": "Use unfiltered graph summaries for browser metadata",
-    "description": "The browser replaces the issue-list metadata source with unfiltered graph summaries.\n\n## Success Criteria\n\n- [hard] REQ-01: Change events no longer request /issues; full unfiltered graph summaries provide labels and dependency titles even when graph filters hide nodes. Remove `listIssues` and its test with the final App caller, after the search scorer has been replaced.\n- [hard] REQ-02: Tests cover filtered dependencies and refresh.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "The browser replaces the issue-list metadata source with unfiltered graph summaries.\n\n## Success Criteria\n\n- [hard] REQ-01: Change events no longer request /issues; full unfiltered graph summaries provide labels and dependency titles even when graph filters hide nodes. Remove `listIssues` and its test with the final App caller, after the search scorer has been replaced.\n- [hard] REQ-02: Tests cover filtered dependencies and refresh.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [
@@ -511,7 +511,7 @@
   {
     "key": "layout-indexes",
     "title": "Index graph layout and refresh passes",
-    "description": "Two existing graph bulk passes replace repeated lookups with pass-local indexes.\n\n## Success Criteria\n\n- [hard] REQ-01: Build node and cluster indexes once per bulk pass so GraphView and clusterAwareLayout avoid per-node array searches; tests preserve layout and refresh behavior without adding container selection policy.\n\n## Notes\n\nSee `dev/active/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
+    "description": "Two existing graph bulk passes replace repeated lookups with pass-local indexes.\n\n## Success Criteria\n\n- [hard] REQ-01: Build node and cluster indexes once per bulk pass so GraphView and clusterAwareLayout avoid per-node array searches; tests preserve layout and refresh behavior without adding container selection policy.\n\n## Notes\n\nSee `.jit/docs/0f8efc37-frontends-share-core/plan.md` and its linked investigation for scope and existing consumers.\n",
     "type": "task",
     "priority": "normal",
     "labels": [

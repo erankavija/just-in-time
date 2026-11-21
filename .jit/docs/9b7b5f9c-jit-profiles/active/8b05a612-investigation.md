@@ -24,7 +24,7 @@
 
 ### Docker topology being removed
 
-Implementation and automation consumers are `Dockerfile`, `docker/Dockerfile.api`, `docker/Dockerfile.web`, `docker/Dockerfile.cli`, `docker/entrypoint.sh`, `docker/nginx.conf`, `docker-compose.yml`, `.github/workflows/docker.yml`, `scripts/test-podman.sh`, and `scripts/validate-setup.sh`. User-facing consumers are `INSTALL.md` and `docs/how-to/deployment.md`; historical references that must remain historical, not be mechanically rewritten, occur in `dev/archive/2d109173-handoff-4.md`, `dev/archive/2d109173-investigation.md`, `dev/archive/2d109173-progress.json`, `dev/archive/9ac9fdac-handoff.md`, and `dev/archive/studies/getting-started-complete.md`. Incidental `/data` strings in archive/storage tests are not Docker topology consumers and must not be renamed.
+Implementation and automation consumers are `Dockerfile`, `docker/Dockerfile.api`, `docker/Dockerfile.web`, `docker/Dockerfile.cli`, `docker/entrypoint.sh`, `docker/nginx.conf`, `docker-compose.yml`, `.github/workflows/docker.yml`, `scripts/test-podman.sh`, and `scripts/validate-setup.sh`. User-facing consumers are `INSTALL.md` and `docs/how-to/deployment.md`; historical references that must remain historical, not be mechanically rewritten, occur in `dev/archive/2d109173-handoff-4.md`, `dev/archive/2d109173-investigation.md`, `dev/archive/2d109173-progress.json`, `dev/archive/9ac9fdac-handoff.md`, and `dev/unowned/archive/studies/getting-started-complete.md`. Incidental `/data` strings in archive/storage tests are not Docker topology consumers and must not be renamed.
 
 ### Repeated install/deploy/MCP/Docker/version prose
 

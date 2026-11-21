@@ -66,7 +66,7 @@ All twenty-one are recorded in `progress.json` `escalations`. Session 8 raised E
 - ce053478, 19e7298a, 2d4fda72, 48e4f65c, 7226f00b, b7c99dcb, 434a60b7 — remediation and spike tasks created under POL-01 or for measurement (sessions 1–6).
 - 8559f529 — a record rejects an overlapping operation set (session 2).
 - dd1b984c — lock and identity writes never create an absent data root (session 8, SP-28).
-- adb5e9df — remove the unqualified `satisfies` form. Filed by the gf2 session and parented under milestone v1.0, not this epic. This repository's 678 labels were migrated with `dev/active/adb5e9df/migrate-satisfies.py`.
+- adb5e9df — remove the unqualified `satisfies` form. Filed by the gf2 session and parented under milestone v1.0, not this epic. This repository's 678 labels were migrated with `.jit/docs/adb5e9df/migrate-satisfies.py`.
 
 ## Open items for v1.0 triage (surfaced, not named by any criterion)
 

@@ -550,7 +550,7 @@
       "issue": "c140921c",
       "status": "done_2026-11-06",
       "subject": "Preserve originalrevisionexpression beforepeeling canonicalcommit",
-      "ruling": "Approved optionA four-file shared resolver correction; durable dev/active/c140921c/revision-producer-plan.md. Implementation waits for explicit floor/runtime approval and a273 landed+Done. d9 and933 actual producer prerequisites recorded. Snapshot uses code_checkout; explicit 504 Done prerequisite recorded after steward approval. 2026-11-06: floor/runtime approved by user (via steward); 504 Done. Remaining prerequisite: a273667c Done. 2026-11-06 steward 9b: footprint extended to a fifth file, crates/jit/src/storage/repository_state_store_tests.rs, limited to the two pinned-capture process assertions (~1750, ~1915): identify the resolution child as the shared cat-file --batch-check -Z Types session with one shared predicate form, counts unchanged; missed file per plan lines 68/99, not new scope. 2026-11-06 steward 9b: sixth (final for this class) file crates/jit/tests/cli_query_graph/check_links_tests.rs, assertion at line 741 only: exactly 2 cat-file --batch-check -Z children (resolution session + presence batch; per-asset regression gives 4), shared predicate form. Any further argv-shape failure: sweep all and send one list."
+      "ruling": "Approved optionA four-file shared resolver correction; durable .jit/docs/c140921c/revision-producer-plan.md. Implementation waits for explicit floor/runtime approval and a273 landed+Done. d9 and933 actual producer prerequisites recorded. Snapshot uses code_checkout; explicit 504 Done prerequisite recorded after steward approval. 2026-11-06: floor/runtime approved by user (via steward); 504 Done. Remaining prerequisite: a273667c Done. 2026-11-06 steward 9b: footprint extended to a fifth file, crates/jit/src/storage/repository_state_store_tests.rs, limited to the two pinned-capture process assertions (~1750, ~1915): identify the resolution child as the shared cat-file --batch-check -Z Types session with one shared predicate form, counts unchanged; missed file per plan lines 68/99, not new scope. 2026-11-06 steward 9b: sixth (final for this class) file crates/jit/tests/cli_query_graph/check_links_tests.rs, assertion at line 741 only: exactly 2 cat-file --batch-check -Z children (resolution session + presence batch; per-asset regression gives 4), shared predicate form. Any further argv-shape failure: sweep all and send one list."
     },
     {
       "issue": "5046408a",
@@ -1067,13 +1067,13 @@
     "9ecde705 Done and lease released after actual stable merged Cargo; next source owner notified directly.",
     "Wave5 complete; currentwave6. 9ec Done8aa3f60a0 afteractualmergedCargo fa6ff02f. a273concretedecisionpackage sent to steward, who ispresentinguserdecision; no time/unrelatedmessage countsapproval. c140 sharedresolver differentialconfirmed for:/message selectors includingLF; researchproposalpending. Frontendpriority1ac then933 oncea273Done.",
     "Stewardfbpolicyruling: mutationguard uses supplied data-history paths.git(); relocatedcodecheckout mustnotlendhistory to externalnonGitstore. Existingownerassertion preserved, rootwrite_checkoutinferencewithdrawn.504planner mustpreserveseparatedatahistory/codeevidenceauthorities. 504claimedplanningonly perDEC04/23 outside53manifest/REQcredit, Terrahighdesignthenindependentreview/stewardacceptance. c0ea checkpointclaimed forcriteriaaudit+cargo/holisticgatesin isolation, no source-slotreservation.",
-    "Steward-approved post-plan d9ba0029 semantic correction: unchanged original revision -> shared canonical commit resolution -> canonical commit:path in one child; erroneous suffix-first expression contract corrected, availability/error rules retained. Added actual c140921c prerequisite with no cycle, reduced transitive d68150e2 edge; no redundant a273 edge. Producer must land/gate before archive dispatch. Rationale: dev/active/c140921c/revision-producer-plan.md.",
+    "Steward-approved post-plan d9ba0029 semantic correction: unchanged original revision -> shared canonical commit resolution -> canonical commit:path in one child; erroneous suffix-first expression contract corrected, availability/error rules retained. Added actual c140921c prerequisite with no cycle, reduced transitive d68150e2 edge; no redundant a273 edge. Producer must land/gate before archive dispatch. Rationale: .jit/docs/c140921c/revision-producer-plan.md.",
     "fb guard authority correction: initial lead brief inferred write_checkout incorrectly; original git-absent assertion failed and was preserved. Steward directed paths.git data-history; withdrawn invalid external-store refusal expectation removed, final40worktreeCLI passed. Initial and corrected evidence retained.",
     "fb5e8e8d Done and lease released after actual stable merged Cargo; next source owner notified directly.",
     "Steward approved933ff852 -> c140921c after cycle/redundancy check: existing libgit2 read_file_from_git resolves original expression then peels, so two-version one-child migration uses shared reader resolution and canonical commit:path. No criteria weakening/private resolver;1ac retains existing prerequisites. Frontend parked chain now includes c140.",
     "504 independentR1FAIL identified missing original-root redo authority; steward acceptedD26 recorded1d487be2e. Revisedplan inR2review, implementation held for independentPASS+steward exact-footprint acceptance. Main source boundary released afterfbclosure0c83d3d4f; c0ea isolated clean rebuild running.",
     "c0ea checkpoint Done after actual clean Cargo and independent holisticPASS; seeded artifact failures3d160332/ffdc3aee and cached failurec5ff62bc preserved. Local target cleanup resolved E0463/E0460 without source edits. Tracker-only landing adds no production change; mandatory merged-source policy not triggered.",
-    "504 designR3PASS: allR1/R2findingsclosed atdesignlevel underD26/D27. Durable design andall3reviews in dev/active/5046408a linked. No implementation yet; awaiting steward exact-footprint acceptance. Initial doclink lacked lead actor and failed; retried successfully with owning actor before commit/validation.",
+    "504 designR3PASS: allR1/R2findingsclosed atdesignlevel underD26/D27. Durable design andall3reviews in .jit/docs/5046408a linked. No implementation yet; awaiting steward exact-footprint acceptance. Initial doclink lacked lead actor and failed; retried successfully with owning actor before commit/validation.",
     "Steward accepted504 exact reviewed design footprint and authorized Astra/xhigh primary implementation owner, with test-first owning crash/admission/policy matrix and mandatory D25 held-writer/no-reader-replay checks. All implementation remains isolated; no manifest fanout or Git-floor change.",
     "Live checkpoint handoff-2.md records current holds, active504 source/docs ownership, completedfb/c0ea gates, D26/D27 design acceptance and tool traps. Work continues; no stop or pause requested.",
     "504 pinned APIs code_checkout (code), git (data), write_checkout/checkout_top_level (data or relocated coordination), with_worktree_root (code selection only, shared context). Primary reported44redo testsPASS +originalA/newB recoveryRED\u2192PASS. Consumer slice transferred after no-edit/current-check confirmation; docs complete. Ownership in design_acceptances supersedes live handoff2 worker snapshot.",
@@ -1639,8 +1639,8 @@
     "5046408a": {
       "status": "accepted_for_implementation",
       "authority": "Steward acceptance after original R3 PASS and diagnostics R2 PASS; D20/D25/D26/D27; one additional bounded implementation cycle3.",
-      "design": "dev/active/5046408a/design.md",
-      "review": "dev/active/5046408a/design-review-r3.md",
+      "design": ".jit/docs/5046408a/design.md",
+      "review": ".jit/docs/5046408a/design-review-r3.md",
       "footprint": "Implementation steps2\u20135 and named existing test owners; lease_enforcement_tests excluded unless necessary and reapproved. Any required extra file escalates before editing.",
       "primary_worker": "Astra/xhigh shared storage/bootstrap owner",
       "optional_worker": "Terra/high disjoint consumers/docs only after interfaces/ownership pinned; max3implementationworkers and no concurrent recovery-file edits",
@@ -1653,10 +1653,10 @@
       },
       "build_coordination": "One shared-tree Cargo owner at a time, primary arbitrates freeze slots; peer pauses edits and acknowledges before queueing; collect every check then coordinator releases edits. No concurrent recovery edits or cancelled checks.",
       "diagnostic_amendment": {
-        "proposal": "dev/active/5046408a/diagnostics-proposal.md",
+        "proposal": ".jit/docs/5046408a/diagnostics-proposal.md",
         "reviews": [
-          "dev/active/5046408a/diagnostics-design-review-r1.md",
-          "dev/active/5046408a/diagnostics-design-review-r2.md"
+          ".jit/docs/5046408a/diagnostics-design-review-r1.md",
+          ".jit/docs/5046408a/diagnostics-design-review-r2.md"
         ],
         "status": "accepted",
         "correction_files": 10,
@@ -1701,14 +1701,14 @@
       },
       "c140921c": {
         "head": "042767de992eaadcd60cc2069d4040d8a48ec210",
-        "status": " M crates/jit/src/commands/snapshot.rs\n M crates/jit/src/storage/git.rs\n?? dev/active/c140921c/\n",
+        "status": " M crates/jit/src/commands/snapshot.rs\n M crates/jit/src/storage/git.rs\n?? .jit/docs/c140921c/\n",
         "diff_sha256": "6191229166e88165617628f8e3fd60cc3270b76c93d5238b522dab57bc06901a",
         "untracked": {
-          "dev/active/c140921c/revision-producer-plan.md": "972e8235fcd5a9c595cf47106875484bc234aefd1837cc66c01781db42992b6e"
+          ".jit/docs/c140921c/revision-producer-plan.md": "972e8235fcd5a9c595cf47106875484bc234aefd1837cc66c01781db42992b6e"
         }
       }
     },
-    "evidence_archive": "dev/active/f4d9502a-git-cli-module/wind-down-evidence.tar.gz",
+    "evidence_archive": ".jit/docs/f4d9502a-git-cli-module/wind-down-evidence.tar.gz",
     "actor_dispatch": "NOT started; clean worktree and prepared brief only. Lease released; assignment/state retained.",
     "active_commands": [],
     "active_workers": [],
@@ -1802,5 +1802,5 @@
     "note": "every REQ credited by done children via satisfies labels; checkpoints 34bb375a and d28888f0 holistic-review PASS"
   },
   "status": "complete_2026-11-06",
-  "completion_report": "dev/active/f4d9502a-git-cli-module/completion-report.md"
+  "completion_report": ".jit/docs/f4d9502a-git-cli-module/completion-report.md"
 }

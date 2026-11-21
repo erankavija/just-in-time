@@ -23,24 +23,24 @@ Based on the documentation organization strategy, files are classified into:
 
 Documents that are completed and no longer actively referenced (can be archived immediately):
 
-**Refactorings (→ dev/archive/refactorings/):**
+**Refactorings (→ dev/unowned/archive/refactorings/):**
 1. `orchestrator-separation.md` - ✅ Completed 2025-11-30
 2. `refactoring-plan-binary-to-library.md` - ✅ Completed 2025-12-15
 3. `storage-abstraction.md` - ✅ Completed 2025-12-02
 4. `generic-dag-refactoring.md` - ✅ Completed 2025-12-02
 5. `state-model-refactoring.md` - Approved, may be in progress (check if done)
 
-**Bug Fixes (→ dev/archive/bug-fixes/):**
+**Bug Fixes (→ dev/unowned/archive/bug-fixes/):**
 1. `gate-enforcement-bug-analysis.md` - Completed bug analysis
 2. `test-warnings-resolution.md` - Completed resolution
 
-**Features (→ dev/archive/features/):**
+**Features (→ dev/unowned/archive/features/):**
 1. `json-schema-api.md` - Status: Complete
 2. `file-locking-design.md` - Complete (has companion usage guide)
 3. `file-locking-usage.md` - Complete (part of file locking feature)
 4. `search-implementation.md` - Completed implementation
 
-**Studies (→ dev/archive/studies/):**
+**Studies (→ dev/unowned/archive/studies/):**
 1. `label-hierarchy-audit-plan.md` - ✅ Completed audit
 2. `label-hierarchy-implementation-plan.md` - ✅ Completed implementation
 3. `type-hierarchy-enforcement-proposal.md` - Proposal (check if superseded)
@@ -49,7 +49,7 @@ Documents that are completed and no longer actively referenced (can be archived 
 6. `document-search-performance.md` - Status: Production Implementation (analysis done)
 7. `gate-preview-analysis.md` - Completed analysis
 
-**Sessions (→ dev/archive/sessions/):**
+**Sessions (→ dev/unowned/archive/sessions/):**
 1. `session-2025-12-02-complete.md` - December 2 session
 2. `session-2025-12-02-mcp-server.md` - December 2 session
 3. `session-2025-12-03-frontend.md` - December 3 session
@@ -135,7 +135,7 @@ Active/recent session notes (session-2025-12-21 and incomplete sessions):
 
 **Total: 2 files** (others archived)
 
-**Note:** Older completed sessions (Dec 2-15) moved to dev/archive/sessions/
+**Note:** Older completed sessions (Dec 2-15) moved to dev/unowned/archive/sessions/
 
 ### docs/ (Product Documentation)
 

@@ -8,7 +8,7 @@
 
 **Main baseline before this session:** `426fd7f6`
 
-**Progress authority:** `dev/active/b80e3c70-v1-release/progress.json`
+**Progress authority:** `.jit/docs/b80e3c70-v1-release/progress.json`
 
 ## Current state
 
@@ -78,6 +78,6 @@ Eight git worktrees exist under `.agents/worktrees/`, each carrying a full build
 
 - Epic: `jit issue show b80e3c70`
 - Next issue: `jit issue show f9af9788`
-- Progress: `dev/active/b80e3c70-v1-release/progress.json`
-- Prior handoff: `dev/active/b80e3c70-v1-release/handoff-4.md`
+- Progress: `.jit/docs/b80e3c70-v1-release/progress.json`
+- Prior handoff: `.jit/docs/b80e3c70-v1-release/handoff-4.md`
 - Container cutover smoke evidence: `dev/active/8b05a612-production-readiness/3a3b5704-container-cutover-smoke.md`

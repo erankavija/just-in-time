@@ -4,22 +4,22 @@ One section per archival execution, appended by the run that produced it. Each s
 
 Verified per run: every relocated artifact present at its destination and absent from its source, every mirrored artifact present at both, every retained artifact still at its source and carrying no reference change, no artifact with a live owner relocated, the container marker written, and an execution event recorded naming the destination root.
 
-## `14303b30` — dev/archive/14303b30-phase5-2
+## `14303b30` — .jit/docs/14303b30-phase5-2
 Issue `e536ea5a`. Plan eligible with no blockers. 8 relocated, 1 mirrored, 4 retained, 3 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| copy | `dev/active/json-output-standardization-plan.md` | `dev/archive/14303b30-phase5-2/active/json-output-standardization-plan.md` | 0db719b1 32f804f1(outside) |
-| move | `dev/active/bulk-operations-plan.md` | `dev/archive/14303b30-phase5-2/active/bulk-operations-plan.md` | 44104a30 |
-| move | `dev/active/ci-gate-integration-design.md` | `dev/archive/14303b30-phase5-2/active/ci-gate-integration-design.md` | 14303b30 |
-| move | `dev/active/gate-examples.md` | `dev/archive/14303b30-phase5-2/active/gate-examples.md` | 14303b30 |
-| move | `dev/active/gate-modification-flags-plan.md` | `dev/archive/14303b30-phase5-2/active/gate-modification-flags-plan.md` | 93d1caf7 |
-| move | `dev/active/quiet-mode-plan.md` | `dev/archive/14303b30-phase5-2/active/quiet-mode-plan.md` | ecc49a02 |
-| move | `dev/sessions/session-2025-12-21-short-hash-progress.md` | `dev/archive/14303b30-phase5-2/sessions/session-2025-12-21-short-hash-progress.md` | 003f9f83 7d6218cf 9072e447 |
-| move | `dev/sessions/session-2025-12-29-quiet-flag-implementation.md` | `dev/archive/14303b30-phase5-2/sessions/session-2025-12-29-quiet-flag-implementation.md` | ecc49a02 |
-| move | `dev/studies/short-hash-implementation-plan.md` | `dev/archive/14303b30-phase5-2/studies/short-hash-implementation-plan.md` | 003f9f83 |
+| copy | `dev/active/json-output-standardization-plan.md` | `.jit/docs/14303b30-phase5-2/active/json-output-standardization-plan.md` | 0db719b1 32f804f1(outside) |
+| move | `dev/active/bulk-operations-plan.md` | `.jit/docs/14303b30-phase5-2/active/bulk-operations-plan.md` | 44104a30 |
+| move | `dev/active/ci-gate-integration-design.md` | `.jit/docs/14303b30-phase5-2/active/ci-gate-integration-design.md` | 14303b30 |
+| move | `dev/active/gate-examples.md` | `.jit/docs/14303b30-phase5-2/active/gate-examples.md` | 14303b30 |
+| move | `dev/active/gate-modification-flags-plan.md` | `.jit/docs/14303b30-phase5-2/active/gate-modification-flags-plan.md` | 93d1caf7 |
+| move | `dev/active/quiet-mode-plan.md` | `.jit/docs/14303b30-phase5-2/active/quiet-mode-plan.md` | ecc49a02 |
+| move | `dev/sessions/session-2025-12-21-short-hash-progress.md` | `.jit/docs/14303b30-phase5-2/sessions/session-2025-12-21-short-hash-progress.md` | 003f9f83 7d6218cf 9072e447 |
+| move | `dev/sessions/session-2025-12-29-quiet-flag-implementation.md` | `.jit/docs/14303b30-phase5-2/sessions/session-2025-12-29-quiet-flag-implementation.md` | ecc49a02 |
+| move | `dev/studies/short-hash-implementation-plan.md` | `.jit/docs/14303b30-phase5-2/studies/short-hash-implementation-plan.md` | 003f9f83 |
 | retain | `dev/archive/bug-fixes/gate-enforcement-bug-analysis.md` | already under the archive root | 544fd21b |
 | retain | `dev/archive/bug-fixes/gate-preview-analysis.md` | already under the archive root | 3342dc7c |
 | retain | `dev/archive/bug-fixes/state-transition-feedback-design.md` | already under the archive root | 4ae60108 |
@@ -56,24 +56,24 @@ Issue `e536ea5a`. Plan eligible with no blockers. 8 relocated, 1 mirrored, 4 ret
 | `dev/active/8e071e18-breakdown.json:3777:6544` | `dev/studies/short-hash-implementation-plan.md` |
 | `dev/sessions/session-2026-01-01-example-md-migration.md:190:3` | `dev/active/gate-examples.md` |
 
-## `2821e177` — dev/archive/2821e177-addressing-v2
+## `2821e177` — .jit/docs/2821e177-addressing-v2
 Issue `39757bb3`. Plan eligible with no blockers. 11 relocated, 0 mirrored, 5 retained, 2 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/0efbc594-breakdown-spec.md` | `dev/archive/2821e177-addressing-v2/active/0efbc594-breakdown-spec.md` | 0efbc594 |
-| move | `dev/active/2821e177-2d2d-4b25-b64a-4f38723e7fe6-plan.md` | `dev/archive/2821e177-addressing-v2/active/2821e177-2d2d-4b25-b64a-4f38723e7fe6-plan.md` | 0b611ccf |
-| move | `dev/active/2821e177-investigation.md` | `dev/archive/2821e177-addressing-v2/active/2821e177-investigation.md` | 0b611ccf |
-| move | `dev/active/37506c12-breakdown-spec.md` | `dev/archive/2821e177-addressing-v2/active/37506c12-breakdown-spec.md` | 37506c12 |
-| move | `dev/active/637764ef-acceptance-evidence.md` | `dev/archive/2821e177-addressing-v2/active/637764ef-acceptance-evidence.md` | 637764ef |
-| move | `dev/active/71ebd1e8-breakdown-spec.md` | `dev/archive/2821e177-addressing-v2/active/71ebd1e8-breakdown-spec.md` | 71ebd1e8 |
-| move | `dev/active/7f22d6cf-breakdown-spec.md` | `dev/archive/2821e177-addressing-v2/active/7f22d6cf-breakdown-spec.md` | 7f22d6cf |
-| move | `dev/active/9a7106ae-breakdown-spec.md` | `dev/archive/2821e177-addressing-v2/active/9a7106ae-breakdown-spec.md` | 9a7106ae |
-| move | `dev/active/bb7d57a2-breakdown-spec.md` | `dev/archive/2821e177-addressing-v2/active/bb7d57a2-breakdown-spec.md` | bb7d57a2 |
-| move | `dev/studies/addressing-v2-item-use-cases.md` | `dev/archive/2821e177-addressing-v2/studies/addressing-v2-item-use-cases.md` | 2821e177 |
-| move | `dev/studies/addressing-v2-rule-gate-items.md` | `dev/archive/2821e177-addressing-v2/studies/addressing-v2-rule-gate-items.md` | 0b611ccf 2821e177 |
+| move | `dev/active/0efbc594-breakdown-spec.md` | `.jit/docs/2821e177-addressing-v2/active/0efbc594-breakdown-spec.md` | 0efbc594 |
+| move | `dev/active/2821e177-2d2d-4b25-b64a-4f38723e7fe6-plan.md` | `.jit/docs/2821e177-addressing-v2/active/2821e177-2d2d-4b25-b64a-4f38723e7fe6-plan.md` | 0b611ccf |
+| move | `dev/active/2821e177-investigation.md` | `.jit/docs/2821e177-addressing-v2/active/2821e177-investigation.md` | 0b611ccf |
+| move | `dev/active/37506c12-breakdown-spec.md` | `.jit/docs/2821e177-addressing-v2/active/37506c12-breakdown-spec.md` | 37506c12 |
+| move | `dev/active/637764ef-acceptance-evidence.md` | `.jit/docs/2821e177-addressing-v2/active/637764ef-acceptance-evidence.md` | 637764ef |
+| move | `dev/active/71ebd1e8-breakdown-spec.md` | `.jit/docs/2821e177-addressing-v2/active/71ebd1e8-breakdown-spec.md` | 71ebd1e8 |
+| move | `dev/active/7f22d6cf-breakdown-spec.md` | `.jit/docs/2821e177-addressing-v2/active/7f22d6cf-breakdown-spec.md` | 7f22d6cf |
+| move | `dev/active/9a7106ae-breakdown-spec.md` | `.jit/docs/2821e177-addressing-v2/active/9a7106ae-breakdown-spec.md` | 9a7106ae |
+| move | `dev/active/bb7d57a2-breakdown-spec.md` | `.jit/docs/2821e177-addressing-v2/active/bb7d57a2-breakdown-spec.md` | bb7d57a2 |
+| move | `dev/studies/addressing-v2-item-use-cases.md` | `.jit/docs/2821e177-addressing-v2/studies/addressing-v2-item-use-cases.md` | 2821e177 |
+| move | `dev/studies/addressing-v2-rule-gate-items.md` | `.jit/docs/2821e177-addressing-v2/studies/addressing-v2-rule-gate-items.md` | 0b611ccf 2821e177 |
 | retain | `dev/archive/features/2821e177/completion-report.md` | already under the archive root | 2821e177 |
 | retain | `dev/archive/features/2821e177/showcase/base.css` | retained in place | — |
 | retain | `dev/archive/features/2821e177/showcase/talk.html` | already under the archive root | 2821e177 |
@@ -151,15 +151,15 @@ Issue `39757bb3`. Plan eligible with no blockers. 11 relocated, 0 mirrored, 5 re
 
 - `external-edge` at `dev/archive/features/2821e177/showcase/talk.html`
 
-## `53e3fa36` — dev/archive/53e3fa36-agent-ergonomics
+## `53e3fa36` — .jit/docs/53e3fa36-agent-ergonomics
 Issue `6f6fe80e`. Plan eligible with no blockers. 2 relocated, 0 mirrored, 1 retained, 1 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/53e3fa36-c0cb-4206-8e8e-0a21aafb213e-plan.md` | `dev/archive/53e3fa36-agent-ergonomics/active/53e3fa36-c0cb-4206-8e8e-0a21aafb213e-plan.md` | 2937919f 53e3fa36 |
-| move | `dev/studies/session-mining-jit-improvements.md` | `dev/archive/53e3fa36-agent-ergonomics/studies/session-mining-jit-improvements.md` | 53e3fa36 |
+| move | `dev/active/53e3fa36-c0cb-4206-8e8e-0a21aafb213e-plan.md` | `.jit/docs/53e3fa36-agent-ergonomics/active/53e3fa36-c0cb-4206-8e8e-0a21aafb213e-plan.md` | 2937919f 53e3fa36 |
+| move | `dev/studies/session-mining-jit-improvements.md` | `.jit/docs/53e3fa36-agent-ergonomics/studies/session-mining-jit-improvements.md` | 53e3fa36 |
 | retain | `dev/archive/features/53e3fa36-completion-report.md` | already under the archive root | 53e3fa36 |
 
 ### In-content citation warnings (7)
@@ -174,18 +174,18 @@ Issue `6f6fe80e`. Plan eligible with no blockers. 2 relocated, 0 mirrored, 1 ret
 | `dev/active/8e071e18-breakdown.json:3777:6394` | `dev/studies/session-mining-jit-improvements.md` |
 | `dev/archive/features/53e3fa36-progress.json:9:18` | `dev/active/53e3fa36-c0cb-4206-8e8e-0a21aafb213e-plan.md` |
 
-## `2e926e39` — dev/archive/2e926e39-agent-seamlessness
+## `2e926e39` — .jit/docs/2e926e39-agent-seamlessness
 Issue `6116d362`. Plan eligible with no blockers. 5 relocated, 0 mirrored, 1 retained, 0 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/2e926e39-906e-4952-8ae0-38215a7e5aac-plan.md` | `dev/archive/2e926e39-agent-seamlessness/active/2e926e39-906e-4952-8ae0-38215a7e5aac-plan.md` | 8efc0d75 |
-| move | `dev/active/2e926e39-completion-report.md` | `dev/archive/2e926e39-agent-seamlessness/active/2e926e39-completion-report.md` | 2e926e39 |
-| move | `dev/presentations/2e926e39/base.css` | `dev/archive/2e926e39-agent-seamlessness/presentations/2e926e39/base.css` | — |
-| move | `dev/presentations/2e926e39/talk.html` | `dev/archive/2e926e39-agent-seamlessness/presentations/2e926e39/talk.html` | 2e926e39 |
-| move | `dev/presentations/2e926e39/themes/rust.css` | `dev/archive/2e926e39-agent-seamlessness/presentations/2e926e39/themes/rust.css` | — |
+| move | `dev/active/2e926e39-906e-4952-8ae0-38215a7e5aac-plan.md` | `.jit/docs/2e926e39-agent-seamlessness/active/2e926e39-906e-4952-8ae0-38215a7e5aac-plan.md` | 8efc0d75 |
+| move | `dev/active/2e926e39-completion-report.md` | `.jit/docs/2e926e39-agent-seamlessness/active/2e926e39-completion-report.md` | 2e926e39 |
+| move | `dev/presentations/2e926e39/base.css` | `.jit/docs/2e926e39-agent-seamlessness/presentations/2e926e39/base.css` | — |
+| move | `dev/presentations/2e926e39/talk.html` | `.jit/docs/2e926e39-agent-seamlessness/presentations/2e926e39/talk.html` | 2e926e39 |
+| move | `dev/presentations/2e926e39/themes/rust.css` | `.jit/docs/2e926e39-agent-seamlessness/presentations/2e926e39/themes/rust.css` | — |
 | retain | `docs/reference/cli-command-grammar.md` | retained in place | 527bf0a6 |
 
 ### In-content citation warnings (6)
@@ -203,16 +203,16 @@ Issue `6116d362`. Plan eligible with no blockers. 5 relocated, 0 mirrored, 1 ret
 
 - `external-edge` at `dev/presentations/2e926e39/talk.html`
 
-## `4a00b2b0` — dev/archive/4a00b2b0-agent-validation
+## `4a00b2b0` — .jit/docs/4a00b2b0-agent-validation
 Issue `5c09146f`. Plan eligible with no blockers. 3 relocated, 0 mirrored, 0 retained, 0 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/agent-validation-design.md` | `dev/archive/4a00b2b0-agent-validation/active/agent-validation-design.md` | 4a00b2b0 |
-| move | `dev/studies/ai-tool-worktree-compatibility.md` | `dev/archive/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md` | 4a00b2b0 |
-| move | `dev/studies/worktree-merge-analysis.md` | `dev/archive/4a00b2b0-agent-validation/studies/worktree-merge-analysis.md` | 4a00b2b0 |
+| move | `dev/active/agent-validation-design.md` | `.jit/docs/4a00b2b0-agent-validation/active/agent-validation-design.md` | 4a00b2b0 |
+| move | `dev/studies/ai-tool-worktree-compatibility.md` | `.jit/docs/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md` | 4a00b2b0 |
+| move | `dev/studies/worktree-merge-analysis.md` | `.jit/docs/4a00b2b0-agent-validation/studies/worktree-merge-analysis.md` | 4a00b2b0 |
 
 ### In-content citation warnings (16)
 
@@ -239,14 +239,14 @@ Issue `5c09146f`. Plan eligible with no blockers. 3 relocated, 0 mirrored, 0 ret
 
 - `external-edge` at `dev/studies/ai-tool-worktree-compatibility.md`
 
-## `7095769d` — dev/archive/7095769d-code-smell-cleanup
+## `7095769d` — .jit/docs/7095769d-code-smell-cleanup
 Issue `a45bc29c`. Plan eligible with no blockers. 1 relocated, 0 mirrored, 0 retained, 0 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/7095769d-smell-hunt-report.md` | `dev/archive/7095769d-code-smell-cleanup/active/7095769d-smell-hunt-report.md` | 7095769d |
+| move | `dev/active/7095769d-smell-hunt-report.md` | `.jit/docs/7095769d-code-smell-cleanup/active/7095769d-smell-hunt-report.md` | 7095769d |
 
 ### In-content citation warnings (1)
 
@@ -254,44 +254,44 @@ Issue `a45bc29c`. Plan eligible with no blockers. 1 relocated, 0 mirrored, 0 ret
 |---|---|
 | `dev/active/8e071e18-breakdown.json:2836:14` | `dev/active/7095769d-smell-hunt-report.md` |
 
-## `6eb585bc` — dev/archive/6eb585bc-core-maintenance
+## `6eb585bc` — .jit/docs/6eb585bc-core-maintenance
 Issue `fccedb73`. Plan eligible with no blockers. 17 relocated, 7 mirrored, 10 retained, 6 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| copy | `dev/active/73482aa1-rust-build-efficiency.md` | `dev/archive/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md` | 73482aa1 |
-| copy | `dev/benchmarks/rust-build-efficiency/baseline.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/baseline.json` | — |
-| copy | `dev/benchmarks/rust-build-efficiency/optimized.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/optimized.json` | 26f97dc2 |
-| copy | `dev/benchmarks/rust-build-efficiency/post-change-test-inventory.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/post-change-test-inventory.json` | — |
-| copy | `dev/benchmarks/rust-build-efficiency/pre-change-test-inventory.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/pre-change-test-inventory.json` | — |
-| copy | `dev/benchmarks/rust-build-efficiency/raw/clean-1/executable-remeasure.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/raw/clean-1/executable-remeasure.json` | — |
-| copy | `dev/benchmarks/rust-build-efficiency/report.md` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/report.md` | 26f97dc2 4e22a20d |
-| move | `dev/active/3e12ffbd-batch-export-design.md` | `dev/archive/6eb585bc-core-maintenance/active/3e12ffbd-batch-export-design.md` | 3e12ffbd |
-| move | `dev/active/3e12ffbd-batch-export-use-cases.md` | `dev/archive/6eb585bc-core-maintenance/active/3e12ffbd-batch-export-use-cases.md` | 3e12ffbd |
-| move | `dev/active/450db193-generic-projection-design.md` | `dev/archive/6eb585bc-core-maintenance/active/450db193-generic-projection-design.md` | 450db193 |
-| move | `dev/active/45a140ae-archived-semantics.md` | `dev/archive/6eb585bc-core-maintenance/active/45a140ae-archived-semantics.md` | 45a140ae |
-| move | `dev/active/71be6ae9-code-review-reliability.md` | `dev/archive/6eb585bc-core-maintenance/active/71be6ae9-code-review-reliability.md` | 71be6ae9 |
-| move | `dev/active/71be6ae9-live-review-report.md` | `dev/archive/6eb585bc-core-maintenance/active/71be6ae9-live-review-report.md` | 71be6ae9 |
-| move | `dev/active/73482aa1-completion-report.md` | `dev/archive/6eb585bc-core-maintenance/active/73482aa1-completion-report.md` | 73482aa1 |
-| move | `dev/active/76cb968b-citation-check.md` | `dev/archive/6eb585bc-core-maintenance/active/76cb968b-citation-check.md` | 76cb968b |
-| move | `dev/active/76cb968b-ssot-adoption-sweep.md` | `dev/archive/6eb585bc-core-maintenance/active/76cb968b-ssot-adoption-sweep.md` | 76cb968b |
-| move | `dev/active/76cb968b-sweep-table.md` | `dev/archive/6eb585bc-core-maintenance/active/76cb968b-sweep-table.md` | 76cb968b |
-| move | `dev/active/949cd9d0-gate-verb-semantics.md` | `dev/archive/6eb585bc-core-maintenance/active/949cd9d0-gate-verb-semantics.md` | 949cd9d0 |
-| move | `dev/active/af4c901a-derive-default-rules-at-load.md` | `dev/archive/6eb585bc-core-maintenance/active/af4c901a-derive-default-rules-at-load.md` | af4c901a |
-| move | `dev/active/b4e55aa2-code-review-live-verification.md` | `dev/archive/6eb585bc-core-maintenance/active/b4e55aa2-code-review-live-verification.md` | 155a2d43 |
-| move | `dev/active/b4e55aa2-ground-code-review-policy.md` | `dev/archive/6eb585bc-core-maintenance/active/b4e55aa2-ground-code-review-policy.md` | b4e55aa2 |
-| move | `dev/active/d74a9ed1-write-through-namespace-unique-membership.md` | `dev/archive/6eb585bc-core-maintenance/active/d74a9ed1-write-through-namespace-unique-membership.md` | d74a9ed1 |
-| move | `dev/benchmarks/rust-build-efficiency/consolidation-inventory-diff.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/consolidation-inventory-diff.json` | 8d4f7084 |
-| move | `dev/benchmarks/rust-build-efficiency/verify-consolidation-inventory.py` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/verify-consolidation-inventory.py` | 8d4f7084 |
+| copy | `dev/active/73482aa1-rust-build-efficiency.md` | `.jit/docs/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md` | 73482aa1 |
+| copy | `dev/benchmarks/rust-build-efficiency/baseline.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/baseline.json` | — |
+| copy | `dev/benchmarks/rust-build-efficiency/optimized.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/optimized.json` | 26f97dc2 |
+| copy | `dev/benchmarks/rust-build-efficiency/post-change-test-inventory.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/post-change-test-inventory.json` | — |
+| copy | `dev/benchmarks/rust-build-efficiency/pre-change-test-inventory.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/pre-change-test-inventory.json` | — |
+| copy | `dev/benchmarks/rust-build-efficiency/raw/clean-1/executable-remeasure.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/raw/clean-1/executable-remeasure.json` | — |
+| copy | `dev/benchmarks/rust-build-efficiency/report.md` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/report.md` | 26f97dc2 4e22a20d |
+| move | `dev/active/3e12ffbd-batch-export-design.md` | `.jit/docs/6eb585bc-core-maintenance/active/3e12ffbd-batch-export-design.md` | 3e12ffbd |
+| move | `dev/active/3e12ffbd-batch-export-use-cases.md` | `.jit/docs/6eb585bc-core-maintenance/active/3e12ffbd-batch-export-use-cases.md` | 3e12ffbd |
+| move | `dev/active/450db193-generic-projection-design.md` | `.jit/docs/6eb585bc-core-maintenance/active/450db193-generic-projection-design.md` | 450db193 |
+| move | `dev/active/45a140ae-archived-semantics.md` | `.jit/docs/6eb585bc-core-maintenance/active/45a140ae-archived-semantics.md` | 45a140ae |
+| move | `dev/active/71be6ae9-code-review-reliability.md` | `.jit/docs/6eb585bc-core-maintenance/active/71be6ae9-code-review-reliability.md` | 71be6ae9 |
+| move | `dev/active/71be6ae9-live-review-report.md` | `.jit/docs/6eb585bc-core-maintenance/active/71be6ae9-live-review-report.md` | 71be6ae9 |
+| move | `dev/active/73482aa1-completion-report.md` | `.jit/docs/6eb585bc-core-maintenance/active/73482aa1-completion-report.md` | 73482aa1 |
+| move | `dev/active/76cb968b-citation-check.md` | `.jit/docs/6eb585bc-core-maintenance/active/76cb968b-citation-check.md` | 76cb968b |
+| move | `dev/active/76cb968b-ssot-adoption-sweep.md` | `.jit/docs/6eb585bc-core-maintenance/active/76cb968b-ssot-adoption-sweep.md` | 76cb968b |
+| move | `dev/active/76cb968b-sweep-table.md` | `.jit/docs/6eb585bc-core-maintenance/active/76cb968b-sweep-table.md` | 76cb968b |
+| move | `dev/active/949cd9d0-gate-verb-semantics.md` | `.jit/docs/6eb585bc-core-maintenance/active/949cd9d0-gate-verb-semantics.md` | 949cd9d0 |
+| move | `dev/active/af4c901a-derive-default-rules-at-load.md` | `.jit/docs/6eb585bc-core-maintenance/active/af4c901a-derive-default-rules-at-load.md` | af4c901a |
+| move | `dev/active/b4e55aa2-code-review-live-verification.md` | `.jit/docs/6eb585bc-core-maintenance/active/b4e55aa2-code-review-live-verification.md` | 155a2d43 |
+| move | `dev/active/b4e55aa2-ground-code-review-policy.md` | `.jit/docs/6eb585bc-core-maintenance/active/b4e55aa2-ground-code-review-policy.md` | b4e55aa2 |
+| move | `dev/active/d74a9ed1-write-through-namespace-unique-membership.md` | `.jit/docs/6eb585bc-core-maintenance/active/d74a9ed1-write-through-namespace-unique-membership.md` | d74a9ed1 |
+| move | `dev/benchmarks/rust-build-efficiency/consolidation-inventory-diff.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/consolidation-inventory-diff.json` | 8d4f7084 |
+| move | `dev/benchmarks/rust-build-efficiency/verify-consolidation-inventory.py` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/verify-consolidation-inventory.py` | 8d4f7084 |
 | retain | `CHANGELOG.md` | retained in place | b1586c0d d0f88ee2 |
 | retain | `crates/jit/tests/cli_issue/verb_hint_tests.rs` | retained in place | d0f88ee2 |
 | retain | `dev/archive/6eb585bc-batch-report-2026-07-05.md` | already under the archive root | 6eb585bc |
 | retain | `dev/archive/6eb585bc-completion-report.md` | already under the archive root | 6eb585bc |
 | retain | `dev/archive/6eb585bc-usability-audit-2026-07-05.md` | already under the archive root | 6eb585bc |
 | retain | `dev/archive/76cb968b-completion-report.md` | already under the archive root | 76cb968b |
-| retain | `dev/archive/a9b5dd08/active/a9b5dd08-archive-directory-slugs.md` | already under the archive root | a9b5dd08 |
+| retain | `.jit/docs/a9b5dd08/active/a9b5dd08-archive-directory-slugs.md` | already under the archive root | a9b5dd08 |
 | retain | `dev/archive/b4e55aa2-completion-report.md` | already under the archive root | b4e55aa2 |
 | retain | `docs/reference/cli-commands.md` | retained in place | b1586c0d d0f88ee2 |
 | retain | `scripts/benchmark-rust-build.sh` | retained in place | — |
@@ -349,21 +349,21 @@ Issue `fccedb73`. Plan eligible with no blockers. 17 relocated, 7 mirrored, 10 r
 | `dev/archive/cdc840ad-research.md:931:4` | `dev/active/af4c901a-derive-default-rules-at-load.md` |
 | `dev/archive/cdc840ad-research.md:936:4` | `dev/active/af4c901a-derive-default-rules-at-load.md` |
 
-## `71373e37` — dev/archive/71373e37-docs-lifecycle
+## `71373e37` — .jit/docs/71373e37-docs-lifecycle
 Issue `95b01080`. Plan eligible with no blockers. 6 relocated, 2 mirrored, 1 retained, 1 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| copy | `dev/active/documentation-lifecycle-design.md` | `dev/archive/71373e37-docs-lifecycle/active/documentation-lifecycle-design.md` | 71373e37 |
-| copy | `dev/studies/documentation-organization-strategy.md` | `dev/archive/71373e37-docs-lifecycle/studies/documentation-organization-strategy.md` | 165cf162 cfb3ba94(outside) |
-| move | `dev/active/doc-archive-implementation-guide.md` | `dev/archive/71373e37-docs-lifecycle/active/doc-archive-implementation-guide.md` | 896ff7df |
-| move | `dev/active/snapshot-export-implementation-plan.md` | `dev/archive/71373e37-docs-lifecycle/active/snapshot-export-implementation-plan.md` | a8f2f04b |
-| move | `dev/sessions/session-2024-12-24-check-links-incomplete.md` | `dev/archive/71373e37-docs-lifecycle/sessions/session-2024-12-24-check-links-incomplete.md` | fb6e2e31 |
-| move | `dev/sessions/session-2025-12-22-doc-consolidation.md` | `dev/archive/71373e37-docs-lifecycle/sessions/session-2025-12-22-doc-consolidation.md` | 6f6b842a |
-| move | `dev/sessions/session-2025-12-27-doc-archive.md` | `dev/archive/71373e37-docs-lifecycle/sessions/session-2025-12-27-doc-archive.md` | 896ff7df |
-| move | `dev/studies/documentation-lifecycle-strategy.md` | `dev/archive/71373e37-docs-lifecycle/studies/documentation-lifecycle-strategy.md` | 71373e37 |
+| copy | `dev/active/documentation-lifecycle-design.md` | `.jit/docs/71373e37-docs-lifecycle/active/documentation-lifecycle-design.md` | 71373e37 |
+| copy | `dev/studies/documentation-organization-strategy.md` | `.jit/docs/71373e37-docs-lifecycle/studies/documentation-organization-strategy.md` | 165cf162 cfb3ba94(outside) |
+| move | `dev/active/doc-archive-implementation-guide.md` | `.jit/docs/71373e37-docs-lifecycle/active/doc-archive-implementation-guide.md` | 896ff7df |
+| move | `dev/active/snapshot-export-implementation-plan.md` | `.jit/docs/71373e37-docs-lifecycle/active/snapshot-export-implementation-plan.md` | a8f2f04b |
+| move | `dev/sessions/session-2024-12-24-check-links-incomplete.md` | `.jit/docs/71373e37-docs-lifecycle/sessions/session-2024-12-24-check-links-incomplete.md` | fb6e2e31 |
+| move | `dev/sessions/session-2025-12-22-doc-consolidation.md` | `.jit/docs/71373e37-docs-lifecycle/sessions/session-2025-12-22-doc-consolidation.md` | 6f6b842a |
+| move | `dev/sessions/session-2025-12-27-doc-archive.md` | `.jit/docs/71373e37-docs-lifecycle/sessions/session-2025-12-27-doc-archive.md` | 896ff7df |
+| move | `dev/studies/documentation-lifecycle-strategy.md` | `.jit/docs/71373e37-docs-lifecycle/studies/documentation-lifecycle-strategy.md` | 71373e37 |
 | retain | `dev/archive/studies/authoring-conventions-draft.md` | already under the archive root | 71373e37 fb6e2e31 |
 
 ### In-content citation warnings (22)
@@ -397,16 +397,16 @@ Issue `95b01080`. Plan eligible with no blockers. 6 relocated, 2 mirrored, 1 ret
 
 - `external-edge` at `dev/studies/documentation-organization-strategy.md`
 
-## `94f873c8` — dev/archive/94f873c8-docs-lifecycle-p2
+## `94f873c8` — .jit/docs/94f873c8-docs-lifecycle-p2
 Issue `a21185df`. Plan eligible with no blockers. 3 relocated, 0 mirrored, 0 retained, 0 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/5c060496-raw-assets-design.md` | `dev/archive/94f873c8-docs-lifecycle-p2/active/5c060496-raw-assets-design.md` | 5c060496 |
-| move | `dev/active/abfd6016-multi-format-doc-rendering-design.md` | `dev/archive/94f873c8-docs-lifecycle-p2/active/abfd6016-multi-format-doc-rendering-design.md` | abfd6016 |
-| move | `dev/active/documentation-lifecycle-phase2-design.md` | `dev/archive/94f873c8-docs-lifecycle-p2/active/documentation-lifecycle-phase2-design.md` | 94f873c8 |
+| move | `dev/active/5c060496-raw-assets-design.md` | `.jit/docs/94f873c8-docs-lifecycle-p2/active/5c060496-raw-assets-design.md` | 5c060496 |
+| move | `dev/active/abfd6016-multi-format-doc-rendering-design.md` | `.jit/docs/94f873c8-docs-lifecycle-p2/active/abfd6016-multi-format-doc-rendering-design.md` | abfd6016 |
+| move | `dev/active/documentation-lifecycle-phase2-design.md` | `.jit/docs/94f873c8-docs-lifecycle-p2/active/documentation-lifecycle-phase2-design.md` | 94f873c8 |
 
 ### In-content citation warnings (13)
 
@@ -420,21 +420,21 @@ Issue `a21185df`. Plan eligible with no blockers. 3 relocated, 0 mirrored, 0 ret
 | `dev/active/8e071e18-breakdown.json:3605:2447` | `dev/active/documentation-lifecycle-phase2-design.md` |
 | `dev/active/8e071e18-investigation.md:648:4` | `dev/active/documentation-lifecycle-phase2-design.md` |
 | `dev/active/abfd6016-progress.json:64:18` | `dev/active/abfd6016-multi-format-doc-rendering-design.md` |
-| `dev/archive/7d3a3a47/active/7d3a3a47-investigation.md:138:173` | `dev/active/5c060496-raw-assets-design.md` |
-| `dev/archive/7d3a3a47/active/7d3a3a47-investigation.md:43:247` | `dev/active/5c060496-raw-assets-design.md` |
-| `dev/archive/7d3a3a47/active/7d3a3a47-investigation.md:43:376` | `dev/active/5c060496-raw-assets-design.md` |
-| `dev/archive/7d3a3a47/active/7d3a3a47-investigation.md:46:119` | `dev/active/documentation-lifecycle-phase2-design.md` |
-| `dev/archive/7d3a3a47/active/7d3a3a47-investigation.md:49:158` | `dev/active/documentation-lifecycle-phase2-design.md` |
+| `.jit/docs/7d3a3a47/active/7d3a3a47-investigation.md:138:173` | `dev/active/5c060496-raw-assets-design.md` |
+| `.jit/docs/7d3a3a47/active/7d3a3a47-investigation.md:43:247` | `dev/active/5c060496-raw-assets-design.md` |
+| `.jit/docs/7d3a3a47/active/7d3a3a47-investigation.md:43:376` | `dev/active/5c060496-raw-assets-design.md` |
+| `.jit/docs/7d3a3a47/active/7d3a3a47-investigation.md:46:119` | `dev/active/documentation-lifecycle-phase2-design.md` |
+| `.jit/docs/7d3a3a47/active/7d3a3a47-investigation.md:49:158` | `dev/active/documentation-lifecycle-phase2-design.md` |
 
-## `cfb3ba94` — dev/archive/cfb3ba94-docs
+## `cfb3ba94` — .jit/docs/cfb3ba94-docs
 Issue `d1ae9782`. Plan eligible with no blockers. 1 relocated, 1 mirrored, 2 retained, 1 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| copy | `dev/studies/documentation-organization-strategy.md` | `dev/archive/cfb3ba94-docs/studies/documentation-organization-strategy.md` | cfb3ba94 |
-| move | `dev/sessions/session-2026-01-01-example-md-migration.md` | `dev/archive/cfb3ba94-docs/sessions/session-2026-01-01-example-md-migration.md` | d6dc4dfa |
+| copy | `dev/studies/documentation-organization-strategy.md` | `.jit/docs/cfb3ba94-docs/studies/documentation-organization-strategy.md` | cfb3ba94 |
+| move | `dev/sessions/session-2026-01-01-example-md-migration.md` | `.jit/docs/cfb3ba94-docs/sessions/session-2026-01-01-example-md-migration.md` | d6dc4dfa |
 | retain | `dev/archive/studies/docs-audit-plan.md` | already under the archive root | cfb3ba94 |
 | retain | `docs/concepts/design-philosophy.md` | retained in place | c8355d70 |
 
@@ -451,14 +451,14 @@ Issue `d1ae9782`. Plan eligible with no blockers. 1 relocated, 1 mirrored, 2 ret
 
 - `external-edge` at `dev/studies/documentation-organization-strategy.md`
 
-## `a4e3cfb0` — dev/archive/a4e3cfb0
+## `a4e3cfb0` — .jit/docs/a4e3cfb0
 Issue `1c4b7a3c`. Plan eligible with no blockers. 1 relocated, 0 mirrored, 0 retained, 0 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/studies/documentation-tooling-evaluation.md` | `dev/archive/a4e3cfb0/studies/documentation-tooling-evaluation.md` | a4e3cfb0 |
+| move | `dev/studies/documentation-tooling-evaluation.md` | `.jit/docs/a4e3cfb0/studies/documentation-tooling-evaluation.md` | a4e3cfb0 |
 
 ### In-content citation warnings (3)
 
@@ -468,29 +468,29 @@ Issue `1c4b7a3c`. Plan eligible with no blockers. 1 relocated, 0 mirrored, 0 ret
 | `dev/active/8e071e18-breakdown.json:3777:5069` | `dev/studies/documentation-tooling-evaluation.md` |
 | `dev/active/8e071e18-breakdown.json:3777:5160` | `dev/studies/documentation-tooling-evaluation.md` |
 
-## `2d109173` — dev/archive/2d109173-docs-exhaustive-audit
+## `2d109173` — .jit/docs/2d109173-docs-exhaustive-audit
 Issue `8ea5b13d`. Plan eligible with no blockers. 16 relocated, 0 mirrored, 10 retained, 6 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/2b9a80fb-audit-notes.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/2b9a80fb-audit-notes.md` | 2b9a80fb |
-| move | `dev/active/36d5451e-audit-notes.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/36d5451e-audit-notes.md` | 36d5451e |
-| move | `dev/active/36d5451e-review-round-4.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-4.md` | 36d5451e |
-| move | `dev/active/36d5451e-review-round-5.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-5.md` | 36d5451e |
-| move | `dev/active/36d5451e-review-round-6.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-6.md` | 36d5451e |
-| move | `dev/active/4c33d0e5-audit-notes.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/4c33d0e5-audit-notes.md` | 4c33d0e5 |
-| move | `dev/active/6d82de03-followup-manifest.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/6d82de03-followup-manifest.md` | 6d82de03 6d82de03 |
-| move | `dev/active/6d82de03-lead-review.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/6d82de03-lead-review.md` | 6d82de03 |
-| move | `dev/active/736a069e-audit-notes.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/736a069e-audit-notes.md` | 736a069e |
-| move | `dev/active/7c283e95-audit-notes.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/7c283e95-audit-notes.md` | 7c283e95 |
-| move | `dev/active/8682e95a-gapfill-notes.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/8682e95a-gapfill-notes.md` | 8682e95a |
-| move | `dev/active/99f4a2b4-req02-evidence.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/99f4a2b4-req02-evidence.md` | 99f4a2b4 |
-| move | `dev/active/a70bac75-audit-notes.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/a70bac75-audit-notes.md` | a70bac75 |
-| move | `dev/active/adc4c6ef-relocation-notes.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/adc4c6ef-relocation-notes.md` | adc4c6ef |
-| move | `dev/active/b8924a6d-audit-notes.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/b8924a6d-audit-notes.md` | b8924a6d |
-| move | `dev/active/d24008f0-req01-evidence.md` | `dev/archive/2d109173-docs-exhaustive-audit/active/d24008f0-req01-evidence.md` | d24008f0 |
+| move | `dev/active/2b9a80fb-audit-notes.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/2b9a80fb-audit-notes.md` | 2b9a80fb |
+| move | `dev/active/36d5451e-audit-notes.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/36d5451e-audit-notes.md` | 36d5451e |
+| move | `dev/active/36d5451e-review-round-4.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-4.md` | 36d5451e |
+| move | `dev/active/36d5451e-review-round-5.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-5.md` | 36d5451e |
+| move | `dev/active/36d5451e-review-round-6.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-6.md` | 36d5451e |
+| move | `dev/active/4c33d0e5-audit-notes.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/4c33d0e5-audit-notes.md` | 4c33d0e5 |
+| move | `dev/active/6d82de03-followup-manifest.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/6d82de03-followup-manifest.md` | 6d82de03 6d82de03 |
+| move | `dev/active/6d82de03-lead-review.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/6d82de03-lead-review.md` | 6d82de03 |
+| move | `dev/active/736a069e-audit-notes.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/736a069e-audit-notes.md` | 736a069e |
+| move | `dev/active/7c283e95-audit-notes.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/7c283e95-audit-notes.md` | 7c283e95 |
+| move | `dev/active/8682e95a-gapfill-notes.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/8682e95a-gapfill-notes.md` | 8682e95a |
+| move | `dev/active/99f4a2b4-req02-evidence.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/99f4a2b4-req02-evidence.md` | 99f4a2b4 |
+| move | `dev/active/a70bac75-audit-notes.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/a70bac75-audit-notes.md` | a70bac75 |
+| move | `dev/active/adc4c6ef-relocation-notes.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/adc4c6ef-relocation-notes.md` | adc4c6ef |
+| move | `dev/active/b8924a6d-audit-notes.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/b8924a6d-audit-notes.md` | b8924a6d |
+| move | `dev/active/d24008f0-req01-evidence.md` | `.jit/docs/2d109173-docs-exhaustive-audit/active/d24008f0-req01-evidence.md` | d24008f0 |
 | retain | `dev/archive/2d109173-completion-report.md` | already under the archive root | 2d109173 |
 | retain | `dev/archive/2d109173-final-rework-review.md` | already under the archive root | 2c990aa0 47aaad9d b35c267a |
 | retain | `dev/archive/2d109173-investigation.md` | already under the archive root | 3c4cab67 |
@@ -543,19 +543,19 @@ Issue `8ea5b13d`. Plan eligible with no blockers. 16 relocated, 0 mirrored, 10 r
 
 - `missing-edge-target` at `dev/reference/configuration.md`
 
-## `9ac9fdac` — dev/archive/9ac9fdac-graph-templates
+## `9ac9fdac` — .jit/docs/9ac9fdac-graph-templates
 Issue `f320923c`. Plan eligible with no blockers. 6 relocated, 0 mirrored, 2 retained, 1 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/57269494-apply-plan-doc.md` | `dev/archive/9ac9fdac-graph-templates/active/57269494-apply-plan-doc.md` | 57269494 |
-| move | `dev/active/9ac9fdac-828a-40f2-9d73-71af14f44ff8-plan.md` | `dev/archive/9ac9fdac-graph-templates/active/9ac9fdac-828a-40f2-9d73-71af14f44ff8-plan.md` | 7d88e37d |
-| move | `dev/active/9ac9fdac-completion-report.md` | `dev/archive/9ac9fdac-graph-templates/active/9ac9fdac-completion-report.md` | 9ac9fdac |
-| move | `dev/active/9ac9fdac-graph-templates-showcase/base.css` | `dev/archive/9ac9fdac-graph-templates/active/9ac9fdac-graph-templates-showcase/base.css` | — |
-| move | `dev/active/9ac9fdac-graph-templates-showcase/talk.html` | `dev/archive/9ac9fdac-graph-templates/active/9ac9fdac-graph-templates-showcase/talk.html` | 9ac9fdac |
-| move | `dev/active/9ac9fdac-graph-templates-showcase/themes/rust.css` | `dev/archive/9ac9fdac-graph-templates/active/9ac9fdac-graph-templates-showcase/themes/rust.css` | — |
+| move | `dev/active/57269494-apply-plan-doc.md` | `.jit/docs/9ac9fdac-graph-templates/active/57269494-apply-plan-doc.md` | 57269494 |
+| move | `dev/active/9ac9fdac-828a-40f2-9d73-71af14f44ff8-plan.md` | `.jit/docs/9ac9fdac-graph-templates/active/9ac9fdac-828a-40f2-9d73-71af14f44ff8-plan.md` | 7d88e37d |
+| move | `dev/active/9ac9fdac-completion-report.md` | `.jit/docs/9ac9fdac-graph-templates/active/9ac9fdac-completion-report.md` | 9ac9fdac |
+| move | `dev/active/9ac9fdac-graph-templates-showcase/base.css` | `.jit/docs/9ac9fdac-graph-templates/active/9ac9fdac-graph-templates-showcase/base.css` | — |
+| move | `dev/active/9ac9fdac-graph-templates-showcase/talk.html` | `.jit/docs/9ac9fdac-graph-templates/active/9ac9fdac-graph-templates-showcase/talk.html` | 9ac9fdac |
+| move | `dev/active/9ac9fdac-graph-templates-showcase/themes/rust.css` | `.jit/docs/9ac9fdac-graph-templates/active/9ac9fdac-graph-templates-showcase/themes/rust.css` | — |
 | retain | `dev/archive/features/25064508/dogfood-9ac9fdac.md` | already under the archive root | 9ac9fdac fc414353 |
 | retain | `docs/concepts/planning-bracket.md` | retained in place | 04656f7b(outside) c8aa199e |
 
@@ -576,15 +576,15 @@ Issue `f320923c`. Plan eligible with no blockers. 6 relocated, 0 mirrored, 2 ret
 
 - `external-edge` at `dev/active/9ac9fdac-graph-templates-showcase/talk.html`
 
-## `90a2dbfd` — dev/archive/90a2dbfd-item-sources
+## `90a2dbfd` — .jit/docs/90a2dbfd-item-sources
 Issue `89b7f534`. Plan eligible with no blockers. 2 relocated, 0 mirrored, 1 retained, 1 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/90a2dbfd-be54-46f2-b84a-b19382c6b0f2-plan.md` | `dev/archive/90a2dbfd-item-sources/active/90a2dbfd-be54-46f2-b84a-b19382c6b0f2-plan.md` | fbc37f87 |
-| move | `dev/active/90a2dbfd-kinds-over-sources.md` | `dev/archive/90a2dbfd-item-sources/active/90a2dbfd-kinds-over-sources.md` | 90a2dbfd |
+| move | `dev/active/90a2dbfd-be54-46f2-b84a-b19382c6b0f2-plan.md` | `.jit/docs/90a2dbfd-item-sources/active/90a2dbfd-be54-46f2-b84a-b19382c6b0f2-plan.md` | fbc37f87 |
+| move | `dev/active/90a2dbfd-kinds-over-sources.md` | `.jit/docs/90a2dbfd-item-sources/active/90a2dbfd-kinds-over-sources.md` | 90a2dbfd |
 | retain | `dev/archive/features/90a2dbfd-completion-report.md` | already under the archive root | 90a2dbfd |
 
 ### In-content citation warnings (7)
@@ -593,22 +593,22 @@ Issue `89b7f534`. Plan eligible with no blockers. 2 relocated, 0 mirrored, 1 ret
 |---|---|
 | `dev/active/8e071e18-breakdown.json:2669:14` | `dev/active/90a2dbfd-be54-46f2-b84a-b19382c6b0f2-plan.md` |
 | `dev/active/8e071e18-breakdown.json:2670:14` | `dev/active/90a2dbfd-kinds-over-sources.md` |
-| `dev/archive/2821e177-addressing-v2/active/2821e177-2d2d-4b25-b64a-4f38723e7fe6-plan.md:280:4` | `dev/active/90a2dbfd-kinds-over-sources.md` |
-| `dev/archive/2821e177-addressing-v2/active/2821e177-investigation.md:180:53` | `dev/active/90a2dbfd-kinds-over-sources.md` |
-| `dev/archive/2821e177-addressing-v2/active/2821e177-investigation.md:196:4` | `dev/active/90a2dbfd-kinds-over-sources.md` |
-| `dev/archive/2821e177-addressing-v2/active/7f22d6cf-breakdown-spec.md:47:4` | `dev/active/90a2dbfd-kinds-over-sources.md` |
-| `dev/archive/2821e177-addressing-v2/studies/addressing-v2-rule-gate-items.md:208:32` | `dev/active/90a2dbfd-kinds-over-sources.md` |
+| `.jit/docs/2821e177-addressing-v2/active/2821e177-2d2d-4b25-b64a-4f38723e7fe6-plan.md:280:4` | `dev/active/90a2dbfd-kinds-over-sources.md` |
+| `.jit/docs/2821e177-addressing-v2/active/2821e177-investigation.md:180:53` | `dev/active/90a2dbfd-kinds-over-sources.md` |
+| `.jit/docs/2821e177-addressing-v2/active/2821e177-investigation.md:196:4` | `dev/active/90a2dbfd-kinds-over-sources.md` |
+| `.jit/docs/2821e177-addressing-v2/active/7f22d6cf-breakdown-spec.md:47:4` | `dev/active/90a2dbfd-kinds-over-sources.md` |
+| `.jit/docs/2821e177-addressing-v2/studies/addressing-v2-rule-gate-items.md:208:32` | `dev/active/90a2dbfd-kinds-over-sources.md` |
 
-## `d7bfd4a4` — dev/archive/d7bfd4a4-observability
+## `d7bfd4a4` — .jit/docs/d7bfd4a4-observability
 Issue `74a51f37`. Plan eligible with no blockers. 3 relocated, 0 mirrored, 0 retained, 0 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/observability-design.md` | `dev/archive/d7bfd4a4-observability/active/observability-design.md` | d7bfd4a4 |
-| move | `dev/plans/metrics-713ff59d.md` | `dev/archive/d7bfd4a4-observability/plans/metrics-713ff59d.md` | 713ff59d |
-| move | `dev/plans/stalled-detection-c802a9b0.md` | `dev/archive/d7bfd4a4-observability/plans/stalled-detection-c802a9b0.md` | c802a9b0 |
+| move | `dev/active/observability-design.md` | `.jit/docs/d7bfd4a4-observability/active/observability-design.md` | d7bfd4a4 |
+| move | `dev/plans/metrics-713ff59d.md` | `.jit/docs/d7bfd4a4-observability/plans/metrics-713ff59d.md` | 713ff59d |
+| move | `dev/plans/stalled-detection-c802a9b0.md` | `.jit/docs/d7bfd4a4-observability/plans/stalled-detection-c802a9b0.md` | c802a9b0 |
 
 ### In-content citation warnings (5)
 
@@ -620,28 +620,28 @@ Issue `74a51f37`. Plan eligible with no blockers. 3 relocated, 0 mirrored, 0 ret
 | `dev/active/8e071e18-breakdown.json:3605:2504` | `dev/active/observability-design.md` |
 | `dev/active/8e071e18-breakdown.json:3605:2596` | `dev/active/observability-design.md` |
 
-## `ad601a15` — dev/archive/ad601a15-parallel-work
+## `ad601a15` — .jit/docs/ad601a15-parallel-work
 Issue `60c398d3`. Plan eligible with no blockers. 15 relocated, 0 mirrored, 0 retained, 0 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/design/cli-quality-improvements.md` | `dev/archive/ad601a15-parallel-work/design/cli-quality-improvements.md` | 4b2cb4cd |
-| move | `dev/design/worktree-parallel-work.md` | `dev/archive/ad601a15-parallel-work/design/worktree-parallel-work.md` | 65e7dccd 7051d24e 730d25b5 909c78cc 92bf3a9b ad601a15 b74af86f f0235aa4 f84945f7 |
-| move | `dev/experiments/worktree-manual-coordination-experiment.md` | `dev/archive/ad601a15-parallel-work/experiments/worktree-manual-coordination-experiment.md` | ad601a15 |
-| move | `dev/sessions/session-20260103-parallel-work-design-review.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260103-parallel-work-design-review.md` | ad601a15 |
-| move | `dev/sessions/session-20260111-validate-implementation.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260111-validate-implementation.md` | f8e58e7d |
-| move | `dev/sessions/session-20260115-cli-quality-phase3.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260115-cli-quality-phase3.md` | 4b2cb4cd |
-| move | `dev/sessions/session-20260115-phase3-issue7-complete.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260115-phase3-issue7-complete.md` | 4b2cb4cd |
-| move | `dev/sessions/session-20260115-story-review-f023.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260115-story-review-f023.md` | f0235aa4 |
-| move | `dev/sessions/session-20260118-f849-manual-testing.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260118-f849-manual-testing.md` | f84945f7 |
-| move | `dev/sessions/session-20260201-cli-enforcement-82b17394.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260201-cli-enforcement-82b17394.md` | 82b17394 |
-| move | `dev/sessions/session-20260201-enforcement-modes-5e1d5f02.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260201-enforcement-modes-5e1d5f02.md` | 5e1d5f02 |
-| move | `dev/sessions/session-20260201-refactor-1bdc5395-analysis.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260201-refactor-1bdc5395-analysis.md` | 1bdc5395 |
-| move | `dev/sessions/session-20260201-refactor-items-5-7.md` | `dev/archive/ad601a15-parallel-work/sessions/session-20260201-refactor-items-5-7.md` | 1bdc5395 |
-| move | `dev/sessions/session-claim-coordination-parallel.md` | `dev/archive/ad601a15-parallel-work/sessions/session-claim-coordination-parallel.md` | b74af86f |
-| move | `dev/sessions/session-claim-coordination-review.md` | `dev/archive/ad601a15-parallel-work/sessions/session-claim-coordination-review.md` | b74af86f |
+| move | `dev/design/cli-quality-improvements.md` | `.jit/docs/ad601a15-parallel-work/design/cli-quality-improvements.md` | 4b2cb4cd |
+| move | `dev/design/worktree-parallel-work.md` | `.jit/docs/ad601a15-parallel-work/design/worktree-parallel-work.md` | 65e7dccd 7051d24e 730d25b5 909c78cc 92bf3a9b ad601a15 b74af86f f0235aa4 f84945f7 |
+| move | `dev/experiments/worktree-manual-coordination-experiment.md` | `.jit/docs/ad601a15-parallel-work/experiments/worktree-manual-coordination-experiment.md` | ad601a15 |
+| move | `dev/sessions/session-20260103-parallel-work-design-review.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260103-parallel-work-design-review.md` | ad601a15 |
+| move | `dev/sessions/session-20260111-validate-implementation.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260111-validate-implementation.md` | f8e58e7d |
+| move | `dev/sessions/session-20260115-cli-quality-phase3.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260115-cli-quality-phase3.md` | 4b2cb4cd |
+| move | `dev/sessions/session-20260115-phase3-issue7-complete.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260115-phase3-issue7-complete.md` | 4b2cb4cd |
+| move | `dev/sessions/session-20260115-story-review-f023.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260115-story-review-f023.md` | f0235aa4 |
+| move | `dev/sessions/session-20260118-f849-manual-testing.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260118-f849-manual-testing.md` | f84945f7 |
+| move | `dev/sessions/session-20260201-cli-enforcement-82b17394.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260201-cli-enforcement-82b17394.md` | 82b17394 |
+| move | `dev/sessions/session-20260201-enforcement-modes-5e1d5f02.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260201-enforcement-modes-5e1d5f02.md` | 5e1d5f02 |
+| move | `dev/sessions/session-20260201-refactor-1bdc5395-analysis.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260201-refactor-1bdc5395-analysis.md` | 1bdc5395 |
+| move | `dev/sessions/session-20260201-refactor-items-5-7.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-20260201-refactor-items-5-7.md` | 1bdc5395 |
+| move | `dev/sessions/session-claim-coordination-parallel.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-claim-coordination-parallel.md` | b74af86f |
+| move | `dev/sessions/session-claim-coordination-review.md` | `.jit/docs/ad601a15-parallel-work/sessions/session-claim-coordination-review.md` | b74af86f |
 
 ### In-content citation warnings (81)
 
@@ -711,11 +711,11 @@ Issue `60c398d3`. Plan eligible with no blockers. 15 relocated, 0 mirrored, 0 re
 | `dev/active/8e071e18-investigation.md:1370:55` | `dev/experiments/worktree-manual-coordination-experiment.md` |
 | `dev/active/8e071e18-investigation.md:1383:58` | `dev/design/worktree-parallel-work.md` |
 | `dev/active/8e071e18-investigation.md:783:5` | `dev/design/worktree-parallel-work.md` |
-| `dev/archive/2d109173-docs-exhaustive-audit/active/4c33d0e5-audit-notes.md:145:4` | `dev/design/worktree-parallel-work.md` |
-| `dev/archive/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md:210:37` | `dev/design/worktree-parallel-work.md` |
-| `dev/archive/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md:226:39` | `dev/design/worktree-parallel-work.md` |
-| `dev/archive/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md:229:39` | `dev/experiments/worktree-manual-coordination-experiment.md` |
-| `dev/archive/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md:81:66` | `dev/design/worktree-parallel-work.md` |
+| `.jit/docs/2d109173-docs-exhaustive-audit/active/4c33d0e5-audit-notes.md:145:4` | `dev/design/worktree-parallel-work.md` |
+| `.jit/docs/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md:210:37` | `dev/design/worktree-parallel-work.md` |
+| `.jit/docs/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md:226:39` | `dev/design/worktree-parallel-work.md` |
+| `.jit/docs/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md:229:39` | `dev/experiments/worktree-manual-coordination-experiment.md` |
+| `.jit/docs/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md:81:66` | `dev/design/worktree-parallel-work.md` |
 | `dev/archive/features/dbe1e821/dbe1e821-progress.json:177:669` | `dev/design/worktree-parallel-work.md` |
 | `dev/experiments/worktree-manual-coordination-experiment.md:377:47` | `dev/design/worktree-parallel-work.md` |
 | `dev/sessions/session-20260103-parallel-work-design-review.md:34:26` | `dev/design/worktree-parallel-work.md` |
@@ -733,17 +733,17 @@ Issue `60c398d3`. Plan eligible with no blockers. 15 relocated, 0 mirrored, 0 re
 
 - `external-edge` at `dev/design/worktree-parallel-work.md`
 
-## `2fbd2a82` — dev/archive/2fbd2a82-planning-bracket
+## `2fbd2a82` — .jit/docs/2fbd2a82-planning-bracket
 Issue `deb50576`. Plan eligible with no blockers. 4 relocated, 0 mirrored, 3 retained, 1 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/planning-bracket-design.md` | `dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-design.md` | 2fbd2a82 8646a474 |
-| move | `dev/active/planning-bracket-showcase/base.css` | `dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-showcase/base.css` | — |
-| move | `dev/active/planning-bracket-showcase/talk.html` | `dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-showcase/talk.html` | 2fbd2a82 |
-| move | `dev/active/planning-bracket-showcase/themes/rust.css` | `dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-showcase/themes/rust.css` | — |
+| move | `dev/active/planning-bracket-design.md` | `.jit/docs/2fbd2a82-planning-bracket/active/planning-bracket-design.md` | 2fbd2a82 8646a474 |
+| move | `dev/active/planning-bracket-showcase/base.css` | `.jit/docs/2fbd2a82-planning-bracket/active/planning-bracket-showcase/base.css` | — |
+| move | `dev/active/planning-bracket-showcase/talk.html` | `.jit/docs/2fbd2a82-planning-bracket/active/planning-bracket-showcase/talk.html` | 2fbd2a82 |
+| move | `dev/active/planning-bracket-showcase/themes/rust.css` | `.jit/docs/2fbd2a82-planning-bracket/active/planning-bracket-showcase/themes/rust.css` | — |
 | retain | `dev/archive/features/2fbd2a82-completion-report.md` | already under the archive root | 2fbd2a82 |
 | retain | `docs/concepts/planning-bracket.md` | retained in place | 04656f7b c8aa199e(outside) |
 | retain | `docs/how-to/adopt-planning-bracket.md` | retained in place | 04656f7b |
@@ -766,7 +766,7 @@ Issue `deb50576`. Plan eligible with no blockers. 4 relocated, 0 mirrored, 3 ret
 | `dev/active/8e071e18-breakdown.json:3459:1251` | `dev/active/planning-bracket-design.md` |
 | `dev/active/8e071e18-breakdown.json:3605:2636` | `dev/active/planning-bracket-design.md` |
 | `dev/active/8e071e18-breakdown.json:3605:2734` | `dev/active/planning-bracket-design.md` |
-| `dev/archive/2d109173-docs-exhaustive-audit/active/a70bac75-audit-notes.md:102:38` | `dev/active/planning-bracket-design.md` |
+| `.jit/docs/2d109173-docs-exhaustive-audit/active/a70bac75-audit-notes.md:102:38` | `dev/active/planning-bracket-design.md` |
 | `dev/archive/features/2fbd2a82-progress.json:6:18` | `dev/active/planning-bracket-design.md` |
 | `dev/archive/features/dbe1e821/dbe1e821-progress.json:177:626` | `dev/active/planning-bracket-design.md` |
 
@@ -774,26 +774,26 @@ Issue `deb50576`. Plan eligible with no blockers. 4 relocated, 0 mirrored, 3 ret
 
 - `external-edge` at `dev/active/planning-bracket-showcase/talk.html`
 
-## `9d427a6b` — dev/archive/9d427a6b-production-polish
+## `9d427a6b` — .jit/docs/9d427a6b-production-polish
 Issue `f2f05554`. Plan eligible with no blockers. 13 relocated, 0 mirrored, 2 retained, 2 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/dependency-display-improvements-plan.md` | `dev/archive/9d427a6b-production-polish/active/dependency-display-improvements-plan.md` | 32f804f1 |
-| move | `dev/active/gate-presets-implementation-plan.md` | `dev/archive/9d427a6b-production-polish/active/gate-presets-implementation-plan.md` | 56b7e503 |
-| move | `dev/active/json-output-standardization-plan.md` | `dev/archive/9d427a6b-production-polish/active/json-output-standardization-plan.md` | 32f804f1 |
-| move | `dev/active/production-polish-design.md` | `dev/archive/9d427a6b-production-polish/active/production-polish-design.md` | 9d427a6b |
-| move | `dev/design/exploration-dag.md` | `dev/archive/9d427a6b-production-polish/design/exploration-dag.md` | d4290046 |
-| move | `dev/design/hierarchy-icons-config.md` | `dev/archive/9d427a6b-production-polish/design/hierarchy-icons-config.md` | 6f678db0 91e3a165 |
-| move | `dev/design/phase2-collapse-expand.md` | `dev/archive/9d427a6b-production-polish/design/phase2-collapse-expand.md` | 6f678db0 |
-| move | `dev/design/phase3-advanced-features.md` | `dev/archive/9d427a6b-production-polish/design/phase3-advanced-features.md` | 402d1a8f |
-| move | `dev/design/search-focus-navigation.md` | `dev/archive/9d427a6b-production-polish/design/search-focus-navigation.md` | f527996e |
-| move | `dev/design/subgraph-clustering-layout.md` | `dev/archive/9d427a6b-production-polish/design/subgraph-clustering-layout.md` | d4290046 |
-| move | `dev/plans/7004d5b6-reorganize-commands.md` | `dev/archive/9d427a6b-production-polish/plans/7004d5b6-reorganize-commands.md` | 7004d5b6 |
-| move | `dev/sessions/session-20260109-query-consolidation.md` | `dev/archive/9d427a6b-production-polish/sessions/session-20260109-query-consolidation.md` | 11682766 |
-| move | `dev/studies/agent-ux-observations.md` | `dev/archive/9d427a6b-production-polish/studies/agent-ux-observations.md` | 9d427a6b |
+| move | `dev/active/dependency-display-improvements-plan.md` | `.jit/docs/9d427a6b-production-polish/active/dependency-display-improvements-plan.md` | 32f804f1 |
+| move | `dev/active/gate-presets-implementation-plan.md` | `.jit/docs/9d427a6b-production-polish/active/gate-presets-implementation-plan.md` | 56b7e503 |
+| move | `dev/active/json-output-standardization-plan.md` | `.jit/docs/9d427a6b-production-polish/active/json-output-standardization-plan.md` | 32f804f1 |
+| move | `dev/active/production-polish-design.md` | `.jit/docs/9d427a6b-production-polish/active/production-polish-design.md` | 9d427a6b |
+| move | `dev/design/exploration-dag.md` | `.jit/docs/9d427a6b-production-polish/design/exploration-dag.md` | d4290046 |
+| move | `dev/design/hierarchy-icons-config.md` | `.jit/docs/9d427a6b-production-polish/design/hierarchy-icons-config.md` | 6f678db0 91e3a165 |
+| move | `dev/design/phase2-collapse-expand.md` | `.jit/docs/9d427a6b-production-polish/design/phase2-collapse-expand.md` | 6f678db0 |
+| move | `dev/design/phase3-advanced-features.md` | `.jit/docs/9d427a6b-production-polish/design/phase3-advanced-features.md` | 402d1a8f |
+| move | `dev/design/search-focus-navigation.md` | `.jit/docs/9d427a6b-production-polish/design/search-focus-navigation.md` | f527996e |
+| move | `dev/design/subgraph-clustering-layout.md` | `.jit/docs/9d427a6b-production-polish/design/subgraph-clustering-layout.md` | d4290046 |
+| move | `dev/plans/7004d5b6-reorganize-commands.md` | `.jit/docs/9d427a6b-production-polish/plans/7004d5b6-reorganize-commands.md` | 7004d5b6 |
+| move | `dev/sessions/session-20260109-query-consolidation.md` | `.jit/docs/9d427a6b-production-polish/sessions/session-20260109-query-consolidation.md` | 11682766 |
+| move | `dev/studies/agent-ux-observations.md` | `.jit/docs/9d427a6b-production-polish/studies/agent-ux-observations.md` | 9d427a6b |
 | retain | `dev/archive/features/d0b85bff-archive-json-plan.md` | already under the archive root | d0b85bff |
 | retain | `dev/archive/refactorings/f766b092-remove-printing-plan.md` | already under the archive root | f766b092 |
 
@@ -850,27 +850,27 @@ Issue `f2f05554`. Plan eligible with no blockers. 13 relocated, 0 mirrored, 2 re
 | `dev/design/phase3-advanced-features.md:297:43` | `dev/design/subgraph-clustering-layout.md` |
 | `dev/design/phase3-advanced-features.md:298:43` | `dev/design/phase2-collapse-expand.md` |
 
-## `5fe00921` — dev/archive/5fe00921-production-stability
+## `5fe00921` — .jit/docs/5fe00921-production-stability
 Issue `edf71346`. Plan eligible with no blockers. 14 relocated, 0 mirrored, 0 retained, 0 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/config-consolidation-documentation-requirements.md` | `dev/archive/5fe00921-production-stability/active/config-consolidation-documentation-requirements.md` | 44d6f247 |
-| move | `dev/active/config-consolidation-plan.md` | `dev/archive/5fe00921-production-stability/active/config-consolidation-plan.md` | bac2a42b |
-| move | `dev/active/multi-issue-bulk-operations-plan.md` | `dev/archive/5fe00921-production-stability/active/multi-issue-bulk-operations-plan.md` | f5ce80bc |
-| move | `dev/active/production-stability-design.md` | `dev/archive/5fe00921-production-stability/active/production-stability-design.md` | 5fe00921 |
-| move | `dev/active/transitive-reduction-validation-plan.md` | `dev/archive/5fe00921-production-stability/active/transitive-reduction-validation-plan.md` | 4bc7dac6 |
-| move | `dev/plans/5dbc3548-deletion-tracking.md` | `dev/archive/5fe00921-production-stability/plans/5dbc3548-deletion-tracking.md` | 5dbc3548 |
-| move | `dev/plans/benchmarks-8d80b5dd.md` | `dev/archive/5fe00921-production-stability/plans/benchmarks-8d80b5dd.md` | 8d80b5dd |
-| move | `dev/plans/error-recovery-0587a73a.md` | `dev/archive/5fe00921-production-stability/plans/error-recovery-0587a73a.md` | 0587a73a |
-| move | `dev/sessions/session-2025-12-26-config-consolidation.md` | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-26-config-consolidation.md` | bac2a42b |
-| move | `dev/sessions/session-2025-12-30-bulk-cli-integration.md` | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-cli-integration.md` | f5ce80bc |
-| move | `dev/sessions/session-2025-12-30-bulk-operations-progress.md` | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-operations-progress.md` | f5ce80bc |
-| move | `dev/sessions/session-2025-12-30-bulk-phase5-docs.md` | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-phase5-docs.md` | f5ce80bc |
-| move | `dev/sessions/session-2025-12-30-bulk-state-decision.md` | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-state-decision.md` | 40f594a7 |
-| move | `dev/sessions/session-2025-12-30-bulk-validation.md` | `dev/archive/5fe00921-production-stability/sessions/session-2025-12-30-bulk-validation.md` | d1c51bbd |
+| move | `dev/active/config-consolidation-documentation-requirements.md` | `.jit/docs/5fe00921-production-stability/active/config-consolidation-documentation-requirements.md` | 44d6f247 |
+| move | `dev/active/config-consolidation-plan.md` | `.jit/docs/5fe00921-production-stability/active/config-consolidation-plan.md` | bac2a42b |
+| move | `dev/active/multi-issue-bulk-operations-plan.md` | `.jit/docs/5fe00921-production-stability/active/multi-issue-bulk-operations-plan.md` | f5ce80bc |
+| move | `dev/active/production-stability-design.md` | `.jit/docs/5fe00921-production-stability/active/production-stability-design.md` | 5fe00921 |
+| move | `dev/active/transitive-reduction-validation-plan.md` | `.jit/docs/5fe00921-production-stability/active/transitive-reduction-validation-plan.md` | 4bc7dac6 |
+| move | `dev/plans/5dbc3548-deletion-tracking.md` | `.jit/docs/5fe00921-production-stability/plans/5dbc3548-deletion-tracking.md` | 5dbc3548 |
+| move | `dev/plans/benchmarks-8d80b5dd.md` | `.jit/docs/5fe00921-production-stability/plans/benchmarks-8d80b5dd.md` | 8d80b5dd |
+| move | `dev/plans/error-recovery-0587a73a.md` | `.jit/docs/5fe00921-production-stability/plans/error-recovery-0587a73a.md` | 0587a73a |
+| move | `dev/sessions/session-2025-12-26-config-consolidation.md` | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-26-config-consolidation.md` | bac2a42b |
+| move | `dev/sessions/session-2025-12-30-bulk-cli-integration.md` | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-cli-integration.md` | f5ce80bc |
+| move | `dev/sessions/session-2025-12-30-bulk-operations-progress.md` | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-operations-progress.md` | f5ce80bc |
+| move | `dev/sessions/session-2025-12-30-bulk-phase5-docs.md` | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-phase5-docs.md` | f5ce80bc |
+| move | `dev/sessions/session-2025-12-30-bulk-state-decision.md` | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-state-decision.md` | 40f594a7 |
+| move | `dev/sessions/session-2025-12-30-bulk-validation.md` | `.jit/docs/5fe00921-production-stability/sessions/session-2025-12-30-bulk-validation.md` | d1c51bbd |
 
 ### In-content citation warnings (46)
 
@@ -923,7 +923,7 @@ Issue `edf71346`. Plan eligible with no blockers. 14 relocated, 0 mirrored, 0 re
 | `dev/sessions/session-2025-12-30-bulk-operations-progress.md:331:4` | `dev/active/production-stability-design.md` |
 | `dev/sessions/session-2025-12-30-bulk-phase5-docs.md:85:4` | `dev/sessions/session-2025-12-30-bulk-phase5-docs.md` |
 
-## `f2532a2d` — dev/archive/f2532a2d-jit-project-lead
+## `f2532a2d` — .jit/docs/f2532a2d-jit-project-lead
 Issue `83c61de0`. Plan eligible with no blockers. 11 relocated, 4 mirrored, 30 retained, 1 already archived.
 
 ### Artifacts
@@ -934,17 +934,17 @@ Issue `83c61de0`. Plan eligible with no blockers. 11 relocated, 4 mirrored, 30 r
 | copy | `dev/eval/skill-eval-adjudication.md` | `dev/archive/f2532a2d-jit-project-lead/eval/skill-eval-adjudication.md` | a5b04c9f |
 | copy | `dev/eval/skill-triggers/README.md` | `dev/archive/f2532a2d-jit-project-lead/eval/skill-triggers/README.md` | 6662f738 |
 | copy | `dev/eval/skill-triggers/run_trigger_eval.py` | `dev/archive/f2532a2d-jit-project-lead/eval/skill-triggers/run_trigger_eval.py` | 6662f738 |
-| move | `dev/active/304f6d94-breakdown-spec.md` | `dev/archive/f2532a2d-jit-project-lead/active/304f6d94-breakdown-spec.md` | 304f6d94 |
-| move | `dev/active/3c192f5e-breakdown-spec.md` | `dev/archive/f2532a2d-jit-project-lead/active/3c192f5e-breakdown-spec.md` | 3c192f5e |
-| move | `dev/active/c23dfe71-breakdown-spec.md` | `dev/archive/f2532a2d-jit-project-lead/active/c23dfe71-breakdown-spec.md` | c23dfe71 |
-| move | `dev/active/e8b1cee3-breakdown-spec.md` | `dev/archive/f2532a2d-jit-project-lead/active/e8b1cee3-breakdown-spec.md` | e8b1cee3 |
-| move | `dev/active/eed6750c-handoff.md` | `dev/archive/f2532a2d-jit-project-lead/active/eed6750c-handoff.md` | eed6750c |
-| move | `dev/active/f2532a2d-138d-46bf-9547-e1ea517f0170-plan.md` | `dev/archive/f2532a2d-jit-project-lead/active/f2532a2d-138d-46bf-9547-e1ea517f0170-plan.md` | 8f5de6bc f2532a2d |
-| move | `dev/sessions/session-20260620-planning-skill-design.md` | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260620-planning-skill-design.md` | eed6750c |
-| move | `dev/sessions/session-20260622-planning-failures-and-churn.md` | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260622-planning-failures-and-churn.md` | eed6750c |
-| move | `dev/sessions/session-20260623-planning-skill-observations.md` | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260623-planning-skill-observations.md` | eed6750c |
-| move | `dev/sessions/session-20260624-project-lead-role-design.md` | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260624-project-lead-role-design.md` | f2532a2d |
-| move | `dev/sessions/session-20260625-planning-skill-authoring.md` | `dev/archive/f2532a2d-jit-project-lead/sessions/session-20260625-planning-skill-authoring.md` | eed6750c |
+| move | `dev/active/304f6d94-breakdown-spec.md` | `.jit/docs/f2532a2d-jit-project-lead/active/304f6d94-breakdown-spec.md` | 304f6d94 |
+| move | `dev/active/3c192f5e-breakdown-spec.md` | `.jit/docs/f2532a2d-jit-project-lead/active/3c192f5e-breakdown-spec.md` | 3c192f5e |
+| move | `dev/active/c23dfe71-breakdown-spec.md` | `.jit/docs/f2532a2d-jit-project-lead/active/c23dfe71-breakdown-spec.md` | c23dfe71 |
+| move | `dev/active/e8b1cee3-breakdown-spec.md` | `.jit/docs/f2532a2d-jit-project-lead/active/e8b1cee3-breakdown-spec.md` | e8b1cee3 |
+| move | `dev/active/eed6750c-handoff.md` | `.jit/docs/f2532a2d-jit-project-lead/active/eed6750c-handoff.md` | eed6750c |
+| move | `dev/active/f2532a2d-138d-46bf-9547-e1ea517f0170-plan.md` | `.jit/docs/f2532a2d-jit-project-lead/active/f2532a2d-138d-46bf-9547-e1ea517f0170-plan.md` | 8f5de6bc f2532a2d |
+| move | `dev/sessions/session-20260620-planning-skill-design.md` | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260620-planning-skill-design.md` | eed6750c |
+| move | `dev/sessions/session-20260622-planning-failures-and-churn.md` | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260622-planning-failures-and-churn.md` | eed6750c |
+| move | `dev/sessions/session-20260623-planning-skill-observations.md` | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260623-planning-skill-observations.md` | eed6750c |
+| move | `dev/sessions/session-20260624-project-lead-role-design.md` | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260624-project-lead-role-design.md` | f2532a2d |
+| move | `dev/sessions/session-20260625-planning-skill-authoring.md` | `.jit/docs/f2532a2d-jit-project-lead/sessions/session-20260625-planning-skill-authoring.md` | eed6750c |
 | retain | `.agents/skills/jit-execution-lead/evals/evals.json` | retained in place | — |
 | retain | `.agents/skills/jit-execution-lead/evals/results.md` | retained in place | — |
 | retain | `.agents/skills/jit-execution-lead/trigger_eval.json` | retained in place | 6662f738 |
@@ -1028,14 +1028,14 @@ Issue `83c61de0`. Plan eligible with no blockers. 11 relocated, 4 mirrored, 30 r
 
 - `missing-edge-target` at `.agents/skills/jit-planning-lead/evals/results.md`
 
-## `93f3e4df` — dev/archive/93f3e4df-rejection-state
+## `93f3e4df` — .jit/docs/93f3e4df-rejection-state
 Issue `3c36ffa1`. Plan eligible with no blockers. 1 relocated, 0 mirrored, 0 retained, 0 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/rejection-state-design.md` | `dev/archive/93f3e4df-rejection-state/active/rejection-state-design.md` | 93f3e4df |
+| move | `dev/active/rejection-state-design.md` | `.jit/docs/93f3e4df-rejection-state/active/rejection-state-design.md` | 93f3e4df |
 
 ### In-content citation warnings (3)
 
@@ -1045,23 +1045,23 @@ Issue `3c36ffa1`. Plan eligible with no blockers. 1 relocated, 0 mirrored, 0 ret
 | `dev/active/8e071e18-breakdown.json:3605:3074` | `dev/active/rejection-state-design.md` |
 | `dev/active/8e071e18-breakdown.json:3605:3170` | `dev/active/rejection-state-design.md` |
 
-## `9b7b5f9c` — dev/archive/9b7b5f9c-jit-profiles
+## `9b7b5f9c` — .jit/docs/9b7b5f9c-jit-profiles
 Issue `f3ddbf55`. Plan eligible with no blockers. 10 relocated, 0 mirrored, 1 retained, 1 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/8b05a612-investigation.md` | `dev/archive/9b7b5f9c-jit-profiles/active/8b05a612-investigation.md` | e131f1dc |
-| move | `dev/active/8b05a612-plan.md` | `dev/archive/9b7b5f9c-jit-profiles/active/8b05a612-plan.md` | e131f1dc |
-| move | `dev/active/8b05a612-research.md` | `dev/archive/9b7b5f9c-jit-profiles/active/8b05a612-research.md` | e131f1dc |
-| move | `dev/active/9b7b5f9c-investigation.md` | `dev/archive/9b7b5f9c-jit-profiles/active/9b7b5f9c-investigation.md` | ca024a2b |
-| move | `dev/active/9b7b5f9c-mvp-scope-brief.md` | `dev/archive/9b7b5f9c-jit-profiles/active/9b7b5f9c-mvp-scope-brief.md` | 9b7b5f9c |
-| move | `dev/active/9b7b5f9c-plan.md` | `dev/archive/9b7b5f9c-jit-profiles/active/9b7b5f9c-plan.md` | ca024a2b |
-| move | `dev/active/9b7b5f9c-research.md` | `dev/archive/9b7b5f9c-jit-profiles/active/9b7b5f9c-research.md` | ca024a2b |
-| move | `dev/presentations/9b7b5f9c/base.css` | `dev/archive/9b7b5f9c-jit-profiles/presentations/9b7b5f9c/base.css` | — |
-| move | `dev/presentations/9b7b5f9c/talk.html` | `dev/archive/9b7b5f9c-jit-profiles/presentations/9b7b5f9c/talk.html` | 9b7b5f9c |
-| move | `dev/presentations/9b7b5f9c/themes/rust.css` | `dev/archive/9b7b5f9c-jit-profiles/presentations/9b7b5f9c/themes/rust.css` | — |
+| move | `dev/active/8b05a612-investigation.md` | `.jit/docs/9b7b5f9c-jit-profiles/active/8b05a612-investigation.md` | e131f1dc |
+| move | `dev/active/8b05a612-plan.md` | `.jit/docs/9b7b5f9c-jit-profiles/active/8b05a612-plan.md` | e131f1dc |
+| move | `dev/active/8b05a612-research.md` | `.jit/docs/9b7b5f9c-jit-profiles/active/8b05a612-research.md` | e131f1dc |
+| move | `dev/active/9b7b5f9c-investigation.md` | `.jit/docs/9b7b5f9c-jit-profiles/active/9b7b5f9c-investigation.md` | ca024a2b |
+| move | `dev/active/9b7b5f9c-mvp-scope-brief.md` | `.jit/docs/9b7b5f9c-jit-profiles/active/9b7b5f9c-mvp-scope-brief.md` | 9b7b5f9c |
+| move | `dev/active/9b7b5f9c-plan.md` | `.jit/docs/9b7b5f9c-jit-profiles/active/9b7b5f9c-plan.md` | ca024a2b |
+| move | `dev/active/9b7b5f9c-research.md` | `.jit/docs/9b7b5f9c-jit-profiles/active/9b7b5f9c-research.md` | ca024a2b |
+| move | `dev/presentations/9b7b5f9c/base.css` | `.jit/docs/9b7b5f9c-jit-profiles/presentations/9b7b5f9c/base.css` | — |
+| move | `dev/presentations/9b7b5f9c/talk.html` | `.jit/docs/9b7b5f9c-jit-profiles/presentations/9b7b5f9c/talk.html` | 9b7b5f9c |
+| move | `dev/presentations/9b7b5f9c/themes/rust.css` | `.jit/docs/9b7b5f9c-jit-profiles/presentations/9b7b5f9c/themes/rust.css` | — |
 | retain | `dev/archive/9b7b5f9c-completion-report.md` | already under the archive root | 9b7b5f9c |
 
 ### In-content citation warnings (76)
@@ -1151,7 +1151,7 @@ Issue `f3ddbf55`. Plan eligible with no blockers. 10 relocated, 0 mirrored, 1 re
 - `external-edge` at `dev/active/9b7b5f9c-research.md`
 - `external-edge` at `dev/presentations/9b7b5f9c/talk.html`
 
-## `1cc809de` — dev/archive/1cc809de-repository-state-quality
+## `1cc809de` — .jit/docs/1cc809de-repository-state-quality
 Issue `3ef329f3`. Plan eligible with no blockers. 18 relocated, 4 mirrored, 5 retained, 3 already archived.
 
 ### Artifacts
@@ -1159,27 +1159,27 @@ Issue `3ef329f3`. Plan eligible with no blockers. 18 relocated, 4 mirrored, 5 re
 | action | source | destination | owners |
 |---|---|---|---|
 | copy | `dev/architecture/repository-state-materialization.md` | `dev/archive/1cc809de-repository-state-quality/architecture/repository-state-materialization.md` | 39e1c091 |
-| copy | `dev/archive/features/cdc840ad/showcase/base.css` | `dev/archive/features/cdc840ad/showcase/base.css` | — |
-| copy | `dev/archive/features/cdc840ad/showcase/talk.html` | `dev/archive/features/cdc840ad/showcase/talk.html` | — |
-| copy | `dev/archive/features/cdc840ad/showcase/themes/rust.css` | `dev/archive/features/cdc840ad/showcase/themes/rust.css` | — |
-| move | `dev/presentations/1cc809de/base.css` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/base.css` | — |
-| move | `dev/presentations/1cc809de/talk.html` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/talk.html` | f87e3273 |
-| move | `dev/presentations/1cc809de/themes/rust.css` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/themes/rust.css` | — |
-| move | `dev/presentations/1cc809de/vendor/fonts/fonts.css` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/fonts.css` | — |
-| move | `dev/presentations/1cc809de/vendor/fonts/jetbrains-mono-latin-400-normal.woff2` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/jetbrains-mono-latin-400-normal.woff2` | — |
-| move | `dev/presentations/1cc809de/vendor/fonts/jetbrains-mono-latin-500-normal.woff2` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/jetbrains-mono-latin-500-normal.woff2` | — |
-| move | `dev/presentations/1cc809de/vendor/fonts/open-sans-latin-400-italic.woff2` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/open-sans-latin-400-italic.woff2` | — |
-| move | `dev/presentations/1cc809de/vendor/fonts/open-sans-latin-400-normal.woff2` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/open-sans-latin-400-normal.woff2` | — |
-| move | `dev/presentations/1cc809de/vendor/fonts/open-sans-latin-600-normal.woff2` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/open-sans-latin-600-normal.woff2` | — |
-| move | `dev/presentations/1cc809de/vendor/fonts/open-sans-latin-700-normal.woff2` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/open-sans-latin-700-normal.woff2` | — |
-| move | `dev/presentations/1cc809de/vendor/fonts/source-code-pro-latin-400-normal.woff2` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/source-code-pro-latin-400-normal.woff2` | — |
-| move | `dev/presentations/1cc809de/vendor/fonts/source-code-pro-latin-500-normal.woff2` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/source-code-pro-latin-500-normal.woff2` | — |
-| move | `dev/presentations/1cc809de/vendor/reveal.js/plugin/highlight/highlight.js` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/reveal.js/plugin/highlight/highlight.js` | — |
-| move | `dev/presentations/1cc809de/vendor/reveal.js/reset.css` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/reveal.js/reset.css` | — |
-| move | `dev/presentations/1cc809de/vendor/reveal.js/reveal.css` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/reveal.js/reveal.css` | — |
-| move | `dev/presentations/1cc809de/vendor/reveal.js/reveal.js` | `dev/archive/1cc809de-repository-state-quality/presentations/1cc809de/vendor/reveal.js/reveal.js` | — |
-| move | `dev/presentations/cdc840ad/README.md` | `dev/archive/1cc809de-repository-state-quality/presentations/cdc840ad/README.md` | cba48167 |
-| move | `dev/studies/cdc840ad-audit-2026-07-23.md` | `dev/archive/1cc809de-repository-state-quality/studies/cdc840ad-audit-2026-07-23.md` | 1cc809de |
+| copy | `.jit/docs/cdc840ad-repository-materialization/showcase/base.css` | `.jit/docs/cdc840ad-repository-materialization/showcase/base.css` | — |
+| copy | `.jit/docs/cdc840ad-repository-materialization/showcase/talk.html` | `.jit/docs/cdc840ad-repository-materialization/showcase/talk.html` | — |
+| copy | `.jit/docs/cdc840ad-repository-materialization/showcase/themes/rust.css` | `.jit/docs/cdc840ad-repository-materialization/showcase/themes/rust.css` | — |
+| move | `dev/presentations/1cc809de/base.css` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/base.css` | — |
+| move | `dev/presentations/1cc809de/talk.html` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/talk.html` | f87e3273 |
+| move | `dev/presentations/1cc809de/themes/rust.css` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/themes/rust.css` | — |
+| move | `dev/presentations/1cc809de/vendor/fonts/fonts.css` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/fonts.css` | — |
+| move | `dev/presentations/1cc809de/vendor/fonts/jetbrains-mono-latin-400-normal.woff2` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/jetbrains-mono-latin-400-normal.woff2` | — |
+| move | `dev/presentations/1cc809de/vendor/fonts/jetbrains-mono-latin-500-normal.woff2` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/jetbrains-mono-latin-500-normal.woff2` | — |
+| move | `dev/presentations/1cc809de/vendor/fonts/open-sans-latin-400-italic.woff2` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/open-sans-latin-400-italic.woff2` | — |
+| move | `dev/presentations/1cc809de/vendor/fonts/open-sans-latin-400-normal.woff2` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/open-sans-latin-400-normal.woff2` | — |
+| move | `dev/presentations/1cc809de/vendor/fonts/open-sans-latin-600-normal.woff2` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/open-sans-latin-600-normal.woff2` | — |
+| move | `dev/presentations/1cc809de/vendor/fonts/open-sans-latin-700-normal.woff2` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/open-sans-latin-700-normal.woff2` | — |
+| move | `dev/presentations/1cc809de/vendor/fonts/source-code-pro-latin-400-normal.woff2` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/source-code-pro-latin-400-normal.woff2` | — |
+| move | `dev/presentations/1cc809de/vendor/fonts/source-code-pro-latin-500-normal.woff2` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/fonts/source-code-pro-latin-500-normal.woff2` | — |
+| move | `dev/presentations/1cc809de/vendor/reveal.js/plugin/highlight/highlight.js` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/reveal.js/plugin/highlight/highlight.js` | — |
+| move | `dev/presentations/1cc809de/vendor/reveal.js/reset.css` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/reveal.js/reset.css` | — |
+| move | `dev/presentations/1cc809de/vendor/reveal.js/reveal.css` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/reveal.js/reveal.css` | — |
+| move | `dev/presentations/1cc809de/vendor/reveal.js/reveal.js` | `.jit/docs/1cc809de-repository-state-quality/presentations/1cc809de/vendor/reveal.js/reveal.js` | — |
+| move | `dev/presentations/cdc840ad/README.md` | `.jit/docs/cdc840ad-repository-materialization/README.md` | cba48167 |
+| move | `dev/studies/cdc840ad-audit-2026-07-23.md` | `.jit/docs/1cc809de-repository-state-quality/studies/cdc840ad-audit-2026-07-23.md` | 1cc809de |
 | retain | `dev/archive/1cc809de-breakdown.json` | already under the archive root | 02dc4bac |
 | retain | `dev/archive/1cc809de-completion-report.md` | already under the archive root | 1cc809de |
 | retain | `dev/archive/1cc809de-plan.md` | already under the archive root | 02dc4bac |
@@ -1252,20 +1252,20 @@ Issue `3ef329f3`. Plan eligible with no blockers. 18 relocated, 4 mirrored, 5 re
 ### Other plan warnings (2)
 
 - `dynamic-loading-suspected` at `dev/presentations/1cc809de/vendor/reveal.js/reveal.css`
-- `external-edge` at `dev/archive/features/cdc840ad/showcase/talk.html`
+- `external-edge` at `.jit/docs/cdc840ad-repository-materialization/showcase/talk.html`
 
-## `25064508` — dev/archive/25064508-structured-knowledge
+## `25064508` — .jit/docs/25064508-structured-knowledge
 Issue `2f524511`. Plan eligible with no blockers. 5 relocated, 0 mirrored, 5 retained, 3 already archived.
 
 ### Artifacts
 
 | action | source | destination | owners |
 |---|---|---|---|
-| move | `dev/active/0d593d90-invariant-projection-design.md` | `dev/archive/25064508-structured-knowledge/active/0d593d90-invariant-projection-design.md` | 0d593d90 |
-| move | `dev/active/1e1ea81d-item-kind-six-tuple.md` | `dev/archive/25064508-structured-knowledge/active/1e1ea81d-item-kind-six-tuple.md` | 1e1ea81d |
-| move | `dev/active/21558ace-invariants-registry.md` | `dev/archive/25064508-structured-knowledge/active/21558ace-invariants-registry.md` | 21558ace |
-| move | `dev/active/56ab0224-item-model-design.md` | `dev/archive/25064508-structured-knowledge/active/56ab0224-item-model-design.md` | 56ab0224 |
-| move | `dev/active/93480b00-invariant-registry-first-kind.md` | `dev/archive/25064508-structured-knowledge/active/93480b00-invariant-registry-first-kind.md` | 93480b00 93480b00 |
+| move | `dev/active/0d593d90-invariant-projection-design.md` | `.jit/docs/25064508-structured-knowledge/active/0d593d90-invariant-projection-design.md` | 0d593d90 |
+| move | `dev/active/1e1ea81d-item-kind-six-tuple.md` | `.jit/docs/25064508-structured-knowledge/active/1e1ea81d-item-kind-six-tuple.md` | 1e1ea81d |
+| move | `dev/active/21558ace-invariants-registry.md` | `.jit/docs/25064508-structured-knowledge/active/21558ace-invariants-registry.md` | 21558ace |
+| move | `dev/active/56ab0224-item-model-design.md` | `.jit/docs/25064508-structured-knowledge/active/56ab0224-item-model-design.md` | 56ab0224 |
+| move | `dev/active/93480b00-invariant-registry-first-kind.md` | `.jit/docs/25064508-structured-knowledge/active/93480b00-invariant-registry-first-kind.md` | 93480b00 93480b00 |
 | retain | `dev/archive/features/25064508/completion-report.md` | already under the archive root | 25064508 |
 | retain | `dev/archive/features/25064508/plan.md` | already under the archive root | 0d753ba5 25064508 |
 | retain | `dev/archive/features/25064508/showcase/base.css` | retained in place | — |
@@ -1281,10 +1281,10 @@ Issue `2f524511`. Plan eligible with no blockers. 5 relocated, 0 mirrored, 5 ret
 | `dev/active/8e071e18-breakdown.json:2250:14` | `dev/active/21558ace-invariants-registry.md` |
 | `dev/active/8e071e18-breakdown.json:2251:14` | `dev/active/56ab0224-item-model-design.md` |
 | `dev/active/8e071e18-breakdown.json:2252:14` | `dev/active/93480b00-invariant-registry-first-kind.md` |
-| `dev/archive/2821e177-addressing-v2/active/2821e177-2d2d-4b25-b64a-4f38723e7fe6-plan.md:279:57` | `dev/active/21558ace-invariants-registry.md` |
-| `dev/archive/2821e177-addressing-v2/active/2821e177-investigation.md:180:7` | `dev/active/21558ace-invariants-registry.md` |
-| `dev/archive/2821e177-addressing-v2/active/2821e177-investigation.md:213:4` | `dev/active/21558ace-invariants-registry.md` |
-| `dev/archive/2821e177-addressing-v2/active/7f22d6cf-breakdown-spec.md:46:57` | `dev/active/21558ace-invariants-registry.md` |
+| `.jit/docs/2821e177-addressing-v2/active/2821e177-2d2d-4b25-b64a-4f38723e7fe6-plan.md:279:57` | `dev/active/21558ace-invariants-registry.md` |
+| `.jit/docs/2821e177-addressing-v2/active/2821e177-investigation.md:180:7` | `dev/active/21558ace-invariants-registry.md` |
+| `.jit/docs/2821e177-addressing-v2/active/2821e177-investigation.md:213:4` | `dev/active/21558ace-invariants-registry.md` |
+| `.jit/docs/2821e177-addressing-v2/active/7f22d6cf-breakdown-spec.md:46:57` | `dev/active/21558ace-invariants-registry.md` |
 
 ### Other plan warnings (1)
 

@@ -148,7 +148,7 @@ state, not product-legacy narration (excluded by the doc-review carve-out), but 
 
 The only config-default value cited in the footprint is the claim TTL (600s / 10 min). It is
 already documented in `docs/reference/configuration.md:276` and the parallel-work tutorial
-already cross-links "[Configuration Reference](../reference/configuration.md) — Customize
+already cross-links "[Configuration Reference](../../../../docs/reference/configuration.md) — Customize
 TTL…", so the fact reaches an existing citation surface. **No missing-projection-surface fact
 recorded for follow-up filing from this footprint.**
 

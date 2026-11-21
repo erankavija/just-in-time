@@ -561,7 +561,7 @@ pass_context = false
 [gates.inputs]
 roots = [
     "crates/jit/src/storage/json.rs",
-    "dev/archive/1cc809de-repository-state-quality/studies/perf/session-cost-27ffbd2d.json",
+    ".jit/docs/1cc809de-repository-state-quality/studies/perf/session-cost-27ffbd2d.json",
     "scripts/benchmark-session-cost-selftest.sh",
     "scripts/benchmark-session-cost.sh",
 ]

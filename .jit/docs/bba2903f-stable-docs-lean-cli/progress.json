@@ -328,7 +328,7 @@
     ]
   },
   "session_2_end": {
-    "handoff": "dev/active/bba2903f-stable-docs-lean-cli/handoff-2.md",
+    "handoff": ".jit/docs/bba2903f-stable-docs-lean-cli/handoff-2.md",
     "a69e3988_branch_head": "62027f14b",
     "next": "lead fixes F10, review round 6, land with data repairs, notify steward"
   },

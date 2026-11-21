@@ -36,15 +36,15 @@ configured development root beneath the container's directory in the archive.
 
 | path | disposition | location |
 |---|---|---|
-| `dev/active/agent-validation-design.md` | archived location | `dev/archive/4a00b2b0-agent-validation/active/agent-validation-design.md` |
-| `dev/active/ci-gate-integration-design.md` | archived location | `dev/archive/14303b30-phase5-2/active/ci-gate-integration-design.md` |
-| `dev/active/documentation-lifecycle-design.md` | mirrored location | `dev/archive/71373e37-docs-lifecycle/active/documentation-lifecycle-design.md`, source retained at `dev/active/documentation-lifecycle-design.md` |
-| `dev/active/documentation-lifecycle-phase2-design.md` | archived location | `dev/archive/94f873c8-docs-lifecycle-p2/active/documentation-lifecycle-phase2-design.md` |
-| `dev/active/observability-design.md` | archived location | `dev/archive/d7bfd4a4-observability/active/observability-design.md` |
-| `dev/active/planning-bracket-design.md` | archived location | `dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-design.md` |
-| `dev/active/production-polish-design.md` | archived location | `dev/archive/9d427a6b-production-polish/active/production-polish-design.md` |
-| `dev/active/production-stability-design.md` | archived location | `dev/archive/5fe00921-production-stability/active/production-stability-design.md` |
-| `dev/active/rejection-state-design.md` | archived location | `dev/archive/93f3e4df-rejection-state/active/rejection-state-design.md` |
+| `dev/active/agent-validation-design.md` | archived location | `.jit/docs/4a00b2b0-agent-validation/active/agent-validation-design.md` |
+| `dev/active/ci-gate-integration-design.md` | archived location | `.jit/docs/14303b30-phase5-2/active/ci-gate-integration-design.md` |
+| `dev/active/documentation-lifecycle-design.md` | mirrored location | `.jit/docs/71373e37-docs-lifecycle/active/documentation-lifecycle-design.md`, source retained at `dev/active/documentation-lifecycle-design.md` |
+| `dev/active/documentation-lifecycle-phase2-design.md` | archived location | `.jit/docs/94f873c8-docs-lifecycle-p2/active/documentation-lifecycle-phase2-design.md` |
+| `dev/active/observability-design.md` | archived location | `.jit/docs/d7bfd4a4-observability/active/observability-design.md` |
+| `dev/active/planning-bracket-design.md` | archived location | `.jit/docs/2fbd2a82-planning-bracket/active/planning-bracket-design.md` |
+| `dev/active/production-polish-design.md` | archived location | `.jit/docs/9d427a6b-production-polish/active/production-polish-design.md` |
+| `dev/active/production-stability-design.md` | archived location | `.jit/docs/5fe00921-production-stability/active/production-stability-design.md` |
+| `dev/active/rejection-state-design.md` | archived location | `.jit/docs/93f3e4df-rejection-state/active/rejection-state-design.md` |
 
 The owning issue behind each row, and the run that produced each location, are the corresponding
 `move` and `copy` rows of `archive-run-evidence.md`; every row above has exactly one.

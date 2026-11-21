@@ -120,7 +120,7 @@ The invoker, just-in-time-c9, ruled on every escalation. Decisions the user made
 - `jit validate` takes the write locks and leaves `.jit-bootstrap.lock`. Tracked on 578ed10d.
 - gf2 tracks dead `.jit/profiles/jit-default.json` and `sim-research.json`. Validate gives the same result with or without them. Removal is the owner's call.
 - gf2's live worktrees `agent-1d787ed3` and `agent-a72f2b3f` are still format 2, and `jit` refuses there until they merge main. That moves to epic 55c3e433's next lead.
-- `dev/active/9c9ac88e/subsample-repo.py` and `bench.sh` read `all_ids` and break on format 3.
+- `.jit/docs/9c9ac88e/subsample-repo.py` and `bench.sh` read `all_ids` and break on format 3.
 - The running `jit-server` holds an image from about 20:20, so `GET /issues` shows explicit links only until it is restarted (edc8544d).
 - `land.sh`, `jit worktree exec` and the `land-script-test` gate exist, but this session's landings used its own helper, so `land.sh` has only its self-test as evidence.
 

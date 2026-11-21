@@ -25,7 +25,7 @@
 - Created `fd88adda` (task, `story:area-classification`, `doc-review` + `docs-mechanical`), dispatched on main, landed both adopter docs synced to the shipped policy. Passed both gates first time.
 - `f88a16d9` `code-review` re-run **passed**, reviewer stating the prior finding is resolved in the current tree, zero new findings. Wave 3 closed.
 - Wave 4 dispatched: `22c11e40`, `6aa82c0b` (worktrees, Opus); `b4d1a2c8` executed by the lead directly on main (see N1 below). All three closed with every gate first-time green; both code-reviews returned zero findings.
-- `b4d1a2c8` done: `dev/archive/a9b5dd08-use-strategic-label-slugs-in-archive-directory-n` → `dev/archive/a9b5dd08`, marker byte-identical, document link repointed, preview resolves a single destination, `repo-validate` passed.
+- `b4d1a2c8` done: `dev/archive/a9b5dd08-use-strategic-label-slugs-in-archive-directory-n` → `.jit/docs/a9b5dd08`, marker byte-identical, document link repointed, preview resolves a single destination, `repo-validate` passed.
 - **Host root filesystem hit 100% full (0 bytes free)** mid-wave, silently failing `cargo-ci`'s `provenance` and `budget` steps with empty diagnostics. Lead reclaimed 153G of `target/` across 37 stale agent worktrees plus 1365 leftover scratch dirs in `~/.cache/jit-cargo-ci-tmp`. Disk now ~154G free.
 - Merge of `6aa82c0b` + `22c11e40` broke the test build (`DocumentationConfig` gained a field; the resolver's test helper constructs that struct). Fixed by the lead in `8afdb018`. Recorded as N3.
 

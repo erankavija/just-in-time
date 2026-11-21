@@ -4,7 +4,7 @@
 
 **Session number:** 3
 
-**Prior handoffs:** `dev/active/b80e3c70-v1-release/handoff.md`
+**Prior handoffs:** `.jit/docs/b80e3c70-v1-release/handoff.md`
 
 ## Current state
 
@@ -54,6 +54,6 @@
 - Epic: `jit issue show b80e3c70`
 - Escalated issue: `jit issue show f04f7888`
 - Archive-layout issue: `jit issue show 625cc07f`
-- Progress: `dev/active/b80e3c70-v1-release/progress.json`
-- Prior handoff: `dev/active/b80e3c70-v1-release/handoff.md`
-- f04 REQ-05 evidence: `dev/active/f04f7888/req-05-verification.md`
+- Progress: `.jit/docs/b80e3c70-v1-release/progress.json`
+- Prior handoff: `.jit/docs/b80e3c70-v1-release/handoff.md`
+- f04 REQ-05 evidence: `.jit/docs/f04f7888/req-05-verification.md`

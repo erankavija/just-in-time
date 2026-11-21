@@ -11,7 +11,7 @@ as given.
 
 - **Mechanism.** The redo record replaces the journaled rollback kernel. It
   supersedes decisions D11 and D14 of the archived plan
-  `dev/archive/cdc840ad-repository-materialization/cdc840ad-plan.md`, which are
+  `.jit/docs/cdc840ad-repository-materialization/cdc840ad-plan.md`, which are
   not the charter's own D-11 and D-14.
 - **Capture goes too.** Phased capture, listing fingerprints, mutation document
   closure, apply-time whole-read-set revalidation, and the plan hash over
@@ -37,7 +37,7 @@ Method:
   - This repository has 1104 issues and a 3.2 MB event log, and enforces
     leases.
 - Each row is the median of three runs of one `jit issue update`.
-- The harness is [benchmark-mutation-cost.sh](../../../scripts/benchmark-mutation-cost.sh), formerly `bench.sh` in this directory. Run it as `scripts/benchmark-mutation-cost.sh <jit-binary> <label>`.
+- The harness is [benchmark-mutation-cost.sh](../../../../scripts/benchmark-mutation-cost.sh), formerly `bench.sh` in this directory. Run it as `scripts/benchmark-mutation-cost.sh <jit-binary> <label>`.
 
 | Build | gf2 changing | gf2 idempotent | jit changing | jit idempotent | jit lease-refused |
 | --- | ---: | ---: | ---: | ---: | ---: |

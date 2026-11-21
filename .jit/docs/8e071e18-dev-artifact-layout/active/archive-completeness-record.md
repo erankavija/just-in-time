@@ -71,28 +71,28 @@ status now:
 
 | run | retained source | destination | owners at plan time | source now |
 |---|---|---|---|---|
-| `6eb585bc` | `dev/active/73482aa1-rust-build-efficiency.md` | `dev/archive/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md` | 73482aa1 | in place, bytes unchanged |
-| `71373e37` | `dev/active/documentation-lifecycle-design.md` | `dev/archive/71373e37-docs-lifecycle/active/documentation-lifecycle-design.md` | 71373e37 | in place, bytes unchanged |
-| `14303b30` | `dev/active/json-output-standardization-plan.md` | `dev/archive/14303b30-phase5-2/active/json-output-standardization-plan.md` | 0db719b1 32f804f1(outside) | relocated by a later run to `dev/archive/9d427a6b-production-polish/active/json-output-standardization-plan.md` |
+| `6eb585bc` | `dev/active/73482aa1-rust-build-efficiency.md` | `.jit/docs/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md` | 73482aa1 | in place, bytes unchanged |
+| `71373e37` | `dev/active/documentation-lifecycle-design.md` | `.jit/docs/71373e37-docs-lifecycle/active/documentation-lifecycle-design.md` | 71373e37 | in place, bytes unchanged |
+| `14303b30` | `dev/active/json-output-standardization-plan.md` | `.jit/docs/14303b30-phase5-2/active/json-output-standardization-plan.md` | 0db719b1 32f804f1(outside) | relocated by a later run to `.jit/docs/9d427a6b-production-polish/active/json-output-standardization-plan.md` |
 | `1cc809de` | `dev/architecture/repository-state-materialization.md` | `dev/archive/1cc809de-repository-state-quality/architecture/repository-state-materialization.md` | 39e1c091 | in place, bytes unchanged |
-| `1cc809de` | `dev/archive/features/cdc840ad/showcase/base.css` | `dev/archive/features/cdc840ad/showcase/base.css` | no owning reference | in place, bytes unchanged |
-| `1cc809de` | `dev/archive/features/cdc840ad/showcase/talk.html` | `dev/archive/features/cdc840ad/showcase/talk.html` | no owning reference | in place, bytes unchanged |
-| `1cc809de` | `dev/archive/features/cdc840ad/showcase/themes/rust.css` | `dev/archive/features/cdc840ad/showcase/themes/rust.css` | no owning reference | in place, bytes unchanged |
-| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/baseline.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/baseline.json` | no owning reference | in place, bytes unchanged |
-| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/optimized.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/optimized.json` | 26f97dc2 | in place, bytes unchanged |
-| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/post-change-test-inventory.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/post-change-test-inventory.json` | no owning reference | in place, bytes unchanged |
-| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/pre-change-test-inventory.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/pre-change-test-inventory.json` | no owning reference | in place, bytes unchanged |
-| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/raw/clean-1/executable-remeasure.json` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/raw/clean-1/executable-remeasure.json` | no owning reference | in place, bytes unchanged |
-| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/report.md` | `dev/archive/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/report.md` | 26f97dc2 4e22a20d | in place, bytes unchanged |
+| `1cc809de` | `.jit/docs/cdc840ad-repository-materialization/showcase/base.css` | `.jit/docs/cdc840ad-repository-materialization/showcase/base.css` | no owning reference | in place, bytes unchanged |
+| `1cc809de` | `.jit/docs/cdc840ad-repository-materialization/showcase/talk.html` | `.jit/docs/cdc840ad-repository-materialization/showcase/talk.html` | no owning reference | in place, bytes unchanged |
+| `1cc809de` | `.jit/docs/cdc840ad-repository-materialization/showcase/themes/rust.css` | `.jit/docs/cdc840ad-repository-materialization/showcase/themes/rust.css` | no owning reference | in place, bytes unchanged |
+| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/baseline.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/baseline.json` | no owning reference | in place, bytes unchanged |
+| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/optimized.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/optimized.json` | 26f97dc2 | in place, bytes unchanged |
+| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/post-change-test-inventory.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/post-change-test-inventory.json` | no owning reference | in place, bytes unchanged |
+| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/pre-change-test-inventory.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/pre-change-test-inventory.json` | no owning reference | in place, bytes unchanged |
+| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/raw/clean-1/executable-remeasure.json` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/raw/clean-1/executable-remeasure.json` | no owning reference | in place, bytes unchanged |
+| `6eb585bc` | `dev/benchmarks/rust-build-efficiency/report.md` | `.jit/docs/6eb585bc-core-maintenance/benchmarks/rust-build-efficiency/report.md` | 26f97dc2 4e22a20d | in place, bytes unchanged |
 | `f2532a2d` | `dev/eval/lead-skills-eval-baseline.md` | `dev/archive/f2532a2d-jit-project-lead/eval/lead-skills-eval-baseline.md` | c23dfe71 | in place, bytes unchanged |
 | `f2532a2d` | `dev/eval/skill-eval-adjudication.md` | `dev/archive/f2532a2d-jit-project-lead/eval/skill-eval-adjudication.md` | a5b04c9f | in place, bytes unchanged |
 | `f2532a2d` | `dev/eval/skill-triggers/README.md` | `dev/archive/f2532a2d-jit-project-lead/eval/skill-triggers/README.md` | 6662f738 | in place, bytes unchanged |
 | `f2532a2d` | `dev/eval/skill-triggers/run_trigger_eval.py` | `dev/archive/f2532a2d-jit-project-lead/eval/skill-triggers/run_trigger_eval.py` | 6662f738 | in place, bytes unchanged |
-| `71373e37` | `dev/studies/documentation-organization-strategy.md` | `dev/archive/71373e37-docs-lifecycle/studies/documentation-organization-strategy.md` | 165cf162 cfb3ba94(outside) | in place, bytes unchanged |
-| `cfb3ba94` | `dev/studies/documentation-organization-strategy.md` | `dev/archive/cfb3ba94-docs/studies/documentation-organization-strategy.md` | cfb3ba94 | in place, bytes unchanged |
+| `71373e37` | `dev/studies/documentation-organization-strategy.md` | `.jit/docs/71373e37-docs-lifecycle/studies/documentation-organization-strategy.md` | 165cf162 cfb3ba94(outside) | in place, bytes unchanged |
+| `cfb3ba94` | `dev/studies/documentation-organization-strategy.md` | `.jit/docs/cfb3ba94-docs/studies/documentation-organization-strategy.md` | cfb3ba94 | in place, bytes unchanged |
 
 Outside the managed areas sit 8 of the sources — `dev/eval` and `dev/architecture` are permanent
-paths and `dev/archive/features/cdc840ad/showcase/**` is already under the archive root — so a
+paths and `.jit/docs/cdc840ad-repository-materialization/showcase/**` is already under the archive root — so a
 mirror is the only way their content reaches a container directory. The remaining 10 are under
 managed areas, and 9 of them appear in the REQ-03 enumeration; the one a later run relocated does
 not.
@@ -294,14 +294,14 @@ reference.
 
 ## REQ-04 — the container an earlier run already relocated
 
-Container `a9b5dd08` sits at `dev/archive/a9b5dd08`, written by an earlier archival run. It is a
+Container `a9b5dd08` sits at `.jit/docs/a9b5dd08`, written by an earlier archival run. It is a
 descendant of container `6eb585bc`, one of the 24, so its artifact entered that run's plan — as a
 retained row reading `already under the archive root`, the only one of the 33 such rows that lies
 inside a mechanism-written container directory.
 
 The run converged on the existing directory. In the tree now, `a9b5dd08-archive-directory-slugs.md`
-exists once, at `dev/archive/a9b5dd08/active/a9b5dd08-archive-directory-slugs.md`; nothing under
-`dev/archive/6eb585bc-core-maintenance` names it, and the archive root holds no second `a9b5dd08`
+exists once, at `.jit/docs/a9b5dd08/active/a9b5dd08-archive-directory-slugs.md`; nothing under
+`.jit/docs/6eb585bc-core-maintenance` names it, and the archive root holds no second `a9b5dd08`
 directory.
 
 ## REQ-05 — citations inside relocated records are unchanged

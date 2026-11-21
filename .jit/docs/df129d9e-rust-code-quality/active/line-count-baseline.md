@@ -1,6 +1,6 @@
 # Production-line baseline for crates/jit/src (df129d9e)
 
-The before figure for the epic's REQ-10 delta. The counter is [`scripts/production-lines.py`](../../../scripts/production-lines.py), committed unchanged from the planning copy [prodlines.py](prodlines.py).
+The before figure for the epic's REQ-10 delta. The counter is [`scripts/production-lines.py`](../../../../scripts/production-lines.py), committed unchanged from the planning copy [prodlines.py](prodlines.py).
 
 ## Measured commit
 

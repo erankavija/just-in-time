@@ -67,7 +67,7 @@ its document reference carried a commit pin written by `fe7667ed` when that issu
 created, with no recorded purpose and no script reading the path. REQ-09 states no commit-pin
 exception. Escalated (E19); the owner chose to unpin and execute rather than amend the criterion.
 `d8d7f317` did so: the artifact is now at
-`dev/archive/41d07c6b-usability/active/fdb039ee-modular-document-rendering.md` with an identical
+`.jit/docs/41d07c6b-usability/active/fdb039ee-modular-document-rendering.md` with an identical
 blob, its reference relinked, and the population REQ-09 ranges over re-derived to zero.
 
 **REQ-06.** `jit doc conformance` resolved an owner only from a filename's short-id prefix and passed
@@ -119,7 +119,7 @@ recurred past `MAX_SAME_FINDING_REPEATS`) were the other decisions that changed 
 ## The epic's own archival
 
 Deliberately not run. `jit archive container 8e071e18` previews eligible with zero blockers, 19
-moves and a destination root of `dev/archive/8e071e18-dev-artifact-layout` — the mechanism can
+moves and a destination root of `.jit/docs/8e071e18-dev-artifact-layout` — the mechanism can
 service it, which is itself the epic's thesis. Two reasons to leave it:
 
 - **609 in-content citation warnings.** The epic's records cite each other and are cited from

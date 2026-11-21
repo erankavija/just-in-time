@@ -63,8 +63,8 @@ Re-derived at `2782b63a`, not carried forward from a prior handoff:
 
 - Epic: `jit issue show b80e3c70`
 - Only open child: `jit issue show bb03df0a`
-- Progress: `dev/active/b80e3c70-v1-release/progress.json`
-- Prior handoff: `dev/active/b80e3c70-v1-release/handoff-5.md`
+- Progress: `.jit/docs/b80e3c70-v1-release/progress.json`
+- Prior handoff: `.jit/docs/b80e3c70-v1-release/handoff-5.md`
 - Release workflows: `.github/workflows/release-publish.yml`, `.github/workflows/release-artifacts.yml`
 - Contract grammar: `dev/workflow-contract.md`, `.github/workflow-contract.yml`
 - Canonical documentation homes: `scripts/docs-canonical-homes.toml`, `scripts/docs-check-canonical.sh`

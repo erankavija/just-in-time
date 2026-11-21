@@ -110,7 +110,7 @@ dev/TESTING.md dev/index.md dev/architecture/core-system-design.md`):
 
 Note on the bare `dev/` walk: running the link checker over all of `dev/` reports
 several pre-existing broken links in `dev/archive/`, `dev/studies/`, and
-`dev/active/` records (e.g. `dev/archive/features/file-locking-usage.md:390`
+`dev/active/` records (e.g. `dev/unowned/archive/features/file-locking-usage.md:390`
 `../TESTING.md` → `dev/archive/TESTING.md`, which never pointed at the root file
 and was already broken before this change). These are outside the gate's derived
 footprint (`docs/` + curated adopter set) and outside this task's scope.

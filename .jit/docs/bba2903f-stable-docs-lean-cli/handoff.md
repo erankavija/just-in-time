@@ -51,6 +51,6 @@ None.
 
 ## References
 
-- Plan: `dev/active/bba2903f-stable-docs-lean-cli/plan.md`
-- Progress: `dev/active/bba2903f-stable-docs-lean-cli/progress.json`
+- Plan: `.jit/docs/bba2903f-stable-docs-lean-cli/plan.md`
+- Progress: `.jit/docs/bba2903f-stable-docs-lean-cli/progress.json`
 - Code-review verdicts for ed7f6f5f: `jit gate status ed7f6f5f code-review --all --json`

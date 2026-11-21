@@ -11,7 +11,7 @@ matched-methodology measurements rather than a single anecdotal run. See
 
 ## Protocol
 
-Harness: [`scripts/benchmark-rust-build.sh`](../../../scripts/benchmark-rust-build.sh).
+Harness: [`scripts/benchmark-rust-build.sh`](../../../../../scripts/benchmark-rust-build.sh).
 
 - **Clean sample** (3 collected): a freshly created, isolated
   `CARGO_TARGET_DIR` runs `cargo clippy --workspace --all-targets -- -D
@@ -143,7 +143,7 @@ per-sample data in `baseline.json` for any deeper comparison.
   line with no error output. The pipeline now treats an empty match set as
   success (`grep ... || true`, alongside jq's existing `// {}` fallback for
   empty input), so assembly completes in this case.
-  [`scripts/benchmark-rust-build.sh`](../../../scripts/benchmark-rust-build.sh)
+  [`scripts/benchmark-rust-build.sh`](../../../../../scripts/benchmark-rust-build.sh)
   documents and handles this explicitly. Reproducibility was verified
   directly: running the script with `BENCH_SKIP_SAMPLING=1` (assemble only,
   no new sampling) and `BENCH_GIT_REVISION_OVERRIDE` set to the sampled
@@ -299,7 +299,7 @@ target count and executable bytes, only for one designated sample), every
 optimized clean sample now independently records its own integration-test
 target count and unique active test-executable bytes, via
 `derive_active_test_metrics` in
-[`scripts/benchmark-rust-build.sh`](../../../scripts/benchmark-rust-build.sh)
+[`scripts/benchmark-rust-build.sh`](../../../../../scripts/benchmark-rust-build.sh)
 (added in this issue's rework round):
 
 | Sample | Target-directory bytes | Unique active test-executable bytes | Integration-test targets |

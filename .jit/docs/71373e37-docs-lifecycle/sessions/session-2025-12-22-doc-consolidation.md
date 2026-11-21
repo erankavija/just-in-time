@@ -42,7 +42,7 @@ Merged 5 separate label documents into single canonical reference:
 - Configuration customization options
 
 **Archived:**
-- All 4 source files moved to `dev/archive/studies/`
+- All 4 source files moved to `dev/unowned/archive/studies/`
 
 ### 3. Documentation Review
 Verified consolidated document has:
@@ -78,7 +78,7 @@ Created comprehensive AGENT-QUICKSTART.md (422 lines) consolidating:
 - Pro tips and common patterns
 
 **Archived:**
-- All 3 source files moved to `dev/archive/studies/`
+- All 3 source files moved to `dev/unowned/archive/studies/`
 
 **Approach used:**
 - Created new concise guide following CONTRIBUTOR-QUICKSTART pattern
@@ -136,7 +136,7 @@ git mv dev/studies/getting-started-complete.md AGENT-QUICKSTART.md
 
 ### Key Decisions Made
 1. Used git mv to preserve history for primary source files
-2. Archived source files to dev/archive/studies/ (not deleted)
+2. Archived source files to dev/unowned/archive/studies/ (not deleted)
 3. Removed test artifacts (auth/billing) completely
 4. Configuration examples added to help users customize
 

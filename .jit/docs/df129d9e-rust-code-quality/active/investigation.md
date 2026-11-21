@@ -28,7 +28,7 @@ Count: already-done/true 1 (1a); valid-and-open 7 (1b, 1d, 3, 4, 6, 7, 8); valid
 
 ### Prior art
 
-Container a2546471 (archived, `dev/archive/a2546471-json-error-contract/active/`; completion-report.md). Delivered: every `--json`-accepting arm renders the envelope post-dispatch; `ErrorCode` is the only production classification and sole exit-status source; payload-stream purity; census of 100 arms (98 probes + 2 exemptions). Decision D-5: clap parser diagnostics stay outside the envelope (keep that; main.rs:2365-2373).
+Container a2546471 (archived, `.jit/docs/a2546471-json-error-contract/active/`; completion-report.md). Delivered: every `--json`-accepting arm renders the envelope post-dispatch; `ErrorCode` is the only production classification and sole exit-status source; payload-stream purity; census of 100 arms (98 probes + 2 exemptions). Decision D-5: clap parser diagnostics stay outside the envelope (keep that; main.rs:2365-2373).
 
 Census and guard suites (all in the `cli_issue` target, crates/jit/tests/cli_issue/main.rs):
 - `failure_probe_coverage_tests.rs` — `test_failure_probe_coverage_matches_clap_arms_and_emits_typed_envelopes` (:258), the definition-derived census; `test_probe_contract_errors_rejects_generic_code` (:446).
@@ -660,10 +660,10 @@ Impl blocks narrow `S` in three ways:
 
 ### Prior art
 
-- No prior study on splitting `CommandExecutor`, capability traits, `[lints]`, or extracting the harness. The only hits are the df129d9e entry in `dev/active/9db27a3a-v1-0/9db27a3a-progress.json:194` and an unrelated profiles brief.
+- No prior study on splitting `CommandExecutor`, capability traits, `[lints]`, or extracting the harness. The only hits are the df129d9e entry in `.jit/docs/9db27a3a-v1-0/9db27a3a-progress.json:194` and an unrelated profiles brief.
 - `dev/TESTING.md:81-162` and `dev/archive/4b7c06d0-test-suite-performance/TESTING.md:83-143` document the `#[path = "../common/harness.rs"] mod harness;` convention. REQ-07 must sweep that prose in `dev/TESTING.md`.
 - `dev/benchmarks/rust-build-budgets/README.md` derives the three budgets. Its rule is "declared once in the script, derived here", so a new `main.rs` ceiling must add its derivation there too.
-- `dev/archive/f1dc843a-redo-mutations/active/footprint.py` counts net production lines per commit and per task. It excludes `*_tests.rs`, `#[cfg(test)] mod x;` files and brace-matched `#[cfg(test)]` items. It does not report per-module totals, and it keeps comments and blank lines.
+- `.jit/docs/f1dc843a-redo-mutations/active/footprint.py` counts net production lines per commit and per task. It excludes `*_tests.rs`, `#[cfg(test)] mod x;` files and brace-matched `#[cfg(test)]` items. It does not report per-module totals, and it keeps comments and blank lines.
 - `dev/active/df129d9e-rust-code-quality/` exists and is empty.
 - No line counter is installed (`tokei`, `scc`, `cloc` are absent).
 

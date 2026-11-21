@@ -8,7 +8,7 @@ measurement into a limit. The limits themselves are declared once, in that
 script, and this is the derivation they cite.
 
 It replaces the derivation in
-`dev/archive/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md`,
+`.jit/docs/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md`,
 whose baseline measured a build topology this tree no longer has: 140
 integration-test targets and a 92 GiB target directory, against the 10 targets
 and 3.1 GiB recorded at `a3c2f597a`. "Provenance" states what that record still holds.
@@ -52,7 +52,7 @@ The three warm figures are consecutive complete gate runs (`raw/warm-1.out` to
 build's host lock first. The fixture-cache figure is the gate run immediately before
 them (`raw/first-run.out`), after `target/jit-profiled-repository-fixtures` was
 removed. The fresh-target figure is the `after, cold` run of the pre-cutover suite; see
-[../cold-warm-verdict-0708d692/README.md](../cold-warm-verdict-0708d692/README.md)
+[../cold-warm-verdict-0708d692/README.md](../../../0708d692-cold-warm-verdict/README.md)
 for what separates it from a warm one.
 
 The same tree's target directory measures 3,313,861,767 bytes (3.1 GiB) by

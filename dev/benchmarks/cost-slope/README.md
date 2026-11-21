@@ -81,7 +81,7 @@ over an existing shape is an edit of `baseline.json` alone.
 ## Why each value
 
 Figures cite the `measured` run in `baseline.json` unless they name the investigation
-([dev/active/ea7c70e5-cost-gate/investigation.md](../../active/ea7c70e5-cost-gate/investigation.md))
+([.jit/docs/ea7c70e5-cost-gate/investigation.md](../../../.jit/docs/ea7c70e5-cost-gate/investigation.md))
 or the probes of 2026-11-11 on this host (AMD Ryzen 9 5900X, 24 CPUs, 1-minute load 10–25 from other
 work during every measurement).
 

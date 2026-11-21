@@ -428,7 +428,7 @@ a8fefe2 fix: correct type hierarchy scope - remove dependency validation
 ### Design Documents
 - [Type Hierarchy Enforcement Proposal](./type-hierarchy-enforcement-proposal.md) - Main design
 - [Type Hierarchy Implementation Summary](./type-hierarchy-implementation-summary.md) - Phase tracking
-- [Bug Fix Session Notes](./session-notes-hierarchy-bug-fix.md) - Dependency validation confusion
+- [Bug Fix Session Notes](session-notes-hierarchy-bug-fix.md) - Dependency validation confusion
 
 ### Related Code
 - `crates/jit/src/type_hierarchy.rs` - Core validation logic

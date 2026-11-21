@@ -72,10 +72,10 @@
 ## References
 
 - Container: 16c53cc2. Planning node 3ad87352. Breakdown node 1cf50ac5.
-- Plan: `dev/active/16c53cc2-graph-engine/plan.md`
-- Manifest: `dev/active/16c53cc2-graph-engine/breakdown.json`
-- Investigation: `dev/active/16c53cc2-graph-engine/investigation.md`
-- Wave plan: `dev/active/16c53cc2-graph-engine/progress.json`
-- Cost baseline: `dev/active/ea7c70e5-cost-gate/investigation.md` §1b, §4c
+- Plan: `.jit/docs/16c53cc2-graph-engine/plan.md`
+- Manifest: `.jit/docs/16c53cc2-graph-engine/breakdown.json`
+- Investigation: `.jit/docs/16c53cc2-graph-engine/investigation.md`
+- Wave plan: `.jit/docs/16c53cc2-graph-engine/progress.json`
+- Cost baseline: `.jit/docs/ea7c70e5-cost-gate/investigation.md` §1b, §4c
 - Harness issue 25b58c05, gate cutover issue 5d151a98, split-out task 53d20954
-- Bug evidence: `dev/active/06177584/completion.md`
+- Bug evidence: `.jit/docs/06177584/completion.md`

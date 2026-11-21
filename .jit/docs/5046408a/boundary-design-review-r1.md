@@ -4,7 +4,7 @@ Verdict: **FAIL — DESIGN ONLY.** One blocking specification gap remains: the d
 
 ## Review basis
 
-Read the assigned brief, selected-A proposal and cycle-3 result in full; authoritative main `dev/active/5046408a/design.md`, `diagnostics-proposal.md`, diagnostics reviews R1/R2 and original design review R3 in full; root AGENTS.md and content standards. The worker AGENTS.md matches main and no additional subtree AGENTS.md was found. Resolved D-20/D-25/D-26/D-27 and architecture dependency direction, semantic types, convention convergence, canonical cutover and orthogonal tests with `jit item show`; checked the authoritative charter's D-25/D-26/D-27 text.
+Read the assigned brief, selected-A proposal and cycle-3 result in full; authoritative main `.jit/docs/5046408a/design.md`, `diagnostics-proposal.md`, diagnostics reviews R1/R2 and original design review R3 in full; root AGENTS.md and content standards. The worker AGENTS.md matches main and no additional subtree AGENTS.md was found. Resolved D-20/D-25/D-26/D-27 and architecture dependency direction, semantic types, convention convergence, canonical cutover and orthogonal tests with `jit item show`; checked the authoritative charter's D-25/D-26/D-27 text.
 
 Inspected relevant frozen declaration, config, bootstrap, storage, capability, lock, command, dispatch, classifier, registry and test owners and their callers. Verified worker HEAD `376978ed05c011717ab7c2d88fab54954f045f15`, the ten changed paths, and binary diff SHA256 `f0c5fd8a3e18932804cd4f02b412b9d1540321d408522733e66601a7ce22b9a3`. Source references below are relative to that worker tree unless identified as proposal/main.
 

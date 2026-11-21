@@ -602,7 +602,7 @@ to the four empty directories:
   backtick path token; `dev/index.md` is tracked
 - `docs/how-to/multi-agent-coordination.md:472` and
   `docs/tutorials/parallel-work-worktrees.md:257` —
-  `dev/archive/ad601a15-parallel-work/design/worktree-parallel-work.md`,
+  `.jit/docs/ad601a15-parallel-work/design/worktree-parallel-work.md`,
   tracked under `dev/archive/`
 - `docs/how-to/adopt-planning-bracket.md:109` — `dev/active`, tracked
 

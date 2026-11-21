@@ -119,7 +119,7 @@
     "Pool grew to graph-w4 for the 3788798d rework while graph-w3 holds 466b103b.",
     "gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed failed once in the 3788798d cargo-ci gate under host load (5 workers); timing-sensitive, outside this epic. Rerun before treating a cargo-ci failure on it as a verdict; report to steward if it repeats.",
     "Main-tree lock (steward protocol 2026-11-21): L=/home/vkaskivuo/Projects/just-in-time/.git/main-tree.lock. Gate evaluations and cargo on the main checkout run under `flock -s L`; git merge, rebase, reset or fix-up commits touching tracked source run under `flock -x L`. Tracker-only .jit commits need no lock. Hold the lock only around the command. A compile error in a file the change did not touch is the merge race: rerun under the lock.",
-    "47f1f24a (epic bba2903f) will move dev/active/16c53cc2-graph-engine to .jit/docs/<short-id>-<slug>/. New documents go to `jit doc dir <id>`; steward relays a freeze on dev/ commits before the landing; re-resolve paths afterwards."
+    "47f1f24a (epic bba2903f) will move .jit/docs/16c53cc2-graph-engine to .jit/docs/<short-id>-<slug>/. New documents go to `jit doc dir <id>`; steward relays a freeze on dev/ commits before the landing; re-resolve paths afterwards."
   ],
   "started_at": "2026-11-21",
   "dispatches": [

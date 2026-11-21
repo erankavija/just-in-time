@@ -334,5 +334,5 @@ flowchart LR
 ## Investigation sources
 
 - [Investigation](investigation.md): claim classification, consumer sweeps, primitive verification and option analyses for four parts: session coherence and bulk; archive and snapshot; configuration, caches, presets, evidence and images; and storage primitives, redo apply and publication.
-- [Vision charter](../../vision/9db27a3a-charter.md): decisions D-17, D-18, D-20 and D-22.
+- [Vision charter](../../../../../dev/vision/9db27a3a-charter.md): decisions D-17, D-18, D-20 and D-22.
 - [Read concurrency](investigation-read-concurrency.md): option analysis, admission soundness, liveness, interface and benchmark design for D-22.
