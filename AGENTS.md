@@ -40,7 +40,7 @@ Adjacent subsystems include `validation/`, `document/`, `query_engine/`, and `se
 
 - `Rejected` and `Archived` are reachable from any state.
 - Dependencies must reach a terminal state (`Done` or `Rejected`) before an issue becomes `Ready`.
-- Gates must pass before transitioning through `Gated` to `Done` (`@/inv/gate-semantics`).
+- A `done` request with unpassed gates diverts to `Gated`; the pass that clears the last gate completes an issue from `In Progress` or `Gated` (`@/inv/gate-semantics`).
 
 ### Storage
 
@@ -131,6 +131,7 @@ The v1.0 vision charter's decision log is projected from `dev/vision/9db27a3a-ch
 - **D-31** — jit ships no Git hook and no branch-drift check; only claims and leases require Git
 - **D-32** — Issue documents live at a stable path in the data root; a state change never moves a document
 - **D-33** — jit supports Linux only; no other platform has a code path or a mention
+- **D-34** — A pass that clears an issue's last unpassed gate completes it from in_progress as well as from gated
 <!-- jit:charter:end -->
 
 <!-- jit:dogfood-guidance:begin -->

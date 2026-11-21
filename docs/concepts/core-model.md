@@ -209,8 +209,8 @@ flowchart LR
     B[Backlog: unmet dependencies] --> R
     R --> P[in_progress: prechecks pass]
     P --> G[Gated: completion blocked]
-    P --> D[Done: gates already passed]
-    G --> D[Done: last gate passes]
+    P --> D[Done: last gate passes]
+    G --> D
 ```
 
 **1. Creation**
@@ -255,16 +255,18 @@ jit issue claim $ISSUE agent:worker-1
 **4. Completion**
 
 ```bash
-# Inspect and evaluate required gates
+# Inspect and evaluate required gates; the pass that clears the last one
+# completes the issue
 jit issue status $ISSUE
 jit gate evaluate $ISSUE tests
-
-# Once every required gate is passed, request completion
-jit issue update $ISSUE --state done
 ```
 
-An explicit `done` request moves an issue with unpassed gates to `gated`; it does
-not run those checkers. Passing the last gate of a `gated` issue moves it to `done`.
+The pass that clears the last unpassed gate of an `in_progress` or `gated` issue
+moves it to `done` through the same transition a `done` request takes: its
+rules, its dependents' readiness corrections and its events. An enforcing rule
+that blocks the move fails the evaluation with the pass recorded and the state
+unchanged. An explicit `done` request moves an issue with unpassed gates to
+`gated`; it does not run those checkers.
 
 See [States](#states) for complete state machine details.
 
@@ -655,10 +657,11 @@ Passed gate 'code-review' for issue abc123
 # The last pass moved the issue to done.
 ```
 
-A failed gate, or a pass on an issue that isn't `gated`, leaves the state
-unchanged. An `in_progress` issue completes with an explicit `done` request once
-its gates have passed; that request succeeds without change on an issue already
-`done`.
+The pass that clears the last unpassed gate of an `in_progress` issue completes
+it the same way, without a `done` request. An enforcing `done` rule that blocks
+the move is reported and leaves the issue in its state. A failed gate, or a pass
+on an issue in any other state, leaves the state unchanged. A `done` request
+succeeds without change on an issue already `done`.
 
 ### Gate Bypass for Terminal States
 
@@ -716,6 +719,7 @@ stateDiagram-v2
     Backlog --> Ready: dependencies effectively terminal
     Ready --> in_progress: prechecks pass
     in_progress --> Gated: done requested with unpassed gates
+    in_progress --> Done: last gate passes
     Gated --> Done: last gate passes
     note right of Gated
         Waiting for gates
@@ -726,8 +730,8 @@ stateDiagram-v2
 - **Prechecks** gate entry to `in_progress`
 - **Postchecks** gate entry to `done`
 - **Gated state** exists specifically for gate waiting
-- **Gate evaluation** records its result, and the pass that clears a gated issue's
-  last gate completes it
+- **Gate evaluation** records its result, and the pass that clears the last gate
+  of an `in_progress` or `gated` issue completes it
 
 ### Design Philosophy
 
@@ -766,6 +770,7 @@ stateDiagram-v2
     Backlog --> Ready: dependencies satisfied
     Ready --> in_progress: claim / prechecks pass
     in_progress --> Gated: completion attempted
+    in_progress --> Done: last gate passes
     Gated --> Done: last gate passes
     Done --> Archived: retire (records origin)
     Rejected --> Archived: retire (records origin)
@@ -790,7 +795,8 @@ stateDiagram-v2
 **Ready**: Issue is unblocked (all dependencies satisfied). It may be assigned;
 `jit query available` selects ready, unassigned work.
 
-**in_progress**: Issue is actively being worked on by an assignee.
+**in_progress**: Issue is actively being worked on by an assignee. Evaluating or
+attesting its last unpassed gate moves it to Done.
 
 **Gated**: Issue has attempted to transition to Done, but quality gates have not
 all passed. Evaluating or attesting the last unpassed gate moves it to Done.
@@ -825,7 +831,7 @@ do not rely on it to prohibit a later explicit state update.
 
 **Auto-transitions:**
 - `Backlog → Ready` and `Ready → Backlog`: Automatic. The change that unblocks or blocks a dependent corrects its readiness in the same redo record ([Transition to Ready](#issue-lifecycle))
-- `Gated → Done`: Automatic. `jit gate evaluate` passing the last unpassed gate completes the issue, with its dependents' readiness corrections in the same redo record
+- `in_progress → Done` and `Gated → Done`: Automatic. `jit gate evaluate` passing the last unpassed gate completes the issue through the transition a `done` request takes, with its dependents' readiness corrections in the same redo record
 
 **Guarded workflow operations:**
 - `ready → in_progress`: `jit issue claim` and `jit issue update --state in_progress` attempt this transition and run prechecks

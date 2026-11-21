@@ -5963,81 +5963,188 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         issue_id
     }
 
-    #[test]
-    fn test_pass_gate_last_unpassed_auto_gate_completes_gated_issue_and_promotes_dependent() {
+    /// The state of a seeded issue requiring `first` and `last`, and of its
+    /// `Backlog` dependent, after `complete` runs on it; answers those states
+    /// and the types of the events `complete` appended.
+    fn complete_issue_with_dependent(
+        state: State,
+        gate_statuses: &[(&str, GateStatus)],
+        complete: impl FnOnce(&CommandExecutor<InMemoryStorage>, &IssueId),
+    ) -> ((State, State), Vec<String>) {
         let executor = setup();
         let issue_id = seed_issue_requiring_exec_gates(
             &executor,
-            State::Gated,
+            state,
             &[("first", "exit 0"), ("last", "exit 0")],
         );
+        let mut issue = executor.storage.load_issue(&issue_id).unwrap();
+        issue
+            .gates_status
+            .extend(gate_statuses.iter().map(|(key, status)| {
+                (
+                    key.parse().unwrap(),
+                    crate::domain::GateState {
+                        status: *status,
+                        updated_by: None,
+                        updated_at: Utc::now(),
+                        run_id: None,
+                    },
+                )
+            }));
+        seed_issue(executor.storage(), issue);
         let mut dependent =
             crate::test_utils::fixture_issue("Dependent".to_string(), "Test".to_string());
         dependent.state = State::Backlog;
         dependent.dependencies.push(issue_id.clone());
         let dependent_id = dependent.id.clone();
         seed_issue(executor.storage(), dependent);
-        let states = || {
+        let before = executor.storage.read_events().unwrap().len();
+
+        complete(&executor, &issue_id);
+
+        let events = executor.storage.read_events().unwrap()[before..]
+            .iter()
+            .map(|event| event.get_type().to_string())
+            .collect();
+        (
             (
                 executor.storage.load_issue(&issue_id).unwrap().state,
                 executor.storage.load_issue(&dependent_id).unwrap().state,
-            )
-        };
-
-        executor
-            .gates()
-            .pass_gate(&issue_id, &"first".parse().unwrap(), None, false)
-            .unwrap();
-        assert_eq!(states(), (State::Gated, State::Backlog));
-
-        executor
-            .gates()
-            .pass_gate(&issue_id, &"last".parse().unwrap(), None, false)
-            .unwrap();
-        assert_eq!(states(), (State::Done, State::Ready));
+            ),
+            events,
+        )
     }
 
+    /// The pass that clears the last unpassed gate of an `InProgress` or
+    /// `Gated` issue completes it as a `done` request does: the same states
+    /// and the same completion events, after the pass's own.
     #[test]
-    fn test_pass_gate_failed_auto_gate_leaves_gated_issue_gated() {
-        let executor = setup();
+    fn test_pass_gate_last_unpassed_auto_gate_completes_issue_as_requested_completion_does() {
+        [State::InProgress, State::Gated]
+            .into_iter()
+            .for_each(|state| {
+                let (passed_states, passed_events) =
+                    complete_issue_with_dependent(state, &[], |executor, id| {
+                        let pass = |key: &str| {
+                            executor
+                                .gates()
+                                .pass_gate(id, &key.parse().unwrap(), None, false)
+                                .unwrap();
+                            executor.storage.load_issue(id).unwrap().state
+                        };
+                        assert_eq!(pass("first"), state, "a pass leaving `last` unpassed");
+                        assert_eq!(pass("last"), State::Done);
+                    });
+                let (requested_states, requested_events) = complete_issue_with_dependent(
+                    state,
+                    &[("first", GateStatus::Passed), ("last", GateStatus::Passed)],
+                    |executor, id| {
+                        crate::test_utils::transition_issue(executor, id, State::Done).unwrap();
+                    },
+                );
+
+                assert_eq!(passed_states, (State::Done, State::Ready), "{state:?}");
+                assert_eq!(passed_states, requested_states, "{state:?}");
+                assert!(!requested_events.is_empty());
+                assert!(
+                    passed_events.ends_with(&requested_events),
+                    "{state:?}: {passed_events:?} must end with {requested_events:?}"
+                );
+            });
+    }
+
+    /// An enforcing `done` rule that blocks the completion of an `InProgress`
+    /// issue is reported, records the block, and leaves the pass recorded and
+    /// the issue `InProgress`.
+    #[test]
+    fn test_pass_gate_last_unpassed_gate_blocked_by_enforcing_rule_leaves_issue_in_progress() {
+        let storage = InMemoryStorage::new();
+        storage.add_data_file("config.toml", "[worktree]\nenforce_leases = \"off\"\n");
+        storage.add_data_file(
+            "rules.toml",
+            r#"
+[[rules]]
+name = "done-needs-design"
+when = { state = "done" }
+severity = "error"
+enforce = true
+assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
+"#,
+        );
+        let executor = crate::commands::test_helpers::memory_executor(storage);
         let issue_id =
-            seed_issue_requiring_exec_gates(&executor, State::Gated, &[("failing", "exit 1")]);
+            seed_issue_requiring_exec_gates(&executor, State::InProgress, &[("only", "exit 0")]);
 
         let error = executor
             .gates()
-            .pass_gate(&issue_id, &"failing".parse().unwrap(), None, false)
-            .expect_err("a failing checker fails the evaluation");
+            .pass_gate(&issue_id, &"only".parse().unwrap(), None, false)
+            .expect_err("the enforcing rule blocks the completion");
 
-        assert!(error
-            .downcast_ref::<crate::commands::GatePassFailed>()
-            .is_some());
+        let blocked = error
+            .downcast_ref::<crate::errors::TransitionBlockedError>()
+            .unwrap_or_else(|| panic!("expected a typed transition block, got: {error:#}"));
+        assert_eq!(blocked.actual_state(), State::InProgress);
+        let issue = executor.storage.load_issue(&issue_id).unwrap();
+        assert_eq!(issue.state, State::InProgress);
         assert_eq!(
-            executor.storage.load_issue(&issue_id).unwrap().state,
-            State::Gated
+            issue.gates_status[&"only".parse::<GateKey>().unwrap()].status,
+            GateStatus::Passed
+        );
+        assert_eq!(
+            executor
+                .storage
+                .read_events()
+                .unwrap()
+                .last()
+                .map(|event| event.get_type().to_string()),
+            Some("transition_blocked".to_string())
         );
     }
 
+    /// A pass on an issue outside `InProgress` and `Gated`, and a failed gate
+    /// in any state, leave the issue's state unchanged.
     #[test]
-    fn test_pass_gate_last_auto_gate_leaves_non_gated_issue_state_unchanged() {
-        [
+    fn test_pass_gate_outside_in_progress_or_gated_or_failing_leaves_state_unchanged() {
+        let passing = [State::Backlog, State::Ready, State::Done, State::Rejected]
+            .map(|state| (state, "exit 0"));
+        let failing = [
             State::Backlog,
             State::Ready,
             State::InProgress,
+            State::Gated,
             State::Done,
             State::Rejected,
         ]
-        .into_iter()
-        .for_each(|state| {
-            let executor = setup();
-            let issue_id = seed_issue_requiring_exec_gates(&executor, state, &[("only", "exit 0")]);
+        .map(|state| (state, "exit 1"));
+        passing
+            .into_iter()
+            .chain(failing)
+            .for_each(|(state, command)| {
+                let executor = setup();
+                let issue_id =
+                    seed_issue_requiring_exec_gates(&executor, state, &[("only", command)]);
 
-            executor
-                .gates()
-                .pass_gate(&issue_id, &"only".parse().unwrap(), None, false)
-                .unwrap();
+                let result =
+                    executor
+                        .gates()
+                        .pass_gate(&issue_id, &"only".parse().unwrap(), None, false);
 
-            assert_eq!(executor.storage.load_issue(&issue_id).unwrap().state, state);
-        });
+                assert_eq!(
+                    result.is_ok(),
+                    command == "exit 0",
+                    "{state:?} {command}: {result:?}"
+                );
+                if let Err(error) = result {
+                    assert!(error
+                        .downcast_ref::<crate::commands::GatePassFailed>()
+                        .is_some());
+                }
+                assert_eq!(
+                    executor.storage.load_issue(&issue_id).unwrap().state,
+                    state,
+                    "{state:?} {command}"
+                );
+            });
     }
 
     #[test]

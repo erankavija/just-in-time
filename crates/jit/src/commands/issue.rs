@@ -978,7 +978,8 @@ impl<S: IssueStore> IssueOps<'_, S> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// Move a `Gated` issue whose gates all passed to `Done`, with the readiness
+    /// Move an `InProgress` or `Gated` issue whose gates all passed to `Done`
+    /// through the transition a `done` request takes, with the readiness
     /// corrections its dependents need, in one redo record.
     pub(super) fn auto_transition_to_done(&self, issue_id: &IssueId) -> Result<bool>
     where

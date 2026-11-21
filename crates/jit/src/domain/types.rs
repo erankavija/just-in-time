@@ -619,10 +619,10 @@ impl Issue {
         }
     }
 
-    /// Check if this issue should auto-transition to Done state
-    /// A Gated issue transitions to Done when all required gates pass
+    /// Whether a gate pass completes this issue: an `InProgress` or `Gated`
+    /// issue with no unpassed gate moves to `Done`.
     pub fn should_auto_transition_to_done(&self) -> bool {
-        self.state == State::Gated && !self.has_unpassed_gates()
+        matches!(self.state, State::InProgress | State::Gated) && !self.has_unpassed_gates()
     }
 
     /// Stamp [`first_ready_at`](Self::first_ready_at) at the FIRST Ready
@@ -2329,68 +2329,6 @@ mod tests {
                 issue.state
             );
         }
-    }
-
-    #[test]
-    fn test_gated_issue_should_auto_transition_to_done_when_gates_pass() {
-        let mut issue = fixture_issue("Test".to_string(), "Description".to_string());
-        issue.state = State::Gated;
-        issue.gates_required.push("review".parse().unwrap());
-        issue.gates_status.insert(
-            "review".parse().unwrap(),
-            GateState {
-                status: GateStatus::Passed,
-                updated_by: Some("human:reviewer".parse().unwrap()),
-                updated_at: Utc::now(),
-                run_id: None,
-            },
-        );
-
-        assert!(issue.should_auto_transition_to_done());
-    }
-
-    #[test]
-    fn test_gated_issue_should_not_transition_to_done_when_gates_pending() {
-        let mut issue = fixture_issue("Test".to_string(), "Description".to_string());
-        issue.state = State::Gated;
-        issue.gates_required.push("review".parse().unwrap());
-        issue.gates_status.insert(
-            "review".parse().unwrap(),
-            GateState {
-                status: GateStatus::Pending,
-                updated_by: None,
-                updated_at: Utc::now(),
-                run_id: None,
-            },
-        );
-
-        assert!(!issue.should_auto_transition_to_done());
-    }
-
-    #[test]
-    fn test_gated_issue_should_not_transition_to_done_when_gates_failed() {
-        let mut issue = fixture_issue("Test".to_string(), "Description".to_string());
-        issue.state = State::Gated;
-        issue.gates_required.push("review".parse().unwrap());
-        issue.gates_status.insert(
-            "review".parse().unwrap(),
-            GateState {
-                status: GateStatus::Failed,
-                updated_by: Some("ci:tests".parse().unwrap()),
-                updated_at: Utc::now(),
-                run_id: None,
-            },
-        );
-
-        assert!(!issue.should_auto_transition_to_done());
-    }
-
-    #[test]
-    fn test_in_progress_issue_should_not_auto_transition() {
-        let mut issue = fixture_issue("Test".to_string(), "Description".to_string());
-        issue.state = State::InProgress;
-
-        assert!(!issue.should_auto_transition_to_done());
     }
 
     #[test]
