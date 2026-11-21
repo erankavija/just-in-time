@@ -1193,25 +1193,40 @@ mod tests {
     }
 
     #[test]
-    fn test_declarations_from_image_treats_a_directory_at_an_optional_schema_path_as_absent() {
+    fn test_declarations_from_image_propagates_a_non_regular_optional_schema_error() {
         let reference = "schemas/default-namespace-registry.json";
         let rules = format!(
             "[[rules]]\nname = \"namespace-registry\"\norigin = \"default\"\n\
              assert = {{ json-schema = \"{reference}\" }}\n"
         );
-        let parse = |entry| {
-            declarations_from_image(&rules_image(&rules, &format!(".jit/{reference}"), entry))
-                .unwrap()
-                .rules()
-                .clone()
-        };
-        assert_eq!(
-            parse(RepositoryEntry::Directory {
+        let image = rules_image(
+            &rules,
+            &format!(".jit/{reference}"),
+            RepositoryEntry::Directory {
                 identity: EntryIdentity::for_bytes("dir", b"dir").unwrap(),
                 mode: FileMode::Regular,
-            }),
-            parse(RepositoryEntry::Absent)
+            },
         );
+        assert!(matches!(
+            declarations_from_image(&image),
+            Err(DeclarationParseError::Capture(CaptureError::UnsafeCapturedOccupant(path)))
+                if path == VirtualPath::schema_reference(reference).unwrap()
+        ));
+    }
+
+    #[test]
+    fn test_declarations_from_image_skips_an_absent_optional_schema() {
+        let reference = "schemas/default-namespace-registry.json";
+        let rules = format!(
+            "[[rules]]\nname = \"namespace-registry\"\norigin = \"default\"\n\
+             assert = {{ json-schema = \"{reference}\" }}\n"
+        );
+        declarations_from_image(&rules_image(
+            &rules,
+            &format!(".jit/{reference}"),
+            RepositoryEntry::Absent,
+        ))
+        .unwrap();
     }
 
     fn plan(image: &RepositoryImage, actions: Vec<RepositoryAction>) -> MaterializationPlan {

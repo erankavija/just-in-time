@@ -754,6 +754,28 @@ kind = "advisory"
     }
 
     #[test]
+    fn test_read_text_propagates_a_non_regular_projection_source_error() {
+        use crate::repository_state::{CaptureError, EntryIdentity};
+
+        let path = VirtualPath::worktree("items.toml").unwrap();
+        let image = ImageBuilder::new()
+            .entry(
+                path.clone(),
+                RepositoryEntry::Directory {
+                    identity: EntryIdentity::for_bytes("directory", b"").unwrap(),
+                    mode: FileMode::Regular,
+                },
+            )
+            .build();
+
+        assert!(matches!(
+            read_text(&image, "items.toml"),
+            Err(ProducerError::Capture(CaptureError::UnsafeCapturedOccupant(found)))
+                if found == path
+        ));
+    }
+
+    #[test]
     fn test_render_capture_closure_enumerates_registries_sources_and_target() {
         let config: JitConfig = toml::from_str(&CONFIG).unwrap();
         // Selecting the single declared projection captures the four engine

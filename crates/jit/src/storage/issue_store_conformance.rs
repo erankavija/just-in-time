@@ -1063,6 +1063,53 @@ fn test_read_repo_file_reads_present_files_and_refuses_unsafe_paths<B: Backend>(
     }
 }
 
+fn test_read_repo_file_propagates_a_non_regular_source_error<B: Backend>() {
+    let repository = Repository::<B>::seeded(&[(
+        VirtualPath::worktree("project-items.md/child").unwrap(),
+        String::new(),
+    )]);
+
+    assert!(matches!(
+        repository.store.read_repo_file("project-items.md"),
+        Err(PathReadError::OutsideRepoRoot(_))
+    ));
+}
+
+fn test_captured_declarations_propagate_non_regular_source_errors<B: Backend>() {
+    use crate::repository_state::{
+        declarations_from_image, CaptureError, DeclarationParseError, ProducerError,
+    };
+
+    for path in VirtualPath::DECLARATION_FILES {
+        let child = VirtualPath::data(path.relative().as_path().join("child")).unwrap();
+        let repository = Repository::<B>::seeded(&[(child, String::new())]);
+        let image = repository
+            .store
+            .open_mutation_session(repository.layout())
+            .unwrap()
+            .capture(
+                CaptureSpec::new(
+                    VirtualPath::DECLARATION_FILES,
+                    CaptureBudget {
+                        max_listings: 0,
+                        max_bytes: 1024,
+                        max_depth: 8,
+                    },
+                )
+                .unwrap(),
+            )
+            .unwrap();
+
+        let error = declarations_from_image(&image).err().unwrap();
+        let capture = match error {
+            DeclarationParseError::Capture(error)
+            | DeclarationParseError::Producer(ProducerError::Capture(error)) => error,
+            error => panic!("{path:?} lost its capture error: {error:?}"),
+        };
+        assert_eq!(capture, CaptureError::UnsafeCapturedOccupant(path));
+    }
+}
+
 fn test_read_path_reports_a_missing_file_and_refuses_unsafe_paths<B: Backend>() {
     let repository = Repository::<B>::empty();
     let store = &repository.store;
@@ -1309,6 +1356,8 @@ conformance_suite!(
         test_apply_refuses_a_plan_over_a_byte_identical_image_of_another_session,
         test_root_is_shared_by_clones_and_names_the_data_root_when_file_backed,
         test_read_repo_file_reads_present_files_and_refuses_unsafe_paths,
+        test_read_repo_file_propagates_a_non_regular_source_error,
+        test_captured_declarations_propagate_non_regular_source_errors,
         test_read_path_reports_a_missing_file_and_refuses_unsafe_paths,
         test_read_path_reads_a_seeded_file_and_refuses_a_directory,
         test_read_path_keeps_exact_bytes_of_invalid_utf8,

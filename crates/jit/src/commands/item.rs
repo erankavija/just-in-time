@@ -1195,6 +1195,46 @@ statement = \"Every dependency edge stays acyclic.\"
     }
 
     #[test]
+    fn test_project_items_propagates_a_non_regular_registry_source_error() {
+        use crate::repository_state::{CaptureError, VirtualPath};
+
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(POLICY_CONFIG),
+                ..MemoryDeclarations::default()
+            },
+        );
+        seed_memory_repository_file(exec.storage(), "policies.toml/child", "");
+
+        let error = exec.items().list_items(None).unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<CaptureError>(),
+            Some(&CaptureError::UnsafeCapturedOccupant(
+                VirtualPath::worktree("policies.toml").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn test_project_items_propagates_a_non_regular_markdown_source_error() {
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(GLOSSARY_CONFIG),
+                ..MemoryDeclarations::default()
+            },
+        );
+        seed_memory_repository_file(exec.storage(), "project-items.md/child", "");
+
+        let error = exec.items().list_items(None).unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<crate::storage::PathReadError>(),
+            Some(crate::storage::PathReadError::OutsideRepoRoot(_))
+        ));
+    }
+
+    #[test]
     fn test_project_items_read_registry_first_source_from_the_captured_image() {
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(&storage, "policies.toml", TWO_POLICIES);
