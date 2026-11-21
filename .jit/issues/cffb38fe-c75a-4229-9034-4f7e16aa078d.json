@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "d1ebe60d-f630-4979-a0bc-1a59c69bc851",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:54:22.503552085Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "22224a63-9171-49d9-8eac-4174bba20b94",
+      "status": "failed",
+      "updated_at": "2026-11-21T01:56:07.440030823Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "11df48d0-c864-4b61-9579-c06056e7ca61",
+      "status": "failed",
+      "updated_at": "2026-11-21T01:57:35.464283269Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "8c5ecfcc-ca00-4723-a146-5e0e3a2b3be2",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:54:22.675195513Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
   "labels": [
     "type:task",
@@ -33,5 +58,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Expand the container criteria token from declared item-kind markers",
-  "updated_at": "2026-11-21T01:13:52.439044529Z"
+  "updated_at": "2026-11-21T01:57:35.464283269Z"
 }
