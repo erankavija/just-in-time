@@ -1,0 +1,24 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "cf34ea94f717a5458b675319362de743500d7126",
+  "completed_at": "2026-11-21T02:07:17.564544472Z",
+  "duration_ms": 103708,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "cargo-ci",
+  "inputs_digest": "dd1d586d2f72fe31f6bf983a5a1ed777cdcd358f4ba79d89c1f47b58850b68b8",
+  "issue_id": "eeccfa43-4b2b-4912-9403-8268ce77c2ba",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "380b975b-4b92-49c6-a378-4af7e11ac188",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T02:05:33.855731619Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_resolve_agent_id_loader_error_propagates\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_resolve_agent_id_env_beats_config\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_parse_agent_config_missing_required_field_fails\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_load_from_unknown_key_error_names_the_key\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_resolve_agent_id_config_used_without_flag_or_env\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_resolve_agent_id_cli_flag_beats_env_and_config\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_validate_agent_id_empty_identifier\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_resolve_agent_id_invalid_env_format_fails\n        SLOW [>  2.000s] (─────────) jit cli::recovery_dispatch_tests::test_recovery_dispatch_inventory_covers_every_generated_cli_leaf\n        SLOW [>  2.000s] (─────────) jit commands::batch_create::tests::test_batch_create_key_reference_credits_container_created_in_same_manifest\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_resolve_agent_id_nothing_configured_names_every_source\n        SLOW [>  2.000s] (─────────) jit commands::batch_create::tests::test_batch_create_valid_creates_issues_and_edges\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_validate_agent_id_missing_colon\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_validate_agent_id_empty_type\n        SLOW [>  2.000s] (─────────) jit commands::batch_create::tests::test_batch_create_validation_failure_creates_nothing\n        SLOW [>  2.000s] (─────────) jit commands::batch_create::tests::test_batch_create_unknown_label_key_returns_typed_error_without_writes\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_parse_agent_config_reads_every_field\n        SLOW [>  2.000s] (─────────) jit cli::recovery_dispatch_tests::test_representative_writer_and_reader_classification\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_validate_agent_id_with_whitespace\n        SLOW [>  2.000s] (─────────) jit agent_config::tests::test_validate_agent_id_valid\n        SLOW [>  2.000s] (─────────) jit cli::recovery_dispatch_tests::test_claim_first_classification_covers_exact_cli_callers\n        SLOW [>  2.000s] (─────────) jit cli::recovery_dispatch_tests::test_command_tree_has_no_aliases_or_top_level_duplicates\n        SLOW [>  2.000s] (─────────) jit commands::batch_create::tests::test_batch_create_cycle_creates_nothing\n        SLOW [>  2.000s] (─────────) jit commands::batch_create::tests::test_batch_create_unknown_dependency_returns_typed_error_without_writes\n        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed\n        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_kills_a_group_still_alive_after_the_grace_period\n  ✓ fmt: ok (1649 ms)\n  ✓ clippy: ok (21320 ms)\n  ✓ suite-build: built in 50130 ms (50132 ms)\n  ✓ test: 4562 passed, 0 failed, 0 skipped (27548 ms)\n  ✓ doctest: 22 passed, 0 failed, 0 ignored (2426 ms)\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (8 ms)\n  ✓ budget: integration-targets=3/3 active-executables=7 bytes=583813704/740294656 profile=line-tables-only dep-features=pruned dynamic-dependencies=checked main-rs-lines=37/40 (185 ms)\n\n"
+}
