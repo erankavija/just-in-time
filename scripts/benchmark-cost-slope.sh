@@ -20,18 +20,14 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(dirname -- "$here")
 usage() { sed -n '6,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-# A build failure the compiler wrapper caused is the environment's: an empty crate that fails with the
-# configured wrappers and builds without them (the probe of scripts/cargo-ci.sh) means no source error.
-compiler_runs() {
+# Whether the configured toolchain (rustc, linker, wrappers) builds an empty crate. A build failure
+# while it cannot is the environment's, not the source's.
+toolchain_builds_empty_crate() {
   local probe ok=0
   probe=$(mktemp -d) || return 1
   mkdir "$probe/src" && : >"$probe/src/lib.rs"
   printf '[workspace]\n\n[package]\nname = "cost-slope-probe"\nversion = "0.0.0"\nedition = "2021"\n' >"$probe/Cargo.toml"
-  local -a check=(cargo check --manifest-path "$probe/Cargo.toml" --target-dir "$probe/target")
-  if ! CARGO_INCREMENTAL=0 "${check[@]}" >/dev/null 2>&1 &&
-    RUSTC_WRAPPER='' RUSTC_WORKSPACE_WRAPPER='' CARGO_INCREMENTAL=0 "${check[@]}" >/dev/null 2>&1; then
-    ok=1
-  fi
+  CARGO_INCREMENTAL=0 cargo check --manifest-path "$probe/Cargo.toml" --target-dir "$probe/target" >/dev/null 2>&1 || ok=1
   rm -rf "$probe"
   return "$ok"
 }
@@ -63,7 +59,7 @@ else
   if ! (cd "$root" && cargo build --release --locked -p jit) >"$log" 2>&1; then
     tail -n 30 "$log" >&2
     if grep -Eq 'No space left on device|os error 28|failed to download|Could not resolve host|spurious network error' "$log" ||
-      ! compiler_runs; then
+      ! toolchain_builds_empty_crate; then
       echo "cost-slope: build failed for environment reasons (exit 75)" >&2
       exit 75
     fi
