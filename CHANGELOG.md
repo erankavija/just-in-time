@@ -79,6 +79,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   archival path configuration, evidence records and the archival execution event.
   These capabilities have no replacement. Issue documents stay at their stable paths;
   the `Archived` lifecycle state remains available for listing visibility.
+  An existing `.jit/events.jsonl` carrying `artifact_archive_executed` must drop
+  those lines with `grep -v '"type":"artifact_archive_executed"'`.
 
 ### Added
 
