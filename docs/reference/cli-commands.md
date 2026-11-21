@@ -1657,8 +1657,8 @@ jit issue list --no-dependencies --include-archived
 ```
 
 `--closed` selects effectively terminal issues (Done, Rejected, or Archived from
-one of those). `--strategic` selects types declared strategic by the repository;
-when `strategic_types` is absent, declared hierarchy levels 1–2 are strategic.
+one of those). `--strategic` selects issues of the types declared in
+`[type_hierarchy].strategic_types`; an absent or empty list selects nothing.
 `--no-dependencies` selects issues with no dependency edges. These selections
 intersect with each other and with the field filters.
 

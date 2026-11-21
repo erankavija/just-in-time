@@ -290,9 +290,9 @@ jit issue create \
 **Strategic View Filtering:**
 
 `jit issue list --strategic` selects issues whose `type:*` label names one of the types
-in `[type_hierarchy].strategic_types`. To select by membership instead — every
-issue that contributes to an epic, whatever its own type — filter on the
-membership namespace with a wildcard:
+in `[type_hierarchy].strategic_types`. An absent or empty list selects nothing.
+To select by membership instead — every issue that contributes to an epic,
+whatever its own type — filter on the membership namespace with a wildcard:
 
 ```bash
 jit issue list --strategic                    # the epics and milestones themselves

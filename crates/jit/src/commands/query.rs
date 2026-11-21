@@ -158,15 +158,8 @@ impl<S: IssueStore> QueryOps<'_, S> {
         if selection.strategic {
             let declarations = self.exec.captured_declarations()?;
             let namespaces = declarations.namespaces();
-            let types = namespaces.strategic_types.clone().unwrap_or_else(|| {
-                namespaces
-                    .declared_type_hierarchy()
-                    .iter()
-                    .filter(|(_, level)| **level <= 2)
-                    .map(|(name, _)| name.clone())
-                    .collect()
-            });
-            issues = crate::domain::queries::query_strategic(&issues, &types);
+            let types = namespaces.strategic_types.as_deref().unwrap_or_default();
+            issues = crate::domain::queries::query_strategic(&issues, types);
         }
         if selection.no_dependencies {
             let refs = issues.iter().collect::<Vec<_>>();
@@ -329,14 +322,40 @@ mod tests {
         );
     }
 
-    #[test]
-    fn test_list_issues_strategic_matches_configured_membership_and_listing_visibility() {
-        let executor = listing_fixture();
-        let issues = executor.storage.list_issues().unwrap();
-        let expected = query_listing(
-            &crate::domain::queries::query_strategic(&issues, &["epic".into(), "milestone".into()]),
-            AllFilter::default(),
+    fn strategic_listing_fixture(
+        strategic_types: Option<&str>,
+    ) -> CommandExecutor<crate::storage::InMemoryStorage> {
+        let storage = crate::storage::InMemoryStorage::new();
+        ["portfolio", "stream", "checkpoint", "action"]
+            .into_iter()
+            .for_each(|type_name| {
+                let mut issue = crate::test_utils::fixture_issue(type_name.into(), String::new());
+                issue.labels = vec![format!("type:{type_name}")];
+                crate::commands::test_helpers::seed_issue(&storage, issue);
+            });
+        let config = format!(
+            "[type_hierarchy]\ntypes = {{ portfolio = 1, stream = 2, checkpoint = 3, action = 4 }}\n{}",
+            strategic_types.unwrap_or_default()
         );
+        crate::commands::test_helpers::memory_executor_declaring(
+            storage,
+            crate::commands::test_helpers::MemoryDeclarations {
+                config: Some(&config),
+                ..Default::default()
+            },
+        )
+    }
+
+    #[test]
+    fn test_list_issues_strategic_selects_only_declared_types_below_top_two_levels() {
+        let executor = strategic_listing_fixture(Some("strategic_types = [\"checkpoint\"]\n"));
+        let expected = executor
+            .storage
+            .list_issues()
+            .unwrap()
+            .into_iter()
+            .filter(|issue| issue.labels.contains(&"type:checkpoint".into()))
+            .collect::<Vec<_>>();
         assert_eq!(
             executor
                 .queries()
@@ -350,6 +369,22 @@ mod tests {
                 .unwrap(),
             expected
         );
+    }
+
+    #[test]
+    fn test_list_issues_strategic_without_declared_types_selects_nothing() {
+        let executor = strategic_listing_fixture(None);
+        assert!(executor
+            .queries()
+            .list_issues(
+                AllFilter::default(),
+                ListingOptions {
+                    strategic: true,
+                    ..Default::default()
+                }
+            )
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
