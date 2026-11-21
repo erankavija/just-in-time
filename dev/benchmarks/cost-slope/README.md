@@ -175,8 +175,9 @@ priority:
 | 24 busy loops (32–35) | 7.7459, 7.7775, 7.8207, 7.8284 | 8.6455, 8.6502, 8.6738, 8.7039 | ≤ 0.0013 per size |
 
 Under either condition, the spread from one run to the next (G2 0.53 % and 1.07 %, G7 0.50 % and
-0.67 %) exceeds a single run's repeat spread. The loaded full run lies inside the range of the
-unloaded runs. Five baseline runs at load 3–4 show the same range (G2 7.6689–7.7049, see "Stable
+0.67 %) exceeds a single run's repeat spread. Fixture regeneration on its own therefore produces
+the range G2 7.7459–7.8284 and G7 8.6455–8.7039 over these eight runs. The loaded full run's gated
+ratios, G2 7.8042 and G7 8.6687, lie inside it, as do the quiet run's. Five baseline runs at load 3–4 show the same range (G2 7.6689–7.7049, see "Stable
 scenario ids over regenerated fixtures"). The verdict is load-independent: the nearest enforced
 ratio, 7.83, is 22 % below its threshold. A gated ratio matches the quiet run's repeat spread only
 on the quiet run's own fixture.
