@@ -50,6 +50,7 @@ one that adds it (D-18).
 - D-28: A tracker store may live in its own Git repository, shared by every checkout of the code repository
 - D-29: A gate verdict is repository data; its run record is evidence a repository may declare machine-local
 - D-30: A store kept in its own Git repository holds its claims control plane and every checkout's identity
+- D-31: jit ships no Git hook and no branch-drift check; only claims and leases require Git
 
 ## Decision Details
 
@@ -602,3 +603,21 @@ one that adds it (D-18).
   directory keeps the leases and the identities they name with the store
   without touching any Git directory.
 - **Date:** 2026-11-19
+
+
+### D-31: jit ships no Git hook and no branch-drift check
+
+- **Chosen:** Remove `jit validate --branch-drift`, the shipped pre-commit hook
+  and `jit hooks install`. Claims and leases are the only commands that require
+  Git, as D-4 states. This supersedes D-24, whose prerequisite has no remaining
+  subject.
+- **Rejected:** Keeping both comparisons on a declared base-branch key, which
+  adds a configuration key and an effective-configuration read for a check no
+  CI workflow or gate runs. Keeping only the hook on that key.
+- **Reasoning:** With the gate-registry guard removed, the hook's one function
+  is the drift check on staged configuration, and that check is
+  `git merge-base --is-ancestor <base> HEAD`. A repository that wants it writes
+  that line in its own hook. Under D-9 the hook is a wrapper over one Git
+  command, so removing it removes no product capability, and D-18 prefers
+  deleting a guard to rewiring it.
+- **Date:** 2026-11-21
