@@ -183,10 +183,10 @@ on the quiet run's own fixture.
 
 ## Recorded failures and tightening
 
-At the baseline commit every history scenario and every graph scenario except G8 passes and is
-enforced. G8 (`issue delete` at 12.0) stays reported: its excess is the redo record's pairwise path
-check, quadratic in the dependents a deletion rewrites
-([graph-engine evidence](../graph-engine-39831798/README.md)). G9 measures `graph tree --json` over
+At the baseline commit every history and graph scenario passes and is enforced. G8 (`issue delete`
+with growing dependents) joined the enforced set at 9.19 once the redo record's path-disjointness
+check became O(P log P) ([graph-engine evidence](../graph-engine-39831798/README.md), "After the
+sorted disjointness check"). G9 measures `graph tree --json` over
 the whole repository, the remaining whole-graph read. G10 passes at 20 → 200 issues, a guard at that
 size rather than a claim of linear cost on wide layers.
 
