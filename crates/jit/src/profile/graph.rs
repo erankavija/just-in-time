@@ -7,8 +7,10 @@
 
 use super::ProfilePackage;
 use crate::domain::identity::ProfileId;
+use crate::graph::{breadth_first_walk, keyed_topological_order};
 use semver::Version;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
+use std::convert::Infallible;
 
 /// The semantic version of the running JIT engine.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -121,7 +123,7 @@ impl ResolvedProfileGraph {
             .iter()
             .map(|(id, required)| (id.clone(), required.iter().cloned().collect()))
             .collect::<Vec<_>>();
-        let order = crate::graph::keyed_topological_order(&adjacency).map_err(|cycle| {
+        let order = keyed_topological_order(&adjacency).map_err(|cycle| {
             ProfileGraphError::DependencyCycle {
                 cycle: cycle.into_iter().map(|id| id.to_string()).collect(),
             }
@@ -137,43 +139,39 @@ impl ResolvedProfileGraph {
 
     /// Each participating package's transitive dependencies.
     pub fn transitive_dependencies(&self) -> BTreeMap<ProfileId, BTreeSet<ProfileId>> {
-        self.order.iter().fold(BTreeMap::new(), |mut closure, id| {
-            let required = self.dependencies.get(id).into_iter().flatten();
-            let reached = required
-                .flat_map(|dependency| {
-                    closure
-                        .get(dependency)
-                        .into_iter()
-                        .flatten()
-                        .chain(std::iter::once(dependency))
-                        .cloned()
-                        .collect::<Vec<_>>()
-                })
-                .collect();
-            closure.insert(id.clone(), reached);
-            closure
-        })
+        self.order
+            .iter()
+            .map(|id| {
+                let closure = self.reach(std::iter::once(id.clone()));
+                (
+                    id.clone(),
+                    closure.into_iter().filter(|r| r != id).collect(),
+                )
+            })
+            .collect()
     }
 
     /// Return the selected roots and their dependency closure in canonical
     /// dependency-first order.
     pub fn selected_packages(&self) -> Vec<ProfilePackage> {
-        let mut reachable = self.selected.clone();
-        let mut pending = VecDeque::from_iter(self.selected.iter().cloned());
-        while let Some(id) = pending.pop_front() {
-            if let Some(required) = self.dependencies.get(&id) {
-                for dependency in required {
-                    if reachable.insert(dependency.clone()) {
-                        pending.push_back(dependency.clone());
-                    }
-                }
-            }
-        }
+        let reachable = self.reach(self.selected.iter().cloned());
         self.order
             .iter()
             .filter(|id| reachable.contains(*id))
             .filter_map(|id| self.packages.get(id).cloned())
             .collect()
+    }
+
+    /// The seeds and every package their dependency edges reach.
+    fn reach(&self, seeds: impl IntoIterator<Item = ProfileId>) -> BTreeSet<ProfileId> {
+        let walk = breadth_first_walk(
+            seeds,
+            0,
+            |id| Ok::<_, Infallible>(self.dependencies.get(id).into_iter().flatten().cloned()),
+            |_| true,
+        );
+        walk.map(|walk| walk.reached.into_iter().map(|(id, _)| id).collect())
+            .unwrap_or_else(|never| match never {})
     }
 }
 

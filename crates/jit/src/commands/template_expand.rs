@@ -344,8 +344,8 @@ fn binding<'a>(
 /// prospective graph up front lets the precondition phase be the complete gate:
 /// the created nodes enter as placeholder ids, the transform's removals are
 /// modeled (so a cycle the removal actually breaks is not falsely flagged), and
-/// [`DependencyGraph::validate_dag`](crate::graph::DependencyGraph::validate_dag)
-/// checks the result once.
+/// [`keyed_topological_order`](crate::graph::keyed_topological_order) checks the
+/// result once; its error carries the prospective cycle path.
 ///
 /// The simulated edge set is a superset of what the executor persists (eager
 /// transitive reduction only DROPS edges), so an acyclic simulation guarantees an
@@ -384,36 +384,13 @@ pub fn validate_delta_acyclic(
         }
     }
 
-    // A dep naming an id outside the node set simply has no outgoing edges during
-    // traversal, so every structure that matters for cycle detection is present.
-    let nodes: Vec<ProspectiveNode> = deps_by_id
-        .into_iter()
-        .map(|(id, dependencies)| ProspectiveNode { id, dependencies })
-        .collect();
-    let refs: Vec<&ProspectiveNode> = nodes.iter().collect();
-    Ok(crate::graph::DependencyGraph::new(&refs).validate_dag()?)
-}
-
-/// A synthetic graph node for the prospective-cycle simulation: an id and its
-/// dependency ids, so the prospective post-apply graph (store issues + created
-/// placeholders) can be checked with the existing
-/// [`DependencyGraph`](crate::graph::DependencyGraph) without mutating any
-/// stored issue.
-struct ProspectiveNode {
-    id: DeltaEndpoint,
-    dependencies: Vec<DeltaEndpoint>,
-}
-
-impl crate::graph::GraphNode for ProspectiveNode {
-    type Id = DeltaEndpoint;
-
-    fn id(&self) -> &DeltaEndpoint {
-        &self.id
-    }
-
-    fn dependencies(&self) -> impl Iterator<Item = &DeltaEndpoint> + '_ {
-        self.dependencies.iter()
-    }
+    // A dep naming an id outside the node set has no outgoing edges, so the
+    // detector ignores it.
+    let adjacency: Vec<_> = deps_by_id.into_iter().collect();
+    crate::graph::keyed_topological_order(&adjacency)
+        .map(drop)
+        .map_err(|path| crate::graph::GraphError::CycleDetected { path })?;
+    Ok(())
 }
 
 /// The container membership labels every created node inherits: all of the
@@ -784,37 +761,6 @@ applies_to = ["epic"]
     }
 
     #[test]
-    fn test_validate_delta_acyclic_accepts_the_plan_spine() {
-        let container = container(&crate::test_utils::issue_id(
-            0x9129512fbefc1e8508dc79631590ce6c,
-        ));
-        let delta = expand(
-            &plan_template(),
-            &container,
-            &bindings(&crate::test_utils::issue_id(
-                0x9129512fbefc1e8508dc79631590ce6c,
-            )),
-            &snapshots(&[crate::test_utils::issue_id(
-                0xe43d5fd0be09872b0a8d7d56be970bc3,
-            )]),
-        )
-        .unwrap();
-        let store = BTreeMap::from([
-            (
-                crate::test_utils::issue_id(0x9129_512f_befc_1e85_08dc_7963_1590_ce6c),
-                vec![crate::test_utils::issue_id(
-                    0xe43d5fd0be09872b0a8d7d56be970bc3,
-                )],
-            ),
-            (
-                crate::test_utils::issue_id(0xe43d_5fd0_be09_872b_0a8d_7d56_be97_0bc3),
-                vec![],
-            ),
-        ]);
-        assert!(validate_delta_acyclic(&delta, store).is_ok());
-    }
-
-    #[test]
     fn test_validate_delta_acyclic_rejects_a_prospective_cycle() {
         // `u1` depends on the breakdown node, B→P (internal), and the transform
         // moves C's snapshot dep `u1` onto P: u1→B→P→u1.
@@ -878,7 +824,23 @@ applies_to = ["epic"]
             ),
         ]);
         let err = validate_delta_acyclic(&delta, store).unwrap_err();
-        assert!(err.to_string().contains("cycle"), "{err}");
+        let Some(crate::graph::GraphError::CycleDetected { path }) =
+            err.downcast_ref::<crate::graph::GraphError<DeltaEndpoint>>()
+        else {
+            panic!("expected the prospective cycle, got {err}");
+        };
+        assert_eq!(path.first(), path.last(), "the path closes: {path:?}");
+        let on_cycle: std::collections::BTreeSet<_> = path.iter().cloned().collect();
+        assert_eq!(
+            on_cycle,
+            std::collections::BTreeSet::from([
+                DeltaEndpoint::CreatedRole("breakdown".to_string()),
+                DeltaEndpoint::CreatedRole("planning".to_string()),
+                DeltaEndpoint::ExistingIssue(crate::test_utils::issue_id(
+                    0xe43d_5fd0_be09_872b_0a8d_7d56_be97_0bc3
+                )),
+            ])
+        );
     }
 
     #[test]

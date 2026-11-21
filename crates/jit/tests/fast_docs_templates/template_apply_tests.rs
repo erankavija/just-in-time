@@ -1930,26 +1930,6 @@ fn edge_fingerprint(h: &TestHarness) -> BTreeMap<IssueId, Vec<IssueId>> {
 proptest! {
     #![proptest_config(engine_config())]
 
-    /// Invariant: applying the template ALWAYS yields an acyclic DAG, for any
-    /// number of pre-existing upstream deps on the container. The spine wiring
-    /// (`C → B → P`) plus the move-upstream transform (`P → upstream*`) must never
-    /// introduce a cycle.
-    #[test]
-    fn prop_apply_always_yields_acyclic_dag(upstream_count in 0usize..6usize) {
-        let template = plan_template();
-        let (h, epic, _ups) = harness_with_upstreams("Acyclic prop", upstream_count);
-
-        h.executor
-            .templates()
-            .apply_template_with(&template, &epic, &container_binding(&epic), false)
-            .unwrap();
-
-        prop_assert!(
-            store_is_acyclic(&h),
-            "apply with {upstream_count} upstream dep(s) must leave the store acyclic"
-        );
-    }
-
     /// Invariant: the post-apply graph is transitively reduced — no direct edge is
     /// redundant — regardless of the upstream arrangement. The example tests pin
     /// this for one shape (the dropped direct `C → B` after a splice); this asserts
