@@ -80,13 +80,13 @@ pub type ServerHandle = axum_server::Handle<SocketAddr>;
 /// The registered signal that asked the process to stop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShutdownSignal {
-    /// Ctrl-C at the terminal (`SIGINT` on Unix).
+    /// Ctrl-C at the terminal (`SIGINT`).
     Interrupt,
     /// A termination request from a supervisor (`SIGTERM`).
     Terminate,
 }
 
-/// Renders the platform name the signal is logged under.
+/// Renders the signal name used in logs.
 impl std::fmt::Display for ShutdownSignal {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(match self {
@@ -111,29 +111,19 @@ pub enum DrainOutcome {
 
 /// Resolves when this process is asked to stop, reporting which signal arrived.
 ///
-/// On Unix both Ctrl-C and `SIGTERM` are registered; elsewhere only Ctrl-C is
-/// available.
+/// Registers both Ctrl-C and `SIGTERM`.
 ///
 /// # Errors
 /// Returns the operating system's error if a handler cannot be registered.
 /// Registration happens on the first poll, so the error surfaces here rather
 /// than silently leaving the process unsignallable.
 pub async fn await_shutdown_signal() -> io::Result<ShutdownSignal> {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{signal, SignalKind};
+    use tokio::signal::unix::{signal, SignalKind};
 
-        let mut terminate = signal(SignalKind::terminate())?;
-        tokio::select! {
-            result = tokio::signal::ctrl_c() => result.map(|()| ShutdownSignal::Interrupt),
-            _ = terminate.recv() => Ok(ShutdownSignal::Terminate),
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        tokio::signal::ctrl_c()
-            .await
-            .map(|()| ShutdownSignal::Interrupt)
+    let mut terminate = signal(SignalKind::terminate())?;
+    tokio::select! {
+        result = tokio::signal::ctrl_c() => result.map(|()| ShutdownSignal::Interrupt),
+        _ = terminate.recv() => Ok(ShutdownSignal::Terminate),
     }
 }
 

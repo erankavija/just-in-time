@@ -8,10 +8,8 @@
 //! * `document_api_tests` — the document endpoints, in process over
 //!   `axum_test::TestServer`.
 //! * `graceful_shutdown_tests` — the compiled `jit-server` binary as a real
-//!   process, signalled and observed from the outside (Unix only: the scenario
-//!   is defined by SIGTERM delivery).
+//!   process, signalled and observed from the outside.
 
 mod document_api_tests;
 
-#[cfg(unix)]
 mod graceful_shutdown_tests;

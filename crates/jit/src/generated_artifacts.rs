@@ -291,7 +291,6 @@ mod tests {
                     artifact.name
                 )
             });
-            #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
                 assert!(
@@ -300,12 +299,6 @@ mod tests {
                     artifact.name
                 );
             }
-            #[cfg(not(unix))]
-            assert!(
-                metadata.is_file(),
-                "{}: {relative} is not a file",
-                artifact.name
-            );
         }
     }
 

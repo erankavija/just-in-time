@@ -400,7 +400,6 @@ mod tests {
 
     /// A global hook rejects every commit, so a successful commit proves the
     /// fixture's git never reads the configuration under `HOME`.
-    #[cfg(unix)]
     #[test]
     fn test_git_command_ignores_global_configuration_under_inherited_home() {
         let home = TempDir::new().unwrap();

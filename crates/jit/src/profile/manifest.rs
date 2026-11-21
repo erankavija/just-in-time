@@ -292,7 +292,7 @@ pub struct AssetDeclaration {
     pub source: String,
     /// Repository-relative destination path.
     pub target: String,
-    /// Whether Unix application should publish the executable bit.
+    /// Whether application should publish the executable bit.
     #[serde(default)]
     pub executable: bool,
     /// Whether the asset body opts into UTF-8 variable substitution.

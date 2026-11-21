@@ -1910,7 +1910,6 @@ fn test_profile_pack_external_dry_run_refuses_a_missing_parent_without_writing()
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn test_profile_pack_external_dry_run_refuses_a_symlinked_parent_without_writing() {
     let repo = JitCli::uninitialised().unwrap();

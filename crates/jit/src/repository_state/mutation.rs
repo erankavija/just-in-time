@@ -281,7 +281,7 @@ impl MutationContext {
     pub fn preview() -> Self {
         Self::deterministic(
             [0; 32],
-            DateTime::<Utc>::from_timestamp(0, 0).expect("the Unix epoch is representable"),
+            DateTime::<Utc>::from_timestamp(0, 0).expect("the epoch is representable"),
         )
     }
 

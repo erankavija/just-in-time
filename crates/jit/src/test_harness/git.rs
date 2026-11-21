@@ -1,5 +1,5 @@
-//! Git fixtures for tests: a repository built through the git CLI and, on
-//! Unix, a counting stand-in for the git executable.
+//! Git fixtures for tests: a repository built through the git CLI and a counting
+//! stand-in for the git executable.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -73,17 +73,14 @@ impl GitRepository {
 /// [`search_path`](Self::search_path). Each invocation publishes one record
 /// under a sequence number claimed by an exclusive hard link, so concurrent
 /// processes never interleave records and arguments keep their exact bytes.
-#[cfg(unix)]
 pub struct GitStandIn {
     dir: tempfile::TempDir,
     real_git: PathBuf,
 }
 
 /// The stand-in script's first lines, which identify a stand-in on `PATH`.
-#[cfg(unix)]
 const STAND_IN_HEADER: &str = "#!/bin/sh\n# jit test-harness git stand-in\n";
 
-#[cfg(unix)]
 impl GitStandIn {
     /// Create the stand-in, resolving the real git on the current `PATH`.
     pub fn new() -> Self {
@@ -191,7 +188,6 @@ rm -f "$staged"
     }
 }
 
-#[cfg(unix)]
 fn resolve_real_git(search_path: &std::ffi::OsStr) -> PathBuf {
     use std::io::Read;
     use std::os::unix::fs::PermissionsExt;
@@ -214,7 +210,6 @@ fn resolve_real_git(search_path: &std::ffi::OsStr) -> PathBuf {
         .expect("a git executable under an absolute PATH entry")
 }
 
-#[cfg(unix)]
 impl Default for GitStandIn {
     fn default() -> Self {
         Self::new()
@@ -222,14 +217,12 @@ impl Default for GitStandIn {
 }
 
 /// One recorded git process.
-#[cfg(unix)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GitInvocation {
     directory: Option<PathBuf>,
     args: Vec<String>,
 }
 
-#[cfg(unix)]
 impl GitInvocation {
     /// The directory of a leading `-C <dir>` pair, if the invocation had one.
     pub fn directory(&self) -> Option<&Path> {
@@ -265,17 +258,14 @@ impl GitInvocation {
     }
 }
 
-#[cfg(unix)]
 fn shell_quote(path: &Path) -> String {
     shell_quote_value(path.to_str().unwrap())
 }
 
-#[cfg(unix)]
 fn shell_quote_value(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
 }
 
-#[cfg(unix)]
 fn is_shell_variable_name(name: &str) -> bool {
     let mut bytes = name.bytes();
     bytes

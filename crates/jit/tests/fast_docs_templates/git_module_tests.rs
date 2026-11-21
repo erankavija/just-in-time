@@ -1,6 +1,5 @@
 use jit::storage::git::{CommitResolution, Git, GitCheckout, GitError, ProbedCheckout};
 use jit::test_harness::git::GitRepository;
-#[cfg(unix)]
 use jit::test_harness::git::GitStandIn;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -19,7 +18,6 @@ fn checkout(git: Git, root: &Path) -> GitCheckout {
     GitCheckout::for_test(git, root.to_path_buf())
 }
 
-#[cfg(unix)]
 fn assert_bounded_head_lookup(stand_in: &jit::test_harness::git::GitStandIn, root: &Path) {
     let invocations = stand_in.invocations();
     assert!(
@@ -137,7 +135,6 @@ fn test_probe_unstartable_executable_yields_no_checkout() {
     assert_eq!(git.probe(repository.root()).unwrap(), None);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_probe_runs_one_git_process_in_the_probed_directory() {
     use jit::test_harness::git::GitStandIn;
@@ -156,7 +153,6 @@ fn test_probe_runs_one_git_process_in_the_probed_directory() {
     assert_eq!(invocations[0].directory(), Some(repository.root()));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_branch_checkout_yields_commit_and_branch_with_bounded_git_processes() {
     use jit::test_harness::git::GitStandIn;
@@ -196,7 +192,6 @@ fn test_head_branch_checkout_yields_commit_and_branch_with_bounded_git_processes
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_detached_checkout_yields_commit_and_head_label_with_bounded_git_processes() {
     use jit::test_harness::git::GitStandIn;
@@ -218,7 +213,6 @@ fn test_head_detached_checkout_yields_commit_and_head_label_with_bounded_git_pro
     assert_bounded_head_lookup(&stand_in, repository.root());
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_unborn_checkout_yields_none_with_bounded_git_processes() {
     use jit::test_harness::git::GitStandIn;
@@ -248,7 +242,6 @@ fn test_head_unstartable_program_returns_unavailable_error() {
     assert!(matches!(error, GitError::GitUnavailable { program: named, .. } if named == program));
 }
 
-#[cfg(unix)]
 fn assert_head_failure(root: &Path) {
     let stand_in = jit::test_harness::git::GitStandIn::new();
     let error = checkout(Git::with_program(stand_in.program()), root)
@@ -261,7 +254,6 @@ fn assert_head_failure(root: &Path) {
     assert_bounded_head_lookup(&stand_in, root);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_invalid_checkout_returns_an_error() {
     let dir = TempDir::new().unwrap();
@@ -270,7 +262,6 @@ fn test_head_invalid_checkout_returns_an_error() {
         .for_each(|root| assert_head_failure(root));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_previously_recognized_checkout_becoming_invalid_returns_an_error() {
     let dir = TempDir::new().unwrap();
@@ -290,7 +281,6 @@ fn test_head_previously_recognized_checkout_becoming_invalid_returns_an_error() 
     assert_bounded_head_lookup(&stand_in, repository.root());
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_malformed_refs_are_not_classified_as_unborn() {
     [
@@ -314,7 +304,6 @@ fn test_head_malformed_refs_are_not_classified_as_unborn() {
     });
 }
 
-#[cfg(unix)]
 fn loose_object(repository: &GitRepository, oid: &str) -> PathBuf {
     repository
         .root()
@@ -323,7 +312,6 @@ fn loose_object(repository: &GitRepository, oid: &str) -> PathBuf {
         .join(&oid[2..])
 }
 
-#[cfg(unix)]
 fn damage_object(repository: &GitRepository, oid: &str, corrupt: bool) {
     let path = loose_object(repository, oid);
     std::fs::remove_file(&path).unwrap();
@@ -332,7 +320,6 @@ fn damage_object(repository: &GitRepository, oid: &str, corrupt: bool) {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_missing_or_corrupt_commit_returns_an_error() {
     [false, true].into_iter().for_each(|corrupt| {
@@ -344,7 +331,6 @@ fn test_head_missing_or_corrupt_commit_returns_an_error() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_non_commit_object_returns_an_error() {
     [false, true].into_iter().for_each(|tag| {
@@ -361,7 +347,6 @@ fn test_head_non_commit_object_returns_an_error() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_cached_or_replaced_commit_cannot_mask_object_damage() {
     [false, true].into_iter().for_each(|replace| {
@@ -383,7 +368,6 @@ fn test_head_cached_or_replaced_commit_cannot_mask_object_damage() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_does_not_traverse_commit_ancestors() {
     let dir = TempDir::new().unwrap();
@@ -403,7 +387,6 @@ fn test_head_does_not_traverse_commit_ancestors() {
     assert_bounded_head_lookup(&stand_in, repository.root());
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_missing_promisor_commit_does_not_start_a_fetch() {
     let dir = TempDir::new().unwrap();
@@ -440,7 +423,6 @@ fn test_head_missing_promisor_commit_does_not_start_a_fetch() {
     assert_bounded_head_lookup(&stand_in, repository.root());
 }
 
-#[cfg(unix)]
 #[test]
 fn test_head_does_not_read_unrelated_refs_reflog_index_or_worktree_files() {
     use std::os::unix::fs::OpenOptionsExt;
@@ -504,7 +486,6 @@ fn test_head_does_not_read_unrelated_refs_reflog_index_or_worktree_files() {
     assert_bounded_head_lookup(&stand_in, repository.root());
 }
 
-#[cfg(unix)]
 #[test]
 fn test_user_name_returns_configured_name_with_one_git_process() {
     use jit::test_harness::git::GitStandIn;
@@ -524,7 +505,6 @@ fn test_user_name_returns_configured_name_with_one_git_process() {
     assert_eq!(invocations[0].args(), ["config", "user.name"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_user_name_returns_none_when_unset_with_one_git_process() {
     use jit::test_harness::git::GitStandIn;
@@ -639,7 +619,6 @@ fn test_dirty_paths_reports_path_with_spaces_unquoted() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn test_dirty_paths_runs_one_git_process_in_the_checkout() {
     use jit::test_harness::git::GitStandIn;
@@ -661,7 +640,6 @@ fn test_dirty_paths_runs_one_git_process_in_the_checkout() {
     assert_eq!(invocations[0].directory(), Some(repository.root()));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_list_worktrees_primary_linked_detached_and_slash_branches_use_one_process() {
     use jit::test_harness::git::GitStandIn;
@@ -776,7 +754,6 @@ fn test_list_worktrees_from_linked_checkout_includes_bare_repository_without_bra
             && worktree.branch() == Some("linked-from-bare")));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_list_worktrees_preserves_newlines_inside_worktree_paths() {
     let dir = TempDir::new().unwrap();
@@ -884,7 +861,6 @@ fn test_file_history_omits_merge_identical_to_one_parent() {
     assert_eq!(commits, [changed, added]);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_file_history_treats_option_and_pathspec_metacharacters_literally() {
     let dir = TempDir::new().unwrap();
@@ -915,7 +891,6 @@ fn test_file_history_missing_path_returns_empty_history() {
         .is_empty());
 }
 
-#[cfg(unix)]
 #[test]
 fn test_file_history_runs_one_log_process_per_query_in_the_checkout() {
     use jit::test_harness::git::GitStandIn;
@@ -1031,7 +1006,6 @@ fn test_commit_resolution_distinguishes_absence_from_existing_noncommits() {
     ));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_commit_resolution_ambiguity_and_missing_preserve_valid_neighbors() {
     let dir = TempDir::new().unwrap();
@@ -1089,7 +1063,6 @@ exit 0
     ));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_commit_resolution_drains_large_noncommit_body_before_following_content() {
     let dir = TempDir::new().unwrap();
@@ -1118,7 +1091,6 @@ read -r -d '' request
     assert_eq!(object.id().as_str().len(), 64);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_commit_resolution_bulk_protocol_failure_invalidates_prior_success() {
     let dir = TempDir::new().unwrap();
@@ -1144,7 +1116,6 @@ printf 'malformed\0'
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn test_resolve_commit_keeps_process_budget() {
     let dir = TempDir::new().unwrap();
@@ -1155,7 +1126,6 @@ fn test_resolve_commit_keeps_process_budget() {
     assert_eq!(stand_in.invocations().len(), 1);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_inspect_pinned_targets_classifies_tree_modes_without_worktree_fallback() {
     use jit::repository_state::RepositoryTargetKind;
@@ -1216,7 +1186,6 @@ fn test_git_checkout_reports_unavailable_git() {
     ));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_inspect_pinned_targets_classifies_every_target_class() {
     use jit::repository_state::RepositoryTargetKind;
@@ -1373,7 +1342,6 @@ fn test_inspect_pinned_targets_classifies_every_target_class() {
     assert_eq!(cache.len(), 11);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_inspect_pinned_targets_scales_one_revision_independently_of_reference_count() {
     let dir = TempDir::new().unwrap();
@@ -1437,7 +1405,6 @@ fn test_inspect_pinned_targets_scales_one_revision_independently_of_reference_co
         .any(|invocation| invocation.args() == ["cat-file", "--batch", "-Z"]));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_inspect_pinned_targets_lists_only_requested_paths_of_a_commit_tree() {
     let dir = TempDir::new().unwrap();
@@ -1480,7 +1447,6 @@ fn test_inspect_pinned_targets_lists_only_requested_paths_of_a_commit_tree() {
         .any(|argument| argument.contains("other")));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_inspect_pinned_targets_resolves_distinct_revisions_in_one_success_process() {
     let dir = TempDir::new().unwrap();
@@ -1553,7 +1519,6 @@ fn test_inspect_pinned_targets_reports_git_unavailable_for_every_request() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn test_object_reader_answers_incremental_binary_tree_and_missing_requests_in_one_process() {
     use jit::storage::git::GitObjectType;
@@ -1592,7 +1557,6 @@ fn test_object_reader_answers_incremental_binary_tree_and_missing_requests_in_on
     assert_eq!(invocations[0].args(), ["cat-file", "--batch", "-Z"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_object_types_preserves_input_order_and_absence_in_one_process() {
     use jit::storage::git::GitObjectType;
@@ -1633,7 +1597,6 @@ fn test_object_types_preserves_input_order_and_absence_in_one_process() {
     assert_eq!(invocations[0].args(), ["cat-file", "--batch-check", "-Z"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_object_operations_treat_gitlink_as_absent_between_valid_objects() {
     use jit::storage::git::GitObjectType;
@@ -1723,14 +1686,12 @@ fn test_object_operations_preserve_missing_executable_errors() {
     ));
 }
 
-#[cfg(unix)]
 fn scripted_object_checkout(dir: &TempDir, body: &str) -> GitCheckout {
     let program = dir.path().join("object-git");
     jit::test_utils::write_executable(&program, format!("#!/bin/bash\n{body}\n")).unwrap();
     checkout(Git::with_program(program), dir.path())
 }
 
-#[cfg(unix)]
 #[test]
 fn test_object_reader_accepts_a_resolved_name_that_mimics_its_response() {
     let dir = TempDir::new().unwrap();
@@ -1756,7 +1717,6 @@ fn test_object_reader_accepts_a_resolved_name_that_mimics_its_response() {
     assert!(object.bytes().is_empty());
 }
 
-#[cfg(unix)]
 #[test]
 fn test_object_reader_rejects_malformed_headers_and_truncated_object_frames() {
     let oid = "1".repeat(40);
@@ -1811,7 +1771,6 @@ fn test_object_reader_rejects_malformed_headers_and_truncated_object_frames() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn test_object_reader_drop_and_protocol_failure_reap_the_child() {
     use nix::errno::Errno;
@@ -1856,7 +1815,6 @@ read -r -d '' request
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn test_object_reader_drains_stderr_while_waiting_for_a_response() {
     let dir = TempDir::new().unwrap();
@@ -1881,7 +1839,6 @@ read -r -d '' request
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn test_object_types_checks_process_exit_and_rejects_extra_responses() {
     ["exit 9", "printf 'extra\\n'"]
@@ -1903,7 +1860,6 @@ fn test_object_types_checks_process_exit_and_rejects_extra_responses() {
         });
 }
 
-#[cfg(unix)]
 #[test]
 fn test_object_reader_reports_failed_process_diagnostics() {
     let dir = TempDir::new().unwrap();

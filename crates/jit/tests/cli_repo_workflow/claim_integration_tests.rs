@@ -212,7 +212,6 @@ fn acquire_lease(cli: &JitCli, issue_id: &IssueId, agent_id: &str) -> String {
         .to_string()
 }
 
-#[cfg(unix)]
 #[test]
 fn test_claim_renew_permission_denied_is_identical_in_plain_and_json_forms() {
     use std::os::unix::fs::PermissionsExt;

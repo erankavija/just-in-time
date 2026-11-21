@@ -243,7 +243,6 @@ fn test_validate_leases_json_output_on_failure() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn test_validate_leases_lists_worktrees_once_for_multiple_leases() {
     use jit::test_harness::git::GitStandIn;

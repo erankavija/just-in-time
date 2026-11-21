@@ -34,7 +34,6 @@ fn test_git_repository_commit_returns_the_new_head_commit_id() {
     assert_eq!(parent.trim(), first);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_git_stand_in_records_each_invocation_arguments_in_order() {
     let (_dir, repository, _commit) = committed_repository();
@@ -73,7 +72,6 @@ fn test_git_stand_in_records_each_invocation_arguments_in_order() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn test_git_stand_in_returns_the_real_git_output_and_exit_status() {
     let (_dir, repository, _commit) = committed_repository();
@@ -99,7 +97,6 @@ fn test_git_stand_in_returns_the_real_git_output_and_exit_status() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn test_git_stand_in_applies_environment_overrides_to_its_git_child() {
     let (_dir, repository, _commit) = committed_repository();
@@ -126,7 +123,6 @@ fn test_git_stand_in_applies_environment_overrides_to_its_git_child() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn test_git_stand_in_on_a_child_search_path_records_the_child_git_process() {
     let (_dir, repository, commit) = committed_repository();
@@ -147,7 +143,6 @@ fn test_git_stand_in_on_a_child_search_path_records_the_child_git_process() {
     assert_eq!(invocations[0].args(), ["rev-parse", "HEAD"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_git_stand_in_records_concurrent_invocations_once_each() {
     let stand_in = GitStandIn::new();
@@ -182,7 +177,6 @@ fn test_git_stand_in_records_concurrent_invocations_once_each() {
     assert_eq!(recorded, expected);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_git_stand_in_resolves_an_absolute_real_git_past_relative_entries_and_stand_ins() {
     let earlier = GitStandIn::new();

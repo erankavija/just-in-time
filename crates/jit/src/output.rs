@@ -476,7 +476,7 @@ pub struct ErrorDetail {
 
 /// Standardized exit codes for the JIT CLI
 ///
-/// These codes follow Unix conventions and provide consistent error reporting
+/// These codes follow process exit conventions and provide consistent error reporting
 /// for automation and scripting. [`ExitCode::ALL`] is checked against this
 /// enum's test-only derived schema.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

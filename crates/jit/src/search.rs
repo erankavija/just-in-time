@@ -23,8 +23,7 @@ use std::process::{Command, Stdio};
 /// ([`RipgrepNotFound`](crate::output::ErrorCode::RipgrepNotFound) or
 /// [`SearchFailed`](crate::output::ErrorCode::SearchFailed)) and its suggestion
 /// by downcasting to this type rather than scanning the
-/// message text. Each variant's `Display` reproduces the original message
-/// verbatim, so user-facing output is unchanged.
+/// message text.
 #[derive(Debug, thiserror::Error)]
 pub enum SearchError {
     /// `ripgrep` (`rg`) was not found on `PATH`.
@@ -33,8 +32,6 @@ pub enum SearchError {
          Ripgrep is required for search functionality.\n\n\
          Install ripgrep:\n\
          - Ubuntu/Debian: apt install ripgrep\n\
-         - macOS: brew install ripgrep\n\
-         - Windows: choco install ripgrep\n\
          - Other: https://github.com/BurntSushi/ripgrep#installation"
     )]
     RipgrepNotInstalled,
@@ -383,9 +380,8 @@ mod tests {
     }
 
     // SearchError exists so the CLI can pick the JSON `error_code` by downcast
-    // rather than by scanning the message. These tests pin both halves of that contract: each variant's
-    // `Display` reproduces the original `bail!` message verbatim, and the type
-    // survives an `anyhow::Error` round trip so the downcast in `main.rs` works.
+    // rather than by scanning the message. Each variant keeps its message through
+    // an `anyhow::Error` round trip and remains available for downcasting.
 
     #[test]
     fn test_search_error_ripgrep_not_installed_display_is_verbatim() {
@@ -393,8 +389,6 @@ mod tests {
              Ripgrep is required for search functionality.\n\n\
              Install ripgrep:\n\
              - Ubuntu/Debian: apt install ripgrep\n\
-             - macOS: brew install ripgrep\n\
-             - Windows: choco install ripgrep\n\
              - Other: https://github.com/BurntSushi/ripgrep#installation";
         assert_eq!(SearchError::RipgrepNotInstalled.to_string(), expected);
 
@@ -493,7 +487,6 @@ mod tests {
             &["../outside".into()]
         )
         .is_err());
-        #[cfg(unix)]
         {
             let outside = tempfile::tempdir().unwrap();
             std::fs::write(outside.path().join("secret"), "Flag").unwrap();

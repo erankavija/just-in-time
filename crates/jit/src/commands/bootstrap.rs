@@ -669,7 +669,6 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_open_repository_explicit_root_rejects_symlinked_ancestors() {
         let (temp, _) = setup_test_repo().unwrap();

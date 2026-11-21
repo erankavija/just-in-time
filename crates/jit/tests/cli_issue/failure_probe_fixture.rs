@@ -67,14 +67,10 @@ pub(crate) struct ObservedStatus {
 
 impl ObservedStatus {
     fn from_exit_status(status: ExitStatus) -> Self {
-        #[cfg(unix)]
         use std::os::unix::process::ExitStatusExt;
         Self {
             code: status.code(),
-            #[cfg(unix)]
             signal: status.signal(),
-            #[cfg(not(unix))]
-            signal: None,
         }
     }
 
@@ -760,7 +756,6 @@ fn test_failure_probe_fixture_init_baseline_observes_what_a_run_init_observes() 
     assert_eq!(copied.stderr, run.stderr);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_observed_status_reports_a_signaled_child_as_a_failure_without_an_exit_code() {
     let signaled = std::process::Command::new("sh")

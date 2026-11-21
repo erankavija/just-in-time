@@ -3815,7 +3815,6 @@ unique = false
     /// Symlinks inside the repository that point outside the repo root must be
     /// rejected with 400.  This guards against a scenario where an attacker or
     /// misconfigured repo contains a symlink like `docs/secret -> /etc/passwd`.
-    #[cfg(unix)]
     #[tokio::test]
     async fn test_get_raw_wildcard_rejects_symlink_escape() {
         use std::fs;
@@ -3858,7 +3857,6 @@ unique = false
     /// a file outside the repo root must be rejected with 400 through the
     /// issue-scoped raw endpoint.  The invariant lives in
     /// `JsonFileStorage::read_path_bytes` so every handler inherits it.
-    #[cfg(unix)]
     #[tokio::test]
     async fn test_get_document_raw_rejects_symlink_escape() {
         use jit::domain::Priority;
@@ -3926,7 +3924,6 @@ unique = false
     /// Same invariant for the path-only `/documents/raw?path=...` handler:
     /// if the query path resolves through a symlink to a file outside the
     /// repo root, the storage layer must reject it with 400.
-    #[cfg(unix)]
     #[tokio::test]
     async fn test_get_document_raw_by_path_rejects_symlink_escape() {
         use std::fs;

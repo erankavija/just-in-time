@@ -540,9 +540,6 @@ fn send_signal(pid: u32, signal: Signal) {
 /// Asserts the server keeps its work in process: no child whose lifetime a
 /// shutdown would additionally have to coordinate.
 fn assert_no_child_processes(pid: u32) {
-    // Linux exposes the child list directly; elsewhere the fixture's direct
-    // spawn (no shell, no supervisor) is the only guarantee available.
-    #[cfg(target_os = "linux")]
     {
         let path = format!("/proc/{pid}/task/{pid}/children");
         let children = std::fs::read_to_string(&path)
@@ -552,8 +549,6 @@ fn assert_no_child_processes(pid: u32) {
             "jit-server spawned child process(es): {children:?}"
         );
     }
-    #[cfg(not(target_os = "linux"))]
-    let _ = pid;
 }
 
 // ── The drain property ──────────────────────────────────────────────────────

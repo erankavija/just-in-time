@@ -14,8 +14,8 @@ pub fn process_group_target(pid: u32) -> Option<i32> {
 }
 
 /// Returns whether a PID should be treated as live. A guard refusal or `ESRCH` is dead; success,
-/// `EPERM`, and any other errno are alive. On non-Unix platforms, an accepted PID is alive. In
-/// particular, a lock or server held by another user's live process must not be treated as stale.
+/// `EPERM`, and any other errno are alive. A lock or server held by another user's live process
+/// must not be treated as stale.
 pub(crate) fn is_alive(pid: u32) -> bool {
     checked_pid(pid).is_some_and(probe)
 }
@@ -28,10 +28,9 @@ pub fn is_group_alive(pgid: u32) -> bool {
 
 /// Returns whether a process that has not exited belongs to the group `pgid` leads. Unlike
 /// [`is_group_alive`], an exited but unreaped member (a zombie) does not count, so a caller that
-/// holds the leader unreaped can watch the rest of its group exit. Linux reads `/proc`; elsewhere,
-/// and when `/proc` is unreadable, a zombie cannot be told apart and this is [`is_group_alive`].
+/// holds the leader unreaped can watch the rest of its group exit. If `/proc` is unreadable,
+/// a zombie cannot be told apart and this is [`is_group_alive`].
 pub(crate) fn is_group_running(pgid: u32) -> bool {
-    #[cfg(target_os = "linux")]
     if let Ok(entries) = std::fs::read_dir("/proc") {
         return process_group_target(pgid).is_some()
             && entries
@@ -50,7 +49,6 @@ pub(crate) fn is_group_running(pgid: u32) -> bool {
 
 /// Whether a `/proc/<pid>/stat` line describes a process in group `pgid` that has not exited.
 /// The command name is parenthesised and may itself contain `)`, so fields are read after the last.
-#[cfg(any(target_os = "linux", test))]
 fn is_running_in_group(stat: &str, pgid: u32) -> bool {
     stat.rsplit_once(')').is_some_and(|(_, fields)| {
         let mut fields = fields.split_whitespace();
@@ -62,21 +60,12 @@ fn is_running_in_group(stat: &str, pgid: u32) -> bool {
 
 /// The module's only signal-zero probe over an already-guarded `kill(2)` target.
 fn probe(target: i32) -> bool {
-    #[cfg(unix)]
-    {
-        use nix::sys::signal::kill;
-        use nix::unistd::Pid;
+    use nix::sys::signal::kill;
+    use nix::unistd::Pid;
 
-        probe_result_is_alive(kill(Pid::from_raw(target), None))
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = target;
-        true
-    }
+    probe_result_is_alive(kill(Pid::from_raw(target), None))
 }
 
-#[cfg(unix)]
 fn probe_result_is_alive(result: Result<(), nix::errno::Errno>) -> bool {
     match result {
         Ok(()) | Err(nix::errno::Errno::EPERM) => true,
@@ -89,18 +78,14 @@ fn probe_result_is_alive(result: Result<(), nix::errno::Errno>) -> bool {
 mod tests {
     use super::{
         checked_pid, is_alive, is_group_alive, is_group_running, is_running_in_group,
-        process_group_target,
+        probe_result_is_alive, process_group_target,
     };
-
-    #[cfg(unix)]
-    use super::probe_result_is_alive;
 
     #[test]
     fn test_is_alive_reports_current_process_alive() {
         assert!(is_alive(std::process::id()));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_is_alive_reports_dead_for_exited_process() {
         let mut child = std::process::Command::new("true")
@@ -125,7 +110,6 @@ mod tests {
         assert!(!is_group_alive(u32::MAX));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_is_group_alive_reports_own_group_alive() {
         use nix::unistd::getpgrp;
@@ -140,7 +124,6 @@ mod tests {
         assert!(!is_running_in_group(&stat("Z", 42), 42));
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
     fn test_is_group_running_ignores_an_exited_unreaped_leader() {
         use std::os::unix::process::CommandExt;
@@ -182,13 +165,11 @@ mod tests {
         assert_eq!(process_group_target(42), Some(-42));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_probe_treats_permission_denied_as_alive() {
         assert!(probe_result_is_alive(Err(nix::errno::Errno::EPERM)));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_probe_treats_no_such_process_as_dead() {
         assert!(!probe_result_is_alive(Err(nix::errno::Errno::ESRCH)));

@@ -263,7 +263,6 @@ fn test_profile_apply_refuses_a_worktree_target_when_the_data_root_is_outside_ev
     assert_eq!(read(cli.root(), TARGET), LOCAL_EDIT);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_profile_apply_starts_no_git_probe_beyond_what_profile_diff_starts() {
     use jit::test_harness::git::GitStandIn;
@@ -287,7 +286,6 @@ fn test_profile_apply_starts_no_git_probe_beyond_what_profile_diff_starts() {
     assert_eq!(apply_probes, diff_probes);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_profile_commands_probe_no_second_root_when_the_data_root_is_not_relocated() {
     use jit::test_harness::git::GitStandIn;

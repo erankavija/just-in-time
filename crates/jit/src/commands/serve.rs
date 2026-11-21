@@ -189,7 +189,7 @@ pub fn find_available_port(start: u16) -> Result<TcpListener> {
 }
 
 /// Configures `cmd` so the spawned `jit-server` child inherits `listener` as
-/// its serving socket instead of binding a port itself (Unix only).
+/// its serving socket instead of binding a port itself.
 ///
 /// Establishes the complete listenfd environment contract for the child:
 /// clears close-on-exec on the listener's descriptor so it survives the
@@ -210,7 +210,6 @@ pub fn find_available_port(start: u16) -> Result<TcpListener> {
 /// The caller must keep `listener` alive until after the child is spawned;
 /// the child receives its own dup of the socket at fork time, so the port is
 /// never unbound. See [`spawn_with_listener`], which sequences this correctly.
-#[cfg(unix)]
 pub fn inherit_listener(cmd: &mut std::process::Command, listener: &TcpListener) -> Result<()> {
     use nix::fcntl::{fcntl, FcntlArg, FdFlag};
     use std::os::unix::io::AsRawFd;
@@ -238,46 +237,18 @@ pub fn inherit_listener(cmd: &mut std::process::Command, listener: &TcpListener)
 /// probe-then-bind window. The parent's handle is dropped only after the
 /// fork, once the child holds its own dup.
 ///
-/// This handoff is Unix-only (fd inheritance across `execve`), which is not
-/// a practical limitation: the crate has no non-Unix build in the first
-/// place, since `nix` — Unix-only itself — is an unconditional dependency.
-/// On a hypothetical non-Unix target this function still refuses to fall
-/// back to releasing `listener` and letting the child bind a fresh port,
-/// since that would reopen the probe-then-bind race this handoff exists to
-/// close; it returns a typed error instead.
-///
 /// # Errors
-/// Returns an error if the descriptor cannot be made inheritable, the child
-/// process fails to spawn, or (non-Unix only) the platform has no socket
-/// handoff implementation.
+/// Returns an error if the descriptor cannot be made inheritable or the child
+/// process fails to spawn.
 pub fn spawn_with_listener(
     cmd: &mut std::process::Command,
     listener: TcpListener,
 ) -> Result<std::process::Child> {
-    #[cfg(unix)]
-    {
-        inherit_listener(cmd, &listener)?;
-        let child = cmd.spawn().context("Failed to spawn jit-server")?;
-        // The child now holds its own dup from the fork; release ours.
-        drop(listener);
-        Ok(child)
-    }
-    #[cfg(not(unix))]
-    {
-        // Do not drop `listener` and let `cmd` bind a fresh port: that would
-        // reopen the exact probe-then-bind race `find_available_port`'s
-        // caller already closed by binding here (REQ-2). There is no
-        // non-Unix fd-inheritance implementation, so fail explicitly instead
-        // of spawning a child at all — no bind of any kind happens on this
-        // path.
-        let _ = (cmd, listener);
-        bail!(
-            "jit serve's socket handoff requires a Unix platform: this build \
-             has no non-Unix implementation of file-descriptor inheritance, \
-             and re-binding the already-probed port here would reopen the \
-             race this handoff exists to prevent."
-        );
-    }
+    inherit_listener(cmd, &listener)?;
+    let child = cmd.spawn().context("Failed to spawn jit-server")?;
+    // The child now holds its own dup from the fork; release ours.
+    drop(listener);
+    Ok(child)
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -638,22 +609,19 @@ pub fn start_server(opts: ServeOptions, watch: StartupWatch<'_>) -> Result<Serve
     }
 
     // Daemonize: redirect stdin to /dev/null, stdout/stderr to log file.
-    let dev_null = std::fs::File::open("/dev/null")
-        .or_else(|_| std::fs::File::open("NUL")) // Windows fallback
-        .context("Cannot open /dev/null")?;
+    let dev_null = std::fs::File::open("/dev/null").context("Cannot open /dev/null")?;
 
     let log_stderr = log.try_clone().context("Cannot clone log file handle")?;
 
     cmd.stdin(dev_null).stdout(log).stderr(log_stderr);
 
     // Detach from parent's process group so the child survives terminal closure.
-    #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
 
-    // Hand the bound socket to the child (inherited fd on Unix); it adopts
+    // Hand the bound socket to the child (inherited fd); it adopts
     // this exact socket instead of re-binding the port.
     let mut child = spawn_with_listener(&mut cmd, listener)?;
 
@@ -756,7 +724,7 @@ pub fn run_foreground(
     if let Some(web) = &web_dir {
         cmd.arg("--web-dir").arg(web);
     }
-    // Hand the bound socket to the child (inherited fd on Unix); it adopts
+    // Hand the bound socket to the child (inherited fd); it adopts
     // this exact socket instead of re-binding.
     let mut child = spawn_with_listener(&mut cmd, listener).context("Failed to run jit-server")?;
     let status = child.wait().context("Failed to wait on jit-server")?;
@@ -769,26 +737,14 @@ pub fn run_foreground(
 /// Returns [`StopOutcome::NotRunning`] if no server was running or the PID
 /// file is stale.
 pub fn stop_server(layout: &RepositoryLayout) -> Result<StopOutcome> {
-    #[cfg(unix)]
-    {
-        stop_server_with_signal(layout, |pid| {
-            use nix::sys::signal::{kill, Signal};
-            use nix::unistd::Pid;
+    stop_server_with_signal(layout, |pid| {
+        use nix::sys::signal::{kill, Signal};
+        use nix::unistd::Pid;
 
-            kill(Pid::from_raw(pid), Signal::SIGTERM)
-                .map_err(anyhow::Error::from)
-                .with_context(|| format!("Failed to send SIGTERM to PID {pid}"))
-        })
-    }
-    #[cfg(not(unix))]
-    {
-        stop_server_with_signal(layout, |_| {
-            bail!(
-                "Stopping the server via --stop is not supported on this platform. \
-                 Terminate the jit-server process manually."
-            )
-        })
-    }
+        kill(Pid::from_raw(pid), Signal::SIGTERM)
+            .map_err(anyhow::Error::from)
+            .with_context(|| format!("Failed to send SIGTERM to PID {pid}"))
+    })
 }
 
 fn stop_server_with_signal(
@@ -1008,7 +964,6 @@ mod tests {
     // ── listener handoff (parent side) ────────────────────────────────────────
 
     #[test]
-    #[cfg(unix)]
     fn test_inherit_listener_hands_off_socket() {
         use nix::fcntl::{fcntl, FcntlArg, FdFlag};
         use std::os::unix::io::AsRawFd;
@@ -1049,7 +1004,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
     fn test_inherit_listener_scrubs_inherited_listen_pid() {
         // A foreign LISTEN_PID reaching the child — e.g. jit itself was
         // launched under a socket-activation manager, or a stale exported
@@ -1096,7 +1050,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
     fn test_inherit_listener_child_never_sees_inherited_listen_pid() {
         // End-to-end version of the assertion above: actually spawn a child
         // and inspect the environment it received, so the test fails if
@@ -1266,8 +1219,6 @@ mod tests {
         false
     }
 
-    /// Writes an executable shell script and returns its path.
-    #[cfg(unix)]
     /// Blocks until `pid` has left the running states, so a caller that
     /// returns afterwards knows the process is gone rather than merely likely
     /// to be.
@@ -1276,7 +1227,6 @@ mod tests {
     /// answers a liveness signal and cannot be detected by signalling it. Its
     /// state letter can be read instead: `Z` is exactly "ran to completion,
     /// not yet reaped", which is the condition worth waiting for here.
-    #[cfg(unix)]
     fn await_process_exit(pid: u32) {
         loop {
             let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
@@ -1328,7 +1278,6 @@ mod tests {
 
     /// Opens the write end of `fifo` without blocking, answering `None` while no
     /// reader holds it open.
-    #[cfg(unix)]
     fn open_fifo_writer(fifo: &Path) -> Option<std::fs::File> {
         use std::os::unix::fs::OpenOptionsExt;
         std::fs::OpenOptions::new()
@@ -1341,7 +1290,6 @@ mod tests {
     // ── startup failure: the child exits ──────────────────────────────────────
 
     #[test]
-    #[cfg(unix)]
     fn test_run_foreground_reports_child_exit_status() {
         let tmp = TempDir::new().unwrap();
         let data_dir = tmp.path().join(".jit");
@@ -1370,7 +1318,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
     fn test_start_server_errors_when_child_exits_immediately() {
         let tmp = TempDir::new().unwrap();
         let data_dir = tmp.path();
@@ -1396,7 +1343,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
     fn test_start_server_unrepresentable_bound_still_reports_the_child_exit() {
         let tmp = TempDir::new().unwrap();
         let data_dir = tmp.path();
@@ -1424,7 +1370,6 @@ mod tests {
     /// slow host adds observations before the release and changes nothing about
     /// the outcome.
     #[test]
-    #[cfg(unix)]
     fn test_start_server_errors_when_child_exits_after_being_observed_running() {
         let tmp = TempDir::new().unwrap();
         let data_dir = tmp.path();
@@ -1474,7 +1419,6 @@ mod tests {
     /// so the answer it gives is true and stale together — the interleaving
     /// that is otherwise a race, made the only one this case can take.
     #[test]
-    #[cfg(unix)]
     fn test_start_server_errors_when_the_child_answers_the_probe_and_then_exits() {
         let tmp = TempDir::new().unwrap();
         let data_dir = tmp.path();
@@ -1554,7 +1498,6 @@ mod tests {
     /// rounds spans the whole bound. The bound is therefore reached after one
     /// observation of the announced child, with no real time elapsing.
     #[test]
-    #[cfg(unix)]
     fn test_start_server_bounds_a_child_that_neither_serves_nor_exits() {
         let bound = startup_bound();
         let tmp = TempDir::new().unwrap();
@@ -1618,7 +1561,6 @@ mod tests {
     /// A start that observes the server serving records that server's PID, and
     /// the record is what stops it again.
     #[test]
-    #[cfg(unix)]
     fn test_start_server_records_the_pid_of_a_server_that_answers() {
         let tmp = TempDir::new().unwrap();
         let data_dir = tmp.path();
@@ -1671,7 +1613,6 @@ mod tests {
     // ── orphan cleanup: pid-file write fails after successful spawn ──────────
 
     #[test]
-    #[cfg(unix)]
     fn test_start_server_kills_orphan_when_pid_write_fails() {
         let tmp = TempDir::new().unwrap();
         let data_dir = tmp.path();
