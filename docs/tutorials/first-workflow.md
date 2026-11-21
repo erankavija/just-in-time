@@ -250,18 +250,16 @@ echo "Added critical security task: $TASK4"
 
 ## Step 7: Pass Gates and Complete the Tasks
 
-As agents finish work, they pass each task's postcheck gates (unit tests, review), then mark it done. A task whose gates are not yet passed diverts to `gated` instead of `done`:
+As agents finish work, they pass each task's postcheck gates (unit tests, review). The pass that clears the last gate of an `in_progress` task moves it to `done`. `$TASK3` was never claimed, so it completes by request:
 
 ```bash
-# Pass each task's gates, then complete it. The auto gate (unit-tests) runs its
-# checker command; the manual gate (review) records a human attestation via --by.
+# The auto gate (unit-tests) runs its checker command; the manual gate (review)
+# records a human attestation via --by.
 jit gate evaluate $TASK1 unit-tests
 jit gate evaluate $TASK1 review --by "human:tech-lead"
-jit issue update $TASK1 --state done
 
 jit gate evaluate $TASK2 unit-tests
 jit gate evaluate $TASK2 review --by "human:tech-lead"
-jit issue update $TASK2 --state done
 
 jit gate evaluate $TASK3 unit-tests
 jit gate evaluate $TASK3 review --by "human:tech-lead"
@@ -269,7 +267,6 @@ jit issue update $TASK3 --state done
 
 jit gate evaluate $TASK4 unit-tests
 jit gate evaluate $TASK4 review --by "human:security-team"
-jit issue update $TASK4 --state done
 
 # Check status
 jit status
@@ -278,7 +275,7 @@ jit query blocked
 ```
 
 **What we did:**
-- Passed each task's postcheck gates, then marked it done
+- Passed each task's postcheck gates; each claimed task's last pass completed it
 - The epic automatically became unblocked once its dependencies became effectively terminal
 - Ready for final integration
 
@@ -288,13 +285,11 @@ Final integration and epic completion:
 
 ```bash
 # The epic became ready automatically once its task dependencies finished.
-# The lead agent claims it, then passes the epic's own postcheck gates.
+# The lead agent claims it, then passes the epic's own postcheck gates; the
+# last pass completes the epic.
 jit issue claim $EPIC agent:lead
 jit gate evaluate $EPIC review --by "human:tech-lead"
 jit gate evaluate $EPIC integration-tests
-
-# Complete the epic
-jit issue update $EPIC --state done
 
 # Final status
 jit status
@@ -303,8 +298,7 @@ jit status
 
 **What we did:**
 - The epic became ready automatically once its dependencies finished
-- Lead agent claimed the epic and passed its postcheck gates (review, integration tests)
-- Completed the epic
+- Lead agent claimed the epic and passed its postcheck gates (review, integration tests), which completed it
 - Entire feature is done!
 
 ## Review and Verification

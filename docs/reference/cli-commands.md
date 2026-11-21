@@ -1411,8 +1411,8 @@ jit gate evaluate abc123 --gate tests --force
 - For an automated (auto) gate: runs the checker and records `passed` only when the checker passes; `--by` is not required.
 - A checker executes at most once per evaluation. Its verdict is recorded even when the repository changes while it runs.
 - The gate-run record and `--json` gate-run output report `evaluation_stability` as `stable` or `inputs_moved`.
-- A pass that clears the last unpassed gate of a `gated` issue moves it to `done`, with its dependents' [readiness corrections](../concepts/core-model.md#issue-lifecycle); an enforcing `done` rule that blocks the move is reported and leaves it `gated`. A failed gate, or a pass on an issue in any other state, leaves the state unchanged.
-- `jit issue update <id> --state done` completes an `in_progress` issue whose required gates have passed, and succeeds without change on an issue already `done`.
+- A pass that clears the last unpassed gate of an `in_progress` or `gated` issue moves it to `done` through the transition `jit issue update <id> --state done` takes: the same rules, dependents' [readiness corrections](../concepts/core-model.md#issue-lifecycle) and events. An enforcing `done` rule or unfinished dependency that blocks the move fails the evaluation with the error `issue update` reports (exit `4`); the pass stays recorded and the issue keeps its state. A failed gate, or a pass on an issue in any other state, leaves the state unchanged.
+- `jit issue update <id> --state done` succeeds without change on an issue already `done`.
 
 **Verdict reuse over unchanged declared inputs:**
 - A gate that declares the repository files its checker reads
@@ -1436,7 +1436,9 @@ records: a checker that ran and returned verdict `fail` exits `4`; a checker tha
 ran but could not produce a verdict (timeout, command-not-found, or crash) exits
 `10`. Pre-verdict argument errors (e.g. the gate is not required for the issue,
 or a manual gate evaluated without `--by`) and lookup errors (issue not found)
-are classified before the run path and are never reported as a runner error.
+are classified before the run path and are never reported as a runner error. A
+recorded pass whose completion is blocked exits `4` under the blocking error's
+code (`BLOCKED` or `VALIDATION_FAILED`).
 
 **`--json` verdict field:**
 
@@ -1448,7 +1450,7 @@ are classified before the run path and are never reported as a runner error.
   (for example, an `exec` runner failed; code `10`).
 
 Pre-verdict conditions carry no `verdict` field at all: argument and lookup
-errors (codes `2` and `3`).
+errors (codes `2` and `3`). A blocked completion carries none either.
 
 ```bash
 # Success response

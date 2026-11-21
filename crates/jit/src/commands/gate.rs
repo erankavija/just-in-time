@@ -221,7 +221,12 @@ impl<S: IssueStore> GateOps<'_, S> {
     }
 
     /// Mark a gate as passed, then complete the issue if that cleared the last
-    /// unpassed gate of a gated issue.
+    /// unpassed gate of an `in_progress` or `gated` issue.
+    ///
+    /// # Errors
+    ///
+    /// A [`TransitionBlockedError`](crate::errors::TransitionBlockedError)
+    /// when a rule blocks the completion; the pass stays recorded.
     ///
     /// Returns a [`GatePassOutcome`] carrying any warnings (e.g. lease warnings).
     pub fn pass_gate(

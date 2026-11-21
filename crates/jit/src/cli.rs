@@ -1047,12 +1047,14 @@ pub enum GateCommands {
     ///   2  - bad arguments (gate not required for this issue; a manual gate
     ///        evaluated without --by)
     ///   3  - issue not found
-    ///   4  - checker failure (the checker ran and the verdict was fail)
+    ///   4  - checker failure (the checker ran and the verdict was fail), or a
+    ///        recorded pass whose completion a dependency or rule blocked
     ///   10 - runner error (timeout, command-not-found, crash; infra failure)
     ///
     /// With --json, the response carries a `verdict` field: `pass` on success,
     /// `fail` on checker failure, `error` on runner error. Pre-verdict argument
-    /// and lookup errors (codes 2 and 3) carry no `verdict` field.
+    /// and lookup errors (codes 2 and 3) and a blocked completion carry no
+    /// `verdict` field.
     ///
     /// An automated gate executes its checker on every evaluation, except that a
     /// gate declaring the repository files its checker reads takes a prior
@@ -1060,8 +1062,10 @@ pub enum GateCommands {
     /// that verdict came from. Every manual evaluation records a fresh
     /// attestation. Use --force to execute an automated checker unconditionally.
     ///
-    /// A pass that clears the last unpassed gate of a gated issue moves it to
-    /// done and promotes its dependents.
+    /// A pass that clears the last unpassed gate of an in_progress or gated
+    /// issue moves it to done and promotes its dependents. A rule that blocks
+    /// the move fails the command as `issue update --state done` does, with
+    /// the pass recorded and the state unchanged.
     Evaluate {
         /// Issue ID (full UUID, 8-char short id, or unique prefix)
         id: String,

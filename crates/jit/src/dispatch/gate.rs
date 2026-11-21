@@ -235,7 +235,7 @@ command_group! {
             as union [GateRunSummary, GateRunHistoryResponse, GateFlatReportResponse, GateFindingsResponse, GateNeverRun, GateRunAbsent]
             "Default shape: the gate's latest run. With --all or --limit: the count-wrapped run history. With --stdout, --stderr or --tail: the stored report text. With --findings: the structured findings and verdict. GateNeverRun when the selected gate has not run. GateRunAbsent when its state names a run whose record is absent.",
         "gate_evaluate" => GateCommands::Evaluate { id, gate_key, gate_flag, by, force } => evaluate(id, gate_key, gate_flag, by, force)
-            raises [GateFailed, RetryableConflict] -> GateEvaluateResponse,
+            raises [GateFailed, Blocked, ValidationFailed, RetryableConflict] -> GateEvaluateResponse,
         "gate_fail" => GateCommands::Fail { id, gate_key, by } => fail(id, gate_key, by) -> GateFailResponse,
     },
 }
@@ -248,6 +248,7 @@ mod tests {
     };
     use crate::commands::CommandExecutor;
     use crate::declarations::{GateDefinition as Declared, GateMode, GateStage};
+    use crate::domain::State;
     use crate::output::failure::classify;
     use crate::output::{ErrorCode, ExitCode, OutputMode, RunStatus};
     use crate::schema::OutputSchema;
@@ -256,7 +257,15 @@ mod tests {
 
     /// An executor whose one issue requires the manual gate `tests`; returns the issue id.
     fn requiring_manual_gate() -> (CommandExecutor<InMemoryStorage>, String) {
-        let executor = memory_executor(InMemoryStorage::new());
+        requiring_manual_gate_in(InMemoryStorage::new(), State::Backlog)
+    }
+
+    /// [`requiring_manual_gate`] over `storage`, with the issue in `state`.
+    fn requiring_manual_gate_in(
+        storage: InMemoryStorage,
+        state: State,
+    ) -> (CommandExecutor<InMemoryStorage>, String) {
+        let executor = memory_executor(storage);
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         let key: GateKey = "tests".parse().unwrap();
         registry.gates.insert(
@@ -275,7 +284,8 @@ mod tests {
             },
         );
         seed_gate_registry(executor.storage(), &registry);
-        let issue = crate::test_utils::fixture_issue("Gated".to_owned(), String::new());
+        let mut issue = crate::test_utils::fixture_issue("Gated".to_owned(), String::new());
+        issue.state = state;
         let id = issue.id.clone();
         seed_issue(executor.storage(), issue);
         executor.gates().add_gate(&id, &key).unwrap();
@@ -372,6 +382,48 @@ mod tests {
         let envelope = classify(&error);
         assert_eq!(envelope.error.code, ErrorCode::InvalidArgument);
         assert_eq!(envelope.exit_code().code(), 2);
+    }
+
+    /// A completion a rule blocks fails `gate evaluate` under a code its
+    /// registration declares.
+    #[test]
+    fn test_dispatch_evaluate_whose_completion_a_rule_blocks_fails_with_a_declared_code() {
+        let storage = InMemoryStorage::new();
+        storage.add_data_file("config.toml", "[worktree]\nenforce_leases = \"off\"\n");
+        storage.add_data_file(
+            "rules.toml",
+            r#"
+[[rules]]
+name = "done-needs-design"
+when = { state = "done" }
+severity = "error"
+enforce = true
+assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
+"#,
+        );
+        let (executor, id) = requiring_manual_gate_in(storage, State::InProgress);
+
+        let error = run(
+            &executor,
+            GateCommands::Evaluate {
+                id,
+                gate_key: Some("tests".to_owned()),
+                gate_flag: None,
+                by: Some("human:reviewer".to_owned()),
+                force: false,
+            },
+        )
+        .unwrap_err();
+
+        let code = classify(&error).error.code;
+        let declared = crate::dispatch::REGISTERED_GROUPS
+            .iter()
+            .flat_map(|group| group.leaves)
+            .find(|leaf| leaf.path == "gate_evaluate")
+            .unwrap()
+            .raises;
+        assert!(declared.contains(&code), "{code:?} not in {declared:?}");
+        assert_eq!(code.exit_code(), ExitCode::ValidationFailed);
     }
 
     #[test]

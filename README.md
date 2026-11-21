@@ -98,6 +98,7 @@ stateDiagram-v2
     backlog --> ready: dependencies effectively terminal
     ready --> in_progress: claim (prechecks pass)
     in_progress --> gated: work submitted
+    in_progress --> done: last postcheck passes
     gated --> done: postchecks pass
     done --> [*]
     done --> in_progress: reopened

@@ -37,7 +37,7 @@ Most commands draw only from the global taxonomy above. The rows below identify 
 | `apply, dep add` | `4` | A dependency cycle exists or would be created; the error names its issues in order. Repository or domain validation failed. |  |
 | `claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict` | `10` | The command requires Git. |  |
 | `doc list, doc dir, gate evaluate, graph deps, graph rdeps, graph tree, profile diff, profile apply, profile pack, profile add, query available, query blocked, query count, query divergence, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, validate` | `12` | The repository changed or is busy; retry. If a pending redo record persists, run `jit recover`. |  |
-| `gate evaluate` | `4` | A quality-gate checker did not pass. |  |
+| `gate evaluate` | `4` | A quality-gate checker did not pass. Unfinished dependencies block the operation. Repository or domain validation failed. |  |
 | `profile diff` | `4` | The difference report found targets or final validation that prevent publication. | yes |
 | `profile apply` | `4` | Profile planning found packages being applied that define one target or declaration differently. A profile application would overwrite paths that differ from HEAD; committing or discarding those changes lets it proceed. |  |
 | `profile pack` | `6` | The requested resource already exists. |  |
