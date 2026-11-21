@@ -469,6 +469,7 @@ mod tests {
     use crate::profile::ProfilePackage;
     use crate::repository_state::{Contribution, MapEntryTarget};
     use crate::storage::{discover_repository_layout, IssueStore, JsonFileStorage};
+    use crate::test_utils::read_repo_text;
     use std::fs;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -706,9 +707,9 @@ mod tests {
             ".jit/events.jsonl",
             ".jit/rules.toml",
         ] {
-            let expected = json.storage().read_repo_file(path).unwrap();
+            let expected = read_repo_text(json.storage(), path);
             assert!(expected.is_some(), "JSON backend wrote no {path}");
-            assert_eq!(memory.read_repo_file(path).unwrap(), expected, "{path}");
+            assert_eq!(read_repo_text(&memory, path), expected, "{path}");
         }
     }
 

@@ -4364,7 +4364,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
     #[test]
     fn test_publish_repository_export_retries_apply_conflict() {
         use crate::repository_state::{CaptureBudget, RepositoryExportIntent, VirtualPath};
-        use crate::storage::{InMemoryStorage, IssueStore};
+        use crate::storage::InMemoryStorage;
 
         let storage = InMemoryStorage::new();
         let occupied_issue_path = VirtualPath::issue_record(&crate::test_utils::issue_id(1));
@@ -4391,10 +4391,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
             )
             .unwrap();
         assert_eq!(
-            storage
-                .read_repo_file(".jit/issues/snapshot.tar")
-                .unwrap()
-                .as_deref(),
+            crate::test_utils::read_repo_text(&storage, ".jit/issues/snapshot.tar").as_deref(),
             Some("snapshot")
         );
     }

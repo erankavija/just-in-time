@@ -1237,36 +1237,6 @@ impl IssueStore for JsonFileStorage {
         true
     }
 
-    fn read_repo_file(
-        &self,
-        rel_path: &str,
-    ) -> Result<Option<String>, crate::storage::PathReadError> {
-        use crate::storage::PathReadError;
-        let relative = RootRelativePath::parse(rel_path)
-            .map_err(|error| PathReadError::InvalidPath(error.to_string()))?;
-        if relative.is_root() {
-            return Err(PathReadError::InvalidPath(
-                "repository root is not a file path".to_string(),
-            ));
-        }
-        let layout = self.configured_layout().map_err(PathReadError::Other)?;
-        let path = layout
-            .classify_repository_relative(rel_path)
-            .map_err(|error| PathReadError::InvalidPath(error.to_string()))?;
-        let root = match path.root_class() {
-            crate::repository_state::RepositoryRootClass::Worktree => layout.worktree_root(),
-            crate::repository_state::RepositoryRootClass::Data => layout.data_root(),
-        };
-        crate::storage::capability_fs::read_repository_file_confined(root, path.relative())
-            .map_err(|error| map_confined_read_error(error, rel_path))?
-            .map(|bytes| {
-                String::from_utf8(bytes)
-                    .map_err(anyhow::Error::from)
-                    .map_err(PathReadError::Other)
-            })
-            .transpose()
-    }
-
     fn read_path_bytes(
         &self,
         path: &str,
@@ -1714,19 +1684,15 @@ mod tests {
         configure_test_layout(&storage, worktree.path(), &data);
 
         assert_eq!(
-            storage.read_repo_file("docs/guide.md").unwrap().as_deref(),
-            Some("worktree")
+            storage.read_path_bytes("docs/guide.md", None).unwrap().0,
+            b"worktree"
         );
         assert_eq!(
             storage
-                .read_repo_file(VirtualPath::CONFIG.repository_relative().as_str())
+                .read_path_bytes(VirtualPath::CONFIG.repository_relative().as_str(), None)
                 .unwrap()
-                .as_deref(),
-            Some("data")
-        );
-        assert_eq!(
-            storage.read_path_bytes("docs/guide.md", None).unwrap().0,
-            b"worktree"
+                .0,
+            b"data"
         );
         assert!(!external.path().join("docs/guide.md").exists());
     }

@@ -1743,6 +1743,7 @@ mod tests {
     use crate::commands::test_helpers::{seed_issue, MemoryDeclarations};
     use crate::repository_state::VirtualPath;
     use crate::storage::JsonFileStorage;
+    use crate::test_utils::read_repo_text;
     use crate::validation::ValidationReport;
     use chrono::{Duration, Utc};
     use std::path::PathBuf;
@@ -1937,22 +1938,17 @@ mod tests {
     #[test]
     fn test_validate_fix_rejects_ambiguous_region_without_memory_writes() {
         use crate::commands::test_helpers::memory_executor_declaring;
-        use crate::storage::IssueStore;
         use crate::test_harness::seed_memory_repository_file;
 
         let (_source, storage) =
             crate::test_utils::profiled_in_memory_repository_fixture("jit-dogfood").unwrap();
         let rules =
-            drift_default_assertion(&storage.read_repo_file(".jit/rules.toml").unwrap().unwrap()).0;
-        let agents = storage
-            .read_repo_file("AGENTS.md")
-            .unwrap()
-            .unwrap()
-            .replacen(
-                "<!-- jit:invariants:begin -->",
-                "<!-- jit:invariants:begin -->\n<!-- jit:invariants:begin -->",
-                1,
-            );
+            drift_default_assertion(&read_repo_text(&storage, ".jit/rules.toml").unwrap()).0;
+        let agents = read_repo_text(&storage, "AGENTS.md").unwrap().replacen(
+            "<!-- jit:invariants:begin -->",
+            "<!-- jit:invariants:begin -->\n<!-- jit:invariants:begin -->",
+            1,
+        );
         let executor = memory_executor_declaring(
             storage.clone(),
             MemoryDeclarations {
@@ -1966,14 +1962,8 @@ mod tests {
         let (_, _, report, _) = executor.validation().validate_with_fix(false).unwrap();
         let error = report.structural_failure.unwrap();
         assert!(format!("{error:#}").contains("invariants"), "{error:#}");
-        assert_eq!(
-            storage.read_repo_file(".jit/rules.toml").unwrap().unwrap(),
-            rules
-        );
-        assert_eq!(
-            storage.read_repo_file("AGENTS.md").unwrap().unwrap(),
-            agents
-        );
+        assert_eq!(read_repo_text(&storage, ".jit/rules.toml").unwrap(), rules);
+        assert_eq!(read_repo_text(&storage, "AGENTS.md").unwrap(), agents);
     }
 
     /// REQ-01: repository validation reports a drifted profile-owned target as
@@ -2047,7 +2037,7 @@ mod tests {
         let (count, _, report, _) = executor.validation().validate_with_fix(false).unwrap();
         assert_eq!(count, 0);
         assert!(report.structural_failure.is_some());
-        assert_eq!(storage.read_repo_file(&path).unwrap().as_deref(), Some("{"));
+        assert_eq!(read_repo_text(&storage, &path).as_deref(), Some("{"));
     }
 
     #[test]
@@ -2201,7 +2191,7 @@ mod tests {
         for issue in [&source, &middle, &leaf] {
             seed_issue(&storage, issue.clone());
         }
-        let agents = storage.read_repo_file("AGENTS.md").unwrap().unwrap();
+        let agents = read_repo_text(&storage, "AGENTS.md").unwrap();
         seed_memory_repository_file(
             &storage,
             "AGENTS.md",
@@ -2226,9 +2216,7 @@ mod tests {
         assert!(fixed.labels.contains(&"type:task".into()));
         assert_eq!(fixed.dependencies, vec![middle.id]);
         assert_eq!(fixed.state, State::Ready);
-        assert!(!storage
-            .read_repo_file("AGENTS.md")
-            .unwrap()
+        assert!(!read_repo_text(&storage, "AGENTS.md")
             .unwrap()
             .contains("STALE"));
     }
@@ -2736,11 +2724,7 @@ depends_on = ["planning"]
         );
         session.apply(&plan).unwrap();
         assert_ne!(
-            executor
-                .storage()
-                .read_repo_file(".jit/schemas/default-label-format.json")
-                .unwrap()
-                .as_deref(),
+            read_repo_text(executor.storage(), ".jit/schemas/default-label-format.json").as_deref(),
             Some("false")
         );
     }

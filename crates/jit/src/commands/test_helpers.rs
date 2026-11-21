@@ -541,6 +541,7 @@ pub fn plant_foreign_lease<S: IssueStore>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_utils::read_repo_text;
 
     #[test]
     fn test_memory_executor_declaring_matches_product_initialization_plus_declared_config() {
@@ -641,8 +642,8 @@ mod tests {
 
             let path = unsupplied.repository_relative();
             assert_eq!(
-                storage.read_repo_file(&path).unwrap(),
-                plain.read_repo_file(&path).unwrap(),
+                read_repo_text(&storage, &path),
+                read_repo_text(&plain, &path),
                 "{path}"
             );
         }
@@ -663,10 +664,7 @@ mod tests {
         );
 
         assert_eq!(
-            storage
-                .read_repo_file(&VirtualPath::RULES.repository_relative())
-                .unwrap()
-                .as_deref(),
+            read_repo_text(&storage, &VirtualPath::RULES.repository_relative()).as_deref(),
             Some(malformed)
         );
         assert!(executor.captured_declarations().is_err());
@@ -687,13 +685,9 @@ mod tests {
         let reference = InMemoryStorage::new();
         memory_executor(reference.clone());
         let relative = path.repository_relative();
-        assert!(reference.read_repo_file(&relative).unwrap().is_some());
-        assert_eq!(storage.read_repo_file(&relative).unwrap(), None);
-        assert!(executor
-            .storage()
-            .read_repo_file(&relative)
-            .unwrap()
-            .is_none());
+        assert!(read_repo_text(&reference, &relative).is_some());
+        assert_eq!(read_repo_text(&storage, &relative), None);
+        assert!(read_repo_text(executor.storage(), &relative).is_none());
     }
 
     #[test]
@@ -772,7 +766,7 @@ mod tests {
         let held = [".jit/index.json", ".jit/rules.toml"];
         let storage = InMemoryStorage::rooted_at(reference.root());
         for path in held {
-            let initialized = reference.read_repo_file(path).unwrap().unwrap();
+            let initialized = read_repo_text(&reference, path).unwrap();
             crate::test_harness::seed_memory_repository_file(
                 &storage,
                 path,

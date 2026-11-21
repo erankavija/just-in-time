@@ -1001,6 +1001,7 @@ mod tests {
     use crate::domain::State;
     use crate::storage::{InMemoryStorage, MutationPoint};
     use crate::test_utils::add_reducing_edge;
+    use crate::test_utils::read_repo_text;
     use std::collections::HashMap;
     use std::sync::{
         atomic::{AtomicUsize, Ordering},
@@ -2711,14 +2712,9 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         assert!(updated.dependencies.is_empty());
         assert_eq!(updated.state, State::Ready);
         assert!(executor.storage.load_issue(&dependency_id).is_err());
-        let index: serde_json::Value = serde_json::from_str(
-            &executor
-                .storage
-                .read_repo_file(".jit/index.json")
-                .unwrap()
-                .unwrap(),
-        )
-        .unwrap();
+        let index: serde_json::Value =
+            serde_json::from_str(&read_repo_text(&executor.storage, ".jit/index.json").unwrap())
+                .unwrap();
         assert!(index["deleted_ids"]
             .as_array()
             .unwrap()
@@ -2769,11 +2765,8 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .issues()
             .delete_issue(&IssueIdPrefix::from(&issue.id), true)
             .is_err());
-        assert_eq!(
-            storage.read_repo_file(&issue_path).unwrap(),
-            Some(issue_bytes)
-        );
-        assert!(storage.read_repo_file(".jit/index.json").unwrap().is_none());
+        assert_eq!(read_repo_text(&storage, &issue_path), Some(issue_bytes));
+        assert!(read_repo_text(&storage, ".jit/index.json").is_none());
         assert!(storage.read_events().unwrap().is_empty());
     }
 
@@ -2796,20 +2789,17 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .add_data_file("index.json", "not valid JSON");
         let issue_path =
             crate::repository_state::VirtualPath::issue_record(&issue_id).repository_relative();
-        let issue_before = executor.storage.read_repo_file(&issue_path).unwrap();
+        let issue_before = read_repo_text(&executor.storage, &issue_path);
 
         assert!(executor
             .issues()
             .delete_issue(&IssueIdPrefix::from(&issue_id), true)
             .is_err());
         assert_eq!(
-            executor.storage.read_repo_file(".jit/index.json").unwrap(),
+            read_repo_text(&executor.storage, ".jit/index.json"),
             Some("not valid JSON".to_string())
         );
-        assert_eq!(
-            executor.storage.read_repo_file(&issue_path).unwrap(),
-            issue_before
-        );
+        assert_eq!(read_repo_text(&executor.storage, &issue_path), issue_before);
         assert!(executor.storage.read_events().unwrap().is_empty());
     }
 

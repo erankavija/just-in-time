@@ -6,7 +6,7 @@
 //! captured preimages, rather than observing superseded per-record writes.
 
 use jit::commands::test_helpers::ExecutorTestAccess;
-use jit::test_utils::add_reducing_edge;
+use jit::test_utils::{add_reducing_edge, read_repo_text};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -188,9 +188,6 @@ impl<S: IssueStore> IssueStore for PublicationProbeStore<S> {
     }
     fn is_file_backed(&self) -> bool {
         self.inner.is_file_backed()
-    }
-    fn read_repo_file(&self, rel_path: &str) -> Result<Option<String>, PathReadError> {
-        self.inner.read_repo_file(rel_path)
     }
     fn read_path_bytes(
         &self,
@@ -423,11 +420,7 @@ fn fixture<S: IssueStore + RepositoryStateStore + jit::test_harness::SeedAuthore
     executor: CommandExecutor<PublicationProbeStore<S>>,
     taxonomy: &TestTaxonomy,
 ) -> (CommandExecutor<PublicationProbeStore<S>>, IssueId, IssueId) {
-    assert!(executor
-        .storage()
-        .read_repo_file(".jit/config.toml")
-        .unwrap()
-        .is_some());
+    assert!(read_repo_text(executor.storage(), ".jit/config.toml").is_some());
     jit::test_harness::declare_gate(
         &executor,
         &"repo-validate".parse().unwrap(),
@@ -992,7 +985,7 @@ fn test_unchanged_force_is_exact_noop_without_publication_or_created_id_paths() 
         .0;
     let calls_before = store.apply_calls();
     let captures_before = store.captures().len();
-    let events_before = store.read_repo_file(".jit/events.jsonl").unwrap();
+    let events_before = read_repo_text(&store, ".jit/events.jsonl");
     let mut issues_before = store.list_issues().unwrap();
     issues_before.sort_by(|left, right| left.id.cmp(&right.id));
 
@@ -1009,10 +1002,7 @@ fn test_unchanged_force_is_exact_noop_without_publication_or_created_id_paths() 
         applied.created_node_ids_by_role
     );
     assert_eq!(store.apply_calls(), calls_before);
-    assert_eq!(
-        store.read_repo_file(".jit/events.jsonl").unwrap(),
-        events_before
-    );
+    assert_eq!(read_repo_text(&store, ".jit/events.jsonl"), events_before);
     assert_eq!(issues_after, issues_before);
 
     let existing = issues_after

@@ -319,32 +319,6 @@ pub trait IssueStore: Clone {
         false
     }
 
-    /// Read a repository-local text file by its path relative to the repository
-    /// root (the parent of the `.jit` directory).
-    ///
-    /// This is the storage-owned read entry point for command/domain code that needs to
-    /// read a config-declared file (e.g. a project-scope item source) WITHOUT
-    /// reaching into the filesystem directly. Writes use [`RepositoryStateStore`]
-    /// instead. [`RootRelativePath::parse`](crate::domain::relative_path::RootRelativePath::parse)
-    /// validates the path before any I/O; only descendants are accepted.
-    ///
-    /// Returns:
-    /// - `Ok(None)` when the file is **absent** (a graceful "no content" so callers
-    ///   like the project-scope indexer contribute no items rather than erroring),
-    /// - `Ok(Some(content))` when the file is present and readable,
-    /// - `Err` when the path is invalid, escapes the repo root, or the file is
-    ///   present but unreadable.
-    ///
-    /// # Errors
-    ///
-    /// - [`PathReadError::InvalidPath`] when parsing with
-    ///   [`RootRelativePath::parse`](crate::domain::relative_path::RootRelativePath::parse)
-    ///   fails or yields the repository root.
-    /// - [`PathReadError::OutsideRepoRoot`] when the resolved path escapes the repo
-    ///   root (e.g. via a symlink).
-    /// - [`PathReadError::Other`] for any other read failure.
-    fn read_repo_file(&self, rel_path: &str) -> Result<Option<String>, PathReadError>;
-
     /// Read file bytes from the repository, optionally at a specific git commit.
     ///
     /// When `at_commit` is `None`, reads from the working tree.  Returns
