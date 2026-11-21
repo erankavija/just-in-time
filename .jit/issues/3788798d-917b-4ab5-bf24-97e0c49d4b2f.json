@@ -15,15 +15,15 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "8efa5666-253c-4b4b-9d39-19ee16e07112",
-      "status": "passed",
-      "updated_at": "2026-11-21T01:10:31.623957134Z",
+      "run_id": "c5fd38b5-7d21-483b-a821-f25a69849864",
+      "status": "failed",
+      "updated_at": "2026-11-21T01:25:43.884573947Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "ec5d133c-5aec-4384-a6c5-3d03763f1e20",
+      "run_id": "0f514273-c35f-45eb-8d25-84c43e4109c9",
       "status": "failed",
-      "updated_at": "2026-11-21T01:13:12.064792893Z",
+      "updated_at": "2026-11-21T01:29:07.513252658Z",
       "updated_by": "auto:executor"
     }
   },
@@ -42,5 +42,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Issue deletion finds dependents through the reverse index",
-  "updated_at": "2026-11-21T01:13:12.064792893Z"
+  "updated_at": "2026-11-21T01:29:07.513252658Z"
 }

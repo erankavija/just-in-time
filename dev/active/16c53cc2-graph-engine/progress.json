@@ -11,7 +11,7 @@
           "short_id": "3788798d",
           "key": "indexed-issue-deletion",
           "title": "Issue deletion finds dependents through the reverse index",
-          "status": "rework-1 merged aa027d485; gates running"
+          "status": "rework-2 in graph-w4 (code-review round 2: F1 replace compares dependency vectors linearly, F2 tombstone suppresses added bookkeeping)"
         },
         {
           "id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
@@ -106,7 +106,7 @@
   "rework_counts": {
     "4827ea01": 1,
     "25b58c05": 3,
-    "3788798d": 1
+    "3788798d": 2
   },
   "surfaced_pitfalls": [
     "Wire cost-slope gate onto every unfinished graph task when 5d151a98 is done (DEC-16).",
@@ -114,7 +114,9 @@
     "Parallel tasks share graph/mod.rs, commands/graph.rs, docs and CHANGELOG; plan risk row lists disjoint regions; each task puts graph tests in its own #[cfg(test)] submodule.",
     "Worktree pool graph-w1..w3 under /mnt/nvme/jit/agents/worktrees is reused across tasks (owner directive); branch per task is worktree-agent-<short-id>.",
     "Branches worktree-agent-93c58b0d and worktree-agent-8fe33d1d were cut at 2a261749c, which the bba2903f lead amended into 60fbc7094 (same content). Rebase both onto main before landing so the orphaned commit stays out of history.",
-    "a69e3988 (epic bba2903f) is on main since 0081c5b45: jit validate, cli.rs, output.rs changed; in-flight workers rebase onto main before final checks."
+    "a69e3988 (epic bba2903f) is on main since 0081c5b45: jit validate, cli.rs, output.rs changed; in-flight workers rebase onto main before final checks.",
+    "Pool grew to graph-w4 for the 3788798d rework while graph-w3 holds 466b103b.",
+    "gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed failed once in the 3788798d cargo-ci gate under host load (5 workers); timing-sensitive, outside this epic. Rerun before treating a cargo-ci failure on it as a verdict; report to steward if it repeats."
   ],
   "started_at": "2026-11-21",
   "dispatches": [
