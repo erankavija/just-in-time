@@ -4,11 +4,7 @@
 //! one convention: working directory at the repository and no inherited
 //! `JIT_*` variable.
 
-use crate::domain::relative_path::RootRelativePath;
-use crate::repository_state::{
-    repository_relative_path, RepositoryRootClass, VirtualPath, BOOTSTRAP_LOCK_FILE,
-    EVENTS_LOCK_FILE, INDEX_LOCK_FILE, RECORD_SCRATCH_DIR, REPO_WRITE_LOCK_FILE,
-};
+use crate::repository_state::BOOTSTRAP_LOCK_FILE;
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -61,7 +57,8 @@ impl JitCli {
     /// A primary checkout initialised by git and `jit init` with one base
     /// commit, and a linked checkout of it, answered as `(primary, linked)`.
     ///
-    /// Machine-local `.jit/` runtime state is git-ignored in both checkouts.
+    /// Init excludes machine-local `.jit/` state; the fixture also ignores the
+    /// worktree-root bootstrap lock in both checkouts.
     pub fn linked_checkouts() -> Result<(Self, Self)> {
         let dir = Arc::new(TempDir::new().context("create temporary checkouts")?);
         let checkout = |name: &str| Self {
@@ -73,9 +70,9 @@ impl JitCli {
         primary.init_git()?.commit("base")?.run(["init"])?;
         std::fs::write(
             primary.root().join(".gitignore"),
-            machine_local_ignores()?.join("\n") + "\n",
+            format!("{BOOTSTRAP_LOCK_FILE}\n"),
         )
-        .context("ignore machine-local runtime state")?;
+        .context("ignore the worktree-root bootstrap lock")?;
         let linked_root = linked.root().to_str().context("utf-8 checkout path")?;
         primary
             .commit("track with jit")?
@@ -349,35 +346,6 @@ fn git_stdout(mut command: Command) -> Result<String> {
         );
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-/// Repository-relative ignore patterns for the machine-local runtime state a
-/// live store writes, named through the storage layout.
-fn machine_local_ignores() -> Result<Vec<String>> {
-    let data_locks = [
-        REPO_WRITE_LOCK_FILE,
-        INDEX_LOCK_FILE,
-        EVENTS_LOCK_FILE,
-        RECORD_SCRATCH_DIR,
-    ]
-    .into_iter()
-    .map(|name| {
-        Ok(repository_relative_path(
-            RepositoryRootClass::Data,
-            &RootRelativePath::parse(name)?,
-        ))
-    });
-    let data_records = [
-        VirtualPath::WORKTREE_IDENTITY,
-        VirtualPath::SERVER_LOG,
-        VirtualPath::SERVER_PID,
-    ]
-    .into_iter()
-    .map(|path| Ok(path.repository_relative()));
-    data_locks
-        .chain(data_records)
-        .chain(std::iter::once(Ok(BOOTSTRAP_LOCK_FILE.to_owned())))
-        .collect()
 }
 
 /// The product variables among the environment variable `names`.

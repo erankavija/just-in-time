@@ -39,13 +39,13 @@ echo '/.jit/' >> .gitignore
 git add .gitignore
 git commit -m "chore: move the tracker store out of the code repository"
 git -C .jit init -b main
-git -C .jit add -A -- . ':(exclude,glob).*.lock' ':(exclude)worktree.json' \
-  ':(exclude)control' ':(exclude)server.log' ':(exclude)server.pid.json'
+git -C .jit add -A
 git -C .jit commit -m "chore(jit): sync tracker"
 ```
 
-The exclusions are the store's machine-local files; the landing script leaves
-them out the same way on every landing.
+The engine-owned region of the store's `.gitignore` keeps its machine-local
+files out of that commit; the landing script leaves them out the same way on
+every landing.
 
 Existing linked worktrees still track `.jit/` on their branches and keep using
 that local copy. Land or copy into the store any tracker change a branch holds

@@ -262,6 +262,12 @@ by applying a profile package that carries them — `jit-default` for the generi
 vocabulary. Read a package directory's `manifest.toml` to see which taxonomy it
 declares before choosing one.
 
+Initialization also writes the engine-owned region of `.jit/.gitignore`.
+That region excludes the data root's
+[machine-local state](storage-format.md#directory-structure) from version
+control. Re-init and `jit validate --fix` restore the region while preserving
+authored lines outside it; the adopter's root `.gitignore` is untouched.
+
 `--profile <SELECTOR>` applies a profile package as part of initialization.
 Selectors are repeatable and preserve occurrence order; each is a package
 directory path relative to the worktree. `jit init --profile
