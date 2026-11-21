@@ -11,20 +11,17 @@
 import { describe, it, expect } from 'vitest';
 import { graphNode } from '../test/graphNode';
 import type { GraphNode, GraphEdge } from '../types/models';
-import type { HierarchyLevelMap } from '../types/subgraphCluster';
+import type { HierarchyConfig } from '../types/subgraphCluster';
 import { prepareClusteredGraphForReactFlow } from './clusteredGraphLayout';
 
 describe('clusteredGraphLayout - Integration Tests', () => {
   // Helper to create edges
   const edge = (from: string, to: string): GraphEdge => ({ from, to });
 
-  // Standard hierarchy from jit config
-  const hierarchy: HierarchyLevelMap = {
-    milestone: 1,
-    epic: 2,
-    story: 3,
-    task: 4,
-    bug: 4,
+  // This repository's hierarchy: milestones and epics are strategic.
+  const hierarchy: HierarchyConfig = {
+    levels: { milestone: 1, epic: 2, story: 3, task: 4, bug: 4 },
+    strategicTypes: ['milestone', 'epic'],
   };
 
   it('should cluster complex epic with multiple stories and cross-epic dependencies', () => {
@@ -229,7 +226,8 @@ describe('clusteredGraphLayout - Integration Tests', () => {
 
   it('should handle milestone → epic → story → task hierarchy', () => {
     /**
-     * Full 4-level hierarchy as configured in jit.
+     * Full 4-level hierarchy with milestones and epics strategic: epics
+     * cluster, milestones stay visible nodes.
      *
      * Milestone M1 → Epic E1 → Story S1 → Task T1
      *                                    → Task T2

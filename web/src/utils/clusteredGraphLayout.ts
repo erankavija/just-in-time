@@ -1,11 +1,11 @@
 import type { GraphNode, GraphEdge } from '../types/models';
 import type { 
-  HierarchyLevelMap, 
+  HierarchyConfig, 
   SubgraphCluster, 
   ExpansionState,
   VirtualEdge 
 } from '../types/subgraphCluster';
-import { assignNodesToSubgraphs, assignNodesToClusters, getHierarchyLevels, getNodeLevel } from './subgraphClustering';
+import { assignNodesToClusters, getNodeLevel, selectClusterContainerType } from './subgraphClustering';
 
 /**
  * Result of preparing clustered graph for ReactFlow rendering.
@@ -35,39 +35,38 @@ export interface ClusteredGraphForReactFlow {
  * Prepare a clustered graph for ReactFlow rendering with multi-level clustering support.
  * 
  * This function:
- * 1. Applies clustering at primary hierarchy level (N)
- * 2. Within expanded clusters, applies sub-clustering at next level (N+1)
+ * 1. Clusters on the level of the type {@link selectClusterContainerType} selects
+ * 2. Within expanded clusters, sub-clusters on the next greater served level
  * 3. Determines visible nodes based on hierarchical expansion state
  * 4. Creates virtual edges for collapsed containers at any level
  * 5. Returns only the data needed for rendering
+ *
+ * With no container type selected, the graph renders unclustered.
  * 
  * @param nodes - All graph nodes
  * @param edges - All graph edges
- * @param hierarchy - Hierarchy level mapping from config
+ * @param hierarchy - Served level map and strategic types
  * @param expansionState - Which containers are expanded/collapsed (at any level)
  * @returns Data ready for ReactFlow rendering
  */
 export function prepareClusteredGraphForReactFlow(
   nodes: GraphNode[],
   edges: GraphEdge[],
-  hierarchy: HierarchyLevelMap,
+  hierarchy: Pick<HierarchyConfig, 'levels' | 'strategicTypes'>,
   expansionState: ExpansionState
 ): ClusteredGraphForReactFlow {
-  // Step 1: Apply primary clustering (container level selection happens in assignNodesToSubgraphs)
-  const primaryClustered = assignNodesToSubgraphs(nodes, edges, hierarchy);
-  
-  // Step 2: Apply nested clustering within expanded primary clusters
-  // Find the primary container level and next level for sub-clustering
-  const levels = getHierarchyLevels(nodes, hierarchy);
-  const primaryContainerLevel = primaryClustered.clusters.size > 0
-    ? Array.from(primaryClustered.clusters.values())[0].containerLevel
-    : levels[0];
-  
-  // Sub-container level must be exactly primaryLevel + 1 (N+1), not any higher level
-  // This ensures we only cluster at N and N+1, not N+2 or beyond
-  const nextLevel = primaryContainerLevel + 1;
-  const hierarchyLevels = Array.from(new Set(Object.values(hierarchy))).sort((a, b) => a - b);
-  const subContainerLevel = hierarchyLevels.includes(nextLevel) ? nextLevel : undefined;
+  const { levels } = hierarchy;
+  const containerType = selectClusterContainerType(nodes, hierarchy);
+  const primaryContainerLevel = containerType === null ? undefined : levels[containerType];
+  const primaryClustered = primaryContainerLevel === undefined
+    ? { clusters: new Map<string, SubgraphCluster>(), crossClusterEdges: [], orphanNodes: nodes }
+    : assignNodesToClusters(nodes, edges, levels, primaryContainerLevel);
+
+  const subContainerLevel = primaryContainerLevel === undefined
+    ? undefined
+    : Object.values(levels)
+        .filter(level => level > primaryContainerLevel)
+        .reduce<number | undefined>((min, level) => min === undefined || level < min ? level : min, undefined);
   
   // Build comprehensive cluster map (includes both primary and sub-clusters)
   const allClusters = new Map<string, SubgraphCluster>();
@@ -84,14 +83,14 @@ export function prepareClusteredGraphForReactFlow(
   });
   
   // Apply sub-clustering within expanded primary clusters
-  if (subContainerLevel) {
+  if (subContainerLevel !== undefined) {
     primaryClustered.clusters.forEach((primaryCluster) => {
       const isPrimaryExpanded = expansionState[primaryCluster.containerId] ?? false; // Default to collapsed
       
       if (isPrimaryExpanded) {
         // Check if there are any nodes at the sub-container level
         const hasSubContainers = primaryCluster.nodes.some(n => 
-          getNodeLevel(n, hierarchy) === subContainerLevel
+          getNodeLevel(n, levels) === subContainerLevel
         );
         
         if (!hasSubContainers) return; // Skip if no sub-containers exist
@@ -100,7 +99,7 @@ export function prepareClusteredGraphForReactFlow(
         const subClustered = assignNodesToClusters(
           primaryCluster.nodes,
           primaryCluster.internalEdges,
-          hierarchy,
+          levels,
           subContainerLevel
         );
         

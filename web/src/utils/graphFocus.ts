@@ -9,9 +9,9 @@ import type { SubgraphCluster } from '../types/subgraphCluster';
  * @returns Array of parent cluster IDs, from innermost to outermost
  * 
  * @example
- * // For a task in a story cluster in an epic cluster:
- * findParentClusters('task-1', clusters)
- * // => ['story-1', 'epic-1']
+ * // For node `n` in sub-cluster `sub`, nested in primary cluster `top`:
+ * findParentClusters('n', clusters)
+ * // => ['sub', 'top']
  */
 export function findParentClusters(
   nodeId: string,
