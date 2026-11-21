@@ -8,6 +8,7 @@
   ],
   "description": "After the plan-review checkpoint passes, decompose the plan for Remove the highest-frequency CLI friction measured in agent sessions (a03fc676) into well-ordered implementation issues.",
   "documents": [],
+  "done_at": "2026-11-21T23:47:45.382442649Z",
   "first_ready_at": "2026-11-21T23:43:48.575514668Z",
   "gates_required": [
     "coverage-preview",
@@ -15,14 +16,16 @@
   ],
   "gates_status": {
     "breakdown-review": {
-      "status": "pending",
-      "updated_at": "2026-11-21T22:16:44.118444469Z",
-      "updated_by": null
+      "run_id": "61529cd6-6020-49f5-b02c-9005e55f5aea",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:47:45.275487380Z",
+      "updated_by": "auto:executor"
     },
     "coverage-preview": {
-      "status": "pending",
-      "updated_at": "2026-11-21T22:16:44.118444469Z",
-      "updated_by": null
+      "run_id": "cda433fa-769f-410f-b804-f558e9a83be3",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:44:40.685903844Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "c9c38438-4be7-491a-ad92-a0468313e824",
@@ -36,7 +39,7 @@
     "brackets:a03fc676"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "breakdown: Remove the highest-frequency CLI friction measured in agent sessions",
-  "updated_at": "2026-11-21T23:44:10.217907146Z"
+  "updated_at": "2026-11-21T23:47:45.382442649Z"
 }
