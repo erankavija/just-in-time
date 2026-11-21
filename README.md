@@ -75,7 +75,7 @@ jit issue status $EPIC $TASK2        # one line each: state, gates, unmet deps
 jit query count --by state --container $EPIC             # counts by state, done/total
 ```
 
-Ordering between siblings is also a dependency edge: `jit dep add $TASK2 $TASK1 --reduce`. Edge operations are atomic and keep the graph transitively reduced. Here `--reduce` drops the epic's now-shortcut edge to `$TASK1` in the same step.
+Ordering between siblings is also a dependency edge: `jit dep add $TASK2 $TASK1 --reduce`. Edge operations are atomic and reject, or under `--reduce` repair, the redundancy they cause. Here `--reduce` drops the epic's now-shortcut edge to `$TASK1` in the same step.
 
 Applying a profile reads its package from a directory inside the repository and
 needs no Git repository or network access. Plain `jit init` remains the
