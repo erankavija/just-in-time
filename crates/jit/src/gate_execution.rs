@@ -597,8 +597,8 @@ fn is_git_plumbing(repository_path: &str) -> bool {
 mod tests {
     use super::*;
     use crate::repository_state::{
-        RepositoryLayout, RepositoryRootEvidence, VirtualPath, BOOTSTRAP_LOCK_FILE,
-        EVENTS_LOCK_FILE, INDEX_LOCK_FILE, RECORD_SCRATCH_DIR, REPO_WRITE_LOCK_FILE,
+        RepositoryLayout, RepositoryRootEvidence, VirtualPath, EVENTS_LOCK_FILE, INDEX_LOCK_FILE,
+        RECORD_SCRATCH_DIR, REPO_WRITE_LOCK_FILE,
     };
     use crate::test_utils::{document_reference, document_reference_typed};
     use std::collections::HashMap;
@@ -1254,7 +1254,6 @@ mod tests {
                     .data_root()
                     .join(RECORD_SCRATCH_DIR)
                     .join(crate::storage::RECORD_FILE_NAME),
-                layout.worktree_root().join(BOOTSTRAP_LOCK_FILE),
             ]);
         for path in written {
             std::fs::create_dir_all(path.parent().expect("a parent")).expect("create parent");

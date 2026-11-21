@@ -12,7 +12,7 @@ use crate::domain::relative_path::RootRelativePath;
 use crate::domain::{Event, Issue};
 use crate::repository_state::{
     RepositoryIndex, RepositoryIndexError, RepositoryLayout, RepositoryLayoutError,
-    RepositoryRootClass, VirtualPath, BOOTSTRAP_LOCK_FILE, EVENTS_LOCK_FILE,
+    RepositoryRootClass, VirtualPath, EVENTS_LOCK_FILE,
 };
 use crate::storage::{
     git::{CommitResolution, Git, GitCheckout, GitError, GitObjectType},
@@ -363,7 +363,8 @@ pub(crate) fn validate_captured_index(
 /// and events in `.jit/events.jsonl`. Publication is owned by its [`RepositoryStateStore`] implementation, which
 /// applies complete repository deltas through one redo record.
 ///
-/// A mutation session retains the repository-sibling bootstrap lock followed by
+/// A mutation session retains the bootstrap lock on the data root's parent
+/// directory followed by
 /// the repository write lock ([`RepoWriteLock`], `.repo-write.lock`) across
 /// recovery, capture, and apply. Typed readers retain their narrower shared
 /// locks; event-log publication takes the matching exclusive event lock only
@@ -372,11 +373,13 @@ pub(crate) fn validate_captured_index(
 pub struct JsonFileStorage {
     root: PathBuf,
     locker: FileLocker,
-    /// Repository-sibling lock acquired before `.jit/.repo-write.lock`.
+    /// Lock on the data root's parent directory, acquired before
+    /// `.jit/.repo-write.lock`.
     ///
     /// It deliberately lives outside `.jit/`: a session over an absent data
     /// root retains this guard while that root does not exist yet, and a lock
     /// inode inside the root would be a different inode once it is published.
+    /// Locking the directory itself leaves no file beside the data root.
     bootstrap_lock: Arc<RepoWriteLock>,
     /// Shared by every clone of this instance, so a nested write inside a
     /// sequence that already holds the lock reenters it instead of deadlocking.
@@ -465,13 +468,11 @@ impl JsonFileStorage {
         }
         // Shared by canonical path so a nested repo's data-root-parent bootstrap
         // lock is the very same reentrant instance as its worktree-root bootstrap
-        // lock (they name one file), while a disjoint data root's parent lock is a
-        // distinct instance held beneath the separate worktree bootstrap lock.
-        let bootstrap_lock = RepoWriteLock::shared_for_lock_path(
-            root.parent().unwrap_or(&root),
-            BOOTSTRAP_LOCK_FILE,
-            timeout,
-        )?;
+        // lock (they name one directory), while a disjoint data root's parent
+        // lock is a distinct instance held beneath the separate worktree
+        // bootstrap lock.
+        let bootstrap_lock =
+            RepoWriteLock::shared_for_directory(root.parent().unwrap_or(&root), timeout)?;
         Ok(Self {
             repo_lock: RepoWriteLock::for_storage_root_after(
                 &root,
@@ -720,7 +721,7 @@ impl JsonFileStorage {
         })
     }
 
-    /// Acquire only the repository-sibling bootstrap lock.
+    /// Acquire only the bootstrap lock on the data root's parent directory.
     ///
     /// A session uses this before touching `.jit/`, because the root itself may
     /// be what the session publishes.
@@ -728,7 +729,7 @@ impl JsonFileStorage {
         self.bootstrap_lock.acquire()
     }
 
-    /// Acquire the bootstrap lock keyed at the WORKTREE root, serializing the
+    /// Acquire the bootstrap lock on the WORKTREE root directory, serializing the
     /// worktree-side namespace across every session sharing the worktree
     /// regardless of its data root. For a nested repo this is the same reentrant
     /// instance as `acquire_bootstrap_write_lock`; for a disjoint data root it
@@ -738,9 +739,8 @@ impl JsonFileStorage {
         &self,
         worktree_root: &Path,
     ) -> Result<RepoWriteGuard> {
-        RepoWriteLock::shared_for_lock_path(
+        RepoWriteLock::shared_for_directory(
             worktree_root,
-            BOOTSTRAP_LOCK_FILE,
             crate::storage::lock::configured_lock_timeout(),
         )?
         .acquire()
@@ -1474,7 +1474,7 @@ mod tests {
     }
 
     #[test]
-    fn test_acquire_bootstrap_locks_over_absent_data_root_create_no_data_root() {
+    fn test_acquire_bootstrap_locks_over_absent_data_root_create_nothing_in_its_parent() {
         let temp = TempDir::new().unwrap();
         let data_root = temp.path().join(".jit");
         let storage = JsonFileStorage::new(&data_root).unwrap();
@@ -1484,7 +1484,7 @@ mod tests {
             .unwrap();
         let _bootstrap = storage.acquire_bootstrap_write_lock().unwrap();
 
-        assert!(!data_root.exists());
+        assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
     }
 
     #[test]
@@ -1524,10 +1524,8 @@ mod tests {
             .open_and_retain_mutation_session(layout.clone())
             .unwrap();
 
-        let competing = RepoWriteLock::for_lock_path(
-            temp.path().join(".jit-bootstrap.lock"),
-            std::time::Duration::from_millis(100),
-        );
+        let competing =
+            RepoWriteLock::for_directory(temp.path(), std::time::Duration::from_millis(100));
         storage
             .run_external_process(|| {
                 let _guard = competing.acquire()?;
@@ -1549,7 +1547,7 @@ mod tests {
     fn test_run_external_process_keeps_finished_result_when_reopen_waits_past_timeout() {
         let (temp, storage, _taxonomy) =
             crate::test_utils::setup_test_repo_with_taxonomy().unwrap();
-        // The bootstrap lock is shared per path, so the fixture's instance must
+        // The bootstrap lock is shared per directory, so the fixture's instance must
         // be gone before the short-wait storage registers its own.
         let root = storage.root().to_path_buf();
         drop(storage);
@@ -1562,7 +1560,7 @@ mod tests {
         let data = temp.path().join(".jit");
         let layout = crate::storage::discover_repository_layout(temp.path(), &data).unwrap();
         let retained = storage.open_and_retain_mutation_session(layout).unwrap();
-        let bootstrap = temp.path().join(".jit-bootstrap.lock");
+        let bootstrap = temp.path().to_path_buf();
         let (acquired, holding) = std::sync::mpsc::channel();
 
         let result = storage.run_external_process(|| {
@@ -1570,7 +1568,7 @@ mod tests {
             // and holds it for many lock waits after the checker finishes.
             let holder = std::thread::spawn(move || {
                 let competing =
-                    RepoWriteLock::for_lock_path(bootstrap, std::time::Duration::from_secs(5));
+                    RepoWriteLock::for_directory(bootstrap, std::time::Duration::from_secs(5));
                 let guard = competing.acquire().unwrap();
                 acquired.send(()).unwrap();
                 std::thread::sleep(std::time::Duration::from_millis(400));

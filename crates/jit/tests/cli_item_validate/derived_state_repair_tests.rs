@@ -24,8 +24,7 @@ struct FileState {
 }
 
 fn file_snapshot(root: &Path) -> BTreeMap<PathBuf, FileState> {
-    const MACHINE_LOCAL_LOCKS: [&str; 4] = [
-        ".jit-bootstrap.lock",
+    const MACHINE_LOCAL_LOCKS: [&str; 3] = [
         ".jit/.events.lock",
         ".jit/.index.lock",
         ".jit/.repo-write.lock",

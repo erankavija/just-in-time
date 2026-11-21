@@ -1785,7 +1785,7 @@ mod tests {
     }
 
     use super::*;
-    use crate::repository_state::{BOOTSTRAP_LOCK_FILE, RECORD_SCRATCH_DIR};
+    use crate::repository_state::RECORD_SCRATCH_DIR;
     use crate::storage::IssueStore;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Barrier;
@@ -1931,7 +1931,6 @@ mod tests {
                 .initialize_fresh_repository(&reference, Some(&selection))
                 .unwrap();
             // Machine-local state the file backend's next session creates on demand.
-            fs::remove_file(reference.join(BOOTSTRAP_LOCK_FILE)).unwrap();
             let scratch = jit_root.join(RECORD_SCRATCH_DIR);
             if scratch.exists() {
                 fs::remove_dir(scratch).unwrap();

@@ -4,7 +4,6 @@
 //! one convention: working directory at the repository and no inherited
 //! `JIT_*` variable.
 
-use crate::repository_state::BOOTSTRAP_LOCK_FILE;
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -57,8 +56,8 @@ impl JitCli {
     /// A primary checkout initialised by git and `jit init` with one base
     /// commit, and a linked checkout of it, answered as `(primary, linked)`.
     ///
-    /// Init excludes machine-local `.jit/` state; the fixture also ignores the
-    /// worktree-root bootstrap lock in both checkouts.
+    /// Init excludes machine-local `.jit/` state, so the fixture writes no
+    /// ignore file of its own.
     pub fn linked_checkouts() -> Result<(Self, Self)> {
         let dir = Arc::new(TempDir::new().context("create temporary checkouts")?);
         let checkout = |name: &str| Self {
@@ -68,11 +67,6 @@ impl JitCli {
         let (primary, linked) = (checkout("main"), checkout("feature"));
         std::fs::create_dir(primary.root()).context("create the primary checkout")?;
         primary.init_git()?.commit("base")?.run(["init"])?;
-        std::fs::write(
-            primary.root().join(".gitignore"),
-            format!("{BOOTSTRAP_LOCK_FILE}\n"),
-        )
-        .context("ignore the worktree-root bootstrap lock")?;
         let linked_root = linked.root().to_str().context("utf-8 checkout path")?;
         primary
             .commit("track with jit")?

@@ -1258,9 +1258,8 @@ fn test_session_disjoint_sessions_serialize_on_worktree_bootstrap() {
     // registry, so registering it here with a wait shorter than any critical
     // section makes the session that meets it held report itself refused rather
     // than queue silently. Retained for the whole test to keep that entry live.
-    let _bootstrap_lock = RepoWriteLock::shared_for_lock_path(
+    let _bootstrap_lock = RepoWriteLock::shared_for_directory(
         layout_one.worktree_root(),
-        ".jit-bootstrap.lock",
         std::time::Duration::from_millis(1),
     )
     .unwrap();
@@ -3448,15 +3447,9 @@ fn test_hold_initialized_data_root_refuses_root_replaced_while_chain_held() {
         let _repository = RepoWriteLock::for_storage_root(&old, Duration::ZERO)
             .acquire()
             .expect("the moved root's repository guard was released");
-        let _bootstrap = RepoWriteLock::for_lock_path(
-            backend
-                .worktree
-                .path()
-                .join(crate::repository_state::BOOTSTRAP_LOCK_FILE),
-            Duration::ZERO,
-        )
-        .acquire()
-        .expect("the independent bootstrap guard was released");
+        let _bootstrap = RepoWriteLock::for_directory(backend.worktree.path(), Duration::ZERO)
+            .acquire()
+            .expect("the independent bootstrap guard was released");
         assert_eq!(snapshot(data), replacement.unwrap());
     }
 }

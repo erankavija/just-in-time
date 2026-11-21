@@ -719,3 +719,89 @@ fn test_init_inside_git_leaves_no_untracked_scratch_content_after_a_mutation() {
     .unwrap();
     untracked_scratch("with a commit point under the scratch directory");
 }
+
+// ---------------------------------------------------------------------------
+// Nothing outside the data root
+// ---------------------------------------------------------------------------
+
+/// Paths `git status` reports in `cli`'s checkout, untracked ones listed
+/// individually, after initialization and one mutation and one read.
+fn status_after_mutation_and_read(cli: &JitCli) -> Vec<String> {
+    cli.create_issue(["--title", "A mutation"]).unwrap();
+    cli.run(["issue", "list"]).unwrap();
+    cli.git(["status", "--porcelain", "--untracked-files=all"])
+        .unwrap()
+        .lines()
+        .map(|line| line[3..].to_owned())
+        .collect()
+}
+
+/// The data root as the adopter-facing spelling of a path below it names it.
+fn data_root_prefix() -> String {
+    let ignore = VirtualPath::DATA_IGNORE.repository_relative();
+    let root = std::path::Path::new(&ignore).parent().unwrap();
+    format!("{}/", root.display())
+}
+
+/// A nested data root leaves only the versioned `.gitattributes` beside it.
+#[test]
+fn test_init_nested_data_root_leaves_only_gitattributes_outside_it() {
+    let cli = JitCli::uninitialised().unwrap();
+    cli.init_git().unwrap().commit("base").unwrap();
+    cli.run(["init"]).unwrap();
+
+    let data = data_root_prefix();
+    let gitattributes = VirtualPath::GITATTRIBUTES.repository_relative();
+    let outside = status_after_mutation_and_read(&cli)
+        .into_iter()
+        .filter(|path| !path.starts_with(&data) && *path != gitattributes)
+        .collect::<Vec<_>>();
+    assert!(outside.is_empty(), "jit created {outside:?}");
+}
+
+/// A store that is its own Git repository at the checkout's `.jit`
+/// (`@/charter/D-28`) leaves nothing in the checkout beyond what the checkout
+/// already ignores.
+#[test]
+fn test_init_store_repository_leaves_nothing_in_the_checkout() {
+    let (primary, _linked, _store) = JitCli::linked_checkouts_over_store_repository().unwrap();
+
+    let status = status_after_mutation_and_read(&primary);
+    assert!(status.is_empty(), "jit created {status:?}");
+}
+
+/// A data root outside every repository adds no entry to its parent or to the
+/// checkout that uses it.
+#[test]
+fn test_init_external_data_root_leaves_nothing_in_its_parent_or_the_checkout() {
+    let (primary, linked, store) = JitCli::linked_checkouts_over_external_store().unwrap();
+    let parent = store.parent().unwrap();
+
+    let created = primary
+        .command_with_env(
+            ["issue", "create", "A mutation"],
+            [("JIT_DATA_DIR", &store)],
+        )
+        .output()
+        .unwrap();
+    assert!(created.status.success(), "{created:?}");
+    let read = primary
+        .command_with_env(["issue", "list"], [("JIT_DATA_DIR", &store)])
+        .output()
+        .unwrap();
+    assert!(read.status.success(), "{read:?}");
+
+    let entries = fs::read_dir(parent)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect::<BTreeSet<_>>();
+    let expected = [primary.root(), linked.root(), store.as_path()]
+        .map(std::path::Path::to_path_buf)
+        .into_iter()
+        .collect::<BTreeSet<_>>();
+    assert_eq!(entries, expected);
+    let checkout = primary
+        .git(["status", "--porcelain", "--untracked-files=all"])
+        .unwrap();
+    assert!(checkout.is_empty(), "jit created {checkout}");
+}

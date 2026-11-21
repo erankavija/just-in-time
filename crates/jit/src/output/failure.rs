@@ -1339,7 +1339,7 @@ mod lock_timeout_classification_tests {
     fn session_lock_timeout() -> anyhow::Error {
         let timeout = LockTimeout {
             mode: LockMode::Exclusive,
-            path: ".jit-bootstrap.lock".into(),
+            path: "/repository".into(),
             waited: std::time::Duration::from_secs(1),
         };
         anyhow::Error::new(RepositoryStateStoreError::Other(timeout.into()))

@@ -82,8 +82,8 @@ pub(crate) use overlay::overlaid_issue_ids;
 pub use overlay::{action_overrides, apply_overlay, OverlayError};
 pub use path::{
     is_graph_relevant_data_path, repository_relative_path, RepositoryLayout, RepositoryLayoutError,
-    RepositoryRootClass, RepositoryRootEvidence, VirtualPath, BOOTSTRAP_LOCK_FILE, CONTROL_DIR,
-    EVENTS_LOCK_FILE, INDEX_LOCK_FILE, RECORD_SCRATCH_DIR, REPO_WRITE_LOCK_FILE,
+    RepositoryRootClass, RepositoryRootEvidence, VirtualPath, CONTROL_DIR, EVENTS_LOCK_FILE,
+    INDEX_LOCK_FILE, RECORD_SCRATCH_DIR, REPO_WRITE_LOCK_FILE,
 };
 pub use profile_apply::{
     compose_resolved_contributions, CompleteProjectionConfig, ComposedContribution, Contribution,

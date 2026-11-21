@@ -5,7 +5,6 @@ use crate::domain::relative_path::{
     RootRelativePathError,
 };
 use serde::{Deserialize, Serialize, Serializer};
-use std::borrow::Cow;
 use std::path::{Component, Path, PathBuf};
 
 /// The data root's scratch directory, which holds a mutation's commit point.
@@ -23,10 +22,6 @@ pub const RECORD_SCRATCH_DIR: &str = "tmp";
 /// by the data root's ignore file in every layout, so the region has one form.
 pub const CONTROL_DIR: &str = "control";
 
-/// The worktree's bootstrap lock file, which serializes every session sharing
-/// one worktree over the init publisher's sibling stage.
-pub const BOOTSTRAP_LOCK_FILE: &str = ".jit-bootstrap.lock";
-
 /// The data root's repository write lock, the outermost lock a mutation holds.
 pub const REPO_WRITE_LOCK_FILE: &str = ".repo-write.lock";
 
@@ -35,21 +30,6 @@ pub const INDEX_LOCK_FILE: &str = ".index.lock";
 
 /// The data root's event-log lock.
 pub const EVENTS_LOCK_FILE: &str = ".events.lock";
-
-/// Whether `path` names the worktree bootstrap lock, or something below it.
-///
-/// No mutation may target it. Publication writes a file by staging it and
-/// renaming it into place, so such an action replaces the inode every current
-/// holder — the mutating session included — holds its `flock` on, and the next
-/// acquirer locks the replacement freely while the mutation is still running.
-///
-/// Unlike [`RECORD_SCRATCH_DIR`] the lock is not reserved from the identity
-/// itself: it sits among worktree content, so capture must still be able to name
-/// it as an entry it observed.
-pub(crate) fn is_bootstrap_lock(path: &VirtualPath) -> bool {
-    matches!(path.root_class(), RepositoryRootClass::Worktree)
-        && enters(path.relative().as_str(), BOOTSTRAP_LOCK_FILE)
-}
 
 /// Selected repository root class for a canonical virtual path.
 #[derive(
@@ -202,10 +182,7 @@ mod identity {
         /// The data root's scratch and control directories are the namespaces
         /// no semantic identity may name: what sits there is engine state
         /// mid-publication or machine-local coordination, which no repository
-        /// path addresses. The worktree has no such
-        /// namespace; its one engine-control file sits among repository content
-        /// and is refused where mutation targets are validated, not here
-        /// ([`is_bootstrap_lock`](super::is_bootstrap_lock)).
+        /// path addresses. The worktree has no such namespace.
         fn checked(self) -> Result<Self, RepositoryLayoutError> {
             let reserved = matches!(self.root, RepositoryRootClass::Data)
                 && [super::RECORD_SCRATCH_DIR, super::CONTROL_DIR]
@@ -608,15 +585,10 @@ impl RepositoryLayout {
                 CONTROL_DIR,
                 worktree_identity.relative().as_str(),
             ]);
-        std::iter::once(RootRelativePath::Descendant(Cow::Borrowed(
-            BOOTSTRAP_LOCK_FILE,
-        )))
-        .chain(
-            self.nested_data_relative
-                .iter()
-                .flat_map(|offset| data_entries.clone().map(|entry| offset.join(entry))),
-        )
-        .collect()
+        self.nested_data_relative
+            .iter()
+            .flat_map(|offset| data_entries.clone().map(|entry| offset.join(entry)))
+            .collect()
     }
 
     /// Boundary identity captured for the worktree root.
@@ -764,6 +736,7 @@ fn lexical_absolute(path: &Path) -> Result<PathBuf, RepositoryLayoutError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::borrow::Cow;
 
     #[test]
     fn test_graph_relevant_data_path_includes_storage_records_and_configuration() {
@@ -955,11 +928,7 @@ mod tests {
     fn test_tracker_written_paths_follow_the_selected_data_root() {
         let entries_under = |data: &str| {
             let layout = RepositoryLayout::new(root("/repo"), root(data)).unwrap();
-            layout
-                .tracker_written_paths()
-                .into_iter()
-                .filter(|path| path.as_str() != BOOTSTRAP_LOCK_FILE)
-                .collect::<Vec<_>>()
+            layout.tracker_written_paths()
         };
 
         let conventional = entries_under("/repo/.jit");
@@ -971,18 +940,6 @@ mod tests {
             .all(|path| path.as_str().starts_with("state/data/")));
         assert!(relocated.contains(&RootRelativePath::parse("state/data/tmp").unwrap()));
         assert!(entries_under("/external/data").is_empty());
-    }
-
-    /// The bootstrap lock sits at the worktree root wherever the data root is.
-    #[test]
-    fn test_tracker_written_paths_keep_the_bootstrap_lock_at_the_worktree_root() {
-        let bootstrap = RootRelativePath::parse(BOOTSTRAP_LOCK_FILE).unwrap();
-        for data in ["/repo/.jit", "/external/data"] {
-            let written = RepositoryLayout::new(root("/repo"), root(data))
-                .unwrap()
-                .tracker_written_paths();
-            assert!(written.contains(&bootstrap), "{data}");
-        }
     }
 
     #[test]
@@ -1017,11 +974,10 @@ mod tests {
             // A longer name that merely starts with it is ordinary.
             assert!(VirtualPath::data(format!("{reserved}orary")).is_ok());
         }
-        // The worktree reserves nothing. Its one engine-control file sits among
-        // repository content, is observable there, and is refused as a mutation
-        // target rather than as an identity.
-        assert!(VirtualPath::worktree(BOOTSTRAP_LOCK_FILE).is_ok());
-        assert!(VirtualPath::worktree(format!("{BOOTSTRAP_LOCK_FILE}/below")).is_ok());
+        // The worktree reserves nothing.
+        for name in [RECORD_SCRATCH_DIR, CONTROL_DIR] {
+            assert!(VirtualPath::worktree(name).is_ok());
+        }
     }
 
     #[test]
