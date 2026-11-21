@@ -1827,7 +1827,8 @@ fn project_field_update(
 /// # Errors
 ///
 /// [`ValidationFailedError`](crate::errors::ValidationFailedError) when no
-/// namespace, or more than one, declares the role.
+/// namespace, or more than one, declares the role, or when the declaring
+/// namespace cannot form a valid label.
 fn rejection_reason_label(
     namespaces: &crate::domain::LabelNamespaces,
     reason: &str,
@@ -1835,7 +1836,11 @@ fn rejection_reason_label(
     let namespace = namespaces
         .role_namespace(crate::domain::NamespaceRole::RejectionReason)
         .map_err(|error| crate::errors::ValidationFailedError::new(error.to_string()))?;
-    Ok(format!("{namespace}:{reason}"))
+    let label = format!("{namespace}:{reason}");
+    // Rejection bypasses rule enforcement, so the label format is checked here.
+    label_utils::validate_label(&label)
+        .map_err(|error| crate::errors::ValidationFailedError::new(error.to_string()))?;
+    Ok(label)
 }
 
 fn derive_field_update(

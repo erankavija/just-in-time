@@ -4078,27 +4078,16 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     }
 
     #[test]
-    fn test_reject_issue_with_reason_records_it_under_the_declaring_namespace() {
-        let executor = memory_executor_declaring(
-            InMemoryStorage::new(),
-            MemoryDeclarations {
-                config: Some(&config_declaring_rejection_reason_on(&["outcome"])),
-                ..MemoryDeclarations::default()
-            },
-        );
-        let id = seed_fixture_issue(
-            &executor,
-            crate::test_utils::fixture_issue("Reject".into(), String::new()),
+    fn test_reject_issue_with_reason_under_a_namespace_that_cannot_form_a_label_is_refused() {
+        let error = refused_rejection(
+            &config_declaring_rejection_reason_on(&["Outcome"]),
+            Some("superseded"),
         );
 
-        executor
-            .issues()
-            .reject_issue(&IssueIdPrefix::from(&id), Some("superseded"))
-            .unwrap();
-
-        let issue = executor.storage.load_issue(&id).unwrap();
-        assert_eq!(issue.state, State::Rejected);
-        assert!(issue.labels.contains(&"outcome:superseded".to_string()));
+        assert!(error
+            .downcast_ref::<crate::errors::ValidationFailedError>()
+            .is_some());
+        assert!(error.to_string().contains("Outcome:superseded"), "{error}");
     }
 
     #[test]

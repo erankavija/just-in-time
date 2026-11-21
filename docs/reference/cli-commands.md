@@ -1143,7 +1143,7 @@ jit issue reject $ISSUE --reason "wont-fix" --quiet
 - **Closure outcome:** Records rejection without dependency or gate checks; do not
   treat it as an enforced no-return source state for later `issue update` calls
 - **Optional reason:** `--reason` adds the label `<ns>:<reason>` in the same mutation as the rejection, so a failure leaves neither; `<ns>` is the namespace declaring `role = "rejection-reason"` ([`[namespaces.*]`](configuration.md#namespaces)). A reason that cannot form a valid label (spaces, punctuation, empty) is refused with exit code 2, and a reason in a repository where no namespace, or more than one, declares the role is refused naming the declaration; neither writes anything. Put prose in the issue description instead
-- **Immediate:** No validation or gate checks
+- **Immediate:** No dependency or gate checks
 
 **Common rejection reasons:**
 - `duplicate` - Duplicate of another issue
@@ -1169,18 +1169,18 @@ jit issue list --state rejected --json | jq -r '.issues[] | {id, title, labels}'
 
 ```bash
 # From ready → Rejected (skip work entirely)
-jit issue reject $READY_ISSUE --reason "out-of-scope"
+jit issue reject $READY_ISSUE
 
 # From in_progress → Rejected (abandon in-progress work)
-jit issue reject $WIP_ISSUE --reason "duplicate"
+jit issue reject $WIP_ISSUE
 
 # From Gated → Rejected (bypass failing gates)
-jit issue reject $GATED_ISSUE --reason "wont-fix"
+jit issue reject $GATED_ISSUE
 # Note: This bypasses gates, unlike transitioning to Done
 
 # Rejection bypasses dependency and gate checks; choose the closure action that
 # matches the project's process rather than relying on a source-state restriction.
-jit issue reject $ISSUE --reason "out-of-scope"
+jit issue reject $ISSUE
 ```
 
 ### Deleting Issues (`jit issue delete`)
