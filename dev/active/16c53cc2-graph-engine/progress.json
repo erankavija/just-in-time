@@ -11,21 +11,21 @@
           "short_id": "3788798d",
           "key": "indexed-issue-deletion",
           "title": "Issue deletion finds dependents through the reverse index",
-          "status": "pending"
+          "status": "in_progress"
         },
         {
           "id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
           "short_id": "4827ea01",
           "key": "one-cycle-detector",
           "title": "One iterative cycle detector that reports the cycle",
-          "status": "pending"
+          "status": "in_progress"
         },
         {
           "id": "93aef84a-9c30-4a6e-92a7-b8ed06479c60",
           "short_id": "93aef84a",
           "key": "traversal-primitive",
           "title": "One breadth-first traversal primitive for dependency walks",
-          "status": "pending"
+          "status": "in_progress"
         }
       ]
     },
@@ -98,7 +98,35 @@
   "surfaced_pitfalls": [
     "Wire cost-slope gate onto every unfinished graph task when 5d151a98 is done (DEC-16).",
     "Evidence task needs 25b58c05 landed (harness, G10 scenario); 9f sends scenario file and field names after review.",
-    "Parallel tasks share graph/mod.rs, commands/graph.rs, docs and CHANGELOG; plan risk row lists disjoint regions; each task puts graph tests in its own #[cfg(test)] submodule."
+    "Parallel tasks share graph/mod.rs, commands/graph.rs, docs and CHANGELOG; plan risk row lists disjoint regions; each task puts graph tests in its own #[cfg(test)] submodule.",
+    "Worktree pool graph-w1..w3 under /mnt/nvme/jit/agents/worktrees is reused across tasks (owner directive); branch per task is worktree-agent-<short-id>.",
+    "4827ea01 lands after a69e3988 (epic bba2903f) and is rebased onto it; message just-in-time-b4 before merging (steward relay 2026-11-21)."
   ],
-  "started_at": null
+  "started_at": "2026-11-21",
+  "dispatches": [
+    {
+      "issue": "4827ea01",
+      "worktree": "graph-w1",
+      "vendor": "claude",
+      "model": "fable",
+      "effort": "default",
+      "reason": "algorithmic: cycle detector, rank, proptest design"
+    },
+    {
+      "issue": "93aef84a",
+      "worktree": "graph-w2",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "multi-file contract change; alternation"
+    },
+    {
+      "issue": "3788798d",
+      "worktree": "graph-w3",
+      "vendor": "claude",
+      "model": "opus",
+      "effort": "default",
+      "reason": "moderate command-layer refactor"
+    }
+  ]
 }
