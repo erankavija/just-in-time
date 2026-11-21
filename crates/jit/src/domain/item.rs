@@ -1151,7 +1151,8 @@ pub fn derive_scope_items(
 /// Self-id uniqueness is enforced per (scope, kind) (here, the issue): a self-id
 /// repeated under the SAME kind is an [`ItemError::DuplicateSelfId`]; the same
 /// self-id under a *different* kind coexists. A list entry with no self-id match
-/// is plain prose and is skipped, never an error (REQ-06).
+/// is plain prose and is skipped, never an error (REQ-06). Items are returned
+/// in description order across kinds and sections.
 pub fn index_items(
     issue: &Issue,
     kinds: &[ItemKind],
@@ -1163,45 +1164,56 @@ pub fn index_items(
     derive_scope_items(&Scope::parse(&issue.short_id())?, raw)
 }
 
-/// Extract raw item candidates from already-parsed sections across all kinds.
+/// Extract raw item candidates from already-parsed sections across all kinds,
+/// in document order.
 ///
 /// The single section-scanning path shared by every markdown substrate
 /// ([`index_items`] for issue descriptions, [`index_markdown_items`] for a
 /// project-scope source file): for each kind it scans its declared section's list
 /// entries, keeps those that match the kind's markers, and extracts the self-id
-/// under its id-pattern. A line with no self-id match is plain prose and is
-/// skipped, never an error (REQ-06). Per-(scope, kind) uniqueness is NOT enforced
-/// here — that is [`derive_scope_items`]' job — so this stays a pure, reusable
-/// scanner.
+/// under its id-pattern. Candidates are ordered by their source entry's
+/// document-order ordinal; an entry several kinds match keeps `kinds` order. A
+/// line with no self-id match is plain prose and is skipped, never an error
+/// (REQ-06). Per-(scope, kind) uniqueness is NOT enforced here — that is
+/// [`derive_scope_items`]' job — so this stays a pure, reusable scanner.
 fn extract_raw_items(
     sections: &std::collections::BTreeMap<String, crate::domain::projection::ProjectedSection>,
     kinds: &[ItemKind],
 ) -> Vec<RawScopeItem> {
-    kinds
+    let mut candidates: Vec<(usize, RawScopeItem)> = kinds
         .iter()
         .filter_map(|kind| sections.get(kind.section()).map(|section| (kind, section)))
         .flat_map(|(kind, section)| {
-            section.items.iter().filter_map(move |text| {
-                if !kind.marker_matches(text) {
-                    return None;
-                }
-                // No self-id match means plain prose: skip, never error (REQ-06).
-                let self_id = kind
-                    .id_pattern
-                    .regex()
-                    .find(text)
-                    .map(|m| m.as_str().to_string())?;
-                Some(RawScopeItem {
-                    kind: kind.name().to_string(),
-                    self_id,
-                    text: text.clone(),
-                    // Markdown items carry no item-side links: a markdown link lives
-                    // on the linking NODE's labels, not the addressed item.
-                    links: Vec::new(),
+            section
+                .items
+                .iter()
+                .zip(&section.ordinals)
+                .filter_map(move |(text, &ordinal)| {
+                    if !kind.marker_matches(text) {
+                        return None;
+                    }
+                    // No self-id match means plain prose: skip, never error (REQ-06).
+                    let self_id = kind
+                        .id_pattern
+                        .regex()
+                        .find(text)
+                        .map(|m| m.as_str().to_string())?;
+                    Some((
+                        ordinal,
+                        RawScopeItem {
+                            kind: kind.name().to_string(),
+                            self_id,
+                            text: text.clone(),
+                            // Markdown items carry no item-side links: a markdown link
+                            // lives on the linking NODE's labels, not the addressed item.
+                            links: Vec::new(),
+                        },
+                    ))
                 })
-            })
         })
-        .collect()
+        .collect();
+    candidates.sort_by_key(|(ordinal, _)| *ordinal);
+    candidates.into_iter().map(|(_, raw)| raw).collect()
 }
 
 /// Index the addressable items of a scope from a standalone markdown source.
@@ -1214,7 +1226,7 @@ fn extract_raw_items(
 /// qualified-id derivation and per-(scope, kind) uniqueness (REQ-03, REQ-04,
 /// REQ-05) are identical across substrates. With `scope = Scope::Project` each item's
 /// qualified id is `@/<kind>/<self-id>` and resolution of `@/<kind>/<self-id>` finds
-/// it (REQ-01).
+/// it (REQ-01). Items are returned in document order across kinds and sections.
 pub fn index_markdown_items(
     markdown: &str,
     scope: &Scope,

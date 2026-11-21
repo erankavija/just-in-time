@@ -56,7 +56,7 @@ applies_to  = ["epic"]
   type        = "planning"
   gates       = ["plan-review"]
   doc         = "@DOC@"
-  description = "Planning node for {container.title} ({container.short_id}). Doc: {doc}. Cover: {container.hard_criteria}."
+  description = "Planning node for {container.title} ({container.short_id}). Doc: {doc}. Cover: {container.criteria}."
 
   [[template.nodes]]
   role        = "breakdown"
@@ -118,7 +118,7 @@ fn create_epic(h: &TestHarness, title: &str) -> IssueId {
         .issues()
         .create_issue(
             title.to_string(),
-            "## Success Criteria\n\n- [hard] REQ-01: it works\n- [soft] nice\n".to_string(),
+            "## Outcomes\n\n- [must] OUT-1: it works\n- [soft] OUT-2: nice\n".to_string(),
             Priority::Normal,
             vec![],
             vec!["type:epic".to_string(), "area:auth".to_string()],
@@ -184,6 +184,12 @@ applies_to = ["epic"]
 #[test]
 fn test_apply_instantiates_nodes_with_interpolated_descriptions() {
     let h = TestHarness::new();
+    declare_config(
+        &h,
+        "[item_kinds.outcome]\nsection = \"outcomes\"\nid-pattern = \"OUT-[0-9]+\"\n\
+         markers = [\"[must]\"]\nlink-namespaces = []\nscope = \"issue\"\n\
+         source-of-truth = \"markdown-first\"\n",
+    );
     let template = plan_template();
     let epic = create_epic(&h, "Auth epic");
 
@@ -203,7 +209,9 @@ fn test_apply_instantiates_nodes_with_interpolated_descriptions() {
     // Non-empty, interpolated descriptions (APPA-02).
     assert!(planning.description.contains("Auth epic"));
     assert!(!planning.description.contains("{container."));
-    assert!(planning.description.contains("[hard] REQ-01: it works"));
+    assert!(planning
+        .description
+        .ends_with("Cover: [must] OUT-1: it works."));
     assert!(breakdown.description.contains("Auth epic"));
     assert!(!breakdown.description.is_empty());
 
