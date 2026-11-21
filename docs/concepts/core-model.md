@@ -454,7 +454,8 @@ Epic: Auth System
 - Arbitrary DAG structure (not limited to hierarchy)
 - Determines what work is available (ready vs blocked)
 - Dynamic relationship (affects state transitions)
-- Transitive reduction (minimal edges preferred)
+- Transitive reduction: adding edges rejects, or under `--reduce` repairs, the redundancy they
+  cause, and `jit validate` reports any other redundant edge ([guarantees](guarantees.md#dag-property))
 
 ### Same Pairs, Opposite Directions
 
