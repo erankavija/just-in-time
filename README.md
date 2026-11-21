@@ -228,7 +228,7 @@ obtained and applied, its package inventory, and its guarantees.
 
 For advanced customization, JIT is configurable via `.jit/config.toml`:
 
-- **Issue hierarchies**: Type levels (e.g. milestone → epic → story → task) drive strategic queries and hierarchy resolution
+- **Issue hierarchies**: Type levels (e.g. milestone → epic → story → task) drive hierarchy resolution; declared `strategic_types` drive strategic queries
 - **Validation rules**: Enforce or relax organizational requirements
 - **Gates and templates**: Gate registry (`gates.toml`) and graph templates (`templates.toml`) live beside the config
 - **Issue documents**: Stable directories with external references

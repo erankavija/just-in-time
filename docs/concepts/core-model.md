@@ -945,8 +945,9 @@ resolution:duplicate   Why rejected
 **Strategic types** (high-level organization):
 
 Which types count as "strategic" is project configuration (`strategic_types` under
-`[type_hierarchy]`), not an engine-fixed set. The shipped default is `milestone`
-and `epic`; another project might configure `goal` or `theme` instead.
+`[type_hierarchy]`), not an engine-fixed set. The `jit-default` profile declares
+`milestone` and `epic`; another project might declare `goal` or `theme` instead,
+and a repository that declares none has no strategic issues.
 
 Strategic issues (those whose `type:` label is a configured strategic type) appear
 in a dedicated query:
