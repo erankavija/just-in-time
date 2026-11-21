@@ -555,43 +555,29 @@ The direct edge from A to C is dropped. C stays reachable from A through B.
 
 ### Redundant Edges
 
-`jit dep add` rejects a transitively-redundant edge by default — one that shadows
-an existing direct edge, or is itself already reachable through other edges. The
-add fails with a nonzero exit naming the offending pair, so a redundant edge never
-silently enters the graph to fail a later `jit validate`:
+`jit dep add` checks the requested edges together. By default it rejects the
+whole call if another path already implies a requested edge or if adding one
+would make an existing direct edge redundant.
+
+With `--reduce`, JIT skips an already implied request. For example, given
+Testing → Implementation → Design, Testing already depends on Design.
 
 ```bash
-jit dep add $TESTING $IMPLEMENTATION   # ok
-jit dep add $TESTING $DESIGN           # rejected: redundant given TESTING → IMPLEMENTATION → DESIGN
+jit dep add $TESTING $DESIGN --reduce  # skips the implied edge
 ```
 
-Pass `--reduce` to add the edge anyway and drop the now-redundant edge(s) in the
-same operation, leaving the graph transitively reduced:
+If a requested edge shadows an existing direct edge, JIT adds the requested
+edge and drops the shadowed edge. For example, suppose Testing depends
+directly on both Implementation and Design.
 
 ```bash
-jit dep add $TESTING $DESIGN --reduce  # adds the edge, drops the shadowed one
+jit dep add $IMPLEMENTATION $DESIGN --reduce  # adds this edge and drops Testing → Design
 ```
 
-**Manual detection:**
-```bash
-# Check transitive deps
-jit graph deps $TESTING --depth 0
-
-# If Design appears in transitive list,
-# AND you have direct edge to Design,
-# → Edge is redundant
-```
-
-### Redundant Edges Are Not Retained
-
-The dependency graph is kept transitively reduced: a redundant edge is rejected at
-`jit dep add` time and reported as a violation by `jit validate`, so it cannot be
-kept "for documentation". Reachability is unchanged by dropping it — if `Epic →
-Task3 → Task2 → Task1`, then `Epic` still (transitively) depends on `Task1` without
-a direct `Epic → Task1` edge.
-
-To document that a parent needs *all* of its children, express it in the issue's
-description or labels rather than in a redundant edge.
+The check covers only redundancy caused by this call. `jit validate` reports
+pre-existing redundant edges elsewhere in the graph, and `jit validate --fix`
+removes them. Dropping a redundant edge preserves reachability. To document
+that a parent needs all its children, use its description or labels.
 
 ### Simplify Complex Graphs
 

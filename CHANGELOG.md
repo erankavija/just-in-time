@@ -107,6 +107,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   keys; a `.json` file in that directory no longer loads. Rewrite an existing
   JSON preset as TOML, then run `jit validate`.
 
+- **Dependency additions check only affected edges.** `jit dep add` no longer
+  rejects or repairs unrelated redundant edges. `jit validate --fix` still
+  repairs redundancy across the graph.
 - **Reverse-dependency depth counts breadth-first distance.** `graph rdeps --depth N`
   now includes every dependent within distance `N`, so it can list more dependents
   when a longer discovery path previously hid a shorter one.

@@ -20,7 +20,7 @@
 //! the document directory the container owns, resolved by the caller.
 
 use crate::domain::identity::GateKey;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{anyhow, Result};
 
@@ -343,62 +343,45 @@ fn binding<'a>(
     })
 }
 
-/// Verify that committing `delta` over a store whose edges are `store_deps`
-/// (issue id → its dependency ids) leaves an acyclic graph. PURE: no storage
-/// access.
-///
-/// The executor commits edges one at a time, so a cycle formed by a LATER edge
-/// would surface only after earlier writes landed. Simulating the whole
-/// prospective graph up front lets the precondition phase be the complete gate:
-/// the created nodes enter as placeholder ids, the transform's removals are
-/// modeled (so a cycle the removal actually breaks is not falsely flagged), and
-/// [`keyed_topological_order`](crate::graph::keyed_topological_order) checks the
-/// result once; its error carries the prospective cycle path.
-///
-/// The simulated edge set is a superset of what the executor persists (eager
-/// transitive reduction only DROPS edges), so an acyclic simulation guarantees an
-/// acyclic result.
-pub fn validate_delta_acyclic(
+/// Check the prospective graph with the delta's additions and removals
+/// layered over the captured dependencies. A cycle names created nodes by role.
+pub fn validate_delta_acyclic<'a>(
     delta: &TemplateDelta,
-    store_deps: BTreeMap<IssueId, Vec<IssueId>>,
+    ids: impl IntoIterator<Item = &'a IssueId>,
+    dependencies: impl Fn(&IssueId) -> Option<&'a [IssueId]>,
 ) -> Result<()> {
-    let mut deps_by_id = store_deps
-        .into_iter()
-        .map(|(id, deps)| {
-            (
-                DeltaEndpoint::ExistingIssue(id),
-                deps.into_iter()
-                    .map(DeltaEndpoint::ExistingIssue)
-                    .collect::<Vec<_>>(),
-            )
-        })
-        .collect::<BTreeMap<_, _>>();
-
-    // Every created node enters the graph under a placeholder id, with no deps
-    // until `add_edges` supplies them.
-    for planned in &delta.creates {
-        deps_by_id.insert(DeltaEndpoint::CreatedRole(planned.role.clone()), Vec::new());
-    }
+    let mut additions = HashMap::<_, Vec<_>>::new();
     for edge in &delta.add_edges {
-        deps_by_id
-            .entry(edge.dependent.clone())
+        additions
+            .entry(&edge.dependent)
             .or_default()
-            .push(edge.dependency.clone());
+            .push(&edge.dependency);
     }
-    for edge in &delta.remove_edges {
-        let dependency = &edge.dependency;
-        if let Some(deps) = deps_by_id.get_mut(&edge.dependent) {
-            deps.retain(|d| d != dependency);
-        }
-    }
-
-    // A dep naming an id outside the node set has no outgoing edges, so the
-    // detector ignores it.
-    let adjacency: Vec<_> = deps_by_id.into_iter().collect();
-    crate::graph::keyed_topological_order(&adjacency)
-        .map(drop)
-        .map_err(|path| crate::graph::GraphError::CycleDetected { path })?;
-    Ok(())
+    let removals: HashSet<_> = delta
+        .remove_edges
+        .iter()
+        .map(|edge| (&edge.dependent, &edge.dependency))
+        .collect();
+    let seeds = delta
+        .creates
+        .iter()
+        .map(|node| DeltaEndpoint::CreatedRole(node.role.clone()))
+        .chain(ids.into_iter().cloned().map(DeltaEndpoint::ExistingIssue));
+    crate::graph::cycle::topological_order(seeds, |node| {
+        let stored = match &node {
+            DeltaEndpoint::ExistingIssue(id) => dependencies(id).unwrap_or_default(),
+            DeltaEndpoint::CreatedRole(_) => &[],
+        };
+        stored
+            .iter()
+            .cloned()
+            .map(DeltaEndpoint::ExistingIssue)
+            .chain(additions.get(&node).into_iter().flatten().copied().cloned())
+            .filter(|target| !removals.contains(&(&node, target)))
+            .collect::<Vec<_>>()
+    })
+    .map(drop)
+    .map_err(|path| crate::graph::GraphError::CycleDetected { path }.into())
 }
 
 /// The container membership labels every created node inherits: all of the
@@ -833,7 +816,9 @@ applies_to = ["epic"]
                 vec![],
             ),
         ]);
-        let err = validate_delta_acyclic(&delta, store).unwrap_err();
+        let err =
+            validate_delta_acyclic(&delta, store.keys(), |id| store.get(id).map(Vec::as_slice))
+                .unwrap_err();
         let Some(crate::graph::GraphError::CycleDetected { path }) =
             err.downcast_ref::<crate::graph::GraphError<DeltaEndpoint>>()
         else {
@@ -904,7 +889,10 @@ applies_to = ["epic"]
                 )],
             ),
         ]);
-        assert!(validate_delta_acyclic(&delta, store).is_ok());
+        assert!(validate_delta_acyclic(&delta, store.keys(), |id| store
+            .get(id)
+            .map(Vec::as_slice))
+        .is_ok());
     }
 
     #[test]

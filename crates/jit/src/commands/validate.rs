@@ -324,8 +324,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
 
 fn plan_reduction_fixes(projected: &mut [Issue]) -> Result<PlannedFixes> {
     let mut fixes = PlannedFixes::default();
-    let intents = match super::dependency::derive_reduced_graph_intents(projected, projected, None)
-    {
+    let intents = match super::dependency::derive_reduced_graph_intents(projected) {
         Ok(intents) => intents,
         Err(cycle @ crate::graph::GraphError::CycleDetected { .. }) => {
             return Ok(PlannedFixes::skipped("reduction fixes", cycle));

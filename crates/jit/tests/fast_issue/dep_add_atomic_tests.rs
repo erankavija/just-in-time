@@ -268,64 +268,45 @@ fn test_cycle_only_failure_runs_redundancy_pass_without_spurious_rejection() {
     assert_eq!(loaded_a.dependencies, vec![b.clone()]);
 }
 
-/// REQ-01 combination case: A -> B and A -> C are each fine in isolation
-/// against the pre-existing graph, but adding them TOGETHER makes A -> C
-/// redundant (A now reaches C via A -> B -> C, since B -> C already exists).
-/// The would-be-final-graph check must catch this even though neither edge
-/// alone would have been rejected — validating edges independently against
-/// the graph as it stood before this call would miss it.
-///
-/// (A true mutual cycle formed only by combining two edges — "A -> B plus
-/// B -> A in one call" — cannot arise from this API: every edge in a `dep add`
-/// batch shares the same `from`, and cycle validity of a from -> to edge
-/// depends only on whether `from` is reachable from `to` via the PRE-EXISTING
-/// graph, never on `from`'s own other outgoing edges. The redundancy version
-/// below is the real-world manifestation of the same "check the combination,
-/// not each edge in isolation" requirement.)
 #[test]
-fn test_combination_redundancy_neither_edge_alone_would_trigger() {
+fn test_dependency_add_leaves_unrelated_redundancy_for_validate() {
+    use jit::commands::RedundancyPolicy;
+
     let h = TestHarness::new();
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-
-    // Pre-existing B -> C. A has no dependencies yet, so A -> C alone would
-    // NOT be redundant (A has no other route to C yet).
+    let [a, b, c, source, first, second] =
+        ["A", "B", "C", "Source", "First", "Second"].map(|name| h.create_issue(name));
+    add_reducing_edge(&h.executor, &a, &b).unwrap();
     add_reducing_edge(&h.executor, &b, &c).unwrap();
+    let mut unreduced = h.get_issue(&a);
+    unreduced.dependencies.push(c.clone());
+    jit::test_harness::seed_memory_issue(&h.storage, &unreduced);
 
-    // Confirm A -> C is fine in isolation against the pre-existing graph.
-    let result = h
+    for (target, policy) in [
+        (first, RedundancyPolicy::Reject),
+        (second, RedundancyPolicy::Reduce),
+    ] {
+        let result = h
+            .executor
+            .graph()
+            .add_dependencies_with_policy(&source, std::slice::from_ref(&target), policy)
+            .unwrap();
+        assert_eq!(result.added, [target]);
+    }
+
+    assert_eq!(h.get_issue(&a).dependencies, unreduced.dependencies);
+    let violation = h
         .executor
-        .graph()
-        .add_dependencies_with_policy(
-            &a,
-            std::slice::from_ref(&c),
-            jit::commands::RedundancyPolicy::Reject,
-        )
-        .expect("A -> C alone is not redundant against the pre-existing graph");
-    assert_eq!(result.added, vec![c.clone()]);
-    assert!(result.already_exist.is_empty());
-    assert!(result.skipped.is_empty());
-    // Undo it so the batch call below starts from a clean slate.
-    h.executor.graph().remove_dependency(&a, &c).unwrap();
-
-    let result = h.executor.graph().add_dependencies_with_policy(
-        &a,
-        &[b.clone(), c.clone()],
-        jit::commands::RedundancyPolicy::Reject,
-    );
-
-    let err = result
-        .expect_err("A -> C becomes redundant only in combination with A -> B in the same call");
-    let batch = err
-        .downcast_ref::<DependencyBatchRejectedError>()
-        .expect("must be a typed DependencyBatchRejectedError");
-    assert!(batch.rejected().iter().any(|(to, _)| to == c.as_str()));
-
-    let loaded_a = h.storage.load_issue(&a).unwrap();
+        .validation()
+        .validate_silent()
+        .unwrap_err()
+        .to_string();
     assert!(
-        loaded_a.dependencies.is_empty(),
-        "all-or-nothing: A -> B must not persist either"
+        violation.contains(&format!(
+            "Issue {} has redundant dependency on {}",
+            a.short_id(),
+            c.short_id()
+        )),
+        "{violation}"
     );
 }
 

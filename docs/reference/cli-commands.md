@@ -1558,20 +1558,18 @@ jit dep add <FROM_ID> <TO_ID>... [--reduce]
 - `TO_ID...` — one or more issues that must become effectively terminal (done,
   rejected, or archived from one of those) first
 
-**All-or-nothing (jit:c8518f2a):** every requested edge is validated — id
-resolution, then cycle detection and (by default) a check that the edge
-doesn't leave the graph transitively redundant — against the graph with every
-edge of the call applied at once, BEFORE anything is written. If any edge
-fails, none of them are added and no event is logged for any of them, even
-edges that would have succeeded on their own. The error names every rejected
-edge, not only the first.
+JIT resolves the targets, then checks them together before writing any changes.
+If an edge would close a cycle, is already implied by another path, or would
+make an existing direct edge redundant, the default policy rejects the batch
+with exit code `4`.
+The error names every rejected edge in request order. No edges or events are
+written for a rejected batch.
 
-By default, an edge that would shadow an existing direct edge (or is itself
-already reachable through other dependencies) is rejected, naming the
-offending edge pair (exit code `4`). Pass `--reduce` to add the edge anyway and
-drop the now-redundant edge(s) in the same operation, leaving the graph
-transitively reduced — `jit validate` would otherwise flag the same violation
-later. `jit validate --fix` performs the equivalent cleanup after the fact.
+With `--reduce`, JIT skips a requested edge already implied by another path.
+It adds a requested edge that shadows existing direct edges and drops those
+edges in the same operation. Both policies check only redundancy attributable
+to this call. `jit validate` reports unrelated pre-existing redundancy and
+`jit validate --fix` repairs it.
 
 **Examples:**
 ```bash
@@ -1581,14 +1579,9 @@ jit dep add epic-123 task-456
 # Multiple dependencies in one call
 jit dep add epic-123 task-1 task-2 task-3
 
-# A redundant edge is rejected by default...
-jit dep add downstream-issue shadowed-target
-# Error: Refusing to add dependency ...: it would leave the graph not
-# transitively reduced. Redundant edge(s): .... Re-run with `jit dep add
-# --reduce` to drop the now-redundant edge(s) in the same operation, ...
-
-# ...--reduce adds it and drops the shadowed edge instead
-jit dep add downstream-issue shadowed-target --reduce
+# Given A → B and A → C, adding B → C would shadow A → C.
+jit dep add $B $C           # rejected
+jit dep add $B $C --reduce  # adds B → C and drops A → C
 ```
 
 **JSON error output (rejected batch):**

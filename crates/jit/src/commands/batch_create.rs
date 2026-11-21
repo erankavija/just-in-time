@@ -526,7 +526,10 @@ impl<S: IssueStore> IssueOps<'_, S> {
             .cloned()
             .chain(drafts.iter().flatten().cloned())
             .collect::<Vec<_>>();
-        let promoted = super::derive_draft_promotions(issues, &projected);
+        let promoted = super::derive_draft_promotions(
+            crate::domain::queries::IssueIndex::new(&projected).view(),
+            drafts.iter().flatten().map(|draft| &draft.id),
+        );
         drafts
             .iter_mut()
             .flatten()

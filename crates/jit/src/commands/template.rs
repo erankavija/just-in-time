@@ -10,6 +10,7 @@
 //! (`@/inv/domain-agnostic`).
 
 use crate::domain::identity::GateKey;
+use crate::domain::queries::{IssueIndex, IssueView};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::document::issue_document_directory;
@@ -736,7 +737,7 @@ fn derive_template_apply(
             item_kinds,
             config.content_format(),
         )?;
-        prevalidate_captured_delta(template, &delta, issues)?;
+
         let derivation = derive_fresh_template(
             template,
             &delta,
@@ -833,13 +834,12 @@ fn find_captured_breakdown(
 fn prevalidate_captured_delta(
     template: &GraphTemplate,
     delta: &TemplateDelta,
-    issues: &[Issue],
+    issues: IssueView<'_>,
 ) -> Result<()> {
-    let dependencies = issues
-        .iter()
-        .map(|issue| (issue.id.clone(), issue.dependencies.clone()))
-        .collect();
-    validate_delta_acyclic(delta, dependencies).map_err(|error| {
+    validate_delta_acyclic(delta, issues.issues().map(|issue| &issue.id), |id| {
+        issues.get(id).map(|issue| issue.dependencies.as_slice())
+    })
+    .map_err(|error| {
         error.context(format!(
             "applying template '{}' would create a dependency cycle; no nodes were created",
             template.name
@@ -934,11 +934,9 @@ fn derive_fresh_template(
         .zip(&created_order)
         .map(|(planned, id)| (planned.role.clone(), id.clone()))
         .collect::<BTreeMap<_, _>>();
-    let mut candidate = issues
-        .iter()
-        .cloned()
-        .map(|issue| (issue.id.clone(), issue))
-        .collect::<BTreeMap<_, _>>();
+    let base = IssueIndex::new(issues);
+    prevalidate_captured_delta(template, delta, base.view())?;
+    let mut candidate = IssueIndex::over(base.view());
     let mut lease_targets = Vec::new();
 
     for (planned, id) in delta.creates.iter().zip(&created_order) {
@@ -964,7 +962,7 @@ fn derive_fresh_template(
                     .join(", ")
             )
         })?;
-        candidate.insert(id.clone(), issue);
+        candidate.replace(issue);
     }
 
     for edge in &delta.add_edges {
@@ -986,12 +984,13 @@ fn derive_fresh_template(
         )?;
     }
     for attachment in &delta.anchor_gates {
-        let issue = candidate
-            .get_mut(&attachment.anchor_issue_id)
+        let mut issue = candidate
+            .get(&attachment.anchor_issue_id)
+            .cloned()
             .ok_or_else(|| IssueNotFoundError::new(attachment.anchor_issue_id.clone()))?;
         attach_captured_gates(
             &attachment.gates,
-            issue,
+            &mut issue,
             registry,
             presets,
             events,
@@ -1009,30 +1008,32 @@ fn derive_fresh_template(
                     .join(", ")
             )
         })?;
+        candidate.replace(issue);
     }
     // Local rules see each node's created state, so readiness precedes validation.
-    let promoted =
-        super::derive_draft_promotions(issues, &candidate.values().cloned().collect::<Vec<_>>());
+    let promoted = super::derive_draft_promotions(candidate.view(), created_order.iter());
     for (planned, id) in delta.creates.iter().zip(&created_order) {
-        let issue = candidate
-            .get_mut(id)
+        let mut issue = candidate
+            .get(id)
+            .cloned()
             .ok_or_else(|| anyhow!("internal error: missing template node {id}"))?;
         if promoted.contains(id) {
             issue.state = State::Ready;
         }
-        validate_captured_issue_write(issue, config, rules).map_err(|_| {
+        validate_captured_issue_write(&issue, config, rules).map_err(|_| {
             crate::errors::InvalidArgumentError::new(format!(
                 "template '{}' node '{}' would create an invalid issue",
                 template.name, planned.role
             ))
         })?;
+        candidate.replace(issue);
     }
-    let readiness = super::derive_readiness_intents(
-        issues,
-        &candidate.values().cloned().collect::<Vec<_>>(),
-        graph,
-        ReadinessScope::Affected,
-    )?;
+    let updated: Vec<_> = candidate.into_replacements().collect();
+    let readiness = super::derive_dependent_readiness(base.view(), &updated, &[], graph)?;
+    let mut candidate: BTreeMap<_, _> = updated
+        .into_iter()
+        .map(|issue| (issue.id.clone(), issue))
+        .collect();
     for intent in readiness.intents {
         match intent {
             MutationIntent::UpdateIssue { issue } => {
@@ -1130,96 +1131,66 @@ fn attach_captured_gates(
 }
 
 fn add_captured_template_edge(
-    issues: &mut BTreeMap<IssueId, Issue>,
+    issues: &mut IssueIndex<'_>,
     from: &IssueId,
     to: &IssueId,
     events: &mut Vec<(u8, EventBody)>,
     lease_targets: &mut Vec<IssueId>,
 ) -> Result<()> {
     lease_targets.push(from.clone());
-    let refs = issues.values().collect::<Vec<_>>();
-    DependencyGraph::new(&refs).validate_add_dependency(from, to)?;
-    let before = issues
+    let source = issues
         .get(from)
-        .ok_or_else(|| IssueNotFoundError::new(from.clone()))?
-        .dependencies
-        .iter()
-        .cloned()
-        .collect::<HashSet<_>>();
-    if before.contains(to) {
-        return Ok(());
+        .ok_or_else(|| IssueNotFoundError::new(from.clone()))?;
+    let edits = super::dependency::derive_dependency_edits(
+        issues.view(),
+        source,
+        std::slice::from_ref(to),
+        RedundancyPolicy::Reduce,
+    )?;
+    if edits.result.already_exist.is_empty() {
+        events.push((2, super::dependency::dependency_add_event(from)));
     }
-    issues
-        .get_mut(from)
-        .ok_or_else(|| IssueNotFoundError::new(from.clone()))?
-        .dependencies
-        .push(to.clone());
-
-    let reductions = {
-        let refs = issues.values().collect::<Vec<_>>();
-        let graph = DependencyGraph::new(&refs);
-        let ranks = graph.dependency_ranks()?;
-        issues
-            .keys()
-            .map(|id| {
-                let reduced = graph
-                    .compute_transitive_reduction(id, &ranks)
-                    .into_iter()
-                    .map(|node| node.id.clone())
-                    .collect::<HashSet<_>>();
-                (id.clone(), reduced)
-            })
-            .collect::<BTreeMap<_, _>>()
-    };
-    // Publish the reduced dependency set of every issue the new edge reshaped.
-    // The dependent `from` is exempt from the unchanged-set shortcut: its own set
-    // grew by `to` above, so a reduction that gives back the same set still means
-    // the edge landed, and the dependency-add event below is still owed.
-    for (id, reduced) in reductions {
-        let issue = issues
-            .get_mut(&id)
-            .ok_or_else(|| IssueNotFoundError::new(id.clone()))?;
-        let old = issue.dependencies.iter().cloned().collect::<HashSet<_>>();
-        if old == reduced {
-            continue;
+    // A template appends a new edge in declaration order. On reduction it
+    // publishes the surviving ids and the removed ids in id order.
+    if let Some(mut changed) = edits.source {
+        if changed.dependencies.len() < source.dependencies.len() + edits.result.added.len() {
+            super::dependency::order_dependency_ids(&mut changed.dependencies);
         }
-        let mut removed = old.difference(&reduced).cloned().collect::<Vec<_>>();
-        removed.sort();
-        issue.dependencies = reduced.iter().cloned().collect();
-        issue.dependencies.sort();
-        if &id != from {
-            events.push((
-                3,
-                EventBody::draft_dependency_reduced(id, old.len(), reduced.len(), removed),
-            ));
-        }
+        issues.replace(changed);
+    } else if !edits.result.skipped.is_empty() && !source.dependencies.is_sorted() {
+        let mut changed = source.clone();
+        super::dependency::order_dependency_ids(&mut changed.dependencies);
+        issues.replace(changed);
     }
-
-    events.push((
-        2,
-        EventBody::draft_issue_updated(
-            from.clone(),
-            "dependency-add".to_string(),
-            vec!["dependencies".to_string()],
-        ),
-    ));
+    for mut issue in edits.reduced {
+        super::dependency::order_dependency_ids(&mut issue.dependencies);
+        issues.replace(issue);
+    }
+    events.extend(edits.events.into_iter().map(|(phase, mut event)| {
+        if let EventBody::DependencyReduced { removed_deps, .. } = &mut event {
+            super::dependency::order_dependency_ids(removed_deps);
+        }
+        (phase, event)
+    }));
     Ok(())
 }
 
 fn remove_captured_template_edge(
-    issues: &mut BTreeMap<IssueId, Issue>,
+    issues: &mut IssueIndex<'_>,
     from: &IssueId,
     to: &IssueId,
     events: &mut Vec<(u8, EventBody)>,
     lease_targets: &mut Vec<IssueId>,
 ) -> Result<()> {
     lease_targets.push(from.clone());
-    let issue = issues
-        .get_mut(from)
+    let mut issue = issues
+        .get(from)
+        .cloned()
         .ok_or_else(|| IssueNotFoundError::new(from.clone()))?;
     let before = issue.dependencies.len();
     issue.dependencies.retain(|dependency| dependency != to);
     if issue.dependencies.len() != before {
+        issues.replace(issue);
         events.push((
             2,
             EventBody::draft_issue_updated(

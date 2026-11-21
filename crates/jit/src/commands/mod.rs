@@ -1723,24 +1723,18 @@ fn derive_dependent_readiness(
     derive_corrected_readiness(projected, corrections, graph)
 }
 
-/// The new issues of `projected`, those absent from `base`, the readiness
-/// derivation promotes. A draft has no prior state, so its caller sets it
-/// `Ready` directly, with no state-change event or graph-rule transition.
-fn derive_draft_promotions(
-    base: &[Issue],
-    projected: &[Issue],
+/// Newly created drafts promoted directly, without a transition event.
+fn derive_draft_promotions<'a>(
+    projected: crate::domain::queries::IssueView<'_>,
+    created: impl IntoIterator<Item = &'a IssueId>,
 ) -> std::collections::HashSet<IssueId> {
-    let existing = base
-        .iter()
-        .map(|issue| &issue.id)
-        .collect::<std::collections::HashSet<_>>();
-    crate::domain::queries::derive_readiness_corrections(base, projected, ReadinessScope::Affected)
-        .into_iter()
-        .filter(|(id, correction)| {
-            *correction == ReadinessCorrection::Promote && !existing.contains(id)
-        })
-        .map(|(id, _)| id)
-        .collect()
+    crate::domain::queries::derive_changed_readiness_corrections(
+        projected,
+        created.into_iter().map(|id| (id, None)),
+    )
+    .into_iter()
+    .filter_map(|(id, correction)| (correction == ReadinessCorrection::Promote).then_some(id))
+    .collect()
 }
 
 /// A field update's edits applied to one captured issue, before its state change.
@@ -2397,8 +2391,7 @@ pub enum RedundancyPolicy {
     /// Reject the add, naming the offending edge pair (nonzero exit). Default.
     #[default]
     Reject,
-    /// Add the edge and drop the now-redundant edge(s) in the same operation,
-    /// leaving the graph transitively reduced.
+    /// Skip implied requests and drop existing edges the new paths bypass.
     Reduce,
 }
 
@@ -2951,7 +2944,12 @@ impl<S: IssueStore> CommandExecutor<S> {
                 .cloned()
                 .chain([final_draft.clone()])
                 .collect::<Vec<_>>();
-            if derive_draft_promotions(&issues, &projected).contains(&issue_id) {
+            if derive_draft_promotions(
+                crate::domain::queries::IssueIndex::new(&projected).view(),
+                [&issue_id],
+            )
+            .contains(&issue_id)
+            {
                 final_draft.state = State::Ready;
             }
             if label_utils::type_label_value(&final_draft.labels).is_none() {

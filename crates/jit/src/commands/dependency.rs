@@ -2,10 +2,11 @@
 
 use super::*;
 use crate::domain::identity::{IssueId, IssueIdPrefix};
+use crate::domain::queries::{IssueIndex, IssueView};
 use crate::errors::{DependencyBatchRejectedError, RedundantDependencyError};
 use crate::repository_state::{finalize, MutationIntent};
 use crate::storage::IssueNotFoundError;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// A dependency mutation over resolved issue identities.
 #[derive(Clone)]
@@ -154,22 +155,8 @@ impl<S: IssueStore> GraphOps<'_, S> {
 
     /// Add multiple dependencies under an explicit [`RedundancyPolicy`], atomically.
     ///
-    /// Takes full ids the caller already resolved. All-or-nothing
-    /// (jit:c8518f2a): every requested edge is validated — id resolution
-    /// against the capture, cycle detection and (under
-    /// [`RedundancyPolicy::Reject`]) the transitive-reduction check, all against
-    /// the WOULD-BE final graph with every edge of this call applied at once —
-    /// before anything is written. If any edge fails, `Err(`[`DependencyBatchRejectedError`]`)`
-    /// names every rejected edge (REQ-02) and the dependency set, and the event
-    /// log, are left completely unchanged (REQ-01, REQ-03). Only when every
-    /// edge validates are the surviving edges applied and event-logged in one
-    /// pass.
-    ///
-    /// Validating the full candidate graph up front (rather than one edge at a
-    /// time against the graph as it stood before this call) also catches a
-    /// violation that only emerges from the COMBINATION of two edges in the
-    /// same call — e.g. two sibling edges that are each fine alone but jointly
-    /// make one of them transitively redundant.
+    /// Validates the requested edges together. Any rejection names all
+    /// offending targets in request order and publishes no records or events.
     pub fn add_dependencies_with_policy(
         &self,
         issue_id: &IssueId,
@@ -234,7 +221,10 @@ impl<S: IssueStore> CommandExecutor<S> {
             else {
                 unreachable!("removals use the captured removal coordinator");
             };
-            let source_id = super::require_issue_in_capture(issues, issue_id)?;
+            let index = IssueIndex::new(issues);
+            let source = index
+                .get(issue_id)
+                .ok_or_else(|| IssueNotFoundError::new(issue_id.clone()))?;
             let graph = super::CapturedGraphEvidence::capture(
                 base.declarations()?,
                 image,
@@ -243,11 +233,11 @@ impl<S: IssueStore> CommandExecutor<S> {
             )?;
             let warnings = refuse_foreign_leases_held(
                 graph.declarations.config().enforcement_mode(),
-                std::slice::from_ref(&source_id),
+                std::slice::from_ref(issue_id),
                 claims_guard.as_ref(),
             )?;
             let mut derived =
-                derive_batch_dependency_add(issues, &source_id, dependency_ids, *policy, &graph)?;
+                derive_batch_dependency_add(index.view(), source, dependency_ids, *policy, &graph)?;
             if let CapturedDependencyOutcome::Batch(result) = &mut derived.outcome {
                 result.warnings = warnings;
             }
@@ -470,283 +460,248 @@ fn derive_dependency_removal(
 }
 
 fn derive_batch_dependency_add(
-    issues: &[Issue],
-    full_issue_id: &IssueId,
+    view: IssueView<'_>,
+    source: &Issue,
     dependency_ids: &[IssueId],
     policy: RedundancyPolicy,
     graph: &super::CapturedGraphEvidence<'_>,
 ) -> Result<DerivedDependencyMutation> {
-    let full_issue_id = full_issue_id.clone();
-    let from_deps = dependency_set(captured_issue(issues, &full_issue_id)?);
-    let mut already_exist = Vec::new();
-    let mut new_edges = Vec::new();
-    let mut rejected = Vec::new();
-    let mut seen = HashSet::new();
-
-    for (ordinal, prefix) in dependency_ids.iter().enumerate() {
-        let dependency_id = prefix.clone();
-        match super::require_issue_in_capture(issues, prefix) {
-            Ok(full_id) if from_deps.contains(&full_id) || !seen.insert(full_id.clone()) => {
-                already_exist.push(dependency_id);
-            }
-            Ok(full_id) => new_edges.push((ordinal, dependency_id, full_id)),
-            Err(error) => rejected.push((ordinal, dependency_id, error)),
-        }
+    let DependencyEdits {
+        result,
+        source: changed_source,
+        mut reduced,
+        mut events,
+    } = derive_dependency_edits(view, source, dependency_ids, policy)?;
+    if let Some(mut issue) = changed_source {
+        order_dependency_ids(&mut issue.dependencies);
+        events.push((2, dependency_add_event(&issue.id)));
+        reduced.push(issue);
     }
-
-    let candidate = candidate_issues(
-        issues,
-        &full_issue_id,
-        new_edges.iter().map(|(_, _, full_id)| full_id),
-    )?;
-    let candidate_graph = dependency_graph(&candidate);
-    let mut cycle_failed = HashSet::new();
-    for (ordinal, text, full_id) in &new_edges {
-        if let Err(error) = candidate_graph.validate_add_dependency(&full_issue_id, full_id) {
-            cycle_failed.insert(*ordinal);
-            rejected.push((*ordinal, text.clone(), error.into()));
-        }
-    }
-    let valid_edges = new_edges
-        .iter()
-        .filter(|(ordinal, _, _)| !cycle_failed.contains(ordinal))
-        .cloned()
-        .collect::<Vec<_>>();
-    let mut skipped = Vec::new();
-    let mut reduced_from = from_deps.clone();
-    let mut acyclic_candidate = issues.to_vec();
-
-    if !valid_edges.is_empty() {
-        acyclic_candidate = candidate_issues(
-            issues,
-            &full_issue_id,
-            valid_edges.iter().map(|(_, _, full_id)| full_id),
-        )?;
-        let graph = dependency_graph(&acyclic_candidate);
-        let redundant = graph
-            .find_redundant_edges()?
-            .map(|(from, to)| (from.id.clone(), to.id.clone()))
-            .collect::<Vec<_>>();
-        let self_redundant = redundant
-            .iter()
-            .filter(|(from, _)| from == &full_issue_id)
-            .map(|(_, to)| to.clone())
-            .collect::<HashSet<_>>();
-
-        for (ordinal, text, full_id) in &valid_edges {
-            if self_redundant.contains(full_id) {
-                match policy {
-                    RedundancyPolicy::Reject => rejected.push((
-                        *ordinal,
-                        text.clone(),
-                        RedundantDependencyError::new(
-                            (full_issue_id.clone(), full_id.clone()),
-                            redundant.clone(),
-                        )
-                        .into(),
-                    )),
-                    RedundancyPolicy::Reduce => skipped.push((
-                        text.clone(),
-                        "transitive (already reachable via other dependencies)".to_string(),
-                    )),
-                }
-            }
-        }
-
-        if policy == RedundancyPolicy::Reject {
-            for (ordinal, text, full_id) in &valid_edges {
-                if self_redundant.contains(full_id) {
-                    continue;
-                }
-                let singleton = candidate_issues(issues, &full_issue_id, [full_id])?;
-                let singleton_redundant = dependency_graph(&singleton)
-                    .find_redundant_edges()?
-                    .map(|(from, to)| (from.id.clone(), to.id.clone()))
-                    .collect::<Vec<_>>();
-                if !singleton_redundant.is_empty() {
-                    rejected.push((
-                        *ordinal,
-                        text.clone(),
-                        RedundantDependencyError::new(
-                            (full_issue_id.clone(), full_id.clone()),
-                            singleton_redundant,
-                        )
-                        .into(),
-                    ));
-                }
-            }
-        }
-        reduced_from = graph
-            .present_dependencies(&full_issue_id)
-            .filter(|dep| !self_redundant.contains(*dep))
-            .cloned()
-            .collect();
-    }
-
-    if !rejected.is_empty() {
-        rejected.sort_by_key(|(ordinal, _, _)| *ordinal);
-        return Err(DependencyBatchRejectedError::new(
-            full_issue_id.clone(),
-            rejected
-                .into_iter()
-                .map(|(_, dependency_id, error)| (dependency_id.to_string(), error))
-                .collect(),
-        )
-        .into());
-    }
-    let added_ids = reduced_from
-        .difference(&from_deps)
-        .cloned()
-        .collect::<HashSet<_>>();
-    let added = new_edges
-        .iter()
-        .filter(|(_, _, full_id)| added_ids.contains(full_id))
-        .map(|(_, text, _)| text.clone())
-        .collect();
-    let outcome = CapturedDependencyOutcome::Batch(DependenciesAddResult {
-        added,
-        already_exist,
-        skipped,
-        warnings: Vec::new(),
-    });
-    if reduced_from == from_deps {
-        return Ok(DerivedDependencyMutation {
-            outcome,
-            intents: Vec::new(),
-            error_after_apply: None,
-        });
-    }
-    let reduced = derive_reduced_graph_intents(
-        issues,
-        &acyclic_candidate,
-        Some((&full_issue_id, &reduced_from)),
-    )?;
-    let projected = issues
-        .iter()
-        .map(|issue| {
-            reduced
-                .iter()
-                .find_map(|intent| match intent {
-                    MutationIntent::UpdateIssue { issue: updated } if updated.id == issue.id => {
-                        Some((**updated).clone())
-                    }
-                    _ => None,
-                })
-                .unwrap_or_else(|| issue.clone())
-        })
-        .collect::<Vec<_>>();
-    let readiness =
-        super::derive_readiness_intents(issues, &projected, graph, ReadinessScope::Affected)?;
-    let mut intents = reduced
+    let mut intents: Vec<_> = events
         .into_iter()
-        .filter(|intent| {
-            !matches!(intent, MutationIntent::UpdateIssue { issue } if readiness.corrects(&issue.id))
+        .map(|(phase, event)| MutationIntent::RecordEvent {
+            phase,
+            event: Box::new(event),
         })
-        .collect::<Vec<_>>();
+        .collect();
+    let readiness = super::derive_dependent_readiness(view, &reduced, &[], graph)?;
+    intents.extend(
+        reduced
+            .into_iter()
+            .filter(|issue| !readiness.corrects(&issue.id))
+            .map(|issue| MutationIntent::UpdateIssue {
+                issue: Box::new(issue),
+            }),
+    );
     intents.extend(readiness.intents);
     Ok(DerivedDependencyMutation {
-        outcome,
+        outcome: CapturedDependencyOutcome::Batch(result),
         intents,
         error_after_apply: readiness.error_after_apply,
     })
 }
 
-fn candidate_issues<'a>(
-    issues: &[Issue],
-    source_id: &IssueId,
-    dependencies: impl IntoIterator<Item = &'a IssueId>,
-) -> Result<Vec<Issue>> {
-    let mut candidate = issues.to_vec();
-    let source = candidate
-        .iter_mut()
-        .find(|issue| &issue.id == source_id)
-        .ok_or_else(|| IssueNotFoundError::new(source_id.clone()))?;
-    source
-        .dependencies
-        .extend(dependencies.into_iter().cloned());
-    source.dependencies.sort();
-    source.dependencies.dedup();
-    Ok(candidate)
+pub(super) struct DependencyEdits {
+    pub(super) result: DependenciesAddResult,
+    pub(super) source: Option<Issue>,
+    pub(super) reduced: Vec<Issue>,
+    pub(super) events: Vec<(u8, EventBody)>,
 }
 
-fn dependency_graph(issues: &[Issue]) -> DependencyGraph<'_, Issue> {
-    DependencyGraph::new(&issues.iter().collect::<Vec<_>>())
+pub(super) fn derive_dependency_edits(
+    view: IssueView<'_>,
+    source: &Issue,
+    dependency_ids: &[IssueId],
+    policy: RedundancyPolicy,
+) -> Result<DependencyEdits> {
+    let mut result = DependenciesAddResult {
+        added: Vec::new(),
+        already_exist: Vec::new(),
+        skipped: Vec::new(),
+        warnings: Vec::new(),
+    };
+    let mut seen: HashSet<_> = source.dependencies.iter().collect();
+    let mut targets = Vec::new();
+    let mut rejected = HashMap::new();
+    for (ordinal, id) in dependency_ids.iter().enumerate() {
+        if view.get(id).is_none() {
+            rejected.insert(ordinal, IssueNotFoundError::new(id.clone()).into());
+        } else if seen.insert(id) {
+            targets.push((ordinal, id));
+        } else {
+            result.already_exist.push(id.clone());
+        }
+    }
+
+    let requested: Vec<_> = targets.iter().map(|(_, id)| *id).collect();
+    let effects = view.dependency_add_effects(&source.id, &requested);
+    let mut removals = HashMap::<IssueId, HashSet<IssueId>>::new();
+    for ((ordinal, id), effect) in targets.into_iter().zip(effects) {
+        match effect {
+            Err(error) => {
+                rejected.insert(ordinal, error.into());
+            }
+            Ok(mut effect)
+                if policy == RedundancyPolicy::Reject
+                    && (effect.implied || !effect.shadowed.is_empty()) =>
+            {
+                let edge = (source.id.clone(), id.clone());
+                if effect.implied {
+                    effect.shadowed.push(edge.clone());
+                }
+                rejected.insert(
+                    ordinal,
+                    RedundantDependencyError::new(edge, effect.shadowed).into(),
+                );
+            }
+            Ok(effect) => {
+                if effect.implied {
+                    result.skipped.push((
+                        id.clone(),
+                        "transitive (already reachable via other dependencies)".to_string(),
+                    ));
+                } else {
+                    result.added.push(id.clone());
+                }
+                for (from, to) in effect.shadowed {
+                    removals.entry(from).or_default().insert(to);
+                }
+            }
+        }
+    }
+    if !rejected.is_empty() {
+        return Err(DependencyBatchRejectedError::new(
+            source.id.clone(),
+            dependency_ids
+                .iter()
+                .enumerate()
+                .filter_map(|(ordinal, id)| {
+                    rejected.remove(&ordinal).map(|err| (id.to_string(), err))
+                })
+                .collect(),
+        )
+        .into());
+    }
+
+    let mut reduced = Vec::new();
+    let mut events = Vec::new();
+    let source_removals = removals.remove(&source.id).unwrap_or_default();
+    let source = (!result.added.is_empty() || !source_removals.is_empty()).then(|| {
+        let mut issue = source.clone();
+        issue
+            .dependencies
+            .retain(|id| !source_removals.contains(id));
+        issue.dependencies.extend(result.added.iter().cloned());
+        issue
+    });
+    for (id, removed) in removals {
+        let mut issue = view
+            .get(&id)
+            .ok_or_else(|| IssueNotFoundError::new(id))?
+            .clone();
+        let event = drop_shadowed_dependencies(&mut issue, &removed);
+        reduced.push(issue);
+        events.push((3, event));
+    }
+
+    Ok(DependencyEdits {
+        result,
+        source,
+        reduced,
+        events,
+    })
 }
 
-fn dependency_set(issue: &Issue) -> HashSet<IssueId> {
-    issue.dependencies.iter().cloned().collect()
+/// Restore persisted dependency order in linear time.
+/// Canonical UUIDs have fixed width; each stable bucket pass orders one byte.
+pub(super) fn order_dependency_ids(ids: &mut Vec<IssueId>) {
+    if ids.is_sorted() {
+        return;
+    }
+    let last = ids.len() - 1;
+    if ids[..last].is_sorted() {
+        let slot = ids[..last].partition_point(|id| id <= &ids[last]);
+        ids[slot..].rotate_right(1);
+        return;
+    }
+    let mut buckets: [Vec<IssueId>; 128] = std::array::from_fn(|_| Vec::new());
+    for position in (0..ids[0].as_str().len()).rev() {
+        for id in ids.drain(..) {
+            buckets[id.as_str().as_bytes()[position] as usize].push(id);
+        }
+        ids.extend(buckets.iter_mut().flat_map(|bucket| bucket.drain(..)));
+    }
+}
+
+pub(super) fn dependency_add_event(id: &IssueId) -> EventBody {
+    EventBody::draft_issue_updated(
+        id.clone(),
+        "dependency-add".to_string(),
+        vec!["dependencies".to_string()],
+    )
+}
+
+fn drop_shadowed_dependencies(issue: &mut Issue, shadowed: &HashSet<IssueId>) -> EventBody {
+    let old_count = issue.dependencies.len();
+    let mut removed = Vec::new();
+    issue.dependencies.retain(|id| {
+        if shadowed.contains(id) {
+            removed.push(id.clone());
+            false
+        } else {
+            true
+        }
+    });
+    EventBody::draft_dependency_reduced(
+        issue.id.clone(),
+        old_count,
+        issue.dependencies.len(),
+        removed,
+    )
 }
 
 pub(super) fn derive_reduced_graph_intents(
-    original: &[Issue],
-    candidate: &[Issue],
-    source: Option<(&IssueId, &HashSet<IssueId>)>,
+    issues: &[Issue],
 ) -> Result<Vec<MutationIntent>, crate::graph::GraphError<IssueId>> {
-    let graph = dependency_graph(candidate);
+    let graph = DependencyGraph::new(&issues.iter().collect::<Vec<_>>());
     let ranks = graph.dependency_ranks()?;
-    let mut updates = Vec::new();
-    let mut events = Vec::new();
-
-    for original_issue in original {
-        let reduced: Vec<_> = match source {
-            Some((source_id, source_reduced)) if source_id == &original_issue.id => graph
-                .present_dependencies(source_id)
-                .filter(|dep| source_reduced.contains(*dep))
-                .cloned()
-                .collect(),
-            _ => graph
-                .compute_transitive_reduction(&original_issue.id, &ranks)
-                .into_iter()
-                .map(|node| node.id.clone())
-                .collect(),
-        };
-        let mut removed = dependency_set(original_issue);
+    let mut intents = Vec::new();
+    for original in issues {
+        let reduced: Vec<_> = graph
+            .compute_transitive_reduction(&original.id, &ranks)
+            .into_iter()
+            .map(|node| node.id.clone())
+            .collect();
+        let mut removed: HashSet<_> = original.dependencies.iter().collect();
         let old_count = removed.len();
-        for dep in &reduced {
-            removed.remove(dep);
+        for target in &reduced {
+            removed.remove(target);
         }
         if removed.is_empty() && reduced.len() == old_count {
             continue;
         }
-        let mut issue = original_issue.clone();
+        let event = EventBody::draft_dependency_reduced(
+            original.id.clone(),
+            old_count,
+            reduced.len(),
+            original
+                .dependencies
+                .iter()
+                .filter(|id| removed.remove(*id))
+                .cloned()
+                .collect(),
+        );
+        let mut issue = original.clone();
         issue.dependencies = reduced;
-        let issue_id = issue.id.clone();
-
-        let (phase, event) = if source.is_some_and(|(source_id, _)| source_id == &issue_id) {
-            (
-                2,
-                EventBody::draft_issue_updated(
-                    issue_id,
-                    "dependency-add".to_string(),
-                    vec!["dependencies".to_string()],
-                ),
-            )
-        } else {
-            (
-                3,
-                EventBody::draft_dependency_reduced(
-                    issue_id,
-                    old_count,
-                    issue.dependencies.len(),
-                    original_issue
-                        .dependencies
-                        .iter()
-                        .filter(|dep| removed.remove(*dep))
-                        .cloned()
-                        .collect(),
-                ),
-            )
-        };
-        events.push(MutationIntent::RecordEvent {
-            phase,
-            event: Box::new(event),
-        });
-        updates.push(MutationIntent::UpdateIssue {
+        intents.push(MutationIntent::UpdateIssue {
             issue: Box::new(issue),
         });
+        intents.push(MutationIntent::RecordEvent {
+            phase: 3,
+            event: Box::new(event),
+        });
     }
-    updates.extend(events);
-    Ok(updates)
+    Ok(intents)
 }
 
 #[cfg(test)]
@@ -755,6 +710,19 @@ mod captured_tests {
     use crate::domain::event_catalog::EventTag;
     use crate::storage::{InMemoryStorage, IssueStore, MutationPoint, RepositoryStateStore};
     use crate::test_utils::add_reducing_edge;
+
+    proptest::proptest! {
+        #[test]
+        fn test_order_dependency_ids_matches_canonical_id_order(
+            keys in proptest::collection::vec(proptest::prelude::any::<u128>(), 0..32),
+        ) {
+            let mut ids: Vec<_> = keys.into_iter().map(crate::test_utils::issue_id).collect();
+            let mut expected = ids.clone();
+            expected.sort();
+            order_dependency_ids(&mut ids);
+            proptest::prop_assert_eq!(ids, expected);
+        }
+    }
 
     #[test]
     fn test_add_dependencies_with_policy_strict_refuses_foreign_lease_and_allows_unleased_issue() {
