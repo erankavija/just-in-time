@@ -57,6 +57,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Reverse-dependency depth counts breadth-first distance.** `graph rdeps --depth N`
+  now includes every dependent within distance `N`, so it can list more dependents
+  when a longer discovery path previously hid a shorter one.
+
 - **Each issue owns one document directory in the data root.** The directory
   is `<data root>/docs/<short-id>-<slug>`, or `<short-id>` alone, where the
   slug is chosen at creation (`jit issue create --slug`, batch entry `slug`) and

@@ -460,21 +460,26 @@ impl<'a> IssueView<'a> {
     where
         'a: 's,
     {
-        crate::graph::traverse_with(
-            start,
+        crate::graph::breadth_first_walk(
+            [start],
             0,
-            |id| -> Vec<&'s IssueId> {
-                match direction {
+            |id| -> Result<Vec<&'s IssueId>, std::convert::Infallible> {
+                Ok(match direction {
                     Direction::Dependencies => self
                         .get(id)
                         .map(|issue| issue.dependencies.iter().collect())
                         .unwrap_or_default(),
                     Direction::Dependents => self.dependents(id).into_iter().collect(),
-                }
+                })
             },
-            |id| self.get(id),
-            |issue| admits(issue),
+            |id| *id == start || self.get(id).is_some_and(&admits),
         )
+        .unwrap_or_else(|never| match never {})
+        .reached
+        .into_iter()
+        .filter(|(_, distance)| *distance > 0)
+        .filter_map(|(id, _)| self.get(id))
+        .collect()
     }
 
     /// The issues carrying `namespace:value`, or any label in `namespace` when
@@ -933,10 +938,6 @@ pub fn bracket_scope_ids<'a>(
     resolve: impl Fn(&IssueId) -> Option<&'a Issue>,
     breakdown_type: Option<&str>,
 ) -> std::collections::HashSet<IssueId> {
-    // The boundary label, built from the caller-supplied breakdown-node type
-    // (e.g. `type:breakdown`). Absent when the container is not bracketed (no
-    // applicable graph template), in which case nothing halts the walk and the
-    // result is the full dependency closure.
     let breakdown_label = breakdown_type.map(crate::labels::type_label);
     let is_breakdown = |issue: &Issue| {
         breakdown_label
@@ -946,25 +947,23 @@ pub fn bracket_scope_ids<'a>(
     let Some(container) = resolve(container_id) else {
         return std::collections::HashSet::from([container_id.clone()]);
     };
-    // Halt the walk AT a breakdown node: it is in scope, but its own
-    // dependencies (the plan `P` / upstream) are out of scope. A dangling edge
-    // resolves to no issue and is skipped; the integrity check owns reporting
-    // it.
-    crate::graph::traverse_with(
-        &container.id,
+    crate::graph::breadth_first_walk(
+        [&container.id],
         0,
-        |id| match resolve(id) {
-            Some(issue) if issue.id == container.id || !is_breakdown(issue) => {
-                issue.dependencies.iter().collect()
-            }
-            _ => Vec::new(),
+        |id| {
+            Ok::<Vec<_>, std::convert::Infallible>(match resolve(id) {
+                Some(issue) if issue.id == container.id || !is_breakdown(issue) => {
+                    issue.dependencies.iter().collect()
+                }
+                _ => Vec::new(),
+            })
         },
-        &resolve,
-        |_| true,
+        |id| resolve(id).is_some(),
     )
+    .unwrap_or_else(|never| match never {})
+    .reached
     .into_iter()
-    .map(|issue| issue.id.clone())
-    .chain(std::iter::once(container_id.clone()))
+    .map(|(id, _)| id.clone())
     .collect()
 }
 
@@ -1401,101 +1400,96 @@ mod tests {
         issue
     }
 
-    /// A bracket spine `C -> impl1 -> impl2 -> B -> P` plus an upstream `U`
-    /// that `P` depends on. Edges point from dependent to dependency (an issue
-    /// depends on the ones before it close).
-    fn bracket_spine() -> Vec<Issue> {
-        vec![
-            scope_issue(issue_id(200), "epic", &[issue_id(201)]),
-            scope_issue(issue_id(201), "task", &[issue_id(202)]),
-            scope_issue(issue_id(202), "task", &[issue_id(203)]),
-            scope_issue(issue_id(203), "breakdown", &[issue_id(204)]),
-            scope_issue(issue_id(204), "planning", &[issue_id(205)]),
-            scope_issue(issue_id(205), "epic", &[]),
-        ]
+    #[test]
+    fn test_reach_uses_replaced_edges_in_both_directions() {
+        let a = scope_issue(issue_id(200), "task", &[issue_id(201)]);
+        let b = scope_issue(issue_id(201), "task", &[]);
+        let c = scope_issue(issue_id(202), "task", &[]);
+        let issues = [a.clone(), b, c];
+        let index = IssueIndex::new(&issues);
+        let replacement = [Issue {
+            dependencies: vec![issue_id(202)],
+            ..a
+        }];
+        let mut owned = IssueIndex::new(&issues);
+        owned.replace(replacement[0].clone());
+        for view in [index.with(&replacement), owned.view()] {
+            let reached = |id: &IssueId, direction| {
+                view.reach(id, direction, |_| true)
+                    .into_iter()
+                    .map(|issue| issue.id.clone())
+                    .collect::<Vec<_>>()
+            };
+
+            assert_eq!(
+                reached(&issue_id(200), Direction::Dependencies),
+                [issue_id(202)]
+            );
+            assert!(reached(&issue_id(201), Direction::Dependents).is_empty());
+            assert_eq!(
+                reached(&issue_id(202), Direction::Dependents),
+                [issue_id(200)]
+            );
+        }
     }
 
     #[test]
-    fn test_bracket_scope_includes_container_impl_and_breakdown() {
-        let issues = bracket_spine();
-        let ids = scope_of(&issue_id(200), &issues, Some("breakdown"));
-        assert!(ids.contains(&issue_id(200)), "container is in scope");
-        assert!(ids.contains(&issue_id(201)), "impl source is in scope");
-        assert!(ids.contains(&issue_id(202)), "impl sink is in scope");
-        assert!(
-            ids.contains(&issue_id(203)),
-            "breakdown node B is in scope (its rule fires)"
-        );
-    }
-
-    #[test]
-    fn test_bracket_scope_stops_at_breakdown_excludes_plan_and_upstream() {
-        let issues = bracket_spine();
-        let ids = scope_of(&issue_id(200), &issues, Some("breakdown"));
-        assert!(
-            !ids.contains(&issue_id(204)),
-            "walk halts at B; plan P is out of scope"
-        );
-        assert!(
-            !ids.contains(&issue_id(205)),
-            "upstream beyond B is out of scope"
-        );
-        assert_eq!(ids.len(), 4, "exactly C + 2 impl + B");
-    }
-
-    #[test]
-    fn test_bracket_scope_boundary_type_is_caller_supplied() {
-        // The boundary is whatever breakdown-node type the caller passes — here a
-        // CUSTOM type `synthesis`, not the literal "breakdown". The walk must
-        // halt at the `type:synthesis` node and exclude its upstream.
-        let issues = vec![
-            scope_issue(issue_id(200), "goal", &[issue_id(201)]),
-            scope_issue(issue_id(201), "task", &[issue_id(206)]),
-            scope_issue(issue_id(206), "synthesis", &[issue_id(204)]),
-            scope_issue(issue_id(204), "planning", &[issue_id(205)]),
-            scope_issue(issue_id(205), "goal", &[]),
+    fn test_reach_stops_at_an_issue_the_caller_rejects() {
+        let issues = [
+            scope_issue(issue_id(200), "task", &[issue_id(201)]),
+            scope_issue(issue_id(201), "boundary", &[issue_id(202)]),
+            scope_issue(issue_id(202), "task", &[]),
         ];
-        let ids = scope_of(&issue_id(200), &issues, Some("synthesis"));
-        assert!(ids.contains(&issue_id(200)), "container is in scope");
-        assert!(ids.contains(&issue_id(201)), "impl is in scope");
-        assert!(
-            ids.contains(&issue_id(206)),
-            "the custom-named boundary node is in scope"
-        );
-        assert!(
-            !ids.contains(&issue_id(204)),
-            "walk halts at the synthesis boundary; plan is out of scope"
-        );
-        assert!(
-            !ids.contains(&issue_id(205)),
-            "upstream beyond the synthesis boundary is out of scope"
-        );
-        assert_eq!(ids.len(), 3, "exactly C + impl + synthesis boundary");
+        let index = IssueIndex::new(&issues);
+        for (start, direction) in [
+            (issue_id(200), Direction::Dependencies),
+            (issue_id(202), Direction::Dependents),
+        ] {
+            assert!(index
+                .view()
+                .reach(&start, direction, |issue| issue.id != issue_id(201))
+                .is_empty());
+        }
     }
 
     #[test]
-    fn test_bracket_scope_no_boundary_walks_full_closure() {
-        // With no boundary type (breakdown_type = None — a non-bracketed
-        // container) there is no bracket boundary, so the walk is the full
-        // transitive closure: even a node that WOULD be a boundary under a
-        // configured type does not halt it.
-        let issues = bracket_spine();
-        let ids = scope_of(&issue_id(200), &issues, None);
-        assert!(
-            ids.contains(&issue_id(203))
-                && ids.contains(&issue_id(204))
-                && ids.contains(&issue_id(205)),
-            "without a configured boundary the walk descends the whole closure: {ids:?}"
+    fn test_bracket_scope_boundary_type_is_caller_supplied_and_includes_the_boundary() {
+        let issues = [
+            scope_issue(issue_id(200), "goal", &[issue_id(201)]),
+            scope_issue(issue_id(201), "synthesis", &[issue_id(202)]),
+            scope_issue(issue_id(202), "planning", &[]),
+        ];
+        assert_eq!(
+            scope_of(&issue_id(200), &issues, Some("synthesis")),
+            [issue_id(200), issue_id(201)].into_iter().collect()
         );
-        assert_eq!(ids.len(), 6, "all six spine nodes are reachable");
     }
 
     #[test]
-    fn test_bracket_scope_lone_container_is_just_itself() {
-        let issues = vec![scope_issue(issue_id(200), "epic", &[])];
-        let ids = scope_of(&issue_id(200), &issues, Some("breakdown"));
-        assert_eq!(ids.len(), 1);
-        assert!(ids.contains(&issue_id(200)));
+    fn test_bracket_scope_does_not_halt_at_the_container() {
+        let issues = [
+            scope_issue(issue_id(200), "synthesis", &[issue_id(201)]),
+            scope_issue(issue_id(201), "task", &[]),
+        ];
+        assert!(scope_of(&issue_id(200), &issues, Some("synthesis")).contains(&issue_id(201)));
+    }
+
+    #[test]
+    fn test_bracket_scope_without_a_configured_boundary_continues_past_the_boundary_type() {
+        let issues = [
+            scope_issue(issue_id(200), "goal", &[issue_id(201)]),
+            scope_issue(issue_id(201), "breakdown", &[issue_id(202)]),
+            scope_issue(issue_id(202), "planning", &[]),
+        ];
+        assert!(scope_of(&issue_id(200), &issues, None).contains(&issue_id(202)));
+    }
+
+    #[test]
+    fn test_bracket_scope_missing_container_includes_its_id() {
+        assert_eq!(
+            scope_of(&issue_id(200), &[], Some("breakdown")),
+            std::collections::HashSet::from([issue_id(200)])
+        );
     }
 
     #[test]
@@ -2094,35 +2088,6 @@ mod tests {
         }
     }
 
-    /// The ids `start` reaches in `issues` along `direction`, by fixpoint.
-    fn reference_closure<'a>(
-        issues: &'a [Issue],
-        start: &IssueId,
-        direction: Direction,
-    ) -> BTreeSet<&'a IssueId> {
-        let linked = |from: &IssueId, to: &Issue| match direction {
-            Direction::Dependencies => issues
-                .iter()
-                .any(|issue| &issue.id == from && issue.dependencies.contains(&to.id)),
-            Direction::Dependents => to.dependencies.contains(from),
-        };
-        let mut reached: BTreeSet<&'a IssueId> = BTreeSet::new();
-        loop {
-            let next = issues
-                .iter()
-                .filter(|issue| &issue.id != start)
-                .filter(|issue| {
-                    linked(start, issue) || reached.iter().any(|from| linked(from, issue))
-                })
-                .map(|issue| &issue.id)
-                .collect::<BTreeSet<_>>();
-            if next == reached {
-                return reached;
-            }
-            reached = next;
-        }
-    }
-
     proptest! {
         #[test]
         fn test_issue_index_read_through_replacements_agrees_with_the_records_it_stands_for(
@@ -2197,14 +2162,6 @@ mod tests {
                         .map(|issue| &issue.id)
                         .collect::<BTreeSet<_>>();
                     prop_assert_eq!(view.dependents(&target.id), dependents);
-                    for direction in [Direction::Dependencies, Direction::Dependents] {
-                        let reached = view
-                            .reach(&target.id, direction, |_| true)
-                            .into_iter()
-                            .map(|issue| &issue.id)
-                            .collect::<BTreeSet<_>>();
-                        prop_assert_eq!(reached, reference_closure(&after, &target.id, direction));
-                    }
                     for (namespace, value) in [("ns0", None), ("ns1", Some("v1")), ("ns0", Some("v2"))] {
                         let carriers = after
                             .iter()

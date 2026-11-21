@@ -2413,7 +2413,9 @@ jit graph deps <ID> [--depth <N>]
 ```
 
 `--depth` defaults to `1` (immediate dependencies). `--depth 0` is the opt-in
-unlimited transitive walk; any other `N` bounds the walk to `N` levels.
+unlimited transitive walk; any other `N` bounds breadth-first distance (the
+shortest number of dependency edges from the starting issue) to `N`. This
+applies to both `graph deps` and `graph rdeps`.
 
 JSON uses the list envelope over `nodes`:
 

@@ -258,3 +258,40 @@ fn test_graph_rdeps_and_deps_both_default_to_depth_1() {
         "graph rdeps must also be bounded to depth 1 by default"
     );
 }
+
+#[test]
+fn test_graph_rdeps_depth_two_includes_a_dependent_hidden_by_a_longer_path() {
+    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
+    let [a, b, c, d] = [100, 101, 102, 103].map(jit::test_utils::issue_id);
+    // Reverse edges: A -> B -> C -> D, plus A -> C. Seed an unreduced DAG.
+    for (id, dependencies) in [
+        (a.clone(), vec![]),
+        (b.clone(), vec![a.clone()]),
+        (c.clone(), vec![a.clone(), b.clone()]),
+        (d.clone(), vec![c.clone()]),
+    ] {
+        let mut issue = jit::domain::Issue::draft(id, "Task".into(), String::new());
+        issue.dependencies = dependencies;
+        std::fs::write(
+            cli.root()
+                .join(".jit/issues")
+                .join(format!("{}.json", issue.id)),
+            serde_json::to_vec(&issue).unwrap(),
+        )
+        .unwrap();
+    }
+
+    let json = cli
+        .run_json(["graph", "rdeps", a.as_str(), "--depth", "2"])
+        .unwrap();
+    let ids = json["dependents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|issue| issue["id"].as_str().unwrap())
+        .collect::<std::collections::HashSet<_>>();
+    assert_eq!(
+        ids,
+        [b.as_str(), c.as_str(), d.as_str()].into_iter().collect()
+    );
+}

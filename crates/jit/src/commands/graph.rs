@@ -294,20 +294,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
             .collect())
     }
 
-    /// Show what an issue depends on with depth control.
-    ///
-    /// # Arguments
-    ///
-    /// * `issue_id` - Issue ID to show dependencies for
-    /// * `depth` - Maximum depth to traverse (1 = immediate, 0 = unlimited)
-    pub fn show_dependencies_with_depth(
-        &self,
-        issue_id: &IssueId,
-        depth: u32,
-    ) -> Result<Vec<Issue>> {
-        self.traverse_dependency_edges(issue_id, Direction::Dependencies, depth)
-    }
-
     /// Show what depends on an issue with depth control.
     ///
     /// # Arguments
