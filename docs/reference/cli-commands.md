@@ -287,9 +287,9 @@ one `[variables]` string table) and repeated `--set NAME=VALUE` flags. Values
 resolve in declaration-default, values-file, declared-environment, then
 command-line order; later `--set` occurrences win.
 
-When the `git` executable on `PATH` identifies a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)), init also creates a worktree identity
-(`repository_id`, format `wt:<8-hex>`) used for lease/claim coordination, and
-sets up a `.gitattributes` union-merge driver for `events.jsonl` under the
+When the `git` executable on `PATH` identifies a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)), init
+creates a worktree identity (`repository_id`, format `wt:<8-hex>`) used for
+lease/claim coordination when the checkout has a commit, and sets up a `.gitattributes` union-merge driver for `events.jsonl` under the
 selected data directory (default `.jit/events.jsonl`, so concurrent worktrees'
 event appends don't conflict) —
 creating the file if absent, or appending the jit block to an existing one that
