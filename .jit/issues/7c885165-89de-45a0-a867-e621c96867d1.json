@@ -11,21 +11,21 @@
       "doc_type": "investigation",
       "format": "markdown",
       "label": "Investigation",
-      "path": ".jit/docs/c780514e-test-topology/active/c780514e-test-topology/investigation.md"
+      "path": ".jit/docs/c780514e-test-topology/c780514e-test-topology/investigation.md"
     },
     {
       "commit": null,
       "doc_type": "implementation-plan",
       "format": "markdown",
       "label": "Plan",
-      "path": ".jit/docs/c780514e-test-topology/active/c780514e-test-topology/plan.md"
+      "path": ".jit/docs/c780514e-test-topology/c780514e-test-topology/plan.md"
     },
     {
       "commit": null,
       "doc_type": "breakdown-manifest",
       "format": "markdown",
       "label": "Breakdown manifest",
-      "path": ".jit/docs/c780514e-test-topology/active/c780514e-test-topology/breakdown.json"
+      "path": ".jit/docs/c780514e-test-topology/c780514e-test-topology/breakdown.json"
     }
   ],
   "done_at": "2026-10-22T14:27:23.137157480Z",

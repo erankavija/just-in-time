@@ -11,21 +11,21 @@
       "doc_type": "investigation",
       "format": "markdown",
       "label": null,
-      "path": ".jit/docs/b697a3f7-one-mutation-path/active/b697a3f7-one-mutation-path/investigation.md"
+      "path": ".jit/docs/b697a3f7-one-mutation-path/b697a3f7-one-mutation-path/investigation.md"
     },
     {
       "commit": null,
       "doc_type": "plan",
       "format": "markdown",
       "label": "Plan",
-      "path": ".jit/docs/b697a3f7-one-mutation-path/active/b697a3f7-one-mutation-path/plan.md"
+      "path": ".jit/docs/b697a3f7-one-mutation-path/b697a3f7-one-mutation-path/plan.md"
     },
     {
       "commit": null,
       "doc_type": "breakdown-manifest",
       "format": "markdown",
       "label": "Breakdown manifest",
-      "path": ".jit/docs/b697a3f7-one-mutation-path/active/b697a3f7-one-mutation-path/breakdown.json"
+      "path": ".jit/docs/b697a3f7-one-mutation-path/b697a3f7-one-mutation-path/breakdown.json"
     }
   ],
   "done_at": "2026-10-24T21:22:04.478017444Z",

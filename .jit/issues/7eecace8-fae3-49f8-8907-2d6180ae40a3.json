@@ -10,21 +10,21 @@
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": ".jit/docs/e204e63d-derived-package-sources/active/e204e63d-investigation.md"
+      "path": ".jit/docs/e204e63d-derived-package-sources/e204e63d-investigation.md"
     },
     {
       "commit": null,
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": ".jit/docs/e204e63d-derived-package-sources/active/e204e63d-breakdown.json"
+      "path": ".jit/docs/e204e63d-derived-package-sources/e204e63d-breakdown.json"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": "Plan",
-      "path": ".jit/docs/e204e63d-derived-package-sources/active/e204e63d-plan.md"
+      "path": ".jit/docs/e204e63d-derived-package-sources/e204e63d-plan.md"
     }
   ],
   "done_at": "2026-07-28T12:16:47.105776898Z",
