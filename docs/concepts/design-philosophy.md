@@ -231,6 +231,8 @@ while let Some((node, pending)) = stack.last_mut() {
 }
 ```
 
+`jit validate` and `jit dep add` report the returned cycle as `Dependency cycle: a → b → a`, naming every issue on it in order ([DAG Property](guarantees.md#dag-property)).
+
 **Query filtering with combinators:**
 ```rust
 let available = issues.iter()
