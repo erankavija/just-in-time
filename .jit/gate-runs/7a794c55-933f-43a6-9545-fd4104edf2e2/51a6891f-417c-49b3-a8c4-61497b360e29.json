@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "68ddce1ee40b5abd237b1a487b97f183041daa23",
+  "completed_at": "2026-11-21T06:20:16.771563887Z",
+  "duration_ms": 210481,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard criteria are supported, prior F1 is addressed, and no unresolved issue-impact defects were found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "7a794c55-933f-43a6-9545-fd4104edf2e2",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "51a6891f-417c-49b3-a8c4-61497b360e29",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T06:16:46.289792865Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:7a794c55 — 719a5c59b, b0b07c5b7, 49ff3dad5, 96d7fe132, 9575f1831, 68ddce1ee; merge patches match inspected implementation patches; uncommitted tracker changes excluded.\nPolicy sources: AGENTS.md; dev/TESTING.md; .jit/config.toml.\nResolved items: @/invariant/history-independent-cost, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/convention-convergence, @/invariant/architecture-dependency-direction, @/invariant/semantic-test-assertions, @/invariant/shared-test-contracts, @/invariant/one-computation, @/invariant/dag-acyclic, @/invariant/atomic-writes, @/invariant/derived-state-coherence, @/invariant/semantic-types → .jit/invariants.toml; @/charter/D-18, @/charter/D-20 → dev/vision/9db27a3a-charter.md; @/issue/16c53cc2/requirement/REQ-10 → parent issue description; @/gate/jit-validate → .jit/gates.toml.\nGate evidence: cargo-ci passed, exit 0 (2026-11-21T06:15:22.338470745+00:00); docs-mechanical passed, exit 0 (2026-11-21T06:16:45.289660288+00:00); wrapper ancestry confirms both cover all six attributable commits. Prior code-review failed, exit 1; its F1 is addressed.\nTruncation recovery: narrower registry, issue, amendment, and plan reads recovered relevant omissions; unrelated decomposition rows and historical transcripts excluded.\n\nNo findings. REQ-01–REQ-10 are supported. Prior F1 is resolved: the sink-path cases now use the property test’s shared assertions in `crates/jit/src/graph/mod.rs:1171`.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard criteria are supported, prior F1 is addressed, and no unresolved issue-impact defects were found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
