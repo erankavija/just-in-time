@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "5ddfa65b3997666cdf4c3f8ea37ff0774ab75251",
+  "completed_at": "2026-11-21T01:04:07.239201160Z",
+  "duration_ms": 151965,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "No attributable defects found; static inspection supports all five hard criteria, with executable Rust validation still pending.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "4c6ba734-d1f0-4767-9e93-7efd3f88f1a0",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "689550f6-7bb2-455d-ad23-546ef31b1b3b",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:01:35.273473944Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:4c6ba734` — `ce1dbc9bd`, `17ce427ee`, `5ddfa65b3`; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`; no subtree `AGENTS.md` found.\nResolved items: `@/charter/D-4`, `@/charter/D-18`, `@/charter/D-21` → `dev/vision/9db27a3a-charter.md`; `@/invariant/{domain-agnostic,orthogonal-tests,essential-code-prose,shared-test-contracts,semantic-test-assertions,architecture-dependency-direction,one-computation}` → `.jit/invariants.toml`; `@/issue/f368ce3d/requirement/REQ-01` → parent issue description.\nGate evidence: `cargo-ci` pending (exit none); `doc-review` pending (exit none); `docs-mechanical` passed (exit 0, 2026-11-21T01:01:34.268193211Z), with supplied ancestry covering all three tagged commits; prior structured findings none.\nTruncation recovery: narrower reads recovered policy/configuration, charter, and Git HEAD evidence omitted from combined output.\n\nNo findings. Static inspection supports REQ-01–05: init returns before identity persistence for unborn HEAD (`crates/jit/src/commands/init.rs:303`), dispatch maps absence to JSON `null` (`crates/jit/src/dispatch/init.rs:54`), and named/detached branch mapping remains unchanged. The fabricated fallback is removed, documentation covers no-commit checkouts (`docs/reference/cli-commands.md:337`), and the CLI fixture commits before init (`crates/jit/tests/cli_repo_workflow/init_tests.rs:236`).\n\nExecutable Rust checks were not run under the inspection-only boundary.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"No attributable defects found; static inspection supports all five hard criteria, with executable Rust validation still pending.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

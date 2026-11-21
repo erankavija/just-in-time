@@ -8,6 +8,7 @@
   ],
   "description": "The web graph clusters on hierarchy level 2, commented \"typically epic\", and derives its sub-cluster level by adding one. It chooses its cluster container from the strategic types the server serves, with no hierarchy-level literal in `web/src`.\n\n## Background\n\n- `assignNodesToSubgraphs` (`web/src/utils/subgraphClustering.ts`) picks `uniqueLevels.includes(2) ? 2 : uniqueLevels[0]`; comments in that file, in `web/src/types/subgraphCluster.ts` and in `web/src/utils/clusteredGraphLayout.ts` name levels.\n- `prepareClusteredGraphForReactFlow` (`web/src/utils/clusteredGraphLayout.ts`) takes the sub-container level as `primaryContainerLevel + 1`, assuming contiguous levels.\n- `GraphView.tsx` (`web/src/components/Graph/`) fetches `GET /config/hierarchy` (`types` with levels, `strategic_types`, `icons`) and drops `strategic_types`; the server serves `[]` when none is declared, and `web/src/types/models.ts` already types the field.\n- The module rustdoc of `crates/jit/src/graph/hierarchy.rs` and `docs/concepts/hierarchy-resolution.md` describe the web as clustering at \"the epic level (level 2)\".\n\n## Success Criteria\n\n- [hard] REQ-01: The primary cluster container type is the served strategic type with the greatest served hierarchy level among the types present in the graph. With the strategic types `milestone` and `epic` served and both present, that yields epic clusters with milestones as visible nodes.\n- [hard] REQ-02: The sub-cluster level is the next greater level in the served level map after the container's, not the container's level plus one; a test serves non-contiguous levels.\n- [hard] REQ-03: A test over a served hierarchy whose type names, strategic types and levels differ from this repository's clusters on the strategic type the rule selects.\n- [hard] REQ-04: A test with no strategic types served, and one with strategic types served but none present in the graph, render the graph unclustered.\n- [hard] REQ-05: `web/src` production code contains no hierarchy-level literal in code or comments, and the cluster-selection code and its comments name no type.\n- [hard] REQ-06: The `graph/hierarchy.rs` module rustdoc and `docs/concepts/hierarchy-resolution.md` describe the web's selection by declared strategic types.\n\n## Notes\n\n- The served per-node `cluster` field names the topmost container (a milestone when one exists), so clustering on it would collapse this repository's graph into one cluster; it is not used for cluster selection.\n- No server change is needed.\n- Work in flight elsewhere rewrites hierarchy resolution in `crates/jit/src/graph/hierarchy.rs`; the rustdoc paragraph edit lands after it or rebases onto it.\n- Serves `@/inv/domain-agnostic`.",
   "documents": [],
+  "done_at": "2026-11-21T01:08:10.813178959Z",
   "first_ready_at": "2026-11-21T00:45:47.259119402Z",
   "gates_required": [
     "npm-ci",
@@ -16,7 +17,38 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "3cc3467f-847d-4e64-b10d-c726b3d0ab60",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:05:28.977592833Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "48a05a51-1a7c-410a-ae69-f0a78bcf588d",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:06:08.052648038Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "068adf27-1d6a-4aac-9c12-3a1931670a79",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:08:06.658920501Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "92210d92-b25b-47f0-8871-6ca3fb9d464c",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:03:55.017299065Z",
+      "updated_by": "auto:executor"
+    },
+    "npm-ci": {
+      "run_id": "3eac3cea-8f6e-41fc-aac4-3d4b25bd61ee",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:04:07.334885476Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "fdd3acfb-24df-4dd1-ad03-d4a5f4b1a695",
   "labels": [
     "type:task",
@@ -30,7 +62,7 @@
     "satisfies:f368ce3d/REQ-13"
   ],
   "priority": "high",
-  "state": "in_progress",
+  "state": "done",
   "title": "Cluster the web graph on the declared strategic types",
-  "updated_at": "2026-11-21T00:53:23.618012225Z"
+  "updated_at": "2026-11-21T01:08:10.813178959Z"
 }

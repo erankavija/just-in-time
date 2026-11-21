@@ -8,6 +8,7 @@
   ],
   "description": "When `HEAD` names no commit, `jit init` records a worktree identity whose branch is `main`, a branch name no repository declared. Init records no identity in that case, as it does outside git.\n\n## Background\n\n- `initialize_worktree_identity` (`crates/jit/src/commands/init.rs`) returns no identity when the checkout is not a git repository, but when the git head lookup yields nothing (an unborn branch) it falls back to the branch `\"main\"`; a unit test in the same file asserts `main` for an unborn `trunk` branch.\n- `jit init --json` reports the identity's id as `repository_id` (`crates/jit/src/dispatch/init.rs`), and the command reference states that `repository_id` is `null` outside a git repository. A CLI test in `crates/jit/tests/cli_repo_workflow/init_tests.rs` initializes git without a commit and expects a `wt:` id.\n- Claims and `worktree info` already refuse a checkout with no commits, and the identity is created on first use once a commit exists.\n\n## Success Criteria\n\n- [hard] REQ-01: Initializing in a git checkout whose `HEAD` has no commit records no worktree identity, and `init --json` reports `repository_id: null`, exactly as initializing outside git does.\n- [hard] REQ-02: Initializing on a named branch with a commit records that branch, and a detached `HEAD` records what it records today.\n- [hard] REQ-03: No production source supplies `main` as a branch value.\n- [hard] REQ-04: The command reference states that `repository_id` is `null` outside a git repository and in a checkout with no commit.\n- [hard] REQ-05: The CLI test of a `wt:` repository id commits before running init, so it still observes the id inside git.\n\n## Notes\n\n- The identity loader and its branch parameter are unchanged.\n- The no-commit property is owned by the init unit test; the CLI test keeps owning the reported id for a checkout with a commit.\n- Work in flight elsewhere edits `docs/reference/cli-commands.md` (command-surface reduction); this change lands after it or rebases onto it.\n- Serves `@/inv/domain-agnostic` and `@/charter/D-18`.",
   "documents": [],
+  "done_at": "2026-11-21T01:06:29.285339609Z",
   "first_ready_at": "2026-11-21T00:45:47.259119402Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "6d852f9c-3fb8-45c7-be73-5c684bb49384",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:03:01.153160813Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "689550f6-7bb2-455d-ad23-546ef31b1b3b",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:04:07.242488328Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "2b369768-2e6b-4a9e-831c-39bdcd7944f2",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:06:17.869214939Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "0e66f589-1184-4785-87ff-64f75c802eb6",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:01:35.171483505Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "4c6ba734-d1f0-4767-9e93-7efd3f88f1a0",
   "labels": [
     "type:task",
@@ -27,7 +53,7 @@
     "satisfies:f368ce3d/REQ-01"
   ],
   "priority": "high",
-  "state": "in_progress",
+  "state": "done",
   "title": "Record no worktree identity on an unborn branch instead of a fabricated main",
-  "updated_at": "2026-11-21T00:53:23.443295671Z"
+  "updated_at": "2026-11-21T01:06:29.285339609Z"
 }
