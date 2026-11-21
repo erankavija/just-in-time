@@ -2365,6 +2365,45 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     }
 
     #[test]
+    fn test_delete_issue_index_lookups_grow_linearly_with_the_dependent_count() {
+        let lookups = |dependents: usize| {
+            let storage = InMemoryStorage::new();
+            seed_scenario_gates(&storage);
+            let executor = memory_executor_declaring(
+                storage,
+                MemoryDeclarations {
+                    config: Some(&scenario_config()),
+                    ..MemoryDeclarations::default()
+                },
+            );
+            let mut target = crate::test_utils::fixture_issue("Target".into(), String::new());
+            target.id = crate::test_utils::issue_id(0);
+            target.state = State::Ready;
+            crate::commands::test_helpers::seed_issue(&executor.storage, target);
+            (1..=dependents).for_each(|n| {
+                let mut dependent =
+                    crate::test_utils::fixture_issue("Dependent".into(), String::new());
+                dependent.id = crate::test_utils::issue_id(n as u128);
+                // Half are promoted once unblocked; half need no transition.
+                dependent.state = [State::Backlog, State::Ready][n % 2];
+                dependent.dependencies = vec![crate::test_utils::issue_id(0)];
+                crate::commands::test_helpers::seed_issue(&executor.storage, dependent);
+            });
+            let (deleted, reads) = crate::domain::queries::count_repository_reads(|| {
+                executor
+                    .issues()
+                    .delete_issue(&IssueIdPrefix::from(&crate::test_utils::issue_id(0)), true)
+            });
+            deleted.unwrap();
+            reads.lookups
+        };
+
+        let [small, medium, large] = [8, 16, 32].map(lookups);
+        assert!(medium > small);
+        assert_eq!(large - medium, 2 * (medium - small));
+    }
+
+    #[test]
     fn test_delete_issue_publishes_no_update_for_issues_that_do_not_depend_on_it() {
         let storage = InMemoryStorage::new();
         seed_scenario_gates(&storage);

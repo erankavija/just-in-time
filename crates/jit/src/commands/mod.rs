@@ -1478,17 +1478,9 @@ fn derive_state_transition(
         if !rules.is_empty() {
             use crate::graph::Direction;
 
-            let replaced = evidence
-                .issues
-                .replaced()
-                .iter()
-                .chain(std::iter::once(&projected))
-                .cloned()
-                .collect::<Vec<_>>();
-            let projected_issues = evidence
-                .issues
-                .index()
-                .with(&replaced, evidence.issues.removed());
+            let mut layered = crate::domain::queries::IssueIndex::over(evidence.issues);
+            layered.replace(projected.clone());
+            let projected_issues = layered.view();
             let slice = std::iter::once(&projected)
                 .chain(projected_issues.reach(&projected.id, Direction::Dependents, |_| true))
                 .chain(projected_issues.reach(&projected.id, Direction::Dependencies, |_| true))
@@ -1595,15 +1587,15 @@ struct DerivedReadiness {
     intents: Vec<crate::repository_state::MutationIntent>,
     /// The first promotion a graph rule refused, reported after apply.
     error_after_apply: Option<crate::errors::TransitionBlockedError>,
+    /// The ids whose corrected record is among the intents.
+    corrected: std::collections::HashSet<IssueId>,
 }
 
 impl DerivedReadiness {
     /// Whether `id`'s corrected record is among the intents, so the caller
     /// publishes no record of its own for it.
     fn corrects(&self, id: &IssueId) -> bool {
-        self.intents.iter().any(|intent| {
-            matches!(intent, crate::repository_state::MutationIntent::UpdateIssue { issue } if &issue.id == id)
-        })
+        self.corrected.contains(id)
     }
 }
 
@@ -1630,14 +1622,13 @@ fn derive_corrected_readiness(
 ) -> Result<DerivedReadiness> {
     use crate::repository_state::MutationIntent;
 
-    let mut corrected_issues = projected.replaced().to_vec();
+    let mut corrected_issues = crate::domain::queries::IssueIndex::over(projected);
+    let mut corrected_ids = std::collections::HashSet::new();
     let mut events = Vec::new();
     let mut updates = Vec::new();
     let mut error_after_apply = None;
     for (id, correction) in corrections {
-        let issues = projected
-            .index()
-            .with(&corrected_issues, projected.removed());
+        let issues = corrected_issues.view();
         let issue = issues
             .get(&id)
             .cloned()
@@ -1680,7 +1671,8 @@ fn derive_corrected_readiness(
             }
         };
         if let Some(corrected) = corrected {
-            corrected_issues.push(corrected.clone());
+            corrected_ids.insert(corrected.id.clone());
+            corrected_issues.replace(corrected.clone());
             updates.push(MutationIntent::UpdateIssue {
                 issue: Box::new(corrected),
             });
@@ -1697,6 +1689,7 @@ fn derive_corrected_readiness(
     Ok(DerivedReadiness {
         intents: updates,
         error_after_apply,
+        corrected: corrected_ids,
     })
 }
 
@@ -1709,9 +1702,12 @@ fn derive_dependent_readiness(
     removed: &[IssueId],
     graph: &CapturedGraphEvidence<'_>,
 ) -> Result<DerivedReadiness> {
-    let replaced = [base.replaced(), updated].concat();
-    let removals = [base.removed(), removed].concat();
-    let projected = base.index().with(&replaced, &removals);
+    let mut changed = crate::domain::queries::IssueIndex::over(base);
+    updated
+        .iter()
+        .for_each(|issue| changed.replace(issue.clone()));
+    removed.iter().for_each(|id| changed.remove(id));
+    let projected = changed.view();
     let changes = updated
         .iter()
         .map(|issue| &issue.id)
