@@ -27268,3 +27268,10 @@
 {"gate_key":"code-review","id":"2051ac24-6131-425c-9bdf-7842e6888498","issue_id":"6575afb3-d389-48fa-9e76-70ea872168cf","timestamp":"2026-11-21T08:19:00.541474465Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"f5aaffdd-668a-4c7a-81e2-2dd7ea6f4000","issue_id":"6575afb3-d389-48fa-9e76-70ea872168cf","timestamp":"2026-11-21T08:19:10.082660762Z","to":"done","type":"issue_state_changed"}
 {"id":"1be23f49-a95a-4d5f-ab8a-ce49ffbfff3e","issue_id":"6575afb3-d389-48fa-9e76-70ea872168cf","timestamp":"2026-11-21T08:19:10.082660762Z","type":"issue_completed"}
+{"from":"ready","id":"654c1f37-4202-4193-b2ea-4e67c089aefa","issue_id":"0119433b-5379-40bb-a837-21482bd0813a","timestamp":"2026-11-21T08:20:34.461308397Z","to":"rejected","type":"issue_state_changed"}
+{"from":"ready","id":"14446f44-ae45-4a58-84a6-f9a7e44f6ae1","issue_id":"d751b190-e38f-47de-9425-8a2e93a11a05","timestamp":"2026-11-21T08:20:34.554019450Z","to":"rejected","type":"issue_state_changed"}
+{"from":"ready","id":"01bf566a-02b5-4e4d-b813-bd2a442e0ebb","issue_id":"bb03df0a-65c7-496a-bb09-2620eb253fd5","timestamp":"2026-11-21T08:20:46.863044066Z","to":"backlog","type":"issue_state_changed"}
+{"fields":["dependencies"],"id":"b1c66fbd-47a8-49a0-98d5-0751be9d965f","issue_id":"bb03df0a-65c7-496a-bb09-2620eb253fd5","timestamp":"2026-11-21T08:20:46.863044066Z","type":"issue_updated","updated_by":"dependency-add"}
+{"id":"6cf0f177-0353-4af5-8941-b591d2ba230c","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","new_count":61,"old_count":62,"removed_deps":["ea7c70e5-87fe-46fc-986e-fb904b1c70c0"],"timestamp":"2026-11-21T08:20:46.863044066Z","type":"dependency_reduced"}
+{"fields":["dependencies"],"id":"9d76e84d-52e1-4576-b585-ff134d814d36","issue_id":"bb03df0a-65c7-496a-bb09-2620eb253fd5","timestamp":"2026-11-21T08:20:46.960002583Z","type":"issue_updated","updated_by":"dependency-add"}
+{"id":"b0f287d7-6422-48b6-bd78-b94f7d19969a","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","new_count":60,"old_count":61,"removed_deps":["bba2903f-10ea-4721-ac0d-18c611b9d9de"],"timestamp":"2026-11-21T08:20:46.960002583Z","type":"dependency_reduced"}

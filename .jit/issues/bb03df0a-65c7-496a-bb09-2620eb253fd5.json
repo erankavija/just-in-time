@@ -16,10 +16,12 @@
     "9876a23a-8535-45ad-83f8-ca237f017e70",
     "a122b9b3-0f2a-49bd-bbcf-7dce34703dea",
     "b697a3f7-ef84-4452-9b13-c8274f6abe4a",
+    "bba2903f-10ea-4721-ac0d-18c611b9d9de",
     "c5c324df-662e-45cb-978e-b90d74280c62",
     "c639cfb5-8356-4c54-b45c-860064432560",
     "c780514e-8491-40a7-8844-3974bba91257",
     "df129d9e-c795-4d92-9ee5-ffd776339252",
+    "ea7c70e5-87fe-46fc-986e-fb904b1c70c0",
     "eeee8a1a-84ee-49e6-a5d0-0b41268259cf",
     "ef118aea-51b4-452b-9aba-fa2bcdf64b9c",
     "f1dc843a-06ef-42a1-9e8e-4e38e60168ef",
@@ -54,5 +56,5 @@
   "priority": "critical",
   "state": "backlog",
   "title": "Cut the v1.0.0 tag and verify the published release",
-  "updated_at": "2026-11-04T23:46:58.379282303Z"
+  "updated_at": "2026-11-21T08:20:46.960002583Z"
 }

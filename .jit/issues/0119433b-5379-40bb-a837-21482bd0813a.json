@@ -15,10 +15,11 @@
   "labels": [
     "milestone:v1.0",
     "component:core",
-    "type:bug"
+    "type:bug",
+    "resolution:obsolete"
   ],
   "priority": "high",
-  "state": "ready",
+  "state": "rejected",
   "title": "Container archive plans treat an outside owner's embedded artifact as ownerless",
-  "updated_at": "2026-11-06T06:09:48.199882471Z"
+  "updated_at": "2026-11-21T08:20:34.461308397Z"
 }

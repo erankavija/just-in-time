@@ -16,10 +16,11 @@
     "milestone:v1.0",
     "component:core",
     "component:docs",
-    "type:bug"
+    "type:bug",
+    "resolution:obsolete"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "rejected",
   "title": "Archive citation scan misses path citations with a line suffix",
-  "updated_at": "2026-11-06T06:09:48.315534027Z"
+  "updated_at": "2026-11-21T08:20:34.554019450Z"
 }
