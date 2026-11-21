@@ -11,7 +11,20 @@
     "docs-mechanical",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "code-review": {
+      "run_id": "973b91c3-9f16-473c-bb12-7a3290c3f267",
+      "status": "failed",
+      "updated_at": "2026-11-21T07:06:47.428365920Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "0e08849a-5b18-459d-b1e3-df80fff348af",
+      "status": "passed",
+      "updated_at": "2026-11-21T07:02:54.621871168Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "fe660f27-9d1e-4e4c-9254-29ce4ce7dd66",
   "labels": [
     "epic:graph-engine",
@@ -24,5 +37,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Graph-engine evidence keeps its raw outputs and two pages match the delivered behaviour",
-  "updated_at": "2026-11-21T06:49:43.849732371Z"
+  "updated_at": "2026-11-21T07:06:47.428365920Z"
 }

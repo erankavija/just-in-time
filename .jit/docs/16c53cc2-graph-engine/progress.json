@@ -98,7 +98,7 @@
           "id": "fe660f27-9d1e-4e4c-9254-29ce4ce7dd66",
           "short_id": "fe660f27",
           "title": "Graph-engine evidence keeps its raw outputs and two pages match the delivered behaviour",
-          "status": "in_progress"
+          "status": "rework-1 (merged 25a48d52f; docs-mechanical passed; code-review F1: wrong proptest regression-seed location in dev/TESTING.md)"
         }
       ]
     }
@@ -126,7 +126,8 @@
     "25b58c05": 3,
     "3788798d": 2,
     "93c58b0d": 1,
-    "7a794c55": 1
+    "7a794c55": 1,
+    "fe660f27": 1
   },
   "surfaced_pitfalls": [
     "Wire cost-slope gate onto every unfinished graph task when 5d151a98 is done (DEC-16).",
@@ -139,7 +140,8 @@
     "gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed failed once in the 3788798d cargo-ci gate under host load (5 workers); timing-sensitive, outside this epic. Rerun before treating a cargo-ci failure on it as a verdict; report to steward if it repeats.",
     "Main-tree lock (steward protocol 2026-11-21): L=/home/vkaskivuo/Projects/just-in-time/.git/main-tree.lock. Gate evaluations and cargo on the main checkout run under `flock -s L`; git merge, rebase, reset or fix-up commits touching tracked source run under `flock -x L`. Tracker-only .jit commits need no lock. Hold the lock only around the command. A compile error in a file the change did not touch is the merge race: rerun under the lock.",
     "8fe33d1d code-review advisory (non-blocking): redundant comment `// Collect the flat occurrence IDs.` at crates/jit/tests/cli_query_graph/graph_depth_tests.rs:53 (@/inv/essential-code-prose). Remove in the next task that touches the file or in the evidence task.",
-    "8fe33d1d: the 100k-chain harness test took over 6 s (the integration slow period) under host load 24; about 3.9 s quiet. Watch under the test-timing gate."
+    "8fe33d1d: the 100k-chain harness test took over 6 s (the integration slow period) under host load 24; about 3.9 s quiet. Watch under the test-timing gate.",
+    "Orphan file crates/jit/tests/fast_issue/short_hash_tests.proptest-regressions has no property test left to replay (found by fe660f27, which may not edit crates/). Follow-up outside this epic; report to the steward in the completion report."
   ],
   "started_at": "2026-11-21",
   "dispatches": [
