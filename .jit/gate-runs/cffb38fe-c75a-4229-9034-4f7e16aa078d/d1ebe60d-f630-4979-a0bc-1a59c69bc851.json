@@ -1,0 +1,26 @@
+{
+  "branch": null,
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": null,
+  "completed_at": "2026-11-21T01:54:22.501417653Z",
+  "duration_ms": 0,
+  "evaluation_stability": "stable",
+  "exit_code": null,
+  "gate_key": "cargo-ci",
+  "inputs_digest": "653c2fb14e66b7d1facabe67779a9dda3c6625a0a41e600ddc5c13fc12a15c33",
+  "issue_id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
+  "message": null,
+  "origin": {
+    "derivation": "reused",
+    "source_issue": "eeccfa43-4b2b-4912-9403-8268ce77c2ba",
+    "source_run": "edf2a288-1616-4f7d-9874-6ad62edd45aa"
+  },
+  "run_id": "d1ebe60d-f630-4979-a0bc-1a59c69bc851",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:54:22.501417653Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": ""
+}

@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "edf2a288-1616-4f7d-9874-6ad62edd45aa",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:54:21.251022703Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "073d25f9-c546-46cb-91a9-1fb9c652cb7c",
+      "status": "failed",
+      "updated_at": "2026-11-21T01:55:59.517852904Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "94e77688-e01d-4198-ad2a-eb066716df53",
+      "status": "failed",
+      "updated_at": "2026-11-21T01:57:35.253605667Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "9c99d171-6d32-43cd-b605-8c186cbb781f",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:54:22.328067664Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "eeccfa43-4b2b-4912-9403-8268ce77c2ba",
   "labels": [
     "type:task",
@@ -33,5 +58,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Record rejection reasons under the namespace declared for that role",
-  "updated_at": "2026-11-21T01:24:51.570036850Z"
+  "updated_at": "2026-11-21T01:57:35.253605667Z"
 }

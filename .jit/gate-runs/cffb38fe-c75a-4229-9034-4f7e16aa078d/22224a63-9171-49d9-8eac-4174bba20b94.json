@@ -1,0 +1,54 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "3103fd49c04f3828821373eb86ad89e7546d17e4",
+  "completed_at": "2026-11-21T01:56:07.436614005Z",
+  "duration_ms": 192408,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/templates.rs",
+        "id": "F1",
+        "line": 917,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/cffb38fe/requirement/REQ-01",
+          "@/invariant/one-computation"
+        ],
+        "severity": "medium",
+        "summary": "Criteria expansion hardcodes Markdown and silently omits declared items in HTML or XML containers; use the shared content_parser_for selection."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/templates.rs",
+        "id": "F2",
+        "line": 919,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/cffb38fe/requirement/REQ-01"
+        ],
+        "severity": "medium",
+        "summary": "Criteria expansion emits flattened item text, stripping source markup and link destinations instead of preserving source text."
+      }
+    ],
+    "summary": "Criteria expansion ignores configured content formats and does not preserve source text.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "22224a63-9171-49d9-8eac-4174bba20b94",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:52:55.028369402Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 7045 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fbce-79aa-7113-8896-e1e270fb60ef\n--------\nuser\n--- 7032 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: jit:cffb38fe — dfc99a2a3, edb1dd5ff, 4cdd25543, b11fa62ef; uncommitted changes excluded.\nPolicy sources: AGENTS.md.\nResolved items: .jit/invariants.toml — @/invariant/domain-agnostic, @/invariant/canonical-cutover, @/invariant/one-computation, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/architecture-dependency-direction, @/invariant/shared-test-contracts, @/invariant/semantic-test-assertions; issue descriptions — @/issue/cffb38fe/requirement/REQ-01, @/issue/cffb38fe/requirement/REQ-02, @/issue/cffb38fe/requirement/REQ-03, @/issue/cffb38fe/requirement/REQ-04, @/issue/cffb38fe/requirement/REQ-05, @/issue/cffb38fe/requirement/REQ-06, @/issue/f368ce3d/requirement/REQ-01, @/issue/f368ce3d/requirement/REQ-04, @/issue/f368ce3d/requirement/REQ-13; .jit/gates.toml — @/gate/jit-validate.\nGate evidence: cargo-ci=pending; doc-review=pending; docs-mechanical=pending; all exit_code=null and last_run_at=null; ancestry unavailable.\nTruncation recovery: narrower policy, parser, projection, item-indexing, merge-patch, template-caller, and investigation reads recovered all relevant omitted evidence.\n\n1. **F1 — Medium, blocking, issue-impact: Criteria expansion ignores the configured content format.** [templates.rs:917](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/templates.rs:917) always passes `MarkdownContentParser`. An HTML container containing `<h2>Acceptance</h2><ul><li>[must] AC-1: ship</li></ul>` therefore expands to nothing, although item lookup recognizes it through `content_parser_for` (`commands/item.rs:432`). Resolve the parser from the issue override and captured repository default, then pass it into expansion. This violates REQ-01 and bypasses the shared parser-selection mechanism.\n\n2. **F2 — Medium, blocking, issue-impact: Expansion loses the items’ source text.** [templates.rs:919](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/templates.rs:919) emits `item.text`, which the Markdown parser constructs from flattened text events. For example, ``[must] AC-1: use `--json`; see [spec](docs/spec.md)`` becomes `[must] AC-1: use --json; see spec`, losing code delimiters and the link destination. The existing parser test at `document/parser/markdown.rs:187` confirms this flattening. Preserve original item text or source spans through the shared extraction path to satisfy REQ-01.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Criteria expansion ignores configured content formats and does not preserve source text.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Criteria expansion hardcodes Markdown and silently omits declared items in HTML or XML containers; use the shared content_parser_for selection.\",\"file\":\"crates/jit/src/templates.rs\",\"line\":917,\"references\":[\"@/issue/cffb38fe/requirement/REQ-01\",\"@/invariant/one-computation\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Criteria expansion emits flattened item text, stripping source markup and link destinations instead of preserving source text.\",\"file\":\"crates/jit/src/templates.rs\",\"line\":919,\"references\":[\"@/issue/cffb38fe/requirement/REQ-01\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
