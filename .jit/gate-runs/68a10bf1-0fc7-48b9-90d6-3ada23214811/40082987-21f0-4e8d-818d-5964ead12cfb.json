@@ -1,0 +1,53 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "2ec715aef3cea71d5c262a0d8f4c42ef9aa00969",
+  "completed_at": "2026-11-21T23:13:48.688245057Z",
+  "duration_ms": 117501,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/storage/json.rs",
+        "id": "F1",
+        "line": 741,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/68a10bf1/requirement/REQ-01"
+        ],
+        "severity": "high",
+        "summary": "REQ-01 remains unimplemented: mutations still create and retain the worktree-root bootstrap lock."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/reference/storage-format.md",
+        "id": "F2",
+        "line": 60,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/68a10bf1/requirement/REQ-04"
+        ],
+        "severity": "medium",
+        "summary": "REQ-04 remains unmet: the storage reference omits the root .gitattributes file and its versioned status."
+      }
+    ],
+    "summary": "Tracker-only commits leave the stageable bootstrap lock and required storage documentation unresolved.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "68a10bf1-0fc7-48b9-90d6-3ada23214811",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "40082987-21f0-4e8d-818d-5964ead12cfb",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T23:11:51.187184250Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 3150 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a20061-6033-7d11-8f32-baff81a0b989\n--------\nuser\n--- 3137 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:68a10bf1` → `9328748e6`, `ebda313e1`, `543d01d26`; individual patches contain tracker updates only\nPolicy sources: `AGENTS.md`\nResolved items: `@/issue/68a10bf1/requirement/REQ-01`, `@/issue/68a10bf1/requirement/REQ-02`, `@/issue/68a10bf1/requirement/REQ-03`, `@/issue/68a10bf1/requirement/REQ-04` → issue description; `@/charter/D-18` → `dev/vision/9db27a3a-charter.md`; `@/invariant/atomic-writes`, `@/invariant/orthogonal-tests` → `.jit/invariants.toml`; `@/gate/cargo-ci` → `.jit/gates.toml`\nGate evidence: cargo-ci=pending, exit_code=null, ancestry unavailable; code-review=pending per read-only issue status; prior findings=none\nTruncation recovery: narrower reads recovered applicable policy, configuration, storage reference, lock implementation, mutation sessions, charter, and initialization tests; unrelated capture-test search hits excluded\n\nREQ-02 retains serialization before repository discovery (`repository_state_store.rs:1154`). REQ-03 retains data-root-only ignore handling (`initialize.rs:415`). No mutating diagnostics were run.\n\n1. **F1 — High · blocking · issue-impact: REQ-01 remains unimplemented.** `crates/jit/src/storage/json.rs:741` still acquires `.jit-bootstrap.lock` directly under the worktree root. Acquisition creates the file (`storage/lock.rs:559`), and release removes only metadata (`storage/lock.rs:247`). A fresh checkout therefore still retains the stageable machine-local lock after initialization and subsequent mutations. None of the tagged commits implements its removal or relocation. References: `@/issue/68a10bf1/requirement/REQ-01`.\n\n2. **F2 — Medium · blocking · issue-impact: REQ-04’s outside-root file inventory is incomplete.** `docs/reference/storage-format.md:60` documents runtime files and locks but never names `.gitattributes`. Initialization explicitly creates that worktree-root file (`repository_state/initialize.rs:773`), as acknowledged by the issue’s steward amendment. The reference must identify it and its versioned status. References: `@/issue/68a10bf1/requirement/REQ-04`.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Tracker-only commits leave the stageable bootstrap lock and required storage documentation unresolved.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"REQ-01 remains unimplemented: mutations still create and retain the worktree-root bootstrap lock.\",\"file\":\"crates/jit/src/storage/json.rs\",\"line\":741,\"references\":[\"@/issue/68a10bf1/requirement/REQ-01\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"REQ-04 remains unmet: the storage reference omits the root .gitattributes file and its versioned status.\",\"file\":\"docs/reference/storage-format.md\",\"line\":60,\"references\":[\"@/issue/68a10bf1/requirement/REQ-04\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

@@ -6,19 +6,33 @@
   "dependencies": [],
   "description": "After `jit init` in a fresh Git repository, `git add -A` stages the bootstrap lock, a machine-local file left at the worktree root.\n\n## Background\n\nEvery mutation takes `.jit-bootstrap.lock` beside the data root (`BOOTSTRAP_LOCK_FILE`, `crates/jit/src/repository_state/path.rs`) as the predecessor of the repository write lock, and the file stays behind. It sits outside the data root, so the engine-owned region of `.jit/.gitignore` cannot exclude it, and jit writes no ignore file outside the data root (ea1745ee REQ-02). Reproduced on main `6b69a7564`: `git init`, `jit init`, one `jit issue create`, then `git add -A -n` lists `.jit-bootstrap.lock`.\n\n## Success Criteria\n\n- [hard] REQ-01: After `jit init` and any later jit command in a fresh repository under version control, `git add -A` stages no machine-local file outside the data root.\n- [hard] REQ-02: Two concurrent first initializations of one worktree still serialize: one creates the store and the other observes it complete.\n- [hard] REQ-03: jit reads and writes no ignore file outside the data root.\n- [hard] REQ-04: The storage-format reference names every file jit creates outside the data root and whether it is versioned, or states that there is none.\n\n## Notes\n\n- Preferred remedy (`@/charter/D-18`): leave no lock file at the worktree root, by removing it once bootstrap completes or by taking the lock somewhere already ignored. Writing an adopter's root `.gitignore` is excluded by REQ-03.\n- Found by the ea1745ee lead.\n- Steward amendment 2026-11-22: REQ-01 and REQ-04 distinguish machine-local files from versioned ones; `jit init` writes `.gitattributes` at the worktree root on purpose.\n",
   "documents": [],
+  "done_at": "2026-11-21T23:20:04.739453187Z",
   "first_ready_at": "2026-11-21T22:34:58.402834045Z",
   "gates_required": [
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "a18c25b6-8a2e-4b40-a2ba-d1d800d742fa",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:17:26.472339950Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "f6293d40-143a-47f5-9e78-4d71e81c3b77",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:20:04.633994134Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "68a10bf1-0fc7-48b9-90d6-3ada23214811",
   "labels": [
     "type:bug",
     "milestone:v1.0"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Initialization leaves no stageable lock file at the worktree root",
-  "updated_at": "2026-11-21T22:43:27.733472715Z"
+  "updated_at": "2026-11-21T23:20:04.739453187Z"
 }
