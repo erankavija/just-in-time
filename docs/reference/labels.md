@@ -159,6 +159,7 @@ examples = ["team:backend", "team:platform"]
 [namespaces.resolution]
 description = "Reason for issue closure (used with rejected state)."
 unique = true
+role = "rejection-reason"
 examples = ["resolution:wont-fix", "resolution:duplicate"]
 
 [namespaces.enforces]
@@ -178,6 +179,7 @@ Each `[namespaces.<name>]` table declares TAXONOMY only:
 - **description** (string, required): Human-readable purpose, shown by `jit config show` and the web UI.
 - **unique** (bool, required): If true, an issue can carry at most one label from this namespace. Drives the `namespace-unique-<ns>` rule.
 - **examples** (list of string, optional): Documentation-only examples; not enforced.
+- **role** (string, optional): The engine role the namespace fills. `rejection-reason` makes it the namespace `jit issue reject --reason` records its label in; see [`[namespaces.*]`](configuration.md#namespaces).
 
 To add a namespace, add a `[namespaces.<name>]` table to `.jit/config.toml`. To
 retire one, delete its table once no issue carries a label from it — `jit validate`
@@ -696,7 +698,7 @@ bare repository has none until it applies a package or authors its own registry.
 | `component:*` | ❌ No | `component:backend`, `component:frontend` | Technical area |
 | `team:*` | ✅ Yes | `team:platform`, `team:api` | Owning team |
 | `priority:*` | ✅ Yes | `priority:p0`, `priority:p1` | Priority level |
-| `resolution:*` | ✅ Yes | `resolution:wont-fix` | Reason for closure |
+| `resolution:*` | ✅ Yes | `resolution:wont-fix` | Reason for closure; declares `role = "rejection-reason"` |
 | `enforces:*` | ❌ No | `enforces:@/rule/label-format` | Item this issue enforces |
 
 ### DO's and DON'Ts

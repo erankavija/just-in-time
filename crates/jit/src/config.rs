@@ -286,6 +286,8 @@ pub struct NamespaceConfig {
     pub unique: bool,
     /// Example labels (optional, for documentation).
     pub examples: Option<Vec<String>>,
+    /// The engine role this namespace fills, if any.
+    pub role: Option<crate::domain::NamespaceRole>,
 }
 
 /// One addressable item-kind declaration from `[item_kinds.<name>]`.
@@ -1603,6 +1605,23 @@ unique = false
 
         let component_ns = &namespaces["component"];
         assert!(component_ns.examples.is_none());
+    }
+
+    #[test]
+    fn test_parse_namespace_role_rejects_unknown_value_naming_accepted_values() {
+        let error = toml::from_str::<JitConfig>(
+            "[namespaces.closure]\ndescription = \"Closure\"\nunique = true\nrole = \"closure-reason\"\n",
+        )
+        .unwrap_err()
+        .to_string();
+
+        assert!(error.contains("closure-reason"), "{error}");
+        assert!(
+            crate::domain::NamespaceRole::ALL
+                .iter()
+                .all(|role| error.contains(role.as_str())),
+            "{error}"
+        );
     }
 
     #[test]

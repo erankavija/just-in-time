@@ -266,8 +266,12 @@ fn test_auto_transition_when_dependency_done() {
 // ============================================================================
 
 #[test]
-fn test_reject_convenience_command() {
-    let cli = JitCli::initialised().unwrap();
+fn test_reject_convenience_command_records_reason_under_the_default_profile_namespace() {
+    // The shipped `jit-default` profile declares the rejection-reason role on
+    // its `resolution` namespace.
+    let cli = JitCli::with_repository(
+        jit::test_utils::profiled_repository_fixture("jit-default", "packages").unwrap(),
+    );
 
     // Create an issue
     let task_id = cli
@@ -345,16 +349,10 @@ fn test_reject_without_reason() {
     let output = cli.command(["issue", "reject", &task_id]).output().unwrap();
     assert!(output.status.success());
 
-    // Verify state is Rejected but no resolution label
-    let output = cli
-        .command(["issue", "show", &task_id, "--json"])
-        .output()
-        .unwrap();
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
-        stdout.contains("\"state\":\"rejected\"") || stdout.contains("\"state\": \"rejected\"")
-    );
-    assert!(!stdout.contains("resolution:"));
+    // A repository declaring no rejection-reason namespace rejects without a label
+    let issue = cli.run_json(["issue", "show", &task_id]).unwrap();
+    assert_eq!(issue["state"], "rejected");
+    assert_eq!(issue["labels"], serde_json::json!([]));
 }
 
 #[test]
@@ -414,7 +412,7 @@ fn test_short_hash_with_json_flag() {
     assert!(output.status.success());
 
     let output = cli
-        .command(["issue", "reject", short_hash, "--reason", "test", "--json"])
+        .command(["issue", "reject", short_hash, "--json"])
         .output()
         .unwrap();
     assert!(output.status.success());

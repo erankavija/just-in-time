@@ -29,17 +29,21 @@ static LABEL_REGEX: OnceLock<Regex> = OnceLock::new();
 /// Namespace grammar shared by [`label_regex`] and [`validate_label_pattern`].
 const NAMESPACE_PATTERN: &str = "[a-z][a-z0-9-]*";
 
+/// Value grammar shared by [`label_regex`] and [`validate_label_value`].
+const VALUE_PATTERN: &str =
+    r"(?:[a-zA-Z0-9][a-zA-Z0-9._/-]*|@(?:[a-z][a-z0-9-]*)?(?:/[a-zA-Z0-9._-]+){2,})";
+
 static NAMESPACE_REGEX: OnceLock<Regex> = OnceLock::new();
+
+static VALUE_REGEX: OnceLock<Regex> = OnceLock::new();
 
 /// `pub(crate)` so `repository_state::default_rules::CANONICAL_LABEL_REGEX` (the write-path
 /// duplicate) can be tested against this compiled pattern's source string and
 /// kept in lockstep, rather than drifting behind a manual-sync comment.
 pub(crate) fn label_regex() -> &'static Regex {
     LABEL_REGEX.get_or_init(|| {
-        Regex::new(&format!(
-            r"^{NAMESPACE_PATTERN}:(?:[a-zA-Z0-9][a-zA-Z0-9._/-]*|@(?:[a-z][a-z0-9-]*)?(?:/[a-zA-Z0-9._-]+){{2,}})$"
-        ))
-        .expect("Label regex should compile")
+        Regex::new(&format!("^{NAMESPACE_PATTERN}:{VALUE_PATTERN}$"))
+            .expect("Label regex should compile")
     })
 }
 
@@ -108,20 +112,22 @@ pub fn parse_label(label: &str) -> Result<(String, String)> {
     Ok((parts[0].to_string(), parts[1].to_string()))
 }
 
-/// The `resolution:<reason>` label recording why an issue was rejected.
+/// Refuse a `value` that cannot follow a namespace in a label.
 ///
 /// # Errors
 ///
 /// Returns [`InvalidArgumentError`](crate::errors::InvalidArgumentError) naming
-/// the label-format constraint when `reason` cannot form a valid label value.
-pub fn resolution_label(reason: &str) -> Result<String> {
-    let label = format!("resolution:{reason}");
-    if label_regex().is_match(&label) {
-        return Ok(label);
+/// the label-format constraint.
+pub fn validate_label_value(value: &str) -> Result<()> {
+    let value_regex = VALUE_REGEX.get_or_init(|| {
+        Regex::new(&format!("^{VALUE_PATTERN}$")).expect("Label value regex should compile")
+    });
+    if value_regex.is_match(value) {
+        return Ok(());
     }
     Err(crate::errors::InvalidArgumentError::new(format!(
-        "--reason {reason:?} cannot form a valid label ('{label}'): a label value starts \
-         with a letter or digit and contains only letters, digits, '.', '_', '/' and '-' \
+        "{value:?} cannot form a valid label value: a label value starts with a letter or \
+         digit and contains only letters, digits, '.', '_', '/' and '-' \
          (@/invariant/label-format)"
     ))
     .into())
@@ -233,15 +239,15 @@ mod tests {
     }
 
     #[test]
-    fn test_resolution_label_accepts_a_token_and_refuses_what_cannot_form_a_label() {
-        assert_eq!(resolution_label("wont-fix").unwrap(), "resolution:wont-fix");
-        for reason in ["", "not needed", "Won't fix: dup.", "-lead", "a:b", "über"] {
-            let error = resolution_label(reason).unwrap_err();
+    fn test_validate_label_value_accepts_a_token_and_refuses_what_cannot_form_a_label() {
+        assert!(validate_label_value("wont-fix").is_ok());
+        for value in ["", "not needed", "Won't fix: dup.", "-lead", "a:b", "über"] {
+            let error = validate_label_value(value).unwrap_err();
             assert!(
                 error
                     .downcast_ref::<crate::errors::InvalidArgumentError>()
                     .is_some(),
-                "{reason:?} not refused as an invalid argument"
+                "{value:?} not refused as an invalid argument"
             );
             assert!(error.to_string().contains("label-format"));
         }
