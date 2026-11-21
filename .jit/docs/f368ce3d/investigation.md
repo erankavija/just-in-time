@@ -2,215 +2,229 @@
 
 > **Diátaxis Type:** Reference
 
-Fact base for planning epic f368ce3d, verified against HEAD `8ae117d30` (2026-11-06).
-The container's Background cites lines at `79c177fbd`; every reference below is current.
-"Production" means a `src/` file outside a `#[cfg(test)]` module, a `*_tests.rs` file,
-`test_*` support modules, and `cfg(any(test, feature = "test-support"))` items.
+Fact base for planning epic f368ce3d, verified against source at `ecf4712cb`
+(2026-11-21; `6aff22bd6`, which landed during verification, changes only
+tracker records). The container's Background cites lines at `79c177fbd`; every
+reference below is current. "Production" means a `src/` file outside a
+`#[cfg(test)]` module, a `*_tests.rs` file, `test_*`/`test_harness` modules,
+and `cfg(any(test, feature = "test-support"))` items. Paths are relative to
+`crates/jit/src/` unless they name another root. "a69e3988 branch" means
+`worktree-agent-a69e3988` at `62027f14b`, in progress and not on main.
 
 ## 1. Claim classification
 
-Counts: 35 claims (22 Background bullets, one implied-scope claim, 12 criteria):
-**already-done 8**, **valid-and-open 26**, **invalid-as-stated 1**.
+Counts: 35 claims (23 Background claims, 12 criteria):
+**already-done 10**, **valid-and-open 24**, **invalid-as-stated 1**.
+Sweep rows S1-S7 are classified in §3.1 (open 2, done 3, exempt 2).
 
 ### Background claims
 
 | # | Claim | Class | Evidence at HEAD |
 |---|---|---|---|
-| C1 | `issue reject --reason` writes `resolution:<reason>` | valid-and-open, moved | `labels.rs:108-125` `resolution_label` (`format!("resolution:{reason}")` at `:115`), called by `commands/issue.rs:1060` `reject_issue`; label appended by `CapturedFieldUpdate::rejection` (`commands/mod.rs:1323-1331`). |
-| C2 | `resolution` is declared by the default profile | valid-and-open | `profiles/jit-default/manifest.toml:161-169` (identity at `:164`). Neutral `jit init` writes only `[version]` and `[project]` (`repository_state/initialize.rs:58-60`, used at `commands/init.rs:271-276`), so a fresh repository declares no namespace. |
-| C3 | `extract_hard_criteria` collects literal `[hard]` lines | valid-and-open, moved | Now `templates.rs:946-955` (filter `starts_with("[hard]")` at `:952`), feeding `InterpolationContext` (`templates.rs:841-916`, token at `:906`). |
-| C4 | Markers are declared per item kind | valid-and-open | Field `ItemKindConfig::markers`, `config.rs:462-465`; resolved accessor `ItemKind::markers`, `domain/item.rs:859-862`. |
-| C5 | `LinkValidator::is_permanent_path` hardcodes `docs/`, `README.md`, `CONTRIBUTING.md`, `LICENSE`, `dev/architecture/` | valid-and-open | `document/link_validator.rs:199-211`, used at `:150-152` (comment at `:151` repeats the list). Declared registry: `DocumentationConfig::permanent_paths`, `config.rs:323-325`. |
-| C6 | `suggest_label_fix` always suggests `component:<label>` | valid-and-open (wording) | `labels.rs:128-136` suggests `type:<label>` **and** `component:<label>`, only for a colon-less label, never consulting the registry. The gap holds; "always" overstates the trigger. |
-| C7 | `query_strategic` falls back to levels 1-2 | valid-and-open, moved | `commands/query.rs:139-160`; fallback `:145-152` (`level <= 2` at `:150`). |
-| C8 | Web picks level 2 as cluster level | valid-and-open | `web/src/utils/subgraphClustering.ts:60-66` (`uniqueLevels.includes(2) ? 2 : …` at `:66`). |
-| C9 | `web/src/types/hierarchy.ts` repeats `level <= 2` | already-done | File deleted by `71343aef8` (jit:dc6fac0c). `web/src/types/` holds only `models.ts`, `subgraphCluster.ts`. |
-| C10 | Snapshot README lists `docs/`, `dev/` | valid-and-open, moved | `commands/snapshot.rs:396-447` `generate_readme`; `docs/` at `:428`, `dev/` at `:429`. |
-| C11 | Production reads `JIT_TEST_MODE` at three sites | already-done | No reader in `crates/`, `web/`, `scripts/`, `docs/`, `.github/`, `.jit/gates.toml`, `dev/TESTING.md`. Removed by `c03850c61` (claims-index check, `test_mode.rs`) and `b27d75188` (guard test-mode branch). Only historical `.jit/` records mention it. |
-| C12 | Guard runs on gate define, update, remove | valid-and-open | Three call sites: `commands/gate.rs:1144` (`define_gate`), `:1241` (`update_gate`), `:1260` (`remove_gate_definition`). The Background's fourth line no longer exists. |
-| C13 | Guard compares `HEAD` with literal `origin/main` | valid-and-open | `commands/worktree.rs:108-126` `require_common_history_with_main`; literal at `:114`, message `:118-123`. |
-| C14 | Guard spawns git in the process working directory | already-done | Runs `GitCheckout::compare_with_base` (`storage/git.rs:395-429`) on `require_worktree_paths()?.git()`; `Git::run` passes `-C <worktree_root>` (`storage/git.rs:141`). CLI supplies paths from the selected data root (`commands/bootstrap.rs:75-199`). Done by fb5e8e8d / 7984d807. |
-| C15 | Guard rustdoc claims a `cfg(test)` skip | already-done | Rustdoc `worktree.rs:108-109` describes the code; no `cfg(test)` wording remains. |
-| C16 | Public doctest sets `JIT_TEST_MODE` | already-done | `update_gate` doctest `gate.rs:1196-1231` uses an in-memory executor whose default `WorktreePaths::non_git` (`commands/mod.rs:2690-2708`) skips the guard; no env var. |
-| C17 | `validate --branch-drift` hardcodes `origin/main` | valid-and-open | `commands/validate.rs:1190-1229` (literal at `:1208`, messages `:1210`, `:1213`, `:1220-1223`). Process-cwd part already done (uses `write_checkout()`). |
-| C18 | Help text names `origin/main` | valid-and-open, moved | `cli.rs:257-262` (`ValidateArgs::branch_drift`). |
-| C19 | Drift message names `origin/main` | valid-and-open, moved | `main.rs:7549` gone; now `output/validate.rs:152` ("Branch is up-to-date with origin/main"). |
-| C20 | Shipped pre-commit compares against `origin/main` or `main` | valid-and-open, moved | `scripts/hooks/pre-commit:24-37`; embedded by `commands/hooks.rs:7` `include_str!`. |
-| C21 | Config accepts `[global_operations] require_main_history`, `allowed_branches` | already-done | Removed by `e30502eb5` (jit:af9a5509); no match in `crates/`, `docs/`, `profiles/`, `.jit/config.toml`. |
-| C22 | `type` namespace, per-level default icons and storage paths are mechanism vocabulary | already-done (holds, no work) | `labels.rs:166` `TYPE_NAMESPACE`; `type_icons.rs:23,50-72` (applies only to declared types); data-root paths `repository_state/path.rs:13-26`. |
-| C23 | (implied by REQ-01) `mcp-server/` holds production source | **invalid-as-stated** | Directory absent (`ls mcp-server` fails); retired per `@/charter/D-23`. |
+| C1 | `issue reject --reason` writes `resolution:<reason>` | valid-and-open | `labels.rs:108-125` `resolution_label` (`format!` at `:115`); called before capture by `commands/issue.rs:845` (`reject_issue`, `:836-853`); label carried as a pre-formed `String` by `CapturedFieldUpdate::rejection` (`commands/mod.rs:1347-1355`). A neutral repository (no namespace declared) records `resolution:duplicate` (observed with installed binary 1.0.0). |
+| C2 | `resolution` is declared by the default profile | valid-and-open | `profiles/jit-default/manifest.toml:160-168` (identity `:163`). Neutral `jit init` writes only `[version]` and `[project]` (`repository_state/initialize.rs:59,69-71`). This repository declares it at `.jit/config.toml:68-71`. |
+| C3 | `extract_hard_criteria` collects literal `[hard]` lines | valid-and-open | `templates.rs:886-895` (filter `:892`), scans the whole description; field `:795`, built at `:813`, token substituted at `:846`. |
+| C4 | Markers are declared per item kind | valid-and-open | `ItemKindConfig::markers` `config.rs:366`; resolved `ItemKind::markers` `domain/item.rs:860-862`; matching `marker_matches` `:924-929`. |
+| C5 | `LinkValidator::is_permanent_path` hardcodes `docs/`, `README.md`, `CONTRIBUTING.md`, `LICENSE`, `dev/architecture/` | valid-and-open | `document/link_validator.rs:215-227`, used at `:166-168` (comment `:167`). Effect: an untracked root-relative target under those prefixes is `Valid` instead of `Risky` (`:169-176`). The a69e3988 branch deletes `is_permanent_path`, `is_risky_path` and `LinkValidationResult::Risky`. |
+| C24 | A declared registry `DocumentationConfig::permanent_paths()` sits beside the list | **invalid-as-stated** | Removed by `029b6f9e8` (jit:0efc3ea2, archival removal). `DocumentationConfig` (`config.rs:270-276`) holds only `root`; no `permanent` key exists in `crates/`, `docs/`, `profiles/` or `.jit/config.toml`. |
+| C6 | `suggest_label_fix` always suggests `component:<label>` | valid-and-open (wording) | `labels.rs:128-136` suggests `type:<label>` **and** `component:<label>` for a colon-less label, never consulting the registry; neither namespace is declared in a neutral repository (observed). "Always" overstates the trigger. Dead branch `:139-142` (colon-less case returned at `:130`). |
+| C7 | `query_strategic` falls back to levels 1-2 | valid-and-open, moved | `commands/query.rs:159-170` inside `QueryOps::list_issues` (`level <= 2` at `:165`), reached as `jit issue list --strategic` (`cli.rs:968-970`); `jit query strategic` no longer exists. Pure `domain/queries.rs:825-840` returns empty for an empty type list (`:828`). |
+| C8 | Web picks level 2 as cluster level | valid-and-open | `web/src/utils/subgraphClustering.ts:62-66` (`uniqueLevels.includes(2) ? 2 : …` at `:66`). |
+| C9 | `web/src/types/hierarchy.ts` repeats `level <= 2` | already-done | Deleted; `web/src/types/` holds `models.ts`, `subgraphCluster.ts`. |
+| C10 | Snapshot README lists `docs/`, `dev/` | already-done | `snapshot export` and `commands/snapshot.rs` removed by `2092d3f13` (jit:f8077672, done). No README generator or `SnapshotManifest` exists in `crates/`. |
+| C11 | Production reads `JIT_TEST_MODE` at three sites | already-done | No reader in `crates/`, `web/`, `scripts/`, `docs/`; only `.jit/` records and `dev/archive/` mention it. Claims-index check deleted. |
+| C12 | Guard runs on gate define, update, remove | valid-and-open | `commands/gate.rs:1045` (`define_gate`), `:1142` (`update_gate`), `:1161` (`remove_gate_definition`). The a69e3988 branch deletes the three commands and the guard. |
+| C13 | Guard compares `HEAD` with literal `origin/main` | valid-and-open | `commands/worktree.rs:111-129` `require_common_history_with_main`; literal `:117`; message `:121-125`. |
+| C14 | Guard spawns git in the process working directory | already-done | Uses `require_worktree_paths()?.git()` (`worktree.rs:114`; `storage/worktree_paths.rs:367-370`); `compare_with_base` runs git at `self.worktree_root` (`storage/git.rs:376`). |
+| C15 | Guard rustdoc claims a `cfg(test)` skip | already-done | Rustdoc `worktree.rs:111-112` describes the code. |
+| C16 | Public doctest sets `JIT_TEST_MODE` | already-done | No `JIT_TEST_MODE` in `crates/`; default executor paths are `WorktreePaths::non_git` (`commands/mod.rs:2698-2715`), which skip the guard. |
+| C17 | `validate --branch-drift` hardcodes `origin/main` | valid-and-open | `commands/validate.rs:1552-1592` (literal `:1570`; messages `:1572`, `:1575`, `:1582-1585`; rustdoc `:1552-1556`). Runs on `code_checkout()` (`:1567`, `worktree_paths.rs:373-376`). |
+| C18 | Help text names `origin/main` | valid-and-open, moved | `cli.rs:215-220` (`ValidateArgs::branch_drift`). |
+| C19 | Drift message names `origin/main` | valid-and-open, moved | `output/validate.rs:152`. |
+| C20 | Shipped pre-commit compares against `origin/main` or `main` | valid-and-open | `scripts/hooks/pre-commit:24-37` (`:25-26` resolve `origin/main` then `main`; messages `:29-33`); embedded by `commands/hooks.rs:7` `include_str!`. |
+| C21 | Config accepts `[global_operations] require_main_history`, `allowed_branches` | already-done | No match in `crates/`, `docs/`, `profiles/`, `scripts/`, `.jit/config.toml`. |
+| C22 | `type` namespace, per-level default icons, storage paths are mechanism | already-done (holds, no work) | `labels.rs:166` `TYPE_NAMESPACE`; `type_icons.rs:15-23,54-73` (applies to declared types only); data-root `VirtualPath` constructors `repository_state/path.rs:129-160`. |
 
 ### Criteria
 
 | REQ | Class | Gap at HEAD |
 |---|---|---|
-| REQ-01 | valid-and-open | Background sites C1, C3, C5-C8, C10, C13, C17-C20 plus sweep findings S1, S2, S4-S7 (§3.1; S3 already done). `mcp-server/` scope is vacuous (C23). |
-| REQ-02 | valid-and-open | No declaration names a reason namespace; `reject_issue` writes `resolution:` unconditionally, bypassing rule enforcement (`issue.rs:1051-1054`; test `issue.rs:4362` `test_reject_issue_appends_resolution_label_unchecked`). |
-| REQ-04 | valid-and-open | `templates.rs:946-955` ignores declared markers and sections; see decision D3 (§8). |
-| REQ-05 | valid-and-open | `link_validator.rs:202-211` literal list; see decision D4 (§8). |
-| REQ-06 | valid-and-open | `labels.rs:130-136`; no registry reaches `validate_label`. |
-| REQ-07 | valid-and-open | `query.rs:143-153`. The domain function already returns empty for no types (`domain/queries.rs:307-323`, guard `:310-312`). |
-| REQ-08 | valid-and-open | `subgraphClustering.ts:66`; served `strategic_types` is fetched but discarded (`GraphView.tsx:587-592`). |
-| REQ-09 | valid-and-open | README text is a static template with two manifest counts (`snapshot.rs:396-447`). |
-| REQ-10 | **already-done** | See C11, C14, C16. The guard runs only when the caller supplies git `WorktreePaths` (`commands/mod.rs:2678-2708`); the claims-index check is deleted. Test owner: `gate.rs:1519-1579` `test_gate_registry_guard_maps_supplied_checkout_comparisons` sets paths via `with_worktree_paths`. |
-| REQ-11 | valid-and-open | Invocation-repository part done for guard and drift; base literal remains in all three comparisons; no declaration exists. Hook runs git in its own repository (git hooks run in the checkout) but falls back to `main`. |
-| REQ-12 | valid-and-open | `cfg(test)` part done; `origin/main` claims remain at `worktree.rs:108-109,120-122`, `validate.rs:1190-1193`, `cli.rs:257`, `output/validate.rs:152`, `pre-commit:2,29-33`. Inaccurate hook descriptions: `cli.rs:2600,2605` and `commands/hooks.rs:9,16` say the hook "validates branch drift"; it gates `.jit/config.toml`/`.jit/gates.toml` commits. Comments `gate.rs:1143,1240,1259` say "common history with main". |
-| REQ-13 | valid-and-open | No test exercises these sites over declarations differing from this repository's. |
+| REQ-01 | valid-and-open | Sites C1, C3, C5, C6, C7, C8, C13, C17-C20 and sweep S2, S7 (§3.1). |
+| REQ-02 | valid-and-open | No declaration names a reason namespace; `reject_issue` forms `resolution:` before the captured attempt (`issue.rs:845`) and the rejection bypasses rule enforcement (`issue.rs:836-839`). |
+| REQ-04 | valid-and-open | Token is `{container.hard_criteria}` (`templates.rs:846`); must become `{container.criteria}` with no alias, expanded from declared kinds' markers and sections instead of `[hard]` (`:886-895`). |
+| REQ-05 | valid-and-open | Hardcoded list (C5); no declaration exists to read (C24). Met by deletion if REQ-05 is amended (§8 D4). |
+| REQ-06 | valid-and-open | `labels.rs:128-136`; no registry reaches `validate_label` (`:50-63`) or `validate_label_pattern` (`:73-90`). |
+| REQ-07 | valid-and-open | `commands/query.rs:161-168`; `docs/reference/cli-commands.md:2134-2135` documents the fallback. |
+| REQ-08 | valid-and-open | `subgraphClustering.ts:66`, `clusteredGraphLayout.ts:68` (`primaryContainerLevel + 1`); served `strategic_types` fetched and dropped (`web/src/components/Graph/GraphView.tsx:587-592`). |
+| REQ-09 | **already-done** | Vacuous: no snapshot or README exists (C10). |
+| REQ-10 | **already-done** | C11, C14, C16. Guard runs only with caller-supplied git `WorktreePaths` (`commands/mod.rs:2668-2671`); claims-index check deleted. Every production env read is product input (§3.10). |
+| REQ-11 | valid-and-open | No base-branch declaration; literals in guard (C13, deleted on a69e3988 branch), drift (C17) and hook (C20). Guard and drift already run git against the invocation's repository. |
+| REQ-12 | valid-and-open | `origin/main` claims: `worktree.rs:111-112,121-125`; `validate.rs:1552-1556`; `cli.rs:215`; `output/validate.rs:152`; `scripts/hooks/pre-commit:2-3,29-33`; `scripts/hooks/README.md:8-9`. Hook described as "branch-drift validation": `cli.rs:2021,2026`, `commands/hooks.rs:9,16`, `docs/reference/cli-commands.md:2980`; it gates commits of `.jit/config.toml`/`.jit/gates.toml`. Comments "common history with main": `gate.rs:1044,1141,1160`. |
+| REQ-13 | valid-and-open | No test exercises an open site over declarations differing from this repository's or over a repository declaring none (§3 per site). |
 
 ## 2. Prior art
 
 | Source | Fact recorded |
 |---|---|
-| 09974ad1 (done) | Added `GitCheckout::compare_with_base(base)`; Notes defer "which base branch, and whether they run" to this epic. |
-| fb5e8e8d (done) | Guard became executor method over `paths.git()` with base `origin/main`; on `BaseUnresolved`/`NoMergeBase` it allows. Deliberately `git()` not `write_checkout()`: "A relocated code checkout does not lend history to an external non-Git data store." |
-| 7984d807 (done) | Guards act on the served repository; removed test-mode branch. |
-| 2f563673 (done), commit `c03850c61` | Deleted claims-index replay, `JIT_TEST_MODE`, `test_mode.rs`. |
-| af9a5509 (done), commit `e30502eb5` | Removed `[global_operations]`, `[locks]`, `[events]`, `worktree.mode`. |
-| dc6fac0c, commit `71343aef8` | Removed orphaned `web/src/types/hierarchy.ts`. |
-| d91ea408 (done) | Web consumes served `type`, `parent`, `children`, `cluster`, `rank`; no client parses `type:`. |
-| 0cce1a44 (done) | `query strategic` checks the `type:` label, not membership labels. |
-| 5f71a48d, da12ad66 (done) | `--reason` that cannot form a label is refused before write (`labels.rs:114-125`). |
-| `dev/active/f4d9502a-git-cli-module/plan.md:56`, `investigation.md:43,86,214` | Base branch and whether guard/drift run are this epic's decision. |
-| `graph/hierarchy.rs:94-100` (module rustdoc) | Records the "deliberate divergence": web clusters at level 2, core `cluster` is the strategic root. A REQ-08 consumer. |
-| 030df4b1 (backlog) | Moves read paths (including `get_namespaces`, server config reads) onto one captured-declaration helper. |
-
-No study or session document records a decision on a reason-namespace role or a base-branch key.
+| 09974ad1 (done) | `GitCheckout::compare_with_base(base)`; Notes defer "which base branch, and whether they run" to this epic. |
+| fb5e8e8d (done) | Guard uses `paths.git()`, not the code checkout: "A relocated code checkout does not lend history to an external non-Git data store." On `BaseUnresolved`/`NoMergeBase` it allows. |
+| f8077672 (done), `2092d3f13` | Removed `snapshot export` with its library, README generator and tests (C10, S5). |
+| 0efc3ea2 (done), `029b6f9e8` | Removed archival, artifact classification and the `permanent_paths` configuration (C24). |
+| a69e3988 (in progress, bba2903f) | Removes `gate define/update/remove/show/list`, `gate preset`, `config set`, `config show-hierarchy`, `config validate`, `invariant check`, `doc check-links`; folds link checking into `jit validate`. Branch deletes the guard (`worktree.rs`) and link permanence/riskiness. |
+| 3204f6a5 (in progress) | Plan `.jit/docs/f368ce3d/plan.md` and `breakdown.json`; D3 row and `container-criteria-token` contract (`plan.md:46,124`, `breakdown.json:69`) still name `{container.hard_criteria}`. |
+| `graph/hierarchy.rs:93-100` (module rustdoc) | "Deliberate divergence": web clusters at level 2, core `cluster` is the strategic root. A REQ-08 consumer. |
 
 ## 3. Consumer sweep
 
 ### 3.1 REQ-01 sweep beyond the Background
 
-Production sources searched: `crates/*/src` (test modules excluded), `web/src` (tests excluded), `scripts/hooks/`, the hook embedded by `commands/hooks.rs:7` (the only hook `jit hooks install` writes).
+Searched: `crates/*/src` (production as defined above), `web/src` (tests excluded), `scripts/hooks/`.
 
-**Instances or unresolved (need a ruling):**
-
-| Id | Site | Construct | Assessment |
+| Id | Site | Construct | Class |
 |---|---|---|---|
-| S1 | `templates.rs:807` `PLAN_DOC_LABEL = "plan"`; read in production only at `:833` (`plan_document_ref`; `:1024` is a test fixture) | const | Document-label vocabulary the engine reads but never writes; no declaration names it. A document label is outside REQ-01's listed categories. |
-| S2 | `commands/init.rs:307` `.unwrap_or_else(\|\| "main".to_string())` | string literal | Fabricated branch label recorded in worktree identity when `HEAD` has no branch. A branch name no repository declares. |
-| S3 | `profile/registry_region.rs:25` `REGION_PACKAGE_ID = "jit-dogfood"` | pub const in `profile/mod.rs:26-27`, gated `cfg(any(test, feature = "test-support"))` | **Already done** by `71c258a8c` (jit:e7d98542): the module is outside the production build. No work. |
-| S4 | `cli.rs:1115,2188,2200-2201,2352,2377-2378` | rustdoc help text | Domain example labels (`resolution:`, `epic:auth`, `milestone:v1.0`). Illustrative prose, not behavior; `cli.rs:1115` changes with REQ-02. |
-| S5 | `commands/snapshot.rs:19-23` `find_remote("origin")` via `git2` | string literal | Remote name, not branch; also a `@/charter/D-21` deviation. Owned by in-progress c140921c (moves to `storage/git.rs:355-386` `origin_url`, which also names `origin`). |
-| S6 | `crates/server/src/main.rs:164`, `first_read.rs:21,34-40` `JIT_SERVER_REPORT_FIRST_READS` | env read | Production read of a test-only switch (set only by `server/tests/server_integration/graceful_shutdown_tests.rs:261`). Same pattern REQ-10 removes, under another name. |
-| S7 | `scripts/hooks/pre-commit:16-22,24` | shell | Hook hardcodes `.jit/(config\|gates).toml` (ignores a relocated data root) and runs the branch check only unless `worktree.enforce_leases = off`, coupling the base check to lease mode. |
+| S1 | `templates.rs:757` `PLAN_DOC_LABEL = "plan"`, read at `:783` (`plan_document_ref`, consumed by `commands/validate.rs:1503`, `validation/repository.rs:876`) | const | Exempt (D5): document label, outside REQ-01's categories. |
+| S2 | `commands/init.rs:301-306` `.unwrap_or_else(\|\| "main".to_string())` | string literal | valid-and-open: fabricated branch label written to worktree identity when `HEAD` has no branch. Test `init.rs:540-551` asserts `"main"`. |
+| S3 | `profile/registry_region.rs` `REGION_PACKAGE_ID` | const | already-done: module gated `cfg(any(test, feature = "test-support"))` (`profile/mod.rs:26-27`). |
+| S4 | `cli.rs:687,935,946,1698,1714-1715` | rustdoc help | Illustrative prose (`type:epic`, `resolution:REASON`, `milestone:m1`, `epic:foo`); `cli.rs:935` changes with REQ-02. |
+| S5 | snapshot `find_remote("origin")` via `git2` | string literal | already-done: removed with snapshot export (`2092d3f13`); no `origin` remote literal in `crates/*/src`. |
+| S6 | `JIT_SERVER_REPORT_FIRST_READS` | env read | already-done: `first_read` module gated `cfg(feature = "test-support")` (`crates/server/src/lib.rs:10-11`), wired only under that feature (`crates/server/src/main.rs:163-164`). |
+| S7 | `scripts/hooks/pre-commit:16-22,24` | shell | valid-and-open: hardcodes `.jit/(config\|gates).toml` (ignores a data root elsewhere in the checkout) and runs the base check only unless `worktree.enforce_leases` is `off`. |
 
-**Mechanism vocabulary (exempt under `@/inv/domain-agnostic`):**
+**Mechanism vocabulary (exempt under `@/inv/domain-agnostic`):** role and anchor defaults `templates.rs:242,246,250`; rule-parameter defaults inside a declared rule (`declarations/rules.rs:704,718,1226,1665`; `repository_state/rule_serialize.rs:334,363`); built-in rules over the registry `repository_state/default_rules.rs:89` (`label-format`, always), `:107` (`namespace-registry`, only with a non-empty registry), `:127` (`type-hierarchy-known`, only with a declared hierarchy); C22. Documentation-path consts are test-support only (`output.rs:785-788`, `gate_presets.rs:7-8`, `storage/mod.rs:39-40`, `domain/event_catalog.rs:22-23`, `runtime_defaults.rs:61-62`, `schema.rs:652-653`, `lib.rs:22-23`). No production source names a repository gate key or a repository-declared rule.
 
-- Binding defaults: `templates.rs:264,268,272` (`planning`, `breakdown`, `container`); `declarations/rules.rs:696` (`success_criteria`), `:710` (`satisfies`), `:40` `DEFAULT_CRITERION_ID_PATTERN`; `repository_state/rule_serialize.rs:334,363`.
-- Built-in rule names over the registry: `repository_state/default_rules.rs:90` (`label-format`), `:108` (`namespace-registry`).
-- `labels.rs:166` `TYPE_NAMESPACE`; `type_icons.rs`.
-- Test-support documentation paths: `REFERENCE_PATH` consts in `test_support` modules (`storage/reference.rs:52-58`, `domain/event_catalog.rs:22-30`, `runtime_defaults.rs:59`, `schema.rs:688`, `gate_presets/reference.rs:13`) and `generated_artifacts.rs:180-181`, gated by `lib.rs:21-22`.
-
-**Web non-literal residue (REQ-08 sweep):** comments with level literals at `subgraphClustering.ts:37,63-65,78,85` and `types/subgraphCluster.ts:5,35`; level arithmetic `clusteredGraphLayout.ts:59-70` (`primaryContainerLevel + 1`) assumes contiguous levels. Label-example comments `graphFilter.ts:13,88,102`, `ClusterNode.tsx:16`.
+**Web residue:** level literals in comments `subgraphClustering.ts:38,63-65,78,85`, `types/subgraphCluster.ts:5,35`, `clusteredGraphLayout.ts:66`; example labels in comments `graphFilter.ts:13,88,102`, `components/Graph/nodes/ClusterNode.tsx:16`.
 
 ### 3.2 Reason label (REQ-02)
 
-- Code: `labels.rs:108-125`; `commands/issue.rs:1051-1067` (rustdoc `:1051` names `resolution:`); `commands/mod.rs:1323-1331`; help `cli.rs:1115`.
-- Unit tests: `labels.rs:267-275`; `commands/issue.rs:4168` (`test_reject_issue_with_reason_records_state_events_and_resolution_label`, asserts `:4196`), `:4234`, `:4269`, `:4335-4348`, `:4362`.
-- CLI tests: `tests/cli_repo_workflow/workflow_tests.rs:331-348,357,409,462`; `lease_enforcement_tests.rs:47`; `tests/cli_issue/list_flag_tests.rs:71` (label literal only).
-- Declarations: `.jit/config.toml:121-124`; `profiles/jit-default/manifest.toml:161-169`.
-- Docs: `docs/reference/cli-commands.md:1472-1512` (`:1485` states the label); `docs/concepts/core-model.md:679,809,846-864,934`; `docs/reference/labels.md:162,722`.
-- Agent skills: `.agents/skills/jit-execution-lead/SKILL.md:225`.
+- Code: `labels.rs:108-125`; `commands/issue.rs:836-853` (rustdoc `:836` names `resolution:`); `commands/mod.rs:1240` (`CapturedFieldUpdate`), `:1347-1355`; dispatch `dispatch/issue.rs:522`; help `cli.rs:935`.
+- Unit tests: `labels.rs:267-279`; `commands/issue.rs:3431,3612,3675-3710` (asserts `:3703,3741`), `:3712,3746,3780,3869-3900`.
+- Integration: `tests/cli_repo_workflow/workflow_tests.rs:269-345,417`; `lease_enforcement_tests.rs:44`; `tests/fast_issue/mutation_result_tests.rs:25-32`; `tests/cli_issue/list_flag_tests.rs:71` (label literal only).
+- Declarations: `.jit/config.toml:68-71`; `profiles/jit-default/manifest.toml:160-168`; `.jit/rules.toml` `namespace-unique-resolution` (projected `docs/reference/rules-and-gates.md:29`).
+- Docs: `docs/reference/cli-commands.md:1125-1176` (`:1138` states the label); `docs/concepts/core-model.md:678,808,845-863,933`; `docs/reference/glossary.md:32`; `docs/reference/labels.md:162,699`; `docs/reference/example-config.toml:138`.
+- Agent skills: none.
 
-### 3.3 Hard-criteria token (REQ-04)
+### 3.3 Criteria token (REQ-04)
 
-- Code: `templates.rs:841-916` (`InterpolationContext`), `:946-955`; callers `templates.rs:930`, `commands/template.rs:942,1016`, `commands/template_expand.rs:211,350`.
-- Tests: `templates.rs:1045-1083` (`test_extract_hard_criteria_pulls_only_hard_items`, `_empty_when_none`, interpolation test); `tests/fast_docs_templates/template_apply_tests.rs:61` (fixture template).
-- Shipped consumers: none. No template in `.jit/templates.toml`, `profiles/`, or `docs/examples/sdd/templates.toml` uses `{container.hard_criteria}`; no document in `docs/` names it.
+Every producer and consumer of `{container.hard_criteria}`:
+
+- Code: `templates.rs:795,813,846,886-895`. Context constructors: `InterpolationContext::for_node` `templates.rs:803`, `for_container` `:809` (also used by `declared_container_label` `:870`). Callers: `commands/template.rs:882`; `commands/template_expand.rs:185,309`; `expand_template` (pub, doctest `template_expand.rs:140-173`) called at `commands/template.rs:717`, `template_expand.rs:569`; `node_document_path` at `commands/template.rs:555`.
+- Tests: `templates.rs:984-1010` (`test_extract_hard_criteria_pulls_only_hard_items`, `_empty_when_none`, interpolation fixture `:1010`); `tests/fast_docs_templates/template_apply_tests.rs:59` (fixture template).
+- Shipped and repository consumers: none in `.jit/templates.toml`, `profiles/`, `docs/`, `.agents/skills/`, `docs/examples/`.
+- Planning documents: `.jit/docs/f368ce3d/plan.md:46,124`; `breakdown.json:69`. Archived and benchmark records under `dev/archive/`, `dev/benchmarks/` name the test functions only.
+- `{container.criteria}` occurs nowhere yet.
 
 ### 3.4 Permanent link paths (REQ-05)
 
-- Code: `document/link_validator.rs:150-152,199-211`; sole constructor `commands/document.rs:1261` (`doc check-links`).
-- Tests: `link_validator.rs:245-482` (fixtures use `docs/...` paths; none asserts the root-relative permanent branch); CLI `tests/cli_issue/command_exit_code_projection_tests.rs:176-193`, `tests/cli_repo_workflow/derived_documents_cli_tests.rs:85-119`.
-- Docs: `docs/reference/configuration.md:53,80,111,195-198` describe `permanent_paths`; no doc describes link permanence.
+- Code: `document/link_validator.rs:166-168,215-227`; constructors `commands/document.rs:606` (`doc check-links`), `:1946` (test). `Risky` consumed only at `commands/document.rs:831` as a non-fatal `risky_link` warning (`docs/reference/exit-codes.md:41`).
+- Tests: none asserts the permanent branch (`link_validator.rs:458-462` tests `resolve_target` only).
+- Docs: no document describes permanence. `docs/reference/cli-commands.md:2335-2367` describes `doc check-links` warnings.
+- Pending: the a69e3988 branch deletes the permanent and risky classifications and `doc check-links`.
 
 ### 3.5 Label suggestion (REQ-06)
 
-- Code: `labels.rs:50-62` (`validate_label`), `:128-160`. User-visible only through `validate_label_pattern` (`labels.rs:73-90`), called by `cli.rs:142` (`IssueFilterArgs::parse`), `commands/query.rs:182,199,232,293`, `commands/search.rs:164`. `parse_label`, `type_value_of`, `matches_pattern` call `validate_label` and discard the message.
+- Code: `labels.rs:50-63,128-160`. User-visible through `validate_label_pattern` (`labels.rs:73-90`), called by `cli.rs:126`, `commands/query.rs:153,187,204,261`, `commands/search.rs:117`. `parse_label`, `matches_pattern`, `type_value_of` discard the message.
 - Tests: `labels.rs:441-445` (`test_suggest_label_fix_missing_namespace` asserts `type:auth`), `:448-459`.
-- Dead branch: `labels.rs:139-142` is unreachable (the `!contains(':')` case returned at `:130`).
+- Docs: `docs/how-to/custom-gates.md:1122-1129` shows the error without a suggestion.
 
 ### 3.6 Strategic fallback (REQ-07)
 
-- Code: `commands/query.rs:139-160,227-234`; dispatch `dispatch/query.rs:29-37`.
-- Tests: CLI `tests/cli_query_graph/query_tests.rs:101-114`, `label_hierarchy_e2e_test.rs:98`, `tests/cli_issue/gate_field_contract_test.rs:215-243`, `label_filter_repeatable_query_tests.rs:117,233` — all over a taxonomy that declares `strategic_types`. No test covers the fallback.
-- Stale prose: `cli.rs:2146` and `docs/reference/cli-commands.md:2580` ("labels from strategic namespaces").
+- Code: `commands/query.rs:159-170`; dispatch `dispatch/issue.rs:114,126,552`; flag `cli.rs:968-970`.
+- Tests: `commands/query.rs:331-352` (declares `strategic_types`); `domain/queries.rs:1655,1831-1860` (pure). No test covers the fallback or an undeclared `strategic_types`.
+- Docs: `docs/reference/cli-commands.md:2134-2135` (states the fallback); `docs/reference/labels.md:292-298,565`; `docs/reference/configuration.md:106`; `docs/reference/example-config.toml:31`.
 
 ### 3.7 Web cluster level (REQ-08)
 
-- Code: `subgraphClustering.ts:36-70`; `clusteredGraphLayout.ts:56-70`; `GraphView.tsx:587-592,635`; `types/models.ts:172` (`strategic_types` already typed).
-- Tests: `utils/subgraphClustering.test.ts`, `utils/clusteredGraphLayout.test.ts`, `utils/clusteredGraphLayout.integration.test.ts`, `components/Graph/__tests__/GraphView.test.tsx:103,155-186`, `GraphView.layoutCache.test.tsx:147`.
-- Rust prose consumer: `graph/hierarchy.rs:94-100`.
+- Code: `web/src/utils/subgraphClustering.ts:35-70`; `clusteredGraphLayout.ts:56-70`; `GraphView.tsx:582-598,635`; `types/models.ts:185-189` (`strategic_types` typed); `types/subgraphCluster.ts:4-36`.
+- Tests: `web/src/utils/subgraphClustering.test.ts` (`:465` milestone-orphan case), `clusteredGraphLayout.test.ts`, `clusteredGraphLayout.integration.test.ts`, `clusterAwareLayout.test.ts`, `utils/__tests__/graphFocus.test.ts`, `components/Graph/__tests__/GraphView.test.tsx:103,155-186`, `GraphView.layoutCache.test.tsx:147`.
+- Prose: `graph/hierarchy.rs:93-100`; `docs/concepts/hierarchy-resolution.md:79-80`.
 
 ### 3.8 Snapshot README (REQ-09)
 
-- Code: `commands/snapshot.rs:396-447`, written at `:530`; copied state `:449-480` (`config.toml`, `gates.toml` only when present, not recorded in the manifest).
-- Manifest: `crates/jit/src/snapshot.rs:14-33` `SnapshotManifest` — `repo`, `scope`, `issues.files` (paths + state counts), `documents.items` (path, hash, assets), `metadata`, `verification`. The README also claims "Complete JIT configuration and gate definitions" (`commands/snapshot.rs:411`) and carries a speculative "Import (Future)" section (`:433-437`).
-- Tests: `tests/cli_issue/snapshot_export_tests.rs:65` (existence only).
+None: the site and its consumers were deleted (C10).
 
 ### 3.9 Branch comparisons (REQ-11, REQ-12)
 
-- Code: `commands/worktree.rs:108-126`; `commands/gate.rs:1143-1144,1240-1241,1259-1260`; `commands/validate.rs:1190-1229`; `dispatch/validate.rs:124-134`; `output/validate.rs:134-152`; `cli.rs:257-262,2598-2605`; `commands/hooks.rs:7-17`; `scripts/hooks/pre-commit`; `scripts/hooks/README.md:8-11`.
-- Tests: `commands/gate.rs:1519-1579`; `tests/cli_repo_workflow/worktree_cli_tests.rs:580-801` (six `test_validate_branch_drift_*` plus `test_git_guards_act_on_the_repository_they_serve_rather_than_the_working_directory`, all creating `refs/remotes/origin/main`); `tests/cli_issue/top_level_failure_envelope_tests.rs:224-242` (relies on absent `origin/main`); `tests/cli_item_validate/validate_cli_rule_tests.rs:617-626`; `tests/cli_repo_workflow/git_hook_tests.rs:26-57,95-116` (relies on the hook's local `main` fallback); `tests/fast_docs_templates/git_module_tests.rs:1444-1530` (primitive, base-agnostic).
-- Docs: `docs/how-to/troubleshooting.md:305-335`; `docs/reference/worktree-validate.md:430`; `docs/reference/cli-commands.md:3287,3303-3304,3773-3778`; `docs/reference/exit-codes.md:62`.
+- Code: `commands/worktree.rs:111-129`; `commands/gate.rs:1044-1045,1141-1142,1160-1161`; `commands/validate.rs:1552-1592`; `output/validate.rs:139,152`; `cli.rs:215-220,2021-2033`; `commands/hooks.rs:7-16`; `scripts/hooks/pre-commit`; `scripts/hooks/README.md:8-11`.
+- Tests: `commands/gate.rs:1440-1485` (`test_gate_registry_guard_maps_supplied_checkout_comparisons`, writes `refs/remotes/origin/main`); `commands/worktree.rs:415`; `commands/validate.rs:1728`; `output/validate.rs:321-360`; `tests/cli_repo_workflow/worktree_cli_tests.rs:469-700` (`test_git_guards_act_on_the_repository_they_serve_rather_than_the_working_directory`, four `test_validate_branch_drift_*`); `tests/cli_issue/top_level_failure_envelope_tests.rs:224-242` and `command_exit_code_projection_tests.rs:441-444` (rely on absent `origin/main`); `tests/cli_item_validate/validate_cli_rule_tests.rs:617-626`; `tests/cli_repo_workflow/git_hook_tests.rs:26-57,99-120` (rely on the hook's local `main` fallback); `tests/fast_docs_templates/git_module_tests.rs:1559-1644` (primitive, base-agnostic). The a69e3988 branch deletes the guard tests.
+- Docs: `docs/reference/cli-commands.md:2563,2574,2599-2600,2972-2980`; `docs/reference/worktree-validate.md:408,411`; `docs/how-to/troubleshooting.md:310-339`; `docs/reference/exit-codes.md:54`; `docs/reference/storage-format.md:347` (store repository: `hooks install` refuses).
 - CI and gates: no workflow or `.jit/gates.toml` entry runs `--branch-drift` or installs hooks.
+
+### 3.10 Environment reads (REQ-10)
+
+| Site | Variable | Class |
+|---|---|---|
+| `agent_config.rs:96,105` | `JIT_AGENT_ID` | product (`docs/reference/configuration.md:557`) |
+| `dispatch/mod.rs:142-143,152`, `dispatch/init.rs:28-29,36`, `commands/config.rs:424,428`, `crates/server/src/lib.rs:85` | `JIT_DATA_DIR`, `JIT_WORKTREE_ROOT`, `JIT_WORKTREE_WRITE_POLICY` | product (`docs/how-to/deployment.md:215`; `docs/reference/storage-format.md:322`) |
+| `storage/lock.rs:82` | `JIT_LOCK_TIMEOUT` | product (`docs/how-to/deployment.md:217`) |
+| `dispatch/issue.rs:452` | `JIT_ALLOW_DELETION` | product (`docs/reference/cli-commands.md:1186`) |
+| `commands/profile.rs:284` | package-declared `env` names | product (declaration-driven) |
+| `crates/server/src/shutdown.rs:62` | `JIT_SERVER_DRAIN_DEADLINE_MS` | test switch, `cfg(feature = "test-support")` only (`:44,59`) |
+| `crates/server/src/first_read.rs:38` | `JIT_SERVER_REPORT_FIRST_READS` | test switch, `cfg(feature = "test-support")` only (S6) |
+
+`web/src` and `scripts/hooks/` read no environment variable. `storage/redo_record.rs:615` is inside its test module.
 
 ## 4. Primitive verification
 
-| Primitive | Location | Delivers | Caveat |
+| Primitive | Location | Delivers | Must grow |
 |---|---|---|---|
-| Item-kind markers | `domain/item.rs:859-862` `ItemKind::markers`; `:924-929` `marker_matches` (skips one checkbox token, `:948-955`) | Declared markers per kind | No kind is designated "the criteria kind"; the kind is found by its `section` (`success_criteria` in `.jit/config.toml:154-160`). |
-| Item extraction | `domain/item.rs:1155-1164` `index_items`, `:1177-1205` `extract_raw_items` | Section-scoped, marker-filtered items | Drops a marked line without an id-pattern match; `extract_hard_criteria` keeps it and scans the whole description. |
-| Captured item kinds | `repository_state/mod.rs:347-387` (`CapturedRepositoryDeclarations::item_kinds`, `pub(crate)`) | Resolved kinds on the template-apply path (`commands/template.rs:444,457`) | `expand_template` (`template_expand.rs:196-203`) receives only `DocumentationConfig` and `HierarchyConfig`; its signature must grow. |
-| Permanent paths | `config.rs:323-325`; `ArtifactClassificationPolicy::from_documentation` `domain/artifact_classifier.rs:58-81`; `retains_source_in_place` `:155-158` | Declared, normalized paths and `contains_path` matching | Rustdoc `config.rs:294-296` scopes them to "paths inside the development root"; `docs/`, `README.md` lie outside `dev/`. |
-| Strategic types | `config.rs:220`; `LabelNamespaces::strategic_types` `domain/types.rs:2950-2953`; `config_manager.rs:246-249`; server `routes.rs:1007-1025` (`GET /config/hierarchy` → `{types, strategic_types, icons}`) | Declared list, `None` when undeclared | Server already maps `None` to `[]` (`routes.rs:1018`). |
-| Served hierarchy | `routes.rs:364-397` (`GET /graph` nodes carry `type`, `parent`, `children`, `cluster`, `rank`); `graph/hierarchy.rs:73-75` | `cluster` = topmost container of the parent chain | `cluster` is the milestone when one exists, not the epic the UI clusters on today. |
-| Namespace registry | `config.rs:378-389` `NamespaceConfig {description, unique, examples}`, `deny_unknown_fields` | Declared namespaces | No role field exists. Profiles contribute whole entries (`repository_state/profile_apply.rs:301-318`, `MapEntryTarget::Namespaces`). |
-| Base comparison | `storage/git.rs:174-186` `BaseComparison`; `:395-430` `compare_with_base(base: &str)` | Typed outcome, runs `-C worktree_root` | Base is a caller argument; no declaration feeds it. Guard uses `WorktreePaths::git()` (`storage/worktree_paths.rs:286-289`); drift uses `write_checkout()` (`:316-322`). |
-| Config read by hook | `config.rs:1355-1412` `EffectiveConfig::full_snapshot` includes `worktree` and `coordination` | `jit config get worktree.<key>` already serves the hook (`pre-commit:16`) | `full_snapshot` and `commands/config.rs` belong to b697a3f7's in-flight work. |
+| Item-kind markers | `domain/item.rs:855-862` (`section`, `markers`), `:924-929` `marker_matches` (one checkbox token skipped) | Declared section and markers per kind | No kind is designated the criteria kind; selection must be by declared fields (scope, non-empty markers). `marker_matches` is private. |
+| Item extraction | `domain/item.rs:1155-1164` `index_items(issue, kinds, parser)`, `:1176-1205` `extract_raw_items` (private) | Section-scoped, marker-filtered items with source text | Drops a marked line without an id-pattern match. |
+| Captured declarations | `repository_state/mod.rs:366` `CapturedRepositoryDeclarations`; `item_kinds()` `:426` (`pub(crate)`), `namespaces()`, `config()`; executor `commands/mod.rs:2720` | Item kinds, namespaces, config from one captured image; template apply holds them (`commands/template.rs:283-287,353-387`) | `InterpolationContext::for_node/for_container` (`templates.rs:803,809`), `expand_template` (`template_expand.rs:174-180`, pub with doctest) and `node_document_path` take no declarations. |
+| Namespace registry | `config.rs:282-290` `NamespaceConfig {description, unique, examples}` (`deny_unknown_fields`); domain `LabelNamespace {description, unique}` `domain/types.rs:2887-2892`; `config_manager.rs:69` `namespaces_from_config` | Declared namespaces | No role field. A role needs fields on both structs and the mapping. Profiles contribute whole namespace entries (`repository_state/profile_apply.rs:1544`). |
+| Strategic types | `config.rs:219`; `LabelNamespaces::strategic_types` `domain/types.rs:2921`; server `GET /config/hierarchy` `crates/server/src/routes.rs:221,1036-1060` → `{types, strategic_types, icons}` | Declared list; server maps `None` to `[]` (`:1054`) | Nothing. |
+| Served hierarchy | `GET /graph` `routes.rs:204,415-460` (nodes carry `type`, `parent`, `children`, `cluster`, `rank`); `graph/hierarchy.rs:72-75,207,264` | `cluster` = topmost container of the parent chain | `cluster` is the milestone when one exists, not the epic the UI clusters on. |
+| `SnapshotManifest` | — | Removed with snapshot export | n/a |
+| Base comparison | `storage/git.rs:183-196` `BaseComparison`; `:369-398` `compare_with_base(&self, base: &str)` | Typed outcome; git runs at the checkout root | Base is a caller argument; no declaration feeds it. Guard uses `WorktreePaths::git()` (`worktree_paths.rs:367`), drift uses `code_checkout()` (`:373`). |
+| Effective config / `jit config get` | `config.rs:1221-1330` `EffectiveConfig::full_snapshot`; `worktree` object carries only `enforce_leases` (`:1319-1324`); `commands/config.rs:201-230` `resolve_dotted_key`, `:474-486` `get_config`; renderer `output.rs:1266-1274` | Absent key: `INVALID_ARGUMENT`, exit 2 (`unknown config key 'worktree.base_branch': no 'base_branch' under 'worktree'`, observed). A present JSON `null` leaf prints `null`, exit 0. | A new key must be inserted into the `worktree` object for the hook to read it with exit 0. |
+| Configuration tables | `WorktreeConfig {root, enforce_leases, write_policy}` `config.rs:958-969` (`deny_unknown_fields`) | Only existing table with branch/checkout scope | Profiles have no scalar target for `[worktree]` (`ScalarTarget` `profile_apply.rs:340-343`: validation strictness and default type only). |
+| Hook config read | `scripts/hooks/pre-commit:16-22` | `jit config get worktree.enforce_leases 2>/dev/null`; any non-zero exit warns and allows | — |
 
 ## 5. Architecture fit
 
-- **Pure sites.** `labels.rs` suggestion and `templates.rs` interpolation are pure; rebinding passes declarations in as arguments. `domain/queries.rs:307` `query_strategic` already takes the declared list.
-- **Commands orchestrate.** `reject_issue` (`commands/issue.rs:1055`) and `query_strategic` (`commands/query.rs:139`) read config through `config_manager`; b697a3f7 REQ-10 and 030df4b1 move those reads to captured images. A new read should go through whichever path lands first.
-- **Git.** The guard and drift check already reach git only through `storage/git.rs` (`@/charter/D-21`). Snapshot's `git2` use (S5) is c140921c's.
-- **Web.** The served `strategic_types` reaches `GraphView.tsx:587` and is dropped; using it needs no server change. Using `cluster` needs no config read but changes cluster semantics.
-- **Profiles.** A new scalar declaration (base branch) needs a `ScalarTarget` variant (`profile_apply.rs:340-366`) to be profile-declarable; a namespace role field travels with existing `MapEntryTarget::Namespaces` values.
+- **Pure sites.** `labels.rs` suggestion, `templates.rs` interpolation and `domain/queries.rs:825` are pure; rebinding passes declarations as arguments. `templates.rs` is a top-level module used by commands; adding a `ContentParser`/`ItemKind` dependency there reaches `domain/item.rs` and `document/` (inward).
+- **Commands orchestrate.** `reject_issue` forms the label before the captured attempt (`issue.rs:845`). A role lookup inside the attempt (captured namespaces) keeps `@/inv/derived-state-coherence`; a lookup before it reads declarations twice.
+- **Git.** Guard and drift reach git only through `storage/git.rs` (`@/charter/D-21`). The hook calls git directly as a shell script outside the engine.
+- **Web.** Served `strategic_types` reaches `GraphView.tsx:587` and is dropped; using it needs no server change.
+- **Profiles.** A namespace role field travels with existing map-entry values; a `[worktree]` key is adopter-authored (`profiles/jit-default/manifest.toml:302-310`).
 
 ## 6. Architectural-invariant check
 
 | Invariant | Status at HEAD |
 |---|---|
-| `@/inv/domain-agnostic` | Violated by C1, C3, C5, C6, C7, C8, C10, C13, C17-C20; possibly S1, S2 (decision D5). |
-| `@/inv/architecture-dependency-direction` | Guard switch is a caller input (`with_worktree_paths`); held. S6 is an ambient-environment test switch in the server binary. |
-| `@/charter/D-21` | Held for guard and drift. Snapshot uses `git2` (S5, owned by c140921c). The hook calls git directly; it is a shell script outside the engine. |
-| `@/charter/D-4` | Held: without a checkout the guard allows (`worktree.rs:111-113`) and drift fails with "requires a git repository" (`validate.rs:1203-1207`). |
-| `@/inv/canonical-cutover` | `[global_operations]` already removed. Any new key replaces the literal without an alias. |
+| `@/inv/domain-agnostic` | Violated by C1, C3, C5, C6, C7, C8, C13, C17-C20, S2, S7. |
+| `@/inv/architecture-dependency-direction` | Held: guard switch is a caller input (`with_worktree_paths`, `commands/mod.rs:2668`); server test seams are feature-gated (§3.10). |
+| `@/charter/D-21` | Held for guard and drift; no `git2` remote lookup remains. |
+| `@/charter/D-4` | Held: without git the guard allows (`worktree.rs:114-116`); drift fails "requires a git repository" (`validate.rs:1564-1568`). |
+| `@/inv/canonical-cutover` | `[global_operations]` and `permanent_paths` removed; REQ-04 rename removes the old token with no alias. |
+| `@/charter/D-18` | Candidates for deletion: link permanence (no declaration, deleted on a69e3988 branch), guard (deleted on a69e3988 branch), strategic fallback. |
 
 ## 7. Coordination overlaps
 
-| REQ | Sites | Overlapping work |
+Open issues only. bba2903f open children: a69e3988 (in progress), 47f1f24a (ready), 77194044 (ready). 16c53cc2 open children listed where they touch a file.
+
+| REQ | Files | Overlapping open issue |
 |---|---|---|
-| REQ-02 | `labels.rs`, `commands/issue.rs:1051-1067`, `commands/mod.rs:1323-1331`, `config.rs:378-389`, `cli.rs:1115` | 783b33fa (`commands/issue.rs`, `commands/mod.rs`; release actor, different function); b697a3f7 field-update and readiness work in `issue.rs`/`mod.rs`; c2b3cefa (`cli.rs`). |
-| REQ-04 | `templates.rs:841-955`, `template_expand.rs:196-211,350`, `commands/template.rs:942,1016` | cd1da611 adds a `{container.slug}` token to `InterpolationContext` (its text cites `commands/template.rs`; the struct is in `templates.rs:841`); 0723860e (template apply prerequisites, `template_expand.rs`/`template.rs`); c2b3cefa and 1a737bb4 (`commands/template.rs`); b697a3f7 / cfc87a55 (registry file loaders in `templates.rs` removed in favour of the storage configuration loader). |
-| REQ-05 | `link_validator.rs`, `commands/document.rs:1261` | b697a3f7 ("snapshot and link-check scopes, with one scope type"). |
-| REQ-06 | `labels.rs`, `cli.rs:135-149`, `commands/query.rs`, `commands/search.rs` | c2b3cefa, 1a737bb4 (`cli.rs`). |
-| REQ-07 | `commands/query.rs:139-160` | 030df4b1 (read paths from captured declarations); b697a3f7 REQ-10 (no disk config caches). |
-| REQ-08 | `web/src/utils/*`, `GraphView.tsx`; `graph/hierarchy.rs:94-100` | 030df4b1 moves server config reads (`routes.rs:1007`). |
-| REQ-09 | `commands/snapshot.rs:396-480` | c140921c (in progress, same file); 19404174 (b697a3f7 child) REQ-04 copies every declaration file, changing what the README describes. |
-| REQ-11/12 | `worktree.rs:108-126`, `gate.rs:1143-1260`, `validate.rs:1190-1229`, `cli.rs:257-262,2598-2605`, `output/validate.rs:152`, `hooks.rs`, `scripts/hooks/`, `config.rs` (new key), `full_snapshot` | c2b3cefa, 9a2563fd, 1a737bb4 (`gate.rs`, `cli.rs`); b697a3f7 / cfc87a55 (configuration loading moves to `storage::configuration_store::load_configuration`; `commands/config.rs`, `full_snapshot`). |
-| REQ-01 sweep | S1 `templates.rs:807`; S2 `commands/init.rs:307`; S5 `snapshot.rs` | b697a3f7 (`templates.rs`); c140921c (S5). |
+| REQ-02 | `labels.rs`, `commands/issue.rs:836-853`, `commands/mod.rs:1240,1347-1355`, `config.rs:282-290`, `domain/types.rs:2887-2892`, `config_manager.rs:69`, `cli.rs:935`, `profiles/jit-default/manifest.toml:160-168`, `.jit/config.toml:68-71`, docs §3.2 | a69e3988 (in progress; `cli.rs`, `config.rs` rustdoc, `commands/issue.rs` rustdoc, docs, profiles); 3788798d "Issue deletion finds dependents through the reverse index" (in progress, 16c53cc2; `commands/issue.rs`, `commands/mod.rs`) |
+| REQ-04 | `templates.rs:795-895`, `commands/template_expand.rs:140-185,300-312`, `commands/template.rs:555,717,882`, `tests/fast_docs_templates/template_apply_tests.rs` | cd1da611 "Human-readable slug for containers…" (in progress; adds `{container.slug}` to `InterpolationContext`, `commands/template.rs`); 4827ea01 "One iterative cycle detector…" (in progress, 16c53cc2; `template_expand.rs`, `template.rs`); 466b103b "Batch create, template and profile graphs on the one cycle detector" (backlog, 16c53cc2; `templates.rs:694-717`, `template_expand.rs:423-439`); a69e3988 (`templates.rs` `deny_unknown_fields`) |
+| REQ-05 | `document/link_validator.rs`, `commands/document.rs:606,831` | a69e3988 (deletes the classification; folds `doc check-links` into `validate`); f14fe734 "Converge lexical path normalization on one primitive" (ready; `link_validator.rs` `normalize_path`) |
+| REQ-06 | `labels.rs`, `cli.rs:126`, `commands/query.rs`, `commands/search.rs` | a69e3988 (`cli.rs`) |
+| REQ-07 | `commands/query.rs:159-170`, `docs/reference/cli-commands.md:2134-2135` | a69e3988 (`docs/reference/cli-commands.md`) |
+| REQ-08 | `web/src/utils/subgraphClustering.ts`, `clusteredGraphLayout.ts`, `types/subgraphCluster.ts`, `GraphView.tsx`; `graph/hierarchy.rs:93-100` | 93c58b0d "Hierarchy resolution over graph nodes and the shared traversal" (backlog, 16c53cc2; `graph/hierarchy.rs`) |
+| REQ-11/12 | `commands/worktree.rs:111-129`, `commands/gate.rs`, `commands/validate.rs:1552-1592`, `cli.rs:215-220,2021-2033`, `output/validate.rs:152`, `commands/hooks.rs`, `scripts/hooks/`, `config.rs` (`WorktreeConfig`, `full_snapshot`), docs §3.9 | a69e3988 (deletes guard and `gate define/update/remove`; `cli.rs`, `commands/config.rs`, `commands/validate.rs`, docs); f532daf2 "Lock guards verify the identity of the lock file they hold" (ready; `commands/worktree.rs`) |
+| S2 | `commands/init.rs:301-306,540-551` | none |
+
+47f1f24a moves `dev/` issue documents and edits agent guidance and skills; no source file above. 77194044 touches `scripts/agent-init-demo-project.sh` and an eval fixture only.
 
 ## 8. Open decisions
 
-Numbered as the plan's decisions table, which records each resolution.
+Numbered as the plan's decisions table.
 
-
-- **D1 Reason-namespace declaration (REQ-02).** Homes: (a) a role field on `[namespaces.<ns>]` (`NamespaceConfig`, `config.rs:381-389`), carried by existing profile namespace entries; (b) a binding table like `[type_hierarchy.label_associations]` (`config.rs:216-218`) or templates' `[roles]` (`templates.rs:274-307`); (c) delete `--reason` (`@/charter/D-18`), which contradicts REQ-02 as written.
-- **D2 Base branch (REQ-11, REQ-12).** Homes: (a) key under `[worktree]` (`WorktreeConfig`, `config.rs:1059-1068`), readable by the hook through `jit config get` like `enforce_leases`; (b) new `[git]` table; (c) delete all three comparisons, which REQ-11 permits. The guard already allows silently when the base does not resolve (`worktree.rs:114-124`).
-- **D3 `{container.hard_criteria}` (REQ-04).** The default requirement kind declares `["[hard]", "[aspirational]"]` (`profiles/jit-default/manifest.toml:212`), so "criteria carrying the declared markers" includes aspirational items under a token named `hard_criteria`. No shipped template uses the token (§3.3).
-- **D4 Permanent links (REQ-05).** Declared `permanent_paths` cover paths inside the development root. Under REQ-05 as written, root-relative links to `docs/` or `README.md` in this repository turn Risky unless declared. `retains_source_in_place` (`artifact_classifier.rs:155-158`) is the existing "stays in place" predicate (outside the development root or permanent).
-- **D5 Sweep findings S1-S7 (REQ-01).** Which are in REQ-01 scope; S3 is already done. REQ-01's `mcp-server/` scope is vacuous (C23).
-- **D6 REQ-10.** Already met (C11, C14, C16); how it is covered without separate work.
-- **D7 Web cluster source (REQ-08).** Served per-node `cluster` (topmost container, §4) or served `strategic_types` (§3.7).
-- **D8 REQ-13 test ownership.** Per rebound site or a separate test terminal.
+- **D1 Reason-namespace declaration (REQ-02).** Facts unchanged. Homes: (a) role field on `NamespaceConfig` (`config.rs:282-290`) plus `LabelNamespace` (`domain/types.rs:2887`); (b) a binding table like `[type_hierarchy.label_associations]` or templates' `[roles]`; (c) delete `--reason` (contradicts REQ-02). Constraint: the label is formed before capture (`issue.rs:845`).
+- **D2 Base branch (REQ-11, REQ-12).** Facts changed. The a69e3988 branch deletes the gate-registry guard with `gate define/update/remove`; gate edits become file edits, leaving `validate --branch-drift` and the hook. `[worktree]` (`config.rs:958-969`) is the only table with checkout scope; the hook reads it through `jit config get`, which exits 2 for an absent key and prints `null` for a present null leaf; `full_snapshot`'s `worktree` object holds only `enforce_leases`. `hooks install` refuses for a store repository. Option (c), deleting the remaining two comparisons, is permitted by REQ-11.
+- **D3 Token (REQ-04).** Settled: `{container.criteria}`, no alias. Consumers to change: `templates.rs` and `template_apply_tests.rs:59` only; plan `container-criteria-token` and D3 row, `breakdown.json:69`.
+- **D4 Permanent links (REQ-05).** Facts changed. No declaration exists (C24); the only consumer of the permanent classification is the non-fatal `Risky` warning; the a69e3988 branch deletes permanence, riskiness and `doc check-links`. REQ-05 as written requires a declared path set no configuration provides.
+- **D5 Sweep (REQ-01).** S3, S5, S6 now done; S1, S4 exempt; S2, S7 open. C23 (`mcp-server/`) dropped: REQ-01 no longer names it.
+- **D6 REQ-10.** Unchanged: met (C11, C14, C16; §3.10).
+- **D7 Web cluster source (REQ-08).** Unchanged: served `cluster` (topmost container) or served `strategic_types` (dropped at `GraphView.tsx:587-592`).
+- **D8 REQ-13 test ownership.** Unchanged.
+- **D9 REQ-09 (new).** The criterion is vacuous: snapshot export is deleted (C10).
