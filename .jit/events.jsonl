@@ -27222,3 +27222,6 @@
 {"from":"ready","id":"c730759b-88f8-4583-b1fe-36b512e0d294","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-21T06:20:35.608347580Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:graph-lead","id":"92e9effd-f2ab-45af-89fe-f7ce9f2f2032","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-21T06:20:35.608347580Z","type":"issue_claimed"}
 {"fields":["description"],"id":"4bb9e8b1-5664-496e-be9b-d3cf9f3ff6a4","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-21T06:23:25.137429816Z","type":"issue_updated","updated_by":"issue-update"}
+{"id":"a0b0e271-888b-4474-ba08-9572ad1ea42c","issue_id":"6575afb3-d389-48fa-9e76-70ea872168cf","priority":"normal","timestamp":"2026-11-21T06:37:54.040404432Z","title":"Redo-record path disjointness check is subquadratic","type":"issue_created"}
+{"fields":["dependencies"],"id":"e3f36eb5-9282-45b6-81d5-a42a53251371","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T06:37:54.144422419Z","type":"issue_updated","updated_by":"dependency-add"}
+{"fields":["description"],"id":"9e7ef9d6-c8e1-46a3-80e9-b512db8c45d7","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-21T06:38:21.670297763Z","type":"issue_updated","updated_by":"issue-update"}
