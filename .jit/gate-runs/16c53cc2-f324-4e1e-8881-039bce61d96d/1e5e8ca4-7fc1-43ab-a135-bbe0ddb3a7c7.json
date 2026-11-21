@@ -1,0 +1,55 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "863159da9735deba0335faaff055073f667ea35e",
+  "completed_at": "2026-11-21T07:16:13.174342029Z",
+  "duration_ms": 279926,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/concepts/planning-bracket.md",
+        "id": "F1",
+        "line": 123,
+        "origin": "issue-impact",
+        "references": [
+          "@/gate/holistic-review",
+          "@/issue/16c53cc2/requirement/REQ-10"
+        ],
+        "severity": "medium",
+        "summary": "The planning-bracket page claims dependency addition always keeps the DAG transitively reduced, contradicting the intentional preservation of unrelated redundancy."
+      },
+      {
+        "disposition": "advisory",
+        "file": ".jit/docs/16c53cc2-graph-engine/completion-report.md",
+        "id": "F2",
+        "line": 11,
+        "origin": "issue-impact",
+        "references": [
+          "@/gate/holistic-review",
+          "@/invariant/single-source-prose"
+        ],
+        "severity": "low",
+        "summary": "The completion report states deep-chain timings of 0.09–2.98 seconds, while its cited saved output records 0.083–2.945 seconds."
+      }
+    ],
+    "summary": "Implementation criteria are supported, but one documentation contradiction remains blocking; the completion report also retains stale timings.",
+    "verdict": "fail"
+  },
+  "gate_key": "holistic-review",
+  "issue_id": "16c53cc2-f324-4e1e-8881-039bce61d96d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "1e5e8ca4-7fc1-43ab-a135-bbe0ddb3a7c7",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T07:11:33.248062725Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 15048 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fcf2-3240-7591-97c8-16904a5f92ee\n--------\nuser\n--- 15035 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "The implementation and recorded gate evidence support REQ-01–12. The previous evidence-retention and guarantees-page findings are resolved. Two findings remain:\n\n1. **F1 — Medium, blocking:** [planning-bracket.md:123](/home/vkaskivuo/Projects/just-in-time/docs/concepts/planning-bracket.md:123) still claims the DAG is “always kept” transitively reduced because dependencies reduce on addition. This contradicts the delivered REQ-10 behavior: successful additions deliberately preserve unrelated redundancy, as [the consumer test demonstrates](/home/vkaskivuo/Projects/just-in-time/crates/jit/tests/fast_issue/dep_add_atomic_tests.rs:272). Qualify this guarantee and align it with the corrected guarantees page.\n\n2. **F2 — Low, advisory:** [completion-report.md:11](/home/vkaskivuo/Projects/just-in-time/.jit/docs/16c53cc2-graph-engine/completion-report.md:11) reports deep-chain durations of **0.09–2.98 seconds**, but its cited [saved runner output](/home/vkaskivuo/Projects/just-in-time/dev/benchmarks/graph-engine-39831798/deep-chains.nextest.txt) records **0.083–2.945 seconds**. Update the range or cite the record without copying timings.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Implementation criteria are supported, but one documentation contradiction remains blocking; the completion report also retains stale timings.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The planning-bracket page claims dependency addition always keeps the DAG transitively reduced, contradicting the intentional preservation of unrelated redundancy.\",\"file\":\"docs/concepts/planning-bracket.md\",\"line\":123,\"references\":[\"@/gate/holistic-review\",\"@/issue/16c53cc2/requirement/REQ-10\"]},{\"id\":\"F2\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"The completion report states deep-chain timings of 0.09–2.98 seconds, while its cited saved output records 0.083–2.945 seconds.\",\"file\":\".jit/docs/16c53cc2-graph-engine/completion-report.md\",\"line\":11,\"references\":[\"@/gate/holistic-review\",\"@/invariant/single-source-prose\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

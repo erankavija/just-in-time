@@ -1,7 +1,7 @@
 {
   "epic_id": "16c53cc2-f324-4e1e-8881-039bce61d96d",
   "epic_short_id": "16c53cc2",
-  "current_wave": 6,
+  "current_wave": 7,
   "waves": [
     {
       "wave_number": 1,
@@ -101,11 +101,23 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "wave_number": 7,
+      "issues": [
+        {
+          "id": "ec393a25-de06-4687-8d72-dda1ef276bb0",
+          "short_id": "ec393a25",
+          "title": "No page claims the dependency graph is always transitively reduced",
+          "status": "in_progress"
+        }
+      ]
     }
   ],
   "created_during_execution": [
     "25b58c05 (epic ea7c70e5) finished and closed here under steward ruling: done 2026-11-21",
-    "fe660f27 remediation task (wave 6): holistic-review round 1 findings F1 raw evidence outputs, F2 guarantees page vs dep add behaviour, F3 TESTING.md property table"
+    "fe660f27 remediation task (wave 6): holistic-review round 1 findings F1 raw evidence outputs, F2 guarantees page vs dep add behaviour, F3 TESTING.md property table",
+    "ec393a25 remediation task (wave 7): holistic-review round 2 finding F1, planning-bracket.md still claims the DAG is always transitively reduced; full sweep of living documents"
   ],
   "escalations": [
     "2026-11-21 steward ruling: 25b58c05 assigned to this lead (finish, land, close); rest of ea7c70e5 stays outside.",
@@ -142,7 +154,8 @@
     "8fe33d1d code-review advisory (non-blocking): redundant comment `// Collect the flat occurrence IDs.` at crates/jit/tests/cli_query_graph/graph_depth_tests.rs:53 (@/inv/essential-code-prose). Remove in the next task that touches the file or in the evidence task.",
     "8fe33d1d: the 100k-chain harness test took over 6 s (the integration slow period) under host load 24; about 3.9 s quiet. Watch under the test-timing gate.",
     "Orphan file crates/jit/tests/fast_issue/short_hash_tests.proptest-regressions has no property test left to replay (found by fe660f27, which may not edit crates/). Follow-up outside this epic; report to the steward in the completion report.",
-    "crates/jit/tests/proptest-regressions/{template_apply_tests,readiness_coherence_tests}.txt sit where proptest never reads them (integration seeds live beside the suite file); follow-up outside this epic."
+    "crates/jit/tests/proptest-regressions/{template_apply_tests,readiness_coherence_tests}.txt sit where proptest never reads them (integration seeds live beside the suite file); follow-up outside this epic.",
+    "Holistic review failed twice on the same defect class: a living document still stating the pre-7a794c55 reduction guarantee (round 1 guarantees.md, round 2 planning-bracket.md). Round 2 remediation requires a recorded sweep of every match. A third finding of this class goes to the steward (MAX_SAME_FINDING_REPEATS)."
   ],
   "started_at": "2026-11-21",
   "dispatches": [
