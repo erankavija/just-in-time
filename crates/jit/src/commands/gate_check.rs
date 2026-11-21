@@ -557,9 +557,11 @@ fn captured_direct_dependency_issues(
     image: &crate::repository_state::RepositoryImage,
     issue: &Issue,
 ) -> Result<Vec<Issue>> {
+    let mut seen = std::collections::HashSet::new();
     Ok(issue
         .dependencies
         .iter()
+        .filter(|id| seen.insert(*id))
         .map(|id| captured_issue_record(image, id))
         .collect::<Result<Vec<_>>>()?
         .into_iter()
@@ -5378,6 +5380,12 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             State::InProgress,
             &[("manual-exec", "true")],
         );
+        let mut manual_issue = executor.storage.load_issue(&manual).unwrap();
+        let dependency = crate::test_utils::fixture_issue("Dependency".into(), String::new());
+        let dependency_id = dependency.id.clone();
+        seed_issue(executor.storage(), dependency);
+        manual_issue.dependencies = vec![dependency_id.clone(), dependency_id];
+        seed_issue(executor.storage(), manual_issue);
         let (precheck, _) = seed_ready_issue_with_failing_precheck(&executor, true);
         let validation_key: GateKey = "validation-gate".parse().unwrap();
         let validated = add_builtin_gate(
