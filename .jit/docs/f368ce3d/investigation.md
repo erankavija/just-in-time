@@ -71,7 +71,6 @@ Sweep rows S1-S7 are classified in §3.1 (open 2, done 3, exempt 2).
 | f8077672 (done), `2092d3f13` | Removed `snapshot export` with its library, README generator and tests (C10, S5). |
 | 0efc3ea2 (done), `029b6f9e8` | Removed archival, artifact classification and the `permanent_paths` configuration (C24). |
 | a69e3988 (in progress, bba2903f) | Removes `gate define/update/remove/show/list`, `gate preset`, `config set`, `config show-hierarchy`, `config validate`, `invariant check`, `doc check-links`; folds link checking into `jit validate`. Branch deletes the guard (`worktree.rs`) and link permanence/riskiness. |
-| 3204f6a5 (in progress) | Plan `.jit/docs/f368ce3d/plan.md` and `breakdown.json`; D3 row and `container-criteria-token` contract (`plan.md:46,124`, `breakdown.json:69`) still name `{container.hard_criteria}`. |
 | `graph/hierarchy.rs:93-100` (module rustdoc) | "Deliberate divergence": web clusters at level 2, core `cluster` is the strategic root. A REQ-08 consumer. |
 
 ## 3. Consumer sweep
@@ -110,7 +109,7 @@ Every producer and consumer of `{container.hard_criteria}`:
 - Code: `templates.rs:795,813,846,886-895`. Context constructors: `InterpolationContext::for_node` `templates.rs:803`, `for_container` `:809` (also used by `declared_container_label` `:870`). Callers: `commands/template.rs:882`; `commands/template_expand.rs:185,309`; `expand_template` (pub, doctest `template_expand.rs:140-173`) called at `commands/template.rs:717`, `template_expand.rs:569`; `node_document_path` at `commands/template.rs:555`.
 - Tests: `templates.rs:984-1010` (`test_extract_hard_criteria_pulls_only_hard_items`, `_empty_when_none`, interpolation fixture `:1010`); `tests/fast_docs_templates/template_apply_tests.rs:59` (fixture template).
 - Shipped and repository consumers: none in `.jit/templates.toml`, `profiles/`, `docs/`, `.agents/skills/`, `docs/examples/`.
-- Planning documents: `.jit/docs/f368ce3d/plan.md:46,124`; `breakdown.json:69`. Archived and benchmark records under `dev/archive/`, `dev/benchmarks/` name the test functions only.
+- Archived and benchmark records under `dev/archive/`, `dev/benchmarks/` name the test functions only.
 - `{container.criteria}` occurs nowhere yet.
 
 ### 3.4 Permanent link paths (REQ-05)
@@ -220,11 +219,11 @@ Open issues only. bba2903f open children: a69e3988 (in progress), 47f1f24a (read
 Numbered as the plan's decisions table.
 
 - **D1 Reason-namespace declaration (REQ-02).** Facts unchanged. Homes: (a) role field on `NamespaceConfig` (`config.rs:282-290`) plus `LabelNamespace` (`domain/types.rs:2887`); (b) a binding table like `[type_hierarchy.label_associations]` or templates' `[roles]`; (c) delete `--reason` (contradicts REQ-02). Constraint: the label is formed before capture (`issue.rs:845`).
-- **D2 Base branch (REQ-11, REQ-12).** Facts changed. The a69e3988 branch deletes the gate-registry guard with `gate define/update/remove`; gate edits become file edits, leaving `validate --branch-drift` and the hook. `[worktree]` (`config.rs:958-969`) is the only table with checkout scope; the hook reads it through `jit config get`, which exits 2 for an absent key and prints `null` for a present null leaf; `full_snapshot`'s `worktree` object holds only `enforce_leases`. `hooks install` refuses for a store repository. Option (c), deleting the remaining two comparisons, is permitted by REQ-11.
-- **D3 Token (REQ-04).** Settled: `{container.criteria}`, no alias. Consumers to change: `templates.rs` and `template_apply_tests.rs:59` only; plan `container-criteria-token` and D3 row, `breakdown.json:69`.
-- **D4 Permanent links (REQ-05).** Facts changed. No declaration exists (C24); the only consumer of the permanent classification is the non-fatal `Risky` warning; the a69e3988 branch deletes permanence, riskiness and `doc check-links`. REQ-05 as written requires a declared path set no configuration provides.
+- **D2 Base branch (REQ-11, REQ-12).** Facts changed. The a69e3988 branch deletes the gate-registry guard with `gate define/update/remove`; gate edits become file edits, leaving `validate --branch-drift` and the hook. `[worktree]` (`config.rs:958-969`) is the only table with checkout scope; the hook reads it through `jit config get`, which exits 2 for an absent key and prints `null` for a present null leaf; `full_snapshot`'s `worktree` object holds only `enforce_leases`. `hooks install` refuses for a store repository. Settled 2026-11-21 by `@/charter/D-31`: both remaining comparisons are deleted, as REQ-11 permits.
+- **D3 Token (REQ-04).** Settled: `{container.criteria}`, no alias. Consumers to change: `templates.rs` and `template_apply_tests.rs:59` only.
+- **D4 Permanent links (REQ-05).** Facts changed. No declaration exists (C24); the only consumer of the permanent classification is the non-fatal `Risky` warning; the a69e3988 branch deletes permanence, riskiness and `doc check-links`. Settled 2026-11-21: REQ-05 removed from the epic.
 - **D5 Sweep (REQ-01).** S3, S5, S6 now done; S1, S4 exempt; S2, S7 open. C23 (`mcp-server/`) dropped: REQ-01 no longer names it.
 - **D6 REQ-10.** Unchanged: met (C11, C14, C16; §3.10).
 - **D7 Web cluster source (REQ-08).** Unchanged: served `cluster` (topmost container) or served `strategic_types` (dropped at `GraphView.tsx:587-592`).
 - **D8 REQ-13 test ownership.** Unchanged.
-- **D9 REQ-09 (new).** The criterion is vacuous: snapshot export is deleted (C10).
+- **D9 REQ-09.** Settled 2026-11-21: REQ-09 removed from the epic; snapshot export is deleted (C10).
