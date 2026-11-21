@@ -413,8 +413,7 @@ Every user-requested write to an existing issue follows this lease rule:
 targets; `warn` reports the conflict and allows the write, and `off` skips the
 check. Unleased targets need no lease. This rule applies to issue updates
 (including bulk updates and assignee changes), `dep add` and `dep rm`, template
-application, and gate operations that target existing issues, including
-gate-definition changes that affect issues requiring the gate.
+application, and gate operations that target existing issues.
 
 `jit issue claim` has a separate claim-availability check that refuses another
 agent's active lease regardless of this mode. Clear an assignee through

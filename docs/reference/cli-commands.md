@@ -2105,10 +2105,6 @@ positional id and may not be combined with `--fix`/`--leases`/`--explain`.
 a usage error rather than a silently ignored argument. `--dry-run` requires
 `--fix`.
 
-**Membership divergence.** A membership label the DAG does not back is reported
-by [`jit query divergence`](#membership-divergence-jit-query-divergence) and
-mirrored in this command's advisory `divergence_count`.
-
 Every successful JSON validation mode emits its normal mode-specific report. A
 failing invocation emits the canonical error envelope and retains that same
 report under `error.details`. This applies to whole-repository, per-issue,
