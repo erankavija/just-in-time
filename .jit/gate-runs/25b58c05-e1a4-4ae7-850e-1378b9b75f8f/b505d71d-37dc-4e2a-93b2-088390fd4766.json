@@ -1,0 +1,41 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "d4ada7ad44f9b17f4c18ec0900088d2b3ff1fe61",
+  "completed_at": "2026-11-21T00:50:29.062918627Z",
+  "duration_ms": 285062,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "scripts/benchmark-cost-slope.sh",
+        "id": "F1",
+        "line": 49,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/25b58c05/requirement/REQ-10"
+        ],
+        "severity": "medium",
+        "summary": "Environmental compiler or wrapper launch failures bypass the disk/network classifier and return exit 1 instead of the required 75."
+      }
+    ],
+    "summary": "One blocking defect remains: environmental compiler or wrapper launch failures return exit 1 instead of 75.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "25b58c05-e1a4-4ae7-850e-1378b9b75f8f",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "b505d71d-37dc-4e2a-93b2-088390fd4766",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T00:45:44.000639769Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 5932 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fb90-f75a-7ad0-b954-bcc0856f38ac\n--------\nuser\n--- 5919 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:25b58c05`: 17a4a18c, e30081ea, f2aad5be, 69bd433a, 9473773d, 032b822c, cdafb24e, 83d0188f, 493704d1, 21c64a99, d2f9464d, 196e7945.\nPolicy sources: AGENTS.md.\nResolved items: Task requirements `@/issue/25b58c05/requirement/REQ-01` through `@/issue/25b58c05/requirement/REQ-11` → issue description; parent requirements `@/issue/ea7c70e5/requirement/REQ-01`, `@/issue/ea7c70e5/requirement/REQ-02`, `@/issue/ea7c70e5/requirement/REQ-03`, `@/issue/ea7c70e5/requirement/REQ-06` → parent issue description; `@/charter/D-18`, `@/charter/D-19`, `@/charter/D-20` → dev/vision/9db27a3a-charter.md; `@/invariant/history-independent-cost`, `@/invariant/one-computation`, `@/invariant/orthogonal-tests`, `@/invariant/essential-code-prose`, `@/invariant/semantic-test-assertions`, `@/invariant/shared-test-contracts` → .jit/invariants.toml; `@/gate/jit-validate`, `@/gate/cargo-ci` → .jit/gates.toml.\nGate evidence: cargo-ci failed, exit 143, 2026-11-21T00:30:43.861722468+00:00; ancestry unavailable. Latest prior code-review: failed, exit 1, four structured blocking findings.\nTruncation recovery: Narrow policy reads, individual README patches, decoded issue/manifest changes, and targeted investigation reads recovered relevant omitted evidence.\n\nPrior findings are addressed by the fixes and accepted identity clarification. Read-only self-check, shell syntax, fixture-shape, and baseline-consistency checks passed. The build and full harness were not run.\n\n1. **F1 — medium, blocking, issue-impact:** [scripts/benchmark-cost-slope.sh:49](/home/vkaskivuo/Projects/just-in-time/scripts/benchmark-cost-slope.sh:49) classifies environmental build failures using only disk/network messages. A missing `RUSTC_WRAPPER` executable or compiler launch returning “Permission denied (os error 13)” misses that pattern and reaches exit 1 at line 54. This turns an unavailable build environment into a content failure before measurement. Classify compiler/wrapper launch failures as exit 75, as required by `@/issue/25b58c05/requirement/REQ-10`.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"One blocking defect remains: environmental compiler or wrapper launch failures return exit 1 instead of 75.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Environmental compiler or wrapper launch failures bypass the disk/network classifier and return exit 1 instead of the required 75.\",\"file\":\"scripts/benchmark-cost-slope.sh\",\"line\":49,\"references\":[\"@/issue/25b58c05/requirement/REQ-10\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

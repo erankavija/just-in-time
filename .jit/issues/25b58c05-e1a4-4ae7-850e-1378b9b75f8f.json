@@ -21,9 +21,9 @@
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "86a6a041-c6b8-40f8-98d0-74f71f0055d9",
+      "run_id": "b505d71d-37dc-4e2a-93b2-088390fd4766",
       "status": "failed",
-      "updated_at": "2026-11-11T00:43:44.442135418Z",
+      "updated_at": "2026-11-21T00:50:29.065912652Z",
       "updated_by": "auto:executor"
     }
   },
@@ -44,5 +44,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cost-slope harness with fixtures, scenario set and baseline",
-  "updated_at": "2026-11-21T00:45:43.976749036Z"
+  "updated_at": "2026-11-21T00:50:29.065912652Z"
 }
