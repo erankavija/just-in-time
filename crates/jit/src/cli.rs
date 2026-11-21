@@ -926,7 +926,7 @@ pub enum IssueCommands {
         #[arg(long)]
         closed: bool,
 
-        /// Select issues whose types are strategic in repository configuration
+        /// Select issues of declared strategic types; selects nothing when undeclared
         #[arg(long)]
         strategic: bool,
 
