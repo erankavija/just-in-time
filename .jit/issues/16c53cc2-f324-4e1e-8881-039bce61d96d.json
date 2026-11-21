@@ -27,7 +27,7 @@
   ],
   "priority": "normal",
   "slug": "graph-engine",
-  "state": "backlog",
+  "state": "ready",
   "title": "Run graph queries on one traversal, one cycle detector and one reverse index",
-  "updated_at": "2026-11-21T01:49:01.504666030Z"
+  "updated_at": "2026-11-21T06:43:09.633860493Z"
 }

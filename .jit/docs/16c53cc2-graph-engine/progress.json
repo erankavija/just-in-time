@@ -87,7 +87,7 @@
           "short_id": "39831798",
           "key": "cost-and-simplicity-evidence",
           "title": "Cost and simplicity evidence for the graph engine",
-          "status": "in_progress"
+          "status": "done"
         }
       ]
     }
@@ -106,7 +106,8 @@
     "2026-11-21 7a794c55 REQ-01: prescribed walks (ancestors of u, descendants of each v_j) cannot decide rule (a); recommended adding one walk over desc(u) (k+2 walks). Awaiting steward approval.",
     "2026-11-21 document move 47f1f24a landed (06600265f): epic documents now in .jit/docs/16c53cc2-graph-engine; jit validate baseline is 0 warnings.",
     "2026-11-21 7a794c55 REQ-01 amended to k+2 walks (steward-approved, 719a5c59b).",
-    "2026-11-21 main-tree lock leak: sccache daemon inherited a shared lock; steward cleared it. Standing form: flock -s -o / flock -x -o. A locker waiting over five minutes: compare /proc/locks owners with live pids and report a dead owner to the steward."
+    "2026-11-21 main-tree lock leak: sccache daemon inherited a shared lock; steward cleared it. Standing form: flock -s -o / flock -x -o. A locker waiting over five minutes: compare /proc/locks owners with live pids and report a dead owner to the steward.",
+    "2026-11-21 39831798: REQ-05 (G10 enforced when it passes) and REQ-07 (no finding expected) amended, steward-approved. G8 stays over threshold (11.97): cause is RedoRecord::ensure_disjoint_paths, pairwise and quadratic in paths written; steward rules it outside this epic and filed 6575afb3 (v1.0)."
   ],
   "rework_counts": {
     "4827ea01": 1,

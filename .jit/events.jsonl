@@ -27225,3 +27225,8 @@
 {"id":"a0b0e271-888b-4474-ba08-9572ad1ea42c","issue_id":"6575afb3-d389-48fa-9e76-70ea872168cf","priority":"normal","timestamp":"2026-11-21T06:37:54.040404432Z","title":"Redo-record path disjointness check is subquadratic","type":"issue_created"}
 {"fields":["dependencies"],"id":"e3f36eb5-9282-45b6-81d5-a42a53251371","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T06:37:54.144422419Z","type":"issue_updated","updated_by":"dependency-add"}
 {"fields":["description"],"id":"9e7ef9d6-c8e1-46a3-80e9-b512db8c45d7","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-21T06:38:21.670297763Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"cargo-ci","id":"0b8f9263-4ada-441f-90d0-fb411d12d0c6","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-21T06:38:53.226054697Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"a7ef359b-c60e-4893-9e14-2319045482cf","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-21T06:42:57.083860220Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"backlog","id":"38580b83-1d82-4d89-b009-3dc95abf5725","issue_id":"16c53cc2-f324-4e1e-8881-039bce61d96d","timestamp":"2026-11-21T06:43:09.633860493Z","to":"ready","type":"issue_state_changed"}
+{"from":"in_progress","id":"09b14ef7-d6de-411a-80e8-d36b3b977bcd","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-21T06:43:09.633860493Z","to":"done","type":"issue_state_changed"}
+{"id":"8873faca-29fe-4b3f-91e1-ab1ea4bfc266","issue_id":"39831798-e380-4453-8508-bec97d6ec499","timestamp":"2026-11-21T06:43:09.633860493Z","type":"issue_completed"}

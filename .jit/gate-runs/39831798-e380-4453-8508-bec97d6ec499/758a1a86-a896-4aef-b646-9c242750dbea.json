@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "9a0fd1e62aa0bd7d71fd3039544aa797a1bca673",
+  "completed_at": "2026-11-21T06:42:57.081007955Z",
+  "duration_ms": 243753,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All nine hard criteria are supported by the inspected evidence; no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "39831798-e380-4453-8508-bec97d6ec499",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "758a1a86-a896-4aef-b646-9c242750dbea",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T06:38:53.327473370Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:39831798` — 9a0fd1e62, 82de02743, a6c10a751, 5d140dd48, a5c71770a, afc3c9ad8, 150616402.\nPolicy sources: `AGENTS.md`; `.jit/reference/content-standards.md`; no nested applicable `AGENTS.md`.\nResolved items: `@/charter/D-17`, `@/charter/D-18`, `@/charter/D-20` → `dev/vision/9db27a3a-charter.md`; `@/invariant/history-independent-cost`, `@/invariant/convention-convergence`, `@/invariant/single-source-prose`, `@/invariant/essential-code-prose`, `@/invariant/orthogonal-tests`, `@/invariant/one-computation` → `.jit/invariants.toml`; `@/gate/jit-validate` → `.jit/gates.toml`; `@/issue/16c53cc2/requirement/REQ-05`, `@/issue/16c53cc2/requirement/REQ-09`, `@/issue/16c53cc2/requirement/REQ-10` → parent issue description.\nGate evidence: `cargo-ci` passed, exit 0, 2026-11-21T06:38:24.388352979Z; wrapper ancestry confirms coverage of all seven attributable commits.\nTruncation recovery: Narrower per-commit issue diffs, policy reads, and separate JSON metadata/scenario reads recovered relevant evidence; omitted advisory history timings are outside the graph criteria.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All nine hard criteria are supported by the inspected evidence; no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
