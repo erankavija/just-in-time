@@ -66,17 +66,20 @@ counterexample across generated inputs.
 
 | Module | Properties covered |
 | --- | --- |
-| `crates/jit/src/graph/mod.rs` | Unlimited traversal equals the transitive dependency set; cycle detection reports none for DAGs |
-| `crates/jit/src/graph/hierarchy.rs` | Resolution invariants hold on arbitrary DAGs; resolution is order-invariant |
+| `crates/jit/src/graph/mod.rs` (`tests`) | Expansion unfolds each node once, at its shortest distance from the root, with every other occurrence a childless reference, on arbitrary DAGs and depth bounds |
+| `crates/jit/src/graph/mod.rs` (`traversal_tests`) | The breadth-first walk matches reference distances in both directions |
+| `crates/jit/src/graph/mod.rs` (`reduction_tests`) | Transitive reduction preserves reachability and equals the minimal pairwise reduction |
+| `crates/jit/src/graph/mod.rs` (`dependency_add_tests`) | A dependency request's redundancy and shadowed edges match a whole-graph check |
+| `crates/jit/src/graph/cycle.rs` | The detector orders a seed set or reports a real cycle it reaches; dependency ranks follow the longest-path definition |
+| `crates/jit/src/graph/hierarchy.rs` | Resolution invariants hold on arbitrary DAGs; resolution ignores redundant edges; resolution is order-invariant |
 | `crates/jit/src/storage/claim_coordinator_proptests.rs` | Lease counts stay consistent; sequence numbers increase monotonically; concurrent claims stay exclusive; staleness and recovery agree |
-| `crates/jit/tests/fast_docs_templates/template_apply_tests.rs` | Template application yields an acyclic, transitively reduced graph; force-refresh is idempotent over nodes and edges |
+| `crates/jit/tests/fast_docs_templates/template_apply_tests.rs` | Template application yields a transitively reduced graph; force-refresh is idempotent over nodes and edges |
 | `crates/jit/tests/fast_issue/readiness_coherence_tests.rs` | Stored readiness agrees with the graph-derived blocked predicate after any sequence of dependency additions and removals |
-| `crates/jit/tests/fast_issue/short_hash_tests.rs` | Any unique prefix resolves to its issue; shared prefixes are reported as ambiguous |
 
 When proptest finds a counterexample it records the seed so the case is replayed on every
-later run. Those seeds live in `crates/jit/proptest-regressions/` and, for the integration
-target, in `crates/jit/tests/fast_issue/short_hash_tests.proptest-regressions` (beside the
-suite module that owns the property). Commit them: they are regression tests.
+later run. Those seeds live in `crates/jit/proptest-regressions/` for unit properties and in
+`crates/jit/tests/proptest-regressions/` for integration properties. Commit them: they are
+regression tests.
 
 Write a property test when you can name an invariant that must hold for all inputs. Write an
 example test when you care about one specific input.
