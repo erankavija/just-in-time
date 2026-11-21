@@ -384,17 +384,13 @@ do the actual merging; this procedure only sequences them safely.
    files, but `--force` does not. Commit every reported record in whichever
    checkout(s) still hold it uncommitted:
    ```bash
-   git add .jit/issues/ .jit/events.jsonl .jit/index.json && git commit
+   git add .jit/ && git commit
    ```
-   Stage the records and their index, not `.jit/` wholesale. A live store also
-   holds machine-local runtime files — the lock files and `worktree.json`
-   among the set the [Storage Format
-   reference](../reference/storage-format.md#directory-structure) names — and
-   `jit init` writes no ignore rule for them, so a wholesale `git add` commits
-   one machine's runtime state into a store every checkout shares. Ignore
-   those paths locally instead: left untracked, they are enough on their own
-   to make a plain `git worktree remove` refuse a checkout whose work is
-   fully committed.
+   A live store also holds machine-local runtime files, such as the lock files
+   and `worktree.json`. The engine-owned region of `.jit/.gitignore`, which
+   `jit init` writes, excludes them (see the [Storage Format
+   reference](../reference/storage-format.md#directory-structure)), so staging
+   `.jit/` commits only the store.
 
    A commit only lands a record on the one branch you committed it to. That
    is enough to survive a plain `git worktree remove`, which checks for a

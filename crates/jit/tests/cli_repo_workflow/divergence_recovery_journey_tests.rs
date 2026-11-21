@@ -137,24 +137,10 @@ fn issue_record_ids(checkout: &Path) -> BTreeSet<String> {
 }
 
 /// Stage exactly what the procedure's commit steps stage in `checkout`: the
-/// records the check reports and the index holding their tombstones.
-///
-/// The page names these paths rather than `.jit/` wholesale, because a
-/// repository that has not gitignored the machine-local runtime files would
-/// otherwise commit one machine's lock and worktree state into the shared store
-/// — and `jit init` writes no ignore rule for them (jit:ea1745ee). Staging the
-/// same paths here keeps the witness performing the documented instruction
-/// rather than a wholesale add that only works where such an ignore file
-/// happens to exist.
+/// data root, whose engine-owned ignore region leaves machine-local runtime
+/// files unstaged.
 fn stage_documented_store_paths(checkout: &JitCli) {
-    checkout
-        .git([
-            "add",
-            ".jit/issues/",
-            ".jit/events.jsonl",
-            ".jit/index.json",
-        ])
-        .unwrap();
+    checkout.git(["add", ".jit/"]).unwrap();
 }
 
 /// Apply the procedure's commit step in `checkout`: make every record it holds
