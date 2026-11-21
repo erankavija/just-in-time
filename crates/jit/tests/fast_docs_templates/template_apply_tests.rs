@@ -970,7 +970,7 @@ applies_to  = ["epic"]
 fn test_apply_propagates_malformed_preset_error_instead_of_falling_back_to_registry_key() {
     // A malformed preset must prevent fallback to a same-named registry gate.
     let temp = TempDir::new().unwrap();
-    let storage = JsonFileStorage::new(temp.path());
+    let storage = JsonFileStorage::new(temp.path()).unwrap();
     std::fs::write(
         temp.path().join(
             jit::repository_state::VirtualPath::CONFIG

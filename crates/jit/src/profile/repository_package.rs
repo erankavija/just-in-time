@@ -828,7 +828,7 @@ mod tests {
     #[test]
     fn test_profile_applies_to_neutral_repo_and_ordinary_renderers_consume_config() {
         let temp = TempDir::new().unwrap();
-        let storage = JsonFileStorage::new(temp.path().join(".jit"));
+        let storage = JsonFileStorage::new(temp.path().join(".jit")).unwrap();
         let layout =
             crate::storage::discover_repository_layout(temp.path(), storage.root()).unwrap();
         let initializer = CommandExecutor::new(storage.clone())

@@ -67,7 +67,7 @@ impl Backend for JsonFileStorage {
         let data = worktree.join(".jit");
         seed.iter()
             .for_each(|(path, content)| write_json_file(worktree, path, content.as_bytes()));
-        let store = JsonFileStorage::new(&data);
+        let store = JsonFileStorage::new(&data).unwrap();
         store
             .configure_repository_layout(&discover_repository_layout(worktree, &data).unwrap())
             .unwrap();

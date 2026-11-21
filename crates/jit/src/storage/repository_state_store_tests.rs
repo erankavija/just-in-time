@@ -19,6 +19,13 @@ use std::sync::Mutex;
 use tempfile::TempDir;
 
 #[test]
+fn test_discover_repository_layout_resolves_relative_data_from_the_selected_worktree() {
+    let worktree = TempDir::new().unwrap();
+    let layout = discover_repository_layout(worktree.path(), "staging/../store").unwrap();
+    assert_eq!(layout.data_root(), worktree.path().join("store"));
+}
+
+#[test]
 fn test_repository_state_store_io_retains_the_concrete_source() {
     let error = anyhow::Error::new(RepositoryStateStoreError::Io(std::io::Error::new(
         ErrorKind::PermissionDenied,
@@ -106,7 +113,7 @@ fn test_json_apply_admits_a_listing_that_changed_since_capture() {
     std::fs::write(notes.join("first.md"), b"first").unwrap();
 
     let layout = discover_repository_layout(worktree.path(), &data).unwrap();
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     let notes_path = VirtualPath::worktree("notes").unwrap();
     let published_path = VirtualPath::worktree("published.txt").unwrap();
     let mut spec = publishing_spec([published_path.clone()]);
@@ -241,7 +248,7 @@ fn test_set_mode_replaces_inode_without_chmodding_external_hard_link() {
     std::fs::hard_link(&target, &alias).unwrap();
     let original_inode = std::fs::metadata(&target).unwrap().ino();
     let layout = discover_repository_layout(temp.path(), &data).unwrap();
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     let mut session = storage.open_mutation_session(layout.clone()).unwrap();
     let path = VirtualPath::data("mode.txt").unwrap();
     let image = session.capture(publishing_spec([path.clone()])).unwrap();
@@ -277,7 +284,7 @@ fn test_same_storage_reuses_its_own_absent_root_publication_evidence() {
     let temp = TempDir::new().unwrap();
     let data = temp.path().join(".jit");
     let stale_layout = discover_repository_layout(temp.path(), &data).unwrap();
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     storage.configure_repository_layout(&stale_layout).unwrap();
     let path = VirtualPath::data("index.json").unwrap();
     let mut first = storage.open_mutation_session(stale_layout.clone()).unwrap();
@@ -320,6 +327,7 @@ fn test_control_path_symlink_is_never_followed() {
     symlink(&outside, data.join("tmp")).unwrap();
     let layout = discover_repository_layout(temp.path(), &data).unwrap();
     assert!(JsonFileStorage::new(&data)
+        .unwrap()
         .open_mutation_session(layout)
         .is_err());
     assert!(std::fs::read_dir(outside).unwrap().next().is_none());
@@ -329,7 +337,7 @@ fn test_control_path_symlink_is_never_followed() {
 fn test_publishing_an_absent_data_root_admits_the_next_session_under_a_retained_one() {
     let temp = TempDir::new().unwrap();
     let data = temp.path().join(".jit");
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     // The layout a repository is created through: the selected data root does
     // not exist yet, so its evidence is the parent it will be published under.
     let absent = discover_repository_layout(temp.path(), &data).unwrap();
@@ -361,7 +369,7 @@ fn test_shared_retained_lock_chain_reenters_same_layout() {
     let data = temp.path().join(".jit");
     std::fs::create_dir(&data).unwrap();
     let layout = discover_repository_layout(temp.path(), &data).unwrap();
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     let _bootstrap = storage.acquire_bootstrap_write_lock().unwrap();
     let _repository = storage.acquire_repo_write_lock_raw().unwrap();
     let session = storage.open_mutation_session(layout).unwrap();
@@ -434,7 +442,7 @@ fn test_conformance_absent_root_publishes_identically_across_topologies() {
             .unwrap();
         drop(memory_session);
 
-        let json = JsonFileStorage::new(&data);
+        let json = JsonFileStorage::new(&data).unwrap();
         let mut json_session = json.open_mutation_session(layout.clone()).unwrap();
         let json_image = json_session.capture(initial_spec()).unwrap();
         let json_outcome = json_session.apply(&test_plan(&json_image, &delta)).unwrap();
@@ -578,7 +586,7 @@ fn test_conformance_existing_root_all_action_kinds_match_across_backends() {
                 (VirtualPath::data("chmod.txt").unwrap(), b"exec"),
             ],
         );
-        let json = JsonFileStorage::new(&data);
+        let json = JsonFileStorage::new(&data).unwrap();
 
         let (json_outcome, json_view) = apply_all_action_kinds(&json, &layout);
         let (memory_outcome, memory_view) = apply_all_action_kinds(&memory, &layout);
@@ -638,7 +646,7 @@ fn test_conformance_worktree_only_absent_root_is_refused_as_uncommittable() {
     let memory_outcome = memory_session.apply(&test_plan(&memory_image, &delta));
     drop(memory_session);
 
-    let json = JsonFileStorage::new(&data);
+    let json = JsonFileStorage::new(&data).unwrap();
     let mut json_session = json.open_mutation_session(layout.clone()).unwrap();
     let json_image = json_session.capture(make_spec()).unwrap();
     let json_outcome = json_session.apply(&test_plan(&json_image, &delta));
@@ -661,7 +669,7 @@ fn test_conformance_worktree_only_absent_root_is_refused_as_uncommittable() {
     // absent data root and an absent worktree target.
     let mut memory_after = memory.open_mutation_session(layout.clone()).unwrap();
     let memory_view = semantic_view(&memory_after.capture(make_spec()).unwrap());
-    let json_after = JsonFileStorage::new(&data);
+    let json_after = JsonFileStorage::new(&data).unwrap();
     let mut json_after_session = json_after.open_mutation_session(layout).unwrap();
     let json_view = semantic_view(&json_after_session.capture(make_spec()).unwrap());
     assert_eq!(memory_view, json_view);
@@ -692,7 +700,7 @@ fn test_conformance_empty_delta_is_a_noop_on_both_backends() {
         .apply(&test_plan(&memory_image, &delta))
         .unwrap();
 
-    let json = JsonFileStorage::new(&data);
+    let json = JsonFileStorage::new(&data).unwrap();
     let mut json_session = json.open_mutation_session(layout.clone()).unwrap();
     let json_image = json_session.capture(spec()).unwrap();
     let json_outcome = json_session.apply(&test_plan(&json_image, &delta)).unwrap();
@@ -740,7 +748,7 @@ fn test_conformance_a_nested_write_creates_its_parent_on_both_backends() {
     )
     .unwrap();
 
-    let json = JsonFileStorage::new(&data);
+    let json = JsonFileStorage::new(&data).unwrap();
     let json_outcome = apply_once(&json, &layout, spec(), &delta).unwrap();
     let memory = InMemoryStorage::new();
     seed_memory_existing(&memory, &[]);
@@ -774,7 +782,7 @@ fn test_conformance_listing_over_file_errors_on_both_backends() {
 
     // A complete-listing request over a regular file is an error on both
     // backends, never a fabricated directory listing.
-    let json = JsonFileStorage::new(&data);
+    let json = JsonFileStorage::new(&data).unwrap();
     let mut json_session = json.open_mutation_session(layout.clone()).unwrap();
     assert!(json_session.capture(spec()).is_err());
 
@@ -800,7 +808,7 @@ fn test_conformance_worktree_root_listing_canonicalizes_nested_data_child() {
         spec
     };
 
-    let json = JsonFileStorage::new(&data);
+    let json = JsonFileStorage::new(&data).unwrap();
     let mut json_session = json.open_mutation_session(layout.clone()).unwrap();
     let json_image = json_session.capture(spec()).unwrap();
 
@@ -835,7 +843,7 @@ fn test_json_session_opens_beneath_non_utf8_ancestor() {
     let data = worktree.join(".jit");
     std::fs::create_dir_all(&data).unwrap();
     let layout = discover_repository_layout(&worktree, &data).unwrap();
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     let mut session = storage.open_mutation_session(layout).unwrap();
     let image = session
         .capture(CaptureSpec::new([VirtualPath::data("").unwrap()], budget()).unwrap())
@@ -864,7 +872,12 @@ fn stores_over(
         .for_each(|(path, bytes)| std::fs::write(layout.resolve(path).unwrap(), bytes).unwrap());
     let memory = InMemoryStorage::new();
     seed_memory_existing(&memory, files);
-    (worktree, layout, JsonFileStorage::new(&data), memory)
+    (
+        worktree,
+        layout,
+        JsonFileStorage::new(&data).unwrap(),
+        memory,
+    )
 }
 
 /// A session over `files` on each backend, with its [`Writer`].
@@ -989,6 +1002,7 @@ fn test_read_history_log_refuses_a_symbolic_link() {
     )
     .unwrap();
     let mut session = JsonFileStorage::new(&data)
+        .unwrap()
         .open_mutation_session(layout)
         .unwrap();
 
@@ -1017,7 +1031,7 @@ fn capture_listing_errors(
         spec
     };
 
-    let json = JsonFileStorage::new(&data);
+    let json = JsonFileStorage::new(&data).unwrap();
     let mut json_session = json.open_mutation_session(layout.clone()).unwrap();
     let json_error = json_session.capture(spec()).unwrap_err();
 
@@ -1183,9 +1197,9 @@ fn test_conformance_absent_root_data_only_materializes_data_root_dir() {
         let mut memory_after = memory.open_mutation_session(layout.clone()).unwrap();
         let memory_view = semantic_view(&memory_after.capture(spec()).unwrap());
 
-        let json = JsonFileStorage::new(&data);
+        let json = JsonFileStorage::new(&data).unwrap();
         apply_once(&json, &layout, spec(), &delta).unwrap();
-        let json_after_store = JsonFileStorage::new(&data);
+        let json_after_store = JsonFileStorage::new(&data).unwrap();
         let mut json_after = json_after_store
             .open_mutation_session(discover_repository_layout(worktree.path(), &data).unwrap())
             .unwrap();
@@ -1245,11 +1259,13 @@ fn test_session_disjoint_sessions_serialize_on_worktree_bootstrap() {
     // section makes the session that meets it held report itself refused rather
     // than queue silently. Retained for the whole test to keep that entry live.
     let _bootstrap_lock = RepoWriteLock::shared_for_lock_path(
-        layout_one.worktree_root().join(".jit-bootstrap.lock"),
+        layout_one.worktree_root(),
+        ".jit-bootstrap.lock",
         std::time::Duration::from_millis(1),
-    );
+    )
+    .unwrap();
 
-    let first = JsonFileStorage::new(&data_one);
+    let first = JsonFileStorage::new(&data_one).unwrap();
     let session_one = first.open_mutation_session(layout_one).unwrap();
 
     let contenders = Contenders::new();
@@ -1258,7 +1274,7 @@ fn test_session_disjoint_sessions_serialize_on_worktree_bootstrap() {
         let contenders = Arc::clone(&contenders);
         let holder_released = Arc::clone(&holder_released);
         std::thread::spawn(move || {
-            let second = JsonFileStorage::new(&data_two);
+            let second = JsonFileStorage::new(&data_two).unwrap();
             // An expired wait says this session was still queued, so it asks
             // again; the session it eventually opens is the lock's answer.
             let _session_two = admitted_when_reached(
@@ -1292,7 +1308,7 @@ fn test_json_apply_rejects_data_root_replaced_since_capture_as_retryable_conflic
     std::fs::write(data.join("keep.txt"), b"keep").unwrap();
     let layout = discover_repository_layout(worktree.path(), &data).unwrap();
 
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     let mut session = storage.open_mutation_session(layout.clone()).unwrap();
     let spec = publishing_spec([
         VirtualPath::data("keep.txt").unwrap(),
@@ -1385,7 +1401,7 @@ fn test_delta_rejects_captured_cross_root_hard_link_alias() {
     std::fs::hard_link(worktree.path().join("shared"), data.join("shared")).unwrap();
     let layout = discover_repository_layout(worktree.path(), &data).unwrap();
 
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     let mut session = storage.open_mutation_session(layout.clone()).unwrap();
     let mut spec = CaptureSpec::new([VirtualPath::data("shared").unwrap()], budget()).unwrap();
     spec.discover_paths([VirtualPath::worktree("shared").unwrap()])
@@ -1555,7 +1571,7 @@ fn test_backends_publish_prebuilt_gate_run_and_event_bytes() {
 
     std::fs::create_dir_all(data.join("gate-runs")).unwrap();
     let layout = discover_repository_layout(worktree.path(), &data).unwrap();
-    let json = JsonFileStorage::new(&data);
+    let json = JsonFileStorage::new(&data).unwrap();
     {
         let mut session = json.open_mutation_session(layout.clone()).unwrap();
         let image = session.capture(spec()).unwrap();
@@ -1968,7 +1984,7 @@ impl WriteSetFixture {
             std::fs::write(data.join(relative), bytes).unwrap();
         }
         let layout = discover_repository_layout(worktree.path(), &data).unwrap();
-        let storage = JsonFileStorage::new(&data);
+        let storage = JsonFileStorage::new(&data).unwrap();
         storage.configure_repository_layout(&layout).unwrap();
         let roots = CapabilityRoots::open(&layout).unwrap().0;
         Self {
@@ -2611,7 +2627,7 @@ fn test_open_mutation_session_failed_recovery_leaves_storage_unbound() {
     let scratch = data.join(RECORD_SCRATCH_DIR);
     std::fs::create_dir_all(&scratch).unwrap();
     std::fs::write(scratch.join(RECORD_FILE_NAME), b"invalid record").unwrap();
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     let layout = discover_repository_layout(worktree.path(), &data).unwrap();
     assert!(storage.open_mutation_session(layout).is_err());
     assert!(storage.repository_layout().is_err());
@@ -2839,7 +2855,7 @@ fn test_interrupted_absent_root_publication_leaves_no_root_and_the_next_reclaims
         "the interrupted publication's stage outlives it"
     );
 
-    let next = JsonFileStorage::new(&data);
+    let next = JsonFileStorage::new(&data).unwrap();
     let mut session = next.open_mutation_session(layout.clone()).unwrap();
     let image = session.capture(initial_spec()).unwrap();
     session
@@ -2891,7 +2907,7 @@ fn test_absent_root_publication_carries_its_worktree_targets_in_the_redo_record(
         Some(&crate::storage::redo_record::WorktreeRootBinding::from_layout(&layout))
     );
     let other = TempDir::new().unwrap();
-    let next = JsonFileStorage::new(&data);
+    let next = JsonFileStorage::new(&data).unwrap();
     let session = next
         .open_mutation_session(discover_repository_layout(other.path(), &data).unwrap())
         .unwrap();
@@ -3109,7 +3125,7 @@ fn test_json_read_admission_refuses_a_capture_over_a_root_initialization_publish
     let worktree = TempDir::new().unwrap();
     let data = worktree.path().join(".jit");
     let layout = discover_repository_layout(worktree.path(), &data).unwrap();
-    let storage = JsonFileStorage::new(&data);
+    let storage = JsonFileStorage::new(&data).unwrap();
     let mut read = storage.open_read_session(layout.clone()).unwrap();
     read.capture(initial_spec()).unwrap();
 
@@ -3190,6 +3206,7 @@ fn test_selection_observation_spans_handoff_and_consumer_capture() {
         let mut read = (!before_open).then(|| backend.open_read().unwrap());
         commit_configuration(&backend, b"[worktree]\nroot = '../other'\n");
         JsonFileStorage::new(backend.layout.data_root())
+            .unwrap()
             .recover_pending_records()
             .unwrap();
         if let Some(read) = read.as_mut() {
@@ -3481,7 +3498,9 @@ fn test_recovery_original_root_preflight_refuses_all_writes_until_identity_retur
                 _ => {}
             }
         }
-        let recovery = JsonFileStorage::new(&data).recover_pending_records();
+        let recovery = JsonFileStorage::new(&data)
+            .unwrap()
+            .recover_pending_records();
         if failure == "inaccessible" {
             std::fs::set_permissions(&code, std::fs::Permissions::from_mode(0o700)).unwrap();
         }
@@ -3505,6 +3524,7 @@ fn test_recovery_original_root_preflight_refuses_all_writes_until_identity_retur
         }
         assert_eq!(
             JsonFileStorage::new(&data)
+                .unwrap()
                 .recover_pending_records()
                 .unwrap()
                 .recovered_count(),
@@ -3614,6 +3634,7 @@ fn test_recovery_restarts_when_data_root_changes_after_lock_selection_peek() {
     commit_redo_record(&crate::storage::DataRoot::open(&data).unwrap(), &record).unwrap();
     let mut replaced = false;
     let report = JsonFileStorage::new(&data)
+        .unwrap()
         .recover_after_peek(|| {
             if !replaced {
                 replaced = true;

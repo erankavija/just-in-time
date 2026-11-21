@@ -25,13 +25,13 @@ pub struct WorktreeExec {
 }
 
 impl WorktreeExec {
-    pub(crate) fn for_invocation(invocation: &RepositoryInvocation) -> Self {
-        let selected = super::bootstrap::select_data_root(invocation);
-        Self {
-            storage: JsonFileStorage::new(selected.data_root),
+    pub(crate) fn for_invocation(invocation: &RepositoryInvocation) -> Result<Self> {
+        let selected = super::bootstrap::select_data_root(invocation)?;
+        Ok(Self {
+            storage: JsonFileStorage::new(selected.data_root)?,
             current_dir: invocation.current_dir.clone(),
             rejected_primary_store: selected.rejected_primary_store,
-        }
+        })
     }
 
     pub(crate) fn for_executor(
@@ -229,7 +229,7 @@ mod tests {
             is_recover: false,
             write_override: None,
         };
-        let operation = WorktreeExec::for_invocation(&invocation);
+        let operation = WorktreeExec::for_invocation(&invocation).unwrap();
         operation
             .run("sh", &["-c".into(), "pwd > ran".into()])
             .unwrap();
@@ -293,7 +293,7 @@ mod tests {
     fn test_worktree_exec_preserves_typed_initialized_store_failures() {
         let (repo, storage) = setup_test_repo().unwrap();
         let missing = WorktreeExec {
-            storage: JsonFileStorage::new(repo.path().join("absent")),
+            storage: JsonFileStorage::new(repo.path().join("absent")).unwrap(),
             current_dir: repo.path().to_path_buf(),
             rejected_primary_store: None,
         };
@@ -394,8 +394,10 @@ mod tests {
         fn executor(
             paths: &super::WorktreePaths,
         ) -> super::CommandExecutor<crate::storage::JsonFileStorage> {
-            super::CommandExecutor::new(crate::storage::JsonFileStorage::new(&paths.local_jit))
-                .with_worktree_paths(paths.clone())
+            super::CommandExecutor::new(
+                crate::storage::JsonFileStorage::new(&paths.local_jit).unwrap(),
+            )
+            .with_worktree_paths(paths.clone())
         }
 
         use super::*;

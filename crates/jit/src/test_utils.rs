@@ -838,7 +838,7 @@ pub fn setup_test_repo() -> Result<(TempDir, JsonFileStorage)> {
     let temp = TempDir::new()?;
 
     let jit_root = temp.path().join(".jit");
-    let storage = JsonFileStorage::new(&jit_root);
+    let storage = JsonFileStorage::new(&jit_root)?;
     let layout = discover_repository_layout(temp.path(), &jit_root)?;
     CommandExecutor::new(storage.clone())
         .with_layout(layout)?
@@ -922,16 +922,16 @@ pub fn file_executor(worktree: &Path) -> Result<CommandExecutor<JsonFileStorage>
 /// subject is what a mutation writes rather than crash durability.
 #[cfg(feature = "test-support")]
 pub fn unsynced_file_executor(worktree: &Path) -> Result<CommandExecutor<JsonFileStorage>> {
-    executor_over(worktree, |root| JsonFileStorage::unsynced(root))
+    executor_over(worktree, |root| Ok(JsonFileStorage::unsynced(root)))
 }
 
 fn executor_over(
     worktree: &Path,
-    storage: fn(&Path) -> JsonFileStorage,
+    storage: fn(&Path) -> Result<JsonFileStorage>,
 ) -> Result<CommandExecutor<JsonFileStorage>> {
     let jit_root = worktree.join(".jit");
     let layout = discover_repository_layout(worktree, &jit_root)?;
-    CommandExecutor::new(storage(&jit_root))
+    CommandExecutor::new(storage(&jit_root)?)
         .with_invocation_dir(worktree)
         .with_layout(layout)
 }
@@ -1916,7 +1916,7 @@ mod tests {
                     .unwrap()
             });
             let jit_root = reference.join(".jit");
-            let executor = CommandExecutor::new(JsonFileStorage::new(&jit_root))
+            let executor = CommandExecutor::new(JsonFileStorage::new(&jit_root).unwrap())
                 .with_layout(discover_repository_layout(&reference, &jit_root).unwrap())
                 .unwrap();
             let selection = executor

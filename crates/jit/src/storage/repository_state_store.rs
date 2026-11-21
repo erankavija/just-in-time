@@ -5,7 +5,9 @@
 //! absent data root is the exception, published by `init_publish` because the
 //! record's home is inside the root that does not exist yet.
 
-use crate::domain::relative_path::RootRelativePath;
+use crate::domain::relative_path::{
+    normalize_lexical, EscapePolicy, RelativeInput, RootRelativePath,
+};
 use crate::repository_state::{
     CaptureError, CaptureSpec, CapturedAnswers, CapturedBytes, DirectoryListing, EntryIdentity,
     EventLogTail, ExpectedPreimage, FileMode, ImageToken, MaterializationPlan,
@@ -29,7 +31,7 @@ use crate::storage::{
 use cap_std::fs::Dir;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 /// Successful application of one exact repository delta.
@@ -461,7 +463,7 @@ impl DataRootHandle {
         data: &Path,
         after_missing: impl FnMut(),
     ) -> Result<Self, RepositoryStateStoreError> {
-        let data_root = lexical_absolute(data)?;
+        let data_root = lexical_absolute(data, RelativeInput::Reject)?;
         let evidence = discover_data_read_evidence(&data_root, after_missing)?;
         let (roots, _, _) = CapabilityRoots::open_data(&evidence)?;
         // An ancestor can prove absence, but its contents are never this store's data.
@@ -838,13 +840,13 @@ fn apply_memory_leftover_record(
     Ok(1)
 }
 
-/// Acquire no-follow root evidence and construct the canonical layout.
+/// Acquire no-follow root evidence. Relative data paths use the absolute worktree as their base.
 pub fn discover_repository_layout(
     worktree: impl AsRef<Path>,
     data: impl AsRef<Path>,
 ) -> Result<RepositoryLayout, RepositoryStateStoreError> {
-    let worktree = lexical_absolute(worktree.as_ref())?;
-    let data = lexical_absolute(data.as_ref())?;
+    let worktree = lexical_absolute(worktree.as_ref(), RelativeInput::Reject)?;
+    let data = lexical_absolute(data.as_ref(), RelativeInput::From(&worktree))?;
     RepositoryLayout::new(
         discover_root_evidence(&worktree, false)?,
         discover_root_evidence(&data, true)?,
@@ -976,7 +978,10 @@ impl JsonFileStorage {
         mut after_peek: impl FnMut(),
     ) -> Result<RecoveryDispatchReport, RepositoryStateStoreError> {
         for _ in 0..READ_OPTIMISTIC_ATTEMPTS {
-            let evidence = discover_root_evidence(&lexical_absolute(self.root())?, true)?;
+            let evidence = discover_root_evidence(
+                &lexical_absolute(self.root(), RelativeInput::Reject)?,
+                true,
+            )?;
             let (mut roots, _, _) = CapabilityRoots::open_data(&evidence)?;
             let Some(observed) = observe_leftover_record(&roots)? else {
                 return Ok(RecoveryDispatchReport::default());
@@ -1083,7 +1088,7 @@ impl JsonFileStorage {
             }
             Err(_) => layout,
         };
-        if lexical_absolute(self.root())? != layout.data_root() {
+        if lexical_absolute(self.root(), RelativeInput::Reject)? != layout.data_root() {
             return Err(
                 RepositoryLayoutError::OutsideRepositoryRoots(self.root().to_path_buf()).into(),
             );
@@ -2584,29 +2589,12 @@ fn std_metadata_identity(path: &Path) -> Result<String, RepositoryStateStoreErro
     ))
 }
 
-fn lexical_absolute(path: &Path) -> Result<PathBuf, RepositoryStateStoreError> {
-    let absolute = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        std::env::current_dir()?.join(path)
-    };
-    let mut normalized = PathBuf::new();
-    for component in absolute.components() {
-        match component {
-            Component::Prefix(prefix) => normalized.push(prefix.as_os_str()),
-            Component::RootDir => normalized.push(Path::new("/")),
-            Component::Normal(part) => normalized.push(part),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if !normalized.pop() {
-                    return Err(
-                        RepositoryLayoutError::LexicalEscape(path.display().to_string()).into(),
-                    );
-                }
-            }
-        }
-    }
-    Ok(normalized)
+fn lexical_absolute(
+    path: &Path,
+    relative: RelativeInput<'_>,
+) -> Result<PathBuf, RepositoryStateStoreError> {
+    normalize_lexical(path, relative, EscapePolicy::Reject)
+        .map_err(|error| RepositoryLayoutError::from_lexical(error, path).into())
 }
 
 #[cfg(test)]

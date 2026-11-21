@@ -5,7 +5,9 @@ use super::{
     MutationContext, RepositoryAction, RepositoryActionOwner, RepositoryDelta, RepositoryEntry,
     RepositoryImage, RepositoryLayout, RepositoryLayoutError, VirtualPath,
 };
-use crate::domain::relative_path::RootRelativePath;
+use crate::domain::relative_path::{
+    normalize_lexical, EscapePolicy, RelativeInput, RootRelativePath,
+};
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
@@ -93,11 +95,7 @@ pub(crate) fn classify_repository_export(
     invocation_dir: &Path,
     requested: &Path,
 ) -> Result<RepositoryExportDestination, RepositoryExportError> {
-    let physical = normalize_absolute(if requested.is_absolute() {
-        requested.to_path_buf()
-    } else {
-        invocation_dir.join(requested)
-    })?;
+    let physical = normalize_absolute(&invocation_dir.join(requested))?;
     match layout.classify_and_canonicalize(&physical) {
         Ok(path) => Ok(RepositoryExportDestination::Repository(path)),
         Err(RepositoryLayoutError::OutsideRepositoryRoots(_)) => Ok(
@@ -166,36 +164,15 @@ fn immediate_parent(path: &VirtualPath) -> Result<VirtualPath, RepositoryExportE
     )?)
 }
 
-fn normalize_absolute(path: PathBuf) -> Result<PathBuf, RepositoryLayoutError> {
-    if !path.is_absolute() {
-        return Err(RepositoryLayoutError::RelativeRoot(path));
-    }
-    let mut normalized = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::RootDir => normalized.push(component.as_os_str()),
-            Component::CurDir => {}
-            Component::Normal(value) => {
-                if value.to_string_lossy().chars().any(char::is_control) {
-                    return Err(RepositoryLayoutError::LexicalEscape(
-                        path.to_string_lossy().into_owned(),
-                    ));
-                }
-                normalized.push(value);
-            }
-            Component::ParentDir => {
-                if !normalized.pop() {
-                    return Err(RepositoryLayoutError::LexicalEscape(
-                        path.to_string_lossy().into_owned(),
-                    ));
-                }
-            }
-            Component::Prefix(_) => {
-                return Err(RepositoryLayoutError::LexicalEscape(
-                    path.to_string_lossy().into_owned(),
-                ));
-            }
-        }
+fn normalize_absolute(path: &Path) -> Result<PathBuf, RepositoryLayoutError> {
+    let normalized = normalize_lexical(path, RelativeInput::Reject, EscapePolicy::Reject)
+        .map_err(|error| RepositoryLayoutError::from_lexical(error, path))?;
+    if path.to_string_lossy().chars().any(char::is_control)
+        || matches!(path.components().next(), Some(Component::Prefix(_)))
+    {
+        return Err(RepositoryLayoutError::LexicalEscape(
+            path.display().to_string(),
+        ));
     }
     Ok(normalized)
 }
