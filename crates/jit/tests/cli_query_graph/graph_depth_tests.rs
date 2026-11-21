@@ -50,7 +50,6 @@ fn test_graph_deps_depth_2() {
     // --depth 2 should show B and C
     let json = cli.run_json(["graph", "deps", &a, "--depth", "2"]).unwrap();
 
-    // Collect the flat occurrence IDs.
     let mut all_ids = Vec::new();
     collect_ids(json["nodes"].as_array().unwrap(), &mut all_ids);
 
