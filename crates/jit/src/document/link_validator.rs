@@ -4,7 +4,6 @@
 //! at the version selected for each document.
 
 use super::link_target::{classify_link_target, LinkTarget};
-use anyhow::Result;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -26,14 +25,6 @@ impl LinkValidator {
             locate,
             all_document_paths,
         }
-    }
-
-    /// Scan a document in the working tree for internal links to other documents
-    pub fn scan_document_links(&self, doc_path: &Path) -> Result<Vec<InternalLink>> {
-        let file = (self.locate)(doc_path)
-            .ok_or_else(|| anyhow::anyhow!("'{}' names no location", doc_path.display()))?;
-        let content = std::fs::read_to_string(file)?;
-        Ok(Self::scan_links(&content))
     }
 
     /// Scan document content for internal links to other documents
@@ -251,12 +242,7 @@ mod tests {
 
     #[test]
     fn test_scan_simple_markdown_link() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc_path = temp_dir.path().join("test.md");
-        std::fs::write(&doc_path, "See [other doc](other.md) for details.").unwrap();
-
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
-        let links = validator.scan_document_links(Path::new("test.md")).unwrap();
+        let links = LinkValidator::scan_links("See [other doc](other.md) for details.");
 
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].target, "other.md");
@@ -265,16 +251,8 @@ mod tests {
 
     #[test]
     fn test_scan_ignores_external_urls() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc_path = temp_dir.path().join("test.md");
-        std::fs::write(
-            &doc_path,
-            "See [example](https://example.com) and [local](other.md).",
-        )
-        .unwrap();
-
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
-        let links = validator.scan_document_links(Path::new("test.md")).unwrap();
+        let links =
+            LinkValidator::scan_links("See [example](https://example.com) and [local](other.md).");
 
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].target, "other.md");
@@ -478,10 +456,7 @@ mod tests {
 
     #[test]
     fn test_scan_skips_code_blocks() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc_path = temp_dir.path().join("test.md");
-        std::fs::write(
-            &doc_path,
+        let links = LinkValidator::scan_links(
             r#"# Document
 
 This is a real link: [real](real.md)
@@ -492,11 +467,7 @@ This is a fake link in a code block: [fake](fake.md)
 
 Another real link: [another](another.md)
 "#,
-        )
-        .unwrap();
-
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
-        let links = validator.scan_document_links(Path::new("test.md")).unwrap();
+        );
 
         // Should only find the two real links, not the one in the code block
         assert_eq!(links.len(), 2);
@@ -508,18 +479,12 @@ Another real link: [another](another.md)
 
     #[test]
     fn test_scan_handles_inline_code_correctly() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc_path = temp_dir.path().join("test.md");
         // Note: In Markdown, inline code cannot contain actual links
         // The backticks prevent link parsing, so `[text](url)` is literal text
-        std::fs::write(
-            &doc_path,
-            "Real link: [doc](doc.md). Inline code with literal brackets: `[not parsed as link](fake.md)`. Another: [other](other.md)",
-        )
-        .unwrap();
 
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
-        let links = validator.scan_document_links(Path::new("test.md")).unwrap();
+        let links = LinkValidator::scan_links(
+            "Real link: [doc](doc.md). Inline code with literal brackets: `[not parsed as link](fake.md)`. Another: [other](other.md)",
+        );
 
         // Should find both real links; inline code content is not parsed as Markdown
         assert_eq!(links.len(), 2);

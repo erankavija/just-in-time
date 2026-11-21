@@ -20,7 +20,7 @@ pub use parser::{
 };
 pub use reference::{
     classify_filesystem_target, resolve_document_reference, DocumentReferenceError,
-    DocumentReferenceRequests, DocumentReferenceResolution, DocumentTargetKind,
+    DocumentReferenceRequests, DocumentReferenceResolution, DocumentTargetKind, ResolvedVersion,
     UnresolvedDocumentReference,
 };
 

@@ -132,11 +132,21 @@ pub enum UnresolvedDocumentReference {
     },
 }
 
+/// Where a resolved reference's file is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResolvedVersion {
+    /// The working tree holds the file.
+    WorkingTree,
+    /// The pinned evidence at this revision holds the file: the reference's
+    /// pin, or `HEAD` for an unpinned reference the working tree lacks.
+    Revision(String),
+}
+
 /// How a document reference resolves against captured evidence.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DocumentReferenceResolution {
     /// The reference's file exists at the version it names.
-    Resolved,
+    Resolved(ResolvedVersion),
     /// The reference's file does not exist at the version it names.
     Unresolved(UnresolvedDocumentReference),
 }
@@ -144,13 +154,21 @@ pub enum DocumentReferenceResolution {
 impl DocumentReferenceResolution {
     /// Whether the reference resolves.
     pub fn is_resolved(&self) -> bool {
-        matches!(self, Self::Resolved)
+        matches!(self, Self::Resolved(_))
+    }
+
+    /// Where the reference's file is read, when it resolves.
+    pub fn version(&self) -> Option<&ResolvedVersion> {
+        match self {
+            Self::Resolved(version) => Some(version),
+            Self::Unresolved(_) => None,
+        }
     }
 
     /// The reason the reference does not resolve, when it does not.
     pub fn unresolved(&self) -> Option<&UnresolvedDocumentReference> {
         match self {
-            Self::Resolved => None,
+            Self::Resolved(_) => None,
             Self::Unresolved(reason) => Some(reason),
         }
     }
@@ -184,7 +202,9 @@ pub fn resolve_document_reference(
     let Some(worktree) = requests.worktree() else {
         return Ok(match evidence {
             Some(evidence) if evidence.target_kind().is_file() => {
-                DocumentReferenceResolution::Resolved
+                DocumentReferenceResolution::Resolved(ResolvedVersion::Revision(
+                    revision.to_string(),
+                ))
             }
             Some(evidence) if matches!(evidence.target_kind(), DocumentTargetKind::Directory) => {
                 DocumentReferenceResolution::Unresolved(
@@ -236,8 +256,10 @@ pub fn resolve_document_reference(
         ));
     }
     let in_head = evidence.is_some_and(crate::repository_state::PinnedDocumentEvidence::exists);
-    Ok(if in_worktree.is_file() || in_head {
-        DocumentReferenceResolution::Resolved
+    Ok(if in_worktree.is_file() {
+        DocumentReferenceResolution::Resolved(ResolvedVersion::WorkingTree)
+    } else if in_head {
+        DocumentReferenceResolution::Resolved(ResolvedVersion::Revision(revision.to_string()))
     } else {
         DocumentReferenceResolution::Unresolved(
             UnresolvedDocumentReference::AbsentFromWorkingTreeAndHead {
@@ -391,32 +413,38 @@ mod tests {
     fn test_resolve_document_reference_falls_back_to_head_for_an_unpinned_reference() {
         let document = document_reference("docs/design.md");
 
-        assert!(resolve_document_reference(
-            &ImageBuilder::new()
-                .file("docs/design.md", "working tree")
-                .pinned(
-                    UNPINNED_REVISION,
-                    "docs/design.md",
-                    absent_evidence(UNPINNED_REVISION, "docs/design.md", "deleted"),
-                )
-                .build(),
-            &document
-        )
-        .unwrap()
-        .is_resolved());
-        assert!(resolve_document_reference(
-            &ImageBuilder::new()
-                .entry("docs/design.md", RepositoryEntry::Absent)
-                .pinned(
-                    UNPINNED_REVISION,
-                    "docs/design.md",
-                    present_evidence(UNPINNED_REVISION, "docs/design.md"),
-                )
-                .build(),
-            &document
-        )
-        .unwrap()
-        .is_resolved());
+        assert_eq!(
+            resolve_document_reference(
+                &ImageBuilder::new()
+                    .file("docs/design.md", "working tree")
+                    .pinned(
+                        UNPINNED_REVISION,
+                        "docs/design.md",
+                        absent_evidence(UNPINNED_REVISION, "docs/design.md", "deleted"),
+                    )
+                    .build(),
+                &document
+            )
+            .unwrap()
+            .version(),
+            Some(&ResolvedVersion::WorkingTree)
+        );
+        assert_eq!(
+            resolve_document_reference(
+                &ImageBuilder::new()
+                    .entry("docs/design.md", RepositoryEntry::Absent)
+                    .pinned(
+                        UNPINNED_REVISION,
+                        "docs/design.md",
+                        present_evidence(UNPINNED_REVISION, "docs/design.md"),
+                    )
+                    .build(),
+                &document
+            )
+            .unwrap()
+            .version(),
+            Some(&ResolvedVersion::Revision(UNPINNED_REVISION.to_string()))
+        );
         assert!(matches!(
             resolve_document_reference(
                 &ImageBuilder::new()

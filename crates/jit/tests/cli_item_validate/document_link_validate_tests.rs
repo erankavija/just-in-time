@@ -160,3 +160,27 @@ fn test_validate_reports_an_escaping_asset_beside_a_missing_one() {
         );
     }
 }
+
+/// An unpinned reference whose working-tree file is gone resolves at `HEAD`,
+/// and its assets are discovered from and judged at that version.
+#[test]
+fn test_validate_reports_a_missing_image_in_a_document_resolved_at_head() {
+    let cli = JitCli::initialised().unwrap();
+    cli.init_git().unwrap();
+    let id = cli.create_issue(["--title", "Committed"]).unwrap();
+    let document = cli.root().join("docs/committed.md");
+    fs::create_dir_all(document.parent().unwrap()).unwrap();
+    fs::write(&document, "# Committed\n\n![diagram](missing.png)\n").unwrap();
+    cli.run(["doc", "add", &id, "docs/committed.md"]).unwrap();
+    cli.commit("committed document").unwrap();
+    fs::remove_file(&document).unwrap();
+
+    let findings = document_link_findings(&cli, &["validate", "--json"]);
+
+    assert!(
+        findings.iter().any(
+            |message| message.contains("docs/committed.md'") && message.contains("missing.png")
+        ),
+        "{findings:?}"
+    );
+}

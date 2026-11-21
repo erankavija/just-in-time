@@ -56,9 +56,9 @@ enum DocumentScanSource {
     Pinned { revision: String, path: String },
 }
 
-/// Capture bounds for one link check: each pinned reference's content, plus the
-/// kinds of every reference and of the assets and link targets a pinned
-/// reference names at its commit.
+/// Capture bounds for one link check: the content of each reference that
+/// resolves at a revision, plus the kinds of every reference and of the assets
+/// and link targets that content names at its revision.
 const LINK_CHECK_CAPTURE_BUDGET: crate::repository_state::CaptureBudget =
     crate::repository_state::CaptureBudget {
         max_listings: 0,
@@ -71,23 +71,44 @@ enum CheckedDocument {
     /// The reference's file does not exist at that version: the
     /// document-reference pass's finding.
     Unresolved,
-    /// An unpinned reference, whose neighbourhood the working tree answers for.
+    /// The working tree holds the file, and answers for its neighbourhood.
     WorkingTree,
-    /// A commit-pinned reference, read at its commit.
-    Pinned(PinnedDocumentReading),
+    /// The file resolves at a revision: a pin, or `HEAD` for an unpinned
+    /// reference the working tree lacks. It and its neighbourhood are read
+    /// there.
+    AtRevision(RevisionDocumentReading),
 }
 
-/// A pinned document's content and neighbourhood, read at its commit.
-struct PinnedDocumentReading {
+/// The links and assets a document's content names.
+#[derive(Clone)]
+struct ScannedContent {
     links: Vec<crate::document::InternalLink>,
     assets: Vec<crate::document::AssetReference>,
-    target_kinds:
-        std::collections::BTreeMap<std::path::PathBuf, crate::document::DocumentTargetKind>,
-    scan_error: Option<String>,
 }
 
-impl PinnedDocumentReading {
-    /// Captured kind of `path` at the pinned commit.
+impl ScannedContent {
+    /// Scan `content` of the document at `path`.
+    fn of(path: &str, content: &str) -> Self {
+        Self {
+            links: crate::document::LinkValidator::scan_links(content),
+            assets: crate::document::discover_assets(
+                &crate::document::AdapterRegistry::with_builtins(),
+                std::path::Path::new(path),
+                content,
+            ),
+        }
+    }
+}
+
+/// A document's content and neighbourhood, read at the revision it resolves at.
+struct RevisionDocumentReading {
+    scanned: std::result::Result<ScannedContent, String>,
+    target_kinds:
+        std::collections::BTreeMap<std::path::PathBuf, crate::document::DocumentTargetKind>,
+}
+
+impl RevisionDocumentReading {
+    /// Captured kind of `path` at the revision.
     ///
     /// Answers only for the assets and link targets the capture requested; any
     /// other path is reported absent rather than read from the working tree.
@@ -96,15 +117,6 @@ impl PinnedDocumentReading {
             .get(path)
             .copied()
             .unwrap_or(crate::document::DocumentTargetKind::Missing)
-    }
-
-    /// The internal links the pinned content names, or why it could not be
-    /// scanned.
-    fn links(&self) -> std::result::Result<Vec<crate::document::InternalLink>, String> {
-        match &self.scan_error {
-            Some(message) => Err(message.clone()),
-            None => Ok(self.links.clone()),
-        }
     }
 }
 
@@ -484,8 +496,11 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     /// `issues` own or reference: the document-link findings `jit validate`
     /// reports, each naming its document and target.
     ///
-    /// Every reference is checked at the version it names: a commit-pinned
-    /// reference at its commit, and an unpinned reference in the working tree.
+    /// Every reference is checked at the version it resolves at
+    /// ([`resolve_document_reference`](crate::document::resolve_document_reference)):
+    /// a commit-pinned reference at its commit, and an unpinned reference in the
+    /// working tree, else at `HEAD`. Its links and assets are scanned from that
+    /// one content and their targets judged at that version.
     /// A reference whose file does not resolve is the document-reference pass's
     /// finding, not this one's. A finding on a terminal issue's document is a
     /// warning: that document is history. Each document path resolves through
@@ -549,34 +564,32 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                 .and_then(|path| self.locate_document(path).ok())
                 .is_some_and(|location| location.file.exists())
         };
-        // Each reference's assets, discovered from the content of the version
-        // it names.
-        let registry = crate::document::AdapterRegistry::with_builtins();
-        let assets = all_documents
+        // Each resolved reference's content, scanned once at the version it
+        // resolves at: the image holds a revision's bytes, and the working tree
+        // is read here.
+        let scans = all_documents
             .iter()
             .zip(&readings)
             .map(|((_, document), reading)| match reading {
-                CheckedDocument::Unresolved => Vec::new(),
-                CheckedDocument::Pinned(pinned) => pinned.assets.clone(),
-                CheckedDocument::WorkingTree => self
-                    .locate_document(&document.path)
-                    .ok()
-                    .and_then(|location| std::fs::read_to_string(location.file).ok())
-                    .map(|content| {
-                        crate::document::discover_assets(
-                            &registry,
-                            std::path::Path::new(&document.path),
-                            &content,
-                        )
-                    })
-                    .unwrap_or_default(),
+                CheckedDocument::Unresolved => None,
+                CheckedDocument::AtRevision(reading) => Some(reading.scanned.clone()),
+                CheckedDocument::WorkingTree => Some(
+                    self.locate_document(&document.path)
+                        .map_err(|error| error.to_string())
+                        .and_then(|location| {
+                            std::fs::read_to_string(location.file)
+                                .map_err(|error| error.to_string())
+                        })
+                        .map(|content| ScannedContent::of(&document.path, &content)),
+                ),
             })
             .collect::<Vec<_>>();
-        let committed_assets = assets
+        let committed_assets = scans
             .iter()
             .zip(&readings)
             .filter(|(_, reading)| matches!(reading, CheckedDocument::WorkingTree))
-            .flat_map(|(assets, _)| local_asset_targets(assets))
+            .filter_map(|(scan, _)| scan.as_ref()?.as_ref().ok())
+            .flat_map(|scan| local_asset_targets(&scan.assets))
             .filter(|path| !in_worktree(path))
             .filter_map(|path| {
                 let git = self.locate_document(path.to_str()?).ok()?.git?;
@@ -614,13 +627,17 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             .collect::<std::collections::BTreeSet<_>>();
 
         let mut findings = Vec::new();
-        for (((issue, doc), reading), assets) in all_documents.iter().zip(&readings).zip(&assets) {
-            // A pinned reference answers every question about itself from its
-            // commit; an unpinned one answers from the working tree.
-            let pinned = match reading {
-                CheckedDocument::Unresolved => continue,
-                CheckedDocument::Pinned(pinned) => Some(pinned),
-                CheckedDocument::WorkingTree => None,
+        for (((issue, doc), reading), scan) in all_documents.iter().zip(&readings).zip(&scans) {
+            // A reference resolved at a revision answers every question about
+            // itself there; one in the working tree answers from the working tree.
+            let (at_revision, Some(scan)) = (
+                match reading {
+                    CheckedDocument::AtRevision(reading) => Some(reading),
+                    _ => None,
+                },
+                scan,
+            ) else {
+                continue;
             };
             let severity = if issue.state.is_terminal() || issue.state == State::Archived {
                 Severity::Warn
@@ -635,44 +652,40 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                     format!("document '{}': {message}", doc.path),
                 ));
             };
+            let scanned = match scan {
+                Ok(scanned) => scanned,
+                Err(message) => {
+                    report(
+                        Severity::Warn,
+                        format!("document could not be scanned: {message}"),
+                    );
+                    continue;
+                }
+            };
 
             let doc_path = PathBuf::from(&doc.path);
-            let scanned = match pinned {
-                Some(pinned) => pinned.links(),
-                None => link_validator
-                    .scan_document_links(&doc_path)
-                    .map_err(|error| error.to_string()),
-            };
             // A target reported as a broken link is not reported again as an asset.
             let mut broken = std::collections::HashSet::new();
-            match scanned {
-                Ok(links) => links.iter().for_each(|link| {
-                    let result = match pinned {
-                        Some(pinned) => {
-                            link_validator.validate_link_at(&doc_path, link, |target| {
-                                pinned.target_kind(target)
-                            })
-                        }
-                        None => link_validator.validate_link(&doc_path, link),
-                    };
-                    if let LinkValidationResult::Broken { reason } = result {
-                        broken.insert(link.target.clone());
-                        report(
-                            severity,
-                            format!(
-                                "broken link '{}' (line {}): {reason}",
-                                link.target, link.line_number
-                            ),
-                        );
-                    }
-                }),
-                Err(message) => report(
-                    Severity::Warn,
-                    format!("links could not be scanned: {message}"),
-                ),
+            for link in &scanned.links {
+                let result = match at_revision {
+                    Some(reading) => link_validator
+                        .validate_link_at(&doc_path, link, |target| reading.target_kind(target)),
+                    None => link_validator.validate_link(&doc_path, link),
+                };
+                if let LinkValidationResult::Broken { reason } = result {
+                    broken.insert(link.target.clone());
+                    report(
+                        severity,
+                        format!(
+                            "broken link '{}' (line {}): {reason}",
+                            link.target, link.line_number
+                        ),
+                    );
+                }
             }
 
-            for asset in assets
+            for asset in scanned
+                .assets
                 .iter()
                 .filter(|asset| !broken.contains(&asset.target))
             {
@@ -683,8 +696,8 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                     AssetLocation::Unresolvable(reason) => {
                         Some(format!("asset '{target}' cannot be resolved: {reason}"))
                     }
-                    AssetLocation::Local(path) => match pinned {
-                        Some(pinned) => match pinned.target_kind(path) {
+                    AssetLocation::Local(path) => match at_revision {
+                        Some(reading) => match reading.target_kind(path) {
                             // Directories are navigation targets.
                             DocumentTargetKind::File | DocumentTargetKind::Directory => None,
                             DocumentTargetKind::Missing => {
@@ -709,10 +722,9 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     /// Read every document reference at the version it names, from one closed
     /// image.
     ///
-    /// A pinned reference's link and asset targets are only known once its
-    /// pinned content has been scanned, so the capture expands once — the same discover-then-
-    /// re-capture shape document scanning uses — and a re-scan that reveals a
-    /// target the expanded capture does not hold retries the read.
+    /// A reference that resolves at a revision has its content read there, and
+    /// its link and asset targets are only known once that content is scanned,
+    /// so the capture grows until the scans request nothing new.
     fn read_documents_at_named_versions(
         &self,
         layout: &crate::repository_state::RepositoryLayout,
@@ -930,16 +942,36 @@ fn capture_link_check_readings(
     documents: &[(IssueId, &crate::domain::DocumentReference)],
     link_validator: &crate::document::LinkValidator,
 ) -> Result<Option<Vec<CheckedDocument>>> {
-    let spec = link_check_capture_spec(documents, &std::collections::BTreeSet::new())?;
+    let spec = link_check_capture_spec(documents)?;
     let Some(image) = capture_discovering(session, spec, |image, spec| {
-        pinned_content_targets(image, documents, link_validator)
-            .iter()
-            .try_for_each(|(revision, path)| discover_derived_pinned(spec, revision, path))
+        documents.iter().try_for_each(|(_, document)| {
+            let Some(revision) = resolved_revision(image, document)? else {
+                return Ok(());
+            };
+            spec.discover_pinned(revision.as_str(), document.path.as_str())?;
+            revision_content_targets(image, &revision, document, link_validator)
+                .iter()
+                .try_for_each(|path| discover_derived_pinned(spec, &revision, path))
+        })
     })?
     else {
         return Ok(None);
     };
     read_documents(&image, documents, link_validator).map(Some)
+}
+
+/// The revision `document` resolves at in `image`, `None` when it resolves in
+/// the working tree or not at all.
+fn resolved_revision(
+    image: &crate::repository_state::RepositoryImage,
+    document: &crate::domain::DocumentReference,
+) -> Result<Option<String>> {
+    Ok(
+        match crate::document::resolve_document_reference(image, document)?.version() {
+            Some(crate::document::ResolvedVersion::Revision(revision)) => Some(revision.clone()),
+            _ => None,
+        },
+    )
 }
 
 /// Repository-relative paths of the local targets among `assets`.
@@ -953,15 +985,14 @@ fn local_asset_targets(
 }
 
 /// Declare the evidence a link check reads: the kind of each reference at the
-/// version it names, the content of a pinned reference, whose links and assets
-/// are scanned from it, and the kinds of `link_targets` discovered by scanning
-/// pinned content.
+/// version it names, and the content of a pinned reference. The content of an
+/// unpinned reference that resolves at `HEAD`, and the targets any revision's
+/// content names, are discovered from the image.
 ///
-/// An unpinned reference's links and assets are checked against the working
-/// tree itself, so its content is never captured.
+/// A reference in the working tree is read from the working tree itself, so
+/// its content is never captured.
 fn link_check_capture_spec(
     documents: &[(IssueId, &crate::domain::DocumentReference)],
-    link_targets: &std::collections::BTreeSet<(String, String)>,
 ) -> Result<crate::repository_state::CaptureSpec> {
     use crate::document::DocumentReferenceRequests;
     use crate::repository_state::CaptureSpec;
@@ -980,9 +1011,6 @@ fn link_check_capture_spec(
         }
     }
     spec.discover_kinds(worktree)?;
-    for (revision, path) in link_targets {
-        discover_derived_pinned(&mut spec, revision, path)?;
-    }
     Ok(spec)
 }
 
@@ -1036,31 +1064,41 @@ fn pinned_target_kind(
         .unwrap_or(crate::document::DocumentTargetKind::Missing)
 }
 
-/// The link and local asset targets every pinned document's captured content
-/// names, as pinned requests at that document's own commit.
-fn pinned_content_targets(
+/// The link and local asset targets `document`'s content at `revision` names,
+/// empty while that content is not captured.
+fn revision_content_targets(
     image: &crate::repository_state::RepositoryImage,
-    documents: &[(IssueId, &crate::domain::DocumentReference)],
+    revision: &str,
+    document: &crate::domain::DocumentReference,
     link_validator: &crate::document::LinkValidator,
-) -> std::collections::BTreeSet<(String, String)> {
-    let registry = crate::document::AdapterRegistry::with_builtins();
-    documents
-        .iter()
-        .filter_map(|(_, document)| {
-            let commit = document.commit.as_deref()?;
-            let content = pinned_text(image, commit, &document.path).ok()?;
-            let from = std::path::Path::new(&document.path);
-            let assets = crate::document::discover_assets(&registry, from, &content);
-            Some(
-                crate::document::LinkValidator::scan_links(&content)
-                    .into_iter()
-                    .filter_map(|link| link_validator.resolve_target(from, &link))
-                    .chain(local_asset_targets(&assets).cloned())
-                    .map(|target| (commit.to_string(), target.to_string_lossy().into_owned()))
-                    .collect::<Vec<_>>(),
+) -> Vec<String> {
+    pinned_text(image, revision, &document.path)
+        .map(|content| {
+            content_targets(
+                &document.path,
+                &ScannedContent::of(&document.path, &content),
+                link_validator,
             )
         })
-        .flatten()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|target| target.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// The repository paths `scanned`'s links and local assets name from the
+/// document at `path`.
+fn content_targets(
+    path: &str,
+    scanned: &ScannedContent,
+    link_validator: &crate::document::LinkValidator,
+) -> Vec<std::path::PathBuf> {
+    let from = std::path::Path::new(path);
+    scanned
+        .links
+        .iter()
+        .filter_map(|link| link_validator.resolve_target(from, link))
+        .chain(local_asset_targets(&scanned.assets).cloned())
         .collect()
 }
 
@@ -1081,52 +1119,28 @@ fn read_document(
     document: &crate::domain::DocumentReference,
     link_validator: &crate::document::LinkValidator,
 ) -> Result<CheckedDocument> {
-    use crate::document::LinkValidator;
+    use crate::document::ResolvedVersion;
 
-    if crate::document::resolve_document_reference(image, document)?
-        .unresolved()
-        .is_some()
-    {
-        return Ok(CheckedDocument::Unresolved);
-    }
-    let Some(commit) = document.commit.as_deref() else {
-        return Ok(CheckedDocument::WorkingTree);
+    let revision = match crate::document::resolve_document_reference(image, document)?.version() {
+        None => return Ok(CheckedDocument::Unresolved),
+        Some(ResolvedVersion::WorkingTree) => return Ok(CheckedDocument::WorkingTree),
+        Some(ResolvedVersion::Revision(revision)) => revision.clone(),
     };
-
-    let from = std::path::Path::new(&document.path);
-    let (links, assets, scan_error) = match pinned_text(image, commit, &document.path) {
-        Ok(content) => (
-            LinkValidator::scan_links(&content),
-            crate::document::discover_assets(
-                &crate::document::AdapterRegistry::with_builtins(),
-                from,
-                &content,
-            ),
-            None,
-        ),
-        Err(error) => (
-            Vec::new(),
-            Vec::new(),
-            Some(format!("Failed to scan document for links: {error}")),
-        ),
-    };
-    let target_kinds = local_asset_targets(&assets)
-        .cloned()
-        .chain(
-            links
-                .iter()
-                .filter_map(|link| link_validator.resolve_target(from, link)),
-        )
+    let scanned = pinned_text(image, &revision, &document.path)
+        .map(|content| ScannedContent::of(&document.path, &content));
+    let target_kinds = scanned
+        .as_ref()
+        .map(|scanned| content_targets(&document.path, scanned, link_validator))
+        .unwrap_or_default()
+        .into_iter()
         .map(|path| {
-            let kind = pinned_target_kind(image, commit, &path);
+            let kind = pinned_target_kind(image, &revision, &path);
             (path, kind)
         })
         .collect();
-    Ok(CheckedDocument::Pinned(PinnedDocumentReading {
-        links,
-        assets,
+    Ok(CheckedDocument::AtRevision(RevisionDocumentReading {
+        scanned,
         target_kinds,
-        scan_error,
     }))
 }
 
