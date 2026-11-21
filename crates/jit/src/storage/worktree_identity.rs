@@ -231,9 +231,16 @@ fn lock_git_dir_identity(paths: &WorktreePaths) -> Result<Option<LockGuard>> {
         .checkout_control_dir()
         .map(|home| {
             let lock = home.join(GIT_DIR_IDENTITY_LOCK);
-            let (dir, _) = open_control_parent(paths, &lock, true)
-                .context("Failed to create worktree identity directory")?;
-            FileLocker::with_configured_timeout().lock_exclusive_in(&dir, &lock, None)
+            let (paths, target) = (paths.clone(), lock.clone());
+            FileLocker::with_configured_timeout().lock_exclusive_in(
+                std::sync::Arc::new(move || {
+                    open_control_parent(&paths, &target, true)
+                        .map(|(dir, _)| dir)
+                        .context("Failed to create worktree identity directory")
+                }),
+                &lock,
+                None,
+            )
         })
         .transpose()
 }
