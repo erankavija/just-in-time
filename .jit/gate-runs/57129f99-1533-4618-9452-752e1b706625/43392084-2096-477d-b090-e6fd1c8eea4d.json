@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "7c3c2d894f4a0106fb2ff9820a4233be1c943a69",
+  "completed_at": "2026-11-21T22:53:15.930738460Z",
+  "duration_ms": 83880,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "Dependency decoding is deduplicated before resolution, and the existing regression test detects the parent behavior; no findings.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "57129f99-1533-4618-9452-752e1b706625",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "43392084-2096-477d-b090-e6fd1c8eea4d",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T22:51:52.049971455Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:57129f99` — 7c3c2d894, eeb2047e7, f794a5d4c, 1d8d1497c; individual patches inspected\nPolicy sources: `AGENTS.md`, `dev/TESTING.md`, `.jit/config.toml`\nResolved items: `@/inv/{orthogonal-tests,semantic-test-assertions,shared-test-contracts,essential-code-prose,architecture-dependency-direction,semantic-types,one-computation,history-independent-cost}` → `.jit/invariants.toml`; `@/charter/D-20` → `dev/vision/9db27a3a-charter.md`; `@/gate/cargo-ci` → `.jit/gates.toml`; `@/issue/57129f99/requirement/{REQ-01,REQ-02}` → issue description\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T22:49:56.682839081+00:00; wrapper confirms coverage of all four tagged commits; current code-review pending\nTruncation recovery: none\n\nREQ-01 is satisfied: `crates/jit/src/commands/gate_check.rs:560–565` filters duplicate dependency IDs before decoding, preserving first-occurrence order.\n\nREQ-02 is satisfied by inspection: the existing test seeds `[B, B]` at line 5387 and asserts one resolution per image and record at line 5517. The parent implementation decodes B twice and would fail that assertion. No tests were rerun.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"Dependency decoding is deduplicated before resolution, and the existing regression test detects the parent behavior; no findings.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

@@ -1,10 +1,12 @@
 {
-  "assignee": null,
+  "assignee": "agent:graph-lead",
+  "claimed_at": "2026-11-21T22:38:59.342544439Z",
   "context": {},
   "created_at": "2026-11-09T03:15:02.915257195Z",
   "dependencies": [],
   "description": "Make a gate evaluation resolve each direct dependency issue once per captured image when the issue lists a dependency more than once.\n\n## Background\n\n- `crates/jit/src/commands/gate_check.rs` ~462: `captured_direct_dependency_issues` iterates the issue's `dependencies` as authored; a repository-authored issue with `dependencies: [B, B]` deserializes unchanged (`crates/jit/src/domain/types.rs` ~460), so evaluating its exec gate (~1251) decodes B twice from the same image. Capture-path deduplication does not cover this iteration.\n- Story `d675102c` sol re-checkpoint r6 (commit `81804ff39`), finding 1 (low). Steward ruling (just-in-time-d5, 2026-11-09): after six checkpoint rounds, further once-per-image instances are filed for v1.1 and recorded as a stated deviation on `d675102c` REQ-04.\n\n## Success Criteria\n\n- [hard] REQ-01: A gate evaluation decodes each direct dependency issue once per captured image, including when the evaluated issue lists that dependency more than once.\n- [hard] REQ-02: `test_gate_evaluation_resolves_its_inputs_once_per_captured_image` covers a duplicated dependency and fails on the parent commit.\n",
   "documents": [],
+  "done_at": "2026-11-21T22:53:27.542928753Z",
   "first_ready_at": "2026-11-09T03:15:02.915257195Z",
   "gates_required": [
     "cargo-ci",
@@ -12,14 +14,16 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "status": "pending",
-      "updated_at": "2026-11-21T22:02:48.673884585Z",
-      "updated_by": null
+      "run_id": "37b03b1d-f9fc-4d1d-b6ce-6ee416c61169",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:51:51.887311574Z",
+      "updated_by": "auto:executor"
     },
     "code-review": {
-      "status": "pending",
-      "updated_at": "2026-11-21T22:02:48.673884585Z",
-      "updated_by": null
+      "run_id": "43392084-2096-477d-b090-e6fd1c8eea4d",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:53:15.936591043Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "57129f99-1533-4618-9452-752e1b706625",
@@ -30,7 +34,7 @@
     "milestone:v1.1"
   ],
   "priority": "low",
-  "state": "ready",
+  "state": "done",
   "title": "A gate evaluation decodes a duplicated dependency once per captured image",
-  "updated_at": "2026-11-21T22:02:48.673884585Z"
+  "updated_at": "2026-11-21T22:53:27.542928753Z"
 }
