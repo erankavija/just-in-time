@@ -83,8 +83,8 @@ pub use gate::{
 pub use gate_check::{LatestGateRuns, NamedGateRun, VerdictSource};
 pub use graph::GraphOps;
 pub use graph::{
-    DependencySummary, DependencyTreeNode, DependencyTreeScope, DivergenceResponse, DivergenceView,
-    GraphDepsNodesKey, GraphDepsTreeResponse, GraphTreeNodesKey, GraphTreeResponse,
+    DependencyOccurrence, DependencySummary, DependencyTreeScope, DivergenceResponse,
+    DivergenceView, GraphDepsNodesKey, GraphDepsTreeResponse, GraphTreeNodesKey, GraphTreeResponse,
     HierarchyNodeView, MembershipDivergencesKey, TreeRoot,
 };
 pub use init::FreshInitResult;

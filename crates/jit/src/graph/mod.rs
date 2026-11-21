@@ -256,25 +256,56 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         direction: Direction,
         parents: &HashMap<&'a T::Id, &'a T::Id>,
     ) -> Vec<Expansion<'a, T>> {
-        self.neighbors(id, direction)
+        let mut pending: Vec<_> = self
+            .neighbors(id, direction)
             .into_iter()
+            .rev()
             .filter_map(|neighbor| self.nodes.get(neighbor).copied())
             .map(|node| {
-                let reference = parents.get(node.id()).copied() != Some(id);
-                let unfolds = !reference && (max_depth == 0 || level < max_depth);
-                Expansion {
+                (
+                    node,
+                    level,
+                    parents.get(node.id()).copied() != Some(id),
+                    None,
+                )
+            })
+            .collect();
+        let mut forest = Vec::new();
+        while let Some((node, level, reference, child_start)) = pending.pop() {
+            if let Some(child_start) = child_start {
+                let children = forest.split_off(child_start);
+                forest.push(Expansion {
                     node,
                     level,
                     reference,
-                    children: match unfolds {
-                        true => {
-                            self.expand_from(node.id(), level + 1, max_depth, direction, parents)
-                        }
-                        false => Vec::new(),
-                    },
-                }
-            })
-            .collect()
+                    children,
+                });
+            } else if !reference && (max_depth == 0 || level < max_depth) {
+                pending.push((node, level, reference, Some(forest.len())));
+                pending.extend(
+                    self.neighbors(node.id(), direction)
+                        .into_iter()
+                        .rev()
+                        .filter_map(|neighbor| self.nodes.get(neighbor).copied())
+                        .map(|child| {
+                            (
+                                child,
+                                level + 1,
+                                parents.get(child.id()).copied() != Some(node.id()),
+                                None,
+                            )
+                        }),
+                );
+            } else {
+                forest.push(Expansion {
+                    node,
+                    level,
+                    reference,
+                    children: Vec::new(),
+                });
+            }
+        }
+        forest
     }
 
     /// Check that the edge `from_id → to_id` would close no cycle.
@@ -514,12 +545,27 @@ impl<'a, T: GraphNode> Expansion<'a, T> {
     /// a command project an expansion into a view type without walking the
     /// tree itself.
     pub fn fold<N>(&self, build: &impl Fn(&Self, Vec<N>) -> N) -> N {
-        let children = self
-            .children
-            .iter()
-            .map(|child| child.fold(build))
-            .collect();
-        build(self, children)
+        let mut pending = vec![(self, None)];
+        let mut built = Vec::new();
+        while let Some((occurrence, child_start)) = pending.pop() {
+            if let Some(child_start) = child_start {
+                let children = built.split_off(child_start);
+                built.push(build(occurrence, children));
+            } else {
+                pending.push((occurrence, Some(built.len())));
+                pending.extend(occurrence.children.iter().rev().map(|child| (child, None)));
+            }
+        }
+        built.remove(0)
+    }
+}
+
+impl<T> Drop for Expansion<'_, T> {
+    fn drop(&mut self) {
+        let mut pending = std::mem::take(&mut self.children);
+        while let Some(mut occurrence) = pending.pop() {
+            pending.append(&mut occurrence.children);
+        }
     }
 }
 
@@ -1126,5 +1172,49 @@ mod tests {
                 vec!["B", "C", "D"]
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod expansion_tests {
+    use super::*;
+
+    struct ChainNode(usize, Vec<usize>);
+
+    impl GraphNode for ChainNode {
+        type Id = usize;
+
+        fn id(&self) -> &usize {
+            &self.0
+        }
+
+        fn dependencies(&self) -> impl Iterator<Item = &usize> {
+            self.1.iter()
+        }
+    }
+
+    #[test]
+    fn test_expansion_fold_counts_a_deep_chain_on_a_small_stack() {
+        std::thread::Builder::new()
+            .stack_size(256 * 1024)
+            .spawn(|| {
+                let count = 100_000;
+                let nodes: Vec<_> = (0..count)
+                    .map(|id| {
+                        ChainNode(id, (id + 1 < count).then_some(id + 1).into_iter().collect())
+                    })
+                    .collect();
+                let refs: Vec<_> = nodes.iter().collect();
+                let graph = DependencyGraph::new(&refs);
+                let forest = graph.expand(&0, Direction::Dependencies, 0);
+                assert_eq!(
+                    forest[0]
+                        .fold(&|_, children: Vec<usize>| 1 + children.into_iter().sum::<usize>()),
+                    count - 1
+                );
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 }

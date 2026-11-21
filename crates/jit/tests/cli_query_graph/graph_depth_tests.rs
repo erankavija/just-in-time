@@ -11,12 +11,11 @@ fn create_issue_with_deps(cli: &JitCli, title: &str, desc: &str, deps: &[&str]) 
 }
 
 fn collect_ids(nodes: &[serde_json::Value], ids: &mut Vec<String>) {
-    for node in nodes {
-        ids.push(node["id"].as_str().unwrap().to_string());
-        if let Some(children) = node["children"].as_array() {
-            collect_ids(children, ids);
-        }
-    }
+    ids.extend(
+        nodes
+            .iter()
+            .map(|node| node["id"].as_str().unwrap().to_string()),
+    );
 }
 
 #[test]
@@ -51,7 +50,7 @@ fn test_graph_deps_depth_2() {
     // --depth 2 should show B and C
     let json = cli.run_json(["graph", "deps", &a, "--depth", "2"]).unwrap();
 
-    // Collect all issue IDs from tree (including children)
+    // Collect the flat occurrence IDs.
     let mut all_ids = Vec::new();
     collect_ids(json["nodes"].as_array().unwrap(), &mut all_ids);
 
@@ -84,7 +83,7 @@ fn test_graph_deps_depth_unlimited() {
 }
 
 #[test]
-fn test_graph_deps_tree_structure() {
+fn test_graph_deps_flat_occurrences_preserve_tree_preorder() {
     let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
 
     // Create tree: A -> B -> C
@@ -96,24 +95,29 @@ fn test_graph_deps_tree_structure() {
 
     let json = cli.run_json(["graph", "deps", &a, "--depth", "2"]).unwrap();
 
-    // Should have tree structure
-    let tree = &json["nodes"];
-    assert!(tree.is_array());
-
-    let tree_nodes = tree.as_array().unwrap();
-    assert_eq!(tree_nodes.len(), 2); // B and D at level 1
-
-    // Find node B and check it has child C
-    let node_b = tree_nodes.iter().find(|n| n["id"] == b).unwrap();
-    assert_eq!(node_b["level"], 1);
-    assert_eq!(node_b["children"].as_array().unwrap().len(), 1);
-    assert_eq!(node_b["children"][0]["id"], c);
-    assert_eq!(node_b["children"][0]["level"], 2);
-
-    // Node D should have no children
-    let node_d = tree_nodes.iter().find(|n| n["id"] == d).unwrap();
+    let nodes = json["nodes"].as_array().unwrap();
+    assert_eq!(json["count"], nodes.len());
+    assert_eq!(
+        nodes
+            .iter()
+            .map(|node| node["id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        if b < d {
+            vec![b.as_str(), c.as_str(), d.as_str()]
+        } else {
+            vec![d.as_str(), b.as_str(), c.as_str()]
+        }
+    );
+    let b_index = nodes.iter().position(|node| node["id"] == b).unwrap();
+    assert_eq!(nodes[b_index]["level"], 1);
+    assert!(nodes[b_index]["parent"].is_null());
+    assert_eq!(nodes[b_index + 1]["id"], c);
+    assert_eq!(nodes[b_index + 1]["level"], 2);
+    assert_eq!(nodes[b_index + 1]["parent"], b_index);
+    let node_d = nodes.iter().find(|node| node["id"] == d).unwrap();
     assert_eq!(node_d["level"], 1);
-    assert_eq!(node_d["children"].as_array().unwrap().len(), 0);
+    assert!(node_d["parent"].is_null());
+    assert!(nodes.iter().all(|node| node.get("children").is_none()));
 }
 
 #[test]
@@ -125,25 +129,29 @@ fn test_graph_deps_diamond_unfolds_shared_issue_once_in_json_and_human_output() 
     let d = create_issue_with_deps(&cli, "Task D", "Shared", &[&e]);
     let b = create_issue_with_deps(&cli, "Task B", "Path 1", &[&d]);
     let c = create_issue_with_deps(&cli, "Task C", "Path 2", &[&d]);
+    let (b, c) = if b < c { (b, c) } else { (c, b) };
     let a = create_issue_with_deps(&cli, "Task A", "Root", &[&b, &c]);
 
     let json = cli.run_json(["graph", "deps", &a, "--depth", "0"]).unwrap();
-    let occurrences_of_d: Vec<_> = json["nodes"]
-        .as_array()
-        .unwrap()
+    let nodes = json["nodes"].as_array().unwrap();
+    let occurrences_of_d: Vec<_> = nodes
         .iter()
-        .map(|parent| &parent["children"][0])
+        .enumerate()
+        .filter(|(_, node)| node["id"] == d)
         .collect();
-    assert!(occurrences_of_d
-        .iter()
-        .all(|node| node["id"] == d && node["shared"] == true));
-    let (references, full): (Vec<_>, Vec<_>) = occurrences_of_d
-        .into_iter()
-        .partition(|node| node["reference"] == true);
-    assert_eq!((references.len(), full.len()), (1, 1));
-    assert!(references[0]["children"].as_array().unwrap().is_empty());
-    assert_eq!(full[0]["children"][0]["id"], e);
-
+    assert_eq!(occurrences_of_d.len(), 2);
+    let (first_index, first) = occurrences_of_d[0];
+    let (second_index, second) = occurrences_of_d[1];
+    assert_eq!(first["shared"], true);
+    assert_eq!(second["shared"], true);
+    assert_eq!(first["reference"], false);
+    assert_eq!(second["reference"], true);
+    assert_eq!(nodes[first["parent"].as_u64().unwrap() as usize]["id"], b);
+    assert_eq!(nodes[second["parent"].as_u64().unwrap() as usize]["id"], c);
+    assert_eq!(nodes[first_index + 1]["id"], e);
+    assert_eq!(nodes[first_index + 1]["parent"], first_index);
+    assert_eq!(second_index, nodes.len() - 1);
+    assert!(nodes.iter().all(|node| node.get("children").is_none()));
     let human = cli.run(["graph", "deps", &a, "--depth", "0"]).unwrap();
     assert_eq!(human.matches("Task D [").count(), 2);
     assert_eq!(human.matches("(shared, reference)").count(), 1);
