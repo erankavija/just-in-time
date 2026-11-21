@@ -11,21 +11,21 @@
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/4b7c06d0-test-suite-performance/active/investigation.md"
+      "path": ".jit/docs/4b7c06d0-test-suite-performance/investigation.md"
     },
     {
       "commit": null,
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/4b7c06d0-test-suite-performance/active/plan.md"
+      "path": ".jit/docs/4b7c06d0-test-suite-performance/plan.md"
     },
     {
       "commit": null,
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/4b7c06d0-test-suite-performance/active/breakdown.json"
+      "path": ".jit/docs/4b7c06d0-test-suite-performance/breakdown.json"
     }
   ],
   "done_at": "2026-08-11T18:50:41.204588302Z",

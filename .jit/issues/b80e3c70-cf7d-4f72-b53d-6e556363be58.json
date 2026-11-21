@@ -45,6 +45,7 @@
     "per:@/charter/D-16"
   ],
   "priority": "critical",
+  "slug": "v1-release",
   "state": "backlog",
   "title": "Version 1.0 release",
   "updated_at": "2026-11-04T22:09:33.114788493Z"

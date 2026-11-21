@@ -9,35 +9,7 @@
     "82b8a519-d35a-4ebd-a3ac-82845729aa31"
   ],
   "description": "Systematically validate the entire just-in-time system with real AI agents (Claude, GitHub Copilot) to ensure production readiness for agent orchestration workflows. This epic encompasses comprehensive testing of gate system usability, MCP tool coverage, documentation adequacy, workflow efficiency (token usage, tool calls), and multi-agent coordination. Since the system is explicitly designed for programmatic agent orchestration, empirical validation with real AI agents is critical before claiming v1.0 production readiness. Testing will identify and fix bugs, documentation gaps, and UX friction that would block agent adoption.",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "design",
-      "label": "Design Document",
-      "path": "dev/archive/4a00b2b0-agent-validation/active/agent-validation-design.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "notes",
-      "format": "markdown",
-      "label": "Worktree Merge Analysis",
-      "path": "dev/archive/4a00b2b0-agent-validation/studies/worktree-merge-analysis.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "study",
-      "format": "markdown",
-      "label": "AI Tool Worktree Compatibility Study",
-      "path": "dev/archive/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "design",
-      "format": "markdown",
-      "label": "Implementation plan",
-      "path": "dev/archive/4a00b2b0-agent-validation/active/4a00b2b0-a527-4f04-9475-62f1d838f903-plan.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-06-01T22:34:01.166883980Z",
   "first_ready_at": "2026-06-01T21:57:07.069124642Z",
   "gates_required": [],
@@ -49,7 +21,8 @@
     "milestone:v1.0"
   ],
   "priority": "critical",
+  "slug": "agent-validation",
   "state": "archived",
   "title": "Epic: AI Agent Validation",
-  "updated_at": "2026-07-29T09:49:56.407963142Z"
+  "updated_at": "2026-11-21T01:49:03.719484082Z"
 }

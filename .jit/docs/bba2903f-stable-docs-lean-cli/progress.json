@@ -1,0 +1,339 @@
+{
+  "epic_id": "bba2903f-10ea-4721-ac0d-18c611b9d9de",
+  "epic_short_id": "bba2903f",
+  "current_wave": 5,
+  "wave_policy": "Serial: every code task edits crates/jit/src/cli.rs, output.rs, docs/reference/cli-commands.md and skills (plan RISK-1); 47f1f24a last because it moves dev/ trees the others' docs cite.",
+  "baseline": {
+    "rev": "7728baa911f7c369c3e722c6378f4f9a2dfa3176",
+    "production_lines_crates_jit": 78983,
+    "command": "python3 scripts/production-lines.py <rev>"
+  },
+  "waves": [
+    {
+      "wave_number": 1,
+      "issues": [
+        {
+          "id": "ed7f6f5f-ffb0-4172-99c4-1003e3531a4d",
+          "short_id": "ed7f6f5f",
+          "title": "Each issue owns one document directory in the data root",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 2,
+      "issues": [
+        {
+          "id": "0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0",
+          "short_id": "0efc3ea2",
+          "title": "Archival and artifact relocation machinery is removed",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 3,
+      "issues": [
+        {
+          "id": "f8077672-fac7-4112-9f61-8256de02fae4",
+          "short_id": "f8077672",
+          "title": "Commands that wrap git, cat, tail and jq are removed",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 4,
+      "issues": [
+        {
+          "id": "5e925051-2ab9-46bd-9e25-b4061f895f0e",
+          "short_id": "5e925051",
+          "title": "Each issue, dependency and gate capability has one command spelling",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 5,
+      "issues": [
+        {
+          "id": "a69e3988-5fe2-44b5-9817-81dedc25e431",
+          "short_id": "a69e3988",
+          "title": "Registries are edited as TOML and checked by one validation command",
+          "status": "in_progress"
+        }
+      ]
+    },
+    {
+      "wave_number": 6,
+      "issues": [
+        {
+          "id": "47f1f24a-191b-4d44-9e8f-0fba46a64440",
+          "short_id": "47f1f24a",
+          "title": "This repository's issue documents live in the data root",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "wave_number": 7,
+      "issues": [
+        {
+          "id": "77194044-ca01-4ca6-8463-198c4c876a11",
+          "short_id": "77194044",
+          "title": "Demo script and sw-with-children eval run clean on the current CLI",
+          "status": "pending"
+        }
+      ]
+    }
+  ],
+  "created_during_execution": [
+    {
+      "short_id": "88ab2dd2",
+      "title": "Pin cargo-nextest 0.9.152",
+      "status": "done",
+      "note": "Made a dependency of the epic so the graph stays connected."
+    },
+    {
+      "short_id": "77194044",
+      "title": "Demo script and sw-with-children eval run clean on the current CLI",
+      "status": "pending",
+      "note": "Owner chose a task inside the epic; found by a69e3988's docs sweep."
+    }
+  ],
+  "escalations": [
+    {
+      "kind": "gate change",
+      "decision": "User approved: docs-mechanical added to ed7f6f5f, 0efc3ea2, f8077672, 5e925051, a69e3988; npm-ci added to 0efc3ea2."
+    },
+    {
+      "kind": "infrastructure",
+      "decision": "User chose to bump the cargo-nextest pin; done outside the epic as 88ab2dd2."
+    },
+    {
+      "kind": "interface",
+      "decision": "User approved absolute path as `doc dir` human output; JSON keeps `directory` (repo-relative) and `path`."
+    },
+    {
+      "kind": "rework limit",
+      "issue": "f8077672",
+      "decision": "User chose a fresh Opus worker for the 4 round-3 doc findings (round 1: 3 findings, round 2: 2, round 3: 4)."
+    },
+    {
+      "kind": "tracker data",
+      "issue": "0efc3ea2",
+      "decision": "User approved dropping 88 artifact_archive_executed lines from .jit/events.jsonl (7718097a8)."
+    },
+    {
+      "kind": "interface",
+      "issue": "a69e3988",
+      "decision": "Owner: validate drops external-URL checks and ureq; broken links are errors for non-terminal issues, warnings for terminal ones; risky-path advisory dropped."
+    },
+    {
+      "kind": "event vocabulary",
+      "issue": "5e925051",
+      "decision": "Owner: retire issue_released with issue release; REQ-05 amended; drop 4 log lines at landing."
+    },
+    {
+      "kind": "event vocabulary",
+      "issue": "a69e3988",
+      "decision": "Owner: retire gate_definition_* events; drop 22 log lines at landing."
+    },
+    {
+      "kind": "interface",
+      "issue": "a69e3988",
+      "decision": "issue status --json on unmet gate: same status object on stdout, exit 4; failure envelope only for real errors (lead recommendation, owner asked; pending explicit confirmation)."
+    },
+    {
+      "kind": "scope",
+      "issue": "77194044",
+      "decision": "Owner: stray demo-script and eval failures become a task inside the epic."
+    },
+    {
+      "kind": "data model",
+      "issue": "a69e3988",
+      "decision": "Owner: gate presets become TOML (no JSON fallback)."
+    },
+    {
+      "kind": "rework limit",
+      "issue": "a69e3988",
+      "decision": "Owner: delete the stored asset list (archival-era, not perf); validation scans content (working tree or pinned commit); fresh Opus worker. Lead strips 'assets' arrays from 42 issue records at landing."
+    }
+  ],
+  "rework_counts": {
+    "ed7f6f5f": 2,
+    "0efc3ea2": 1,
+    "f8077672": 2,
+    "5e925051": 2,
+    "a69e3988": 2
+  },
+  "surfaced_pitfalls": [
+    "ed7f6f5f left archival code paths that no longer run (owner-stripping and archiving owned documents by location are gone; doc conformance removed). 0efc3ea2 deletes the remainder.",
+    "Adopter upgrade (gf2 dry run): config load rejects an old [documentation] table (deny_unknown_fields) and record fidelity rejects artifact_archive_executed events. Per canonical-cutover no compat ships; CHANGELOG must state both breaking changes and the manual repair."
+  ],
+  "started_at": "2026-11-18T21:39:17.224620+00:00",
+  "owner_directives": [
+    "Workers delete or rewrite tests of removed behaviour instead of patching them; new contracts get a small new test set; fixtures that served only removed behaviour are simplified. Every brief states this.",
+    "Session 2: do not restore tests for retained behaviour whose tests were deleted along with a removed command; leftovers that served only removed commands are deleted with their tests.",
+    "No Fable sub-agents; Opus is the Claude ceiling; Codex gpt-6.2-astra is the top tier for algorithmic work.",
+    "Notify steward just-in-time-af when a69e3988 and its data rewrite are on main; steward reinstalls the shared jit binary. Do not reinstall."
+  ],
+  "traps": [
+    "generate-template-region.sh refuses symlinked worktree paths (.agents/worktrees -> /mnt/nvme/jit/agents/worktrees); run generators from the real path.",
+    "land.sh run from main syncs main's store only; gate runs recorded in a worker worktree are lost. Evaluate gates on main after landing before closing.",
+    "A background worker's idle report can predate messages queued to it; check branch HEAD before acting.",
+    "land.sh refuses while another lead's untracked file sits in main (dev/active/166a32c0/). Merge under `jit worktree exec -- git merge --no-ff <branch>` and commit only this epic's tracker files.",
+    "An unquoted heredoc expands backticks: a brief edit ran `jit query all` and inflated the brief to 7 MB, failing codex with input_too_large. Quote heredocs (<<'EOF').",
+    "Reviewer findings arrive piecemeal on doc sweeps (f8077672 took 5 rounds). Brief workers to sweep capability wording, not only command names.",
+    "Concurrent epic 16c53cc2 (lead just-in-time-cb) owns crates/jit/src/graph/, validation/graph.rs, commands/dependency.rs, issue deletion derivation, cycle-detector call sites; shares cli.rs, dispatch/, output/, non-graph validation/, docs/reference/. Merge main before each landing; leave graph-w* worktrees alone."
+  ],
+  "production_lines": {
+    "ff2a4580f": 78360,
+    "9952ef27c": 72466,
+    "d4bfe6080": 69802,
+    "c894311fa": 68868
+  },
+  "dispatches": [
+    {
+      "issue": "0efc3ea2",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "wide deletion across code, storage format, web and docs; Codex turn in the Claude/Codex alternation"
+    },
+    {
+      "issue": "f8077672",
+      "vendor": "claude",
+      "model": "sonnet",
+      "reason": "mechanical command removal with a server/web check; Claude turn"
+    },
+    {
+      "issue": "f8077672",
+      "vendor": "claude",
+      "model": "opus",
+      "reason": "post-limit fix round, user's choice"
+    },
+    {
+      "issue": "5e925051",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "contract-level CLI consolidation over shared listing computations; Codex turn"
+    },
+    {
+      "issue": "5e925051",
+      "vendor": "codex",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "reason": "owner-directed event retirement, narrow footprint"
+    },
+    {
+      "issue": "a69e3988",
+      "vendor": "claude",
+      "model": "opus",
+      "reason": "post-limit redesign, owner's choice"
+    }
+  ],
+  "review_rounds": {
+    "0efc3ea2": [
+      {
+        "round": 1,
+        "run": "5fdf7e3d",
+        "verdict": "fail",
+        "findings": [
+          "F1 server /issues bypassed Archived visibility",
+          "F2 cli-command-grammar.md still named archive",
+          "F3 standards-scan omitted Archived issues",
+          "F4 standards-scan hardcoded docs/ and dev/active instead of jit doc dir"
+        ]
+      },
+      {
+        "round": 2,
+        "verdict": "pass"
+      }
+    ],
+    "f8077672": [
+      {
+        "round": 1,
+        "findings": 3
+      },
+      {
+        "round": 2,
+        "findings": 2
+      },
+      {
+        "round": 3,
+        "findings": 4,
+        "note": "limit reached; user chose fresh Opus worker"
+      },
+      {
+        "round": 4,
+        "findings": 2
+      },
+      {
+        "round": 5,
+        "verdict": "pass"
+      }
+    ],
+    "5e925051": [
+      {
+        "round": 1,
+        "findings": 5
+      },
+      {
+        "round": 2,
+        "findings": 2
+      },
+      {
+        "round": 3,
+        "verdict": "pass",
+        "note": "after owner-directed issue_released retirement"
+      }
+    ],
+    "a69e3988": [
+      {
+        "round": 1,
+        "findings": 3
+      },
+      {
+        "round": 2,
+        "findings": 2
+      },
+      {
+        "round": 3,
+        "findings": 2,
+        "note": "limit reached"
+      },
+      {
+        "round": 4,
+        "findings": 2,
+        "note": "F8 HEAD-resolved assets, F9 unknown registry keys; owner approved one more round"
+      },
+      {
+        "round": 5,
+        "findings": 1,
+        "note": "F10 syntax-error diagnostics lack entry and location; owner: lead fixes"
+      }
+    ]
+  },
+  "worktree_policy": "User directive (session 2): reuse /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2 for every remaining task on a new branch worktree-agent-<id> cut from main; keep target/, clean the rest; no cache-pool seed or reclaim.",
+  "pending_for_47f1f24a": [
+    "Slugs may be written to the issue record's top-level `slug` field (gf2 did this by hand for 257 issues; validate passes). A slug may not start with a digit: a directory slug part starting with a digit needs a renamed slug, which changes the resolved directory name."
+  ],
+  "parallelism": "Owner approved running a69e3988 in parallel with 5e925051 (second worktree agent-a69e3988).",
+  "landing_repairs": {
+    "a69e3988": [
+      "drop 22 gate_definition_* lines from .jit/events.jsonl",
+      "strip documents[].assets from 42 .jit/issues records"
+    ]
+  },
+  "session_2_end": {
+    "handoff": ".jit/docs/bba2903f-stable-docs-lean-cli/handoff-2.md",
+    "a69e3988_branch_head": "62027f14b",
+    "next": "lead fixes F10, review round 6, land with data repairs, notify steward"
+  },
+  "steward_assignments": [
+    "cd1da611 container slugs: take over claim after 47f1f24a; escalate if slug no longer earns its mechanism (D-18)",
+    "Document a verified jq filter for findings across gate-run history in docs/how-to/custom-gates.md"
+  ]
+}

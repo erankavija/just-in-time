@@ -5,15 +5,7 @@
   "created_at": "2026-11-09T02:49:54.987446940Z",
   "dependencies": [],
   "description": "Make gate evidence capture consume the document set discovery derived for the final image, so an exec gate evaluation derives its issue documents once per captured image.\n\n## Background\n\n- `crates/jit/src/commands/document.rs` ~1549 and ~1578 compute the same document set: the final `grow_discovering` round (`crates/jit/src/commands/mod.rs` ~401) derives the issue's complete document set and returns the unchanged image, then evidence capture walks the same trees and derives it again. Manual exec evaluations and automatic exec prechecks both follow this sequence.\n- The owning test missed it: its document counter sits in `captured_issue_documents`, after discovery's computation.\n- Story `d675102c` sol re-checkpoint r5 (commit `3698a341b`), finding 1. Steward ruling (just-in-time-d5, 2026-11-09): option (a), using the threading `6b22ce6d` proved for the registry; the class closes for discovery by enumeration. If the r6 checkpoint finds another once-per-image instance, it is filed as a v1.1 follow-up and recorded as a stated deviation on `d675102c` REQ-04, and the story closes.\n- Epic criterion: `b697a3f7` REQ-12.\n\n## Success Criteria\n\n- [hard] REQ-01: Evidence capture for a manual exec evaluation and an automatic exec precheck takes the document set discovery derived for the final image and walks no document tree again for that image.\n- [hard] REQ-02: The document counter sits at the derivation point and counts discovery's computation; `test_gate_evaluation_resolves_its_inputs_once_per_captured_image` asserts one document derivation per image for both cases and fails on the parent commit.\n- [hard] REQ-03: The worker's report lists every value a `grow_discovering` callback derives per round (registry, declarations, documents and any other), each marked \"threaded into its consumer\" or \"not consumed after discovery\".\n- [hard] REQ-04: Gate verdicts and recorded evidence are unchanged.\n",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "report",
-      "format": "markdown",
-      "label": null,
-      "path": "dev/archive/b697a3f7-one-mutation-path/active/863fd652/discovery-derivations.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-11-09T03:07:41.531633551Z",
   "first_ready_at": "2026-11-09T02:49:54.987446940Z",
   "gates_required": [
@@ -48,5 +40,5 @@
   "priority": "high",
   "state": "done",
   "title": "Gate evidence capture consumes discovery's document set",
-  "updated_at": "2026-11-09T04:47:37.307242600Z"
+  "updated_at": "2026-11-21T01:49:06.365689756Z"
 }

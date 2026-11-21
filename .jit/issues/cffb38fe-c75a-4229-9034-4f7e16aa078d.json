@@ -17,15 +17,15 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "d1ebe60d-f630-4979-a0bc-1a59c69bc851",
+      "run_id": "0387c086-9deb-476c-b1b4-e41f2fcc5aad",
       "status": "passed",
-      "updated_at": "2026-11-21T01:54:22.503552085Z",
+      "updated_at": "2026-11-21T05:17:53.596435373Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "22224a63-9171-49d9-8eac-4174bba20b94",
+      "run_id": "62d2a983-ff98-49b2-a988-62df9eb8f774",
       "status": "failed",
-      "updated_at": "2026-11-21T01:56:07.440030823Z",
+      "updated_at": "2026-11-21T05:19:05.864238Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
@@ -35,9 +35,9 @@
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "8c5ecfcc-ca00-4723-a146-5e0e3a2b3be2",
+      "run_id": "9b2c2f46-a8de-4671-b2f2-ca3562930268",
       "status": "passed",
-      "updated_at": "2026-11-21T01:54:22.675195513Z",
+      "updated_at": "2026-11-21T05:17:53.809103694Z",
       "updated_by": "auto:executor"
     }
   },
@@ -58,5 +58,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Expand the container criteria token from declared item-kind markers",
-  "updated_at": "2026-11-21T01:57:35.464283269Z"
+  "updated_at": "2026-11-21T05:19:05.864238Z"
 }

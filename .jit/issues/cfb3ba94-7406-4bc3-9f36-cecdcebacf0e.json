@@ -13,29 +13,7 @@
     "48e2e917-d129-433c-b3c5-2449f9c34cfd"
   ],
   "description": "Complete Phase 2 of documentation organization strategy: Create comprehensive user-facing product documentation following Diátaxis framework.\n\nPhase 1 (165cf162, DONE) created the docs/ structure and separation. Phase 2 populates it with content for end users and agents across five story areas: Gate System, Core Concepts, Tutorials, How-To Guides, and Reference.\n\nSee: dev/studies/documentation-organization-strategy.md (linked)",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "reference",
-      "format": "markdown",
-      "label": null,
-      "path": "dev/archive/cfb3ba94-docs/studies/documentation-organization-strategy.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "notes",
-      "format": "markdown",
-      "label": "Documentation Audit Plan",
-      "path": "dev/archive/cfb3ba94-docs/studies/docs-audit-plan.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "design",
-      "format": "markdown",
-      "label": "Implementation plan",
-      "path": "dev/archive/cfb3ba94-docs/active/cfb3ba94-7406-4bc3-9f36-cecdcebacf0e-plan.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-02-04T12:05:13.124989066Z",
   "first_ready_at": "2026-02-04T12:04:43.463270380Z",
   "gates_required": [
@@ -56,7 +34,8 @@
     "milestone:v1.0"
   ],
   "priority": "high",
+  "slug": "docs",
   "state": "archived",
   "title": "Epic: User Documentation (Product Docs Phase 2)",
-  "updated_at": "2026-07-29T09:50:25.212291778Z"
+  "updated_at": "2026-11-21T01:49:10.164036980Z"
 }

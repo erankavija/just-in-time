@@ -11,21 +11,21 @@
       "doc_type": "investigation",
       "format": "markdown",
       "label": null,
-      "path": "dev/active/f4d9502a-git-cli-module/investigation.md"
+      "path": ".jit/docs/f4d9502a-git-cli-module/investigation.md"
     },
     {
       "commit": null,
       "doc_type": "plan",
       "format": "markdown",
       "label": null,
-      "path": "dev/active/f4d9502a-git-cli-module/plan.md"
+      "path": ".jit/docs/f4d9502a-git-cli-module/plan.md"
     },
     {
       "commit": null,
       "doc_type": "breakdown-manifest",
       "format": "markdown",
       "label": null,
-      "path": "dev/active/f4d9502a-git-cli-module/breakdown.json"
+      "path": ".jit/docs/f4d9502a-git-cli-module/breakdown.json"
     }
   ],
   "done_at": "2026-10-21T15:43:27.226344832Z",

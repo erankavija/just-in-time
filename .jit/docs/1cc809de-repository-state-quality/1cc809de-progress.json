@@ -1,0 +1,504 @@
+{
+  "epic_id": "1cc809de-4669-45d4-960f-f881e716663d",
+  "epic_short_id": "1cc809de",
+  "current_wave": 9,
+  "notes": "Bracket (planning 02dc4bac, breakdown 24bab642) done. All 8 waves COMPLETE; all 5 stories done; 35 impl-interior issues + 2 bracket nodes = 37-node closure. Remaining: epic completion (Section 10) — map all 16 REQs, run epic gates repo-validate + holistic-review, completion report, archive + link. Session 4 handoff: dev/active/1cc809de-handoff-4.md.",
+  "incident_log": [
+    "Session 1: stale-worktree prune force-removed the 6 active wave-1 worktrees due to a zsh word-splitting bug in the exclusion filter (for p in $UNQUOTED does not split under zsh). No committed work lost (0 commits); no leak into main (verified). Recovery: stopped agents, deleted 6 anchor-only branches, recreated worktrees at a95dd58a, RESUMED all 6 agents from transcript (context preserved). Genuinely-stale worktrees (50) successfully pruned. See handoff Traps."
+  ],
+  "worker_worktree_base": "2c6a56a1",
+  "waves": [
+    {
+      "wave_number": 1,
+      "rationale": "S1+S3 foundations, all Ready (dep only on breakdown node). File overlap: eefbfe84 & fee3c528 both touch repository_state/mod.rs -> worktree isolation, resolve on merge.",
+      "issues": [
+        {
+          "id": "4b2005fe",
+          "short_id": "4b2005fe",
+          "title": "Mutation-session retry combinator foundation",
+          "story": "S1",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "a47904c2abe5eb2c7"
+        },
+        {
+          "id": "9fda1f86",
+          "short_id": "9fda1f86",
+          "title": "Total journal-action extraction in the transaction kernel",
+          "story": "S1",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "a3997b30440e4c766"
+        },
+        {
+          "id": "eefbfe84",
+          "short_id": "eefbfe84",
+          "title": "Typed producer error family for repository-state",
+          "story": "S1",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "a153a21640ca7b6c1"
+        },
+        {
+          "id": "fee3c528",
+          "short_id": "fee3c528",
+          "title": "Plan-identity tail for initialize and profile-application requests",
+          "story": "S1",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "adacec6613c17bc6f"
+        },
+        {
+          "id": "73981310",
+          "short_id": "73981310",
+          "title": "Benchmark harness and first session-cost artifact",
+          "story": "S3",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "a906fc9be44c1a1cf"
+        },
+        {
+          "id": "fc744df6",
+          "short_id": "fc744df6",
+          "title": "Lock-hygiene: eliminate the per-issue sidecar read lock",
+          "story": "S3",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "ace5b3e2b588edb01"
+        }
+      ]
+    },
+    {
+      "wave_number": 2,
+      "rationale": "S1 mid-layer. a4e5ca3d touches ~15 command files (big mechanical); a6ee4e23 touches repository_state/{mod,archive}.rs. No overlap.",
+      "issues": [
+        {
+          "id": "a4e5ca3d",
+          "short_id": "a4e5ca3d",
+          "title": "Single-session retry call-site migration",
+          "story": "S1",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-a4e5ca3d",
+          "model": "opus"
+        },
+        {
+          "id": "a6ee4e23",
+          "short_id": "a6ee4e23",
+          "title": "Typed finalizer errors for gate-registry edit and archive execution",
+          "story": "S1",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-a6ee4e23",
+          "model": "sonnet"
+        }
+      ]
+    },
+    {
+      "wave_number": 3,
+      "rationale": "S1 sinks + S3 bulk prefilter. 9298b912 (self-managed multi-session, command files), 58c2f0e9 (exit-mapping, main.rs+repository_state), 412925b9 (bulk_update.rs). Watch main.rs overlap between 58c2f0e9 and any other; sequence merges.",
+      "issues": [
+        {
+          "id": "9298b912",
+          "short_id": "9298b912",
+          "title": "Self-managed multi-session retry migration",
+          "story": "S1",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-9298b912",
+          "model": "opus"
+        },
+        {
+          "id": "58c2f0e9",
+          "short_id": "58c2f0e9",
+          "title": "Exhaustive exit-code mapping and residual error-string sweep",
+          "story": "S1",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-58c2f0e9",
+          "model": "opus"
+        },
+        {
+          "id": "412925b9",
+          "short_id": "412925b9",
+          "title": "Bulk-update eligibility prefilter and session budget",
+          "story": "S3",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-412925b9",
+          "model": "sonnet"
+        }
+      ]
+    },
+    {
+      "wave_number": 4,
+      "rationale": "S3 sink (bulk-mutation benchmark scenario), then complete story checkpoints S1 (d159f9d4) and S3 (d752293b).",
+      "issues": [
+        {
+          "id": "a4b0fadf",
+          "short_id": "a4b0fadf",
+          "title": "Bulk-mutation benchmark scenario",
+          "story": "S3",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-a4b0fadf",
+          "model": "sonnet"
+        },
+        {
+          "id": "d159f9d4",
+          "short_id": "d159f9d4",
+          "title": "STORY S1: Collapse the planning boundary",
+          "story": "S1",
+          "classification": "story-checkpoint",
+          "status": "done",
+          "agent": "worker-d159f9d4",
+          "model": "sonnet"
+        },
+        {
+          "id": "d752293b",
+          "short_id": "d752293b",
+          "title": "STORY S3: Artifact-backed performance contract",
+          "story": "S3",
+          "classification": "story-checkpoint",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 5,
+      "rationale": "S2+S4 first layer, all dep on S1 story (d159f9d4). 12 tasks. Heavy file overlap in repository_state/ and commands/ -> careful worktree grouping/serialization.",
+      "issues": [
+        {
+          "id": "5b121c3f",
+          "short_id": "5b121c3f",
+          "title": "Plan-hash reorder-invariance property test",
+          "story": "S2",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-5b121c3f",
+          "model": "sonnet"
+        },
+        {
+          "id": "ab69a4ef",
+          "short_id": "ab69a4ef",
+          "title": "Managed-document splice round-trip property test",
+          "story": "S2",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-ab69a4ef",
+          "model": "sonnet"
+        },
+        {
+          "id": "7ab27a9b",
+          "short_id": "7ab27a9b",
+          "title": "Cow-backed VirtualPath with well-known path constants",
+          "story": "S2",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-7ab27a9b",
+          "model": "opus"
+        },
+        {
+          "id": "8becd4a1",
+          "short_id": "8becd4a1",
+          "title": "Derived repair-target coverage authority",
+          "story": "S2",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-8becd4a1",
+          "model": "sonnet"
+        },
+        {
+          "id": "dd5b43b6",
+          "short_id": "dd5b43b6",
+          "title": "Multi-threaded contention tests",
+          "story": "S2",
+          "classification": "implementation",
+          "status": "done",
+          "note": "serialized on repository_state_store.rs: e6d5e440 -> 28254964 -> dd5b43b6",
+          "agent": "worker-dd5b43b6",
+          "model": "sonnet"
+        },
+        {
+          "id": "28254964",
+          "short_id": "28254964",
+          "title": "Feature-gate the test-support library surface",
+          "story": "S2/S4-shared",
+          "classification": "implementation",
+          "status": "done",
+          "note": "serialized on repository_state_store.rs: e6d5e440 -> 28254964 -> dd5b43b6",
+          "agent": "worker-28254964",
+          "model": "sonnet"
+        },
+        {
+          "id": "27c8256a",
+          "short_id": "27c8256a",
+          "title": "Clean up MCP schema-generator warnings",
+          "story": "S4",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-27c8256a",
+          "model": "sonnet"
+        },
+        {
+          "id": "39e1c091",
+          "short_id": "39e1c091",
+          "title": "Repository-state architecture doc + stale pointer sweep",
+          "story": "S4",
+          "classification": "documentation",
+          "status": "done",
+          "agent": "worker-39e1c091",
+          "model": "opus"
+        },
+        {
+          "id": "531ce80d",
+          "short_id": "531ce80d",
+          "title": "Make manual CI script fail closed on skipped audits",
+          "story": "S4",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-531ce80d",
+          "model": "sonnet"
+        },
+        {
+          "id": "9503c8b4",
+          "short_id": "9503c8b4",
+          "title": "Remove the dead _command output parameter",
+          "story": "S4",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-9503c8b4",
+          "model": "sonnet"
+        },
+        {
+          "id": "e6d5e440",
+          "short_id": "e6d5e440",
+          "title": "Split store test module + fix review-round test names",
+          "story": "S4",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-e6d5e440",
+          "model": "sonnet"
+        },
+        {
+          "id": "eb4be05c",
+          "short_id": "eb4be05c",
+          "title": "Correct CLI project-render error-code documentation",
+          "story": "S4",
+          "classification": "documentation",
+          "status": "done",
+          "agent": "worker-eb4be05c",
+          "model": "sonnet"
+        }
+      ]
+    },
+    {
+      "wave_number": 6,
+      "rationale": "S2+S4 sinks (dep on wave-5 tasks), then complete stories S2 (2958105e) and S4 (755cf453).",
+      "issues": [
+        {
+          "id": "1781aec2",
+          "short_id": "1781aec2",
+          "title": "Migrate well-known path sites to VirtualPath constants",
+          "story": "S2",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-1781aec2",
+          "model": "opus",
+          "note": "99 production sites across 21 files; 5 fallible alias helpers deleted as being themselves the construction sites. Both gates passed first round."
+        },
+        {
+          "id": "67a77503",
+          "short_id": "67a77503",
+          "title": "Visibility-enforced cutover guard",
+          "story": "S2",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-67a77503",
+          "model": "opus",
+          "note": "REQ-03 proven by a reverted compiler probe: six E0603 errors, one per tightened item. Both gates passed first round."
+        },
+        {
+          "id": "73d9070f",
+          "short_id": "73d9070f",
+          "title": "Delete dead export + demote repository-state public surface",
+          "story": "S4",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-73d9070f",
+          "model": "sonnet",
+          "note": "Two REQ-02 pairs had external consumers the spec premise missed; invoker approved the test-support twin. injectivity_proof deleted rather than demoted (documented deviation). Both gates passed."
+        },
+        {
+          "id": "42ee0dd5",
+          "short_id": "42ee0dd5",
+          "title": "Gate test-only rule-serialization publics behind test-support",
+          "story": "S4",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-42ee0dd5",
+          "model": "sonnet",
+          "note": "Worker swept the whole intra-doc-link class, catching a second broken link beyond the one the lead named. Both gates passed."
+        },
+        {
+          "id": "2958105e",
+          "short_id": "2958105e",
+          "title": "STORY S2: Enforced guarantees",
+          "story": "S2",
+          "classification": "story-checkpoint",
+          "status": "done",
+          "agent": "worker-2958105e",
+          "model": "opus",
+          "note": "Story review FAILED round 1: managed-document splice property seeded empty region bodies and asserted containment, so it could not fail. Rework seeded non-empty disjoint-alphabet stale bodies and asserted exact framed-body equality plus document-wide stale absence; sabotage-proven discriminating. PASS round 2."
+        },
+        {
+          "id": "755cf453",
+          "short_id": "755cf453",
+          "title": "STORY S4: Hygiene and docs",
+          "story": "S4",
+          "classification": "story-checkpoint",
+          "status": "done",
+          "agent": "worker-755cf453",
+          "model": "sonnet",
+          "note": "Pre-gate sweep found REQ-13 gap: two review-round-named tests (test_f4_*, test_a4_*) survived e6d5e440. Renamed to name the function under test. All 5 gates passed first round."
+        }
+      ]
+    },
+    {
+      "wave_number": 7,
+      "rationale": "S5 successor deck, dep on S2+S3+S4 stories done.",
+      "issues": [
+        {
+          "id": "f87e3273",
+          "short_id": "f87e3273",
+          "title": "Corrected successor deck for the repository-materialization story",
+          "story": "S5",
+          "classification": "documentation",
+          "status": "done",
+          "agent": "worker-f87e3273-r2",
+          "model": "opus",
+          "note": "Worker committed the deck before the session-5 stall; lead review FAILED round 1 on three falsifiable-claim defects. All other criteria independently verified: A1-1..A1-6 exact against source, all 15 A2 rows, perf table matches session-cost-c488ef85.json cell-for-cell, both diffstat scopes reproduce, no external resources, no math code, one slide-number chrome, fitcheck PASS 30/30 under both themes. Round 2 lead review PASS; merged 9e27fb24. docs-mechanical PASSED (4f341268). doc-review FAILED (c9e71fb7, run 347e3064): the Completion-evidence slide is the only slide making falsifiable repository claims with no provenance citation, violating the deck's own stated rule. Fair catch and a lead-review miss: the lead verified all five claims against artifacts but did not check that the SLIDE cites them. Rework r2 dispatched (last attempt before escalation); lead class sweep of all 30 slides found one more instance (roadmap slide's present-tense perf claim) and confirmed the inventory tables cite through their Evidence column. Rework r2 (8efc8dbe) split the slide so each half carries a full-width footnote; lead verified jit graph deps --json really emits summary.total 15 / by_state.done 15 (the worker correctly cited summary > total, not the direct-dependency count of 3). Merged af2e654c; docs-mechanical (7193f150) and doc-review (424e0412) both PASSED; completed 8833cb60. Deck is 31 slides, fitcheck PASS both themes."
+        }
+      ]
+    },
+    {
+      "wave_number": 8,
+      "rationale": "S5 tombstone, then complete story S5 (9ee14023), then complete epic 1cc809de.",
+      "issues": [
+        {
+          "id": "cba48167",
+          "short_id": "cba48167",
+          "title": "Archive predecessor deck behind a tombstone",
+          "story": "S5",
+          "classification": "documentation",
+          "status": "done",
+          "agent": "worker-cba48167",
+          "model": "sonnet",
+          "note": "Pure renames (100% similarity) + 3-paragraph tombstone README. Both gates passed first round (docs-mechanical fc969f66, doc-review effbd4a8). LEAD FIX REQUIRED: the move broke epic cdc840ad's live document reference to dev/presentations/cdc840ad/talk.html and jit validate began hard-failing ('Invalid document reference in issue cdc840ad'). Lead repointed it to the archived path (7c667688). Not a worker gap: criteria pinned both paths, said nothing about inbound references, and .jit writes are lead-owned."
+        },
+        {
+          "id": "9ee14023",
+          "short_id": "9ee14023",
+          "title": "STORY S5: Presentation succession",
+          "story": "S5",
+          "classification": "story-checkpoint",
+          "status": "done",
+          "note": "Story checkpoint. Lead pre-gate sweep against REQ-16 literally (not the union of task criteria): successor deck present at 31 sections, tombstone's three links resolve, successor carries no residual reference to the moved predecessor path, no presentations index to update, historical 'showcase' references in dev/active plans and dev/archive left intact as dated artifacts. Both gates passed first round (docs-mechanical a920f175, doc-review d42fb56b)."
+        }
+      ]
+    },
+    {
+      "wave_number": 9,
+      "rationale": "Post-wave remediation. The independent holistic-review gate on the epic FAILED with one blocking finding: REQ-08 is unmet because config/gate-presets still reaches production as a runtime string and VirtualPath::ALL_KNOWN is a hand-maintained mirror that cannot enforce coverage. Both halves were recorded as deferred follow-ups in wave 6 on plan-authority reasoning; that reasoning does not make the criterion met. No-argue discipline applies: comply or escalate, not argue.",
+      "issues": [
+        {
+          "id": "293ce118",
+          "short_id": "293ce118",
+          "title": "Make the gate-presets path a constant and the known-path inventory self-enforcing",
+          "story": "S2 (criterion owner; DAG-parented on the epic)",
+          "classification": "implementation",
+          "status": "done",
+          "agent": "worker-293ce118",
+          "model": "opus",
+          "note": "Closed holistic-review's blocking F1. GATE_PRESETS + CONFIG_DIR consts; the 14 well-known consts and ALL_KNOWN emitted from one declare_well_known_paths! list. Lead review round 1 FAILED on REQ-03's literal wording: a raw struct literal inside the module holding the impl still compiled, proven by a lead compiler probe the worker had not run. Rework e9aebdca moved the struct into the declaration module, exposing only a Result-returning from_parts (unusable in a const initializer) plus accessors. Lead re-verified with three reverted probes: E0451 outside the defining module, E0451 elsewhere in path.rs, E0603 on the private primitive. The one irreducible route -- a struct literal in the type's own defining scope -- is named in the module doc comment rather than claimed away. Both gates passed first round (cargo-ci 9d03f069, code-review 00804ef2)."
+        }
+      ]
+    }
+  ],
+  "created_during_execution": [
+    {
+      "short_id": "293ce118",
+      "title": "Make the gate-presets path a constant and the known-path inventory self-enforcing",
+      "created_during_wave": 9,
+      "reason": "Blocking F1 from the epic's independent holistic-review: REQ-08 unmet (config/gate-presets a runtime string in 6 production sites; ALL_KNOWN a hand-maintained mirror). Wired as a direct dependency of the epic rather than under Done story 2958105e, because making a completed gated story depend on new work would leave it with an unmet dependency. The story:enforced-guarantees label was removed after jit query divergence flagged it as unbacked by the DAG -- satisfies:REQ-08 carries the criterion linkage instead."
+    }
+  ],
+  "escalations": [
+    {
+      "category": "blocker-outside-epic-scope",
+      "issue": "9fda1f86",
+      "status": "resolved_authorized",
+      "summary": "The configured code-review gate sends repository code and JIT context to an external AI reviewer; execution policy requires the human invoker's explicit authorization for that egress."
+    },
+    {
+      "category": "rework-cap-exceeded",
+      "issue": "412925b9",
+      "status": "resolved_guidance_reset",
+      "summary": "Three code-review rounds each found a distinct real defect (non-session preview skip authority; missing Done-redirect gate check; verification error aborting best-effort loop). Invoker authorized targeted rework attempt 3 with graceful-degradation fix."
+    },
+    {
+      "category": "rework-cap-exceeded",
+      "issue": "531ce80d",
+      "status": "resolved_guidance_reset",
+      "summary": "Reviewer walked the npm audit threshold ladder across 4 rounds (fail-open aggregation; moderate; low/info gap; ambient-config inheritance). Round-4 reviewer prescribed explicit --audit-level=info; invoker authorized rework 3 applying it."
+    },
+    {
+      "category": "rework-cap-exceeded",
+      "issue": "531ce80d",
+      "status": "resolved_guidance_reset",
+      "summary": "Round-5 review: npm vectors resolved; cargo audit lacks -D warnings. Invoker authorized whole-surface fail-closed rework (fix all remaining fail-open vectors in one pass) instead of another single-finding patch."
+    },
+    {
+      "category": "issue-scope-change",
+      "issue": "73d9070f",
+      "status": "resolved_authorized",
+      "summary": "REQ-02 named ValidationCaptureClosure/validate_capture_closure for demotion on the stated premise that they have no consumer outside repository_state. False: tests/fast_rules/derived_state_repair_tests.rs is an external-crate consumer. Invoker chose the test-support twin (pub under the feature, pub(crate) without), satisfying REQ-02 on the default surface with no criteria amendment. The lead then applied the same approved resolution to DefaultRuleMembershipDiff/default_rule_membership_diff, which the worker showed has the same conflict via its own doctest."
+    },
+    {
+      "category": "gate-failure-expanding-scope",
+      "issue": "1cc809de",
+      "status": "handled_autonomously",
+      "summary": "Epic holistic-review FAILED (blocking F1, REQ-08). Two prior review gates appeared to conflict: breakdown-review held the plan authoritative and the plan enumerated a const set excluding config/gate-presets, while holistic-review reads REQ-08's text literally. Resolved without escalation on the grounds that the plan binds the fan-out shape but cannot make an unmet criterion met; remediation task 293ce118 created and wired to the epic. Advisory F2 (memory.rs panic path, pre-existing) and F3 (dev/presentations outside managed_paths) recorded as follow-ups, not blocking."
+    }
+  ],
+  "rework_counts": {
+    "a4e5ca3d": 1,
+    "eefbfe84": 1,
+    "9fda1f86": 1,
+    "73981310": 1,
+    "fc744df6": 1,
+    "412925b9": 4,
+    "d159f9d4": 1,
+    "531ce80d": 4,
+    "2958105e": 1,
+    "f87e3273": 2,
+    "293ce118": 1
+  },
+  "surfaced_pitfalls": [
+    "28254964 (test-support-feature-gating) satisfies REQ-12 (an S4/hygiene criterion) but is DAG-parented under story 2958105e (S2/enforced-guarantees). Membership label (story:hygiene-and-docs) disagrees with hierarchy parent. Structurally harmless (breakdown gates passed, DAG ordering correct: it is a shared foundation consumed by S2's cutover guard and S4's demotions) but a labeling/parent inconsistency worth noting.",
+    "VirtualPath::ALL_KNOWN (repository_state/path.rs:237) is a HAND-MAINTAINED mirror of the const set, and its own doc comment admits it. This is the same defect class REQ-08 just fixed for repair paths by deriving coverage from the repair planner's declaration: the epic replaced one hand-maintained mirror while leaving another in the very type it introduced. A const omitted from ALL_KNOWN is never round-tripped by test_all_known_consts_round_trip_through_fallible_constructor, so its canonicality goes unproven while it still bypasses the checked guard. Tension with @/inv/single-source-prose. Raised by worker-1781aec2.",
+    "config/gate-presets is a well-known repository path in practice — duplicated as a literal at commands/gate.rs:246,301 and commands/template.rs:405,707, and rebuilt as a format! prefix at repository_state/mutation.rs:991 — but it is absent from the VirtualPath const set and from ALL_KNOWN. Deliberately NOT added in wave 6: the plan enumerated the const set and breakdown-review held the plan authoritative, so extending it mid-wave would rewire against an approved plan. Natural follow-up.",
+    "VirtualPath has no join/child API (path.rs declares only worktree, data, from_root, ancestor_directories). Consequence: ~78 composite production sites keep the fallible constructor, and two of them degrade it to a latent panic in library code — storage/memory.rs:334 and :346 use .expect(\"issue record path is canonical\") on VirtualPath::data(format!(\"issues/{id}.json\")), which aborts on an id containing '/', '..', or a control character. This violates the repo's no-panics-in-library-code convention. A Result-returning composite helper (VirtualPath::ISSUES.child(id)) would close both. Raised by worker-1781aec2.",
+    "repository_state/mutation.rs:501 discards a layout error with .ok()? inside an Option-returning path, so a malformed run_id surfaces as 'no such gate run' rather than the real cause. Behaviour-preserving to leave, but it is masked error information.",
+    "The test-support twin pattern has NO rustdoc guard. Gating an item flips it to pub(crate) on the default surface, which silently breaks any intra-doc link to it from a public module — and no configured gate runs cargo doc, so nothing catches the class. It bit 42ee0dd5 twice in one issue (validation/mod.rs:33 and rule_serialize.rs:85). Related: cargo doc -p jit --no-deps currently emits ~93 PRE-EXISTING warnings, most of them 'public documentation links to private item', so the signal is already buried. Adding a rustdoc step to cargo-ci would require clearing that backlog first.",
+    "default_rule_membership_diff and DefaultRuleMembershipDiff::is_empty (repository_state/default_rules.rs) have NO production caller anywhere in the crate — measured, not inferred. Their only consumers are the module's own cfg(test) unit tests and the function's own doctest. Wave 6 shipped them behind the test-support twin with scoped #[allow(dead_code)] whose comments record that measurement, rather than deleting them, because deletion would also destroy five unit tests and a doctest covering real diff semantics and that exceeds REQ-02's 'demote' wording. Genuinely dead API kept alive by its own tests: a follow-up deletion-plus-coverage-migration candidate. The adversarial code-review gate accepted the annotated form.",
+    "storage/atomic_write.rs:23 and storage/external_publish.rs:31 each hold an independent process-local AtomicU64 minting temp names of the same shape .{leaf}.{pid}.{seq}.tmp. Collision needs the same directory, leaf, and sequence drawn from two separate counters — reachable only if an export destination coincides with a write_file_atomic target. The external publishers use create_new(true) and fail loudly, but write_file_atomic_bytes_with_permissions uses raw fs::write on its temp and would silently overwrite. A single shared sequence source removes the class. Adjacent to @/inv/atomic-writes. Raised by worker-67a77503.",
+    "The provenance-contract suite's production_source helper still splits source text on the literal \"\\n#[cfg(test)]\\nmod \" (repository_state_cutover_tests.rs:14-20). All three retained tests depend on it, so a rustfmt change or a differently spelled test-module attribute silently widens or narrows what they see. It is load-bearing for less than before the visibility cutover, but it carries the same brittleness that cutover was aimed at.",
+    "write_external_export_atomic (storage/external_publish.rs:60-63) open-codes the temp name that external_temp_name(leaf) at :236-243 produces identically; moved verbatim during relocation to keep that diff reviewable. Free follow-up dedup.",
+    "FileTransactionKernel's inherent methods remain declared pub(crate) on a type that is now pub(in crate::storage). Legal and lint-free since effective visibility is capped by the type's, but the declared visibility overstates reach and can mislead a later reader about the boundary.",
+    "Lead-review blind spot, wave 7: Tier 2 verifies that a documentation artifact's claims are TRUE against source, but a deck that declares its own citation rule also needs a check that each falsifiable claim is CITED on the slide that makes it. The lead verified all five completion-evidence facts (15-issue closure, 3784/0/14 cargo-ci, 11 gate keys on 661d6be2, repo-validate on cdc840ad, holistic-review on 1cc809de) and still passed a slide that cited none of them. A per-section 'has provenance footnote or inline cite' sweep is cheap and would have caught it pre-gate; run it on any artifact that states a self-imposed evidence policy.",
+    "ARCHIVAL MECHANISM BYPASSED (raised by the invoker, confirmed by the lead). jit ships first-class artifact archival -- `jit archive document|container --execute` -- whose plan includes `reference_changes`, and whose executor calls remap_archived_references (commands/archive.rs:68) so issue document references follow the moved artifact. cba48167 instead hand-rolled the move with `git mv` to a destination REQ-01 pinned as .jit/docs/cdc840ad-repository-materialization/showcase/. Consequence: the automatic reference remapping never ran, epic cdc840ad's deck reference dangled, and jit validate hard-failed until the lead patched it by hand (7c667688). BUT the mechanism would also have REFUSED this move: artifact_classifier.rs:838-850 blocks a selected root that is neither managed, permanent, nor already archived with `unmanaged-selected-root`, and dev/presentations/ is absent from this repository's [documentation].managed_paths (dev/active, dev/studies, dev/sessions). Verified empirically: `jit archive document dev/architecture/repository-state-materialization.md --json` (terminal owner, unmanaged root) returns exactly that blocker. Its destination convention also differs -- <archive_root>/<short-id>-<slug>/ for a container, an archive_root mirror join for a document -- so it could not have produced the pinned path either. Three-way gap: decks are exactly the artifact class this epic archives, yet they sit outside managed_paths, so the planned work had to bypass the product's own mechanism and lost its reference remapping. Follow-up candidates (config/mechanism change, outside this epic's scope): add dev/presentations to managed_paths, or teach the archival planner the feature-archive shape.",
+    "LEAD INVENTORY TRUNCATION, wave 9: the lead built 293ce118's migration-site inventory from `git grep -n \"config/gate-presets\" -- crates/jit/src | head -10` and the cap silently dropped commands/template.rs and storage/memory.rs:220. The task description happened to say 'treat the list above as a starting point, not an authority, and migrate every production site it finds', so the worker re-derived the full inventory and caught both. Had the prompt presented the list as authoritative, the migration would have shipped incomplete and REQ-08 would have failed a later review. Never pipe an inventory-defining grep through head when the output becomes a spec."
+  ],
+  "started_at": "2026-07-24T00:00:00Z"
+}

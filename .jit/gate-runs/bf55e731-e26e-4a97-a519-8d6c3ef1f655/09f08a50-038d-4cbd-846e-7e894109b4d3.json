@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "c54ee2bce1aaf764084699d51a252ee35324d36e",
+  "completed_at": "2026-11-21T05:18:02.313533696Z",
+  "duration_ms": 128865,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All nine hard criteria are supported by the current implementation, property coverage, consumer wiring, documentation, and covering gate evidence; no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "bf55e731-e26e-4a97-a519-8d6c3ef1f655",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "09f08a50-038d-4cbd-846e-7e894109b4d3",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T05:15:53.448411667Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:bf55e731` — `7376e1e333`, `bf1d66d80a`; individual patches inspected.\nPolicy sources: `AGENTS.md` (sole applicable policy).\nResolved items: `@/charter/D-18`, `@/charter/D-20` → `dev/vision/9db27a3a-charter.md`; `@/inv/one-computation`, `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/architecture-dependency-direction`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/dag-acyclic` → `.jit/invariants.toml`; `@/issue/16c53cc2/requirement/REQ-09`, `@/issue/16c53cc2/requirement/REQ-11` → issue description; `@/gate/cargo-ci`, `@/gate/docs-mechanical`, `@/gate/jit-validate` → `.jit/gates.toml`.\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T05:13:46.821112087+00:00; docs-mechanical passed, exit 0, 2026-11-21T05:15:52.338457722+00:00; supplied ancestry confirms both cover both tagged commits.\nTruncation recovery: narrower command-file reads and path-partitioned merge patches recovered the combined-output truncation.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All nine hard criteria are supported by the current implementation, property coverage, consumer wiring, documentation, and covering gate evidence; no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

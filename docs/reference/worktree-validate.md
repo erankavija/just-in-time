@@ -341,9 +341,12 @@ behavior depends on the arguments.
   an unresolved unpinned reference warns when the store is not versioned with
   the code checkout and its layout records that checkout as relocated; without
   that checkout it fails. Pinned references retain their commit-based checks.
-  Every document an issue owns or references is read for broken internal links
-  and missing local assets (`document-link`); a finding on a done, rejected, or
-  archived issue's document is a warning, any other an error. The declarations
+  Files an issue owns or references are scanned for broken internal links and
+  missing local assets (`document-link`) only when a registered document format
+  supports their path. Built-in formats recognise Markdown (`.md`, `.markdown`)
+  and HTML (`.html`, `.htm`), with case-insensitive extensions. Other files are
+  skipped regardless of content. A finding on a done, rejected, or archived
+  issue's document is a warning, any other an error. The declarations
   are checked as well: a `.jit/gates.toml` that fails to load (naming the file
   and entry), a duplicate gate key, and a gate whose mode and checker disagree
   (`auto` without a checker, an `exec` checker with an empty command, `manual`

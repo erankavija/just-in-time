@@ -306,7 +306,7 @@ A node's `description`, `labels`, and `doc` interpolate these tokens; any other
 | `{container.id}` | The container's full id. |
 | `{container.short_id}` | The container's short id. |
 | `{container.title}` | The container's title. |
-| `{container.criteria}` | The container's items of every `scope = "issue"` item kind that declares at least one marker: each kind's declared `section` is scanned, and a top-level list entry is kept when it begins with one of that kind's `markers` and contains a match of its `id-pattern`. Each item is its source text, one per line, in the order the items appear in the container description. Empty when no such kind is declared. |
+| `{container.criteria}` | The container's items of every `scope = "issue"` item kind that declares at least one marker: each kind's declared `section` is scanned, and a top-level list entry is kept when its text, with inline markup removed, begins with one of that kind's `markers` (optionally after a leading task-list checkbox `[ ]`, `[x]`, or `[X]`) and contains a match of its `id-pattern`. The description is parsed in the container's content format. Each item expands to its exact source text: a Markdown entry without its list bullet, or the content of an HTML `<li>` or XML `<item>` element without its tags. Items appear one per line, in the order they appear in the description. Empty when no such kind is declared. |
 | `{container.dir}` | The document directory the container owns. |
 | `{doc}` | The node's interpolated `doc` path (in `description` and `labels`). |
 

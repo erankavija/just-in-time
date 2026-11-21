@@ -494,7 +494,8 @@ impl<S: IssueStore> DocumentOps<'_, S> {
 
     /// The broken internal links and missing local assets of every document
     /// `issues` own or reference: the document-link findings `jit validate`
-    /// reports, each naming its document and target.
+    /// reports, each naming its document and target. Only paths supported by
+    /// a registered document format are scanned.
     ///
     /// Every reference is checked at the version it resolves at
     /// ([`resolve_document_reference`](crate::document::resolve_document_reference)):
@@ -531,10 +532,6 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                     .map(move |listed| (issue, &listed.document))
             })
             .collect::<Vec<_>>();
-        if all_documents.is_empty() {
-            return Ok(Vec::new());
-        }
-
         let link_validator = LinkValidator::new(
             {
                 let paths = self.exec.require_worktree_paths()?.clone();
@@ -551,6 +548,14 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                 .map(|(_, document)| PathBuf::from(&document.path))
                 .collect(),
         );
+        let registry = crate::document::AdapterRegistry::with_builtins();
+        let all_documents = all_documents
+            .into_iter()
+            .filter(|(_, document)| registry.resolve_path(&document.path).is_some())
+            .collect::<Vec<_>>();
+        if all_documents.is_empty() {
+            return Ok(Vec::new());
+        }
         let references = all_documents
             .iter()
             .map(|(issue, document)| (issue.id.clone(), *document))
@@ -1593,6 +1598,50 @@ mod tests {
             readings.as_slice(),
             [CheckedDocument::WorkingTree]
         ));
+    }
+
+    #[test]
+    fn test_document_link_findings_scan_only_paths_supported_by_a_document_format() {
+        use crate::repository_state::VirtualPath;
+
+        let files: [(&str, &[u8]); 5] = [
+            ("plan.md", b"[missing](missing.md)\n"),
+            ("page.html", b"<img src=\"missing.png\">\n"),
+            ("vendor.js", b"[spurious](absent.md)\n"),
+            ("script.sh", b"<!doctype html><img src=\"absent.png\">\n"),
+            ("font.woff2", b"\xFF\xFE\x00"),
+        ];
+        let executor = crate::commands::test_helpers::setup();
+        let issue = crate::test_utils::fixture_issue("Docs".into(), String::new());
+        crate::commands::test_helpers::seed_issue(executor.storage(), issue.clone());
+        let directory = executor
+            .documents()
+            .resolve_issue_document_directory(&issue.id)
+            .unwrap();
+        std::fs::create_dir_all(&directory.path).unwrap();
+        for (name, bytes) in files {
+            let path = format!("{}/{name}", directory.directory);
+            executor
+                .storage()
+                .add_repository_bytes(VirtualPath::from_repository_relative(&path).unwrap(), bytes);
+            std::fs::write(directory.path.join(name), bytes).unwrap();
+        }
+
+        let findings = executor
+            .documents()
+            .document_link_findings(vec![issue])
+            .unwrap();
+
+        assert_eq!(findings.len(), 2, "{findings:?}");
+        for (document, target) in [("plan.md", "missing.md"), ("page.html", "missing.png")] {
+            assert!(
+                findings.iter().any(|finding| {
+                    finding.reported.message.contains(document)
+                        && finding.reported.message.contains(target)
+                }),
+                "{findings:?}"
+            );
+        }
     }
 
     #[test]

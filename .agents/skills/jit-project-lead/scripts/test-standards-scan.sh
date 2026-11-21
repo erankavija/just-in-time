@@ -122,10 +122,10 @@ printf '# Finished\n\nThe variable z appears in a completed document.\n' > "$FIX
 ARCHIVED="$(mk "Retired criteria issue" "$BAD_ISSUE_DESC" --force)"
 (cd "$FIX" && jit issue update "$ARCHIVED" -s archived > /dev/null 2>&1)
 
-# Out-of-scope trees: dev/archive and dev/studies. Seed violations; expect none.
-mkdir -p "$FIX/dev/archive" "$FIX/dev/studies"
-printf '# Archived\n\nThe variable q is here but archived.\n' > "$FIX/dev/archive/old.md"
-printf '# Study\n\nThe variable w is here but a study.\n' > "$FIX/dev/studies/study.md"
+# Out-of-scope tree: markdown outside docs/ and issue directories. Seed a
+# violation; expect none.
+mkdir -p "$FIX/dev/notes"
+printf '# Note\n\nThe variable q is here but out of scope.\n' > "$FIX/dev/notes/old.md"
 
 # --- Run scanner ----------------------------------------------------------
 "$SCANNER" "$FIX" > "$FINDINGS" 2> /dev/null
@@ -191,8 +191,7 @@ if [[ "$(target_count "docs/math.md")" -ge 1 ]]; then pass "docs/ is in scope"; 
 assert_present "issue-owned charter scanned" STD-MATH-BARE-VAR "$LIVEDIR/charter.md"
 if [[ "$(target_count "$DONEDIR/note.md")" -eq 0 ]]; then pass "Done issue document exempt"; else fail "Done issue document scanned"; fi
 assert_present "Archived issue record scanned" STD-CRIT-UNMARKED "$ARCHIVED"
-if [[ "$(target_count "dev/archive/old.md")" -eq 0 ]]; then pass "dev/archive out of scope"; else fail "dev/archive scanned"; fi
-if [[ "$(target_count "dev/studies/study.md")" -eq 0 ]]; then pass "dev/studies out of scope"; else fail "dev/studies scanned"; fi
+if [[ "$(target_count "dev/notes/old.md")" -eq 0 ]]; then pass "markdown outside the scope not scanned"; else fail "dev/notes scanned"; fi
 
 # Determinism: a second run is byte-identical.
 "$SCANNER" "$FIX" > "$FINDINGS2" 2> /dev/null

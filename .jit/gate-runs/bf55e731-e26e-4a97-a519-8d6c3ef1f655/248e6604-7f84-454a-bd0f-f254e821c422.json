@@ -1,0 +1,24 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./scripts/docs-mechanical.sh",
+  "commit": "c54ee2bce1aaf764084699d51a252ee35324d36e",
+  "completed_at": "2026-11-21T05:15:53.339390543Z",
+  "duration_ms": 1000,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "docs-mechanical",
+  "inputs_digest": "6cf5359f68a80f99d6d7eb6a50e421757fc69e7142c1160c973a97d1a3f38ddd",
+  "issue_id": "bf55e731-e26e-4a97-a519-8d6c3ef1f655",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "248e6604-7f84-454a-bd0f-f254e821c422",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T05:15:52.338457722Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "== M2 links & anchors ==\nOK: all links and anchors resolve\n\n== M3 citations ==\nOK: all cited paths and @/ items resolve\n\n== M5 projections ==\nOK: projections fresh\n\n== M6 canonical homes ==\nOK: canonical homes resolve, and each fact is live and unique\n\n== M8 package content ==\nOK: packaged citations resolve and no package carries prohibited content\n\n== M9 policy phrases ==\nOK: declared policy phrases hold\n\n"
+}

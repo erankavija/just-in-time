@@ -187,10 +187,10 @@ DESC
 
   $JIT issue update "$EPIC_ID" --label "epic:basic-arithmetic"
 
-  # Create a design doc
-  mkdir -p dev/active
-  SHORT_ID=$(echo "$EPIC_ID" | cut -c1-8)
-  cat > "dev/active/${SHORT_ID}-basic-arithmetic.md" << 'DOCEOF'
+  # Create a design doc in the directory the epic owns
+  DOC_DIR="$($JIT doc dir "$EPIC_ID")"
+  mkdir -p "$DOC_DIR"
+  cat > "$DOC_DIR/design.md" << 'DOCEOF'
 # Basic Arithmetic Endpoints
 
 **Issue:** see epic
@@ -220,8 +220,6 @@ All endpoints share a common request/response model defined in `src/models.py`.
 ## Testing Approach
 Use pytest with FastAPI TestClient. Test happy paths and edge cases (large numbers, zero, negative numbers, division by zero).
 DOCEOF
-
-  $JIT doc add "$EPIC_ID" "dev/active/${SHORT_ID}-basic-arithmetic.md" --doc-type design --label "Design Document"
 
   git add -A && git commit -m "chore: set up epic with design doc"
 

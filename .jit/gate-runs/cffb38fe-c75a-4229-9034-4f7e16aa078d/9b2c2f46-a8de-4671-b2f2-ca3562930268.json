@@ -1,0 +1,26 @@
+{
+  "branch": null,
+  "by": "auto:executor",
+  "command": "./scripts/docs-mechanical.sh",
+  "commit": null,
+  "completed_at": "2026-11-21T05:17:53.806485759Z",
+  "duration_ms": 0,
+  "evaluation_stability": "stable",
+  "exit_code": null,
+  "gate_key": "docs-mechanical",
+  "inputs_digest": "6cf5359f68a80f99d6d7eb6a50e421757fc69e7142c1160c973a97d1a3f38ddd",
+  "issue_id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
+  "message": null,
+  "origin": {
+    "derivation": "reused",
+    "source_issue": "bf55e731-e26e-4a97-a519-8d6c3ef1f655",
+    "source_run": "248e6604-7f84-454a-bd0f-f254e821c422"
+  },
+  "run_id": "9b2c2f46-a8de-4671-b2f2-ca3562930268",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T05:17:53.806485759Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": ""
+}

@@ -130,16 +130,22 @@ impl AdapterRegistry {
         self.adapters.push(adapter);
     }
 
+    /// Resolve an adapter by path alone, without content detection.
+    pub fn resolve_path(&self, path: &str) -> Option<&dyn DocFormatAdapter> {
+        self.adapters
+            .iter()
+            .find(|adapter| adapter.supports_path(path))
+            .map(|adapter| adapter.as_ref())
+    }
+
     /// Resolve adapter for a file path and content
     ///
     /// Tries extension-based matching first, then falls back to content detection.
     /// Returns None if no adapter matches.
     pub fn resolve(&self, path: &str, content: &str) -> Option<&dyn DocFormatAdapter> {
         // Try extension match first
-        for adapter in &self.adapters {
-            if adapter.supports_path(path) {
-                return Some(adapter.as_ref());
-            }
+        if let Some(adapter) = self.resolve_path(path) {
+            return Some(adapter);
         }
 
         // Fallback to content detection

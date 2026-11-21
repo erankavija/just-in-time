@@ -65,36 +65,7 @@
     "ff9925af-c394-4960-948d-5009f5dedaa4"
   ],
   "description": "Umbrella for standalone jit core maintenance and bug-fix work that is not part of a feature epic.\n\n## Success Criteria\n\n- Every child maintenance item is resolved (done or rejected) with its own verifiable criteria.",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "report",
-      "format": "markdown",
-      "label": null,
-      "path": "dev/archive/6eb585bc-core-maintenance/6eb585bc-batch-report-2026-07-05.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "report",
-      "format": "markdown",
-      "label": null,
-      "path": "dev/archive/6eb585bc-core-maintenance/6eb585bc-completion-report.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "report",
-      "format": "markdown",
-      "label": null,
-      "path": "dev/archive/6eb585bc-core-maintenance/6eb585bc-usability-audit-2026-07-05.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "design",
-      "format": "markdown",
-      "label": "Implementation plan",
-      "path": "dev/archive/6eb585bc-core-maintenance/active/6eb585bc-998d-4778-906d-415fcdc1916e-plan.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-07-17T13:33:40.339134398Z",
   "first_ready_at": "2026-07-05T08:08:20.123562836Z",
   "gates_required": [
@@ -143,7 +114,8 @@
     "milestone:v1.0"
   ],
   "priority": "normal",
+  "slug": "core-maintenance",
   "state": "archived",
   "title": "Core maintenance",
-  "updated_at": "2026-08-22T12:39:15.429595519Z"
+  "updated_at": "2026-11-21T01:49:05.180202563Z"
 }

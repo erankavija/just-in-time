@@ -10,17 +10,10 @@
   "documents": [
     {
       "commit": null,
-      "doc_type": "notes",
-      "format": "markdown",
-      "label": "Relocation evidence (2d4fda72)",
-      "path": "dev/archive/f1dc843a-redo-mutations/active/2d4fda72/relocation-evidence.md"
-    },
-    {
-      "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/f1dc843a-redo-mutations/active/plan.md"
+      "path": ".jit/docs/f1dc843a-redo-mutations/plan.md"
     }
   ],
   "done_at": "2026-09-20T10:16:42.468573758Z",
@@ -61,5 +54,5 @@
   "priority": "high",
   "state": "done",
   "title": "Documentation assertions leave the Rust suite",
-  "updated_at": "2026-10-01T23:22:48.024084713Z"
+  "updated_at": "2026-11-21T01:49:02.575088804Z"
 }

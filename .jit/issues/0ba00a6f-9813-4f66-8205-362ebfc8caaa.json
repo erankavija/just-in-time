@@ -13,21 +13,21 @@
       "doc_type": "research",
       "format": "markdown",
       "label": "Investigation",
-      "path": "dev/archive/df129d9e-rust-code-quality/active/investigation.md"
+      "path": ".jit/docs/df129d9e-rust-code-quality/investigation.md"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": "Plan",
-      "path": "dev/archive/df129d9e-rust-code-quality/active/plan.md"
+      "path": ".jit/docs/df129d9e-rust-code-quality/plan.md"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": "Breakdown manifest",
-      "path": "dev/archive/df129d9e-rust-code-quality/active/breakdown.json"
+      "path": ".jit/docs/df129d9e-rust-code-quality/breakdown.json"
     }
   ],
   "done_at": "2026-10-21T01:17:03.657279502Z",

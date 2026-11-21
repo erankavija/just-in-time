@@ -324,6 +324,7 @@ kind = "advisory"
             self_id: self_id.to_string(),
             scope: "@".to_string(),
             text: text.to_string(),
+            source: text.to_string(),
             links: Vec::new(),
         }
     }

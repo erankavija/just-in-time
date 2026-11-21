@@ -23,28 +23,7 @@
     "d92f54aa-761e-4049-b1aa-d5efc32f17c6"
   ],
   "description": "Fix the correctness defects that a repository-wide simplification and performance audit surfaced, so v1.0 ships without them.\n\n## Background\n\nA read-only audit of the workspace on 2026-10-15 (20 area auditors and a synthesis pass) collected simplification, abstraction and performance findings. Along the way it surfaced correctness defects, and each was then re-verified against current code and, where possible, reproduced in a scratch repository. They span:\n\n- **Mutation integrity:** multi-step updates that commit partially, and bulk terminal updates that skip the dependent-readiness cascade.\n- **Coordination:** lease reads that re-evict the same expired lease on every call, an ignored stale threshold, a misreported enforcement mode, a claim filter that is accepted but ignored, and a pre-commit hook guarding paths from an obsolete storage layout.\n- **Input handling:** a query lexer that panics on non-ASCII text, a malformed ripgrep command line, inconsistent issue-id resolution, and search label filters that reject wildcards.\n- **Surfaces:** a server that fails every storage read under its default relative data directory, a graph export that drops in-scope issues, orphan validation that reads the type-to-namespace mapping backwards, and a test that races the process environment.\n\nEach child issue is standalone, with its own reproduction and criteria. The refactoring themes from the same audit are out of scope here.\n\n## Success Criteria\n\n- [hard] REQ-01: Every defect filed under this epic is fixed, and each fix is covered by a regression test that fails on the pre-fix code.\n- [hard] REQ-02: Every documented reproduction in the child issues produces the corrected behaviour on the release build.\n- [hard] REQ-03: No fix introduces a parallel variant of an existing mechanism; where a defect stems from duplicated logic, the fix converges it on one source (`@/inv/convention-convergence`).\n\n## Notes\n\nThe audit's ranked report of simplification, abstraction and performance opportunities is a separate input for later epics.\n",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "verification",
-      "format": "markdown",
-      "label": "REQ-02 release-build reproduction verification",
-      "path": "dev/archive/8376299c-audit-correctness/active/repro-verification.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "completion-report",
-      "format": "markdown",
-      "label": "Completion report",
-      "path": "dev/archive/8376299c-audit-correctness/active/completion-report.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "progress",
-      "label": "Execution progress",
-      "path": "dev/archive/8376299c-audit-correctness/active/progress.json"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-10-21T15:39:00.205305844Z",
   "first_ready_at": "2026-10-20T19:42:10.383077581Z",
   "gates_required": [
@@ -73,7 +52,8 @@
     "type:epic"
   ],
   "priority": "high",
+  "slug": "audit-correctness",
   "state": "archived",
   "title": "Fix correctness defects found by the v1.0 code audit",
-  "updated_at": "2026-10-21T15:39:30.939165078Z"
+  "updated_at": "2026-11-21T01:49:06.111552744Z"
 }

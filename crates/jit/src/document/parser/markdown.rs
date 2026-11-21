@@ -51,8 +51,14 @@ impl ContentParser for MarkdownContentParser {
         let mut in_heading = false;
         // Whether we're capturing text for a top-level list item.
         let mut capturing_item = false;
+        // Where the captured item's source content starts: the first event
+        // inside the item, once seen.
+        let mut item_start: Option<usize> = None;
 
-        for event in Parser::new(content) {
+        for (event, range) in Parser::new(content).into_offset_iter() {
+            if capturing_item && item_start.is_none() {
+                item_start = Some(range.start);
+            }
             match event {
                 Event::Start(Tag::Heading { level, .. }) => {
                     // Flush any section in progress before starting a new one.
@@ -65,7 +71,7 @@ impl ContentParser for MarkdownContentParser {
                         heading: String::new(),
                         level: heading_level_to_u8(level),
                         items: Vec::new(),
-                        ordinals: Vec::new(),
+                        spans: Vec::new(),
                     });
                 }
                 Event::End(TagEnd::Heading(_)) => {
@@ -85,12 +91,18 @@ impl ContentParser for MarkdownContentParser {
                 // list level; nested-list items are part of their parent's text.
                 Event::Start(Tag::Item) if list_depth == 1 => {
                     capturing_item = true;
+                    item_start = None;
                     text_buf.clear();
                 }
                 Event::End(TagEnd::Item) if capturing_item && list_depth == 1 => {
                     let item = text_buf.trim().to_string();
+                    // An item's end shares its start's range, so an item whose
+                    // first inner event is its own end is empty.
+                    let start = item_start
+                        .filter(|&start| start != range.start)
+                        .unwrap_or(range.end);
                     if let Some(section) = current.as_mut() {
-                        push_item(&result, section, item);
+                        push_item(section, item, content, start..range.end);
                     }
                     capturing_item = false;
                     text_buf.clear();
@@ -230,27 +242,11 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_ordinals_follow_document_order_across_sections() {
-        let md = "## A\n\n- a1\n\n## B\n\n- b1\n- b2\n\n## A\n\n- a2\n";
-        let parsed = MarkdownContentParser.parse(md);
-        let ordered = |slug: &str| {
-            let section = &parsed.sections[slug];
-            section
-                .ordinals
-                .iter()
-                .copied()
-                .zip(section.items.iter().cloned())
-                .collect::<Vec<_>>()
-        };
-        let mut document = [ordered("a"), ordered("b")].concat();
-        document.sort();
-        assert_eq!(
-            document
-                .into_iter()
-                .map(|(_, item)| item)
-                .collect::<Vec<_>>(),
-            ["a1", "b1", "b2", "a2"]
-        );
+    fn test_parse_spans_slice_item_sources_across_merged_sections() {
+        let md = "## A\n\n- *a1*\n\n## B\n\n- b1\n\n## A\n\n- a2\n";
+        let section = &MarkdownContentParser.parse(md).sections["a"];
+        let sources: Vec<&str> = section.spans.iter().map(|span| &md[span.clone()]).collect();
+        assert_eq!(sources, ["*a1*", "a2"]);
     }
 
     #[test]
