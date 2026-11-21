@@ -77,8 +77,14 @@ counterexample across generated inputs.
 | `crates/jit/tests/fast_issue/readiness_coherence_tests.rs` | Stored readiness agrees with the graph-derived blocked predicate after any sequence of dependency additions and removals |
 
 When proptest finds a counterexample it records the seed so the case is replayed on every
-later run. Those seeds live in `crates/jit/proptest-regressions/` for unit properties and in
-`crates/jit/tests/proptest-regressions/` for integration properties. Commit them: they are
+later run. Proptest's default persistence walks up from the test's source file to the first
+directory holding `lib.rs` or `main.rs` and keeps the seeds in a sibling `proptest-regressions/`
+tree, as `.txt` files; with no such directory it keeps them beside the source file under the
+extension `.proptest-regressions` (proptest 1.9.0, `src/test_runner/failure_persistence/file.rs`,
+`SourceParallel`). Unit properties therefore record into files such as
+`crates/jit/proptest-regressions/graph/mod.txt`. Integration suites under `crates/jit/tests/` have
+no such ancestor, so their seeds sit beside each suite file, as in
+`crates/jit/tests/fast_issue/short_hash_tests.proptest-regressions`. Commit them: they are
 regression tests.
 
 Write a property test when you can name an invariant that must hold for all inputs. Write an
