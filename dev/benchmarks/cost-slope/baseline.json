@@ -463,9 +463,10 @@
       "shape": "layered",
       "command": [
         "graph",
-        "export"
+        "tree",
+        "--json"
       ],
-      "enforced": true
+      "enforced": false
     },
     {
       "id": "G10",
@@ -477,16 +478,16 @@
     }
   ],
   "measured": {
-    "commit": "dde75cd24f1292a7ed138f430e6f72ddadd9acc4",
+    "commit": "83d0188f7addf54ccf32fa6fb8cd3a84cb728c5d",
     "source_dirty": false,
-    "binary_sha256": "dada0ae991aaa312144858a96814deb540abc4e82c8d2e2bfc41c8711f1b2343",
-    "build_seconds": 43.3,
-    "runtime_seconds": 62.3,
-    "fixture_seconds": 5.7,
+    "binary_sha256": "392db97d223744f4afadc0a9a6ad7efaa8b75e18623da03c74e588b219453fb0",
+    "build_seconds": 0.1,
+    "runtime_seconds": 68.0,
+    "fixture_seconds": 5.6,
     "host": {
       "cpus": 24,
-      "load1_before": 19.02,
-      "load1_after": 7.92
+      "load1_before": 2.94,
+      "load1_after": 3.03
     },
     "gate_time": false,
     "exit_status": 0,
@@ -512,8 +513,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 100095,
-            "ten_n": 100105,
+            "n": 98512,
+            "ten_n": 98522,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -521,17 +522,17 @@
             "over": false
           },
           "instructions": {
-            "n": 7148993,
-            "ten_n": 7138296,
-            "ratio": 0.9985,
+            "n": 6512564,
+            "ten_n": 6536444,
+            "ratio": 1.0037,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
             "over": false
           },
           "syscr": {
-            "n": 242,
-            "ten_n": 242,
+            "n": 234,
+            "ten_n": 234,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -539,18 +540,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 5.531,
-            "ten_n": 5.3,
-            "ratio": 0.9582,
+            "n": 5.429,
+            "ten_n": 5.094,
+            "ratio": 0.9383,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 5.43,
-            "ten_n": 5.184,
-            "ratio": 0.9547,
+            "n": 5.303,
+            "ten_n": 4.987,
+            "ratio": 0.9404,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -566,17 +567,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0002,
             "syscr": 0.0,
-            "wall_ms": 0.1457,
-            "cpu_ms": 0.147
+            "wall_ms": 0.0613,
+            "cpu_ms": 0.0583
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0002,
             "syscr": 0.0,
-            "wall_ms": 0.0647,
-            "cpu_ms": 0.0662
+            "wall_ms": 0.2022,
+            "cpu_ms": 0.2023
           }
         },
         "cap_reason": null,
@@ -605,8 +606,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 605608,
-            "ten_n": 605621,
+            "n": 605498,
+            "ten_n": 605510,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -614,9 +615,9 @@
             "over": false
           },
           "instructions": {
-            "n": 119790339,
-            "ten_n": 119781728,
-            "ratio": 0.9999,
+            "n": 114595347,
+            "ten_n": 115007257,
+            "ratio": 1.0036,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -632,18 +633,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 29.56,
-            "ten_n": 30.01,
-            "ratio": 1.0152,
+            "n": 29.014,
+            "ten_n": 28.307,
+            "ratio": 0.9756,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 29.367,
-            "ten_n": 29.749,
-            "ratio": 1.013,
+            "n": 28.734,
+            "ten_n": 28.057,
+            "ratio": 0.9764,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -659,17 +660,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0501,
-            "cpu_ms": 0.0504
+            "wall_ms": 0.0419,
+            "cpu_ms": 0.0426
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0003,
+            "instructions": 0.0,
             "syscr": 0.0,
-            "wall_ms": 0.0722,
-            "cpu_ms": 0.0722
+            "wall_ms": 0.0908,
+            "cpu_ms": 0.0921
           }
         },
         "cap_reason": null,
@@ -698,8 +699,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 34805,
-            "ten_n": 34808,
+            "n": 34719,
+            "ten_n": 34724,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -707,9 +708,9 @@
             "over": false
           },
           "instructions": {
-            "n": 5880195,
-            "ten_n": 5870793,
-            "ratio": 0.9984,
+            "n": 5490908,
+            "ten_n": 5515097,
+            "ratio": 1.0044,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -725,18 +726,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 4.062,
-            "ten_n": 4.167,
-            "ratio": 1.0258,
+            "n": 4.217,
+            "ten_n": 3.939,
+            "ratio": 0.9341,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 3.981,
-            "ten_n": 4.073,
-            "ratio": 1.0231,
+            "n": 4.124,
+            "ten_n": 3.837,
+            "ratio": 0.9304,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -754,15 +755,15 @@
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0816,
-            "cpu_ms": 0.0794
+            "wall_ms": 0.1491,
+            "cpu_ms": 0.1511
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0002,
             "syscr": 0.0,
-            "wall_ms": 0.1559,
-            "cpu_ms": 0.1581
+            "wall_ms": 0.0803,
+            "cpu_ms": 0.0813
           }
         },
         "cap_reason": null,
@@ -790,8 +791,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 897995,
-            "ten_n": 898039,
+            "n": 897849,
+            "ten_n": 897893,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -799,9 +800,9 @@
             "over": false
           },
           "instructions": {
-            "n": 119652488,
-            "ten_n": 119887762,
-            "ratio": 1.002,
+            "n": 113964911,
+            "ten_n": 113795880,
+            "ratio": 0.9985,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -817,18 +818,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 136.907,
-            "ten_n": 137.269,
-            "ratio": 1.0026,
+            "n": 135.647,
+            "ten_n": 135.217,
+            "ratio": 0.9968,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 37.718,
-            "ten_n": 38.27,
-            "ratio": 1.0146,
+            "n": 36.82,
+            "ten_n": 36.262,
+            "ratio": 0.9848,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -844,17 +845,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0003,
+            "instructions": 0.0035,
             "syscr": 0.0,
-            "wall_ms": 0.016,
-            "cpu_ms": 0.0597
+            "wall_ms": 0.0272,
+            "cpu_ms": 0.0927
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0009,
+            "instructions": 0.0023,
             "syscr": 0.0,
-            "wall_ms": 0.0189,
-            "cpu_ms": 0.0691
+            "wall_ms": 0.0105,
+            "cpu_ms": 0.0427
           }
         },
         "cap_reason": null,
@@ -881,8 +882,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 128614,
-            "ten_n": 128624,
+            "n": 128494,
+            "ten_n": 128504,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -890,9 +891,9 @@
             "over": false
           },
           "instructions": {
-            "n": 11792732,
-            "ten_n": 11777062,
-            "ratio": 0.9987,
+            "n": 11320173,
+            "ten_n": 11346551,
+            "ratio": 1.0023,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -908,18 +909,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 10.868,
-            "ten_n": 11.109,
-            "ratio": 1.0222,
+            "n": 10.393,
+            "ten_n": 10.685,
+            "ratio": 1.0281,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 10.856,
-            "ten_n": 11.094,
-            "ratio": 1.0219,
+            "n": 10.338,
+            "ten_n": 10.686,
+            "ratio": 1.0337,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -937,15 +938,15 @@
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0417,
-            "cpu_ms": 0.0434
+            "wall_ms": 0.1174,
+            "cpu_ms": 0.1143
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0515,
-            "cpu_ms": 0.0547
+            "wall_ms": 0.0449,
+            "cpu_ms": 0.0381
           }
         },
         "cap_reason": null,
@@ -972,8 +973,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 64576,
-            "ten_n": 64581,
+            "n": 64456,
+            "ten_n": 64461,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -981,9 +982,9 @@
             "over": false
           },
           "instructions": {
-            "n": 8567092,
-            "ten_n": 8556570,
-            "ratio": 0.9988,
+            "n": 8202376,
+            "ten_n": 8226765,
+            "ratio": 1.003,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -999,18 +1000,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 7.164,
-            "ten_n": 7.142,
-            "ratio": 0.9969,
+            "n": 6.727,
+            "ten_n": 6.989,
+            "ratio": 1.0389,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 7.094,
-            "ten_n": 7.057,
-            "ratio": 0.9948,
+            "n": 6.665,
+            "ten_n": 6.941,
+            "ratio": 1.0414,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1028,15 +1029,15 @@
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1226,
-            "cpu_ms": 0.1262
+            "wall_ms": 0.0562,
+            "cpu_ms": 0.0624
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0683,
-            "cpu_ms": 0.0706
+            "wall_ms": 0.0886,
+            "cpu_ms": 0.0926
           }
         },
         "cap_reason": null,
@@ -1063,8 +1064,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 50033,
-            "ten_n": 50036,
+            "n": 49949,
+            "ten_n": 49952,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1072,9 +1073,9 @@
             "over": false
           },
           "instructions": {
-            "n": 5524983,
-            "ten_n": 5526513,
-            "ratio": 1.0003,
+            "n": 5221088,
+            "ten_n": 5217475,
+            "ratio": 0.9993,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -1090,18 +1091,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 5.724,
-            "ten_n": 5.653,
-            "ratio": 0.9876,
+            "n": 6.049,
+            "ten_n": 5.845,
+            "ratio": 0.9663,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 5.678,
-            "ten_n": 5.601,
-            "ratio": 0.9864,
+            "n": 5.997,
+            "ten_n": 5.8,
+            "ratio": 0.9672,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1117,17 +1118,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0003,
             "syscr": 0.0,
-            "wall_ms": 0.1048,
-            "cpu_ms": 0.1062
+            "wall_ms": 0.0189,
+            "cpu_ms": 0.0208
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0003,
             "syscr": 0.0,
-            "wall_ms": 0.0736,
-            "cpu_ms": 0.075
+            "wall_ms": 0.0612,
+            "cpu_ms": 0.061
           }
         },
         "cap_reason": null,
@@ -1155,8 +1156,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 555192,
-            "ten_n": 555197,
+            "n": 555108,
+            "ten_n": 555113,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1164,9 +1165,9 @@
             "over": false
           },
           "instructions": {
-            "n": 30499169,
-            "ten_n": 30472698,
-            "ratio": 0.9991,
+            "n": 29888217,
+            "ten_n": 29536618,
+            "ratio": 0.9882,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -1182,18 +1183,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 12.624,
-            "ten_n": 12.23,
-            "ratio": 0.9688,
+            "n": 12.859,
+            "ten_n": 12.272,
+            "ratio": 0.9544,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 12.468,
-            "ten_n": 12.086,
-            "ratio": 0.9694,
+            "n": 12.719,
+            "ten_n": 12.137,
+            "ratio": 0.9542,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1211,15 +1212,15 @@
             "rchar": 0.0,
             "instructions": 0.0,
             "syscr": 0.0,
-            "wall_ms": 0.1231,
-            "cpu_ms": 0.0525
+            "wall_ms": 0.1767,
+            "cpu_ms": 0.1727
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0,
+            "instructions": 0.0008,
             "syscr": 0.0,
-            "wall_ms": 0.073,
-            "cpu_ms": 0.0741
+            "wall_ms": 0.0878,
+            "cpu_ms": 0.091
           }
         },
         "cap_reason": null,
@@ -1247,8 +1248,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 100117,
-            "ten_n": 100127,
+            "n": 98534,
+            "ten_n": 98544,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1256,17 +1257,17 @@
             "over": false
           },
           "instructions": {
-            "n": 7143344,
-            "ten_n": 7158624,
-            "ratio": 1.0021,
+            "n": 6518076,
+            "ten_n": 6542824,
+            "ratio": 1.0038,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
             "over": false
           },
           "syscr": {
-            "n": 242,
-            "ten_n": 242,
+            "n": 234,
+            "ten_n": 234,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1274,18 +1275,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 5.298,
-            "ten_n": 5.503,
-            "ratio": 1.0387,
+            "n": 5.47,
+            "ten_n": 5.164,
+            "ratio": 0.9441,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 5.147,
-            "ten_n": 5.417,
-            "ratio": 1.0525,
+            "n": 5.361,
+            "ten_n": 5.03,
+            "ratio": 0.9383,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1301,17 +1302,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1471,
-            "cpu_ms": 0.1527
+            "wall_ms": 0.17,
+            "cpu_ms": 0.1563
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1029,
-            "cpu_ms": 0.1037
+            "wall_ms": 0.1226,
+            "cpu_ms": 0.1284
           }
         },
         "cap_reason": null,
@@ -1340,8 +1341,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 605634,
-            "ten_n": 605646,
+            "n": 605524,
+            "ten_n": 605536,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1349,9 +1350,9 @@
             "over": false
           },
           "instructions": {
-            "n": 119845853,
-            "ten_n": 119479992,
-            "ratio": 0.9969,
+            "n": 114533463,
+            "ten_n": 114367982,
+            "ratio": 0.9986,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -1367,18 +1368,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 30.504,
-            "ten_n": 29.759,
-            "ratio": 0.9756,
+            "n": 27.668,
+            "ten_n": 28.591,
+            "ratio": 1.0334,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 30.25,
-            "ten_n": 29.5,
-            "ratio": 0.9752,
+            "n": 27.405,
+            "ten_n": 28.36,
+            "ratio": 1.0348,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1394,17 +1395,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0,
             "syscr": 0.0,
-            "wall_ms": 0.0986,
-            "cpu_ms": 0.0989
+            "wall_ms": 0.0276,
+            "cpu_ms": 0.0258
           },
           "ten_n": {
-            "rchar": 0.0,
-            "instructions": 0.0002,
+            "rchar": 0.0001,
+            "instructions": 0.0,
             "syscr": 0.0,
-            "wall_ms": 0.1137,
-            "cpu_ms": 0.1129
+            "wall_ms": 0.0986,
+            "cpu_ms": 0.0964
           }
         },
         "cap_reason": null,
@@ -1433,8 +1434,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 34812,
-            "ten_n": 34815,
+            "n": 34727,
+            "ten_n": 34730,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1442,9 +1443,9 @@
             "over": false
           },
           "instructions": {
-            "n": 5870476,
-            "ten_n": 5885118,
-            "ratio": 1.0025,
+            "n": 5495119,
+            "ten_n": 5519197,
+            "ratio": 1.0044,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -1460,18 +1461,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 4.165,
-            "ten_n": 4.311,
-            "ratio": 1.0351,
+            "n": 3.995,
+            "ten_n": 3.964,
+            "ratio": 0.9922,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 4.081,
-            "ten_n": 4.229,
-            "ratio": 1.0363,
+            "n": 3.889,
+            "ten_n": 3.875,
+            "ratio": 0.9964,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1489,15 +1490,15 @@
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1274,
-            "cpu_ms": 0.1267
+            "wall_ms": 0.1362,
+            "cpu_ms": 0.1417
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0002,
             "syscr": 0.0,
-            "wall_ms": 0.1157,
-            "cpu_ms": 0.1133
+            "wall_ms": 0.2434,
+            "cpu_ms": 0.2441
           }
         },
         "cap_reason": null,
@@ -1525,8 +1526,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 898084,
-            "ten_n": 898128,
+            "n": 897937,
+            "ten_n": 897981,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1534,9 +1535,9 @@
             "over": false
           },
           "instructions": {
-            "n": 119969872,
-            "ten_n": 119607409,
-            "ratio": 0.997,
+            "n": 113837327,
+            "ten_n": 113949253,
+            "ratio": 1.001,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -1552,18 +1553,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 136.141,
-            "ten_n": 137.346,
-            "ratio": 1.0089,
+            "n": 135.078,
+            "ten_n": 134.836,
+            "ratio": 0.9982,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 37.091,
-            "ten_n": 38.274,
-            "ratio": 1.0319,
+            "n": 35.699,
+            "ten_n": 35.975,
+            "ratio": 1.0077,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1579,17 +1580,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0003,
+            "instructions": 0.0011,
             "syscr": 0.0,
-            "wall_ms": 0.0178,
-            "cpu_ms": 0.0718
+            "wall_ms": 0.0168,
+            "cpu_ms": 0.0599
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0014,
+            "instructions": 0.002,
             "syscr": 0.0,
-            "wall_ms": 0.0178,
-            "cpu_ms": 0.0694
+            "wall_ms": 0.0157,
+            "cpu_ms": 0.0559
           }
         },
         "cap_reason": null,
@@ -1616,8 +1617,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 128635,
-            "ten_n": 128645,
+            "n": 128515,
+            "ten_n": 128525,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1625,9 +1626,9 @@
             "over": false
           },
           "instructions": {
-            "n": 11791431,
-            "ten_n": 11812669,
-            "ratio": 1.0018,
+            "n": 11320532,
+            "ten_n": 11342758,
+            "ratio": 1.002,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -1643,18 +1644,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 11.289,
-            "ten_n": 11.589,
-            "ratio": 1.0266,
+            "n": 10.816,
+            "ten_n": 10.869,
+            "ratio": 1.0049,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 11.264,
-            "ten_n": 11.451,
-            "ratio": 1.0166,
+            "n": 10.772,
+            "ten_n": 10.837,
+            "ratio": 1.006,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1672,15 +1673,15 @@
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0409,
-            "cpu_ms": 0.0403
+            "wall_ms": 0.0658,
+            "cpu_ms": 0.0631
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1517,
-            "cpu_ms": 0.0699
+            "wall_ms": 0.0572,
+            "cpu_ms": 0.056
           }
         },
         "cap_reason": null,
@@ -1707,8 +1708,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 64587,
-            "ten_n": 64592,
+            "n": 64467,
+            "ten_n": 64472,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1716,9 +1717,9 @@
             "over": false
           },
           "instructions": {
-            "n": 8559986,
-            "ten_n": 8575971,
-            "ratio": 1.0019,
+            "n": 8207196,
+            "ten_n": 8231182,
+            "ratio": 1.0029,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -1734,18 +1735,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 6.769,
-            "ten_n": 7.064,
-            "ratio": 1.0436,
+            "n": 7.164,
+            "ten_n": 6.966,
+            "ratio": 0.9724,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 6.666,
-            "ten_n": 6.987,
-            "ratio": 1.0482,
+            "n": 7.106,
+            "ten_n": 6.897,
+            "ratio": 0.9706,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1763,15 +1764,15 @@
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1102,
-            "cpu_ms": 0.1134
+            "wall_ms": 0.0577,
+            "cpu_ms": 0.0549
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0851,
-            "cpu_ms": 0.0862
+            "wall_ms": 0.0642,
+            "cpu_ms": 0.0637
           }
         },
         "cap_reason": null,
@@ -1798,8 +1799,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 50040,
-            "ten_n": 50043,
+            "n": 49956,
+            "ten_n": 49959,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1807,9 +1808,9 @@
             "over": false
           },
           "instructions": {
-            "n": 5531247,
-            "ten_n": 5531513,
-            "ratio": 1.0,
+            "n": 5217888,
+            "ten_n": 5218599,
+            "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -1825,18 +1826,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 5.831,
-            "ten_n": 5.916,
-            "ratio": 1.0146,
+            "n": 6.024,
+            "ten_n": 5.875,
+            "ratio": 0.9753,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 5.771,
-            "ten_n": 5.849,
-            "ratio": 1.0135,
+            "n": 5.991,
+            "ten_n": 5.825,
+            "ratio": 0.9723,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1852,17 +1853,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0749,
-            "cpu_ms": 0.0757
+            "wall_ms": 0.0854,
+            "cpu_ms": 0.0793
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0504,
-            "cpu_ms": 0.0484
+            "wall_ms": 0.0281,
+            "cpu_ms": 0.0307
           }
         },
         "cap_reason": null,
@@ -1890,8 +1891,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 555203,
-            "ten_n": 555208,
+            "n": 555119,
+            "ten_n": 555124,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1899,9 +1900,9 @@
             "over": false
           },
           "instructions": {
-            "n": 30533213,
-            "ten_n": 30363910,
-            "ratio": 0.9945,
+            "n": 29869884,
+            "ten_n": 29835948,
+            "ratio": 0.9989,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -1917,18 +1918,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 13.02,
-            "ten_n": 12.266,
-            "ratio": 0.9421,
+            "n": 12.593,
+            "ten_n": 11.926,
+            "ratio": 0.947,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 12.863,
-            "ten_n": 12.113,
-            "ratio": 0.9417,
+            "n": 12.426,
+            "ten_n": 11.789,
+            "ratio": 0.9487,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -1944,17 +1945,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0,
+            "instructions": 0.0008,
             "syscr": 0.0,
-            "wall_ms": 0.1557,
-            "cpu_ms": 0.1521
+            "wall_ms": 0.1315,
+            "cpu_ms": 0.1327
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0,
+            "instructions": 0.0008,
             "syscr": 0.0,
-            "wall_ms": 0.1061,
-            "cpu_ms": 0.1075
+            "wall_ms": 0.1456,
+            "cpu_ms": 0.1451
           }
         },
         "cap_reason": null,
@@ -1982,8 +1983,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 100098,
-            "ten_n": 100108,
+            "n": 98515,
+            "ten_n": 98525,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -1991,17 +1992,17 @@
             "over": false
           },
           "instructions": {
-            "n": 7127604,
-            "ten_n": 7142783,
-            "ratio": 1.0021,
+            "n": 6513390,
+            "ten_n": 6534690,
+            "ratio": 1.0033,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
             "over": false
           },
           "syscr": {
-            "n": 242,
-            "ten_n": 242,
+            "n": 234,
+            "ten_n": 234,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -2009,18 +2010,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 5.347,
-            "ten_n": 5.589,
-            "ratio": 1.0453,
+            "n": 5.17,
+            "ten_n": 5.086,
+            "ratio": 0.9838,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 5.266,
-            "ten_n": 5.499,
-            "ratio": 1.0442,
+            "n": 5.056,
+            "ten_n": 4.946,
+            "ratio": 0.9782,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -2038,15 +2039,15 @@
             "rchar": 0.0,
             "instructions": 0.0002,
             "syscr": 0.0,
-            "wall_ms": 0.2125,
-            "cpu_ms": 0.2081
+            "wall_ms": 0.0866,
+            "cpu_ms": 0.0862
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1893,
-            "cpu_ms": 0.1904
+            "wall_ms": 0.1141,
+            "cpu_ms": 0.1165
           }
         },
         "cap_reason": null,
@@ -2075,8 +2076,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 605611,
-            "ten_n": 605623,
+            "n": 605501,
+            "ten_n": 605513,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -2084,9 +2085,9 @@
             "over": false
           },
           "instructions": {
-            "n": 119799392,
-            "ten_n": 119770495,
-            "ratio": 0.9998,
+            "n": 114610370,
+            "ten_n": 115015921,
+            "ratio": 1.0035,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -2102,18 +2103,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 28.625,
-            "ten_n": 29.098,
-            "ratio": 1.0165,
+            "n": 29.172,
+            "ten_n": 29.135,
+            "ratio": 0.9987,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 28.434,
-            "ten_n": 28.888,
-            "ratio": 1.016,
+            "n": 28.922,
+            "ten_n": 28.894,
+            "ratio": 0.999,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -2129,17 +2130,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0443,
-            "cpu_ms": 0.0436
+            "wall_ms": 0.0969,
+            "cpu_ms": 0.0973
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0729,
-            "cpu_ms": 0.0731
+            "wall_ms": 0.0938,
+            "cpu_ms": 0.093
           }
         },
         "cap_reason": null,
@@ -2168,8 +2169,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 34806,
-            "ten_n": 34809,
+            "n": 34722,
+            "ten_n": 34725,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -2177,9 +2178,9 @@
             "over": false
           },
           "instructions": {
-            "n": 5856428,
-            "ten_n": 5873216,
-            "ratio": 1.0029,
+            "n": 5489384,
+            "ten_n": 5510813,
+            "ratio": 1.0039,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -2195,18 +2196,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 3.926,
-            "ten_n": 4.042,
-            "ratio": 1.0295,
+            "n": 3.884,
+            "ten_n": 4.108,
+            "ratio": 1.0577,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 3.84,
-            "ten_n": 3.948,
-            "ratio": 1.0281,
+            "n": 3.778,
+            "ten_n": 3.992,
+            "ratio": 1.0566,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -2222,17 +2223,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0002,
             "syscr": 0.0,
-            "wall_ms": 0.2079,
-            "cpu_ms": 0.2081
+            "wall_ms": 0.1689,
+            "cpu_ms": 0.175
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1026,
-            "cpu_ms": 0.098
+            "wall_ms": 0.1806,
+            "cpu_ms": 0.1866
           }
         },
         "cap_reason": null,
@@ -2260,8 +2261,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 897996,
-            "ten_n": 898040,
+            "n": 897850,
+            "ten_n": 897894,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -2269,9 +2270,9 @@
             "over": false
           },
           "instructions": {
-            "n": 119661696,
-            "ten_n": 119970213,
-            "ratio": 1.0026,
+            "n": 114228756,
+            "ten_n": 113839078,
+            "ratio": 0.9966,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -2287,18 +2288,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 137.431,
-            "ten_n": 136.435,
-            "ratio": 0.9928,
+            "n": 134.999,
+            "ten_n": 135.471,
+            "ratio": 1.0035,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 38.476,
-            "ten_n": 37.558,
-            "ratio": 0.9761,
+            "n": 36.004,
+            "ten_n": 36.527,
+            "ratio": 1.0145,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -2314,17 +2315,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0006,
+            "instructions": 0.0026,
             "syscr": 0.0,
-            "wall_ms": 0.0276,
-            "cpu_ms": 0.1051
+            "wall_ms": 0.0091,
+            "cpu_ms": 0.0331
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.001,
+            "instructions": 0.0025,
             "syscr": 0.0,
-            "wall_ms": 0.0228,
-            "cpu_ms": 0.0824
+            "wall_ms": 0.0253,
+            "cpu_ms": 0.0946
           }
         },
         "cap_reason": null,
@@ -2351,8 +2352,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 128619,
-            "ten_n": 128630,
+            "n": 128499,
+            "ten_n": 128510,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -2360,9 +2361,9 @@
             "over": false
           },
           "instructions": {
-            "n": 11771488,
-            "ten_n": 11782141,
-            "ratio": 1.0009,
+            "n": 11320726,
+            "ten_n": 11345073,
+            "ratio": 1.0022,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -2378,18 +2379,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 10.986,
-            "ten_n": 11.065,
-            "ratio": 1.0072,
+            "n": 11.05,
+            "ten_n": 11.436,
+            "ratio": 1.0349,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 10.969,
-            "ten_n": 10.986,
-            "ratio": 1.0015,
+            "n": 11.008,
+            "ten_n": 11.311,
+            "ratio": 1.0275,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -2405,17 +2406,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0,
             "syscr": 0.0,
-            "wall_ms": 0.0699,
-            "cpu_ms": 0.0712
+            "wall_ms": 0.1248,
+            "cpu_ms": 0.123
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0633,
-            "cpu_ms": 0.064
+            "wall_ms": 0.0789,
+            "cpu_ms": 0.0768
           }
         },
         "cap_reason": null,
@@ -2442,8 +2443,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 64581,
-            "ten_n": 64587,
+            "n": 64461,
+            "ten_n": 64467,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -2451,9 +2452,9 @@
             "over": false
           },
           "instructions": {
-            "n": 8543602,
-            "ten_n": 8559741,
-            "ratio": 1.0019,
+            "n": 8201608,
+            "ten_n": 8223266,
+            "ratio": 1.0026,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -2469,18 +2470,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 6.941,
-            "ten_n": 7.136,
-            "ratio": 1.0281,
+            "n": 7.031,
+            "ten_n": 6.989,
+            "ratio": 0.994,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 6.863,
-            "ten_n": 7.045,
-            "ratio": 1.0265,
+            "n": 6.951,
+            "ten_n": 6.893,
+            "ratio": 0.9917,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -2498,15 +2499,15 @@
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0783,
-            "cpu_ms": 0.0721
+            "wall_ms": 0.0842,
+            "cpu_ms": 0.0853
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1147,
-            "cpu_ms": 0.1165
+            "wall_ms": 0.1115,
+            "cpu_ms": 0.1058
           }
         },
         "cap_reason": null,
@@ -2533,8 +2534,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 50034,
-            "ten_n": 50037,
+            "n": 49950,
+            "ten_n": 49953,
             "ratio": 1.0001,
             "cap_bound": false,
             "threshold": 1.1,
@@ -2542,9 +2543,9 @@
             "over": false
           },
           "instructions": {
-            "n": 5525614,
-            "ten_n": 5527637,
-            "ratio": 1.0004,
+            "n": 5221549,
+            "ten_n": 5218181,
+            "ratio": 0.9994,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -2560,18 +2561,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 5.806,
-            "ten_n": 5.843,
-            "ratio": 1.0064,
+            "n": 5.925,
+            "ten_n": 5.934,
+            "ratio": 1.0015,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 5.742,
-            "ten_n": 5.77,
-            "ratio": 1.0049,
+            "n": 5.868,
+            "ten_n": 5.856,
+            "ratio": 0.998,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -2587,17 +2588,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0545,
-            "cpu_ms": 0.0597
+            "wall_ms": 0.1098,
+            "cpu_ms": 0.107
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0391,
-            "cpu_ms": 0.0399
+            "wall_ms": 0.136,
+            "cpu_ms": 0.1286
           }
         },
         "cap_reason": null,
@@ -2625,8 +2626,8 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 555193,
-            "ten_n": 555198,
+            "n": 555109,
+            "ten_n": 555114,
             "ratio": 1.0,
             "cap_bound": false,
             "threshold": 1.1,
@@ -2634,9 +2635,9 @@
             "over": false
           },
           "instructions": {
-            "n": 30476877,
-            "ten_n": 30453764,
-            "ratio": 0.9992,
+            "n": 29748494,
+            "ten_n": 29790820,
+            "ratio": 1.0014,
             "cap_bound": false,
             "threshold": 1.1,
             "gated": false,
@@ -2652,18 +2653,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 12.946,
-            "ten_n": 12.502,
-            "ratio": 0.9657,
+            "n": 11.764,
+            "ten_n": 12.439,
+            "ratio": 1.0574,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 12.813,
-            "ten_n": 12.375,
-            "ratio": 0.9658,
+            "n": 11.636,
+            "ten_n": 12.27,
+            "ratio": 1.0545,
             "cap_bound": false,
             "threshold": 1.5,
             "gated": false,
@@ -2679,17 +2680,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0,
+            "instructions": 0.0008,
             "syscr": 0.0,
-            "wall_ms": 0.1497,
-            "cpu_ms": 0.1499
+            "wall_ms": 0.1582,
+            "cpu_ms": 0.1551
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0,
             "syscr": 0.0,
-            "wall_ms": 0.1195,
-            "cpu_ms": 0.1189
+            "wall_ms": 0.0704,
+            "cpu_ms": 0.0679
           }
         },
         "cap_reason": null,
@@ -2717,18 +2718,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 273047,
-            "ten_n": 1742170,
-            "ratio": 6.3805,
+            "n": 272937,
+            "ten_n": 1742060,
+            "ratio": 6.3826,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 332658474,
-            "ten_n": 39587912642,
-            "ratio": 119.0047,
+            "n": 330343677,
+            "ten_n": 39525316268,
+            "ratio": 119.6491,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -2744,18 +2745,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 35.099,
-            "ten_n": 3571.908,
-            "ratio": 101.7667,
+            "n": 34.584,
+            "ten_n": 3537.506,
+            "ratio": 102.2874,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": true
           },
           "cpu_ms": {
-            "n": 34.88,
-            "ten_n": 3561.717,
-            "ratio": 102.1134,
+            "n": 34.294,
+            "ten_n": 3524.849,
+            "ratio": 102.7833,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -2773,17 +2774,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0018,
+            "instructions": 0.0015,
             "syscr": 0.0,
-            "wall_ms": 0.0362,
-            "cpu_ms": 0.0356
+            "wall_ms": 0.0365,
+            "cpu_ms": 0.0371
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0002,
             "syscr": 0.0,
-            "wall_ms": 0.0084,
-            "cpu_ms": 0.0078
+            "wall_ms": 0.0184,
+            "cpu_ms": 0.0184
           }
         },
         "cap_reason": null,
@@ -2811,18 +2812,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 268453,
-            "ten_n": 1737575,
-            "ratio": 6.4725,
+            "n": 268343,
+            "ten_n": 1737465,
+            "ratio": 6.4748,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 138221972,
-            "ten_n": 13405849928,
-            "ratio": 96.9878,
+            "n": 135890885,
+            "ten_n": 13375416945,
+            "ratio": 98.4276,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -2838,18 +2839,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 20.54,
-            "ten_n": 1234.72,
-            "ratio": 60.113,
+            "n": 19.838,
+            "ten_n": 1257.643,
+            "ratio": 63.3957,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": true
           },
           "cpu_ms": {
-            "n": 20.381,
-            "ten_n": 1230.72,
-            "ratio": 60.3857,
+            "n": 19.658,
+            "ten_n": 1251.7,
+            "ratio": 63.6738,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -2867,17 +2868,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0009,
+            "instructions": 0.0023,
             "syscr": 0.0,
-            "wall_ms": 0.0721,
-            "cpu_ms": 0.072
+            "wall_ms": 0.0424,
+            "cpu_ms": 0.0417
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0003,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0132,
-            "cpu_ms": 0.0123
+            "wall_ms": 0.0042,
+            "cpu_ms": 0.0036
           }
         },
         "cap_reason": null,
@@ -2904,18 +2905,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 223107,
-            "ten_n": 1692222,
-            "ratio": 7.5848,
+            "n": 223023,
+            "ten_n": 1692138,
+            "ratio": 7.5873,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 12348193,
-            "ten_n": 91973534,
-            "ratio": 7.4483,
+            "n": 11846996,
+            "ten_n": 91259843,
+            "ratio": 7.7032,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -2931,18 +2932,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 7.622,
-            "ten_n": 32.63,
-            "ratio": 4.281,
+            "n": 7.005,
+            "ten_n": 33.63,
+            "ratio": 4.8009,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 7.468,
-            "ten_n": 31.385,
-            "ratio": 4.2026,
+            "n": 6.896,
+            "ten_n": 32.808,
+            "ratio": 4.7575,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -2958,17 +2959,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0,
+            "instructions": 0.001,
             "syscr": 0.0,
-            "wall_ms": 0.0959,
-            "cpu_ms": 0.09
+            "wall_ms": 0.0466,
+            "cpu_ms": 0.0445
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0,
+            "instructions": 0.0013,
             "syscr": 0.0,
-            "wall_ms": 0.0892,
-            "cpu_ms": 0.0901
+            "wall_ms": 0.0189,
+            "cpu_ms": 0.0307
           }
         },
         "cap_reason": null,
@@ -2993,18 +2994,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 374200,
-            "ten_n": 3146106,
-            "ratio": 8.4076,
+            "n": 374126,
+            "ten_n": 3146032,
+            "ratio": 8.409,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 198456278,
-            "ten_n": 13937542834,
-            "ratio": 70.2298,
+            "n": 195572941,
+            "ten_n": 13902829986,
+            "ratio": 71.0877,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -3020,18 +3021,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 23.895,
-            "ten_n": 1399.597,
-            "ratio": 58.5728,
+            "n": 25.646,
+            "ten_n": 1431.922,
+            "ratio": 55.8341,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": true
           },
           "cpu_ms": {
-            "n": 23.725,
-            "ten_n": 1395.197,
-            "ratio": 58.807,
+            "n": 25.415,
+            "ten_n": 1425.574,
+            "ratio": 56.0918,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -3049,17 +3050,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0008,
+            "instructions": 0.001,
             "syscr": 0.0,
-            "wall_ms": 0.0314,
-            "cpu_ms": 0.031
+            "wall_ms": 0.0057,
+            "cpu_ms": 0.005
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0004,
             "syscr": 0.0,
-            "wall_ms": 0.0133,
-            "cpu_ms": 0.0138
+            "wall_ms": 0.008,
+            "cpu_ms": 0.0072
           }
         },
         "cap_reason": null,
@@ -3089,18 +3090,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 223153,
-            "ten_n": 1692268,
-            "ratio": 7.5834,
+            "n": 223069,
+            "ten_n": 1692184,
+            "ratio": 7.5859,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 27147193,
-            "ten_n": 361450119,
-            "ratio": 13.3145,
+            "n": 26652622,
+            "ten_n": 360709236,
+            "ratio": 13.5337,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -3116,18 +3117,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 8.072,
-            "ten_n": 59.778,
-            "ratio": 7.4056,
+            "n": 9.357,
+            "ten_n": 63.419,
+            "ratio": 6.7777,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 7.945,
-            "ten_n": 59.429,
-            "ratio": 7.4801,
+            "n": 9.204,
+            "ten_n": 62.815,
+            "ratio": 6.8248,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -3145,17 +3146,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0004,
             "syscr": 0.0,
-            "wall_ms": 0.1032,
-            "cpu_ms": 0.1035
+            "wall_ms": 0.0272,
+            "cpu_ms": 0.0302
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0004,
             "syscr": 0.0,
-            "wall_ms": 0.0031,
-            "cpu_ms": 0.0028
+            "wall_ms": 0.0136,
+            "cpu_ms": 0.0082
           }
         },
         "cap_reason": null,
@@ -3181,18 +3182,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 228964,
-            "ten_n": 1698080,
-            "ratio": 7.4164,
+            "n": 228890,
+            "ten_n": 1698006,
+            "ratio": 7.4184,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 149261321,
-            "ten_n": 13450267963,
-            "ratio": 90.1122,
+            "n": 147449359,
+            "ten_n": 13419477603,
+            "ratio": 91.0108,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -3208,18 +3209,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 20.119,
-            "ten_n": 1372.98,
-            "ratio": 68.243,
+            "n": 20.529,
+            "ten_n": 1428.014,
+            "ratio": 69.5608,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": true
           },
           "cpu_ms": {
-            "n": 19.982,
-            "ten_n": 1369.327,
-            "ratio": 68.528,
+            "n": 20.26,
+            "ten_n": 1420.92,
+            "ratio": 70.1343,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -3237,17 +3238,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0016,
             "syscr": 0.0,
-            "wall_ms": 0.107,
-            "cpu_ms": 0.1057
+            "wall_ms": 0.0734,
+            "cpu_ms": 0.0748
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0003,
             "syscr": 0.0,
-            "wall_ms": 0.0125,
-            "cpu_ms": 0.0127
+            "wall_ms": 0.0094,
+            "cpu_ms": 0.0092
           }
         },
         "cap_reason": null,
@@ -3277,18 +3278,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 116955,
-            "ten_n": 644360,
-            "ratio": 5.5095,
+            "n": 116871,
+            "ten_n": 644276,
+            "ratio": 5.5127,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 17205165,
-            "ten_n": 478100625,
-            "ratio": 27.7882,
+            "n": 16796899,
+            "ten_n": 477310255,
+            "ratio": 28.4166,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -3304,18 +3305,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 6.758,
-            "ten_n": 57.699,
-            "ratio": 8.5379,
+            "n": 6.288,
+            "ten_n": 56.2,
+            "ratio": 8.9377,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 6.65,
-            "ten_n": 57.386,
-            "ratio": 8.6295,
+            "n": 6.076,
+            "ten_n": 55.732,
+            "ratio": 9.1725,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -3333,17 +3334,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1236,
-            "cpu_ms": 0.1268
+            "wall_ms": 0.0976,
+            "cpu_ms": 0.0874
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0,
             "syscr": 0.0,
-            "wall_ms": 0.0616,
-            "cpu_ms": 0.0616
+            "wall_ms": 0.0614,
+            "cpu_ms": 0.0613
           }
         },
         "cap_reason": null,
@@ -3373,18 +3374,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 223153,
-            "ten_n": 1692268,
-            "ratio": 7.5834,
+            "n": 223069,
+            "ten_n": 1692184,
+            "ratio": 7.5859,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 19512957,
-            "ten_n": 163900390,
-            "ratio": 8.3996,
+            "n": 19034143,
+            "ten_n": 162986638,
+            "ratio": 8.5629,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -3400,18 +3401,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 8.157,
-            "ten_n": 38.858,
-            "ratio": 4.7638,
+            "n": 7.746,
+            "ten_n": 41.394,
+            "ratio": 5.3439,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 8.004,
-            "ten_n": 38.611,
-            "ratio": 4.824,
+            "n": 7.597,
+            "ten_n": 41.037,
+            "ratio": 5.4017,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -3427,17 +3428,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0002,
+            "instructions": 0.0008,
             "syscr": 0.0,
-            "wall_ms": 0.0967,
-            "cpu_ms": 0.0948
+            "wall_ms": 0.2205,
+            "cpu_ms": 0.2227
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0001,
+            "instructions": 0.0008,
             "syscr": 0.0,
-            "wall_ms": 0.0334,
-            "cpu_ms": 0.0327
+            "wall_ms": 0.0497,
+            "cpu_ms": 0.0475
           }
         },
         "cap_reason": null,
@@ -3464,18 +3465,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 317740,
-            "ten_n": 1909376,
-            "ratio": 6.0092,
+            "n": 317666,
+            "ten_n": 1909302,
+            "ratio": 6.0104,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 48826194,
-            "ten_n": 570666283,
-            "ratio": 11.6877,
+            "n": 46384499,
+            "ten_n": 554963711,
+            "ratio": 11.9644,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -3491,18 +3492,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 15.845,
-            "ten_n": 96.416,
-            "ratio": 6.0849,
+            "n": 14.855,
+            "ten_n": 101.366,
+            "ratio": 6.8237,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "cpu_ms": {
-            "n": 15.7,
-            "ten_n": 95.949,
-            "ratio": 6.1114,
+            "n": 14.631,
+            "ten_n": 100.629,
+            "ratio": 6.8778,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -3520,17 +3521,17 @@
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0003,
+            "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0918,
-            "cpu_ms": 0.0911
+            "wall_ms": 0.1211,
+            "cpu_ms": 0.1193
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0003,
+            "instructions": 0.0002,
             "syscr": 0.0,
-            "wall_ms": 0.034,
-            "cpu_ms": 0.038
+            "wall_ms": 0.0093,
+            "cpu_ms": 0.0103
           }
         },
         "cap_reason": null,
@@ -3547,7 +3548,8 @@
         "shape": "layered",
         "command": [
           "graph",
-          "export"
+          "tree",
+          "--json"
         ],
         "repeats": 3,
         "cap_seconds": 10,
@@ -3556,76 +3558,78 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 223107,
-            "ten_n": 1692222,
-            "ratio": 7.5848,
+            "n": 258864,
+            "ten_n": 1727983,
+            "ratio": 6.6753,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 15483922,
-            "ten_n": 123887504,
-            "ratio": 8.001,
+            "n": 113852812,
+            "ten_n": 13139971781,
+            "ratio": 115.4119,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
-            "over": false
+            "over": true
           },
           "syscr": {
-            "n": 802,
-            "ten_n": 6742,
-            "ratio": 8.4065,
+            "n": 888,
+            "ten_n": 6828,
+            "ratio": 7.6892,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "wall_ms": {
-            "n": 7.471,
-            "ten_n": 35.066,
-            "ratio": 4.6936,
+            "n": 16.197,
+            "ten_n": 1324.368,
+            "ratio": 81.7663,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
-            "over": false
+            "over": true
           },
           "cpu_ms": {
-            "n": 7.36,
-            "ten_n": 34.871,
-            "ratio": 4.7379,
+            "n": 15.999,
+            "ten_n": 1318.168,
+            "ratio": 82.3906,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
-            "over": false
+            "over": true
           }
         },
-        "over": [],
+        "over": [
+          "instructions"
+        ],
         "capped": {
           "n": false,
           "ten_n": false
         },
-        "verdict": "pass",
+        "verdict": "fail",
         "spread": {
           "n": {
             "rchar": 0.0,
-            "instructions": 0.0038,
+            "instructions": 0.0008,
             "syscr": 0.0,
-            "wall_ms": 0.0531,
-            "cpu_ms": 0.0514
+            "wall_ms": 0.0992,
+            "cpu_ms": 0.0998
           },
           "ten_n": {
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.0158,
-            "cpu_ms": 0.0154
+            "wall_ms": 0.0041,
+            "cpu_ms": 0.0038
           }
         },
         "cap_reason": null,
         "error": null,
-        "enforced": true
+        "enforced": false
       },
       {
         "id": "G10",
@@ -3645,18 +3649,18 @@
         ],
         "metrics": {
           "rchar": {
-            "n": 83828,
-            "ten_n": 346314,
-            "ratio": 4.1312,
+            "n": 83754,
+            "ten_n": 346240,
+            "ratio": 4.134,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": false
           },
           "instructions": {
-            "n": 20092977,
-            "ten_n": 15447532524,
-            "ratio": 768.8026,
+            "n": 19561660,
+            "ten_n": 15411170450,
+            "ratio": 787.8253,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": true,
@@ -3672,18 +3676,18 @@
             "over": false
           },
           "wall_ms": {
-            "n": 7.553,
-            "ten_n": 959.988,
-            "ratio": 127.1002,
+            "n": 6.823,
+            "ten_n": 980.952,
+            "ratio": 143.7714,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
             "over": true
           },
           "cpu_ms": {
-            "n": 7.421,
-            "ten_n": 957.01,
-            "ratio": 128.9597,
+            "n": 6.644,
+            "ten_n": 976.829,
+            "ratio": 147.0242,
             "cap_bound": false,
             "threshold": 10.0,
             "gated": false,
@@ -3703,15 +3707,15 @@
             "rchar": 0.0,
             "instructions": 0.0001,
             "syscr": 0.0,
-            "wall_ms": 0.1134,
-            "cpu_ms": 0.1135
+            "wall_ms": 0.0864,
+            "cpu_ms": 0.0722
           },
           "ten_n": {
             "rchar": 0.0,
-            "instructions": 0.0005,
+            "instructions": 0.0009,
             "syscr": 0.0,
-            "wall_ms": 0.0278,
-            "cpu_ms": 0.0281
+            "wall_ms": 0.0153,
+            "cpu_ms": 0.0158
           }
         },
         "cap_reason": null,
