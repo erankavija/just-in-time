@@ -1122,8 +1122,7 @@ Error: Adding dependency would create a cycle
 #### "Invalid label format"
 
 ```bash
-Error: Invalid label format: 'milestone-v1.0'
-Expected format: 'namespace:value'
+Error: Invalid label format: 'milestone-v1.0'. Expected 'namespace:value'
 ```
 
 **Solution:** Use colon separator: `--label "milestone:v1.0"`
