@@ -301,7 +301,7 @@ assert = { gate-recency = { max-age-days = 7, gates = ["code-review"] } }
 
 A stale result yields `gate 'code-review' result is <N> days old (max 7)`; a
 required gate with no recorded result yields `gate 'code-review' has no recorded
-result`. Use `max-age-hours` for sub-day windows, and omit `gates` to require
+result`. Use `max-age-hours` for sub-day limits, and omit `gates` to require
 freshness for ALL of the issue's required gates. Recency is relative to the clock,
 so real rulesets usually keep these rules at `severity = "warn"` (the example
 uses `enforce = true` to demonstrate blocking completion).

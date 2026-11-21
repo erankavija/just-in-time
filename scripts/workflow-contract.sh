@@ -44,8 +44,6 @@ actionlint_checksum() {
   case "$1" in
     linux_amd64)  echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8" ;;
     linux_arm64)  echo "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6" ;;
-    darwin_amd64) echo "5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644" ;;
-    darwin_arm64) echo "aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f" ;;
     *)            echo "" ;;
   esac
 }
@@ -87,11 +85,11 @@ resolve_actionlint() {
     return 0
   fi
 
-  case "$(uname -s)" in
-    Linux)  platform="linux" ;;
-    Darwin) platform="darwin" ;;
-    *)      echo "workflow-contract: unsupported operating system $(uname -s)" >&2; return 2 ;;
-  esac
+  [ "$(uname -s)" = Linux ] || {
+    echo "workflow-contract: unsupported operating system $(uname -s)" >&2
+    return 2
+  }
+  platform="linux"
   case "$(uname -m)" in
     x86_64|amd64)  platform="${platform}_amd64" ;;
     arm64|aarch64) platform="${platform}_arm64" ;;
