@@ -1,5 +1,5 @@
 {
-  "assignee": null,
+  "assignee": "agent:lead-f368ce3d",
   "claimed_at": "2026-10-20T20:13:20.357305015Z",
   "context": {},
   "created_at": "2026-10-20T20:12:37.623978109Z",
@@ -38,5 +38,5 @@
   "priority": "high",
   "state": "backlog",
   "title": "Take engine vocabulary and test switches only from declarations and caller inputs",
-  "updated_at": "2026-11-21T00:45:58.264142327Z"
+  "updated_at": "2026-11-21T00:53:23.093746031Z"
 }

@@ -1,0 +1,73 @@
+{
+  "epic_id": "f368ce3d-2049-4171-b0ec-927bbfaf5321",
+  "epic_short_id": "f368ce3d",
+  "current_wave": 1,
+  "waves": [
+    {
+      "wave_number": 1,
+      "issues": [
+        {
+          "id": "13b3c288-e376-46df-be12-641aaeafb5c0",
+          "short_id": "13b3c288",
+          "title": "Report a malformed label without guessing a namespace",
+          "status": "in_progress",
+          "dispatch": "codex gpt-6-luna xhigh (narrow, exact criteria)"
+        },
+        {
+          "id": "4c6ba734-d1f0-4767-9e93-7efd3f88f1a0",
+          "short_id": "4c6ba734",
+          "title": "Record no worktree identity on an unborn branch instead of a fabricated main",
+          "status": "in_progress",
+          "dispatch": "dispatched claude sonnet (moderate, tests+doc)"
+        },
+        {
+          "id": "fdd3acfb-24df-4dd1-ad03-d4a5f4b1a695",
+          "short_id": "fdd3acfb",
+          "title": "Cluster the web graph on the declared strategic types",
+          "status": "in_progress",
+          "dispatch": "dispatched claude opus (contract, multi-file web)"
+        }
+      ]
+    },
+    {
+      "wave_number": 2,
+      "note": "held for steward: a69e3988 on main; eeccfa43 after 13b3c288 and 3788798d; cffb38fe ask steward first",
+      "issues": [
+        {
+          "id": "5d3bfddf-21f1-411c-a238-07feba8ee327",
+          "short_id": "5d3bfddf",
+          "title": "Answer the strategic filter from declared strategic types alone",
+          "status": "held"
+        },
+        {
+          "id": "eeccfa43-4b2b-4912-9403-8268ce77c2ba",
+          "short_id": "eeccfa43",
+          "title": "Record rejection reasons under the namespace declared for that role",
+          "status": "held"
+        },
+        {
+          "id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
+          "short_id": "cffb38fe",
+          "title": "Expand the container criteria token from declared item-kind markers",
+          "status": "held"
+        },
+        {
+          "id": "5c0731bf-bdb1-4f19-ad0b-db1b17d56e30",
+          "short_id": "5c0731bf",
+          "title": "Remove the branch-drift check and the shipped pre-commit hook",
+          "status": "held"
+        }
+      ]
+    }
+  ],
+  "worktrees": {
+    "agnostic-w1": "13b3c288",
+    "agnostic-w2": "4c6ba734",
+    "agnostic-w3": "fdd3acfb"
+  },
+  "created_during_execution": [],
+  "escalations": [],
+  "rework_counts": {},
+  "surfaced_pitfalls": [],
+  "started_at": "2026-11-21T03:00:00Z"
+}
