@@ -1259,28 +1259,20 @@ struct CapturedFieldUpdate {
 
 impl CapturedFieldUpdate {
     /// The request a bulk update makes of one matched issue.
-    fn bulk(issue_id: IssueId, operations: &UpdateOperations, force: bool) -> Result<Self> {
-        Ok(Self {
-            issue_id,
-            title: None,
-            description: None,
+    fn bulk(issue_id: IssueId, operations: &UpdateOperations, force: bool) -> Self {
+        Self {
             priority: operations.priority,
             state: operations.state,
             add_labels: operations.add_labels.clone(),
             remove_labels: operations.remove_labels.clone(),
-            rejection_reason: None,
-            append_label: None,
-            content_format: None,
-            issue_type: None,
             add_gates: operations.add_gates.clone(),
             remove_gates: operations.remove_gates.clone(),
             assignee: operations.assignee.clone(),
             unassign: operations.unassign,
             removed_labels_must_exist: false,
             force,
-            enforce_lease: false,
-            rejection: false,
-        })
+            ..Self::new(issue_id)
+        }
     }
 
     /// The standalone gate and assignee operations the update composes, in

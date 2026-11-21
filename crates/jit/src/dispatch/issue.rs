@@ -223,7 +223,6 @@ fn read_description_source(path: &str) -> anyhow::Result<String> {
 const SLUG_HINT: &str = "no slug given: the issue's document directory is its bare short id; \
 pass --slug <lowercase-kebab> (batch entry field `slug`) at creation to name it";
 
-/// The option of `jit issue create` that supplies a slug.
 const SLUG_OPTION: &str = "--slug <slug>";
 
 /// `error` with a [`MissingContainerSlugError`] restated to name `remedy`,
@@ -235,6 +234,16 @@ fn name_slug_remedy(error: anyhow::Error, remedy: &str) -> anyhow::Error {
         Ok(missing) => ValidationFailedError::new(format!("{missing}; {remedy}")).into(),
         Err(error) => error,
     }
+}
+
+fn name_update_slug_remedy(error: anyhow::Error) -> anyhow::Error {
+    name_slug_remedy(
+        error,
+        &format!(
+            "a slug is fixed at creation by `jit issue create {SLUG_OPTION}` \
+             (lowercase kebab-case), and this issue was created without one"
+        ),
+    )
 }
 
 fn parse_gate_keys(keys: Vec<String>) -> anyhow::Result<Vec<GateKey>> {
@@ -423,7 +432,8 @@ fn update<S: HandlerStore>(
         let result = ctx
             .executor
             .issues()
-            .apply_bulk_update(&filter, &operations, force)?;
+            .apply_bulk_update(&filter, &operations, force)?
+            .map_errors(name_update_slug_remedy);
         let message = format!("Modified {} issue(s)", result.summary.total_modified);
         let warnings = result
             .warnings
@@ -475,15 +485,7 @@ fn update<S: HandlerStore>(
             },
             force,
         )
-        .map_err(|error| {
-            name_slug_remedy(
-                error,
-                &format!(
-                    "a slug is fixed at creation by `jit issue create {SLUG_OPTION}` \
-                     (lowercase kebab-case), and this issue was created without one"
-                ),
-            )
-        })?;
+        .map_err(name_update_slug_remedy)?;
     let message = format!("Updated issue {} to {}", issue.short_id(), issue.state);
     Ok(Outcome::success_with(
         IssueUpdateOutput::One(IssueUpdateResponse::from(&issue)),
@@ -629,6 +631,101 @@ command_group! {
 #[cfg(test)]
 mod tests {
     use crate::dispatch::registered_output_schema;
+
+    #[test]
+    fn test_issue_update_filtered_refusals_match_single_issue_errors_and_preserve_the_issue() {
+        use crate::commands::test_helpers::{
+            memory_executor_declaring, seed_issue, MemoryDeclarations,
+        };
+        use crate::domain::Priority;
+        use crate::storage::{InMemoryStorage, IssueStore};
+        use clap::Parser;
+
+        for remove_labels in [vec![], vec!["--remove-label", "type:action"]] {
+            let storage = InMemoryStorage::new();
+            let executor = memory_executor_declaring(
+                storage.clone(),
+                MemoryDeclarations {
+                    config: Some(
+                        "[type_hierarchy]\ntypes = { bundle = 1, action = 2 }\n\
+                         [namespaces.type]\ndescription = \"Issue type\"\nunique = true\n\
+                         [worktree]\nenforce_leases = \"off\"\n",
+                    ),
+                    templates: Some(
+                        "[[template]]\nname = \"bracket\"\napplies_to = [\"bundle\"]\n\
+                         [[template.nodes]]\nrole = \"work\"\ntype = \"action\"\n",
+                    ),
+                    gates: Some(
+                        "[[gates]]\nkey = \"precheck\"\ntitle = \"Precheck\"\n\
+                         description = \"\"\nstage = \"precheck\"\nmode = \"auto\"\n\
+                         [gates.checker]\ntype = \"exec\"\ncommand = \"true\"\ntimeout_seconds = 10\n",
+                    ),
+                    ..Default::default()
+                },
+            );
+            let mut refused = crate::test_utils::fixture_issue("Bare".into(), String::new());
+            refused.labels = vec!["type:action".into()];
+            refused.state = crate::domain::State::Ready;
+            refused.gates_required = vec!["precheck".parse().unwrap()];
+            let mut accepted = crate::test_utils::fixture_issue("Named".into(), String::new());
+            accepted.labels = vec!["type:bundle".into()];
+            accepted.slug = Some("named".parse().unwrap());
+            seed_issue(&storage, refused.clone());
+            seed_issue(&storage, accepted.clone());
+            let ctx = crate::dispatch::CommandContext {
+                executor: &executor,
+                mode: crate::output::OutputMode {
+                    json: true,
+                    quiet: false,
+                },
+            };
+            let run = |selection: &[&str], out: &mut Vec<u8>| {
+                let cli = crate::cli::Cli::try_parse_from(
+                    ["jit", "issue", "update"]
+                        .into_iter()
+                        .chain(selection.iter().copied())
+                        .chain([
+                            "--label",
+                            "type:bundle",
+                            "--priority",
+                            "high",
+                            "--state",
+                            "in_progress",
+                        ])
+                        .chain(remove_labels.iter().copied()),
+                )
+                .unwrap();
+                let Some(crate::cli::Commands::Issue(command)) = cli.command else {
+                    unreachable!()
+                };
+                super::dispatch(*command, &ctx, out, &mut Vec::new())
+            };
+            let before = storage.repository_state().entries.clone();
+
+            let single_error = run(&[refused.id.as_str()], &mut Vec::new()).unwrap_err();
+            assert_eq!(storage.repository_state().entries, before);
+            let mut out = Vec::new();
+            run(&["--filter", "priority:normal"], &mut out).unwrap();
+            let result: serde_json::Value = serde_json::from_slice(&out).unwrap();
+
+            assert_eq!(
+                result["errors"],
+                serde_json::json!([[refused.id, single_error.to_string()]]),
+                "{remove_labels:?}"
+            );
+            assert_eq!(result["modified"], serde_json::json!([accepted.id]));
+            assert_eq!(storage.load_issue(&refused.id).unwrap(), refused);
+            assert_eq!(
+                storage.load_issue(&accepted.id).unwrap().priority,
+                Priority::High
+            );
+            assert!(storage
+                .read_events()
+                .unwrap()
+                .iter()
+                .all(|event| { event.issue_id() != Some(&refused.id) }));
+        }
+    }
 
     /// The exit status alone follows the named issue's required-gate
     /// readiness: stdout is the status object, carrying the gate's status, in

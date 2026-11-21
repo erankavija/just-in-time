@@ -811,7 +811,7 @@ jit issue update --filter "label:milestone:v0.9" --remove-label "milestone:v0.9"
 - **Predictable:** Safer for large-scale changes
 - **Clear reporting:** Shows modified/skipped/error counts; a rejected issue is reported in `errors` without stopping the others, and a `done` request diverted to `gated` is reported in both `modified` and `errors`
 - **Same state derivation:** `issue update --state in_progress` and a bulk transition into `in_progress` both run a `ready` issue's prechecks, refusing that issue's change when one fails; both divert a `done` request with unpassed gates to `gated`
-- **Same field derivation:** A gate or assignee change writes the same issue state and events whether a bulk update, a single-issue update, or the dedicated assign and gate commands request it
+- **Same field derivation:** Bulk and single-issue updates derive each issue's fields through the same rules, including label validation and the slug requirement when changing to a breakable type. Adding `--label type:<new>` adds a label rather than replacing the existing type; if the repository declares `type` unique, a second type label refuses that issue's change. A field refusal writes nothing for that issue and reports the single-issue error, including its remedy, in `errors`. Gate and assignee changes also share derivation with the dedicated assign and gate commands
 
 **When to use bulk vs single-issue update:**
 - **Single-issue:** One issue's fields, gates, and assignee change together
