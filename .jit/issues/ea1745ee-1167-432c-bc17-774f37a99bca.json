@@ -1,5 +1,5 @@
 {
-  "assignee": null,
+  "assignee": "agent:lead-ea1745ee",
   "claimed_at": "2026-08-16T20:48:24.957486798Z",
   "context": {},
   "created_at": "2026-08-16T20:15:49.763605542Z",
@@ -30,7 +30,7 @@
     "type:bug"
   ],
   "priority": "high",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Fresh init excludes machine-local .jit state from version control",
-  "updated_at": "2026-11-21T22:09:16.331220811Z"
+  "updated_at": "2026-11-21T22:10:29.327789594Z"
 }
