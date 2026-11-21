@@ -29,7 +29,7 @@
 //! mutation chain, so no cycle exists.
 
 use super::errors::RepositoryNotFoundError;
-use super::lock::{FileLocker, LockGuard, LockMode, LockTimeout};
+use super::lock::{FileLocker, LockFileReplaced, LockGuard, LockMode, LockTimeout};
 use crate::deadline::Deadline;
 use crate::repository_state::REPO_WRITE_LOCK_FILE;
 use anyhow::Result;
@@ -85,6 +85,16 @@ struct LockState {
     /// The cross-process file lock, held for the whole outermost acquisition.
     /// `None` for a process-local lock (a storage backend with no files).
     file_guard: Option<LockGuard>,
+}
+
+impl LockState {
+    /// Whether the held file lock is on the file now at its lock path; `true`
+    /// with no file lock, which has no file to be replaced.
+    fn is_current(&self) -> Result<bool> {
+        self.file_guard
+            .as_ref()
+            .map_or(Ok(true), LockGuard::is_current)
+    }
 }
 
 /// A reentrant, repository-wide write lock shared by every mutating path of one
@@ -204,8 +214,9 @@ impl RepoWriteLock {
     /// guard drops.
     ///
     /// Reentrant: a thread already inside an acquisition takes the lock again
-    /// without touching the file lock, so retained session control paths can
-    /// reenter without self-deadlocking.
+    /// without retaking the file lock, so retained session control paths can
+    /// reenter without self-deadlocking. A reentry first checks that the held
+    /// file lock is still on the file at the lock path.
     ///
     /// # Errors
     ///
@@ -216,8 +227,8 @@ impl RepoWriteLock {
     /// refusing it, so callers that must tell the two apart match it with
     /// [`is_lock_timeout`](super::lock::is_lock_timeout) and may wait again.
     /// The file lock is held on the file at the lock path when acquisition
-    /// returns, or acquisition fails with
-    /// [`LockFileReplaced`](super::lock::LockFileReplaced).
+    /// returns, or acquisition, outermost or reentrant, fails with
+    /// [`LockFileReplaced`].
     pub fn acquire(self: &Arc<Self>) -> Result<RepoWriteGuard> {
         let predecessor_guard = self
             .predecessor
@@ -229,6 +240,12 @@ impl RepoWriteLock {
         let mut state = self.lock_state();
 
         if state.owner == Some(me) {
+            if !state.is_current()? {
+                return Err(LockFileReplaced {
+                    path: self.path().map(Path::to_path_buf).unwrap_or_default(),
+                }
+                .into());
+            }
             state.depth += 1;
             drop(state);
             return Ok(RepoWriteGuard {
@@ -332,6 +349,24 @@ impl RepoWriteLock {
 pub struct RepoWriteGuard {
     lock: Arc<RepoWriteLock>,
     predecessor_guard: Option<Box<RepoWriteGuard>>,
+}
+
+impl RepoWriteGuard {
+    /// Whether this guard's file lock, and each predecessor's, is on the file
+    /// now at its lock path (see [`LockGuard::is_current`]); a process-local
+    /// lock holds no file and counts as current.
+    ///
+    /// # Errors
+    ///
+    /// Fails when a lock path cannot be reopened for a reason other than
+    /// being absent.
+    pub fn is_current(&self) -> Result<bool> {
+        Ok(self.lock.lock_state().is_current()?
+            && self
+                .predecessor_guard
+                .as_ref()
+                .map_or(Ok(true), |predecessor| predecessor.is_current())?)
+    }
 }
 
 impl Drop for RepoWriteGuard {
@@ -624,5 +659,42 @@ mod tests {
                 .is_some_and(|error| is_lock_timeout(&error)),
             "the file now at the lock path is held"
         );
+    }
+
+    /// Replace `lock`'s file with a new one at the same path, keeping the old.
+    fn replace_lock_file(lock: &RepoWriteLock) {
+        let path = lock.path().unwrap();
+        std::fs::rename(path, path.with_extension("displaced")).unwrap();
+        std::fs::write(path, b"").unwrap();
+    }
+
+    #[test]
+    fn test_acquire_nested_fails_typed_when_the_held_lock_file_was_replaced() {
+        let temp = TempDir::new().unwrap();
+        let lock = RepoWriteLock::for_storage_root(temp.path(), Duration::from_millis(1));
+        let _outer = lock.acquire().unwrap();
+        replace_lock_file(&lock);
+
+        let error = lock.acquire().unwrap_err();
+
+        assert!(
+            error.downcast_ref::<LockFileReplaced>().is_some(),
+            "{error:#}"
+        );
+    }
+
+    #[test]
+    fn test_is_current_reports_replacement_of_the_held_lock_file() {
+        let temp = TempDir::new().unwrap();
+        let lock = RepoWriteLock::for_storage_root(temp.path(), Duration::from_millis(1));
+        let guard = lock.acquire().unwrap();
+        assert!(
+            guard.is_current().unwrap(),
+            "nothing has replaced the file yet"
+        );
+
+        replace_lock_file(&lock);
+
+        assert!(!guard.is_current().unwrap());
     }
 }

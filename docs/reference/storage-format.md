@@ -87,7 +87,8 @@ or replaces it, and `jit recover` clears only the `.meta` of a lock no process
 holds. An acquisition returns a lock only on the file now at its lock path: when the
 entry or a containing directory was replaced before the lock was granted, it
 locks the current file instead, and fails after a bounded number of such
-replacements. No lock and no
+replacements. A reentrant acquisition of a lock its caller already holds fails
+when the held file was replaced. No lock and no
 `worktree.json` write creates `.jit/`; `jit init` alone creates the data root.
 Against an absent data root, acquiring `.repo-write.lock` and recording
 `worktree.json` fail as repository-not-found, and `.jit-bootstrap.lock`, beside
