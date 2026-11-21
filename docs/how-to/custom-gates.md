@@ -502,6 +502,15 @@ jit gate status <ISSUE_ID> <GATE_KEY> --findings          # findings + verdict, 
 jit gate status <ISSUE_ID> <GATE_KEY> --findings --json   # structured JSON
 ```
 
+`--findings` reads the latest run. To list the findings of every recorded run,
+one line each with its run's id and completion time, filter the JSON history:
+
+```bash
+jit gate status <ISSUE_ID> <GATE_KEY> --all --json |
+  jq -c '.results[] | {run_id, completed_at} as $run
+         | .findings.findings[]? | $run + {id, severity, disposition, summary}'
+```
+
 The bundled `contrib/gates/ai-review.sh` is a conforming checker: it instructs
 the review agent to append this block after the human-readable findings list.
 
