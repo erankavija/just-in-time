@@ -5,7 +5,7 @@
 use jit::schema::{Command, CommandSchema, OutputSchema};
 use jit::test_cli::JitCli;
 use serde_json::{json, Value};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -173,7 +173,7 @@ fn carries_count_beside_collection(schema: &Value) -> bool {
 
 /// The space-joined paths of every command in `commands` and below whose
 /// output schema carries `count` beside a collection.
-fn list_emitting_commands(commands: &HashMap<String, Command>, prefix: &str) -> BTreeSet<String> {
+fn list_emitting_commands(commands: &BTreeMap<String, Command>, prefix: &str) -> BTreeSet<String> {
     commands
         .iter()
         .flat_map(|(name, command)| {

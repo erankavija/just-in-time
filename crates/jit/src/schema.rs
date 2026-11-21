@@ -10,7 +10,7 @@ use clap::{Arg, ArgAction, CommandFactory};
 use schemars::{schema_for, JsonSchema};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 /// Complete command schema for the JIT CLI
 #[derive(Debug, Serialize, Deserialize)]
@@ -20,9 +20,9 @@ pub struct CommandSchema {
     /// Global options available on all commands
     pub global_options: Vec<Flag>,
     /// Available commands mapped by name
-    pub commands: HashMap<String, Command>,
+    pub commands: BTreeMap<String, Command>,
     /// Type definitions (Issue, State, Priority, etc.)
-    pub types: HashMap<String, Value>,
+    pub types: BTreeMap<String, Value>,
     /// Exit code documentation
     pub exit_codes: Vec<ExitCodeDoc>,
     /// Per-command-family exit-code mappings, including exceptions to the global
@@ -42,7 +42,7 @@ pub struct Command {
     pub description: String,
     /// Subcommands (for issue, dep, gate, etc.)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub subcommands: Option<HashMap<String, Command>>,
+    pub subcommands: Option<BTreeMap<String, Command>>,
     /// Command arguments
     #[serde(default)]
     pub args: Vec<Argument>,
@@ -218,7 +218,7 @@ impl CommandSchema {
         // these are clap's fixed spellings, not project-owned facts).
         global_options.extend(Self::builtin_global_flags());
 
-        let mut commands = HashMap::new();
+        let mut commands = BTreeMap::new();
 
         // Extract top-level commands
         for subcmd in cli.get_subcommands() {
@@ -275,7 +275,7 @@ impl CommandSchema {
         let subcommands_vec: Vec<_> = clap_cmd.get_subcommands().collect();
 
         let subcommands = if !subcommands_vec.is_empty() {
-            let mut sub_map = HashMap::new();
+            let mut sub_map = BTreeMap::new();
             for subcmd in subcommands_vec {
                 let name = subcmd.get_name();
                 if name != "help" && !subcmd.is_hide_set() {
@@ -420,11 +420,11 @@ impl CommandSchema {
         crate::dispatch::registered_output_schema(cmd_path)
     }
 
-    fn generate_types() -> HashMap<String, Value> {
+    fn generate_types() -> BTreeMap<String, Value> {
         use crate::declarations::GateChecker;
         use crate::domain::{Priority, State};
 
-        let mut types = HashMap::new();
+        let mut types = BTreeMap::new();
 
         // Derive the enum from the authoritative `State` enumeration so every
         // real variant (including `rejected`) surfaces and future variants
@@ -728,6 +728,17 @@ mod tests {
     use super::*;
     use crate::output::ErrorCode;
     use std::collections::HashSet;
+    #[test]
+    fn test_generate_serializes_byte_deterministically() {
+        // Each assembly builds its own maps; an unordered map would give each its own key order.
+        let first = serde_json::to_vec(&CommandSchema::generate()).unwrap();
+        let second = serde_json::to_vec(&CommandSchema::generate()).unwrap();
+
+        assert!(
+            first == second,
+            "independently assembled schema bytes differ"
+        );
+    }
 
     #[test]
     fn test_get_output_schema_for_command_uses_only_registered_responses() {
@@ -1106,7 +1117,7 @@ mod tests {
                     .any(has_payload_warnings)
         }
 
-        fn walk(commands: &HashMap<String, Command>, path: &str, mismatched: &mut Vec<String>) {
+        fn walk(commands: &BTreeMap<String, Command>, path: &str, mismatched: &mut Vec<String>) {
             for (name, command) in commands {
                 let path = if path.is_empty() {
                     name.clone()

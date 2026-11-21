@@ -67,7 +67,7 @@ fn test_schema_create_issue_args() {
 fn test_schema_has_json_flags() {
     fn json_flag_paths(
         prefix: &str,
-        commands: &std::collections::HashMap<String, jit::schema::Command>,
+        commands: &std::collections::BTreeMap<String, jit::schema::Command>,
     ) -> Vec<String> {
         commands
             .iter()
