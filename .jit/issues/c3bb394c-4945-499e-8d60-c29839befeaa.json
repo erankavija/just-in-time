@@ -7,6 +7,7 @@
   ],
   "description": "After the plan-review checkpoint passes, decompose the plan for Take engine vocabulary and test switches only from declarations and caller inputs (f368ce3d) into well-ordered implementation issues.",
   "documents": [],
+  "first_ready_at": "2026-11-21T00:45:39.669769756Z",
   "gates_required": [
     "coverage-preview",
     "breakdown-review"
@@ -40,7 +41,7 @@
     "brackets:f368ce3d"
   ],
   "priority": "high",
-  "state": "backlog",
+  "state": "ready",
   "title": "breakdown: Take engine vocabulary and test switches only from declarations and caller inputs",
-  "updated_at": "2026-11-05T23:38:10.153768672Z"
+  "updated_at": "2026-11-21T00:45:39.669769756Z"
 }

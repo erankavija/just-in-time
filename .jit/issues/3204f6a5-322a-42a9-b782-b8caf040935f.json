@@ -48,15 +48,16 @@
       "path": ".jit/docs/f368ce3d/investigation.md"
     }
   ],
+  "done_at": "2026-11-21T00:45:39.669769756Z",
   "first_ready_at": "2026-11-05T23:38:10.153768672Z",
   "gates_required": [
     "plan-review"
   ],
   "gates_status": {
     "plan-review": {
-      "run_id": "c7f2529b-4253-448a-905a-a68a92dcaf1d",
-      "status": "failed",
-      "updated_at": "2026-11-06T02:37:55.317104047Z",
+      "run_id": "d760dd13-39bc-433f-969b-4573897d555c",
+      "status": "passed",
+      "updated_at": "2026-11-21T00:45:27.934682767Z",
       "updated_by": "auto:executor"
     }
   },
@@ -76,7 +77,7 @@
     "type:planning"
   ],
   "priority": "high",
-  "state": "in_progress",
+  "state": "done",
   "title": "planning: Take engine vocabulary and test switches only from declarations and caller inputs",
-  "updated_at": "2026-11-21T00:19:08.290276006Z"
+  "updated_at": "2026-11-21T00:45:39.669769756Z"
 }
