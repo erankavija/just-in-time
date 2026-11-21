@@ -6,7 +6,7 @@ use crate::domain::list_envelope::{collection_keys, ListEnvelope};
 use crate::domain::MinimalIssue;
 use crate::graph::Direction;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
 collection_keys! {
@@ -18,9 +18,9 @@ collection_keys! {
     MembershipDivergencesKey = "divergences" as "DivergenceResponse";
 }
 
-/// Tree node for hierarchical dependency display
-#[derive(Debug, Serialize, JsonSchema, Clone)]
-pub struct DependencyTreeNode {
+/// One dependency occurrence in tree preorder.
+#[derive(Debug, Serialize, Deserialize, JsonSchema, Clone)]
+pub struct DependencyOccurrence {
     /// Issue ID
     pub id: IssueId,
     /// Short ID (first 8 chars)
@@ -33,11 +33,10 @@ pub struct DependencyTreeNode {
     pub priority: Priority,
     /// Depth level in tree (1 = immediate child, 2 = grandchild, etc.)
     pub level: u32,
-    /// Whether this node appears multiple times in the tree (shared dependency)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub shared: Option<bool>,
+    /// Whether this issue occurs more than once in the list.
+    pub shared: bool,
     /// Whether this occurrence refers to the issue's one full occurrence
-    /// elsewhere in the tree; a reference has no children.
+    /// elsewhere in the list; references are not unfolded.
     pub reference: bool,
     /// Pre-archive origin state, present exactly for an `Archived` node.
     /// Carried so dependency consumers can compute effective
@@ -45,11 +44,11 @@ pub struct DependencyTreeNode {
     /// still satisfies its dependents.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub archived_from: Option<State>,
-    /// Child dependencies
-    pub children: Vec<DependencyTreeNode>,
+    /// Index of the parent occurrence, or null for an immediate dependency.
+    pub parent: Option<usize>,
 }
 
-impl DependencyTreeNode {
+impl DependencyOccurrence {
     /// Create from MinimalIssue
     pub fn from_minimal(issue: &MinimalIssue, level: u32) -> Self {
         Self {
@@ -59,24 +58,22 @@ impl DependencyTreeNode {
             state: issue.state,
             priority: issue.priority,
             level,
-            shared: None,
+            shared: false,
             reference: false,
             archived_from: issue.archived_from,
-            children: Vec::new(),
+            parent: None,
         }
     }
 }
 
-/// Response for `graph deps` with tree structure.
+/// Response for `graph deps` in tree preorder.
 ///
-/// `count` is the number of top-level entries in `nodes` (the immediate
-/// dependency nodes; each may carry nested `children`). This differs from
-/// `summary.total`, which counts every unique dependency across the whole tree.
+/// `count` counts occurrences; `summary.total` counts unique dependencies.
 pub type GraphDepsTreeResponse =
-    ListEnvelope<GraphDepsNodesKey, DependencyTreeNode, DependencyTreeScope>;
+    ListEnvelope<GraphDepsNodesKey, DependencyOccurrence, DependencyTreeScope>;
 
 /// Fields of [`GraphDepsTreeResponse`] beside its `nodes`.
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct DependencyTreeScope {
     pub issue_id: IssueId,
     /// Depth of traversal (1 = immediate, 0 = unlimited)
@@ -86,7 +83,7 @@ pub struct DependencyTreeScope {
 }
 
 /// Summary statistics for dependencies
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct DependencySummary {
     /// Total number of unique dependencies
     pub total: usize,
@@ -257,7 +254,7 @@ impl<S: IssueStore> CommandExecutor<S> {
 impl<S: IssueStore> GraphOps<'_, S> {
     /// Build a dependency tree with specified depth
     ///
-    /// Returns a tree structure that preserves parent-child relationships
+    /// Returns preorder occurrences with parent indices
     /// and marks shared dependencies (diamonds in the DAG).
     ///
     /// Every issue is loaded once up front; the unfolding itself
@@ -266,32 +263,36 @@ impl<S: IssueStore> GraphOps<'_, S> {
         &self,
         issue_id: &IssueId,
         depth: u32,
-    ) -> Result<Vec<DependencyTreeNode>> {
+    ) -> Result<Vec<DependencyOccurrence>> {
         use crate::graph::Expansion;
 
-        let full_id = issue_id.clone();
         let issues = self.exec.storage.list_issues()?;
         let issue_refs: Vec<&Issue> = issues.iter().collect();
         let graph = DependencyGraph::new(&issue_refs);
 
-        let forest = graph.expand(&full_id, Direction::Dependencies, depth);
+        let forest = graph.expand(issue_id, Direction::Dependencies, depth);
         // An issue occurring along several paths is a diamond in the DAG.
         let occurrences = Expansion::occurrences(&forest);
-        let to_tree_node = |occurrence: &Expansion<Issue>, children: Vec<DependencyTreeNode>| {
+        let mut pending: Vec<_> = forest.iter().rev().map(|node| (node, None)).collect();
+        let mut nodes = Vec::new();
+        while let Some((occurrence, parent)) = pending.pop() {
+            let index = nodes.len();
             let issue = occurrence.node;
-            let shared = occurrences.get(&issue.id).is_some_and(|&n| n > 1);
-            DependencyTreeNode {
-                shared: shared.then_some(true),
+            nodes.push(DependencyOccurrence {
+                shared: occurrences.get(&issue.id).is_some_and(|&n| n > 1),
                 reference: occurrence.reference,
-                children,
-                ..DependencyTreeNode::from_minimal(&MinimalIssue::from(issue), occurrence.level)
-            }
-        };
-
-        Ok(forest
-            .iter()
-            .map(|occurrence| occurrence.fold(&to_tree_node))
-            .collect())
+                parent,
+                ..DependencyOccurrence::from_minimal(&MinimalIssue::from(issue), occurrence.level)
+            });
+            pending.extend(
+                occurrence
+                    .children
+                    .iter()
+                    .rev()
+                    .map(|child| (child, Some(index))),
+            );
+        }
+        Ok(nodes)
     }
 
     /// Show what depends on an issue with depth control.
@@ -473,40 +474,28 @@ impl<S: IssueStore> GraphOps<'_, S> {
     }
 }
 
-/// Compute summary statistics from a dependency tree
+/// Count unique dependencies by state.
 pub fn compute_dependency_summary(
-    tree: &[DependencyTreeNode],
+    tree: &[DependencyOccurrence],
 ) -> crate::commands::DependencySummary {
     let mut unique_ids = HashSet::new();
     let mut by_state: HashMap<crate::domain::State, usize> = HashMap::new();
 
-    collect_stats(tree, &mut unique_ids, &mut by_state);
-
+    for node in tree {
+        if unique_ids.insert(&node.id) {
+            *by_state.entry(node.state).or_insert(0) += 1;
+        }
+    }
     crate::commands::DependencySummary {
         total: unique_ids.len(),
         by_state,
     }
 }
 
-/// Collect statistics from dependency tree recursively
-fn collect_stats(
-    tree: &[DependencyTreeNode],
-    unique_ids: &mut HashSet<IssueId>,
-    by_state: &mut HashMap<crate::domain::State, usize>,
-) {
-    for node in tree {
-        if unique_ids.insert(node.id.clone()) {
-            // Only count each unique ID once
-            *by_state.entry(node.state).or_insert(0) += 1;
-        }
-        collect_stats(&node.children, unique_ids, by_state);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::DependencyTreeNode;
+    use crate::commands::DependencyOccurrence;
     use crate::domain::{Priority, State};
 
     #[test]
@@ -527,18 +516,18 @@ mod tests {
         );
     }
 
-    fn make_node(id: &IssueId, state: State) -> DependencyTreeNode {
-        DependencyTreeNode {
+    fn make_node(id: &IssueId, state: State) -> DependencyOccurrence {
+        DependencyOccurrence {
             id: id.clone(),
             short_id: id.short_id().to_string(),
             title: format!("Node {}", id),
             state,
             priority: Priority::Normal,
             level: 1,
-            shared: None,
+            shared: false,
             reference: false,
             archived_from: None,
-            children: vec![],
+            parent: None,
         }
     }
 
@@ -575,17 +564,18 @@ mod tests {
             State::Done,
         );
         child.level = 2;
-        let mut parent = make_node(
+        let parent = make_node(
             &crate::test_utils::issue_id(0x3ce2_5e38_8dd9_a1a8_fe34_cc5c_fa69_be22),
             State::InProgress,
         );
-        parent.children = vec![child];
+        child.parent = Some(1);
         let tree = vec![
             make_node(
                 &crate::test_utils::issue_id(0x315a_50d0_9915_3228_5331_aff3_5bd5_5d8a),
                 State::Done,
             ),
             parent,
+            child,
         ];
 
         let summary = compute_dependency_summary(&tree);

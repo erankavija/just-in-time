@@ -1929,21 +1929,35 @@ JSON uses the list envelope over `nodes`:
       "priority": "normal",
       "level": 1,
       "reference": false,
-      "children": []
+      "shared": false,
+      "parent": null
     }
   ],
   "summary": { "total": 1, "by_state": { "done": 1 } }
 }
 ```
 
-`count` is the number of top-level `nodes`; `summary.total` counts every unique
-dependency across the whole tree, so the two differ whenever the walk goes deeper
-than one level. Each node's `level` is its depth (`1` = immediate), `children`
-holds its own dependencies, and `shared` marks a node reachable through more than
-one path. A shared issue's dependencies are listed at one occurrence, the one
-nearest the root; each other occurrence has `reference: true` and no children,
-and human output marks it `(shared, reference)`. The tree therefore has at most
-one node per issue plus one per dependency edge within the depth.
+`nodes` is a flat list of occurrences in tree preorder: each parent appears
+before its descendants. `count` counts occurrences; `summary.total` counts unique
+dependencies, so they differ when an issue is shared. Each occurrence carries
+its issue summary, `level` (`1` = immediate), `reference` and `shared` booleans,
+and `parent`: the zero-based index of its parent occurrence, or `null` for an
+immediate dependency. There are no nested `children`.
+
+A shared issue's dependencies are unfolded at one occurrence, the one nearest
+the root (ties follow dependency order); each other occurrence has
+`reference: true` and is not unfolded. Human output marks these occurrences
+`(shared, reference)`. The list has at most one occurrence per issue plus one
+per dependency edge within the depth bound.
+
+Human output uses the same rule at every depth: two spaces per level, capped
+at 12 spaces, followed by `[level N]`, the short id, title, state and any shared
+marker. Indentation stays bounded even with `--depth 0` on a deep chain:
+
+```text
+  [level 1] aa11bb22 - Build parser [done]
+    [level 2] cc33dd44 - Define grammar [done]
+```
 
 ```bash
 jit graph deps epic-123              # immediate dependencies
@@ -2631,8 +2645,8 @@ shape. The collection key is command-specific:
 Some commands add metadata beside `count` and the collection.
 
 For some commands `count` is the size of the named collection while a separate
-aggregate lives elsewhere: `graph deps` counts the top-level `nodes` (whereas
-`summary.total` is the unique-dependency count across the whole tree).
+aggregate lives elsewhere: `graph deps` counts occurrences in `nodes`, whereas
+`summary.total` counts unique dependencies.
 
 ### Graceful Pipe Handling
 

@@ -1275,9 +1275,8 @@ pub enum GraphCommands {
     /// "Dependents" = what needs this issue (downstream in work flow).
     ///
     /// JSON output uses the list envelope `{"count": N, "nodes": [...]}`; `count`
-    /// is the number of top-level `nodes`, distinct from `summary.total` (the
-    /// unique-dependency count across the whole tree). The node collection was
-    /// renamed from `tree` to `nodes` when the envelope landed.
+    /// counts preorder occurrences with parent indices; `summary.total` counts
+    /// unique dependencies. Human output shows each level with capped indentation.
     Deps {
         /// Issue ID
         id: String,

@@ -1157,7 +1157,7 @@ mod tests {
     }
 
     #[test]
-    fn test_graph_deps_schema_matches_tree_response() {
+    fn test_graph_deps_schema_matches_flat_occurrence_response() {
         let schema = CommandSchema::generate();
 
         let graph = schema
@@ -1180,7 +1180,7 @@ mod tests {
             "graph deps schema should reference GraphDepsTreeResponse (the actual emitted type), not GraphDepsResponse"
         );
 
-        // Verify the schema contains the tree-structure properties actually emitted
+        // The envelope and occurrence schema describe the serialized response.
         let schema_val = output
             .success_schema
             .as_ref()
@@ -1210,6 +1210,14 @@ mod tests {
             props.get("dependencies").is_none(),
             "schema must not contain 'dependencies' property (that belongs to the removed GraphDepsResponse)"
         );
+        let occurrence = schema_val
+            .pointer("/definitions/DependencyOccurrence/properties")
+            .expect("flat occurrence schema");
+        assert!(occurrence.get("parent").is_some());
+        assert!(occurrence.get("level").is_some());
+        assert!(occurrence.get("reference").is_some());
+        assert!(occurrence.get("shared").is_some());
+        assert!(occurrence.get("children").is_none());
     }
 
     fn leaf(

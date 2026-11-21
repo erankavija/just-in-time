@@ -4,7 +4,7 @@ use super::{
     plain_issue_rows, render_issue_list, GraphDepsTreeResponse, GraphDownstreamResponse,
     GraphTreeResponse, HumanRender, OutputMode,
 };
-use crate::commands::DependencyTreeNode;
+use crate::commands::DependencyOccurrence;
 use crate::domain::identity::IssueId;
 use crate::domain::State;
 use std::fmt::Write;
@@ -32,49 +32,29 @@ impl HumanRender for GraphDepsTreeResponse {
                     scope.summary.total
                 );
             }
-            push_dependency_tree(&mut out, &self.items, "", true);
+            push_dependency_occurrences(&mut out, &self.items);
         }
         out
     }
 }
 
-/// The `graph deps` tree with tree symbols (├─, └─, │).
-fn push_dependency_tree(
-    out: &mut String,
-    nodes: &[DependencyTreeNode],
-    prefix: &str,
-    is_root: bool,
-) {
-    let count = nodes.len();
-    for (i, node) in nodes.iter().enumerate() {
-        let is_last = i == count - 1;
-        let (connector, child_prefix) = if is_root {
-            ("  ", "  ")
-        } else if is_last {
-            ("└─ ", "   ")
-        } else {
-            ("├─ ", "│  ")
-        };
-        let shared_marker = match (node.reference, node.shared.unwrap_or(false)) {
+/// Every depth uses its level number and at most 12 spaces of indentation.
+fn push_dependency_occurrences(out: &mut String, nodes: &[DependencyOccurrence]) {
+    for node in nodes {
+        let indent = " ".repeat(node.level.min(6) as usize * 2);
+        let shared_marker = match (node.reference, node.shared) {
             (true, _) => " (shared, reference)",
             (false, true) => " (shared)",
             (false, false) => "",
         };
         let _ = writeln!(
             out,
-            "{prefix}{connector}{} - {} [{}]{shared_marker}",
+            "{indent}[level {}] {} - {} [{}]{shared_marker}",
+            node.level,
             node.short_id,
             node.title,
             node.state.as_str()
         );
-        if !node.children.is_empty() {
-            push_dependency_tree(
-                out,
-                &node.children,
-                &format!("{prefix}{child_prefix}"),
-                false,
-            );
-        }
     }
 }
 
