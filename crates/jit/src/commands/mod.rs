@@ -39,7 +39,6 @@ mod event_tail_tests;
 mod gate;
 mod gate_check;
 pub mod graph;
-pub mod hooks;
 mod init;
 mod issue;
 pub mod item;

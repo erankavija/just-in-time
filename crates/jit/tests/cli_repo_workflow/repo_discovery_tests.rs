@@ -301,32 +301,6 @@ fn test_jit_data_dir_override_takes_precedence_over_ancestor_discovery() {
     );
 }
 
-#[test]
-fn test_hooks_install_targets_repository_selected_by_data_dir_override() {
-    let process_repo = JitCli::uninitialised().unwrap();
-    process_repo.init_git().unwrap();
-    process_repo.run(["init"]).unwrap();
-    let selected_repo = JitCli::uninitialised().unwrap();
-    selected_repo.init_git().unwrap();
-    selected_repo.run(["init"]).unwrap();
-
-    let out = process_repo
-        .command_with_env(
-            ["hooks", "install", "--json"],
-            [("JIT_DATA_DIR", selected_repo.root().join(".jit"))],
-        )
-        .output()
-        .expect("hooks install failed to spawn");
-    assert!(
-        out.status.success(),
-        "hooks install failed: stderr={}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-
-    assert!(selected_repo.root().join(".git/hooks/pre-commit").exists());
-    assert!(!process_repo.root().join(".git/hooks/pre-commit").exists());
-}
-
 // ---------------------------------------------------------------------------
 // Regression: a bare `.jit` (no index.json) in a shared ancestor — e.g. stray
 // litter under a persistent CI temp root — must not be bound. Before discovery

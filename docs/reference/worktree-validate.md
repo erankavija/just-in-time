@@ -418,15 +418,16 @@ for expiry and references to missing worktrees or issues.
 | `[ID]` | Positional. Report this issue's [view](#views) of the whole-repository report; omit to validate the whole repository |
 | `--explain` | Report which rules matched the issue and whether each passed (requires an `[ID]`) |
 | `--rule <RULE>` | Apply one configured graph rule with `[ID]` as its sole firing issue; clean exits `0`; findings use `VALIDATION_FAILED` and exit `4` ([exit-code reference](exit-codes.md#command-specific-mappings)). Invalid combinations or a missing required `[ID]` are usage errors and exit `2` |
-| `--scope <ID>` | Report the findings of a container's bracket scope as a deterministic gate checker. Mutually exclusive with `[ID]`, `--fix`, `--branch-drift`, `--leases`, `--explain`, and `--rule` |
+| `--scope <ID>` | Report the findings of a container's bracket scope as a deterministic gate checker. Mutually exclusive with `[ID]`, `--fix`, `--leases`, `--explain`, and `--rule` |
 | `--fix` | Auto-fix repairable rule/graph/state findings and derived-state drift |
 | `--dry-run` | Show what `--fix` would change without applying it (requires `--fix`) |
-| `--branch-drift` | Validate that git's `origin/main` is an ancestor of the current branch (requires the `git` executable on `PATH` and a Git repository; see [Git Optional](../concepts/guarantees.md#git-optional)) |
 | `--leases` | Report expired leases and leases referencing missing worktrees or issues |
 | `--json` | Output as JSON |
 
-`--fix`, `--branch-drift`, and `--leases` are repo-wide and cannot be combined
-with a positional `[ID]`.
+`--fix` and `--leases` are repo-wide and cannot be combined with a positional
+`[ID]`.
+
+To check that the current branch contains a base branch, run `git merge-base --is-ancestor <base> HEAD`; it exits `0` when it does.
 
 ### Examples
 
@@ -446,8 +447,8 @@ jit validate a1b2c3d4 --rule coverage-preview
 # Validate a container's bracket subtree as a gate check
 jit validate --scope <container-id>
 
-# Check git branch drift and expired or dangling leases
-jit validate --branch-drift --leases
+# Check for expired or dangling leases
+jit validate --leases
 
 # Preview, then apply, the auto-fixes
 jit validate --fix --dry-run
@@ -472,7 +473,7 @@ warning [orphan-leaf] issue e5f6g7h8 (type:task) is an orphaned leaf with no par
 Warnings: 1
 ```
 
-Where `--branch-drift` and `--leases` print is specified under
+Where `--leases` prints is specified under
 [`jit validate`](cli-commands.md#jit-validate).
 
 Error-severity rule findings print with a leading `error [<rule>]`, warnings with
@@ -496,14 +497,14 @@ repository its repairs leave). It signals findings by exiting non-zero:
   fidelity checks. A `--scope` error finding reports the same way.
 - **Declaration and document findings** — `gate-definition`, `gate-preset`,
   `enforcement-drift`, and error-severity `document-link` findings.
-- **Check failures** under `--explain`, `--branch-drift`, or `--leases`.
+- **Check failures** under `--explain` or `--leases`.
 - **Unloadable configuration** — `config.toml` syntax, an unknown key, an
   invalid value or `[item_kinds]` table, or an invalid `templates.toml` or
   `invariants.toml`. Every other command refuses to open such a repository;
   `jit validate` reports the failure, in every mode, as its one `config` finding.
 
 It fails as a usage error when `--dry-run` is given without `--fix`, and on the
-hidden `--divergence` stub, which errors and redirects to `--branch-drift` or
+hidden `--divergence` stub, which errors and redirects to
 `jit query divergence`. It fails as not-found when the positional issue id or the
 `--scope` container does not resolve. A rule pass that fails, such as a rule
 reading a planning document that is missing, fails every view with that error

@@ -174,8 +174,7 @@ otherwise it retries. After bounded attempts it returns `RETRYABLE_CONFLICT`:
 retry the read, and run `jit recover` if a pending redo record persists. These
 commands read through the driver:
 
-- `jit validate`, except `--fix` without `--dry-run`, `--branch-drift` and
-  `--leases`
+- `jit validate`, except `--fix` without `--dry-run` and `--leases`
 - `jit issue batch-create --dry-run`
 - `jit profile apply --dry-run` and `jit profile diff`
 - `jit profile add --dry-run` and `jit profile pack --dry-run`
@@ -341,8 +340,7 @@ discovery. JIT classifies the selected data root by its Git checkout:
   `jit validate --leases` enumerate. The claims control plane and checkout
   identities live in the data root's `control/` for a store repository, and in
   the invoking code repository's Git directory for a data root outside every
-  repository. JIT reads no history of a store repository, so `jit hooks install`
-  refuses with `REQUIRES_GIT`. A relocated store belongs to no linked checkout,
+  repository. JIT reads no history of a store repository. A relocated store belongs to no linked checkout,
   so the [linked-checkout write policy](configuration.md#write_policy) never
   refuses a write to it, and no primary-store read fallback or store divergence
   applies.
@@ -382,10 +380,8 @@ directory and code root, before any checker starts or any gate run is recorded.
 An invocation outside every Git checkout is not refused by this check.
 
 Gate runs record the code checkout's commit and branch at checker launch and
-are stored in the resolved data root, shared across its checkouts. Explicit branch-drift
-validation and worktree-relative documents also use the code checkout. The
-history guard for gate-registry mutations uses the data repository's history;
-a relocated data root has none and does not inherit the code checkout's history.
+are stored in the resolved data root, shared across its checkouts.
+Worktree-relative documents also use the code checkout.
 Claims coordination uses the data root's `control/` for a store repository and
 the Git common directory of the invoking checkout for a data root outside every
 repository, as [the control-plane reference](#the-gitjit-control-plane)

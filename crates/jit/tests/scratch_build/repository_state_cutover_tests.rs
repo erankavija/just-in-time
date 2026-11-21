@@ -477,7 +477,7 @@ type WriteClass = (&'static str, &'static [&'static str], &'static str);
 /// Writes whose target lies outside repository state, each class recognised by
 /// the shape that fixes its target: any one of its markers in the writing
 /// function's code.
-const NON_REPOSITORY_WRITES: [WriteClass; 9] = [
+const NON_REPOSITORY_WRITES: [WriteClass; 8] = [
     (
         "advisory lock",
         &[
@@ -512,12 +512,6 @@ const NON_REPOSITORY_WRITES: [WriteClass; 9] = [
         "the identity file is machine-local and names one checkout, not repository content",
     ),
     (
-        "git directory",
-        &["git_dir"],
-        "hooks and the identity of a checkout over an external store live in the git \
-         directory, which no repository root contains",
-    ),
-    (
         "export",
         &["ExternalExportPath", "tempfile::"],
         "an export destination is proven outside both roots before it is typed, and an \
@@ -542,7 +536,7 @@ const NON_REPOSITORY_WRITES: [WriteClass; 9] = [
 /// identity, debris, server-state, and data-root control-file targets live
 /// inside the data root, where creating a parent directory can create the root
 /// itself.
-const OUTSIDE_ROOT_WRITES: [&str; 3] = ["claims control plane", "git directory", "build script"];
+const OUTSIDE_ROOT_WRITES: [&str; 2] = ["claims control plane", "build script"];
 
 /// Directory creations inside a repository root whose target is never the
 /// data root itself.

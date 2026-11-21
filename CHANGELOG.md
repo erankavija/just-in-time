@@ -70,6 +70,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   removed. `jit init` writes `.jit/gates.toml` and `.jit/invariants.toml` as
   comment-only files, so an appended `[[gates]]` or `[[invariants]]` table
   extends them.
+- Removed `jit validate --branch-drift`, the shipped pre-commit hook and
+  `jit hooks install`; jit compares no branches. Run
+  `git merge-base --is-ancestor <base> HEAD` to check that a branch contains
+  `<base>`. A hook installed earlier stays in `.git/hooks/` until removed.
 - The `gate_definition_created`, `gate_definition_updated` and
   `gate_definition_removed` events are no longer emitted or accepted. An
   existing `.jit/events.jsonl` carrying them must drop those lines, the same

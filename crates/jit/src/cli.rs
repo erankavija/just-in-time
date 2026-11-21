@@ -191,7 +191,7 @@ pub struct ValidateArgs {
     /// whole-repo rules.
     /// Exits 4 with findings shown when an enforcing rule fails, 0 when
     /// clean. Mutually exclusive with a positional id and with
-    /// `--fix`/`--branch-drift`/`--leases`/`--explain`.
+    /// `--fix`/`--leases`/`--explain`.
     #[arg(long, value_name = "ID")]
     pub scope: Option<String>,
 
@@ -209,14 +209,7 @@ pub struct ValidateArgs {
     #[arg(long)]
     pub dry_run: bool,
 
-    /// Validate that git's `origin/main` is an ancestor of the current
-    /// branch, so the branch still sits on top of it. This is the git
-    /// concern; membership labels the DAG does not back are reported by
-    /// `jit query divergence`. Requires git.
-    #[arg(long)]
-    pub branch_drift: bool,
-
-    /// Hidden stub: fails with a hint naming `--branch-drift`
+    /// Hidden stub: fails with a hint naming `jit query divergence`
     #[arg(long, hide = true)]
     pub divergence: bool,
 
@@ -316,10 +309,6 @@ pub enum Commands {
     /// Display and manage git worktree context for parallel work.
     #[command(subcommand)]
     Worktree(WorktreeCommands),
-
-    /// Git hooks installation and management
-    #[command(subcommand)]
-    Hooks(HooksCommands),
 
     /// Addressable structured item commands
     ///
@@ -1662,25 +1651,6 @@ pub enum WorktreeCommands {
     },
 }
 
-/// Git hooks commands
-#[derive(Debug, Subcommand)]
-pub enum HooksCommands {
-    /// Install the git hook for branch-drift validation
-    ///
-    /// Copies the hook template to .git/hooks/ and makes it executable.
-    ///
-    /// Hook installed:
-    ///   - pre-commit: Validates branch drift before commit
-    ///
-    /// No hook checks leases: they are enforced when a mutation is written, so a
-    /// hand edit of an issue record is not caught at commit.
-    ///
-    /// Examples:
-    ///   jit hooks install          # Install hooks
-    ///   jit hooks install --json   # JSON output
-    Install,
-}
-
 /// Repository profile commands.
 #[derive(Debug, Subcommand)]
 pub enum ProfileCommands {
@@ -1837,7 +1807,6 @@ impl Commands {
             Self::Doc(command) => command.requires_recovery_dispatch(),
             Self::Config(command) => command.requires_recovery_dispatch(),
             Self::Claim(command) => command.requires_recovery_dispatch(),
-            Self::Hooks(command) => command.requires_recovery_dispatch(),
             Self::Project(command) => command.requires_recovery_dispatch(),
             Self::Validate(args) => args.fix && !args.dry_run,
             Self::Serve(args) => !args.status,
@@ -1868,7 +1837,6 @@ impl Commands {
             Self::Config(command) => command.coordinates_claims_first(),
             Self::Claim(command) => command.coordinates_claims_first(),
             Self::Worktree(command) => command.coordinates_claims_first(),
-            Self::Hooks(command) => command.coordinates_claims_first(),
             Self::Item(command) => command.coordinates_claims_first(),
             Self::Project(command) => command.coordinates_claims_first(),
             Self::Recover | Self::Apply(_) => true,
@@ -1954,14 +1922,6 @@ impl ClaimCommands {
             | Self::Heartbeat { .. }
             | Self::ForceEvict { .. } => true,
             Self::Status { .. } | Self::List { .. } => false,
-        }
-    }
-}
-
-impl HooksCommands {
-    fn requires_recovery_dispatch(&self) -> bool {
-        match self {
-            Self::Install { .. } => true,
         }
     }
 }
@@ -2080,14 +2040,6 @@ impl WorktreeCommands {
     }
 }
 
-impl HooksCommands {
-    fn coordinates_claims_first(&self) -> bool {
-        match self {
-            Self::Install { .. } => false,
-        }
-    }
-}
-
 impl ItemCommands {
     fn coordinates_claims_first(&self) -> bool {
         match self {
@@ -2134,7 +2086,6 @@ mod recovery_dispatch_tests {
         "graph deps",
         "graph rdeps",
         "graph tree",
-        "hooks install",
         "init",
         "issue batch-create",
         "issue claim",
@@ -2336,7 +2287,6 @@ mod recovery_dispatch_tests {
             rule: None,
             fix: true,
             dry_run: false,
-            branch_drift: false,
             divergence: false,
             leases: false,
         })

@@ -427,8 +427,8 @@ dependency deletion, type and derived-state repairs, transitive reduction by
 `jit validate --fix` and replay
 of already-committed work by `jit recover`.
 
-Enforcement happens when a mutation is written; no git hook checks leases, so a
-hand edit of an issue record is not caught at commit.
+Enforcement happens when jit writes a mutation, so a hand edit of an issue
+record is not checked.
 
 #### `write_policy`
 

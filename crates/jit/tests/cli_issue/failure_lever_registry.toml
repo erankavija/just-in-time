@@ -445,14 +445,6 @@ expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
-path = "hooks install"
-argv = ["hooks", "install", "--json"]
-setup = ["init", "git:absent"]
-expected_failure = "This command requires a git repository"
-expected_code = "REQUIRES_GIT"
-confirmation = "invoked"
-
-[[arms]]
 path = "serve"
 argv = ["serve", "--json"]
 setup = ["init", "malformed-server-pid-file"]

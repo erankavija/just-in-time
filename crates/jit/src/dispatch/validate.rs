@@ -18,7 +18,6 @@ fn validate<S: HandlerStore>(
         explain,
         fix,
         dry_run,
-        branch_drift,
         divergence,
         leases,
         scope,
@@ -27,7 +26,6 @@ fn validate<S: HandlerStore>(
     if divergence {
         anyhow::bail!(crate::errors::InvalidArgumentError::new(
             "`--divergence` is not a `jit validate` flag. Use \
-             `jit validate --branch-drift` for git branch drift, or \
              `jit query divergence` for membership labels the DAG does \
              not back."
         ));
@@ -39,18 +37,16 @@ fn validate<S: HandlerStore>(
         ));
     }
 
-    if scope.is_some()
-        && (id.is_some() || fix || branch_drift || leases || explain || rule.is_some())
-    {
+    if scope.is_some() && (id.is_some() || fix || leases || explain || rule.is_some()) {
         anyhow::bail!(crate::errors::InvalidArgumentError::new(
             "`--scope` cannot be combined with a positional id or with \
-             `--fix`/`--branch-drift`/`--leases`/`--explain`/`--rule`",
+             `--fix`/`--leases`/`--explain`/`--rule`",
         ));
     }
 
-    if rule.is_some() && (fix || branch_drift || leases || explain) {
+    if rule.is_some() && (fix || leases || explain) {
         anyhow::bail!(crate::errors::InvalidArgumentError::new(
-            "`--rule` cannot be combined with `--fix`/`--branch-drift`/`--leases`/`--explain`",
+            "`--rule` cannot be combined with `--fix`/`--leases`/`--explain`",
         ));
     }
     if rule.is_some() && id.is_none() {
@@ -59,9 +55,9 @@ fn validate<S: HandlerStore>(
         ));
     }
 
-    if id.is_some() && (fix || branch_drift || leases) {
+    if id.is_some() && (fix || leases) {
         anyhow::bail!(
-            "`--fix`/`--branch-drift`/`--leases` cannot be combined with a \
+            "`--fix`/`--leases` cannot be combined with a \
              positional issue id (they are repo-wide)"
         );
     }
@@ -124,42 +120,23 @@ fn validate<S: HandlerStore>(
         return Ok(validation_findings(report, ValidationMode::Issue));
     }
 
-    if branch_drift || leases {
-        let mut validations = Vec::new();
-
-        if branch_drift {
-            match ctx.executor.validation().validate_branch_drift() {
-                Ok(()) => {
-                    validations.push(ValidationCheck::new("branch_drift", true, String::new()))
-                }
-                Err(error) => {
-                    let message = error.to_string();
-                    validations.push(ValidationCheck::new("branch_drift", false, message));
-                }
+    if leases {
+        let check = match ctx.executor.validation().validate_leases() {
+            Ok(invalid_leases) if invalid_leases.is_empty() => {
+                ValidationCheck::new("leases", true, String::new())
             }
-        }
-
-        if leases {
-            match ctx.executor.validation().validate_leases() {
-                Ok(invalid_leases) if invalid_leases.is_empty() => {
-                    validations.push(ValidationCheck::new("leases", true, String::new()));
-                }
-                Ok(invalid_leases) => {
-                    let message = format!(
-                        "Found {} invalid lease(s):\n{}",
-                        invalid_leases.len(),
-                        invalid_leases.join("\n\n")
-                    );
-                    validations.push(ValidationCheck::new("leases", false, message));
-                }
-                Err(error) => {
-                    let message = format!("Error: {error}");
-                    validations.push(ValidationCheck::new("leases", false, message));
-                }
+            Ok(invalid_leases) => {
+                let message = format!(
+                    "Found {} invalid lease(s):\n{}",
+                    invalid_leases.len(),
+                    invalid_leases.join("\n\n")
+                );
+                ValidationCheck::new("leases", false, message)
             }
-        }
+            Err(error) => ValidationCheck::new("leases", false, format!("Error: {error}")),
+        };
 
-        let response = ValidationChecksResponse::new(validations);
+        let response = ValidationChecksResponse::new(vec![check]);
         let message = if response.valid {
             "Validation passed".to_owned()
         } else {
@@ -330,7 +307,7 @@ command_group! {
     leaves: {
         "validate" => args => validate(args)
             raises [RetryableConflict]
-            findings ValidationFailed "Repository, scope, issue, selected-rule, or explanation validation reported error-severity findings, or a `--branch-drift` or `--leases` check failed or could not run." -> ValidateResponse
+            findings ValidationFailed "Repository, scope, issue, selected-rule, or explanation validation reported error-severity findings, or the `--leases` check failed or could not run." -> ValidateResponse
             as union [
                 RuleReport,
                 crate::validation::report::ExplainReport,

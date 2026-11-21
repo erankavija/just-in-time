@@ -589,22 +589,6 @@ fn test_validate_scope_with_only_warnings_prints_findings_without_pass_line_and_
 }
 
 #[test]
-fn test_validate_id_with_branch_drift_is_rejected() {
-    // Finding #2: `--branch-drift` is repo-wide and incompatible with a positional id.
-    let cli = JitCli::with_repository(
-        profiled_repository_fixture(super::DEFAULT_PACKAGE, "packages").unwrap(),
-    );
-    append_rules(&cli, EPIC_NEEDS_COMPONENT);
-    let id = cli.create_issue(COMPLIANT_EPIC).unwrap();
-    cli.command(["validate", &id, "--branch-drift"])
-        .assert()
-        .failure()
-        .stderr(predicate::str::contains(
-            "cannot be combined with a positional",
-        ));
-}
-
-#[test]
 fn test_validate_id_with_leases_is_rejected() {
     // Finding #2: `--leases` is repo-wide and incompatible with a positional id.
     let cli = JitCli::with_repository(

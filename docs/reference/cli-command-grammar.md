@@ -22,7 +22,7 @@ The command line is `jit <noun> <verb> [arguments] [flags]`.
 
 - A **noun** is a subcommand group naming a domain entity or subsystem: `issue`,
   `gate`, `dep`, `doc`, `graph`, `query`, `claim`, `config`,
-  `worktree`, `hooks`, `item`, `project`, `profile`, and `apply`'s target. Nouns
+  `worktree`, `item`, `project`, `profile`, and `apply`'s target. Nouns
   are singular (`issue`, not `issues`).
 - A **verb** is the action on that noun: `create`, `show`, `list`, `update`,
   `add`, `remove`, `evaluate`, `acquire`. Verbs are imperative and shared

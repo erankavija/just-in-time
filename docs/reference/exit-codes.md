@@ -35,7 +35,7 @@ Most commands draw only from the global taxonomy above. The rows below identify 
 | `*` | `11` | A lock wait expired while another jit process held the lock (`JIT_LOCK_TIMEOUT`); the command changed nothing and may be retried. |  |
 | `*` | `141` | A downstream reader closed the pipe while jit was still writing. | yes |
 | `apply, dep add` | `4` | A dependency cycle exists or would be created; the error names its issues in order. Repository or domain validation failed. |  |
-| `claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict, hooks install` | `10` | The command requires Git. |  |
+| `claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict` | `10` | The command requires Git. |  |
 | `doc list, doc dir, gate evaluate, graph deps, graph rdeps, graph tree, profile diff, profile apply, profile pack, profile add, query available, query blocked, query count, query divergence, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, validate` | `12` | The repository changed or is busy; retry. If a pending redo record persists, run `jit recover`. |  |
 | `gate evaluate` | `4` | A quality-gate checker did not pass. |  |
 | `profile diff` | `4` | The difference report found targets or final validation that prevent publication. | yes |
@@ -47,6 +47,6 @@ Most commands draw only from the global taxonomy above. The rows below identify 
 | `issue update, issue claim, issue claim-next` | `4` | Unfinished dependencies block the operation. Repository or domain validation failed. |  |
 | `issue delete` | `2` | Issue deletion lacks the required operator confirmation. |  |
 | `serve` | `1` | The foreground server process exited with a failure status. |  |
-| `validate` | `4` | Repository, scope, issue, selected-rule, or explanation validation reported error-severity findings, or a `--branch-drift` or `--leases` check failed or could not run. | yes |
+| `validate` | `4` | Repository, scope, issue, selected-rule, or explanation validation reported error-severity findings, or the `--leases` check failed or could not run. | yes |
 
 For the full `jit gate evaluate` verdict taxonomy and the `--json` `verdict` field, see [the gate command reference](cli-commands.md).

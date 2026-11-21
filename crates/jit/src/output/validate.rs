@@ -114,7 +114,7 @@ impl ValidationCheck {
     }
 }
 
-/// Response for `--branch-drift`, `--leases`, or both.
+/// Response for `--leases`.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ValidationChecksResponse {
     pub valid: bool,
@@ -135,10 +135,7 @@ impl ValidationChecksResponse {
             .validations
             .iter()
             .filter(|check| !check.valid)
-            .map(|check| match check.validation.as_str() {
-                "branch_drift" => "branch drift",
-                _ => "leases",
-            })
+            .map(|check| check.validation.as_str())
             .collect();
         SummaryLine::new(format!("Validation failed: {}", failed.join(", ")))
     }
@@ -149,11 +146,6 @@ impl ValidationChecksResponse {
         self.validations
             .iter()
             .filter_map(|check| match (check.validation.as_str(), check.valid) {
-                ("branch_drift", true) => Some("Branch is up-to-date with origin/main".to_owned()),
-                ("branch_drift", false) => Some(format!(
-                    "Branch-drift validation failed:\n{}",
-                    check.message
-                )),
                 ("leases", true) => Some("All active leases are valid".to_owned()),
                 ("leases", false) => Some(match check.message.strip_prefix("Error: ") {
                     Some(error) => format!("Lease validation error: {error}"),
@@ -316,43 +308,26 @@ mod tests {
     }
 
     #[test]
-    fn test_checks_report_prints_every_failed_check_on_stdout_and_keeps_details_off_stderr() {
-        let (stdout, stderr) = streams(ValidationChecksResponse::new(vec![
-            failing("branch_drift", "diverged\nFix: git rebase origin/main"),
-            failing("leases", "Found 1 invalid lease(s):\nlease-a"),
-        ]));
+    fn test_checks_report_prints_failed_check_details_on_stdout_and_keeps_them_off_stderr() {
+        let (stdout, stderr) = streams(ValidationChecksResponse::new(vec![failing(
+            "leases",
+            "Found 1 invalid lease(s):\nlease-a",
+        )]));
 
-        assert!(stdout.contains("diverged\nFix: git rebase origin/main"));
         assert!(stdout.contains("Found 1 invalid lease(s):\nlease-a"));
-        assert!(
-            !stderr.contains("diverged") && !stderr.contains("lease-a"),
-            "{stderr:?}"
-        );
+        assert!(!stderr.contains("lease-a"), "{stderr:?}");
         assert!(stderr.ends_with('\n'));
     }
 
     #[test]
-    fn test_checks_report_prints_passed_check_beside_failed_check() {
-        let (stdout, stderr) = streams(ValidationChecksResponse::new(vec![
-            ValidationCheck::new("branch_drift", true, String::new()),
-            failing("leases", "Error: unreadable"),
-        ]));
+    fn test_checks_report_prints_check_error_on_stdout_and_keeps_it_off_stderr() {
+        let (stdout, stderr) = streams(ValidationChecksResponse::new(vec![failing(
+            "leases",
+            "Error: unreadable",
+        )]));
 
-        assert!(stdout.contains("Branch is up-to-date with origin/main"));
         assert!(stdout.contains("Lease validation error: unreadable"));
         assert!(!stderr.contains("unreadable"), "{stderr:?}");
-    }
-
-    #[test]
-    fn test_checks_report_prints_failed_branch_drift_beside_passed_leases() {
-        let (stdout, stderr) = streams(ValidationChecksResponse::new(vec![
-            failing("branch_drift", "diverged"),
-            ValidationCheck::new("leases", true, String::new()),
-        ]));
-
-        assert!(stdout.contains("diverged"));
-        assert!(stdout.contains("All active leases are valid"));
-        assert!(!stderr.contains("diverged"), "{stderr:?}");
     }
 
     #[test]

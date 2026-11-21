@@ -1607,48 +1607,6 @@ impl<S: IssueStore> ValidationOps<'_, S> {
         })
     }
 
-    /// Validate that the branch still sits on top of `origin/main`.
-    ///
-    /// Compares the merge-base of HEAD and `origin/main` against the
-    /// `origin/main` commit: they agree exactly when `origin/main` is an
-    /// ancestor of HEAD. This is git branch drift, a concern separate from the
-    /// membership-label-vs-DAG divergence that `jit query divergence` reports.
-    ///
-    /// # Returns
-    /// Ok(()) when the branch is up-to-date, Err naming both commits and the
-    /// rebase that reconciles them when it has drifted.
-    pub fn validate_branch_drift(&self) -> Result<()> {
-        use crate::storage::git::BaseComparison;
-
-        let checkout = self
-            .exec
-            .require_worktree_paths()?
-            .code_checkout()
-            .context("branch drift validation requires a git repository")?;
-        match checkout.compare_with_base("origin/main")? {
-            BaseComparison::BaseUnresolved => {
-                anyhow::bail!("origin/main does not resolve to a commit")
-            }
-            BaseComparison::NoMergeBase => {
-                anyhow::bail!("HEAD shares no history with origin/main")
-            }
-            BaseComparison::Compared {
-                merge_base,
-                base_commit,
-            } if merge_base != base_commit => {
-                anyhow::bail!(
-                    "Branch has diverged from origin/main\n\
-                     Merge base: {}\n\
-                     Main commit: {}\n\
-                     Fix: git rebase origin/main",
-                    merge_base.as_str(),
-                    base_commit.as_str()
-                )
-            }
-            BaseComparison::Compared { .. } => Ok(()),
-        }
-    }
-
     /// Validate all active leases are consistent and not stale.
     ///
     /// Checks every lease record for:
@@ -1782,27 +1740,6 @@ fn recorded_worktree_ids(
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn test_validate_branch_drift_uses_selected_code_checkout() {
-        use crate::test_harness::git::GitRepository;
-        let outer = tempfile::tempdir().unwrap();
-        let data = GitRepository::init(outer.path().join("data"));
-        let code = GitRepository::init(outer.path().join("code"));
-        data.write("data", "data")
-            .commit("data history without origin/main");
-        code.write("code", "code").commit("code history");
-        code.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
-        let paths = crate::storage::WorktreePaths::detect_for_data_root(
-            &data.root().join(".jit"),
-            data.root(),
-        )
-        .unwrap()
-        .with_worktree_root(code.root())
-        .unwrap();
-        let executor = crate::commands::test_helpers::setup().with_worktree_paths(paths);
-        assert!(executor.validation().validate_branch_drift().is_ok());
-    }
-
     use super::*;
     use crate::commands::test_helpers::{seed_issue, MemoryDeclarations};
     use crate::repository_state::VirtualPath;

@@ -250,7 +250,6 @@ pub fn dispatch(
         Commands::Doc(command) => doc::dispatch(command, ctx()?, out, err),
         Commands::Query(args) => query::dispatch(args, ctx()?, out, err),
         Commands::Config(command) => config::dispatch(command, ctx()?, out, err),
-        Commands::Hooks(command) => hooks::dispatch(command, ctx()?, out, err),
         Commands::Item(command) => item::dispatch(command, ctx()?, out, err),
         Commands::Project(command) => project::dispatch(command, ctx()?, out, err),
         Commands::Status => query::status::dispatch((), ctx()?, out, err),
@@ -386,7 +385,6 @@ pub const REGISTERED_GROUPS: &[RegisteredGroup] = &[
     doc::GROUP,
     gate::GROUP,
     graph::GROUP,
-    hooks::GROUP,
     init::GROUP,
     profile::GROUP,
     query::GROUP,
@@ -570,7 +568,6 @@ pub mod dep;
 pub mod doc;
 pub mod gate;
 pub mod graph;
-pub mod hooks;
 pub mod init;
 pub mod issue;
 pub mod item;
