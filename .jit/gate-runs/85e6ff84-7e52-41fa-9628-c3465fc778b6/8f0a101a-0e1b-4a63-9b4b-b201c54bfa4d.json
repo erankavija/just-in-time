@@ -1,0 +1,41 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "c7b758fe8cc221d24a63495325b50eb7373da02b",
+  "completed_at": "2026-11-21T23:47:26.101403818Z",
+  "duration_ms": 105379,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "advisory",
+        "file": "crates/jit/src/dispatch/issue.rs",
+        "id": "F1",
+        "line": 226,
+        "origin": "issue-impact",
+        "references": [
+          "@/invariant/essential-code-prose"
+        ],
+        "severity": "low",
+        "summary": "Remove the redundant comment above SLUG_OPTION; it restates the constant's name and literal value."
+      }
+    ],
+    "summary": "REQ-01 through REQ-03 are satisfied; one isolated prose advisory remains.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "85e6ff84-7e52-41fa-9628-c3465fc778b6",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "8f0a101a-0e1b-4a63-9b4b-b201c54bfa4d",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T23:45:40.722229843Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:85e6ff84 — 26209a8c6b1b, 998fa47604fc; individual patches inspected\nPolicy sources: AGENTS.md; no subtree AGENTS.md found\nResolved items: @/invariant/architecture-dependency-direction, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/semantic-test-assertions, @/invariant/shared-test-contracts, @/invariant/one-computation → .jit/invariants.toml; @/gate/jit-validate → .jit/gates.toml\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T23:43:48.852389781+00:00; supplied ancestry covers both commits; current code-review pending, exit none\nTruncation recovery: narrower reads of domain/issue_documents.rs, commands/batch_create.rs, and dispatch/issue.rs recovered relevant evidence; unrelated document-directory helpers excluded\n\n1. **F1 — Low; advisory; issue-impact.** [crates/jit/src/dispatch/issue.rs:226](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/dispatch/issue.rs:226): The new `SLUG_OPTION` comment repeats the constant’s name and literal value without adding a contract or rationale. Remove this isolated redundant comment under `@/invariant/essential-code-prose`.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"REQ-01 through REQ-03 are satisfied; one isolated prose advisory remains.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"Remove the redundant comment above SLUG_OPTION; it restates the constant's name and literal value.\",\"file\":\"crates/jit/src/dispatch/issue.rs\",\"line\":226,\"references\":[\"@/invariant/essential-code-prose\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

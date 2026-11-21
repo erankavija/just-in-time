@@ -1,23 +1,38 @@
 {
-  "assignee": null,
+  "assignee": "agent:graph-lead",
+  "claimed_at": "2026-11-21T23:33:38.932407784Z",
   "context": {},
   "created_at": "2026-11-21T23:32:45.309612255Z",
   "dependencies": [],
   "description": "The error for creating a breakable container without a slug names the option that fixes it.\n\n## Background\n\nSince cd1da611, `jit issue create --label type:epic --title x` fails with `issue of breakable type 'epic' has no slug`. The message states the rule and leaves the caller to find `--slug`, or the `slug` field of a batch definition.\n\n## Success Criteria\n\n- [hard] REQ-01: The error of `jit issue create` and of a type change names `--slug <slug>` and the expected form (lowercase kebab-case), in human and JSON output.\n- [hard] REQ-02: The error of `jit issue batch-create` names the `slug` field and the definition that lacks it.\n- [hard] REQ-03: The rule stays in the one function that owns it; the message's option name is supplied by the layer that parsed the input (`@/inv/architecture-dependency-direction`).\n\n## Notes\n\n- Found by the friction-audit lead.\n",
   "documents": [],
+  "done_at": "2026-11-21T23:47:26.217676649Z",
   "first_ready_at": "2026-11-21T23:32:45.309612255Z",
   "gates_required": [
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "32ddb3e0-84ba-48c9-b36e-f472b2f44ae9",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:45:40.584329414Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "8f0a101a-0e1b-4a63-9b4b-b201c54bfa4d",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:47:26.104513896Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "85e6ff84-7e52-41fa-9628-c3465fc778b6",
   "labels": [
     "type:bug",
     "milestone:v1.0"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "done",
   "title": "The missing-slug error names the option that supplies one",
-  "updated_at": "2026-11-21T23:32:45.309612255Z"
+  "updated_at": "2026-11-21T23:47:26.217676649Z"
 }
