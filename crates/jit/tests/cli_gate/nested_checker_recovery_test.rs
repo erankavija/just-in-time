@@ -80,10 +80,7 @@ fn test_gate_evaluate_allows_nested_mutating_jit() {
 #[test]
 fn test_unrelated_process_still_respects_bootstrap_lock() {
     let cli = JitCli::initialised().unwrap();
-    let lock = jit::storage::RepoWriteLock::for_lock_path(
-        cli.root().join(".jit-bootstrap.lock"),
-        Duration::from_secs(1),
-    );
+    let lock = jit::storage::RepoWriteLock::for_directory(cli.root(), Duration::from_secs(1));
     let _guard = lock.acquire().unwrap();
 
     cli.command_with_env(

@@ -45,7 +45,7 @@ impl std::fmt::Display for LockMode {
 pub struct LockTimeout {
     /// The access that was being waited for.
     pub mode: LockMode,
-    /// The lock file the caller was queued on.
+    /// The lock file or directory the caller was queued on.
     pub path: PathBuf,
     /// The wait that expired.
     pub waited: Duration,
@@ -114,7 +114,7 @@ const LOCK_FILE_ATTEMPTS: usize = 8;
 /// every attempt, or a reentry into a held lock whose file was replaced.
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "Lock file {} was replaced at its path, so a lock on the replaced file guards nothing",
+    "Lock path {} was replaced at its path, so a lock on the replaced target guards nothing",
     path.display()
 )]
 pub struct LockFileReplaced {
@@ -131,10 +131,11 @@ pub(crate) type LockDirOpener = Arc<dyn Fn() -> Result<cap_std::fs::Dir> + Send 
 /// lock.
 type OpenLockFile<'a> = &'a dyn Fn() -> Result<Option<(File, Option<cap_std::fs::Dir>)>>;
 
-/// Where a lock file lives; reopened the same way to compare identities.
+/// Where a lock file or directory lives; reopened the same way to compare
+/// identities.
 #[derive(Clone)]
 enum LockSite {
-    /// An ambient path, opened following links.
+    /// An ambient path to a lock file or directory, opened following links.
     Path(PathBuf),
     /// `path`'s leaf in the directory `open_dir` yields, opened without
     /// following a link; `path` names it in errors.
@@ -400,6 +401,23 @@ impl FileLocker {
         )
     }
 
+    /// Acquire a `mode` lock on the directory at `path` itself, opened
+    /// read-only, so the lock creates nothing and needs no write access.
+    ///
+    /// The lock excludes exactly as a lock file's does, with the same identity
+    /// guarantee: the guard holds the directory now at `path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `path` cannot be opened or is not a directory, the
+    /// lock cannot be acquired within the timeout, or the directory at `path`
+    /// was replaced on every attempt ([`LockFileReplaced`]).
+    pub fn lock_directory(&self, path: &Path, mode: LockMode) -> Result<LockGuard> {
+        self.wait(LockSite::Path(path.to_path_buf()), mode, &|| {
+            open_directory(path).map(|dir| Some((dir, None)))
+        })
+    }
+
     /// Acquire an exclusive lock on `path`'s leaf in the directory `open_dir`
     /// yields, opening the leaf without following a link; `path` names it in
     /// errors. Each attempt, and [`LockGuard::is_current`], reopens the
@@ -591,6 +609,18 @@ impl FileLocker {
             });
         None
     }
+}
+
+/// Open the directory at `path` read-only for locking.
+fn open_directory(path: &Path) -> Result<File> {
+    let context = || format!("Failed to open directory for locking: {}", path.display());
+    let file = File::open(path).with_context(context)?;
+    anyhow::ensure!(
+        file.metadata().with_context(context)?.is_dir(),
+        "{} is not a directory",
+        path.display()
+    );
+    Ok(file)
 }
 
 /// Open `leaf` in `dir` read-write, creating it, without following a link.
@@ -1306,5 +1336,126 @@ mod tests {
         std::fs::write(&lock_path, b"").unwrap();
 
         assert!(!guard.is_current().unwrap());
+    }
+
+    /// Whether a caller with its own open file description can take an
+    /// exclusive lock on the directory at `path` right now.
+    fn is_directory_free(path: &Path) -> bool {
+        FileLocker::new(EXPIRING_LOCK_WAIT)
+            .lock_directory(path, LockMode::Exclusive)
+            .is_ok()
+    }
+
+    /// Each locker opens its own descriptor, so the refusals below come from
+    /// the OS lock on the directory rather than from shared in-process state.
+    #[test]
+    fn test_lock_directory_excludes_an_independent_locker_while_held_exclusively() {
+        let temp_dir = TempDir::new().unwrap();
+        let held = FileLocker::new(EXPIRING_LOCK_WAIT)
+            .lock_directory(temp_dir.path(), LockMode::Exclusive)
+            .unwrap();
+
+        let contender = FileLocker::new(EXPIRING_LOCK_WAIT);
+        for mode in [LockMode::Exclusive, LockMode::Shared] {
+            assert!(
+                contender
+                    .lock_directory(temp_dir.path(), mode)
+                    .err()
+                    .is_some_and(|error| is_lock_timeout(&error)),
+                "a {mode} request is refused while the directory is held exclusively"
+            );
+        }
+
+        drop(held);
+        assert!(contender
+            .lock_directory(temp_dir.path(), LockMode::Exclusive)
+            .is_ok());
+    }
+
+    #[test]
+    fn test_lock_directory_grants_shared_holds_together_and_refuses_exclusive_while_any_is_live() {
+        let temp_dir = TempDir::new().unwrap();
+        let shared = |_| {
+            FileLocker::new(EXPIRING_LOCK_WAIT)
+                .lock_directory(temp_dir.path(), LockMode::Shared)
+                .unwrap()
+        };
+        let holds: Vec<_> = (0..2).map(shared).collect();
+
+        assert!(
+            !is_directory_free(temp_dir.path()),
+            "an exclusive request is refused while shared holds are live"
+        );
+        drop(holds);
+        assert!(is_directory_free(temp_dir.path()));
+    }
+
+    /// The lock opens the directory read-only, so it adds no entry and needs
+    /// no write access to it.
+    #[test]
+    fn test_lock_directory_creates_nothing_in_a_directory_it_cannot_write() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp_dir = TempDir::new().unwrap();
+        let locked = temp_dir.path().join("read-only");
+        std::fs::create_dir(&locked).unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
+        assert_write_is_denied(&locked.join("probe"));
+
+        for mode in [LockMode::Exclusive, LockMode::Shared] {
+            let guard = FileLocker::new(EXPIRING_LOCK_WAIT)
+                .lock_directory(&locked, mode)
+                .unwrap();
+            assert!(guard.is_current().unwrap(), "{mode}");
+        }
+        assert_eq!(std::fs::read_dir(&locked).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn test_lock_directory_fails_when_the_path_is_not_a_directory() {
+        let temp_dir = TempDir::new().unwrap();
+        let file_path = temp_dir.path().join("plain");
+        std::fs::write(&file_path, b"").unwrap();
+
+        let error = FileLocker::new(EXPIRING_LOCK_WAIT)
+            .lock_directory(&file_path, LockMode::Exclusive)
+            .unwrap_err();
+
+        assert!(!is_lock_timeout(&error), "{error:#}");
+    }
+
+    #[test]
+    fn test_lock_directory_relocks_the_current_directory_when_it_is_replaced_before_locking() {
+        let temp_dir = TempDir::new().unwrap();
+        let locked = temp_dir.path().join("locked");
+        let displaced = temp_dir.path().join("displaced");
+        std::fs::create_dir(&locked).unwrap();
+        let (hook, opens) = once({
+            let (locked, displaced) = (locked.clone(), displaced.clone());
+            move || {
+                std::fs::rename(&locked, &displaced).unwrap();
+                std::fs::create_dir(&locked).unwrap();
+            }
+        });
+
+        let guard = with_open_hook(hook, || {
+            FileLocker::new(EXPIRING_LOCK_WAIT).lock_directory(&locked, LockMode::Exclusive)
+        })
+        .unwrap();
+
+        assert_eq!(
+            opens.load(Ordering::SeqCst),
+            2,
+            "acquisition reopened the path"
+        );
+        assert!(guard.is_current().unwrap());
+        assert!(
+            !is_directory_free(&locked),
+            "the directory now at the path is held"
+        );
+        assert!(
+            is_directory_free(&displaced),
+            "the detached directory is not held"
+        );
     }
 }

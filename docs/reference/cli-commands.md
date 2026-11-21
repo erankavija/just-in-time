@@ -266,7 +266,9 @@ Initialization also writes the engine-owned region of `.jit/.gitignore`.
 That region excludes the data root's
 [machine-local state](storage-format.md#directory-structure) from version
 control. Re-init and `jit validate --fix` restore the region while preserving
-authored lines outside it; the adopter's root `.gitignore` is untouched.
+authored lines outside it; the adopter's root `.gitignore` is untouched, since
+jit leaves no machine-local file outside the data root (see
+[the storage format](storage-format.md#directory-structure)).
 
 `--profile <SELECTOR>` applies a profile package as part of initialization.
 Selectors are repeatable and preserve occurrence order; each is a package

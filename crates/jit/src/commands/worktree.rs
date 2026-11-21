@@ -352,13 +352,9 @@ mod tests {
             let _repository = RepoWriteLock::for_storage_root(storage.root(), Duration::ZERO)
                 .acquire()
                 .unwrap();
-            let _bootstrap = RepoWriteLock::for_lock_path(
-                repo.path()
-                    .join(crate::repository_state::BOOTSTRAP_LOCK_FILE),
-                Duration::ZERO,
-            )
-            .acquire()
-            .unwrap();
+            let _bootstrap = RepoWriteLock::for_directory(repo.path(), Duration::ZERO)
+                .acquire()
+                .unwrap();
         }
     }
 

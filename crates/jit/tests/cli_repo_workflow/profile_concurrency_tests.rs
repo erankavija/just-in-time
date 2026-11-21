@@ -122,8 +122,12 @@ fn test_concurrent_profile_apply_contender_never_publishes_a_stale_capture() {
         contention_message.contains("exclusive lock"),
         "{contention}"
     );
+    // The contender queues on the outermost lock, the worktree root directory.
     assert!(
-        contention_message.contains(".jit-bootstrap.lock"),
+        contention_message.contains(&format!(
+            "lock on {} after",
+            repository.root().canonicalize().unwrap().display()
+        )),
         "{contention}"
     );
 

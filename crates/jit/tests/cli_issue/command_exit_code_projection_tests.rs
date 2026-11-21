@@ -246,7 +246,7 @@ fn invoke_unsupported_format(json: bool) -> Vec<Output> {
 fn invoke_expired_lock_wait(json: bool) -> Vec<Output> {
     let cli = JitCli::initialised().unwrap();
     let _held = jit::storage::FileLocker::new(std::time::Duration::from_secs(5))
-        .lock_exclusive(&cli.root().join(".jit-bootstrap.lock"))
+        .lock_directory(cli.root(), jit::storage::LockMode::Exclusive)
         .unwrap();
     let mut command =
         cli.command_with_env(["issue", "create", "Queued"], [("JIT_LOCK_TIMEOUT", "0")]);

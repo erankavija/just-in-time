@@ -75,11 +75,12 @@ each preserving every line outside that region, and the repository's root
 ignore file is neither read nor written. The store's fixed lock set under
 `.jit/` is
 `.repo-write.lock`, `.index.lock` and `.events.lock`; it is
-independent of the number of issues. The repository-sibling
-`.jit-bootstrap.lock` and the control plane's `locks/claims.lock` complete the
-fixed set, and each checkout over a relocated data root adds one
-`worktree.lock` (see [Worktree Identity](#worktree-identity)).
-The `.jit/` storage locks and `.jit-bootstrap.lock` retain
+independent of the number of issues. The control plane's `locks/claims.lock`
+completes the fixed set, and each checkout over a relocated data root adds one
+`worktree.lock` (see [Worktree Identity](#worktree-identity)). Every mutation
+first takes the bootstrap lock, an advisory lock on the data root's parent
+directory itself, opened read-only, so it creates nothing there.
+The `.jit/` storage locks retain
 their inodes for advisory-lock race safety; they are opened with
 create-if-absent semantics and are not unlinked. The claims lock
 `locks/claims.lock` retains its inode by the same rule: no jit command unlinks
@@ -91,8 +92,8 @@ replacements. A reentrant acquisition of a lock its caller already holds fails
 when the held file was replaced. No lock and no
 `worktree.json` write creates `.jit/`; `jit init` alone creates the data root.
 Against an absent data root, acquiring `.repo-write.lock` and recording
-`worktree.json` fail as repository-not-found, and `.jit-bootstrap.lock`, beside
-the data root, is acquired without it. A shared read never makes write
+`worktree.json` fail as repository-not-found, and the bootstrap lock on the
+data root's parent is acquired without it. A shared read never makes write
 access a precondition: where it cannot create or open the lock file for writing
 it opens an existing one read-only, which still excludes a writer, and where no
 regular lock file can be opened at all it reads without an advisory lock and
@@ -105,6 +106,17 @@ Issue reads do not create per-issue lock files. A pending redo record lives in
 the scratch directory `.jit/tmp/` as `redo.record` (see
 [Publication and Recovery](#publication-and-recovery)). All of these are
 runtime state, not part of the versioned data format.
+
+Outside the data root, jit creates no machine-local file in the worktree. The
+files it creates there are:
+
+- `.gitattributes` at the worktree root, written by `jit init` in a Git
+  worktree whose data root it contains; versioned.
+- The files a repository declares for jit to write, such as projection and
+  profile-package targets; versioned.
+- The control plane and a relocated data root's `worktree.json` and
+  `worktree.lock`, inside the Git directory; machine-local, and never in the
+  worktree.
 
 Lease records live in the control plane: under `.git/jit/`, or under
 `.jit/control/` for a store repository. See

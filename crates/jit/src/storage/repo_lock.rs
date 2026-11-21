@@ -2,8 +2,9 @@
 //! file-backed repository-state mutation session.
 //!
 //! The repository lock lives next to the data it guards at
-//! `.jit/.repo-write.lock`, while its repository-sibling bootstrap predecessor
-//! remains available when `.jit/` does not yet exist. Neither requires git
+//! `.jit/.repo-write.lock`. Its bootstrap predecessor locks the data root's
+//! parent directory itself, so it is available when `.jit/` does not yet exist
+//! and leaves no file outside the data root. Neither requires git
 //! (`@/charter/D-4`). A
 //! [`RepositoryStateStore`](crate::storage::RepositoryStateStore) session holds
 //! this chain across recovery, capture, its pre-commit check, and the
@@ -41,12 +42,12 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-/// Process-wide registry of file-backed locks keyed by canonical lock-file path.
+/// Process-wide registry of directory locks keyed by canonical path.
 ///
-/// Two distinct [`RepoWriteLock`] instances over one file serialize on the file
-/// lock and never nest, so a retained holder cannot reenter through a second
+/// Two distinct [`RepoWriteLock`] instances over one directory serialize on the
+/// OS lock and never nest, so a retained holder cannot reenter through a second
 /// instance. Sharing one reentrant instance per path lets independent storage
-/// backends that name the same lock file — for example sessions with different
+/// backends that name the same directory — for example sessions with different
 /// data roots under one worktree, all guarding that worktree's bootstrap
 /// namespace — reenter and serialize in-process rather than deadlock.
 fn shared_lock_registry() -> &'static Mutex<HashMap<PathBuf, Weak<RepoWriteLock>>> {
@@ -55,7 +56,7 @@ fn shared_lock_registry() -> &'static Mutex<HashMap<PathBuf, Weak<RepoWriteLock>
 }
 
 /// Lexically normalize a lock path to a stable registry key, so the same physical
-/// lock file resolves to one entry regardless of `.`/`..` or relative spelling.
+/// directory resolves to one entry regardless of `.`/`..` or relative spelling.
 fn canonical_lock_key(base: &Path, path: &Path) -> Result<PathBuf, RepositoryLayoutError> {
     let relative = if base.is_absolute() {
         RelativeInput::From(base)
@@ -64,6 +65,38 @@ fn canonical_lock_key(base: &Path, path: &Path) -> Result<PathBuf, RepositoryLay
     };
     normalize_lexical(path, relative, EscapePolicy::Clamp)
         .map_err(|error| RepositoryLayoutError::from_lexical(error, path))
+}
+
+/// What a file-backed [`RepoWriteLock`] holds its OS lock on.
+#[derive(Debug)]
+enum LockTarget {
+    /// A lock file, created on first acquisition inside its existing directory.
+    File(PathBuf),
+    /// An existing directory, locked in place.
+    Directory(PathBuf),
+}
+
+impl LockTarget {
+    fn path(&self) -> &Path {
+        match self {
+            Self::File(path) | Self::Directory(path) => path,
+        }
+    }
+
+    /// The directory that must already exist for acquisition.
+    fn directory(&self) -> Option<&Path> {
+        match self {
+            Self::File(path) => path.parent(),
+            Self::Directory(path) => Some(path),
+        }
+    }
+
+    fn lock(&self, locker: &FileLocker) -> Result<LockGuard> {
+        match self {
+            Self::File(path) => locker.lock_exclusive(path),
+            Self::Directory(path) => locker.lock_directory(path, LockMode::Exclusive),
+        }
+    }
 }
 
 /// Who currently holds the lock, how deep, and the file lock they hold.
@@ -98,8 +131,8 @@ impl LockState {
 /// with no on-disk state).
 #[derive(Debug)]
 pub struct RepoWriteLock {
-    /// Lock file and its acquisition timeout; `None` for a process-local lock.
-    backing: Option<(PathBuf, FileLocker)>,
+    /// Lock target and its acquisition timeout; `None` for a process-local lock.
+    backing: Option<(LockTarget, FileLocker)>,
     /// Lock that must be acquired before this one. File-backed repository locks
     /// use the bootstrap lock as their predecessor, fixing the cross-process
     /// order at bootstrap → repository → finer storage locks.
@@ -138,7 +171,7 @@ impl RepoWriteLock {
     ) -> Arc<Self> {
         Arc::new(Self {
             backing: Some((
-                storage_root.as_ref().join(REPO_WRITE_LOCK_FILE),
+                LockTarget::File(storage_root.as_ref().join(REPO_WRITE_LOCK_FILE)),
                 FileLocker::new(timeout),
             )),
             predecessor,
@@ -148,13 +181,17 @@ impl RepoWriteLock {
         })
     }
 
-    /// A file-backed lock at one exact path.
+    /// A lock on the existing directory at `path`, opened read-only.
     ///
-    /// Used for the repository-sibling bootstrap lock, whose parent must remain
-    /// available even when recovery restores the absence of `.jit/`.
-    pub fn for_lock_path<P: AsRef<Path>>(path: P, timeout: Duration) -> Arc<Self> {
+    /// Used for the bootstrap lock on a data root's parent, which remains
+    /// available even when recovery restores the absence of `.jit/`, and which
+    /// creates nothing there.
+    pub fn for_directory<P: AsRef<Path>>(path: P, timeout: Duration) -> Arc<Self> {
         Arc::new(Self {
-            backing: Some((path.as_ref().to_path_buf(), FileLocker::new(timeout))),
+            backing: Some((
+                LockTarget::Directory(path.as_ref().to_path_buf()),
+                FileLocker::new(timeout),
+            )),
             predecessor: None,
             owner_wait_timeout: Some(timeout),
             state: Mutex::new(LockState::default()),
@@ -162,25 +199,25 @@ impl RepoWriteLock {
         })
     }
 
-    /// A file-backed lock at `path`, relative to the absolute `base` or itself absolute.
+    /// A [`Self::for_directory`] lock on the absolute directory `dir`, shared
+    /// process-wide by canonical path.
     ///
-    /// All callers naming the same lock file reuse one reentrant instance, so a
+    /// All callers naming the same directory reuse one reentrant instance, so a
     /// retained holder reenters it and independent backends serialize in-process
-    /// instead of contending on — and deadlocking against — the same file lock
+    /// instead of contending on — and deadlocking against — the same OS lock
     /// through separate instances.
-    pub fn shared_for_lock_path(
-        base: &Path,
-        path: impl AsRef<Path>,
+    pub fn shared_for_directory(
+        dir: &Path,
         timeout: Duration,
     ) -> Result<Arc<Self>, RepositoryLayoutError> {
-        let key = canonical_lock_key(base, path.as_ref())?;
+        let key = canonical_lock_key(dir, Path::new("."))?;
         let mut registry = shared_lock_registry()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(existing) = registry.get(&key).and_then(Weak::upgrade) {
             return Ok(existing);
         }
-        let lock = Self::for_lock_path(&key, timeout);
+        let lock = Self::for_directory(&key, timeout);
         registry.insert(key, Arc::downgrade(&lock));
         Ok(lock)
     }
@@ -200,9 +237,9 @@ impl RepoWriteLock {
         })
     }
 
-    /// Path of the lock file, or `None` for a process-local lock.
+    /// Path of the lock file or directory, or `None` for a process-local lock.
     pub fn path(&self) -> Option<&Path> {
-        self.backing.as_ref().map(|(path, _)| path.as_path())
+        self.backing.as_ref().map(|(target, _)| target.path())
     }
 
     /// Acquire the lock, blocking until it is free, and hold it until the returned
@@ -215,14 +252,14 @@ impl RepoWriteLock {
     ///
     /// # Errors
     ///
-    /// Returns a [`RepositoryNotFoundError`] when the lock file's directory is
-    /// absent, and a [`LockTimeout`] when the configured wait expires with the lock still
+    /// Returns a [`RepositoryNotFoundError`] when the lock file's directory, or
+    /// the locked directory, is absent, and a [`LockTimeout`] when the configured wait expires with the lock still
     /// held — by another thread of this process or by another process alike.
     /// That is the caller reporting itself still queued rather than the lock
     /// refusing it, so callers that must tell the two apart match it with
     /// [`is_lock_timeout`](super::lock::is_lock_timeout) and may wait again.
-    /// The file lock is held on the file at the lock path when acquisition
-    /// returns, or acquisition, outermost or reentrant, fails with
+    /// The OS lock is held on the file or directory at the lock path when
+    /// acquisition returns, or acquisition, outermost or reentrant, fails with
     /// [`LockFileReplaced`].
     pub fn acquire(self: &Arc<Self>) -> Result<RepoWriteGuard> {
         let predecessor_guard = self
@@ -257,10 +294,10 @@ impl RepoWriteLock {
         // fails with a timeout instead of hanging on an untimed condvar.
         // `owner_wait_timeout` and `backing` are set together, so the expired
         // wait reports the lock file a caller queued on either side would name.
-        if let Some(((path, _), timeout)) = self.backing.as_ref().zip(self.owner_wait_timeout) {
+        if let Some(((target, _), timeout)) = self.backing.as_ref().zip(self.owner_wait_timeout) {
             let expired = || LockTimeout {
                 mode: LockMode::Exclusive,
-                path: path.clone(),
+                path: target.path().to_path_buf(),
                 waited: timeout,
             };
             let deadline = Deadline::after(Instant::now(), timeout);
@@ -289,13 +326,13 @@ impl RepoWriteLock {
 
         // Nobody owns the lock, so nobody will call `release` while we hold the
         // state mutex across the (possibly blocking) file-lock acquisition.
-        if let Some((path, locker)) = &self.backing {
+        if let Some((target, locker)) = &self.backing {
             // The lock never creates its directory: an absent data root is
             // created only by initialization's publisher.
-            if let Some(parent) = path.parent().filter(|parent| !parent.is_dir()) {
-                return Err(RepositoryNotFoundError::new(parent.display().to_string()).into());
+            if let Some(directory) = target.directory().filter(|directory| !directory.is_dir()) {
+                return Err(RepositoryNotFoundError::new(directory.display().to_string()).into());
             }
-            state.file_guard = Some(locker.lock_exclusive(path)?);
+            state.file_guard = Some(target.lock(locker)?);
         }
         state.owner = Some(me);
         state.depth = 1;
@@ -523,10 +560,7 @@ mod tests {
         let data_root = temp.path().join(".jit");
         let locks = [
             RepoWriteLock::for_storage_root(&data_root, Duration::from_millis(100)),
-            RepoWriteLock::for_lock_path(
-                data_root.join("bootstrap.lock"),
-                Duration::from_millis(100),
-            ),
+            RepoWriteLock::for_directory(&data_root, Duration::from_millis(100)),
         ];
 
         for lock in locks {
@@ -543,19 +577,14 @@ mod tests {
     fn test_predecessor_is_held_until_dependent_guard_drops() {
         let temp = TempDir::new().unwrap();
         std::fs::create_dir(temp.path().join(".jit")).unwrap();
-        let predecessor = RepoWriteLock::for_lock_path(
-            temp.path().join("bootstrap.lock"),
-            Duration::from_millis(100),
-        );
+        let predecessor = RepoWriteLock::for_directory(temp.path(), Duration::from_millis(100));
         let dependent = RepoWriteLock::for_storage_root_after(
             temp.path().join(".jit"),
             Duration::from_millis(100),
             Some(Arc::clone(&predecessor)),
         );
-        let competing_predecessor = RepoWriteLock::for_lock_path(
-            temp.path().join("bootstrap.lock"),
-            Duration::from_millis(100),
-        );
+        let competing_predecessor =
+            RepoWriteLock::for_directory(temp.path(), Duration::from_millis(100));
 
         let guard = dependent.acquire().unwrap();
         let competing_repository =
@@ -578,11 +607,15 @@ mod tests {
 
         let temp = TempDir::new().unwrap();
         let short = Duration::from_millis(200);
-        // Two shared file-backed locks; the same instances are reused per path, so
+        // Two shared directory locks; the same instances are reused per path, so
         // two threads acquiring them in opposite order form an in-process AB-BA
         // cycle that an untimed owner-wait would hang on forever.
-        let lock_a = RepoWriteLock::shared_for_lock_path(temp.path(), "a.lock", short).unwrap();
-        let lock_b = RepoWriteLock::shared_for_lock_path(temp.path(), "b.lock", short).unwrap();
+        let [dir_a, dir_b] = ["a", "b"].map(|name| temp.path().join(name));
+        for dir in [&dir_a, &dir_b] {
+            std::fs::create_dir(dir).unwrap();
+        }
+        let lock_a = RepoWriteLock::shared_for_directory(&dir_a, short).unwrap();
+        let lock_b = RepoWriteLock::shared_for_directory(&dir_b, short).unwrap();
         let both_held = Arc::new(Barrier::new(2));
 
         let worker = {

@@ -199,8 +199,8 @@ pub trait IssueStore: Clone {
     /// [reentrant](repo_lock::RepoWriteLock#reentrancy) so a retained startup
     /// session can reenter the same backend boundary.
     ///
-    /// File storage acquires a repository-sibling bootstrap lock followed by
-    /// `.jit/.repo-write.lock`; neither lives in the git control plane, so the
+    /// File storage acquires a bootstrap lock on the data root's parent
+    /// directory followed by `.jit/.repo-write.lock`; neither lives in the git control plane, so the
     /// chain guards the store with or without git (`@/charter/D-4`).
     ///
     /// # Errors
