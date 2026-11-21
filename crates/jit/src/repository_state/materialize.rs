@@ -80,7 +80,7 @@ fn read_text_at(
 }
 
 /// Assemble the repository configuration from the image's captured declaration
-/// bytes: the assembly of [`configuration_of`].
+/// bytes.
 pub fn assemble_config(image: &RepositoryImage) -> Result<JitConfig, ProducerError> {
     Ok(configuration_of(image)?.assemble()?)
 }
@@ -237,8 +237,7 @@ pub struct ValidationCaptureClosure {
 /// repository index and the data root's ignore file, every
 /// ordinary issue record plus the complete
 /// `issues` listing, the schema files the effective rules reference and
-/// `default_schemas`, the ones the current configuration derives
-/// ([`default_schema_paths`]), every declared
+/// `default_schemas`, the ones the current configuration derives, every declared
 /// projection's documentation target and projected-kind sources, and every
 /// project-scope item-kind source the item-link pass indexes. The caller feeds
 /// [`paths`](ValidationCaptureClosure::paths) to

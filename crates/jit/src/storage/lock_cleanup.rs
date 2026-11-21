@@ -9,9 +9,8 @@ use anyhow::Result;
 use cap_std::fs::{Dir, OpenOptions};
 use std::path::Path;
 
-/// [`cleanup_stale_locks`] over the `locks/` directory of `paths`' control
-/// plane, opened as [`open_control_dir`](super::atomic_write::open_control_dir)
-/// opens it; an absent directory holds no stale lock.
+/// Remove stale locks from the `locks/` directory of `paths`' control plane; an
+/// absent directory holds no stale lock.
 ///
 /// # Errors
 ///

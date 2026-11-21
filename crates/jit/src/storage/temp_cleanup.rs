@@ -46,9 +46,8 @@ pub fn cleanup_orphaned_temp_files(root: &Path, threshold_secs: u64) -> Result<u
     )
 }
 
-/// [`cleanup_orphaned_temp_files`] over each of `paths`' control directories
-/// that exists, each opened as
-/// [`open_control_dir`](super::atomic_write::open_control_dir) opens it.
+/// Remove orphaned temp files older than `threshold_secs` from each of
+/// `paths`' control directories that exists.
 ///
 /// # Errors
 ///

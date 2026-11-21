@@ -216,11 +216,10 @@ pub struct ReportInputs {
     pub history: Option<HistoryVerdicts>,
     /// Findings resolved from captured document-reference evidence.
     pub document_references: Vec<ReportFinding>,
-    /// Findings resolved from captured latest-run evidence, from
-    /// [`gate_run_reference_findings`].
+    /// Findings resolved from captured latest-run evidence.
     pub gate_run_references: Vec<ReportFinding>,
-    /// The preset catalog's findings, from [`gate_preset_findings`]; only
-    /// whole-repository validation supplies them.
+    /// The preset catalog's findings; only whole-repository validation
+    /// supplies them.
     pub gate_presets: Vec<ReportFinding>,
     /// The broken links and missing assets of the documents of the issues in
     /// scope, each attributed to its issue.

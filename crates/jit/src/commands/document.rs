@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 /// Response for `doc dir`: the directory an issue owns, named whether or not
-/// it exists ([`issue_document_directory`]).
+/// it exists.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct DocumentDirectoryResponse {
     /// Full identifier of the issue the directory belongs to.
