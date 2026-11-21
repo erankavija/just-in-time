@@ -11,6 +11,20 @@
       "format": "markdown",
       "label": null,
       "path": ".jit/docs/a03fc676-cli-friction/investigation.md"
+    },
+    {
+      "commit": null,
+      "doc_type": "design",
+      "format": "markdown",
+      "label": null,
+      "path": ".jit/docs/a03fc676-cli-friction/plan.md"
+    },
+    {
+      "commit": null,
+      "doc_type": "manifest",
+      "format": "markdown",
+      "label": null,
+      "path": ".jit/docs/a03fc676-cli-friction/breakdown.json"
     }
   ],
   "first_ready_at": "2026-11-21T22:16:44.118444469Z",
@@ -36,5 +50,5 @@
   "priority": "normal",
   "state": "ready",
   "title": "planning: Remove the highest-frequency CLI friction measured in agent sessions",
-  "updated_at": "2026-11-21T23:31:52.816742775Z"
+  "updated_at": "2026-11-21T23:36:29.659965692Z"
 }

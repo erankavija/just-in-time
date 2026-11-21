@@ -1,0 +1,310 @@
+[
+  {
+    "key": "item-address-repair-hints",
+    "title": "Item-address errors name the addresses that resolve",
+    "description": "When an item address does not resolve, `jit item show` names no address that would work, so agents retry with further guesses. The failure must list the addresses that resolve for the input.\n\n## Background\n\nAgent-session transcripts record 501 failed item lookups in 440 sessions, 44 of them in November 2026. The common inputs are an issue reference alone (`@/issue/<id>`, or a bare issue id), an issue address without its kind segment (`@/issue/<id>/REQ-01`), a project kind written without `@/` (`invariant/<self-id>`), and a bare self-id.\n\n- `ItemOps::resolve_item_address` (`crates/jit/src/commands/item.rs`) adds the context `cannot resolve item address` to the parse error for an issue reference alone. A bare value fails with `'<x>' is not a qualified id; expected '<short-id>/<self-id>'`. `ItemOps::show_item` reports `cannot resolve issue scope '<kind>'` for a project kind without `@/`.\n- `ItemOps` already captures the kind declarations and project sources and indexes an addressed issue's items. Every indexed item carries its canonical `qualified_id` (`crates/jit/src/domain/item.rs`), and a self-id shared by several kinds is reported as ambiguous.\n- The address grammar and error table are specified in `docs/reference/item-addresses.md`. The failure-lever registry (`crates/jit/tests/cli_issue/failure_lever_registry.toml`) pins the exact text of the bare-value error.\n\n## Success Criteria\n\n- [hard] REQ-01: An issue reference alone (`@/issue/<id>` or a bare issue id) for an existing issue exits nonzero with a message naming `jit issue show <id>` and the qualified address of every item the issue declares, or stating that it declares none.\n- [hard] REQ-02: `jit item show @/issue/<id>/<self-id>` prints `@/issue/<id>/<kind>/<self-id>` with the caller's id and self-id filled in, for every declared kind whose item in that issue carries that self-id.\n- [hard] REQ-03: `jit item show <kind>/<self-id>`, where the first segment is a project kind or alias, prints `@/<kind>/<self-id>` when that item exists; a bare self-id names every project item that carries it.\n- [hard] REQ-04: Suggested addresses are the qualified ids of indexed items, so no second address resolver exists.\n- [hard] REQ-05: Each of the four observed forms (issue reference alone, bare issue id, issue address without a kind, project kind without `@/`) has a test asserting that its message contains a form that resolves.\n- [hard] REQ-06: The item-address reference documents each failure case with its suggestion.\n\n## Notes\n\nSuggestions change only failure messages. Every address form that resolves today resolves unchanged.\n",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:cli-friction",
+      "milestone:v1.1",
+      "per:@/charter/D-18",
+      "component:cli",
+      "component:core",
+      "satisfies:a03fc676/REQ-01",
+      "satisfies:a03fc676/REQ-06",
+      "satisfies:a03fc676/REQ-07"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Item-address failures print the resolvable form of what was typed",
+      "contract_refs": [
+        "item-address-suggestions"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-01",
+        "REQ-06",
+        "F-A",
+        "INV-C1",
+        "REQ-07",
+        "DEC-4"
+      ],
+      "terminal": {
+        "consumer_family": "item address resolution errors",
+        "test_boundary": "item CLI tests over a fixture repository",
+        "worker_sized_reason": "One command module gains a suggestion step over its existing index, with its tests and one reference page.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/item.rs",
+            "crates/jit/src/errors.rs",
+            "crates/jit/tests/cli_item_validate/item_cli_tests.rs",
+            "crates/jit/tests/cli_issue/failure_lever_registry.toml",
+            "docs/reference/item-addresses.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "gate-status-latest-envelope",
+    "title": "Gate status reports each required gate's latest run in the history envelope",
+    "description": "`jit gate status <id>` refuses to run without a gate key, and its latest-run JSON is a bare run record while its history JSON is a list envelope. Agents fail on both. Without a key, the command must report every required gate, and the latest and history views must share one JSON shape.\n\n## Background\n\nAgent-session transcripts record 34 rejected `jit gate status <id>` calls in 28 sessions, 20 of them in November 2026. They also record 17 parse failures in 13 sessions where a script assumed the shape of the other view.\n\n- `resolve_gate_key` (`crates/jit/src/dispatch/mod.rs`) rejects a missing key. `gate evaluate` shares this helper. View selection lives in `crates/jit/src/dispatch/gate.rs`. The latest view renders one run summary plus a top-level `message`, and the history view renders `GateRunHistoryResponse`, the `{\"count\", \"message\", \"results\"}` list envelope (`crates/jit/src/output.rs`).\n- The latest run is the one the gate's state names. `get_last_gate_runs_for_issue` and `projected_gate_run` (`crates/jit/src/commands/gate_check.rs`) load it per key and distinguish a recorded run, a named run whose record is absent locally, and a gate that never ran. Chronological history cannot substitute for it: publication order can differ from start order, and reading history would scale with project history (`@/inv/history-independent-cost`).\n- `contrib/gates/ai-review-ancestry.py` reads root fields of keyed latest JSON, and `contrib/gates/test-ai-review.py` stubs that shape.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit gate status <id>` without a gate key exits 0 and reports, for each gate the issue requires in required order, the run its gate state names; an issue that requires no gates yields the empty list envelope.\n- [hard] REQ-02: With a gate key, the latest view reports that one gate in the same form.\n- [hard] REQ-03: The latest and history views serialize through one response type, the list envelope `{\"count\": N, \"results\": [...]}`. A recorded run is the run summary history emits, and a gate without a recorded run is an entry carrying its key and status, plus its run id when the gate state names a run whose record is absent.\n- [hard] REQ-04: The flat-output and findings views still require a gate key, and so does `gate evaluate`.\n- [hard] REQ-05: The AI-review ancestry script and its tests read the envelope, and `--help`, the CLI reference and the custom-gates guide describe the keyless view and the shared envelope.\n\n## Notes\n\nThe code-review gate runs `contrib/gates/ai-review.sh`, which calls the ancestry script with the installed binary. Gate this issue with the newly built binary on `PATH`, since the script and the binary change shape together.\n",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:cli-friction",
+      "milestone:v1.1",
+      "per:@/charter/D-18",
+      "component:cli",
+      "component:gates",
+      "per:@/charter/D-20",
+      "satisfies:a03fc676/REQ-02",
+      "satisfies:a03fc676/REQ-03",
+      "satisfies:a03fc676/REQ-06"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "gate status needs no key and its latest and history views share one envelope",
+      "contract_refs": [
+        "gate-latest-envelope"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-02",
+        "REQ-03",
+        "REQ-06",
+        "F-B",
+        "F-C2",
+        "INV-C2",
+        "DEC-1"
+      ],
+      "terminal": {
+        "consumer_family": "gate status inspection",
+        "test_boundary": "gate CLI integration tests",
+        "worker_sized_reason": "One command's view selection and output variant change, with the one script that parses it and the tests that pin the old shape.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/cli.rs",
+            "crates/jit/src/dispatch/gate.rs",
+            "crates/jit/src/dispatch/mod.rs",
+            "crates/jit/src/output/gate.rs",
+            "crates/jit/src/output.rs",
+            "contrib/gates/ai-review-ancestry.py",
+            "contrib/gates/test-ai-review.py",
+            "crates/jit/tests/cli_gate/gate_key_flag_test.rs",
+            "crates/jit/tests/cli_gate/gate_status_history_flat_test.rs",
+            "crates/jit/tests/cli_gate/gate_cli_integration_test.rs",
+            "crates/jit/tests/cli_gate/gate_findings_test.rs",
+            "crates/jit/tests/cli_gate/gate_evaluate_exit_code_test.rs",
+            "crates/jit/tests/cli_gate/nested_checker_recovery_test.rs",
+            "crates/jit/tests/cli_gate/bracket_coverage_gate_run_test.rs",
+            "crates/jit/tests/cli_item_validate/validate_checker_parity_tests.rs",
+            "docs/reference/cli-commands.md",
+            "docs/how-to/custom-gates.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "issue-json-one-shape",
+    "title": "Issue show and issue status keep one JSON shape for any id count",
+    "description": "`jit issue show` and `jit issue status` emit a bare object for one id and a list envelope for several, so a script's parser depends on how many ids it passed. Each command must have one JSON shape.\n\n## Background\n\nAgent-session transcripts record 21 parse failures in 14 sessions where a script applied the envelope to a single-id result, or the reverse.\n\n- `crates/jit/src/dispatch/issue.rs` chooses between the shapes by id count at one site per command. The output enums live in `crates/jit/src/output/issue.rs`.\n- Multi-id `issue show` appears 9 times in November 2026 transcripts, against more than 2,000 single-id calls. `--field` and `--fields` projection already requires exactly one id.\n- `issue status` is the multi-issue readiness command: its text output prints one line per id, and multi-id calls are common.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit issue show` accepts exactly one id; a second id is a usage error.\n- [hard] REQ-02: `jit issue status --json` emits `{\"count\": N, \"issues\": [...]}` in argument order for one id as for many.\n- [hard] REQ-03: Text output of both commands is unchanged.\n- [hard] REQ-04: Tests, `--help`, the CLI reference, the command-grammar reference and the software-development guide state the single shapes, and no example passes several ids to `issue show`.\n\n## Notes\n\nThe single-id `issue show` item-address shortcut is unchanged.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:cli-friction",
+      "milestone:v1.1",
+      "per:@/charter/D-18",
+      "component:cli",
+      "per:@/charter/D-20",
+      "satisfies:a03fc676/REQ-04",
+      "satisfies:a03fc676/REQ-06"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "issue show takes one id and issue status always emits the list envelope",
+      "contract_refs": [
+        "issue-json-cardinality"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-04",
+        "REQ-06",
+        "F-C1",
+        "INV-C3",
+        "DEC-2"
+      ],
+      "terminal": {
+        "consumer_family": "issue read commands",
+        "test_boundary": "issue CLI tests",
+        "worker_sized_reason": "Two adjacent dispatch branches collapse to one shape each, with their tests and reference examples.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/cli.rs",
+            "crates/jit/src/dispatch/issue.rs",
+            "crates/jit/src/output/issue.rs",
+            "crates/jit/src/output.rs",
+            "crates/jit/tests/cli_issue/issue_show_projection_test.rs",
+            "crates/jit/tests/cli_issue/list_envelope_tests.rs",
+            "crates/jit/tests/cli_issue/issue_read_failure_tests.rs",
+            "crates/jit/tests/cli_issue/issue_status_projection_tests.rs",
+            "crates/jit/tests/cli_issue/gate_field_contract_test.rs",
+            "crates/jit/tests/cli_gate/gate_evaluation_durability_test.rs",
+            "crates/jit/tests/cli_repo_workflow/history_isolation_tests.rs",
+            "docs/reference/cli-commands.md",
+            "docs/reference/cli-command-grammar.md",
+            "docs/how-to/software-development.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "dep-add-always-reduces",
+    "title": "Dependency add keeps the graph reduced and reports the edges it removes",
+    "description": "`jit dep add` refuses an edge that would make an existing edge redundant unless `--reduce` is passed, and agents add that flag only after the refusal. Adding an edge must keep the graph transitively reduced in one step and report what it removed.\n\n## Background\n\nAgent-session transcripts record 21 refused `dep add` calls in 19 sessions, 16 of them in November 2026. Nearly all were refused because the new edge shadowed an existing one, and the agent repeated the call with `--reduce`.\n\n- `crates/jit/src/dispatch/dep.rs` maps `--reduce` onto a policy enum (`crates/jit/src/commands/mod.rs`). `crates/jit/src/commands/dependency.rs` rejects under the default policy and drops the shadowed edges under the reducing policy. Template application and the shared test helper already use the reducing policy.\n- `dependency_add_effects` (`crates/jit/src/graph/mod.rs`) separates an implied requested edge from the existing edges it shadows, and runs the cycle check first. `derive_dependency_edits` computes the shadowed pairs, but `DependenciesAddResult` and `DependencyAddResponse` (`crates/jit/src/output/dep.rs`) discard them.\n- Redundancy the request did not cause is retained, and `jit validate --fix` still repairs it.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit dep add` with an edge that makes existing edges redundant adds the edge, removes those edges in the same publication, and exits 0.\n- [hard] REQ-02: Human and JSON output report every removed edge as a source and target pair.\n- [hard] REQ-03: A requested edge the graph already implies changes nothing, exits 0, and is reported with the dependency path that implies it.\n- [hard] REQ-04: The `--reduce` flag, the rejecting policy and its error type no longer exist; `jit dep add` and template application share one add-dependency derivation, and cycle rejection remains atomic.\n- [hard] REQ-05: The agent skills, content standards, README and documentation describe the single behaviour, and none mentions `--reduce`.\n\n",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:cli-friction",
+      "milestone:v1.1",
+      "per:@/charter/D-18",
+      "component:cli",
+      "component:core",
+      "satisfies:a03fc676/REQ-05",
+      "satisfies:a03fc676/REQ-06"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "dep add always keeps the graph reduced, reports removed edges, and loses --reduce",
+      "contract_refs": [
+        "dep-add-reduction-report",
+        "edge-write-rule"
+      ],
+      "produces_contracts": [
+        "edge-write-rule"
+      ],
+      "source_refs": [
+        "REQ-05",
+        "REQ-06",
+        "F-D",
+        "INV-C4",
+        "DEC-3"
+      ],
+      "terminal": {
+        "consumer_family": "dependency add",
+        "test_boundary": "dependency-add command tests",
+        "worker_sized_reason": "Removing one policy branch and surfacing pairs the derivation already computes is one change in one command module, with the prose that teaches the flag.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/cli.rs",
+            "crates/jit/src/dispatch/dep.rs",
+            "crates/jit/src/commands/mod.rs",
+            "crates/jit/src/commands/dependency.rs",
+            "crates/jit/src/commands/template.rs",
+            "crates/jit/src/commands/graph.rs",
+            "crates/jit/src/test_utils.rs",
+            "crates/jit/src/errors.rs",
+            "crates/jit/src/output/dep.rs",
+            "crates/jit/src/output/failure.rs",
+            "crates/jit/tests/cli_query_graph/dep_add_redundancy_cli_tests.rs",
+            "crates/jit/tests/fast_issue/transitive_reduction_validation_tests.rs",
+            "crates/jit/tests/fast_issue/dep_add_atomic_tests.rs",
+            "crates/jit/tests/fast_issue/bulk_operations_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/profile_acceptance_tests.rs",
+            ".agents/skills/jit-planning-lead/references/bracket-spine.md",
+            ".agents/skills/jit-planning-lead/references/breakdown.md",
+            ".jit/reference/content-standards.md",
+            "README.md",
+            "docs/reference/cli-commands.md",
+            "docs/concepts/guarantees.md",
+            "docs/concepts/core-model.md",
+            "docs/concepts/planning-bracket.md",
+            "docs/how-to/adopt-planning-bracket.md",
+            "docs/how-to/dependency-management.md",
+            "crates/jit/src/graph/mod.rs",
+            "crates/jit/src/domain/queries.rs"
+          ],
+          "uncertainty": "`.jit/reference/content-standards.md` may be projected from a profile asset; the worker edits its authority."
+        }
+      }
+    }
+  },
+  {
+    "key": "batch-create-reduced-edges",
+    "title": "Batch creation writes its edges under the dependency-add rule",
+    "description": "`jit issue batch-create` checks its symbolic dependency graph for cycles but writes redundant edges unreduced, so the same manifest edge that `jit dep add` would reduce is stored as written. Batch creation must write its edges under the one rule `jit dep add` applies.\n\n## Background\n\n- `batch_create_from_json` (`crates/jit/src/commands/batch_create.rs`) validates keys, unknown references and cycles over the symbolic graph (`keyed_topological_order`) and sets each draft's `dependencies` directly from `depends_on`. It never consults `dependency_add_effects` (`crates/jit/src/graph/mod.rs`), the computation `jit dep add` and template application derive dependency edits from.\n- A batch whose entries state an edge that another stated path implies therefore stores a graph that `jit validate` reports as not transitively reduced.\n- Planning manifests reach batch creation after their own validator has rejected redundancy, so planned graphs are unaffected; hand-written batch files are not.\n\n## Success Criteria\n\n- [hard] REQ-01: A batch entry's `depends_on` edge that another edge in the resulting graph implies is not stored, and batch creation reports it with the path that implies it in human and JSON output.\n- [hard] REQ-02: Batch edges are derived through the same dependency-add derivation `jit dep add` uses; batch creation has no reduction or redundancy check of its own.\n- [hard] REQ-03: Cycle rejection and all-or-nothing creation are unchanged, and a batch with no redundant edge creates exactly the edges it states.\n- [hard] REQ-04: The batch-create reference documents the reduction and its report.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:cli-friction",
+      "milestone:v1.1",
+      "per:@/charter/D-18",
+      "per:@/charter/D-20",
+      "component:cli",
+      "component:core",
+      "satisfies:a03fc676/REQ-05"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [
+      "dep-add-always-reduces"
+    ],
+    "planning": {
+      "outcome": "batch-create stores its edges reduced under the dep-add rule and reports what it dropped",
+      "contract_refs": [
+        "edge-write-rule"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-05",
+        "DEC-3",
+        "DEC-5"
+      ],
+      "terminal": {
+        "consumer_family": "batch issue creation",
+        "test_boundary": "batch-create command tests",
+        "worker_sized_reason": "One command moves its edge writes onto an existing derivation and extends its report, with its tests and one reference section.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/batch_create.rs",
+            "crates/jit/src/output/issue.rs",
+            "crates/jit/src/dispatch/issue.rs",
+            "crates/jit/tests/cli_issue/batch_create_tests.rs",
+            "docs/reference/cli-commands.md"
+          ]
+        }
+      }
+    }
+  }
+]
