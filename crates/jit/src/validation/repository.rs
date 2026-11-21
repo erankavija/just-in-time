@@ -435,13 +435,25 @@ pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> Valid
     let declarations = match captured.declarations() {
         Ok(declarations) => declarations,
         Err(error) => {
-            let drift = match &*error {
+            // A gate registry that does not load is its own `gate-definition`
+            // finding, then the drift it leaves behind.
+            let findings = match &*error {
                 crate::repository_state::DeclarationParseError::Gate(_) => {
-                    unloadable_gate_drift_findings(image)
+                    std::iter::once(ReportFinding::built_in(
+                        BuiltInPass::GateDefinition,
+                        None,
+                        Severity::Error,
+                        error.to_string(),
+                    ))
+                    .chain(unloadable_gate_drift_findings(image))
+                    .collect()
                 }
                 _ => Vec::new(),
             };
-            return failed_with(anyhow!(error).context("declaration validation pass"), drift);
+            return failed_with(
+                anyhow!(error).context("declaration validation pass"),
+                findings,
+            );
         }
     };
     if let Some(error) = undeclared_template_node_types(declarations) {
@@ -1332,6 +1344,53 @@ mod tests {
             error.downcast_ref::<crate::domain::type_taxonomy::ConfigError>(),
             Some(&crate::domain::type_taxonomy::ConfigError::InvalidLevel(0))
         );
+    }
+
+    /// A gate registry that does not load, by syntax or by a duplicate key,
+    /// is one `gate-definition` finding naming the file.
+    #[test]
+    fn test_report_names_an_unloadable_gate_registry_as_a_gate_definition_finding() {
+        for gates in [
+            "[[gates]]\nkey = \"a\"\ntitle = \"T\n",
+            "[[gates]]\nkey = \"a\"\ntitle = \"T\"\ndescription = \"D\"\n\
+             stage = \"postcheck\"\nmode = \"manual\"\n\
+             [[gates]]\nkey = \"a\"\ntitle = \"T\"\ndescription = \"D\"\n\
+             stage = \"postcheck\"\nmode = \"manual\"\n",
+        ] {
+            let image = crate::test_harness::image::ImageBuilder::new()
+                .file(VirtualPath::CONFIG, "")
+                .file(VirtualPath::GATES, gates)
+                .entry(
+                    VirtualPath::RULES,
+                    crate::repository_state::RepositoryEntry::Absent,
+                )
+                .file(
+                    VirtualPath::INDEX,
+                    crate::repository_state::fresh_index_bytes().unwrap(),
+                )
+                .listing(
+                    VirtualPath::ISSUES,
+                    crate::repository_state::DirectoryListing::new([]).unwrap(),
+                )
+                .build();
+
+            let report = overlay_report(&image);
+
+            let named = report
+                .findings
+                .iter()
+                .map(|finding| &finding.reported)
+                .filter(|finding| finding.rule == BuiltInPass::GateDefinition.as_str())
+                .collect::<Vec<_>>();
+            assert_eq!(named.len(), 1, "{report:?}");
+            assert!(
+                named[0].is_error()
+                    && named[0]
+                        .message
+                        .contains(&VirtualPath::GATES.repository_relative()),
+                "{named:?}"
+            );
+        }
     }
 
     /// The report over an overlay image, which supplies no history.
