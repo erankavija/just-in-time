@@ -12,7 +12,7 @@ use crate::domain::{
 };
 use crate::graph::{DependencyGraph, Direction};
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Optional restrictions on all issues; every supplied filter must match.
 #[derive(Debug, Default, Clone)]
@@ -209,25 +209,37 @@ impl IndexedIssues {
     }
 }
 
-/// Captured issues keyed by id over the session's [`DependencyGraph`], whose
-/// reverse index answers dependents, and by label, so a derivation over a few
-/// issues reads their neighbours and label holders without scanning the issue
-/// list. Records replaced since capture shadow the captured ones, and a view
-/// can remove records.
+/// Issues keyed by id and by label, so a derivation over a few issues reads
+/// their neighbours and label holders without scanning the issue list. Over
+/// a capture, the session's [`DependencyGraph`] reverse index answers
+/// dependents; over another index's view, that view answers them. Records
+/// replaced or removed in this index shadow those beneath it through keyed
+/// lookups, so each read costs one lookup per layer.
 pub struct IssueIndex<'a> {
+    base: IssueBase<'a>,
+    replaced: HashMap<IssueId, Issue>,
+    removed: HashSet<IssueId>,
+    /// Ids absent from the base, in insertion order.
+    added: Vec<IssueId>,
+    /// Dependents gained by replaced records' dependency lists, which the
+    /// base lacks.
+    relinked: HashMap<IssueId, BTreeSet<IssueId>>,
+    /// Holders gained by replaced records' labels, which the base lacks.
+    relabelled: BTreeMap<(String, String), BTreeSet<IssueId>>,
+}
+
+/// The records an [`IssueIndex`] changes.
+enum IssueBase<'a> {
+    Captured(Box<CapturedIssues<'a>>),
+    Layered(IssueView<'a>),
+}
+
+struct CapturedIssues<'a> {
     captured: &'a [Issue],
     ids: IdIndex,
     graph: DependencyGraph<'a, Issue>,
-    replaced: HashMap<IssueId, Issue>,
-    /// Ids absent from the capture, in insertion order.
-    added: Vec<IssueId>,
-    /// Dependents gained by replaced records' dependency lists, which the
-    /// graph, built over the capture, lacks.
-    relinked: HashMap<IssueId, BTreeSet<IssueId>>,
     /// Captured positions by label `(namespace, value)`, built on first use.
     labels: std::cell::OnceCell<BTreeMap<(String, String), BTreeSet<usize>>>,
-    /// Holders gained by replaced records' labels, which `labels` lacks.
-    relabelled: BTreeMap<(String, String), BTreeSet<IssueId>>,
 }
 
 /// `label` split as `(namespace, value)`.
@@ -237,42 +249,67 @@ fn label_parts(label: &str) -> Option<(&str, &str)> {
 
 impl<'a> IssueIndex<'a> {
     pub fn new(captured: &'a [Issue]) -> Self {
-        Self {
+        Self::with_base(IssueBase::Captured(Box::new(CapturedIssues {
             captured,
             ids: IdIndex::new(captured),
             graph: DependencyGraph::new(&captured.iter().collect::<Vec<_>>()),
+            labels: std::cell::OnceCell::new(),
+        })))
+    }
+
+    /// An index whose changes layer over `base` and leave it untouched.
+    pub fn over(base: IssueView<'a>) -> Self {
+        Self::with_base(IssueBase::Layered(base))
+    }
+
+    fn with_base(base: IssueBase<'a>) -> Self {
+        Self {
+            base,
             replaced: HashMap::new(),
+            removed: HashSet::new(),
             added: Vec::new(),
             relinked: HashMap::new(),
-            labels: std::cell::OnceCell::new(),
             relabelled: BTreeMap::new(),
         }
     }
 
-    /// Every issue: the captured ones in capture order, then the added ones.
-    pub fn issues(&self) -> impl Iterator<Item = &Issue> + '_ {
-        note_repository_pass(self.captured.len() + self.added.len());
-        self.captured
-            .iter()
-            .map(|issue| self.replaced.get(&issue.id).unwrap_or(issue))
+    /// Every issue: the base's in its order, then the added ones.
+    pub fn issues(&self) -> impl Iterator<Item = &Issue> + use<'_, 'a> {
+        note_repository_pass(self.added.len());
+        let base: Box<dyn Iterator<Item = &'a Issue> + '_> = match &self.base {
+            IssueBase::Captured(base) => {
+                note_repository_pass(base.captured.len());
+                Box::new(base.captured.iter())
+            }
+            IssueBase::Layered(view) => Box::new(view.issues()),
+        };
+        base.filter_map(|issue| self.get(&issue.id))
             .chain(self.added.iter().filter_map(|id| self.replaced.get(id)))
     }
 
     pub fn get(&self, id: &IssueId) -> Option<&Issue> {
-        self.replaced.get(id).or_else(|| self.captured_record(id))
+        note_index_lookup();
+        if self.removed.contains(id) {
+            return None;
+        }
+        self.replaced.get(id).or_else(|| self.base_record(id))
     }
 
-    fn captured_record(&self, id: &IssueId) -> Option<&'a Issue> {
-        self.ids.get(self.captured, id)
+    /// `id`'s record beneath this index's changes.
+    fn base_record(&self, id: &IssueId) -> Option<&'a Issue> {
+        match &self.base {
+            IssueBase::Captured(base) => base.ids.get(base.captured, id),
+            IssueBase::Layered(view) => view.get(id),
+        }
     }
 
     /// Insert `issue`, or replace the record with its id.
     pub fn replace(&mut self, issue: Issue) {
-        let captured = self.captured_record(&issue.id);
+        let prior = self.base_record(&issue.id);
         issue
             .dependencies
             .iter()
-            .filter(|id| captured.is_none_or(|captured| !captured.dependencies.contains(id)))
+            .filter(|id| prior.is_none_or(|prior| !prior.dependencies.contains(id)))
             .for_each(|id| {
                 self.relinked
                     .entry(id.clone())
@@ -282,7 +319,7 @@ impl<'a> IssueIndex<'a> {
         issue
             .labels
             .iter()
-            .filter(|label| captured.is_none_or(|captured| !captured.labels.contains(label)))
+            .filter(|label| prior.is_none_or(|prior| !prior.labels.contains(label)))
             .filter_map(|label| label_parts(label))
             .for_each(|(namespace, value)| {
                 self.relabelled
@@ -290,170 +327,147 @@ impl<'a> IssueIndex<'a> {
                     .or_default()
                     .insert(issue.id.clone());
             });
-        if captured.is_none() && !self.replaced.contains_key(&issue.id) {
+        // An id absent beneath and removed here was added here earlier.
+        if prior.is_none()
+            && !self.replaced.contains_key(&issue.id)
+            && !self.removed.contains(&issue.id)
+        {
             self.added.push(issue.id.clone());
         }
+        self.removed.remove(&issue.id);
         self.replaced.insert(issue.id.clone(), issue);
+    }
+
+    /// Remove the record with `id`, which no read then returns.
+    pub fn remove(&mut self, id: &IssueId) {
+        self.replaced.remove(id);
+        self.removed.insert(id.clone());
     }
 
     /// This index as it stands.
     pub fn view(&self) -> IssueView<'_> {
-        self.with(&[], &[])
-    }
-
-    /// This index with `replaced` records, the last for an id winning, in place
-    /// of or beside its own, and without the `removed` ids, which no read
-    /// returns.
-    pub fn with<'v>(&'v self, replaced: &'v [Issue], removed: &'v [IssueId]) -> IssueView<'v> {
-        IssueView {
-            index: self,
-            replaced,
-            removed,
-        }
+        IssueView { index: self }
     }
 
     /// Ids that have depended on `id` in some record: a superset, since
     /// [`IssueView::dependents`] rechecks each current record.
-    fn candidate_dependents(&self, id: &IssueId) -> impl Iterator<Item = &IssueId> + '_ {
-        self.graph
-            .get_dependents(id)
-            .into_iter()
-            .map(|issue| &issue.id)
+    fn candidate_dependents(&self, id: &IssueId) -> Vec<&IssueId> {
+        let base = match &self.base {
+            IssueBase::Captured(base) => base
+                .graph
+                .get_dependents(id)
+                .into_iter()
+                .map(|issue| &issue.id)
+                .collect(),
+            IssueBase::Layered(view) => view.index.candidate_dependents(id),
+        };
+        base.into_iter()
             .chain(self.relinked.get(id).into_iter().flatten())
+            .collect()
     }
 
     /// Ids that have carried `namespace:value` (any value in `namespace` when
     /// `value` is `None`) in some record: a superset, since
     /// [`IssueView::labelled`] rechecks each current record.
     fn candidate_holders(&self, namespace: &str, value: Option<&str>) -> Vec<&IssueId> {
-        let captured = self.labels.get_or_init(|| {
-            self.captured.iter().enumerate().fold(
-                BTreeMap::new(),
-                |mut holders, (position, issue)| {
-                    issue
-                        .labels
-                        .iter()
-                        .filter_map(|label| label_parts(label))
-                        .for_each(|(namespace, value)| {
-                            holders
-                                .entry((namespace.to_string(), value.to_string()))
-                                .or_default()
-                                .insert(position);
-                        });
-                    holders
-                },
-            )
-        });
         let in_scope = |key_namespace: &str, key_value: &str| {
             key_namespace == namespace && value.is_none_or(|value| key_value == value)
         };
         let start = (namespace.to_string(), value.unwrap_or_default().to_string());
+        let base = match &self.base {
+            IssueBase::Captured(base) => {
+                let captured = base.captured;
+                let captured_holders = base.labels.get_or_init(|| {
+                    captured.iter().enumerate().fold(
+                        BTreeMap::new(),
+                        |mut holders, (position, issue)| {
+                            issue
+                                .labels
+                                .iter()
+                                .filter_map(|label| label_parts(label))
+                                .for_each(|(namespace, value)| {
+                                    holders
+                                        .entry((namespace.to_string(), value.to_string()))
+                                        .or_default()
+                                        .insert(position);
+                                });
+                            holders
+                        },
+                    )
+                });
+                captured_holders
+                    .range(start.clone()..)
+                    .take_while(|((key_namespace, key_value), _)| {
+                        in_scope(key_namespace, key_value)
+                    })
+                    .flat_map(|(_, positions)| {
+                        positions.iter().map(|&position| &captured[position].id)
+                    })
+                    .collect()
+            }
+            IssueBase::Layered(view) => view.index.candidate_holders(namespace, value),
+        };
         let relabelled = self
             .relabelled
-            .range(start.clone()..)
-            .take_while(|((key_namespace, key_value), _)| in_scope(key_namespace, key_value))
-            .flat_map(|(_, ids)| ids);
-        captured
             .range(start..)
             .take_while(|((key_namespace, key_value), _)| in_scope(key_namespace, key_value))
-            .flat_map(|(_, positions)| {
-                positions
-                    .iter()
-                    .map(|&position| &self.captured[position].id)
-            })
-            .chain(relabelled)
+            .flat_map(|(_, ids)| ids);
+        base.into_iter().chain(relabelled).collect()
+    }
+
+    /// Ids that some record `prefix` names has held: a superset, since
+    /// [`IssueView::resolve_prefix`] rechecks each current record.
+    fn candidate_named(&self, prefix: &IssueIdPrefix) -> Vec<&IssueId> {
+        let base = match &self.base {
+            IssueBase::Captured(base) => base
+                .ids
+                .named(base.captured, prefix)
+                .into_iter()
+                .map(|issue| &issue.id)
+                .collect(),
+            IssueBase::Layered(view) => view.index.candidate_named(prefix),
+        };
+        base.into_iter()
+            .chain(self.added.iter().filter(|id| prefix.matches(id)))
             .collect()
     }
 }
 
-/// An [`IssueIndex`] read through a few replaced and removed records, which
-/// cost each read at most a pass over them.
+/// A shared read handle on an [`IssueIndex`].
 #[derive(Clone, Copy)]
 pub struct IssueView<'a> {
     index: &'a IssueIndex<'a>,
-    replaced: &'a [Issue],
-    removed: &'a [IssueId],
 }
 
 impl<'a> IssueView<'a> {
-    pub fn index(&self) -> &'a IssueIndex<'a> {
-        self.index
-    }
-
-    pub fn replaced(&self) -> &'a [Issue] {
-        self.replaced
-    }
-
-    pub fn removed(&self) -> &'a [IssueId] {
-        self.removed
-    }
-
     pub fn get(&self, id: &IssueId) -> Option<&'a Issue> {
-        if self.removed.contains(id) {
-            return None;
-        }
-        self.replaced
-            .iter()
-            .rev()
-            .find(|issue| &issue.id == id)
-            .or_else(|| self.index.get(id))
+        self.index.get(id)
     }
 
-    /// Every issue but the removed: the index's in its order, then the
-    /// replaced records it lacks.
+    /// Every issue: the capture's in its order, then the added ones.
     pub fn issues(&self) -> impl Iterator<Item = &'a Issue> + 'a {
-        let view = *self;
-        let added = self
-            .replaced
-            .iter()
-            .enumerate()
-            .filter(move |(position, issue)| {
-                !view.index.ids.contains(&issue.id)
-                    && !view.index.replaced.contains_key(&issue.id)
-                    && !view.replaced[position + 1..]
-                        .iter()
-                        .any(|later| later.id == issue.id)
-                    && !view.removed.contains(&issue.id)
-            })
-            .map(|(_, issue)| issue);
-        self.index
-            .issues()
-            .filter_map(move |issue| view.get(&issue.id))
-            .chain(added)
+        self.index.issues()
     }
 
     /// The ids of the issues whose dependency list names `id`.
     pub fn dependents(&self, id: &IssueId) -> BTreeSet<&'a IssueId> {
         note_index_lookup();
         let view = *self;
-        let depends = move |issue: &Issue| issue.dependencies.contains(id);
         self.index
             .candidate_dependents(id)
-            .filter(|dependent| view.get(dependent).is_some_and(depends))
-            .chain(
-                self.replaced
-                    .iter()
-                    .map(|issue| &issue.id)
-                    .filter(|replaced| view.get(replaced).is_some_and(depends)),
-            )
+            .into_iter()
+            .filter(|dependent| {
+                view.get(dependent)
+                    .is_some_and(|issue| issue.dependencies.contains(id))
+            })
             .collect()
     }
 
     /// The issues `prefix` names, in id order.
     pub fn resolve_prefix(&self, prefix: &IssueIdPrefix) -> Vec<&'a Issue> {
-        let index = self.index;
-        index
-            .ids
-            .named(index.captured, prefix)
+        self.index
+            .candidate_named(prefix)
             .into_iter()
-            .map(|issue| &issue.id)
-            .chain(index.added.iter().filter(|id| prefix.matches(id)))
-            .chain(
-                self.replaced
-                    .iter()
-                    .map(|issue| &issue.id)
-                    .filter(|id| prefix.matches(id)),
-            )
             .collect::<BTreeSet<_>>()
             .into_iter()
             .filter_map(|id| self.get(id))
@@ -510,7 +524,6 @@ impl<'a> IssueView<'a> {
         self.index
             .candidate_holders(namespace, value)
             .into_iter()
-            .chain(self.replaced.iter().map(|issue| &issue.id))
             .collect::<BTreeSet<_>>()
             .into_iter()
             .filter_map(|id| self.get(id))
@@ -1419,13 +1432,15 @@ mod tests {
         let c = scope_issue(issue_id(202), "task", &[]);
         let issues = [a.clone(), b, c];
         let index = IssueIndex::new(&issues);
-        let replacement = [Issue {
+        let replacement = Issue {
             dependencies: vec![issue_id(202)],
             ..a
-        }];
+        };
+        let mut layered = IssueIndex::over(index.view());
+        layered.replace(replacement.clone());
         let mut owned = IssueIndex::new(&issues);
-        owned.replace(replacement[0].clone());
-        for view in [index.with(&replacement, &[]), owned.view()] {
+        owned.replace(replacement);
+        for view in [layered.view(), owned.view()] {
             let reached = |id: &IssueId, direction| {
                 view.reach(id, direction, |_| true)
                     .into_iter()
@@ -2167,13 +2182,17 @@ mod tests {
                 .collect::<Vec<_>>();
             let base = IssueIndex::new(&before);
             let mut owned = IssueIndex::new(&before);
-            history
-                .iter()
-                .for_each(|issue| owned.replace(issue.clone()));
+            let mut layered = IssueIndex::over(base.view());
+            for index in [&mut owned, &mut layered] {
+                history
+                    .iter()
+                    .for_each(|issue| index.replace(issue.clone()));
+                removed.iter().for_each(|id| index.remove(id));
+            }
             let expected =
                 derive_readiness_corrections(&before, &after, ReadinessScope::Affected);
 
-            for view in [base.with(&history, &removed), owned.with(&[], &removed)] {
+            for view in [layered.view(), owned.view()] {
                 prop_assert_eq!(view.issues().collect::<Vec<_>>(), after.iter().collect::<Vec<_>>());
                 for target in &before {
                     let dependents = after
