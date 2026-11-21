@@ -122,7 +122,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the issue's own directory. Removed: `[documentation] issue_scoped_areas`, the
   `documentation-issue-scoped-areas` profile target, the template node
   `doc_area` field (`{container.dir}` always names the container's directory),
-  and `jit doc conformance`.
+  and `jit doc conformance`. `root` is the only `[documentation]` key: a
+  configuration still carrying `development_root`, `archive_root`,
+  `managed_paths`, `permanent_paths` or another former key fails to load, so
+  delete every other key of that table.
   See [Issue document directories](docs/reference/configuration.md#issue-document-directories).
 
 - **Gate evaluation checks the invoking checkout.** Checkers use the resolved
