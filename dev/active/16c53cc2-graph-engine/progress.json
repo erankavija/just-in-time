@@ -63,7 +63,7 @@
           "short_id": "bf55e731",
           "key": "linear-transitive-reduction",
           "title": "Transitive reduction from one per-node walk with a shared visited set",
-          "status": "in_progress"
+          "status": "worker done (Astra); wip commit on worktree-agent-bf55e731 in graph-w1, unreviewed, not rebased, no gates"
         }
       ]
     },
