@@ -26,7 +26,7 @@ pub fn topological_order<N, I>(
     mut neighbours: impl FnMut(N) -> I,
 ) -> Result<Vec<N>, Vec<N>>
 where
-    N: Copy + Eq + Hash,
+    N: Clone + Eq + Hash,
     I: IntoIterator<Item = N>,
 {
     let mut marks: HashMap<N, Mark> = HashMap::new();
@@ -38,13 +38,13 @@ where
         if marks.contains_key(&seed) {
             continue;
         }
-        marks.insert(seed, Mark::Visiting);
-        stack.push((seed, neighbours(seed).into_iter()));
+        marks.insert(seed.clone(), Mark::Visiting);
+        stack.push((seed.clone(), neighbours(seed).into_iter()));
 
         while let Some((node, pending)) = stack.last_mut() {
             let Some(next) = pending.next() else {
-                marks.insert(*node, Mark::Done);
-                order.push(*node);
+                marks.insert(node.clone(), Mark::Done);
+                order.push(node.clone());
                 stack.pop();
                 continue;
             };
@@ -57,13 +57,13 @@ where
                         .unwrap_or(0);
                     return Err(stack[entry..]
                         .iter()
-                        .map(|(active, _)| *active)
+                        .map(|(active, _)| active.clone())
                         .chain(std::iter::once(next))
                         .collect());
                 }
                 None => {
-                    marks.insert(next, Mark::Visiting);
-                    stack.push((next, neighbours(next).into_iter()));
+                    marks.insert(next.clone(), Mark::Visiting);
+                    stack.push((next.clone(), neighbours(next).into_iter()));
                 }
             }
         }

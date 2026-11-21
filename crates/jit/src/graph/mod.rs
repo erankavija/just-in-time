@@ -125,15 +125,120 @@ where
     })
 }
 
+/// Redundancy attributable to one requested edge in a batch with a common source.
+#[derive(Debug)]
+pub(crate) struct DependencyAddEffect<Id> {
+    /// Another path reaches the requested target in the final graph.
+    pub implied: bool,
+    /// Existing direct edges bypassed through this target.
+    pub shadowed: Vec<(Id, Id)>,
+}
+
+/// The effect of a cycle-valid edge, or the error for that edge.
+pub(crate) type DependencyAddResult<Id> = Result<DependencyAddEffect<Id>, GraphError<Id>>;
+
+/// Effects in request order, over present adjacency in both directions.
+/// Targets must be distinct new edges with present endpoints.
+pub(crate) fn dependency_add_effects<'a, Id, F, R>(
+    source: &'a Id,
+    targets: &[&'a Id],
+    dependencies: impl Fn(&Id) -> F,
+    dependents: impl Fn(&Id) -> R,
+) -> Vec<DependencyAddResult<Id>>
+where
+    Id: Clone + Eq + Hash,
+    F: IntoIterator<Item = &'a Id>,
+    R: IntoIterator<Item = &'a Id>,
+{
+    if targets.is_empty() {
+        return Vec::new();
+    }
+    let requested: HashSet<_> = targets.iter().copied().collect();
+    let descendants = breadth_first_walk(
+        [source],
+        0,
+        |id| Ok::<_, Infallible>(dependencies(id)),
+        |_| true,
+    )
+    .unwrap_or_else(|never| match never {});
+    let mut implied: HashSet<_> = descendants
+        .reached
+        .into_iter()
+        .map(|(id, _)| id)
+        .filter(|id| requested.contains(id))
+        .collect();
+
+    // Index the existing edges that a path through the source could bypass.
+    let ancestors = breadth_first_walk(
+        [source],
+        0,
+        |id| Ok::<_, Infallible>(dependents(id)),
+        |_| true,
+    )
+    .unwrap_or_else(|never| match never {});
+    let mut parents_by_target = HashMap::<_, Vec<_>>::new();
+    for (parent, _) in ancestors.reached {
+        for endpoint in dependencies(parent) {
+            parents_by_target.entry(endpoint).or_default().push(parent);
+        }
+    }
+    let shadows: Vec<_> = targets
+        .iter()
+        .map(|&target| {
+            let mut shadowed = Vec::new();
+            for endpoint in dependency_add_order(source, target, &dependencies)? {
+                if endpoint != target && requested.contains(endpoint) {
+                    implied.insert(endpoint);
+                }
+                if let Some(parents) = parents_by_target.get(endpoint) {
+                    shadowed.extend(
+                        parents
+                            .iter()
+                            .map(|&parent| (parent.clone(), endpoint.clone())),
+                    );
+                }
+            }
+            Ok(shadowed)
+        })
+        .collect();
+    targets
+        .iter()
+        .zip(shadows)
+        .map(|(target, shadowed)| {
+            shadowed.map(|shadowed| DependencyAddEffect {
+                implied: implied.contains(target),
+                shadowed,
+            })
+        })
+        .collect()
+}
+
+/// A successful cycle check enumerates the requested target's entire closure.
+fn dependency_add_order<'a, Id, F>(
+    from: &'a Id,
+    to: &'a Id,
+    dependencies: impl Fn(&Id) -> F,
+) -> Result<Vec<&'a Id>, GraphError<Id>>
+where
+    Id: Clone + Eq + Hash,
+    F: IntoIterator<Item = &'a Id>,
+{
+    cycle::topological_order([to], |id| {
+        (id == from)
+            .then_some(to)
+            .into_iter()
+            .chain(dependencies(id))
+    })
+    .map_err(cycle_error)
+}
+
 /// Generic dependency graph with cycle detection and traversal
 ///
 /// Provides DAG enforcement and graph operations for any type implementing `GraphNode`.
 /// All methods are pure functions that do not modify the graph structure.
 pub struct DependencyGraph<'a, T: GraphNode> {
     nodes: HashMap<T::Id, &'a T>,
-    /// Reverse-dependency index: each depended-on id's dependents, deduplicated
-    /// and sorted by id so a dependents traversal is deterministic. Built once in
-    /// [`new`](Self::new); every dependents query reads it.
+    /// Reverse edges, distinct and in dependent id order.
     dependents: HashMap<&'a T::Id, Vec<&'a T>>,
     /// Node ids in the order given to [`new`](Self::new), the detector's seed
     /// order.
@@ -142,20 +247,29 @@ pub struct DependencyGraph<'a, T: GraphNode> {
 
 impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     /// Create a new dependency graph from a list of nodes, building its
-    /// reverse-dependency index in O(V + E log E).
+    /// reverse index in linear time for id-ordered input.
     pub fn new(nodes: &[&'a T]) -> Self {
         let (input_order, nodes_map): (Vec<&'a T::Id>, HashMap<T::Id, &'a T>) = nodes
             .iter()
             .map(|node| (node.id(), (node.id().clone(), *node)))
             .unzip();
         let mut dependents: HashMap<&'a T::Id, Vec<&'a T>> = HashMap::new();
-        nodes_map.values().for_each(|node| {
-            node.dependencies()
-                .for_each(|dep| dependents.entry(dep).or_default().push(*node))
-        });
+        // Capture order is id order, so its reverse lists already have their
+        // traversal order. A repeated id takes its last record.
+        for node in nodes
+            .iter()
+            .copied()
+            .filter(|node| std::ptr::eq(nodes_map[node.id()], *node))
+        {
+            for target in node.dependencies() {
+                dependents.entry(target).or_default().push(node);
+            }
+        }
         dependents.values_mut().for_each(|list| {
-            list.sort_unstable_by(|a, b| a.id().cmp(b.id()));
-            list.dedup_by(|a, b| a.id() == b.id());
+            if !list.is_sorted_by_key(|node| node.id()) {
+                list.sort_unstable_by_key(|node| node.id());
+            }
+            list.dedup_by_key(|node| node.id());
         });
 
         Self {
@@ -180,8 +294,12 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     }
 
     /// The direct dependents of `id`, read from the reverse index.
-    fn dependents_of(&self, id: &T::Id) -> impl Iterator<Item = &'a T> + '_ {
+    pub(crate) fn dependents_of(&self, id: &T::Id) -> impl Iterator<Item = &'a T> + '_ {
         self.dependents.get(id).into_iter().flatten().copied()
+    }
+
+    pub(crate) fn get(&self, id: &T::Id) -> Option<&'a T> {
+        self.nodes.get(id).copied()
     }
 
     /// Walk in breadth-first order, excluding `start` and absent nodes.
@@ -326,14 +444,7 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         };
         let (from, to) = (present(from_id)?, present(to_id)?);
 
-        cycle::topological_order([to], |id| {
-            (id == from)
-                .then_some(to)
-                .into_iter()
-                .chain(self.present_dependencies(id))
-        })
-        .map(|_| ())
-        .map_err(cycle_error)
+        dependency_add_order(from, to, |id| self.present_dependencies(id)).map(drop)
     }
 
     /// The dependencies of `id` that are nodes of the graph, in declaration
@@ -921,6 +1032,129 @@ mod tests {
             for (from, to) in graph.find_redundant_edges().unwrap() {
                 proptest::prop_assert!(belongs_to_input(from));
                 proptest::prop_assert!(belongs_to_input(to));
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod dependency_add_tests {
+        use super::*;
+        use proptest::prelude::*;
+
+        fn effects<'a>(
+            graph: &DependencyGraph<'a, TestNode>,
+            source: &'a String,
+            targets: &[&'a String],
+        ) -> Vec<DependencyAddResult<String>> {
+            dependency_add_effects(
+                source,
+                targets,
+                |id| graph.present_dependencies(id),
+                |id| graph.dependents_of(id).map(GraphNode::id),
+            )
+        }
+
+        #[test]
+        fn test_dependency_add_distinguishes_paths_from_the_source_to_a_sink() {
+            for (a_child, c_child, implied) in [("b", "d", true), ("d", "b", false)] {
+                let nodes = [
+                    TestNode::new("u", vec!["a"]),
+                    TestNode::new("a", vec![a_child]),
+                    TestNode::new("b", vec!["v"]),
+                    TestNode::new("v", vec![]),
+                    TestNode::new("p", vec!["c"]),
+                    TestNode::new("c", vec![c_child]),
+                    TestNode::new("d", vec!["q"]),
+                    TestNode::new("q", vec![]),
+                ];
+                let graph = DependencyGraph::new(&nodes.iter().collect::<Vec<_>>());
+                let effects = effects(&graph, &nodes[0].id, &[&nodes[3].id]);
+                let effect = effects.into_iter().next().unwrap();
+                assert_eq!(effect.unwrap().implied, implied);
+            }
+        }
+
+        fn requests() -> impl Strategy<Value = (Vec<u32>, usize, u32)> {
+            let arbitrary = (
+                prop::collection::vec(any::<u32>(), 2..16),
+                any::<usize>(),
+                any::<u32>(),
+            )
+                .prop_map(|(masks, source, targets)| {
+                    let source = 1 + source % (masks.len() - 1);
+                    (masks, source, targets)
+                });
+            // Two targets share a sink, one reaches a third target, and a
+            // grandparent of the source also points to shared and private sinks.
+            let overlapping = (prop::collection::vec(any::<u32>(), 1..8), any::<bool>()).prop_map(
+                |(mut masks, single)| {
+                    let offset = masks.len();
+                    let bit = |i: usize| 1u32 << (offset + i);
+                    masks.extend([
+                        0,
+                        0,
+                        bit(0),
+                        bit(0) | bit(1),
+                        0,
+                        bit(4),
+                        bit(5) | bit(0) | bit(1),
+                    ]);
+                    (
+                        masks,
+                        offset + 4,
+                        if single {
+                            bit(3)
+                        } else {
+                            bit(2) | bit(3) | bit(0)
+                        },
+                    )
+                },
+            );
+            prop_oneof![arbitrary, overlapping]
+        }
+
+        proptest! {
+            #[test]
+            fn test_dependency_add_matches_whole_graph_redundancy_and_exact_shadow_attribution(
+                (masks, source, requested) in requests()
+            ) {
+                let nodes = dag_from_masks(&masks);
+                let original = DependencyGraph::new(&nodes.iter().collect::<Vec<_>>());
+                let ranks = original.dependency_ranks().unwrap();
+                let reduced: Vec<_> = nodes.iter().map(|node| TestNode {
+                    id: node.id.clone(),
+                    deps: ids(&original.compute_transitive_reduction(&node.id, &ranks)),
+                }).collect();
+                let graph = DependencyGraph::new(&reduced.iter().collect::<Vec<_>>());
+                let u = &reduced[source];
+                let direct: HashSet<_> = u.dependencies().collect();
+                let targets: Vec<_> = (0..source)
+                    .filter(|i| requested & (1 << i) != 0 && !direct.contains(&reduced[*i].id))
+                    .map(|i| &reduced[i].id).collect();
+                let mut final_nodes = reduced.clone();
+                final_nodes[source].deps.extend(targets.iter().copied().cloned());
+                let final_graph = DependencyGraph::new(&final_nodes.iter().collect::<Vec<_>>());
+                let redundant: HashSet<_> = final_graph.find_redundant_edges().unwrap()
+                    .map(|(from, to)| (from.id.clone(), to.id.clone())).collect();
+                let mut found = HashSet::new();
+                let effects = effects(&graph, &u.id, &targets);
+                prop_assert_eq!(effects.len(), targets.len());
+                for (target, effect) in targets.iter().zip(effects) {
+                    let effect = effect.unwrap();
+                    let requested_edge = (u.id.clone(), (*target).clone());
+                    prop_assert_eq!(effect.implied, redundant.contains(&requested_edge));
+                    if effect.implied {
+                        found.insert(requested_edge);
+                    }
+                    let closure: HashSet<_> = graph.get_transitive_dependencies(target).into_iter()
+                        .map(|node| &node.id).chain([*target]).collect();
+                    let expected: HashSet<_> = redundant.iter().filter(|(from, to)|
+                        (from != &u.id || direct.contains(to)) && closure.contains(to)).cloned().collect();
+                    let shadows: HashSet<_> = effect.shadowed.into_iter().collect();
+                    prop_assert_eq!(&shadows, &expected);
+                    found.extend(shadows);
+                }
+                prop_assert_eq!(found, redundant);
             }
         }
     }

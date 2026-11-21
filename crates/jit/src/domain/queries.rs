@@ -225,9 +225,8 @@ pub struct IssueIndex<'a> {
     removed: HashSet<IssueId>,
     added: Vec<IssueId>,
     added_ids: HashSet<IssueId>,
-    /// Dependents gained by replaced records' dependency lists, which the
-    /// base lacks.
-    relinked: HashMap<IssueId, BTreeSet<IssueId>>,
+    /// Reverse edges of the current replacements.
+    relinked: HashMap<IssueId, HashSet<IssueId>>,
     /// Holders gained by replaced records' labels, which the base lacks.
     relabelled: BTreeMap<(String, String), BTreeSet<IssueId>>,
 }
@@ -240,7 +239,7 @@ enum IssueBase<'a> {
 
 struct CapturedIssues<'a> {
     captured: &'a [Issue],
-    ids: IdIndex,
+    prefix_ids: std::cell::OnceCell<IdIndex>,
     graph: DependencyGraph<'a, Issue>,
     /// Captured positions by label `(namespace, value)`, built on first use.
     labels: std::cell::OnceCell<BTreeMap<(String, String), BTreeSet<usize>>>,
@@ -255,7 +254,7 @@ impl<'a> IssueIndex<'a> {
     pub fn new(captured: &'a [Issue]) -> Self {
         Self::with_base(IssueBase::Captured(Box::new(CapturedIssues {
             captured,
-            ids: IdIndex::new(captured),
+            prefix_ids: Default::default(),
             graph: DependencyGraph::new(&captured.iter().collect::<Vec<_>>()),
             labels: std::cell::OnceCell::new(),
         })))
@@ -303,33 +302,24 @@ impl<'a> IssueIndex<'a> {
     /// `id`'s record beneath this index's changes.
     fn base_record(&self, id: &IssueId) -> Option<&'a Issue> {
         match &self.base {
-            IssueBase::Captured(base) => base.ids.get(base.captured, id),
+            IssueBase::Captured(base) => base.graph.get(id),
             IssueBase::Layered(view) => view.get(id),
         }
     }
 
     /// Insert `issue`, or replace the record with its id.
     pub fn replace(&mut self, issue: Issue) {
+        self.unlink_replacement(&issue.id);
         let prior = self.base_record(&issue.id);
-        let prior_dependencies = prior
-            .map(|prior| prior.dependencies.iter().collect::<HashSet<_>>())
-            .unwrap_or_default();
         let prior_labels = prior
             .map(|prior| prior.labels.iter().collect::<HashSet<_>>())
             .unwrap_or_default();
-        issue
-            .dependencies
-            .iter()
-            .filter(|id| {
-                note_index_lookup();
-                !prior_dependencies.contains(id)
-            })
-            .for_each(|id| {
-                self.relinked
-                    .entry(id.clone())
-                    .or_default()
-                    .insert(issue.id.clone());
-            });
+        for dependency in &issue.dependencies {
+            self.relinked
+                .entry(dependency.clone())
+                .or_default()
+                .insert(issue.id.clone());
+        }
         issue
             .labels
             .iter()
@@ -351,9 +341,22 @@ impl<'a> IssueIndex<'a> {
         self.replaced.insert(issue.id.clone(), issue);
     }
 
+    fn unlink_replacement(&mut self, id: &IssueId) {
+        if let Some(previous) = self.replaced.remove(id) {
+            for target in &previous.dependencies {
+                if let Some(parents) = self.relinked.get_mut(target) {
+                    parents.remove(id);
+                    if parents.is_empty() {
+                        self.relinked.remove(target);
+                    }
+                }
+            }
+        }
+    }
+
     /// Remove the record with `id`, which no read then returns.
     pub fn remove(&mut self, id: &IssueId) {
-        self.replaced.remove(id);
+        self.unlink_replacement(id);
         self.removed.insert(id.clone());
     }
 
@@ -362,21 +365,26 @@ impl<'a> IssueIndex<'a> {
         IssueView { index: self }
     }
 
-    /// Ids that have depended on `id` in some record: a superset, since
-    /// [`IssueView::dependents`] rechecks each current record.
-    fn candidate_dependents(&self, id: &IssueId) -> Vec<&IssueId> {
-        let base = match &self.base {
+    /// Current reverse edges, in unspecified order.
+    fn dependent_ids(&self, id: &IssueId) -> Vec<&IssueId> {
+        let mut ids: Vec<_> = match &self.base {
             IssueBase::Captured(base) => base
                 .graph
-                .get_dependents(id)
-                .into_iter()
+                .dependents_of(id)
                 .map(|issue| &issue.id)
                 .collect(),
-            IssueBase::Layered(view) => view.index.candidate_dependents(id),
+            IssueBase::Layered(view) => view.index.dependent_ids(id),
         };
-        base.into_iter()
-            .chain(self.relinked.get(id).into_iter().flatten())
-            .collect()
+        ids.retain(|parent| {
+            !self.removed.contains(*parent) && !self.replaced.contains_key(*parent)
+        });
+        ids.extend(self.relinked.get(id).into_iter().flatten());
+        ids
+    }
+
+    /// Consume the edited and inserted records still present in this layer.
+    pub(crate) fn into_replacements(self) -> impl Iterator<Item = Issue> {
+        self.replaced.into_values()
     }
 
     /// Ids that have carried `namespace:value` (any value in `namespace` when
@@ -433,7 +441,8 @@ impl<'a> IssueIndex<'a> {
     fn candidate_named(&self, prefix: &IssueIdPrefix) -> Vec<&IssueId> {
         let base = match &self.base {
             IssueBase::Captured(base) => base
-                .ids
+                .prefix_ids
+                .get_or_init(|| IdIndex::new(base.captured))
                 .named(base.captured, prefix)
                 .into_iter()
                 .map(|issue| &issue.id)
@@ -465,15 +474,35 @@ impl<'a> IssueView<'a> {
     /// The ids of the issues whose dependency list names `id`.
     pub fn dependents(&self, id: &IssueId) -> BTreeSet<&'a IssueId> {
         note_index_lookup();
+        self.index.dependent_ids(id).into_iter().collect()
+    }
+
+    /// Dependencies in declaration order with missing records excluded.
+    pub(crate) fn present_dependencies(
+        &self,
+        id: &IssueId,
+    ) -> impl Iterator<Item = &'a IssueId> + 'a {
         let view = *self;
-        self.index
-            .candidate_dependents(id)
+        self.get(id)
             .into_iter()
-            .filter(|dependent| {
-                view.get(dependent)
-                    .is_some_and(|issue| issue.dependencies.contains(id))
-            })
-            .collect()
+            .flat_map(|issue| &issue.dependencies)
+            .filter(move |target| view.get(target).is_some())
+    }
+
+    pub(crate) fn dependency_add_effects<'s>(
+        &self,
+        source: &'s IssueId,
+        targets: &[&'s IssueId],
+    ) -> Vec<crate::graph::DependencyAddResult<IssueId>>
+    where
+        'a: 's,
+    {
+        crate::graph::dependency_add_effects(
+            source,
+            targets,
+            |id| self.present_dependencies(id).collect::<Vec<_>>(),
+            |id| self.index.dependent_ids(id),
+        )
     }
 
     /// The issues `prefix` names, in id order.
@@ -2267,6 +2296,10 @@ mod tests {
                         .map(|issue| &issue.id)
                         .collect::<BTreeSet<_>>();
                     prop_assert_eq!(view.dependents(&target.id), dependents);
+                    let dependencies: Vec<_> = after.iter().find(|issue| issue.id == target.id)
+                        .into_iter().flat_map(|issue| &issue.dependencies)
+                        .filter(|id| after.iter().any(|issue| &issue.id == *id)).collect();
+                    prop_assert_eq!(view.present_dependencies(&target.id).collect::<Vec<_>>(), dependencies);
                     for (namespace, value) in [("ns0", None), ("ns1", Some("v1")), ("ns0", Some("v2"))] {
                         let carriers = after
                             .iter()
@@ -2310,6 +2343,11 @@ mod tests {
                     &derive_changed_readiness_corrections(view, changes),
                     &expected
                 );
+            }
+            let expected_edits = build_issue_map(&replaced);
+            for index in [owned, layered] {
+                let edits: Vec<_> = index.into_replacements().collect();
+                prop_assert_eq!(build_issue_map(&edits), expected_edits.clone());
             }
         }
 
