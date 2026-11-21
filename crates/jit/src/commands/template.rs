@@ -381,6 +381,7 @@ fn derive_captured_template_apply(
         &presets,
         config,
         &declarations.rules,
+        declarations.item_kinds()?,
         &graph,
     )?;
     Ok(CapturedTemplateApply {
@@ -548,12 +549,15 @@ fn template_document_paths(
     config: &crate::config::JitConfig,
 ) -> Result<Vec<String>> {
     let container_dir = issue_document_directory(container, config)?.repository_relative();
-    Ok(template
+    let item_kinds = crate::domain::item::resolve_item_kinds(config.item_kinds.as_ref())?;
+    template
         .nodes
         .iter()
         .filter(|node| node.role == roles.planning_role())
-        .filter_map(|node| node_document_path(node, container, &container_dir))
-        .collect())
+        .filter_map(|node| {
+            node_document_path(node, container, &container_dir, &item_kinds).transpose()
+        })
+        .collect()
 }
 
 fn template_document_parent_paths(paths: &[VirtualPath]) -> Result<Vec<VirtualPath>> {
@@ -602,6 +606,7 @@ fn derive_template_apply(
     presets: &GatePresetCatalog,
     config: &crate::config::JitConfig,
     rules: &crate::declarations::rules::RuleSet,
+    item_kinds: &[crate::domain::item::ItemKind],
     graph: &super::CapturedGraphEvidence<'_>,
 ) -> Result<DerivedTemplateApply> {
     let full_container_id = super::require_issue_in_capture(issues, container_id)?;
@@ -701,6 +706,7 @@ fn derive_template_apply(
             &container,
             issues,
             &container_dir,
+            item_kinds,
             &mut events,
         )?;
         (
@@ -720,6 +726,7 @@ fn derive_template_apply(
             &resolved_bindings,
             &anchor_dependency_snapshots,
             &container_dir,
+            item_kinds,
         )?;
         prevalidate_captured_delta(template, &delta, issues)?;
         let derivation = derive_fresh_template(
@@ -832,6 +839,7 @@ fn prevalidate_captured_delta(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn derive_template_refresh(
     template: &GraphTemplate,
     roles: &RoleBindings,
@@ -839,6 +847,7 @@ fn derive_template_refresh(
     container: &Issue,
     issues: &[Issue],
     container_dir: &str,
+    item_kinds: &[crate::domain::item::ItemKind],
     events: &mut Vec<(u8, EventBody)>,
 ) -> Result<(BTreeMap<String, IssueId>, BTreeMap<IssueId, Issue>)> {
     let mut mapping = BTreeMap::from([(roles.breakdown_role().to_string(), breakdown_id.clone())]);
@@ -879,7 +888,7 @@ fn derive_template_refresh(
             )
         })?;
         let mut issue = template_issue(issues, id)?.clone();
-        let context = InterpolationContext::for_node(container, node, container_dir);
+        let context = InterpolationContext::for_node(container, node, container_dir, item_kinds)?;
         let description = node_description(node, &context);
         if issue.description == description {
             continue;
@@ -1357,6 +1366,7 @@ mod tests {
                 &container,
                 &issues,
                 &declared::container_dir(&container),
+                &[],
                 &mut events,
             )
             .unwrap();

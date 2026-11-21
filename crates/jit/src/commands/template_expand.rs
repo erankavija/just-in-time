@@ -25,6 +25,7 @@ use std::collections::BTreeMap;
 use anyhow::{anyhow, Result};
 
 use crate::domain::identity::IssueId;
+use crate::domain::item::ItemKind;
 use crate::domain::{Issue, Priority};
 use crate::labels as label_utils;
 use crate::templates::{GraphTemplate, InterpolationContext, TemplateNode, TransformKind};
@@ -126,14 +127,16 @@ pub struct TemplateDelta {
 /// adds.
 ///
 /// `container_dir` is the repository-relative document directory the
-/// container owns, the value of `{container.dir}`.
+/// container owns, the value of `{container.dir}`. `item_kinds` are the
+/// repository's declared item kinds, the source of `{container.criteria}`.
 ///
 /// # Errors
 ///
 /// Returns an error when the template references an unbound anchor or a role
 /// no node declares
 /// (the registry loader rejects both, so this is the defensive gate for
-/// hand-built templates).
+/// hand-built templates), or when the container's items do not index under
+/// `item_kinds`.
 ///
 /// # Examples
 ///
@@ -172,6 +175,7 @@ pub struct TemplateDelta {
 ///     &bindings,
 ///     &snapshots,
 ///     ".jit/docs/00000000",
+///     &[],
 /// )
 /// .unwrap();
 /// assert_eq!(delta.creates.len(), 1);
@@ -184,6 +188,7 @@ pub fn expand_template(
     resolved_bindings: &BTreeMap<String, IssueId>,
     anchor_dependency_snapshots: &BTreeMap<String, Vec<IssueId>>,
     container_dir: &str,
+    item_kinds: &[ItemKind],
 ) -> Result<TemplateDelta> {
     let inherited = inherited_membership_labels(container);
 
@@ -191,17 +196,18 @@ pub fn expand_template(
         .nodes
         .iter()
         .map(|node| {
-            let node_context = InterpolationContext::for_node(container, node, container_dir);
-            PlannedNode {
+            let node_context =
+                InterpolationContext::for_node(container, node, container_dir, item_kinds)?;
+            Ok(PlannedNode {
                 role: node.role.clone(),
                 title: node_title(node, container),
                 description: node_description(node, &node_context),
                 labels: node_labels(node, &inherited, &node_context),
                 gates: node.gates.clone(),
                 priority: container.priority,
-            }
+            })
         })
-        .collect();
+        .collect::<Result<_>>()?;
 
     let declared_role = |role: &str| template.nodes.iter().any(|n| n.role == role);
 
@@ -313,12 +319,18 @@ pub(super) fn node_document_path(
     node: &TemplateNode,
     container: &Issue,
     container_dir: &str,
-) -> Option<String> {
-    node.doc.is_some().then(|| {
-        InterpolationContext::for_node(container, node, container_dir)
-            .doc
-            .unwrap_or_default()
-    })
+    item_kinds: &[ItemKind],
+) -> Result<Option<String>> {
+    node.doc
+        .is_some()
+        .then(|| {
+            Ok(
+                InterpolationContext::for_node(container, node, container_dir, item_kinds)?
+                    .doc
+                    .unwrap_or_default(),
+            )
+        })
+        .transpose()
 }
 
 /// The full id bound to `anchor_name`, or an error naming the unbound anchor.
@@ -554,6 +566,7 @@ applies_to = ["epic"]
             resolved_bindings,
             anchor_dependency_snapshots,
             &container_dir(container),
+            &[],
         )
     }
 }
@@ -909,7 +922,8 @@ applies_to = ["epic"]
             labels: vec![],
             depends_on: vec![],
         };
-        let ctx = InterpolationContext::for_node(&issue, &node, &container_dir(&issue));
+        let ctx =
+            InterpolationContext::for_node(&issue, &node, &container_dir(&issue), &[]).unwrap();
         let rendered = node_description(&node, &ctx);
         assert!(!rendered.is_empty());
         assert!(rendered.contains("Epic X"));
@@ -930,7 +944,8 @@ applies_to = ["epic"]
                 labels: vec![],
                 depends_on: vec![],
             };
-            let ctx = InterpolationContext::for_node(&issue, &node, &container_dir(&issue));
+            let ctx =
+                InterpolationContext::for_node(&issue, &node, &container_dir(&issue), &[]).unwrap();
             let rendered = node_description(&node, &ctx);
             assert!(!rendered.trim().is_empty(), "desc {desc:?} yielded empty");
             assert!(rendered.contains("Epic Y"));
@@ -958,7 +973,9 @@ applies_to = ["epic"]
             depends_on: vec![],
         };
         let inherited = inherited_membership_labels(&container);
-        let ctx = InterpolationContext::for_node(&container, &node, &container_dir(&container));
+        let ctx =
+            InterpolationContext::for_node(&container, &node, &container_dir(&container), &[])
+                .unwrap();
         let labels = node_labels(&node, &inherited, &ctx);
 
         // Inherited non-type label is carried; the container's `type:epic` is not.
