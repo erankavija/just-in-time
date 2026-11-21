@@ -11,7 +11,14 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "f91ed7ae-a4ee-40b7-889d-77f5365a14ad",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:32:36.409756183Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "546cc9e6-bee7-467c-aa7d-7d689c20d656",
   "labels": [
     "type:task",
@@ -20,5 +27,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Remove every non-Linux code path and platform mention",
-  "updated_at": "2026-11-21T23:25:57.274441413Z"
+  "updated_at": "2026-11-21T23:32:36.409756183Z"
 }
