@@ -10,7 +10,7 @@ use crate::commands::{
 use crate::commands::{IssueShowResponse, IssueStatusResponse};
 use crate::domain::identity::{GateKey, IssueIdPrefix, IssueSlug};
 use crate::domain::{Assignee, ContentFormat, Issue, MinimalIssue, Priority, State};
-use crate::errors::InvalidArgumentError;
+use crate::errors::{InvalidArgumentError, ValidationFailedError};
 use crate::output::{
     BatchCreateResponse, ErrorCode, FieldProjection, IssueBatchCreateOutput, IssueCreateResponse,
     IssueDeleteResponse, IssueLifecycleResponse, IssueListFullResponse, IssueListResponse,
@@ -223,6 +223,20 @@ fn read_description_source(path: &str) -> anyhow::Result<String> {
 const SLUG_HINT: &str = "no slug given: the issue's document directory is its bare short id; \
 pass --slug <lowercase-kebab> (batch entry field `slug`) at creation to name it";
 
+/// The option of `jit issue create` that supplies a slug.
+const SLUG_OPTION: &str = "--slug <slug>";
+
+/// `error` with a [`MissingContainerSlugError`] restated to name `remedy`,
+/// the option that supplies the missing slug; any other error unchanged.
+///
+/// [`MissingContainerSlugError`]: crate::domain::issue_documents::MissingContainerSlugError
+fn name_slug_remedy(error: anyhow::Error, remedy: &str) -> anyhow::Error {
+    match error.downcast::<crate::domain::issue_documents::MissingContainerSlugError>() {
+        Ok(missing) => ValidationFailedError::new(format!("{missing}; {remedy}")).into(),
+        Err(error) => error,
+    }
+}
+
 fn parse_gate_keys(keys: Vec<String>) -> anyhow::Result<Vec<GateKey>> {
     Ok(keys
         .iter()
@@ -261,17 +275,26 @@ fn create<S: HandlerStore>(
             .map_err(|error| InvalidArgumentError::new(format!("{error:#}")))?,
         (None, None) => String::new(),
     };
-    let creation = ctx.executor.issues().create_issue(
-        title,
-        description,
-        priority,
-        gate,
-        label,
-        content_format,
-        issue_type,
-        slug,
-        force,
-    )?;
+    let creation = ctx
+        .executor
+        .issues()
+        .create_issue(
+            title,
+            description,
+            priority,
+            gate,
+            label,
+            content_format,
+            issue_type,
+            slug,
+            force,
+        )
+        .map_err(|error| {
+            name_slug_remedy(
+                error,
+                &format!("supply one with {SLUG_OPTION} (lowercase kebab-case)"),
+            )
+        })?;
     let issue = creation.issue;
     let message = format!("Created issue {} - {}", issue.short_id(), issue.title);
     let hint = issue.slug.is_none().then(|| SLUG_HINT.to_string());
@@ -431,24 +454,36 @@ fn update<S: HandlerStore>(
         Some("inherit" | "default") => Some(None),
         Some(format) => Some(Some(format.parse::<ContentFormat>()?)),
     };
-    let IssueMutation { issue, warnings } = ctx.executor.issues().update_issue_resolved(
-        &id.parse::<IssueIdPrefix>()?,
-        title,
-        description,
-        priority,
-        state,
-        label,
-        remove_label,
-        content_format,
-        issue_type,
-        IssueLocalUpdate {
-            add_gates,
-            remove_gates,
-            assignee,
-            unassign,
-        },
-        force,
-    )?;
+    let IssueMutation { issue, warnings } = ctx
+        .executor
+        .issues()
+        .update_issue_resolved(
+            &id.parse::<IssueIdPrefix>()?,
+            title,
+            description,
+            priority,
+            state,
+            label,
+            remove_label,
+            content_format,
+            issue_type,
+            IssueLocalUpdate {
+                add_gates,
+                remove_gates,
+                assignee,
+                unassign,
+            },
+            force,
+        )
+        .map_err(|error| {
+            name_slug_remedy(
+                error,
+                &format!(
+                    "a slug is fixed at creation by `jit issue create {SLUG_OPTION}` \
+                     (lowercase kebab-case), and this issue was created without one"
+                ),
+            )
+        })?;
     let message = format!("Updated issue {} to {}", issue.short_id(), issue.state);
     Ok(Outcome::success_with(
         IssueUpdateOutput::One(IssueUpdateResponse::from(&issue)),

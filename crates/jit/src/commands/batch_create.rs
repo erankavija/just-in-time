@@ -128,6 +128,8 @@ pub enum BatchValidationProblem {
     /// every other enforcing local rule). Catching this before finalization gives
     /// callers a complete, entry-attributed validation report.
     WriteValidation { key: String, message: String },
+    /// An entry whose final type is breakable has no `slug` field.
+    MissingSlug { key: String, issue_type: String },
 }
 
 impl std::fmt::Display for BatchValidationProblem {
@@ -160,6 +162,11 @@ impl std::fmt::Display for BatchValidationProblem {
             Self::WriteValidation { key, message } => {
                 write!(f, "entry '{key}' fails validation: {message}")
             }
+            Self::MissingSlug { key, issue_type } => write!(
+                f,
+                "entry '{key}' of breakable type '{issue_type}' has no `slug` field; give it a \
+                 lowercase kebab-case `slug`"
+            ),
         }
     }
 }
@@ -478,9 +485,9 @@ impl<S: IssueStore> IssueOps<'_, S> {
                 &candidate,
                 &declarations.config().templates,
             ) {
-                problems.push(BatchValidationProblem::WriteValidation {
+                problems.push(BatchValidationProblem::MissingSlug {
                     key: def.key.clone(),
-                    message: error.to_string(),
+                    issue_type: error.issue_type,
                 });
             }
             if let Err(err) = derive_write_validation(&candidate, declarations, false) {

@@ -998,6 +998,7 @@ mod tests {
     use crate::commands::test_helpers::{memory_executor_declaring, MemoryDeclarations};
     use crate::declarations::GateDefinition;
     use crate::declarations::{GateMode, GateStage};
+    use crate::domain::issue_documents::MissingContainerSlugError;
     use crate::domain::EventBody;
     use crate::domain::State;
     use crate::storage::{InMemoryStorage, MutationPoint};
@@ -1060,8 +1061,12 @@ type = "action"
                     true,
                 )
                 .unwrap_err();
-            assert!(error.to_string().contains("bundle"), "{error}");
-            assert!(error.to_string().contains("no slug"), "{error}");
+            assert_eq!(
+                error.downcast_ref::<MissingContainerSlugError>(),
+                Some(&MissingContainerSlugError {
+                    issue_type: "bundle".into()
+                })
+            );
             assert_eq!(executor.storage.repository_state().entries, before);
         }
     }
@@ -1072,7 +1077,8 @@ type = "action"
         let definitions = serde_json::from_str(
             r#"[
             {"key":"named","title":"Named","slug":"named"},
-            {"key":"bare","title":"Bare"}
+            {"key":"bare","title":"Bare"},
+            {"key":"plain","title":"Plain"}
         ]"#,
         )
         .unwrap();
@@ -1084,8 +1090,21 @@ type = "action"
         let error = error
             .downcast_ref::<crate::commands::BatchValidationError>()
             .unwrap();
-        assert!(matches!(error.problems.as_slice(),
-            [crate::commands::BatchValidationProblem::WriteValidation {key, ..}] if key == "bare"));
+        let slugless = ["bare", "plain"];
+        assert_eq!(
+            error.problems,
+            slugless.map(|key| crate::commands::BatchValidationProblem::MissingSlug {
+                key: key.into(),
+                issue_type: "bundle".into(),
+            })
+        );
+        for (problem, key) in error.problems.iter().zip(slugless) {
+            let message = problem.to_string();
+            assert!(
+                message.contains(&format!("'{key}'")) && message.contains("`slug` field"),
+                "{message}"
+            );
+        }
         assert_eq!(executor.storage.repository_state().entries, before);
     }
 
@@ -1116,7 +1135,12 @@ type = "action"
                     true,
                 )
                 .unwrap_err();
-            assert!(error.to_string().contains("no slug"), "{error}");
+            assert_eq!(
+                error.downcast_ref::<MissingContainerSlugError>(),
+                Some(&MissingContainerSlugError {
+                    issue_type: "bundle".into()
+                })
+            );
             assert_eq!(executor.storage.repository_state().entries, before);
         }
     }

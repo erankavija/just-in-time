@@ -689,8 +689,8 @@ finding after the created id.
 **Container slugs.** A type named in any template's `applies_to` in
 `.jit/templates.toml` is breakable and requires a creator-supplied `--slug`.
 This includes types selected through a `type:*` label or the configured default.
-A missing slug fails before any write, naming the type and missing slug; `--force`
-does not bypass this requirement. A repository with no templates requires no slug.
+A missing slug fails before any write, naming the type and the `--slug <slug>`
+option with its lowercase kebab-case form; `--force` does not bypass this requirement. A repository with no templates requires no slug.
 
 For other types, creating an issue without `--slug` succeeds; JSON then carries a
 `hint` naming the option, and human output ends with a `Hint:` line.
@@ -702,7 +702,8 @@ scripts capture.
 
 Changing a stored issue's type to a breakable type requires that the issue already
 has a slug. Slugs are fixed at creation, so a slugless issue cannot make that type
-change. Existing slugless containers remain valid and accept updates that keep
+change; the error names `jit issue create --slug <slug>` as the option that
+supplies one. Existing slugless containers remain valid and accept updates that keep
 their type.
 
 Update one issue by id, or every issue matching a `--filter` expression. The two
@@ -887,6 +888,7 @@ at the first) and, on any failure, creates **zero** issues and exits with code
 - priority strings that do not parse,
 - `type` values not in the project's `[type_hierarchy]` (when one is configured),
 - a missing `slug` on any entry whose final type is named in a template's `applies_to`,
+  naming the entry's `key` and the `slug` field,
 - labels that are not `namespace:value`,
 - gates not present in the gate registry.
 

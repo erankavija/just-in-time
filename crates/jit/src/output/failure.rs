@@ -385,6 +385,9 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         || error
             .downcast_ref::<crate::templates::TemplatePrerequisitesUnmetError>()
             .is_some()
+        || error
+            .downcast_ref::<crate::domain::issue_documents::MissingContainerSlugError>()
+            .is_some()
     {
         return ErrorCode::ValidationFailed;
     }
@@ -958,6 +961,13 @@ mod exit_code_projection_tests {
                         crate::test_utils::issue_id(3),
                     )],
                 )
+                .into(),
+                4,
+            ),
+            (
+                crate::domain::issue_documents::MissingContainerSlugError {
+                    issue_type: "bundle".to_string(),
+                }
                 .into(),
                 4,
             ),
