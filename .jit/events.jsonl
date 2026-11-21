@@ -27391,3 +27391,7 @@
 {"id":"583319d9-e647-4e6d-bdbd-e723589ac34f","issue_id":"68a10bf1-0fc7-48b9-90d6-3ada23214811","priority":"normal","timestamp":"2026-11-21T22:34:58.402834045Z","title":"Initialization leaves no stageable lock file at the worktree root","type":"issue_created"}
 {"fields":["dependencies"],"id":"7452efdd-2138-41ad-be76-f16b7c2be154","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T22:34:58.544552158Z","type":"issue_updated","updated_by":"dependency-add"}
 {"fields":["description"],"id":"53781668-bbee-4144-a917-25924e468bb5","issue_id":"68a10bf1-0fc7-48b9-90d6-3ada23214811","timestamp":"2026-11-21T22:36:36.586883075Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"cargo-ci","id":"dabc7077-6bd6-45d5-9c80-3938a07ece79","issue_id":"3084a48f-f522-4045-86ba-b6ff0b7a4d90","timestamp":"2026-11-21T22:36:49.549481984Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"30d8c959-a91d-4724-8ad4-e4de1684a167","issue_id":"3084a48f-f522-4045-86ba-b6ff0b7a4d90","timestamp":"2026-11-21T22:38:47.701737019Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"b32cfd84-208e-4c00-955d-2a981368a63e","issue_id":"3084a48f-f522-4045-86ba-b6ff0b7a4d90","timestamp":"2026-11-21T22:38:59.019531366Z","to":"done","type":"issue_state_changed"}
+{"id":"320993f8-b5ae-448a-acb9-371fe2fe0cd8","issue_id":"3084a48f-f522-4045-86ba-b6ff0b7a4d90","timestamp":"2026-11-21T22:38:59.019531366Z","type":"issue_completed"}
