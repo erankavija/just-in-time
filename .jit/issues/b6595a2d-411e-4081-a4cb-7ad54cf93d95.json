@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "Building the library's API documentation fails, because public rustdoc links to private items. No check builds the documentation, so the failure went unnoticed.\n\n## Background\n\n`cargo doc -p jit --no-deps` reports eight \"public documentation links to private item\" errors and stops with \"could not document `jit`\". The sites are in `commands/document.rs`, `repository_state/materialize.rs`, `storage/lock_cleanup.rs`, `storage/temp_cleanup.rs` and `validation/repository.rs`. Rustdoc that names a private helper also tends to describe mechanism the code already shows.\n\n## Success Criteria\n\n- [hard] REQ-01: `cargo doc --workspace --no-deps` completes with no error and no rustdoc warning.\n- [hard] REQ-02: Each affected comment states its item's contract without naming a private item, or drops the sentence when it carried nothing else.\n- [hard] REQ-03: Owner-approved amendment 2026-11-22: `.jit/gates.toml` declares an exec gate `doc-build` that builds the workspace documentation without dependencies and passes exactly when the build reports no error and no rustdoc warning; its inputs cover the Rust sources and manifests of both crates. `scripts/cargo-ci.sh` is unchanged.\n- [hard] REQ-04: This issue requires `doc-build` and passes it; the projections that list gates match the registry after `jit project render`.\n\n## Notes\n\n- Owner decision 2026-11-22: the doc build is its own gate, assigned per issue by the planner, never categorically. `cargo-ci` gains nothing.\n",
   "documents": [],
+  "done_at": "2026-11-21T22:13:49.614875371Z",
   "first_ready_at": "2026-11-21T05:35:04.111970422Z",
   "gates_required": [
     "cargo-ci",
@@ -20,9 +21,10 @@
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "status": "pending",
-      "updated_at": "2026-11-21T22:02:48.456432243Z",
-      "updated_by": null
+      "run_id": "415b996d-7032-4c60-95f1-03162622420f",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:13:33.999039933Z",
+      "updated_by": "auto:executor"
     },
     "doc-build": {
       "run_id": "772f2384-44f8-46fd-bdfa-45d64a9b5369",
@@ -39,7 +41,7 @@
     "type:bug"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Workspace API documentation builds without errors",
-  "updated_at": "2026-11-21T22:11:21.114003623Z"
+  "updated_at": "2026-11-21T22:13:49.614875371Z"
 }
