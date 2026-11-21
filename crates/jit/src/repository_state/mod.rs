@@ -239,10 +239,17 @@ pub enum DeclarationParseError {
     Producer(#[from] ProducerError),
     /// The gate registry could not be parsed.
     #[error(".jit/gates.toml: {0}")]
-    Gate(#[from] crate::declarations::GateDeclarationError),
+    Gate(crate::declarations::GateDeclarationError),
     /// The rule set could not be parsed.
     #[error(transparent)]
     Rule(#[from] crate::declarations::rules::RuleConfigError),
+}
+
+// The gate error is the message, not a source, so `{:#}` prints it once.
+impl From<crate::declarations::GateDeclarationError> for DeclarationParseError {
+    fn from(error: crate::declarations::GateDeclarationError) -> Self {
+        Self::Gate(error)
+    }
 }
 
 type ResolvedItemKinds = Result<
