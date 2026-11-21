@@ -27,9 +27,9 @@
 
 Terminal state for issues that won't be completed. Common reasons include duplicates, won't-fix decisions, invalid requests, or out-of-scope work. Bypasses all gate enforcement when transitioning.
 
-**Resolution Label**: Documents why an issue was rejected
+**Rejection Reason Label**: Documents why an issue was rejected
 
-Format: `resolution:reason` (e.g., `resolution:duplicate`, `resolution:wont-fix`). Added via `jit issue reject --reason <REASON>`, which refuses a reason that cannot form a valid label value.
+Format: `<ns>:<reason>`, where `<ns>` is the one namespace declaring `role = "rejection-reason"` (the `jit-default` package declares it on `resolution`, giving `resolution:duplicate`). Added via `jit issue reject --reason <REASON>`, which refuses a reason that cannot form a valid label value and refuses when no namespace, or more than one, declares the role.
 
 **Archived**: Retired lifecycle state, parked out of active views
 

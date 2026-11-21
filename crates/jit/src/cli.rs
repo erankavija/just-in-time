@@ -893,7 +893,7 @@ pub enum IssueCommands {
         /// Issue ID
         id: String,
 
-        /// Reason for rejection (adds resolution:REASON label; the reason must be a valid label value)
+        /// Reason for rejection, recorded as a label under the namespace declaring role = "rejection-reason" (the reason must be a valid label value)
         #[arg(long)]
         reason: Option<String>,
     },

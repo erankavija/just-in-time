@@ -181,9 +181,12 @@ unique = false
 examples = ["epic:auth", "epic:docs"]
 ```
 
-Declare label namespaces (taxonomy: `description`, `unique`, `examples`). The
-registry drives the `namespace-registry` and `namespace-unique-<ns>`
-rules. Allowed-value enums, value patterns, and required-ness are NOT configured
+Declare label namespaces (taxonomy: `description`, `unique`, `examples`,
+and an optional `role`). The registry drives the `namespace-registry` and
+`namespace-unique-<ns>` rules. `role` names the engine operation that records
+labels in the namespace; its one accepted value, `rejection-reason`, makes the
+namespace hold the label `jit issue reject --reason` records, and at most one
+namespace may declare it. Any other value is a configuration error. Allowed-value enums, value patterns, and required-ness are NOT configured
 here — author them as rules in `.jit/rules.toml`.
 
 Omit the table and the registry is empty: neither rule is written, so no rule or

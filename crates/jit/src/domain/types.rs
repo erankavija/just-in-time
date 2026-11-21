@@ -1688,6 +1688,59 @@ mod tests {
         document_reference, document_reference_at, document_reference_typed, fixture_issue,
     };
 
+    fn namespaces_declaring(roles: &[(&str, Option<NamespaceRole>)]) -> LabelNamespaces {
+        let mut namespaces = LabelNamespaces::empty(crate::config::VersionConfig::DEFAULT_SCHEMA);
+        roles.iter().for_each(|(name, role)| {
+            namespaces.add(
+                (*name).to_owned(),
+                LabelNamespace {
+                    role: *role,
+                    ..LabelNamespace::new("Test namespace", true)
+                },
+            )
+        });
+        namespaces
+    }
+
+    #[test]
+    fn test_role_namespace_answers_the_one_declaring_namespace() {
+        let role = NamespaceRole::RejectionReason;
+        let namespaces = namespaces_declaring(&[("closure", Some(role)), ("crew", None)]);
+
+        assert_eq!(namespaces.role_namespace(role), Ok("closure"));
+    }
+
+    #[test]
+    fn test_role_namespace_without_declaration_names_the_missing_role() {
+        let role = NamespaceRole::RejectionReason;
+        let error = namespaces_declaring(&[("crew", None)])
+            .role_namespace(role)
+            .unwrap_err();
+
+        assert_eq!(error, NamespaceRoleError::Undeclared { role });
+        assert!(error
+            .to_string()
+            .contains(&format!("role = \"{}\"", role.as_str())));
+    }
+
+    #[test]
+    fn test_role_namespace_declared_twice_names_each_declaring_namespace() {
+        let role = NamespaceRole::RejectionReason;
+        let error = namespaces_declaring(&[
+            ("closure", Some(role)),
+            ("outcome", Some(role)),
+            ("crew", None),
+        ])
+        .role_namespace(role)
+        .unwrap_err();
+
+        let message = error.to_string();
+        assert!(["closure", "outcome"]
+            .iter()
+            .all(|name| message.contains(name)));
+        assert!(!message.contains("crew"));
+    }
+
     #[test]
     fn test_gate_verdict_origin_reused_round_trips_the_source_address() {
         let source_issue = crate::test_utils::issue_id(160);
@@ -2722,6 +2775,40 @@ mod tests {
     }
 }
 
+wire_vocabulary! {
+    /// A role a namespace declaration assigns its namespace; an engine operation
+    /// that records a label for the role writes it under the declaring namespace.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+    pub enum NamespaceRole {
+        /// Records why `issue reject --reason` rejected an issue.
+        RejectionReason = "rejection-reason",
+    }
+}
+
+/// A role that does not resolve to exactly one declaring namespace.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NamespaceRoleError {
+    /// No namespace declares the role.
+    #[error(
+        "no label namespace declares role = \"{role}\"; declare it on one [namespaces.<ns>] entry"
+    )]
+    Undeclared {
+        /// The undeclared role.
+        role: NamespaceRole,
+    },
+    /// Several namespaces declare the role.
+    #[error(
+        "label namespaces {} each declare role = \"{role}\"; exactly one may declare it",
+        namespaces.join(", ")
+    )]
+    Ambiguous {
+        /// The role declared more than once.
+        role: NamespaceRole,
+        /// Every declaring namespace, sorted.
+        namespaces: Vec<String>,
+    },
+}
+
 /// Label namespace configuration
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LabelNamespace {
@@ -2729,14 +2816,18 @@ pub struct LabelNamespace {
     pub description: String,
     /// Whether only one label from this namespace can be applied per issue
     pub unique: bool,
+    /// The role this namespace declares, if any
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<NamespaceRole>,
 }
 
 impl LabelNamespace {
-    /// Create a new namespace with given properties
+    /// Create a new namespace with given properties and no role
     pub fn new(description: impl Into<String>, unique: bool) -> Self {
         Self {
             description: description.into(),
             unique,
+            role: None,
         }
     }
 }
@@ -2844,5 +2935,28 @@ impl LabelNamespaces {
     /// Get a namespace by name
     pub fn get(&self, name: &str) -> Option<&LabelNamespace> {
         self.namespaces.get(name)
+    }
+
+    /// The one namespace declaring `role`.
+    ///
+    /// # Errors
+    ///
+    /// [`NamespaceRoleError`] when no namespace, or more than one, declares it.
+    pub fn role_namespace(&self, role: NamespaceRole) -> Result<&str, NamespaceRoleError> {
+        let mut declaring = self
+            .namespaces
+            .iter()
+            .filter(|(_, namespace)| namespace.role == Some(role))
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>();
+        declaring.sort_unstable();
+        match declaring.as_slice() {
+            [] => Err(NamespaceRoleError::Undeclared { role }),
+            [name] => Ok(name),
+            names => Err(NamespaceRoleError::Ambiguous {
+                role,
+                namespaces: names.iter().map(|name| (*name).to_owned()).collect(),
+            }),
+        }
     }
 }

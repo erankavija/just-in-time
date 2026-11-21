@@ -1239,6 +1239,10 @@ struct CapturedFieldUpdate {
     state: Option<State>,
     add_labels: Vec<String>,
     remove_labels: Vec<String>,
+    /// Rejection reason, recorded under the namespace declaring the role.
+    rejection_reason: Option<String>,
+    /// A label appended unchecked: the rejection reason's label, resolved
+    /// against the declarations the attempt captured.
     append_label: Option<String>,
     content_format: Option<Option<crate::domain::ContentFormat>>,
     issue_type: Option<String>,
@@ -1265,6 +1269,7 @@ impl CapturedFieldUpdate {
             state: operations.state,
             add_labels: operations.add_labels.clone(),
             remove_labels: operations.remove_labels.clone(),
+            rejection_reason: None,
             append_label: None,
             content_format: None,
             issue_type: None,
@@ -1312,6 +1317,7 @@ impl CapturedFieldUpdate {
             state: None,
             add_labels: Vec::new(),
             remove_labels: Vec::new(),
+            rejection_reason: None,
             append_label: None,
             content_format: None,
             issue_type: None,
@@ -1338,13 +1344,13 @@ impl CapturedFieldUpdate {
         }
     }
 
-    /// Reject the issue, appending `resolution` when given.
-    fn rejection(issue_id: IssueId, resolution: Option<String>) -> Self {
+    /// Reject the issue, recording `reason` when given.
+    fn rejection(issue_id: IssueId, reason: Option<String>) -> Self {
         Self {
             state: Some(State::Rejected),
             enforce_lease: true,
             rejection: true,
-            append_label: resolution,
+            rejection_reason: reason,
             ..Self::new(issue_id)
         }
     }
@@ -1813,6 +1819,23 @@ fn project_field_update(
         events,
         local_outcomes,
     })
+}
+
+/// `reason` as a label under the one namespace declaring
+/// [`NamespaceRole::RejectionReason`](crate::domain::NamespaceRole).
+///
+/// # Errors
+///
+/// [`ValidationFailedError`](crate::errors::ValidationFailedError) when no
+/// namespace, or more than one, declares the role.
+fn rejection_reason_label(
+    namespaces: &crate::domain::LabelNamespaces,
+    reason: &str,
+) -> Result<String> {
+    let namespace = namespaces
+        .role_namespace(crate::domain::NamespaceRole::RejectionReason)
+        .map_err(|error| crate::errors::ValidationFailedError::new(error.to_string()))?;
+    Ok(format!("{namespace}:{reason}"))
 }
 
 fn derive_field_update(
@@ -3351,6 +3374,11 @@ impl<S: IssueStore> CommandExecutor<S> {
             };
             let mut effective_request = request.clone();
             effective_request.issue_id = target.clone();
+            effective_request.append_label = request
+                .rejection_reason
+                .as_deref()
+                .map(|reason| rejection_reason_label(graph.declarations.namespaces(), reason))
+                .transpose()?;
             let projected = project_field_update(
                 issue.clone(),
                 &effective_request,

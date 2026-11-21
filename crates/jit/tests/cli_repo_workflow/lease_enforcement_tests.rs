@@ -38,7 +38,7 @@ const REFUSES: &[(&str, &str)] = &[
         "issue claim-next agent:other --filter priority:critical",
     ),
     ("issue delete", "issue delete {x}"),
-    ("issue reject", "issue reject {x} --reason wontfix"),
+    ("issue reject", "issue reject {x}"),
     ("issue update", "issue update {x} --priority high"),
 ];
 
@@ -707,6 +707,25 @@ timeout_seconds = 300
     repo.release_leases();
     assert_ok(&repo.other(&enter));
     assert!(marker.exists());
+}
+
+#[test]
+fn test_strict_lease_refusal_precedes_the_rejection_reason_role_check() {
+    // The repository declares no rejection-reason namespace, so the reason
+    // alone would be refused once the lease is gone.
+    let repo = Repo::new();
+    let reject = ["issue", "reject", &repo.x, "--reason", "wontfix"];
+
+    let refused = repo.other(&reject);
+    repo.release_leases();
+    let unleased = repo.other(&reject);
+
+    assert!(stderr(&refused).contains(OWNER), "{}", stderr(&refused));
+    assert!(
+        stderr(&unleased).contains("rejection-reason"),
+        "{}",
+        stderr(&unleased)
+    );
 }
 
 #[test]

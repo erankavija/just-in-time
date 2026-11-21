@@ -29,7 +29,7 @@ fn test_reject_issue_returns_updated_issue() {
     let issue = h
         .executor
         .issues()
-        .reject_issue(&prefix, Some("obsolete"))
+        .reject_issue(&prefix, None)
         .unwrap()
         .issue;
     assert_persisted(&h, issue);

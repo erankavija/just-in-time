@@ -814,7 +814,7 @@ and gate checks. Common reasons: duplicate, won't-fix, invalid, out-of-scope.
 **Rejected** - Work was not completed
 - Closed without implementation
 - Common reasons: duplicate, won't-fix, invalid, out-of-scope
-- Optional `resolution:*` label provides closure reason
+- Optional reason label, under the namespace declaring the rejection-reason role, records the closure reason
 
 The current update and reject handlers do not enforce a closed, source-to-target
 state graph for non-`done` targets. Treat the diagram as the ordinary workflow;
@@ -855,11 +855,14 @@ jit issue reject $ISSUE --reason "duplicate"
 # Success - bypasses gates
 ```
 
-### Resolution Labels
+### Rejection Reason Labels
 
-When rejecting issues, optionally add `resolution:*` labels to document why:
+`jit issue reject --reason <reason>` records `<ns>:<reason>`, where `<ns>` is the
+one namespace whose declaration sets `role = "rejection-reason"`
+([`[namespaces.*]`](../reference/configuration.md#namespaces)). The `jit-default`
+package declares the role on its `resolution` namespace:
 
-**Common resolution labels:**
+**Common reasons under `jit-default`:**
 - `resolution:duplicate` - Duplicate of another issue
 - `resolution:wont-fix` - Valid request, but won't implement
 - `resolution:invalid` - Not a valid issue
@@ -869,8 +872,12 @@ When rejecting issues, optionally add `resolution:*` labels to document why:
 **Usage:**
 ```bash
 jit issue reject $ISSUE --reason "duplicate"
-# Adds label: resolution:duplicate
+# Adds label: resolution:duplicate (under jit-default)
 ```
+
+A repository where no namespace declares the role, or more than one does,
+refuses `--reason` and writes nothing; rejecting without a reason needs no
+declaration.
 
 The reason becomes a label value, so it must satisfy the label format (a letter or
 digit first, then letters, digits, `.`, `_`, `/`, `-`). A reason with spaces or
@@ -939,7 +946,7 @@ priority:*     Label form of priority, distinct from the priority field (e.g. pr
 ```
 needs-review:true      Requires review
 blocked-by:external    External dependency
-resolution:duplicate   Why rejected
+resolution:duplicate   Why rejected (the namespace declaring role = "rejection-reason")
 ```
 
 **Strategic types** (high-level organization):

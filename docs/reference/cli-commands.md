@@ -1142,7 +1142,7 @@ jit issue reject $ISSUE --reason "wont-fix" --quiet
 - **Bypasses gates:** Can reject from any state, even with failing gates
 - **Closure outcome:** Records rejection without dependency or gate checks; do not
   treat it as an enforced no-return source state for later `issue update` calls
-- **Optional reason:** `--reason` adds a `resolution:<reason>` label in the same mutation as the rejection, so a failure leaves neither. A reason that cannot form a valid label (spaces, punctuation, empty) is refused with exit code 2 before anything is written; put prose in the issue description instead
+- **Optional reason:** `--reason` adds the label `<ns>:<reason>` in the same mutation as the rejection, so a failure leaves neither; `<ns>` is the namespace declaring `role = "rejection-reason"` ([`[namespaces.*]`](configuration.md#namespaces)). A reason that cannot form a valid label (spaces, punctuation, empty) is refused with exit code 2, and a reason in a repository where no namespace, or more than one, declares the role is refused naming the declaration; neither writes anything. Put prose in the issue description instead
 - **Immediate:** No validation or gate checks
 
 **Common rejection reasons:**
