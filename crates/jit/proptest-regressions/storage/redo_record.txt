@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 62145ba05f778873db36510fbf76b069b7f4d7eea8543bc6aa743c07b0bc346e # shrinks to record = RedoRecord { worktree: None, make_directories: [VirtualPath { root: Data, relative: Descendant("a-b") }, VirtualPath { root: Data, relative: Descendant("a") }], puts: [], deletes: [VirtualPath { root: Data, relative: Descendant("a/a") }], event_append: None }

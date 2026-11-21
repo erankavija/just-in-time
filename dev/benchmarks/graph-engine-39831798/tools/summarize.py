@@ -1,6 +1,7 @@
-"""Derive the README's computed figures from the saved outputs of the record directory.
+"""Derive the README's computed figures from the saved outputs of a measurement directory.
 
-  summarize.py     (prints to stdout; the record keeps it as summary.txt)
+  summarize.py [DIR]   DIR defaults to the record directory; prints to stdout, and each
+                       directory keeps its output as summary.txt
 """
 import json
 import re
@@ -9,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-RECORD = Path(__file__).resolve().parents[1]
+RECORD = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 
 
 def counter(path, event):
@@ -66,4 +67,5 @@ def rerun():
 
 grid()
 batch_create()
-rerun()
+if (RECORD / "cost-slope-rerun.json").exists():
+    rerun()

@@ -192,19 +192,28 @@ impl RedoRecord {
     }
 
     /// Reject a path that is an ancestor of another operation's path, or two
-    /// operations that name the same path.
+    /// operations that name the same path, in O(P log P) path comparisons.
+    ///
+    /// Paths sort by root class, then by [`Path`](std::path::Path)'s
+    /// component-wise order, which places each path directly before the
+    /// contiguous run of its descendants; so whenever any pair overlaps, some
+    /// sort neighbours do. Byte order would not: `a-b` falls between `a` and
+    /// `a/b`.
     fn ensure_disjoint_paths(&self) -> Result<(), RedoRecordError> {
         let event_log = VirtualPath::EVENTS;
-        let paths: Vec<&VirtualPath> = self
+        let mut paths: Vec<&VirtualPath> = self
             .make_directories
             .iter()
             .chain(self.puts.iter().map(|put| &put.path))
             .chain(self.deletes.iter())
             .chain(self.event_append.iter().map(|_| &event_log))
             .collect();
-        (0..paths.len())
-            .flat_map(|index| (index + 1..paths.len()).map(move |other| (index, other)))
-            .find_map(|(index, other)| overlap(paths[index], paths[other]))
+        paths.sort_unstable_by(|a, b| {
+            (a.root_class(), a.relative().as_path()).cmp(&(b.root_class(), b.relative().as_path()))
+        });
+        paths
+            .windows(2)
+            .find_map(|pair| neighbour_overlap(pair[0], pair[1]))
             .map_or(Ok(()), Err)
     }
 
@@ -443,22 +452,24 @@ fn take_content<'a>(
     Ok(taken)
 }
 
-/// The overlap between two operation paths, if any: the same path named by
-/// both, or one a containing directory of the other. Different root classes
-/// never overlap. Components are compared, not string prefixes, so
-/// `records/a.json` and `records/ab.json` share a spelling prefix without
-/// overlapping.
-fn overlap(a: &VirtualPath, b: &VirtualPath) -> Option<RedoRecordError> {
-    if a.root_class() != b.root_class() {
+/// The overlap between sort neighbours `first` and `next`, if any: the same
+/// path named by both, or `first` a containing directory of `next`. The sort
+/// order of [`RedoRecord::ensure_disjoint_paths`] never places a descendant
+/// before its ancestor. Different root classes never overlap. Components are
+/// compared, not string prefixes, so `records/a.json` and `records/ab.json`
+/// share a spelling prefix without overlapping.
+fn neighbour_overlap(first: &VirtualPath, next: &VirtualPath) -> Option<RedoRecordError> {
+    if first.root_class() != next.root_class() {
         return None;
     }
-    let (a_path, b_path) = (a.relative().as_path(), b.relative().as_path());
-    if a_path == b_path {
-        Some(RedoRecordError::DuplicatePath(a.clone()))
-    } else if b_path.starts_with(a_path) {
-        Some(RedoRecordError::OverlappingAncestor(a.clone(), b.clone()))
-    } else if a_path.starts_with(b_path) {
-        Some(RedoRecordError::OverlappingAncestor(b.clone(), a.clone()))
+    let (first_path, next_path) = (first.relative().as_path(), next.relative().as_path());
+    if first_path == next_path {
+        Some(RedoRecordError::DuplicatePath(first.clone()))
+    } else if next_path.starts_with(first_path) {
+        Some(RedoRecordError::OverlappingAncestor(
+            first.clone(),
+            next.clone(),
+        ))
     } else {
         None
     }
@@ -690,6 +701,31 @@ mod tests {
         assert_eq!(reversed, expected);
     }
 
+    /// `a-b` sorts between `a` and `a/b` by bytes, so the check must order
+    /// paths by component to see the ancestor pair.
+    #[test]
+    fn test_new_rejects_an_ancestor_separated_from_its_descendant_by_a_byte_order_sibling() {
+        let ancestor = VirtualPath::data("a").unwrap();
+        let descendant = VirtualPath::data("a/b").unwrap();
+
+        let error = RedoRecord::new(
+            Vec::new(),
+            vec![
+                put(descendant.clone()),
+                put(VirtualPath::data("a-b").unwrap()),
+                put(ancestor.clone()),
+            ],
+            Vec::new(),
+            None,
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error,
+            RedoRecordError::OverlappingAncestor(ancestor, descendant)
+        );
+    }
+
     #[test]
     fn test_new_rejects_a_put_and_delete_naming_the_same_path() {
         let path = VirtualPath::worktree("dev/active/note.md").unwrap();
@@ -852,5 +888,109 @@ mod tests {
 
         assert_eq!(cleanup_orphaned_temp_files(scratch.path(), 0).unwrap(), 0);
         assert!(record.exists(), "the sweep removed the record");
+    }
+}
+
+#[cfg(test)]
+mod disjointness_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    /// Independent pairwise reference: same root class and one path's
+    /// segments a prefix of the other's.
+    fn reference_overlaps(a: &VirtualPath, b: &VirtualPath) -> bool {
+        let (shorter, longer) = if a.relative().depth() <= b.relative().depth() {
+            (a, b)
+        } else {
+            (b, a)
+        };
+        a.root_class() == b.root_class()
+            && shorter
+                .relative()
+                .segments()
+                .zip(longer.relative().segments())
+                .all(|(left, right)| left == right)
+    }
+
+    fn is_proper_ancestor(ancestor: &VirtualPath, descendant: &VirtualPath) -> bool {
+        ancestor.relative().depth() < descendant.relative().depth()
+            && reference_overlaps(ancestor, descendant)
+    }
+
+    /// A path over a small alphabet, so shared prefixes, duplicates, and equal
+    /// relative paths under both root classes are common. `a-b` sorts between
+    /// `a` and `a/b` by bytes, `events.jsonl` puts the event-log path among the
+    /// operations, and the occasional empty path is the root itself.
+    fn operation_path() -> impl Strategy<Value = VirtualPath> {
+        let segment = prop::sample::select(vec!["a", "a-b", "b", "events.jsonl"]);
+        let segments = prop_oneof![
+            1 => Just(Vec::new()),
+            12 => prop::collection::vec(segment, 1..=3),
+        ];
+        let class = prop::sample::select(vec![
+            RepositoryRootClass::Data,
+            RepositoryRootClass::Worktree,
+        ]);
+        (class, segments).prop_map(|(class, segments)| {
+            VirtualPath::from_root(class, RootRelativePath::parse(segments.join("/")).unwrap())
+                .unwrap()
+        })
+    }
+
+    fn record() -> impl Strategy<Value = RedoRecord> {
+        let paths = || prop::collection::vec(operation_path(), 0..4);
+        (paths(), paths(), paths(), any::<bool>()).prop_map(
+            |(make_directories, puts, deletes, appends)| RedoRecord {
+                worktree: None,
+                make_directories,
+                puts: puts
+                    .into_iter()
+                    .map(|path| PutFile {
+                        path,
+                        bytes: Vec::new(),
+                        mode: FileMode::Regular,
+                    })
+                    .collect(),
+                deletes,
+                event_append: appends.then(|| EventAppend {
+                    offset: 0,
+                    bytes: Vec::new(),
+                }),
+            },
+        )
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2048))]
+
+        /// The sorted check accepts exactly the records the pairwise reference
+        /// accepts, and a rejection names a pair the record holds that
+        /// overlaps in the way its variant states.
+        #[test]
+        fn test_ensure_disjoint_paths_agrees_with_the_pairwise_reference(record in record()) {
+            let event_log = VirtualPath::EVENTS;
+            let paths: Vec<&VirtualPath> = record
+                .make_directories
+                .iter()
+                .chain(record.puts.iter().map(|put| &put.path))
+                .chain(record.deletes.iter())
+                .chain(record.event_append.iter().map(|_| &event_log))
+                .collect();
+            let reference_accepts = paths.iter().enumerate().all(|(index, a)| {
+                paths[index + 1..].iter().all(|b| !reference_overlaps(a, b))
+            });
+
+            match record.ensure_disjoint_paths() {
+                Ok(()) => prop_assert!(reference_accepts),
+                Err(RedoRecordError::DuplicatePath(path)) => prop_assert!(
+                    paths.iter().filter(|candidate| ***candidate == path).count() >= 2
+                ),
+                Err(RedoRecordError::OverlappingAncestor(ancestor, descendant)) => {
+                    prop_assert!(paths.contains(&&ancestor) && paths.contains(&&descendant));
+                    prop_assert!(is_proper_ancestor(&ancestor, &descendant));
+                }
+                Err(other) => prop_assert!(false, "unexpected error {other:?}"),
+            }
+        }
     }
 }

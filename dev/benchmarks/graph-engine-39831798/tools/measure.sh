@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Regenerates the raw outputs behind the README's batch-create, issue-delete and G10 figures.
-# Usage: tools/measure.sh JIT_BINARY
-# Writes into the record directory: host.txt, g10-edges.txt, batch-create/, g8-grid/, g8-profile.*.
+# Usage: tools/measure.sh JIT_BINARY [OUT_DIR]
+# Writes into OUT_DIR (default: the record directory): host.txt, g10-edges.txt, batch-create/, g8-grid/, g8-profile.*.
 # Needs perf with perf_event_paranoid <= 2 (user-mode counting and sampling).
 set -euo pipefail
 
 bin=$(realpath "$1")
 tools=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-out=$(dirname -- "$tools")
+out=$(realpath -m -- "${2:-$(dirname -- "$tools")}")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 py() { python3 -B -I "$@"; }

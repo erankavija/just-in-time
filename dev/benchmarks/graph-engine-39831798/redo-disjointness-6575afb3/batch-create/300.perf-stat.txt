@@ -1,0 +1,14 @@
+# started on Sat Nov 21 10:02:49 2026
+
+
+ Performance counter stats for '/mnt/nvme/jit/agents/worktrees/graph-w1/target/release/jit issue batch-create --from-json /tmp/lead-worker-tmp/graph-w1/tmp.9li9CzAT2n/bc-300.json --json':
+
+       693,273,740      instructions:u                                                        
+             79.08 msec task-clock:u                                                          
+
+       0.079681446 seconds time elapsed
+
+       0.068334000 seconds user
+       0.010965000 seconds sys
+
+

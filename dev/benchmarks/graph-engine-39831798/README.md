@@ -2,6 +2,8 @@
 
 Evidence for epic 16c53cc2 at its finished tip: the cost-slope run over the graph scenarios, the
 100,000-issue chain results, a `batch-create` profile, and the line delta against `f172988ca`.
+[After the sorted disjointness check](#after-the-sorted-disjointness-check-jit6575afb3) re-measures
+G8 and `batch-create` at `474f3dbdb`.
 
 ## Harness run
 
@@ -69,16 +71,19 @@ has 2 dependents. Raw counts: `g8-grid/<N>-<K>.r<run>.perf-stat.txt`; targets an
 counts: [`g8-grid/cells.tsv`](g8-grid/cells.tsv); medians and derived columns:
 [`summary.txt`](summary.txt), "issue delete grid" (run-to-run spread ≤ 0.021 %).
 
-| Layered issues N | Dependents | Instructions | Above `k0` at the same N | Per dependent |
-|---|---|---|---|---|
-| 300 | 2 (`k0`) | 35.6 M | | |
-| 300 | 30 | 44.6 M | 8.9 M | 0.30 M |
-| 300 | 300 | 253.8 M | 218.2 M | 0.73 M |
-| 3,000 | 2 (`k0`) | 314.2 M | | |
-| 3,000 | 30 | 322.7 M | 8.5 M | 0.28 M |
-| 3,000 | 300 | 533.2 M | 219.0 M | 0.73 M |
-| 3,000 | 1,000 | 2,144.6 M | 1,830.4 M | 1.83 M |
-| 3,000 | 3,000 | 15,236.2 M | 14,921.9 M | 4.97 M |
+| Layered issues N | Dependents | Instructions | Above `k0` at the same N | Per dependent | Instructions at `474f3dbdb` |
+|---|---|---|---|---|---|
+| 300 | 2 (`k0`) | 35.6 M | | | 35.6 M |
+| 300 | 30 | 44.6 M | 8.9 M | 0.30 M | 43.2 M |
+| 300 | 300 | 253.8 M | 218.2 M | 0.73 M | 116.5 M |
+| 3,000 | 2 (`k0`) | 314.2 M | | | 314.2 M |
+| 3,000 | 30 | 322.7 M | 8.5 M | 0.28 M | 321.3 M |
+| 3,000 | 300 | 533.2 M | 219.0 M | 0.73 M | 396.0 M |
+| 3,000 | 1,000 | 2,144.6 M | 1,830.4 M | 1.83 M | 609.0 M |
+| 3,000 | 3,000 | 15,236.2 M | 14,921.9 M | 4.97 M | 1,377.9 M |
+
+The last column is the sorted check's re-measurement; its derived figures are in
+["After the sorted disjointness check"](#after-the-sorted-disjointness-check-jit6575afb3).
 
 - The repository-size term at few dependents is linear: 35.6 M → 314.2 M, r = 8.82.
 - The dependent term does not depend on N (8.9 M and 8.5 M at 30 dependents; 218.2 M and 219.0 M at
@@ -135,6 +140,52 @@ G2's `query available` at 300; both in `cost-slope-run.json`). The ratio is a gu
 wide layers. The regenerated baseline enforces G10 like every other passing scenario (steward
 ruling on REQ-05).
 
+## After the sorted disjointness check (jit:6575afb3)
+
+`RedoRecord::ensure_disjoint_paths` now sorts the record's paths by root class and component
+order and compares sort neighbours, O(P log P). Every figure below comes from
+[`redo-disjointness-6575afb3/`](redo-disjointness-6575afb3/), measured at `474f3dbdb` (binary sha256 `046f434448b0a3d0e6b690d3a713f5ac462a488cb608b02a0a55bf0813f555fe`).
+The earlier sections keep their figures for `26db8218b`.
+
+**Harness.** `scripts/benchmark-cost-slope.sh --write-baseline --out <scratch>/cost-slope-run.json 2><scratch>/cost-slope-run.stderr.txt`
+on the clean tree at `474f3dbdb` (load 1.90 → 1.78), copied to
+[`redo-disjointness-6575afb3/cost-slope-run.json`](redo-disjointness-6575afb3/cost-slope-run.json) and
+[`redo-disjointness-6575afb3/cost-slope-run.stderr.txt`](redo-disjointness-6575afb3/cost-slope-run.stderr.txt). Exit 0;
+`35 scenarios, 35 enforced, 0 over threshold`. G8 is 9.19 against 10 (43.3 M → 397.8 M
+instructions; 11.97 before) and the regenerated [`../cost-slope/baseline.json`](../cost-slope/baseline.json)
+enforces it.
+
+**Instruction grid.** `tools/measure.sh target/release/jit redo-disjointness-6575afb3` at the same cells; medians and
+derived figures: [`redo-disjointness-6575afb3/summary.txt`](redo-disjointness-6575afb3/summary.txt), "issue delete grid" (run-to-run spread
+≤ 0.019 %); raw counts: `redo-disjointness-6575afb3/g8-grid/<N>-<K>.r<run>.perf-stat.txt`.
+
+| Figure | Before (`26db8218b`) | After (`474f3dbdb`) |
+|---|---|---|
+| Dependent term at N = 300, 300 dependents | 218.2 M | 80.8 M |
+| Dependent term at N = 3,000, 3,000 dependents | 14,921.9 M | 1,063.7 M |
+| Dependent-term growth, 1,000 → 3,000 dependents | ×8.15 | ×3.61 |
+| Per-dependent growth, 1,000 → 3,000 dependents | ×2.72 | ×1.20 |
+| G8 cells (300, 30) → (3,000, 300) | 11.96 | 9.16 |
+
+The dependent term no longer grows quadratically: the per-dependent cost rises ×1.20 for ×3
+dependents, against ×3 for a quadratic term. In the (3,000, 3,000) profile path comparison is
+0.4 % of the samples, against 52.1 % before ([`redo-disjointness-6575afb3/g8-profile.groups.txt`](redo-disjointness-6575afb3/g8-profile.groups.txt);
+the group rules are unchanged).
+
+**`batch-create`.** Same manifests and method as "`batch-create` profile";
+[`redo-disjointness-6575afb3/batch-create/<N>.perf-stat.txt`](redo-disjointness-6575afb3/batch-create/) and
+[`redo-disjointness-6575afb3/summary.txt`](redo-disjointness-6575afb3/summary.txt), "batch-create".
+
+| Figure | Before (`26db8218b`) | After (`474f3dbdb`) |
+|---|---|---|
+| Instructions ratio 300 → 3,000 | ×27.4 | ×9.8 |
+| CPU ratio 300 → 3,000 | ×18.7 | ×8.7 |
+| Path-comparison share at 300 / 3,000 / 10,000 | 7.3 / 32.6 / 46.3 % | 0.1 / 0.1 / 0.1 % |
+| Regex share at 300 / 3,000 / 10,000 | 43.8 / 20.5 / 8.4 % | 52.4 / 51.4 / 51.5 % |
+
+Shares: [`redo-disjointness-6575afb3/batch-create/<N>.groups.txt`](redo-disjointness-6575afb3/batch-create/). Regex compilation and matching
+now holds a constant share at every size, so batch creation scales linearly with its issue count.
+
 ## 100,000-issue chains (REQ-04)
 
 Each test runs its check on a thread with a 256 KiB stack (`std::thread::Builder::stack_size(256 * 1024)`),
@@ -161,11 +212,14 @@ manifests from the harness's own `manifest()` (`tools/fixture.py manifest layere
 `jit issue batch-create --from-json <manifest> --json` into a fresh `git init` plus `jit init`
 repository, with the binary above (`tools/measure.sh`).
 
-| Layered issues | `instructions:u` | CPU (`task-clock`) |
-|---|---|---|
-| 300 | 0.862 G | 0.085 s |
-| 3,000 | 23.594 G | 1.590 s |
-| 10,000 | 209.301 G | 12.147 s |
+| Layered issues | `instructions:u` | CPU (`task-clock`) | `instructions:u` at `474f3dbdb` | CPU at `474f3dbdb` |
+|---|---|---|---|---|
+| 300 | 0.862 G | 0.085 s | 0.693 G | 0.079 s |
+| 3,000 | 23.594 G | 1.590 s | 6.818 G | 0.691 s |
+| 10,000 | 209.301 G | 12.147 s | 22.767 G | 2.273 s |
+
+The `474f3dbdb` columns are the sorted check's re-measurement
+(["After the sorted disjointness check"](#after-the-sorted-disjointness-check-jit6575afb3)).
 
 Source: `perf stat -e instructions:u,task-clock`, [`batch-create/300.perf-stat.txt`](batch-create/300.perf-stat.txt),
 [`batch-create/3000.perf-stat.txt`](batch-create/3000.perf-stat.txt) and
@@ -206,6 +260,7 @@ dependents spends a term quadratic in K there ("Still over threshold: G8").
 Sorting the paths by components puts an ancestor immediately before its descendants, so comparing
 each path with its successor would decide disjointness in O(P log P). Owner: the storage publication path
 (`@/charter/D-17`, `@/inv/history-independent-cost`), outside epic 16c53cc2.
+Resolved by jit:6575afb3; see ["After the sorted disjointness check"](#after-the-sorted-disjointness-check-jit6575afb3).
 
 ## Reproducing
 
@@ -223,6 +278,9 @@ Every command runs from the repository root with the release binary of `26db8218
 | `cost-slope-rerun.json`, `cost-slope-rerun.stderr.txt` | `scripts/benchmark-cost-slope.sh --out dev/benchmarks/graph-engine-39831798/cost-slope-rerun.json 2>dev/benchmarks/graph-engine-39831798/cost-slope-rerun.stderr.txt` |
 | `summary.txt` | `python3 -B -I dev/benchmarks/graph-engine-39831798/tools/summarize.py >dev/benchmarks/graph-engine-39831798/summary.txt` (after the files above) |
 | `lines.txt` | `python3 -B -I dev/benchmarks/graph-engine-39831798/tools/lines.py >dev/benchmarks/graph-engine-39831798/lines.txt` |
+| `redo-disjointness-6575afb3/` (except the harness files) | `dev/benchmarks/graph-engine-39831798/tools/measure.sh target/release/jit dev/benchmarks/graph-engine-39831798/redo-disjointness-6575afb3` with the release binary of `474f3dbdb` |
+| `redo-disjointness-6575afb3/cost-slope-run.json`, `redo-disjointness-6575afb3/cost-slope-run.stderr.txt` | the harness command in "After the sorted disjointness check" |
+| `redo-disjointness-6575afb3/summary.txt` | `python3 -B -I dev/benchmarks/graph-engine-39831798/tools/summarize.py dev/benchmarks/graph-engine-39831798/redo-disjointness-6575afb3 >dev/benchmarks/graph-engine-39831798/redo-disjointness-6575afb3/summary.txt` |
 
 `host.txt` records the binary's sha256 and the load at the start and end of `measure.sh`
 (0.37 → 0.95). The `perf.data` files stay out of the record; the text reports are kept with
