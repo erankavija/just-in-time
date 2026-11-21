@@ -13,12 +13,24 @@
 # Exit: 0 every enforced scenario within threshold; 1 an enforced scenario over threshold, a fixture
 # failing `jit validate`, a failing verdict self-check or a build error in the code; 2 usage;
 # 75 the environment cannot measure or build (no python3, /proc/self/io, perf_event_open, git,
-# rsync or cargo; out of disk space or network while building).
+# rsync or cargo; out of disk space or network while building, or a toolchain that cannot build an empty crate).
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(dirname -- "$here")
 usage() { sed -n '6,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+# Whether the configured toolchain (rustc, linker, wrappers) builds an empty crate. A build failure
+# while it cannot is the environment's, not the source's.
+toolchain_builds_empty_crate() {
+  local probe ok=0
+  probe=$(mktemp -d) || return 1
+  mkdir "$probe/src" && : >"$probe/src/lib.rs"
+  printf '[workspace]\n\n[package]\nname = "cost-slope-probe"\nversion = "0.0.0"\nedition = "2021"\n' >"$probe/Cargo.toml"
+  CARGO_INCREMENTAL=0 cargo check --manifest-path "$probe/Cargo.toml" --target-dir "$probe/target" >/dev/null 2>&1 || ok=1
+  rm -rf "$probe"
+  return "$ok"
+}
 
 binary="" helper_args=()
 while (($#)); do
@@ -46,7 +58,8 @@ else
   started=$(date +%s.%N)
   if ! (cd "$root" && cargo build --release --locked -p jit) >"$log" 2>&1; then
     tail -n 30 "$log" >&2
-    if grep -Eq 'No space left on device|os error 28|failed to download|Could not resolve host|spurious network error' "$log"; then
+    if grep -Eq 'No space left on device|os error 28|failed to download|Could not resolve host|spurious network error' "$log" ||
+      ! toolchain_builds_empty_crate; then
       echo "cost-slope: build failed for environment reasons (exit 75)" >&2
       exit 75
     fi
