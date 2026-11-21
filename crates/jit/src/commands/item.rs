@@ -68,7 +68,7 @@ impl<S: IssueStore> CommandExecutor<S> {
 /// Captured repository declarations.
 type Declarations = crate::repository_state::CapturedRepositoryDeclarations;
 
-/// One query's captured image: the declarations and the registry-first
+/// One query's captured image: the declarations and the project-scope item
 /// sources they name.
 struct ItemCapture {
     declarations: Declarations,
@@ -76,24 +76,23 @@ struct ItemCapture {
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
-    /// Capture the declarations and every registry-first project kind's toml
-    /// source in one snapshot. A declaration that does not parse is reported as
-    /// an invalid configuration argument.
+    /// Capture the declarations and every project kind's source
+    /// ([`project_source`]) in one snapshot. A declaration that does not parse,
+    /// or a source path outside the repository, is reported as an invalid
+    /// argument.
     fn capture(&self) -> Result<ItemCapture> {
         let layout = self.exec.require_layout()?;
         self.exec
             .captured_declarations_with(|declarations| {
                 Self::item_kinds(declarations)?
                     .iter()
-                    .filter(|kind| kind.kind_scope().is_project())
-                    .filter_map(ItemKind::toml_source)
-                    .map(|descriptor| {
+                    .filter_map(project_source)
+                    .map(|source| {
                         layout
-                            .classify_repository_relative(&descriptor.toml)
+                            .classify_repository_relative(source)
                             .map_err(|error| {
                                 crate::errors::InvalidArgumentError::new(format!(
-                                    "invalid toml source '{}': {error}",
-                                    descriptor.toml
+                                    "invalid item source '{source}': {error}"
                                 ))
                                 .into()
                             })
@@ -230,9 +229,9 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         Ok(ItemListResult::new(items))
     }
 
-    /// The text of the registry-first source at `rel` in the captured image;
-    /// `None` when the file is absent.
-    fn captured_toml(&self, captured: &ItemCapture, rel: &str) -> Result<Option<String>> {
+    /// The text of the item source at `rel` in the captured image; `None` when
+    /// the file is absent.
+    fn captured_source(&self, captured: &ItemCapture, rel: &str) -> Result<Option<String>> {
         let path = self
             .exec
             .require_layout()?
@@ -246,101 +245,53 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
                     .map(|bytes| String::from_utf8(bytes.to_vec()).map_err(anyhow::Error::from))
                     .transpose()
             })
-            .with_context(|| format!("cannot read toml source '{rel}'"))
+            .with_context(|| format!("cannot read item source '{rel}'"))
     }
 
     /// Index the project-scope (`@`) addressable items, routing each kind by its
     /// `source-of-truth` so both authoring substrates surface through one path.
     ///
-    /// For every configured kind with `scope = "project"`:
-    /// - **markdown-first**: its `source` file (a repository-local path) is read
-    ///   through the storage boundary
-    ///   ([`IssueStore::read_repo_file`])
-    ///   and scanned the SAME way an issue description is. The source path comes
-    ///   ONLY from config — no filename is hardcoded — and this command does NO
-    ///   direct filesystem I/O: path-safety (repository-local enforcement) and
-    ///   reading both live in storage. An absent source file contributes no items
-    ///   (storage returns `Ok(None)`), never an error; a source that is present but
-    ///   unreadable, or a path that escapes the repo, IS reported.
-    /// - **registry-first**: items are projected directly from a structured toml
-    ///   registry, NOT a markdown source. The registry is the AUTHORITATIVE source
-    ///   and NO markdown index is read or produced for them (REQ-02). The kind's
-    ///   toml `source` descriptor ([`ItemKind::toml_source`]) names the backing
-    ///   `.toml`: its bytes come from the query's captured image (never a later
-    ///   read of the file) and each entry projected through the descriptor's field mapping by
-    ///   [`load_toml_scope_items`] (REQ-02). An absent file contributes no items
-    ///   (graceful); a present-but-malformed file is a typed error. Any
-    ///   descriptor-backed kind routes through this same generic path with no
-    ///   reserved-name branch (REQ-03). A
-    ///   registry-first project kind that declares no descriptor is rejected at kind
-    ///   resolution ([`ItemError::MissingProjectSource`]), so `toml_source` is
-    ///   `Some` here.
+    /// Every project kind's [`project_source`] comes from the query's captured
+    /// image, so one query never mixes sources read at different moments. An
+    /// absent source contributes no items; an unreadable one is an error.
+    /// - **markdown-first**: the source is scanned the same way an issue
+    ///   description is.
+    /// - **registry-first**: the `.toml` registry is authoritative; each entry is
+    ///   projected through the descriptor's field mapping by
+    ///   [`load_toml_scope_items`], and no markdown index is read or produced.
     ///
     /// Both substrates' candidates are deduped once through the single
     /// [`index_project_sources`] derivation, so per-(scope, kind) uniqueness and
     /// qualified-id derivation are identical across them.
-    ///
-    /// [`ItemError::MissingProjectSource`]: crate::domain::item::ItemError::MissingProjectSource
     fn project_items(&self, captured: &ItemCapture) -> Result<Vec<AddressableItem>> {
         let declarations = &captured.declarations;
         let mut sources = Vec::new();
         let mut registry_items = Vec::new();
         for kind in Self::item_kinds(declarations)? {
-            if !kind.kind_scope().is_project() {
+            let Some(rel) = project_source(&kind) else {
                 continue;
-            }
-            match kind.source_of_truth() {
-                // Registry-first: project items come ONLY from the kind's structured
-                // toml `source` descriptor, never from a markdown source file. Kind
-                // resolution guarantees a registry-first project kind carries a
-                // descriptor (MissingProjectSource otherwise), so the `if let` binds;
-                // the defensive `else` keeps this non-panicking without a re-fetch.
-                SourceOfTruth::RegistryFirst => {
-                    if let Some(descriptor) = kind.toml_source() {
-                        // Project each entry of the kind's captured `.toml`
-                        // through the descriptor's field mapping. An absent file
-                        // contributes no items (graceful), mirroring the
-                        // markdown-first path; a present-but-malformed file is a
-                        // typed error.
-                        let toml = self.captured_toml(captured, &descriptor.toml)?;
-                        if let Some(toml) = toml {
-                            let rows = load_toml_scope_items(kind.name(), descriptor, &toml)
-                                .with_context(|| {
-                                    format!(
-                                        "cannot project toml source '{}' for item kind '{}'",
-                                        descriptor.toml,
-                                        kind.name()
-                                    )
-                                })?;
-                            registry_items.extend(rows);
-                        }
-                    }
+            };
+            let Some(text) = self.captured_source(captured, rel)? else {
+                continue;
+            };
+            match (kind.source_of_truth(), kind.toml_source()) {
+                (SourceOfTruth::RegistryFirst, Some(descriptor)) => {
+                    let rows = load_toml_scope_items(kind.name(), descriptor, &text).with_context(
+                        || {
+                            format!(
+                                "cannot project toml source '{rel}' for item kind '{}'",
+                                kind.name()
+                            )
+                        },
+                    )?;
+                    registry_items.extend(rows);
                 }
-                // Markdown-first: read and scan the config-declared source file.
-                SourceOfTruth::MarkdownFirst => {
-                    // A markdown-first project kind without a source is rejected at
-                    // kind resolution (MissingProjectSource), so `source()` is Some
-                    // here; treat a None defensively as no items rather than panicking.
-                    let Some(source_rel) = kind.source() else {
-                        continue;
-                    };
-                    // Read via the storage boundary: absent -> None (graceful,
-                    // REQ-01), invalid/escaping path or unreadable file -> typed error.
-                    let markdown =
-                        self.exec
-                            .storage
-                            .read_repo_file(source_rel)
-                            .with_context(|| {
-                                format!(
-                            "cannot read project-scope source '{source_rel}' for item kind '{}'",
-                            kind.name()
-                        )
-                            })?;
-                    let Some(markdown) = markdown else {
-                        continue;
-                    };
-                    sources.push(ProjectSource { kind, markdown });
-                }
+                // `project_source` names a registry only through its descriptor.
+                (SourceOfTruth::RegistryFirst, None) => {}
+                (SourceOfTruth::MarkdownFirst, _) => sources.push(ProjectSource {
+                    kind,
+                    markdown: text,
+                }),
             }
         }
 
@@ -561,6 +512,20 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             Err(parse_err) => Err(anyhow::Error::new(parse_err)
                 .context(format!("cannot resolve item address '{qualified}'"))),
         }
+    }
+}
+
+/// The repository-relative source a project kind reads its items from: the
+/// markdown `source` of a markdown-first kind, the `.toml` registry of a
+/// registry-first kind; `None` for an issue-scope kind. Kind resolution rejects
+/// a project kind without the source its `source-of-truth` needs.
+fn project_source(kind: &ItemKind) -> Option<&str> {
+    if !kind.kind_scope().is_project() {
+        return None;
+    }
+    match kind.source_of_truth() {
+        SourceOfTruth::MarkdownFirst => kind.source(),
+        SourceOfTruth::RegistryFirst => kind.toml_source().map(|d| d.toml.as_str()),
     }
 }
 
@@ -803,8 +768,8 @@ mod tests {
 
     #[test]
     fn test_show_item_project_scope_absent_source_is_graceful() {
-        // REQ-01 (degradation): with no source seeded, `read_repo_file` returns
-        // None and `@/<kind>/<id>` resolves to a descriptive not-found error (not a
+        // REQ-01 (degradation): with no source seeded, the captured source is
+        // absent and `@/<kind>/<id>` resolves to a descriptive not-found error (not a
         // panic, not the issue resolver).
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1082,8 +1047,8 @@ mod tests {
 
     #[test]
     fn test_project_items_rejects_path_traversal_source() {
-        // Path-safety: a `..`-traversal source path is rejected by the storage
-        // boundary, so `@/<kind>/<id>` resolution surfaces a typed InvalidPath error
+        // Path-safety: a `..`-traversal source path is rejected before capture,
+        // so `@/<kind>/<id>` resolution surfaces a typed invalid-argument error
         // rather than reading a file outside the repository.
         let config = "[item_kinds.glossary]\n\
             section = \"success_criteria\"\n\
@@ -1102,18 +1067,16 @@ mod tests {
             },
         );
         let err = exec.items().show_item("@/glossary/GLOSS-01").unwrap_err();
-        let invalid_path = err
-            .downcast_ref::<crate::storage::PathReadError>()
-            .is_some_and(|error| matches!(error, crate::storage::PathReadError::InvalidPath(_)));
         assert!(
-            invalid_path,
+            err.downcast_ref::<crate::errors::InvalidArgumentError>()
+                .is_some(),
             "expected a typed invalid-path rejection, got: {err:#}"
         );
     }
 
     #[test]
     fn test_project_items_rejects_absolute_source() {
-        // Path-safety: an absolute source path is rejected by the storage boundary.
+        // Path-safety: an absolute source path is rejected before capture.
         let config = "[item_kinds.glossary]\n\
             section = \"success_criteria\"\n\
             id-pattern = \"GLOSS-[0-9]+\"\n\
@@ -1131,11 +1094,9 @@ mod tests {
             },
         );
         let err = exec.items().show_item("@/glossary/GLOSS-01").unwrap_err();
-        let invalid_path = err
-            .downcast_ref::<crate::storage::PathReadError>()
-            .is_some_and(|error| matches!(error, crate::storage::PathReadError::InvalidPath(_)));
         assert!(
-            invalid_path,
+            err.downcast_ref::<crate::errors::InvalidArgumentError>()
+                .is_some(),
             "expected a typed invalid-path rejection, got: {err:#}"
         );
     }
@@ -1218,6 +1179,8 @@ statement = \"Every dependency edge stays acyclic.\"
 
     #[test]
     fn test_project_items_propagates_a_non_regular_markdown_source_error() {
+        use crate::repository_state::{CaptureError, VirtualPath};
+
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
             MemoryDeclarations {
@@ -1228,20 +1191,28 @@ statement = \"Every dependency edge stays acyclic.\"
         seed_memory_repository_file(exec.storage(), "project-items.md/child", "");
 
         let error = exec.items().list_items(None).unwrap_err();
-        assert!(matches!(
-            error.downcast_ref::<crate::storage::PathReadError>(),
-            Some(crate::storage::PathReadError::OutsideRepoRoot(_))
-        ));
+        assert_eq!(
+            error.downcast_ref::<CaptureError>(),
+            Some(&CaptureError::UnsafeCapturedOccupant(
+                VirtualPath::worktree("project-items.md").unwrap()
+            ))
+        );
     }
 
     #[test]
-    fn test_project_items_read_registry_first_source_from_the_captured_image() {
+    fn test_project_items_read_markdown_and_registry_sources_from_one_captured_image() {
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(&storage, "policies.toml", TWO_POLICIES);
+        seed_memory_repository_file(
+            &storage,
+            "project-items.md",
+            "## Success Criteria\n\n- GLOSS-01: captured\n",
+        );
+        let config = format!("{POLICY_CONFIG}\n{GLOSSARY_CONFIG}");
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             storage,
             MemoryDeclarations {
-                config: Some(POLICY_CONFIG),
+                config: Some(&config),
                 ..MemoryDeclarations::default()
             },
         );
@@ -1253,20 +1224,26 @@ statement = \"Every dependency edge stays acyclic.\"
             "policies.toml",
             "[[policies]]\nid = \"POL-99\"\nstatement = \"Replaced after capture.\"\n",
         );
+        seed_memory_repository_file(
+            exec.storage(),
+            "project-items.md",
+            "## Success Criteria\n\n- GLOSS-99: replaced after capture\n",
+        );
 
-        let self_ids: Vec<String> = items
+        let mut self_ids: Vec<String> = items
             .project_items(&captured)
             .unwrap()
             .into_iter()
             .map(|item| item.self_id)
             .collect();
-        assert_eq!(self_ids, ["POL-01", "POL-02"]);
+        self_ids.sort();
+        assert_eq!(self_ids, ["GLOSS-01", "POL-01", "POL-02"]);
     }
 
     #[test]
     fn test_project_items_custom_toml_absent_file_is_graceful() {
-        // REQ-02 (degradation): with no descriptor toml seeded, the storage read
-        // returns None and `@/<kind>/<id>` resolves to a descriptive not-found error,
+        // REQ-02 (degradation): with no descriptor toml seeded, the captured source
+        // is absent and `@/<kind>/<id>` resolves to a descriptive not-found error,
         // never a panic and never the issue resolver.
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
