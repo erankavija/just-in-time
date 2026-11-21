@@ -3226,10 +3226,11 @@ unique = false
         let code = tempfile::tempdir().unwrap();
         let store = tempfile::tempdir().unwrap();
         let layout = jit::storage::discover_repository_layout(code.path(), store.path()).unwrap();
-        let executor = CommandExecutor::new(jit::storage::JsonFileStorage::new(store.path()))
-            .with_invocation_dir(code.path())
-            .with_layout(layout)
-            .unwrap();
+        let executor =
+            CommandExecutor::new(jit::storage::JsonFileStorage::new(store.path()).unwrap())
+                .with_invocation_dir(code.path())
+                .with_layout(layout)
+                .unwrap();
         executor
             .profiles()
             .initialize_fresh_repository(code.path(), None)

@@ -1794,7 +1794,7 @@ mod tests {
         reason: &str,
     ) -> Result<()> {
         ensure_git_checkout(temp)?;
-        CommandExecutor::new(JsonFileStorage::new(temp.path().join(".jit")))
+        CommandExecutor::new(JsonFileStorage::new(temp.path().join(".jit")).unwrap())
             .with_worktree_paths(create_test_paths(temp))
             .claims()
             .force_evict(&IssueIdPrefix::from(issue_id), reason)

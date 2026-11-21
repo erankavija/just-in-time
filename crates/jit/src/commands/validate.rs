@@ -1801,7 +1801,7 @@ mod tests {
     #[test]
     fn test_validate_silent_file_backend_reports_missing_index_through_captured_image() {
         let repo = tempfile::tempdir().unwrap();
-        let storage = JsonFileStorage::new(repo.path().join(".jit"));
+        let storage = JsonFileStorage::new(repo.path().join(".jit")).unwrap();
         std::fs::create_dir_all(repo.path().join(".jit/issues")).unwrap();
         std::fs::write(repo.path().join(".jit/config.toml"), "").unwrap();
         std::fs::write(
@@ -1906,7 +1906,7 @@ mod tests {
             crate::test_utils::PROFILE_PACKAGE_SOURCES,
         )
         .unwrap();
-        let storage = JsonFileStorage::new(repo.path().join(".jit"));
+        let storage = JsonFileStorage::new(repo.path().join(".jit")).unwrap();
 
         let rules_path = repo.path().join(".jit/rules.toml");
         let agents_path = repo.path().join("AGENTS.md");
@@ -1975,7 +1975,7 @@ mod tests {
             crate::test_utils::PROFILE_PACKAGE_SOURCES,
         )
         .unwrap();
-        let storage = JsonFileStorage::new(repo.path().join(".jit"));
+        let storage = JsonFileStorage::new(repo.path().join(".jit")).unwrap();
         let layout =
             crate::storage::discover_repository_layout(repo.path(), storage.root()).unwrap();
         let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();
@@ -2007,7 +2007,7 @@ mod tests {
             crate::test_utils::PROFILE_PACKAGE_SOURCES,
         )
         .unwrap();
-        let storage = JsonFileStorage::new(repo.path().join(".jit"));
+        let storage = JsonFileStorage::new(repo.path().join(".jit")).unwrap();
         let layout =
             crate::storage::discover_repository_layout(repo.path(), storage.root()).unwrap();
         let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();

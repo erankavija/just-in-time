@@ -42,7 +42,7 @@ pub(crate) fn configuration_error(
 ) -> Result<Option<crate::declarations::ConfigurationAssemblyError>> {
     use crate::errors::WorktreeRootSource;
     use crate::storage::repository_state_store::ConfigurationObservation;
-    let selected = super::bootstrap::select_data_root(invocation);
+    let selected = super::bootstrap::select_data_root(invocation)?;
     let data_root = &selected.data_root;
     (|| {
         let observation = ConfigurationObservation::capture_initialized(
@@ -342,7 +342,7 @@ mod tests {
     #[test]
     fn test_get_config_covers_whole_surface_on_fresh_repo() {
         let dir = tempfile::TempDir::new().unwrap();
-        let storage = crate::storage::JsonFileStorage::new(dir.path());
+        let storage = crate::storage::JsonFileStorage::new(dir.path()).unwrap();
         let executor = CommandExecutor::new(storage)
             .with_layout(crate::test_utils::repository_layout_for_data_root(
                 dir.path(),
@@ -416,7 +416,7 @@ schema = 1
 "#,
         )
         .unwrap();
-        let storage = crate::storage::JsonFileStorage::new(dir.path());
+        let storage = crate::storage::JsonFileStorage::new(dir.path()).unwrap();
         let executor = CommandExecutor::new(storage)
             .with_layout(crate::test_utils::repository_layout_for_data_root(
                 dir.path(),
@@ -476,7 +476,7 @@ schema = 1
     #[test]
     fn test_get_config_unknown_top_level_key_is_invalid_argument() {
         let dir = tempfile::TempDir::new().unwrap();
-        let storage = crate::storage::JsonFileStorage::new(dir.path());
+        let storage = crate::storage::JsonFileStorage::new(dir.path()).unwrap();
         let executor = CommandExecutor::new(storage)
             .with_layout(crate::test_utils::repository_layout_for_data_root(
                 dir.path(),
@@ -498,7 +498,7 @@ schema = 1
         let data = dir.path().join(".jit");
         std::fs::create_dir(&data).unwrap();
         let layout = crate::storage::discover_repository_layout(dir.path(), &data).unwrap();
-        CommandExecutor::new(crate::storage::JsonFileStorage::new(&data))
+        CommandExecutor::new(crate::storage::JsonFileStorage::new(&data).unwrap())
             .with_layout(layout)
             .unwrap()
             .profiles()

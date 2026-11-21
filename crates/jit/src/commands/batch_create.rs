@@ -253,7 +253,8 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// use jit::commands::{BatchIssueDef, CommandExecutor};
     /// use jit::storage::JsonFileStorage;
     ///
-    /// let executor = CommandExecutor::new(JsonFileStorage::new(".jit"));
+    /// # fn example(directory: &std::path::Path) -> anyhow::Result<()> {
+    /// let executor = CommandExecutor::new(JsonFileStorage::new(directory.join(".jit"))?);
     /// let defs = vec![
     ///     BatchIssueDef {
     ///         key: "spec".into(),
@@ -282,6 +283,8 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// ];
     /// let outcome = executor.issues().batch_create_from_json(defs).unwrap();
     /// println!("spec -> {}", outcome.as_map()["spec"]);
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn batch_create_from_json(&self, defs: Vec<BatchIssueDef>) -> Result<BatchCreateOutcome>
     where

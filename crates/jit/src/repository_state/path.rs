@@ -1,6 +1,9 @@
 //! Canonical repository-root and virtual-path identities.
 
-use crate::domain::relative_path::{enters, RootRelativePath, RootRelativePathError};
+use crate::domain::relative_path::{
+    enters, normalize_lexical, EscapePolicy, LexicalPathError, RelativeInput, RootRelativePath,
+    RootRelativePathError,
+};
 use serde::{Deserialize, Serialize, Serializer};
 use std::borrow::Cow;
 use std::path::{Component, Path, PathBuf};
@@ -420,10 +423,7 @@ impl VirtualPath {
         let original_text = original.to_str().ok_or_else(|| {
             RepositoryLayoutError::LexicalEscape(original.to_string_lossy().into())
         })?;
-        let mut normalized = original_text;
-        while let Some(rest) = normalized.strip_prefix("./") {
-            normalized = rest;
-        }
+        let normalized = original_text.trim_start_matches("./");
         if normalized.is_empty() {
             return Err(RepositoryLayoutError::LexicalEscape(
                 original.display().to_string(),
@@ -723,6 +723,15 @@ pub enum RepositoryLayoutError {
     InvalidRootIdentity(PathBuf),
 }
 
+impl RepositoryLayoutError {
+    pub(crate) fn from_lexical(error: LexicalPathError, path: &Path) -> Self {
+        match error {
+            LexicalPathError::Relative => Self::RelativeRoot(path.to_path_buf()),
+            LexicalPathError::Escape => Self::LexicalEscape(path.display().to_string()),
+        }
+    }
+}
+
 impl From<RootRelativePathError> for RepositoryLayoutError {
     fn from(error: RootRelativePathError) -> Self {
         Self::LexicalEscape(error.0)
@@ -738,28 +747,16 @@ fn validate_root(root: &RepositoryRootEvidence) -> Result<(), RepositoryLayoutEr
     if !root.symlink_free {
         return Err(RepositoryLayoutError::SymlinkedRoot(root.path.clone()));
     }
-    if lexical_absolute(&root.path)? != root.path {
-        return Err(RepositoryLayoutError::LexicalEscape(
-            root.path.to_string_lossy().into_owned(),
-        ));
-    }
-    Ok(())
+    lexical_absolute(&root.path).map(drop)
 }
 
 fn lexical_absolute(path: &Path) -> Result<PathBuf, RepositoryLayoutError> {
-    if !path.is_absolute() {
-        return Err(RepositoryLayoutError::RelativeRoot(path.to_path_buf()));
-    }
-    let mut normalized = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::RootDir | Component::Normal(_) => normalized.push(component.as_os_str()),
-            _ => {
-                return Err(RepositoryLayoutError::LexicalEscape(
-                    path.to_string_lossy().into_owned(),
-                ));
-            }
-        }
+    let normalized = normalize_lexical(path, RelativeInput::Reject, EscapePolicy::Reject)
+        .map_err(|error| RepositoryLayoutError::from_lexical(error, path))?;
+    if normalized != path || matches!(path.components().next(), Some(Component::Prefix(_))) {
+        return Err(RepositoryLayoutError::LexicalEscape(
+            path.display().to_string(),
+        ));
     }
     Ok(normalized)
 }

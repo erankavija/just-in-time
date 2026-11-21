@@ -633,7 +633,7 @@ fn test_concurrent_writer_observes_failed_apply_preimage_then_publishes() {
         let jit_root = jit_root.clone();
         std::thread::spawn(move || {
             probe.wait_until_apply();
-            let storage = JsonFileStorage::new(&jit_root);
+            let storage = JsonFileStorage::new(&jit_root).unwrap();
             let layout = jit::storage::discover_repository_layout(
                 jit_root.parent().unwrap(),
                 storage.root(),

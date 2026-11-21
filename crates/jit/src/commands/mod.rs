@@ -4291,7 +4291,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         let data = repository.root().join(".jit");
         let explicit_root = repository.root().join("subdirectory");
         std::fs::create_dir(&explicit_root).unwrap();
-        let storage = crate::storage::JsonFileStorage::new(&data);
+        let storage = crate::storage::JsonFileStorage::new(&data).unwrap();
         let layout = crate::storage::discover_repository_layout(&explicit_root, &data).unwrap();
         for (executor, expected_root) in [
             (CommandExecutor::new(storage.clone()), repository.root()),

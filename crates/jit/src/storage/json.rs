@@ -11,8 +11,8 @@ use crate::domain::identity::{GateRunId, IssueId, IssueIdPrefix};
 use crate::domain::relative_path::RootRelativePath;
 use crate::domain::{Event, Issue};
 use crate::repository_state::{
-    RepositoryIndex, RepositoryIndexError, RepositoryLayout, RepositoryRootClass, VirtualPath,
-    BOOTSTRAP_LOCK_FILE, EVENTS_LOCK_FILE,
+    RepositoryIndex, RepositoryIndexError, RepositoryLayout, RepositoryLayoutError,
+    RepositoryRootClass, VirtualPath, BOOTSTRAP_LOCK_FILE, EVENTS_LOCK_FILE,
 };
 use crate::storage::{
     git::{CommitResolution, Git, GitCheckout, GitError, GitObjectType},
@@ -431,11 +431,11 @@ enum IssueReadPhase {
 }
 
 impl JsonFileStorage {
-    /// Create a new JSON file storage instance at the given root path.
+    /// Create a new JSON file storage instance at an absolute root path.
     /// The root should be the `.jit` directory (or custom directory from JIT_DATA_DIR).
     /// The storage serves a command of its own; [`Self::for_command`] serves
     /// a command that already holds its declaration memo.
-    pub fn new<P: AsRef<Path>>(root: P) -> Self {
+    pub fn new<P: AsRef<Path>>(root: P) -> Result<Self> {
         Self::for_command(root, Arc::default())
     }
 
@@ -444,7 +444,7 @@ impl JsonFileStorage {
     pub fn for_command<P: AsRef<Path>>(
         root: P,
         declarations: Arc<crate::declarations::DeclarationMemo>,
-    ) -> Self {
+    ) -> Result<Self> {
         Self::with_lock_timeout(
             root,
             crate::storage::lock::configured_lock_timeout(),
@@ -458,18 +458,21 @@ impl JsonFileStorage {
         root: P,
         timeout: std::time::Duration,
         declarations: Arc<crate::declarations::DeclarationMemo>,
-    ) -> Self {
+    ) -> Result<Self> {
         let root = root.as_ref().to_path_buf();
-        let bootstrap_lock_path = root
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .join(BOOTSTRAP_LOCK_FILE);
+        if !root.is_absolute() {
+            return Err(RepositoryLayoutError::RelativeRoot(root).into());
+        }
         // Shared by canonical path so a nested repo's data-root-parent bootstrap
         // lock is the very same reentrant instance as its worktree-root bootstrap
         // lock (they name one file), while a disjoint data root's parent lock is a
         // distinct instance held beneath the separate worktree bootstrap lock.
-        let bootstrap_lock = RepoWriteLock::shared_for_lock_path(bootstrap_lock_path, timeout);
-        Self {
+        let bootstrap_lock = RepoWriteLock::shared_for_lock_path(
+            root.parent().unwrap_or(&root),
+            BOOTSTRAP_LOCK_FILE,
+            timeout,
+        )?;
+        Ok(Self {
             repo_lock: RepoWriteLock::for_storage_root_after(
                 &root,
                 timeout,
@@ -492,7 +495,7 @@ impl JsonFileStorage {
             durability: crate::storage::atomic_write::Durability::Full,
             root,
             locker: FileLocker::new(timeout),
-        }
+        })
     }
 
     /// Construct storage whose mutation sessions are interrupted at the moments
@@ -503,7 +506,7 @@ impl JsonFileStorage {
         root: P,
         interruptions: Arc<dyn crate::storage::MutationInterruptionInjector>,
     ) -> Self {
-        let mut storage = Self::new(root);
+        let mut storage = Self::new(root).expect("test storage requires an absolute root");
         storage.mutation_interruptions = interruptions;
         storage
     }
@@ -513,7 +516,7 @@ impl JsonFileStorage {
     #[cfg(feature = "test-support")]
     #[doc(hidden)]
     pub fn unsynced<P: AsRef<Path>>(root: P) -> Self {
-        let mut storage = Self::new(root);
+        let mut storage = Self::new(root).expect("test storage requires an absolute root");
         storage.durability = crate::storage::atomic_write::Durability::Unsynced;
         storage
     }
@@ -524,7 +527,7 @@ impl JsonFileStorage {
 
     #[cfg(test)]
     pub(crate) fn with_git<P: AsRef<Path>>(root: P, git: Git) -> Self {
-        let mut storage = Self::new(root);
+        let mut storage = Self::new(root).expect("test storage requires an absolute root");
         storage.git = git;
         storage
     }
@@ -736,9 +739,10 @@ impl JsonFileStorage {
         worktree_root: &Path,
     ) -> Result<RepoWriteGuard> {
         RepoWriteLock::shared_for_lock_path(
-            worktree_root.join(BOOTSTRAP_LOCK_FILE),
+            worktree_root,
+            BOOTSTRAP_LOCK_FILE,
             crate::storage::lock::configured_lock_timeout(),
-        )
+        )?
         .acquire()
     }
 
@@ -1371,6 +1375,27 @@ mod tests {
     use tempfile::TempDir;
 
     #[test]
+    fn test_new_rejects_a_data_root_without_an_absolute_base() {
+        let root = Path::new("relative/store");
+        let error = JsonFileStorage::new(root).err().unwrap();
+        assert!(matches!(
+            error.downcast_ref::<RepositoryLayoutError>(),
+            Some(RepositoryLayoutError::RelativeRoot(path)) if path == root
+        ));
+    }
+
+    #[test]
+    fn test_new_shares_the_bootstrap_lock_for_equivalent_storage_roots() {
+        let directory = TempDir::new().unwrap();
+        let direct = JsonFileStorage::new(directory.path().join("store")).unwrap();
+        let indirect = JsonFileStorage::new(directory.path().join("other/../store")).unwrap();
+        assert!(Arc::ptr_eq(
+            &direct.bootstrap_lock,
+            &indirect.bootstrap_lock
+        ));
+    }
+
+    #[test]
     fn test_read_exact_store_missing_issue_directory_and_event_log_contribute_no_records() {
         let temp = TempDir::new().unwrap();
         let data = temp.path().join(".jit");
@@ -1452,7 +1477,7 @@ mod tests {
     fn test_acquire_bootstrap_locks_over_absent_data_root_create_no_data_root() {
         let temp = TempDir::new().unwrap();
         let data_root = temp.path().join(".jit");
-        let storage = JsonFileStorage::new(&data_root);
+        let storage = JsonFileStorage::new(&data_root).unwrap();
 
         let _worktree = storage
             .acquire_worktree_bootstrap_lock(temp.path())
@@ -1467,7 +1492,7 @@ mod tests {
         let worktree = TempDir::new().unwrap();
         let other_worktree = TempDir::new().unwrap();
         let data = worktree.path().join(".jit");
-        let storage = JsonFileStorage::new(&data);
+        let storage = JsonFileStorage::new(&data).unwrap();
         let absent = crate::storage::discover_repository_layout(worktree.path(), &data).unwrap();
         storage.configure_repository_layout(&absent).unwrap();
 
@@ -1532,7 +1557,8 @@ mod tests {
             root,
             std::time::Duration::from_millis(50),
             Default::default(),
-        );
+        )
+        .unwrap();
         let data = temp.path().join(".jit");
         let layout = crate::storage::discover_repository_layout(temp.path(), &data).unwrap();
         let retained = storage.open_and_retain_mutation_session(layout).unwrap();
@@ -1570,7 +1596,8 @@ mod tests {
             root,
             std::time::Duration::from_millis(50),
             Default::default(),
-        );
+        )
+        .unwrap();
         let _writer = storage.acquire_events_write_lock().unwrap();
 
         assert_eq!(storage.read_events().unwrap(), Vec::new());
@@ -1616,10 +1643,10 @@ mod tests {
         let data = temp.path().join(".jit");
         std::fs::create_dir(&data).unwrap();
         let layout = crate::storage::discover_repository_layout(temp.path(), &data).unwrap();
-        let storage = JsonFileStorage::new(&data);
+        let storage = JsonFileStorage::new(&data).unwrap();
 
         assert!(fail_after_retaining(storage, layout.clone()).is_err());
-        let reopened = JsonFileStorage::new(&data);
+        let reopened = JsonFileStorage::new(&data).unwrap();
         let session = reopened.open_mutation_session(layout).unwrap();
         drop(session);
         assert!(crate::storage::guard_order::CoordinationOrderGuard::enter().is_ok());
@@ -1680,7 +1707,7 @@ mod tests {
         fs::write(worktree.path().join("docs/guide.md"), "worktree").unwrap();
         fs::write(data_layout.resolve(&VirtualPath::CONFIG).unwrap(), "data").unwrap();
 
-        let storage = JsonFileStorage::new(&data);
+        let storage = JsonFileStorage::new(&data).unwrap();
         configure_test_layout(&storage, worktree.path(), &data);
 
         assert_eq!(
@@ -1800,11 +1827,11 @@ mod tests {
             primary.write("base", "base").commit("base");
             let linked = dir.path().join("linked");
             primary.git(&["worktree", "add", "-q", linked.to_str().unwrap()]);
-            let storage = JsonFileStorage::new(linked.join(".jit"));
+            let storage = JsonFileStorage::new(linked.join(".jit")).unwrap();
             let layout =
                 crate::storage::discover_repository_layout(&linked, linked.join(".jit")).unwrap();
             storage.configure_repository_layout(&layout).unwrap();
-            let primary_storage = JsonFileStorage::new(primary.root().join(".jit"));
+            let primary_storage = JsonFileStorage::new(primary.root().join(".jit")).unwrap();
             let issue = crate::test_utils::fixture_issue("Primary only".to_string(), String::new());
             seed_issue_preimage(&primary_storage, &issue);
 
@@ -1901,7 +1928,7 @@ mod tests {
             let secondary_data = secondary_path.join(".jit");
             let secondary_data_layout =
                 crate::test_utils::repository_layout_for_data_root(&secondary_data);
-            let secondary_storage = JsonFileStorage::new(&secondary_data);
+            let secondary_storage = JsonFileStorage::new(&secondary_data).unwrap();
             configure_test_layout(&secondary_storage, &secondary_path, &secondary_data);
 
             let primary_only = crate::test_utils::fixture_issue(
@@ -2078,7 +2105,8 @@ mod tests {
                 &data,
                 std::time::Duration::from_millis(50),
                 Default::default(),
-            );
+            )
+            .unwrap();
             let layout = crate::storage::discover_repository_layout(temp.path(), &data).unwrap();
             storage.configure_repository_layout(&layout).unwrap();
             let locker = FileLocker::new(std::time::Duration::from_millis(50));
@@ -2151,7 +2179,7 @@ mod tests {
             let (_container, linked_root) = add_secondary_worktree(temp.path());
             let data = linked_root.join(".jit");
             fs::create_dir_all(&data).unwrap();
-            let linked = JsonFileStorage::new(&data);
+            let linked = JsonFileStorage::new(&data).unwrap();
             configure_test_layout(&linked, &linked_root, &data);
             let executor = crate::test_utils::file_executor(temp.path()).unwrap();
             *linked.issue_read_hook.lock().unwrap() = Some((
@@ -2199,7 +2227,7 @@ mod tests {
             let (_container, linked_root) = add_secondary_worktree(temp.path());
             let data = linked_root.join(".jit");
             fs::create_dir_all(&data).unwrap();
-            let linked = JsonFileStorage::new(&data);
+            let linked = JsonFileStorage::new(&data).unwrap();
             configure_test_layout(&linked, &linked_root, &data);
             let primary_data = temp.path().join(".jit");
             let hidden = temp.path().join("hidden-data");
@@ -2226,7 +2254,7 @@ mod tests {
             if local_original.exists() {
                 fs::remove_file(local_original).unwrap();
             }
-            let linked = JsonFileStorage::new(&data);
+            let linked = JsonFileStorage::new(&data).unwrap();
             configure_test_layout(&linked, &linked_root, &data);
             let replacement = temp.path().join("replacement");
             fs::create_dir_all(replacement.join("issues")).unwrap();
@@ -2260,7 +2288,7 @@ mod tests {
             let (_container, linked_root) = add_secondary_worktree(temp.path());
             let data = linked_root.join(".jit");
             fs::create_dir_all(&data).unwrap();
-            let linked = JsonFileStorage::new(&data);
+            let linked = JsonFileStorage::new(&data).unwrap();
             configure_test_layout(&linked, &linked_root, &data);
             let scratch = temp
                 .path()
@@ -2389,7 +2417,7 @@ mod tests {
                 .unwrap();
 
             // Initialize secondary storage
-            let secondary_storage = JsonFileStorage::new(&secondary_jit);
+            let secondary_storage = JsonFileStorage::new(&secondary_jit).unwrap();
             configure_test_layout(&secondary_storage, &secondary_path, &secondary_jit);
 
             // Should fall back to reading from main worktree
@@ -2437,7 +2465,7 @@ mod tests {
             fs::create_dir_all(secondary_jit_layout.resolve(&VirtualPath::ISSUES).unwrap())
                 .unwrap();
 
-            let secondary_storage = JsonFileStorage::new(&secondary_jit);
+            let secondary_storage = JsonFileStorage::new(&secondary_jit).unwrap();
             configure_test_layout(&secondary_storage, &secondary_path, &secondary_jit);
             seed_index_preimage(&secondary_storage, &Index::default());
 
@@ -2467,7 +2495,7 @@ mod tests {
             assert!(commit.status.success());
 
             let (_secondary_container, secondary_path) = add_secondary_worktree(&repo_path);
-            let secondary_storage = JsonFileStorage::new(secondary_path.join(".jit"));
+            let secondary_storage = JsonFileStorage::new(secondary_path.join(".jit")).unwrap();
             configure_test_layout(
                 &secondary_storage,
                 &secondary_path,
@@ -2532,7 +2560,7 @@ mod tests {
         fn linked_store(repo_path: &Path) -> (TempDir, JsonFileStorage) {
             let (container, secondary_path) = add_secondary_worktree(repo_path);
             let data = secondary_path.join(".jit");
-            let storage = JsonFileStorage::new(&data);
+            let storage = JsonFileStorage::new(&data).unwrap();
             configure_test_layout(&storage, &secondary_path, &data);
             (container, storage)
         }
@@ -2732,7 +2760,7 @@ mod tests {
             .write("sub/note.md", b"committed code")
             .commit("code document");
         code.write("sub/note.md", b"current code");
-        let storage = JsonFileStorage::new(data.path());
+        let storage = JsonFileStorage::new(data.path()).unwrap();
         let layout = crate::storage::discover_repository_layout(&selected, data.path()).unwrap();
         storage.configure_repository_layout(&layout).unwrap();
         let paths = WorktreePaths::detect_for_data_root(data.path(), code.root())
@@ -2799,7 +2827,7 @@ mod tests {
         repository.write("docs/file.md", b"later");
         repository.commit("later message");
         let data = worktree.path().join(".jit");
-        let storage = JsonFileStorage::new(&data);
+        let storage = JsonFileStorage::new(&data).unwrap();
         configure_test_layout(&storage, worktree.path(), &data);
 
         assert_eq!(
@@ -2820,7 +2848,7 @@ mod tests {
         repository.write("assets/existing.bin", b"present");
         let commit = repository.commit("asset");
         let data = worktree.path().join(".jit");
-        let storage = JsonFileStorage::new(&data);
+        let storage = JsonFileStorage::new(&data).unwrap();
         configure_test_layout(&storage, worktree.path(), &data);
 
         assert!(matches!(
@@ -2848,7 +2876,7 @@ mod tests {
         repository.write("assets/data.bin", b"contents");
         repository.commit("asset");
         let data = worktree.path().join(".jit");
-        let storage = JsonFileStorage::new(&data);
+        let storage = JsonFileStorage::new(&data).unwrap();
         configure_test_layout(&storage, worktree.path(), &data);
 
         assert!(matches!(
@@ -2869,7 +2897,7 @@ mod tests {
         unix_fs::symlink("target.bin", worktree.path().join("assets/link.bin")).unwrap();
         let commit = repository.commit("asset and link");
         let data = worktree.path().join(".jit");
-        let storage = JsonFileStorage::new(&data);
+        let storage = JsonFileStorage::new(&data).unwrap();
         configure_test_layout(&storage, worktree.path(), &data);
 
         assert_eq!(
@@ -2899,7 +2927,7 @@ mod tests {
         let link = repo_root.path().join("link.md");
         unix_fs::symlink(&target, &link).unwrap();
 
-        let storage = JsonFileStorage::new(&jit_dir);
+        let storage = JsonFileStorage::new(&jit_dir).unwrap();
         configure_test_layout(&storage, repo_root.path(), &jit_dir);
         let (bytes, label) = storage
             .read_path_bytes("link.md", None)
@@ -2927,7 +2955,7 @@ mod tests {
         fs::create_dir_all(link.parent().unwrap()).unwrap();
         unix_fs::symlink(outside.path(), &link).unwrap();
 
-        let storage = JsonFileStorage::new(&jit_dir);
+        let storage = JsonFileStorage::new(&jit_dir).unwrap();
         configure_test_layout(&storage, repo_root.path(), &jit_dir);
         let result = storage.read_path_bytes("docs/escape.txt", None);
         assert!(
@@ -2962,7 +2990,7 @@ mod tests {
             let data = temp_dir.path().join(".jit");
             let data_layout = crate::test_utils::repository_layout_for_data_root(&data);
             fs::create_dir(&data).unwrap();
-            let storage = JsonFileStorage::new(&data);
+            let storage = JsonFileStorage::new(&data).unwrap();
             configure_test_layout(&storage, temp_dir.path(), &data);
             let index_path = data_layout.resolve(&VirtualPath::INDEX).unwrap();
             let raw = format!("{{\n  \"schema_version\": {newer},\n  \"deleted_ids\": []\n}}");
@@ -2998,7 +3026,7 @@ mod tests {
             let data = temp_dir.path().join(".jit");
             let data_layout = crate::test_utils::repository_layout_for_data_root(&data);
             fs::create_dir(&data).unwrap();
-            let storage = JsonFileStorage::new(&data);
+            let storage = JsonFileStorage::new(&data).unwrap();
             configure_test_layout(&storage, temp_dir.path(), &data);
             let index_path = data_layout.resolve(&VirtualPath::INDEX).unwrap();
             let raw = format!("{{\n  \"schema_version\": {newer},\n  \"deleted_ids\": []\n}}");
@@ -3031,7 +3059,7 @@ mod tests {
                 let data = temp_dir.path().join(".jit");
                 let data_layout = crate::test_utils::repository_layout_for_data_root(&data);
                 fs::create_dir(&data).unwrap();
-                let storage = JsonFileStorage::new(&data);
+                let storage = JsonFileStorage::new(&data).unwrap();
                 configure_test_layout(&storage, temp_dir.path(), &data);
                 fs::write(data_layout.resolve(&VirtualPath::INDEX).unwrap(), raw).unwrap();
                 let error = storage
@@ -3052,7 +3080,7 @@ mod tests {
             let data = temp_dir.path().join(".jit");
             let data_layout = crate::test_utils::repository_layout_for_data_root(&data);
             fs::create_dir(&data).unwrap();
-            let storage = JsonFileStorage::new(&data);
+            let storage = JsonFileStorage::new(&data).unwrap();
             configure_test_layout(&storage, temp_dir.path(), &data);
             let index_path = data_layout.resolve(&VirtualPath::INDEX).unwrap();
             let raw = format!(
@@ -3070,7 +3098,7 @@ mod tests {
             let data = temp_dir.path().join(".jit");
             let data_layout = crate::test_utils::repository_layout_for_data_root(&data);
             fs::create_dir(&data).unwrap();
-            let storage = JsonFileStorage::new(&data);
+            let storage = JsonFileStorage::new(&data).unwrap();
             configure_test_layout(&storage, temp_dir.path(), &data);
             let index_path = data_layout.resolve(&VirtualPath::INDEX).unwrap();
             let raw = format!("{{\n  \"schema_version\": {older},\n  \"deleted_ids\": []\n}}");

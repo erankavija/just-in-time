@@ -165,7 +165,7 @@ pub fn bootstrap(cli: &Cli) -> anyhow::Result<Option<BootstrapResult>> {
     }
     if matches!(command, Commands::Worktree(WorktreeCommands::Exec { .. })) {
         return Ok(Some(BootstrapResult::WorktreeExec(Box::new(
-            crate::commands::worktree::WorktreeExec::for_invocation(&invocation),
+            crate::commands::worktree::WorktreeExec::for_invocation(&invocation)?,
         ))));
     }
     open_repository(invocation)

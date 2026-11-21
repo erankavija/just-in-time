@@ -45,7 +45,7 @@ default_type = "task"
 #[test]
 fn test_handle_missing_config_file() {
     let temp_dir = TempDir::new().unwrap();
-    let storage = JsonFileStorage::new(temp_dir.path());
+    let storage = JsonFileStorage::new(temp_dir.path()).unwrap();
 
     // Config file doesn't exist - should fall back to defaults
     let config = load_configuration(
@@ -62,7 +62,7 @@ fn test_handle_missing_config_file() {
 #[test]
 fn test_config_with_custom_hierarchy() {
     let temp_dir = TempDir::new().unwrap();
-    let storage = JsonFileStorage::new(temp_dir.path());
+    let storage = JsonFileStorage::new(temp_dir.path()).unwrap();
 
     // Write custom config
     let config_toml = r#"
@@ -131,7 +131,7 @@ fn test_default_ruleset_does_not_emit_workflow_graph_warnings() {
 #[test]
 fn test_malformed_config_returns_error() {
     let temp_dir = TempDir::new().unwrap();
-    let storage = JsonFileStorage::new(temp_dir.path());
+    let storage = JsonFileStorage::new(temp_dir.path()).unwrap();
 
     // Write malformed TOML
     let bad_toml = r#"

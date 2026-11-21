@@ -3,6 +3,7 @@
 //! the order the invocation's correctness depends on.
 
 use super::{CommandExecutor, DispatchMutationAnnotation};
+use crate::domain::relative_path::{normalize_lexical, EscapePolicy, RelativeInput};
 use crate::domain::LinkedCheckoutWriteStance;
 use crate::errors::{
     InvalidWorktreeRootError, LinkedCheckoutWriteRefusedError, RecoveryFailedError,
@@ -17,7 +18,7 @@ use crate::storage::{
     WorktreePaths,
 };
 use anyhow::{Context, Result};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 /// The invocation facts [`open_repository`] reads.
 #[derive(Debug, Clone)]
@@ -74,7 +75,7 @@ pub struct OpenedRepository {
 /// cannot read or apply the leftover redo record; otherwise the
 /// layout-discovery, session-open or validation failure.
 pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedRepository> {
-    let selected = select_data_root(&invocation);
+    let selected = select_data_root(&invocation)?;
     let SelectedRoots {
         data_root,
         worktree_root: non_git_worktree_root,
@@ -91,7 +92,7 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
         || {
             let attempt = (|| -> Result<OpenedRepository> {
                 let storage =
-                    JsonFileStorage::for_command(data_root, std::sync::Arc::clone(&declarations));
+                    JsonFileStorage::for_command(data_root, std::sync::Arc::clone(&declarations))?;
                 let recovery_failure = |error: anyhow::Error| {
                     if invocation.is_recover && is_leftover_record_failure(&error) {
                         RecoveryFailedError(error).into()
@@ -266,7 +267,7 @@ pub(super) fn name_rejected_primary_store(
 /// that is a store at the top level of its own repository. Absent a match it
 /// falls back to `<current_dir>/.jit`, so validation's "repository not found"
 /// names a sensible path. Selection through `JIT_DATA_DIR` consults no Git.
-pub(super) fn select_data_root(invocation: &RepositoryInvocation) -> SelectedRoots {
+pub(super) fn select_data_root(invocation: &RepositoryInvocation) -> Result<SelectedRoots> {
     let current_dir = &invocation.current_dir;
     let probe = LayoutProbe::default();
     let at =
@@ -286,9 +287,13 @@ pub(super) fn select_data_root(invocation: &RepositoryInvocation) -> SelectedRoo
             rejected_primary_store,
         ),
     };
-    match &invocation.data_dir_override {
+    Ok(match &invocation.data_dir_override {
         Some(custom_dir) => {
-            let target = normalize_absolute_path(&current_dir.join(custom_dir));
+            let target = normalize_lexical(
+                custom_dir,
+                RelativeInput::From(current_dir),
+                EscapePolicy::Clamp,
+            )?;
             let worktree_root =
                 discover_jit_dir(current_dir, DiscoveryMode::Initialized, &WithoutGit)
                     .found()
@@ -299,7 +304,7 @@ pub(super) fn select_data_root(invocation: &RepositoryInvocation) -> SelectedRoo
         None if invocation.is_init => at(current_dir.join(".jit"), current_dir.clone(), None),
         None if invocation.opens_mutation_session => discovered(DiscoveryMode::Recovery),
         None => discovered(DiscoveryMode::Initialized),
-    }
+    })
 }
 
 /// Validate an explicitly supplied root without selecting a default or probing Git.
@@ -308,7 +313,11 @@ pub(super) fn validate_worktree_root(
     setting: WorktreeRootSource,
     supplied: &Path,
 ) -> Result<RepositoryLayout> {
-    let resolved = normalize_absolute_path(&data_root.join(supplied));
+    let resolved = normalize_lexical(
+        supplied,
+        RelativeInput::From(data_root),
+        EscapePolicy::Clamp,
+    )?;
     let invalid = |reason: String| InvalidWorktreeRootError {
         setting,
         supplied: supplied.to_path_buf(),
@@ -327,20 +336,6 @@ pub(super) fn validate_worktree_root(
         .map_err(|error| invalid(error.to_string()))?;
     discover_repository_layout(&resolved, data_root)
         .map_err(|error| invalid(error.to_string()).into())
-}
-
-fn normalize_absolute_path(path: &Path) -> PathBuf {
-    path.components()
-        .fold(PathBuf::new(), |mut normalized, component| {
-            match component {
-                Component::CurDir => {}
-                Component::ParentDir => {
-                    normalized.pop();
-                }
-                other => normalized.push(other.as_os_str()),
-            }
-            normalized
-        })
 }
 
 /// Decide whether this invocation may write inside the checkout it selected, and

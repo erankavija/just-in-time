@@ -4,7 +4,8 @@
 //! at the version selected for each document.
 
 use super::link_target::{classify_link_target, LinkTarget};
-use std::path::{Path, PathBuf};
+use crate::domain::relative_path::{normalize_lexical, EscapePolicy, RelativeInput};
+use std::path::{Component, Path, PathBuf};
 
 /// Where a repository-relative path lies on disk, `None` when it names no
 /// location.
@@ -149,23 +150,19 @@ impl LinkValidator {
             LinkType::Relative => from_dir.join(&link.target),
             LinkType::Anchor => return None,
         };
-        Some(self.normalize_path(&target_path))
-    }
-
-    /// Normalize a path by resolving . and ..
-    fn normalize_path(&self, path: &Path) -> PathBuf {
-        let mut components = Vec::new();
-        for component in path.components() {
-            match component {
-                std::path::Component::Normal(c) => components.push(c),
-                std::path::Component::ParentDir => {
-                    components.pop();
-                }
-                std::path::Component::CurDir => {}
-                _ => {}
-            }
+        let mut relative = target_path.components();
+        while matches!(
+            relative.clone().next(),
+            Some(Component::RootDir | Component::Prefix(_))
+        ) {
+            relative.next();
         }
-        components.iter().collect()
+        normalize_lexical(
+            relative.as_path(),
+            RelativeInput::From(Path::new("")),
+            EscapePolicy::Clamp,
+        )
+        .ok()
     }
 }
 

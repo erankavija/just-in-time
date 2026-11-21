@@ -28,7 +28,7 @@ fn test_check_gate_records_its_run_evidence_with_the_issue_verdict_it_explains()
     )
     .expect("write repository configuration");
 
-    let storage = JsonFileStorage::new(&jit_dir);
+    let storage = JsonFileStorage::new(&jit_dir).unwrap();
     let layout = jit::storage::discover_repository_layout(repo.root(), storage.root())
         .expect("discover repository layout before initialization");
     let executor = CommandExecutor::new(storage)
@@ -85,7 +85,7 @@ fn test_check_gate_records_its_run_evidence_with_the_issue_verdict_it_explains()
 
     // The evidence and the verdict are one change: a reader that opens the
     // repository afresh finds the run beside the status it explains.
-    let durable = JsonFileStorage::new(&jit_dir);
+    let durable = JsonFileStorage::new(&jit_dir).unwrap();
     let recorded = durable
         .load_issue(&issue_id)
         .expect("load the issue the evaluation changed");

@@ -2077,7 +2077,7 @@ mod tests {
 
         assert!(apply_package(&executor, &dogfood).is_err());
 
-        let recovered = JsonFileStorage::new(temp.path().join(".jit"));
+        let recovered = JsonFileStorage::new(temp.path().join(".jit")).unwrap();
         let layout = discover_repository_layout(temp.path(), recovered.root()).unwrap();
         drop(recovered.open_mutation_session(layout).unwrap());
         assert!(stale_schema.exists());
@@ -2172,7 +2172,7 @@ mod tests {
         let repository = crate::test_harness::git::GitRepository::init(temp.path().join("repo"));
         let outside = temp.path().join("outside");
         fs::create_dir(&outside).unwrap();
-        let storage = JsonFileStorage::new(repository.root().join("state"));
+        let storage = JsonFileStorage::new(repository.root().join("state")).unwrap();
         let executor = CommandExecutor::new(storage.clone())
             .with_layout(discover_repository_layout(&outside, storage.root()).unwrap())
             .unwrap()
@@ -2224,7 +2224,7 @@ mod tests {
         let code = crate::test_harness::git::GitRepository::init(temp.path().join("code"));
         let sub = code.root().join("sub");
         fs::create_dir(&sub).unwrap();
-        let storage = JsonFileStorage::new(data.root().join("state"));
+        let storage = JsonFileStorage::new(data.root().join("state")).unwrap();
         let paths =
             crate::storage::WorktreePaths::detect_for_data_root(storage.root(), data.root())
                 .unwrap()
@@ -3192,7 +3192,7 @@ template = true
     #[test]
     fn test_apply_profile_selection_publishes_multiple_packages_through_one_publication() {
         let temp = TempDir::new().unwrap();
-        let bootstrap = JsonFileStorage::new(temp.path().join(".jit"));
+        let bootstrap = JsonFileStorage::new(temp.path().join(".jit")).unwrap();
         CommandExecutor::new(bootstrap.clone())
             .with_layout(discover_repository_layout(temp.path(), bootstrap.root()).unwrap())
             .unwrap()
@@ -3279,7 +3279,7 @@ template = true
     #[test]
     fn test_apply_profile_selection_recovers_targets_and_audit_together_after_failure() {
         let temp = TempDir::new().unwrap();
-        let bootstrap = JsonFileStorage::new(temp.path().join(".jit"));
+        let bootstrap = JsonFileStorage::new(temp.path().join(".jit")).unwrap();
         CommandExecutor::new(bootstrap.clone())
             .with_layout(discover_repository_layout(temp.path(), bootstrap.root()).unwrap())
             .unwrap()
@@ -3300,7 +3300,7 @@ template = true
 
         assert!(apply_selected_packages(&executor, &selectors).is_err());
 
-        let recovered = JsonFileStorage::new(temp.path().join(".jit"));
+        let recovered = JsonFileStorage::new(temp.path().join(".jit")).unwrap();
         let layout = discover_repository_layout(temp.path(), recovered.root()).unwrap();
         drop(recovered.open_mutation_session(layout).unwrap());
         for id in ["left", "right"] {
@@ -3350,7 +3350,7 @@ template = true
             ]
         );
         assert_eq!(
-            applied_event_ids(&JsonFileStorage::new(temp.path().join(".jit"))),
+            applied_event_ids(&JsonFileStorage::new(temp.path().join(".jit")).unwrap()),
             vec!["duplicate"]
         );
     }

@@ -89,7 +89,7 @@ impl SessionRecordBackend for FileSessionBackend {
         seed_repository(&worktree, &[], false);
         let data = redo_root(&worktree);
         let layout = discover_repository_layout(worktree.path(), &data).unwrap();
-        let storage = JsonFileStorage::new(&data);
+        let storage = JsonFileStorage::new(&data).unwrap();
         Self {
             worktree,
             storage,

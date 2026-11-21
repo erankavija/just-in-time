@@ -31,10 +31,12 @@
 use super::errors::RepositoryNotFoundError;
 use super::lock::{FileLocker, LockFileReplaced, LockGuard, LockMode, LockTimeout};
 use crate::deadline::Deadline;
+use crate::domain::relative_path::{normalize_lexical, EscapePolicy, RelativeInput};
+use crate::repository_state::RepositoryLayoutError;
 use crate::repository_state::REPO_WRITE_LOCK_FILE;
 use anyhow::Result;
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
@@ -54,25 +56,14 @@ fn shared_lock_registry() -> &'static Mutex<HashMap<PathBuf, Weak<RepoWriteLock>
 
 /// Lexically normalize a lock path to a stable registry key, so the same physical
 /// lock file resolves to one entry regardless of `.`/`..` or relative spelling.
-fn canonical_lock_key(path: &Path) -> PathBuf {
-    let absolute = if path.is_absolute() {
-        path.to_path_buf()
+fn canonical_lock_key(base: &Path, path: &Path) -> Result<PathBuf, RepositoryLayoutError> {
+    let relative = if base.is_absolute() {
+        RelativeInput::From(base)
     } else {
-        std::env::current_dir()
-            .map(|cwd| cwd.join(path))
-            .unwrap_or_else(|_| path.to_path_buf())
+        RelativeInput::Reject
     };
-    let mut normalized = PathBuf::new();
-    for component in absolute.components() {
-        match component {
-            Component::ParentDir => {
-                normalized.pop();
-            }
-            Component::CurDir => {}
-            other => normalized.push(other.as_os_str()),
-        }
-    }
-    normalized
+    normalize_lexical(path, relative, EscapePolicy::Clamp)
+        .map_err(|error| RepositoryLayoutError::from_lexical(error, path))
 }
 
 /// Who currently holds the lock, how deep, and the file lock they hold.
@@ -171,23 +162,27 @@ impl RepoWriteLock {
         })
     }
 
-    /// A file-backed lock at `path`, shared process-wide by canonical path.
+    /// A file-backed lock at `path`, relative to the absolute `base` or itself absolute.
     ///
     /// All callers naming the same lock file reuse one reentrant instance, so a
     /// retained holder reenters it and independent backends serialize in-process
     /// instead of contending on — and deadlocking against — the same file lock
     /// through separate instances.
-    pub fn shared_for_lock_path<P: AsRef<Path>>(path: P, timeout: Duration) -> Arc<Self> {
-        let key = canonical_lock_key(path.as_ref());
+    pub fn shared_for_lock_path(
+        base: &Path,
+        path: impl AsRef<Path>,
+        timeout: Duration,
+    ) -> Result<Arc<Self>, RepositoryLayoutError> {
+        let key = canonical_lock_key(base, path.as_ref())?;
         let mut registry = shared_lock_registry()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(existing) = registry.get(&key).and_then(Weak::upgrade) {
-            return existing;
+            return Ok(existing);
         }
         let lock = Self::for_lock_path(&key, timeout);
         registry.insert(key, Arc::downgrade(&lock));
-        lock
+        Ok(lock)
     }
 
     /// A process-local lock, serializing only the threads sharing this instance.
@@ -586,8 +581,8 @@ mod tests {
         // Two shared file-backed locks; the same instances are reused per path, so
         // two threads acquiring them in opposite order form an in-process AB-BA
         // cycle that an untimed owner-wait would hang on forever.
-        let lock_a = RepoWriteLock::shared_for_lock_path(temp.path().join("a.lock"), short);
-        let lock_b = RepoWriteLock::shared_for_lock_path(temp.path().join("b.lock"), short);
+        let lock_a = RepoWriteLock::shared_for_lock_path(temp.path(), "a.lock", short).unwrap();
+        let lock_b = RepoWriteLock::shared_for_lock_path(temp.path(), "b.lock", short).unwrap();
         let both_held = Arc::new(Barrier::new(2));
 
         let worker = {

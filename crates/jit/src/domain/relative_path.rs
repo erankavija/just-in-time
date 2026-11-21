@@ -2,7 +2,53 @@
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Cow;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum LexicalPathError {
+    #[error("relative path requires a base")]
+    Relative,
+    #[error("path escapes its root")]
+    Escape,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum RelativeInput<'a> {
+    From(&'a Path),
+    Reject,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum EscapePolicy {
+    Clamp,
+    Reject,
+}
+
+/// Apply path components lexically. An absolute input replaces the supplied base.
+pub(crate) fn normalize_lexical(
+    path: &Path,
+    relative: RelativeInput<'_>,
+    escape: EscapePolicy,
+) -> Result<PathBuf, LexicalPathError> {
+    let base = match relative {
+        _ if path.is_absolute() => Path::new(""),
+        RelativeInput::From(base) => base,
+        RelativeInput::Reject => return Err(LexicalPathError::Relative),
+    };
+    let mut normalized = PathBuf::new();
+    for component in base.components().chain(path.components()) {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !normalized.pop() && matches!(escape, EscapePolicy::Reject) {
+                    return Err(LexicalPathError::Escape);
+                }
+            }
+            other => normalized.push(other.as_os_str()),
+        }
+    }
+    Ok(normalized)
+}
 
 /// The first component of a repository-relative spelling that addresses the
 /// selected data root rather than the code checkout.
@@ -124,19 +170,15 @@ impl RootRelativePath {
     /// and `..` segments applied lexically. `None` when a `..` climbs above the
     /// root; the result is unvalidated text for [`parse`](Self::parse).
     pub(crate) fn resolve_link(&self, link: &str) -> Option<String> {
-        self.segments()
-            .chain(link.split('/'))
-            .try_fold(Vec::new(), |mut resolved, segment| {
-                match segment {
-                    "" | "." => {}
-                    ".." => {
-                        resolved.pop()?;
-                    }
-                    name => resolved.push(name),
-                }
-                Some(resolved)
-            })
-            .map(|resolved| resolved.join("/"))
+        normalize_lexical(
+            Path::new(link.trim_start_matches('/')),
+            RelativeInput::From(self.as_path()),
+            EscapePolicy::Reject,
+        )
+        .ok()?
+        .into_os_string()
+        .into_string()
+        .ok()
     }
 
     /// This path extended by `child`, a canonical relative path.
@@ -189,6 +231,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn test_normalize_lexical_applies_the_selected_policies() {
+        use EscapePolicy::{Clamp, Reject};
+        use LexicalPathError::{Escape, Relative};
+
+        let base = RelativeInput::From(Path::new("/base/dir/../sub"));
+        let local = RelativeInput::From(Path::new("docs"));
+        let absolute = RelativeInput::Reject;
+        for (input, relative, escape, expected) in [
+            ("../file", base, Reject, Ok("/base/file")),
+            ("/./place/../file", base, Clamp, Ok("/file")),
+            ("./", local, Clamp, Ok("docs")),
+            ("../file", local, Reject, Ok("file")),
+            ("../../file", local, Reject, Err(Escape)),
+            ("../../file", local, Clamp, Ok("file")),
+            ("/a/..", absolute, Reject, Ok("/")),
+            ("/../file", absolute, Reject, Err(Escape)),
+            ("/../file", absolute, Clamp, Ok("/file")),
+            ("file", absolute, Clamp, Err(Relative)),
+            ("file", absolute, Reject, Err(Relative)),
+            ("//server/share", absolute, Clamp, Ok("/server/share")),
+            ("C:/dir", local, Clamp, Ok("docs/C:/dir")),
+            ("../a..b", local, Clamp, Ok("a..b")),
+            ("..", local, Reject, Ok("")),
+        ] {
+            assert_eq!(
+                normalize_lexical(Path::new(input), relative, escape),
+                expected.map(std::path::PathBuf::from),
+                "{input}"
+            );
+        }
+    }
+
+    #[test]
     fn test_parse_and_serde_reject_noncanonical_spellings() {
         let control = format!("a{}b", '\u{0007}');
         let invalid = [
@@ -211,18 +286,12 @@ mod tests {
     }
 
     #[test]
-    fn test_resolve_link_applies_dot_segments_and_refuses_climbing_above_the_root() {
+    fn test_resolve_link_treats_leading_separators_as_link_text_relative_to_the_directory() {
         let directory = RootRelativePath::parse("dev/active").unwrap();
         assert_eq!(
-            directory.resolve_link("./a/../b..c").as_deref(),
-            Some("dev/active/b..c")
+            directory.resolve_link("//../file").as_deref(),
+            Some("dev/file")
         );
-        assert_eq!(
-            directory.resolve_link("../../file.md").as_deref(),
-            Some("file.md")
-        );
-        assert_eq!(directory.resolve_link("../../../file.md"), None);
-        assert_eq!(RootRelativePath::Root.resolve_link("a/../../b"), None);
     }
 
     #[test]

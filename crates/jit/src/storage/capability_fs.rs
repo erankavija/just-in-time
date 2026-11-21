@@ -1,6 +1,8 @@
 //! No-follow capability primitives: root handles and the walks, opens and reads that keep every traversal beneath a held directory.
 
-use crate::domain::relative_path::RootRelativePath;
+use crate::domain::relative_path::{
+    normalize_lexical, EscapePolicy, RelativeInput, RootRelativePath,
+};
 use crate::repository_state::{RepositoryLayout, RepositoryRootClass, RepositoryRootEvidence};
 use crate::storage::atomic_write::sync_capability_directory;
 use crate::storage::redo_record::{RedoRecord, WorktreeRootBinding};
@@ -605,10 +607,7 @@ pub(crate) fn open_absolute_dir_nofollow(path: &Path) -> Result<Dir, CapabilityF
         match component {
             Component::Prefix(_) | Component::RootDir => anchor.push(component.as_os_str()),
             Component::Normal(name) => descendants.push(name),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                return Err(CapabilityFsError::UnsafeTarget(path.display().to_string()))
-            }
+            _ => return Err(CapabilityFsError::UnsafeTarget(path.display().to_string())),
         }
     }
     #[cfg(test)]
@@ -711,31 +710,19 @@ fn resolve_confined_symlink(
     target: &Path,
     tail: &[std::ffi::OsString],
 ) -> Result<PathBuf, CapabilityFsError> {
-    let is_absolute = target.is_absolute();
-    let target = if is_absolute {
-        target
-            .strip_prefix(root)
-            .map_err(|_| CapabilityFsError::UnsafeTarget(target.display().to_string()))?
+    let (base, target) = if target.is_absolute() {
+        (
+            Path::new(""),
+            target
+                .strip_prefix(root)
+                .map_err(|_| CapabilityFsError::UnsafeTarget(target.display().to_string()))?,
+        )
     } else {
-        target
+        (parent, target)
     };
-    let mut resolved = if is_absolute {
-        PathBuf::new()
-    } else {
-        parent.to_path_buf()
-    };
-    for component in target.components() {
-        match component {
-            Component::CurDir => {}
-            Component::Normal(name) => resolved.push(name),
-            Component::ParentDir if resolved.pop() => {}
-            _ => {
-                return Err(CapabilityFsError::UnsafeTarget(
-                    target.display().to_string(),
-                ))
-            }
-        }
-    }
+    let mut resolved =
+        normalize_lexical(target, RelativeInput::From(base), EscapePolicy::Reject)
+            .map_err(|_| CapabilityFsError::UnsafeTarget(target.display().to_string()))?;
     resolved.extend(tail);
     Ok(resolved)
 }
