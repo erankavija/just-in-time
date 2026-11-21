@@ -233,6 +233,7 @@ fn test_init_json_reports_repository_id_and_created_paths_outside_git() {
 fn test_init_json_reports_repository_id_inside_git() {
     let cli = JitCli::uninitialised().unwrap();
     cli.init_git().unwrap();
+    cli.commit("seed").unwrap();
 
     let out = cli.command(["init", "--json"]).output().unwrap();
     assert!(out.status.success(), "jit init --json failed: {:?}", out);

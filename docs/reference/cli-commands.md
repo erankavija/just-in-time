@@ -334,8 +334,9 @@ existed without the jit merge-driver block, this run instead appends to it and
 lists it under `modified_paths`; if it already carried the block, neither list
 mentions it.
 
-`repository_id` is `null` when the `git` executable is unavailable on `PATH` or
-does not identify a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)).
+`repository_id` is `null` when the `git` executable is unavailable on `PATH`,
+does not identify a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)),
+or the checkout has no commit.
 The unsupported-repository-format startup failure (see **Scripting and Automation
 § Exit Codes** below) emits the standard `--json` error envelope
 (`REPOSITORY_FORMAT_UNSUPPORTED` / exit `10`).
