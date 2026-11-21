@@ -27335,6 +27335,7 @@
 {"gate_key":"code-review","id":"3baf9da9-686c-4efb-ae5d-22fc9762f1c1","issue_id":"1aed41f5-bd08-4d01-81cc-032810ce6bd2","timestamp":"2026-11-21T22:15:04.135005442Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"bea9e791-27ab-4292-ae87-b309d7ec1c69","issue_id":"1aed41f5-bd08-4d01-81cc-032810ce6bd2","timestamp":"2026-11-21T22:15:07.670592813Z","to":"done","type":"issue_state_changed"}
 {"id":"0e86430b-4044-405b-8711-e193f86757a4","issue_id":"1aed41f5-bd08-4d01-81cc-032810ce6bd2","timestamp":"2026-11-21T22:15:07.670592813Z","type":"issue_completed"}
+{"gate_key":"cargo-ci","id":"de93a82e-6ed8-4484-9928-a4c8f73187eb","issue_id":"4f31ca03-4e70-48aa-a9ce-22eac7e2dd6e","timestamp":"2026-11-21T22:15:52.893887784Z","type":"gate_passed","updated_by":"auto:executor"}
 {"id":"1020c816-f1be-4fe1-9621-e7226801f75d","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","priority":"normal","timestamp":"2026-11-21T22:16:24.521017716Z","title":"Remove the highest-frequency CLI friction measured in agent sessions","type":"issue_created"}
 {"gate_key":"holistic-review","id":"49c26b67-7217-4275-82cf-fde77bb57a15","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-21T22:16:43.665558972Z","type":"gate_added"}
 {"gate_key":"repo-validate","id":"bd52f174-5506-4dd1-97d3-3f1ff998dcd4","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-21T22:16:43.665558972Z","type":"gate_added"}
@@ -27351,3 +27352,6 @@
 {"fields":["dependencies"],"id":"0b8a47f7-3e8e-40fc-86c7-f08afb566ae0","issue_id":"c9c38438-4be7-491a-ad92-a0468313e824","timestamp":"2026-11-21T22:16:44.118444469Z","type":"issue_updated","updated_by":"dependency-add"}
 {"fields":["labels"],"id":"924d3d1d-09de-4ee6-9349-f092db565adc","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-21T22:16:49.303116457Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["labels"],"id":"21a302c8-710b-4231-8569-22a08cb93521","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-21T22:16:55.955398884Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"code-review","id":"71efc56c-dbd7-44eb-8783-c10e3f82d53a","issue_id":"4f31ca03-4e70-48aa-a9ce-22eac7e2dd6e","timestamp":"2026-11-21T22:17:37.151217970Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"23df8d94-c6b0-4f98-8a94-7648acc52ce6","issue_id":"4f31ca03-4e70-48aa-a9ce-22eac7e2dd6e","timestamp":"2026-11-21T22:17:46.693512188Z","to":"done","type":"issue_state_changed"}
+{"id":"d0be026a-2ddd-4e66-8109-b83d9df1734f","issue_id":"4f31ca03-4e70-48aa-a9ce-22eac7e2dd6e","timestamp":"2026-11-21T22:17:46.693512188Z","type":"issue_completed"}

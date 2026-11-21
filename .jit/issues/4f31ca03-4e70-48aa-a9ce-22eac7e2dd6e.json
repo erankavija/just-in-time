@@ -6,12 +6,26 @@
   "dependencies": [],
   "description": "Creating or updating an issue with `--type` and an explicit `type:` label that names a different type is refused, so a caller never loses a type it stated.\n\n## Background\n\n`jit issue create --type task -l type:bug` creates a task: the `--type` flag writes `type:task` and silently drops the explicit `type:bug` label. Both inputs state the issue's type, and the caller gets no message that one was discarded. An adopter's lead filed a bug as a task this way during a tracker cutover.\n\n## Success Criteria\n\n- [hard] REQ-01: A create or update whose `--type` differs from a `type:` label given in the same command is refused, writes nothing, and names both types in human and JSON error output\n- [hard] REQ-02: A `--type` equal to a `type:` label given in the same command succeeds and records the type once\n- [hard] REQ-03: `--type` alone still replaces the type label the issue already carries\n- [hard] REQ-04: The command help and the CLI reference state the refusal\n\n## Notes\n\nRequested by the gf2 project steward during the gf2 tracker cutover; accepted by the project owner.\n",
   "documents": [],
+  "done_at": "2026-11-21T22:17:46.693512188Z",
   "first_ready_at": "2026-11-16T23:06:47.020896976Z",
   "gates_required": [
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "a9782202-0806-4660-85fe-c40d8c2273a6",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:15:52.893887784Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "0632a55c-f838-4aa3-8bcf-f4d8181dd47a",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:17:37.151217970Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "4f31ca03-4e70-48aa-a9ce-22eac7e2dd6e",
   "labels": [
     "component:cli",
@@ -19,7 +33,7 @@
     "type:task"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Refuse a --type that contradicts an explicit type label",
-  "updated_at": "2026-11-21T22:02:34.237307728Z"
+  "updated_at": "2026-11-21T22:17:46.693512188Z"
 }
