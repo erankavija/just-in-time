@@ -54,10 +54,11 @@ pub struct Section {
     /// The raw text runs of list entries directly under this heading, in order.
     /// Each item is the flattened text of one top-level list entry.
     pub items: Vec<String>,
-    /// The document-order position of each entry of `items` among every item
-    /// the document captures, across sections.
+    /// The byte range in the parsed document of each entry of `items`: the
+    /// entry's source content, without its list bullet or enclosing element
+    /// tags. Ranges order entries in document order across sections.
     #[serde(skip)]
-    pub ordinals: Vec<usize>,
+    pub spans: Vec<std::ops::Range<usize>>,
 }
 
 /// Normalize a heading into a stable slug used as the section key.
@@ -112,7 +113,7 @@ pub(crate) fn merge_section(result: &mut ParsedContent, mut section: Section) {
     match result.sections.get_mut(&slug) {
         Some(existing) => {
             existing.items.append(&mut section.items);
-            existing.ordinals.append(&mut section.ordinals);
+            existing.spans.append(&mut section.spans);
         }
         None => {
             result.sections.insert(slug, section);
@@ -120,19 +121,21 @@ pub(crate) fn merge_section(result: &mut ParsedContent, mut section: Section) {
     }
 }
 
-/// Append `item` to `section`, the section in progress after every section
-/// already in `result`, recording its document-order ordinal.
+/// Append `item`, whose source content is `span` of the parsed `document`, to
+/// `section`;
 ///
 /// Shared by every [`ContentParser`] implementation.
-pub(crate) fn push_item(result: &ParsedContent, section: &mut Section, item: String) {
-    let ordinal = result
-        .sections
-        .values()
-        .map(|merged| merged.items.len())
-        .sum::<usize>()
-        + section.items.len();
+/// `span` is trimmed of surrounding whitespace in `document`.
+pub(crate) fn push_item(
+    section: &mut Section,
+    item: String,
+    document: &str,
+    span: std::ops::Range<usize>,
+) {
+    let source = document.get(span.clone()).unwrap_or_default();
+    let start = span.start + (source.len() - source.trim_start().len());
     section.items.push(item);
-    section.ordinals.push(ordinal);
+    section.spans.push(start..start + source.trim().len());
 }
 
 /// A parser that turns a document body into a canonical [`ParsedContent`].

@@ -1,9 +1,10 @@
 //! Cross-format equality test for the content parsers.
 //!
 //! Proves the projection is genuinely format-agnostic: semantically equivalent
-//! Markdown, HTML, and XML documents must parse to byte-identical
-//! [`ParsedContent`], so any content rule (a section/item check) yields IDENTICAL
-//! findings across all three formats.
+//! Markdown, HTML, and XML documents must parse to identical serialized
+//! [`ParsedContent`] (each item's source span locates it in its own document and
+//! is not serialized), so any content rule (a section/item check) yields
+//! IDENTICAL findings across all three formats.
 //!
 //! Compiled only when BOTH markup-format features are enabled:
 //!   cargo test -p jit --features html,xml
@@ -129,10 +130,18 @@ fn test_parsers_produce_identical_parsed_content_across_formats() {
     let html: ParsedContent = HtmlContentParser.parse(HTML);
     let xml: ParsedContent = XmlContentParser.parse(XML);
 
-    // All three canonical structures are equal.
-    assert_eq!(md, html, "Markdown and HTML projections differ");
-    assert_eq!(md, xml, "Markdown and XML projections differ");
-    assert_eq!(html, xml, "HTML and XML projections differ");
+    // All three canonical structures serialize identically.
+    let serialized = |parsed: &ParsedContent| serde_json::to_value(parsed).unwrap();
+    assert_eq!(
+        serialized(&md),
+        serialized(&html),
+        "Markdown and HTML projections differ"
+    );
+    assert_eq!(
+        serialized(&md),
+        serialized(&xml),
+        "Markdown and XML projections differ"
+    );
 
     // Spot-check the shape so a future regression that makes all three equally
     // wrong is still caught.

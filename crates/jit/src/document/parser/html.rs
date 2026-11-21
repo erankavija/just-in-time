@@ -29,7 +29,7 @@
 
 use super::{merge_section, normalize_ws, push_item, ContentParser, ParsedContent, Section};
 use crate::document::{DocFormatAdapter, HtmlAdapter};
-use tl::{Node, Parser as TlParser};
+use tl::{HTMLTag, Node, Parser as TlParser};
 
 /// HTML content parser.
 ///
@@ -62,7 +62,13 @@ fn heading_level(tag_name: &str) -> Option<u8> {
 /// current section's items; `<li>` children are NOT descended into, so a nested
 /// list is folded into its parent item by `inner_text` rather than producing
 /// extra items.
-fn walk(node: &Node, parser: &TlParser, result: &mut ParsedContent, current: &mut Option<Section>) {
+fn walk(
+    node: &Node,
+    parser: &TlParser,
+    content: &str,
+    result: &mut ParsedContent,
+    current: &mut Option<Section>,
+) {
     let Some(tag) = node.as_tag() else {
         return;
     };
@@ -76,14 +82,19 @@ fn walk(node: &Node, parser: &TlParser, result: &mut ParsedContent, current: &mu
             heading: normalize_ws(&tag.inner_text(parser)),
             level,
             items: Vec::new(),
-            ordinals: Vec::new(),
+            spans: Vec::new(),
         });
         return;
     }
 
     if name == "li" {
         if let Some(section) = current.as_mut() {
-            push_item(result, section, normalize_ws(&tag.inner_text(parser)));
+            push_item(
+                section,
+                normalize_ws(&tag.inner_text(parser)),
+                content,
+                inner_span(tag, parser, content),
+            );
         }
         // Do not descend: nested-list text is already part of inner_text above,
         // mirroring the Markdown parser's top-level-only item capture.
@@ -92,7 +103,33 @@ fn walk(node: &Node, parser: &TlParser, result: &mut ParsedContent, current: &mu
 
     for child in tag.children().top().iter() {
         if let Some(child_node) = child.get(parser) {
-            walk(child_node, parser, result, current);
+            walk(child_node, parser, content, result, current);
+        }
+    }
+}
+
+/// The byte range of `tag`'s content (its children's source) in `content`,
+/// from the spans `tl` borrows out of `content`; empty after the tag when it
+/// has no children.
+fn inner_span(tag: &HTMLTag, parser: &TlParser, content: &str) -> std::ops::Range<usize> {
+    let offset = |bytes: &[u8]| (bytes.as_ptr() as usize).saturating_sub(content.as_ptr() as usize);
+    fn source<'n>(node: &'n Node) -> &'n [u8] {
+        match node {
+            Node::Tag(child) => child.raw().as_bytes(),
+            Node::Raw(bytes) | Node::Comment(bytes) => bytes.as_bytes(),
+        }
+    }
+    let children = tag.children();
+    let mut nodes = children
+        .top()
+        .iter()
+        .filter_map(|handle| handle.get(parser));
+    let tag_end = offset(tag.raw().as_bytes()) + tag.raw().as_bytes().len();
+    match nodes.next() {
+        None => tag_end..tag_end,
+        Some(first) => {
+            let last = nodes.last().unwrap_or(first);
+            offset(source(first))..offset(source(last)) + source(last).len()
         }
     }
 }
@@ -120,7 +157,7 @@ impl ContentParser for HtmlContentParser {
 
         for handle in dom.children() {
             if let Some(node) = handle.get(parser) {
-                walk(node, parser, &mut result, &mut current);
+                walk(node, parser, content, &mut result, &mut current);
             }
         }
 

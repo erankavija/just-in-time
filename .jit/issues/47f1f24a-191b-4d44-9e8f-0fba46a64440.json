@@ -1,9 +1,11 @@
 {
-  "assignee": null,
+  "assignee": "agent:lead-bba2903f",
+  "claimed_at": "2026-11-21T01:41:23.920752928Z",
   "context": {},
   "created_at": "2026-11-18T21:11:13.497888495Z",
   "dependencies": [
-    "0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0"
+    "0efc3ea2-d0f4-40bc-b3a1-92a32e75efc0",
+    "58eec397-eab5-4c01-9150-4ca4bdfe73ee"
   ],
   "description": "Move this repository's issue-owned development documents into the data root's `docs` directory, and record the stable-document-path decision in the charter.\n\n## Background\n\nThis repository holds about 830 files under `dev/active`, `dev/archive`, `dev/studies` and `dev/plans`, in two layouts: per-issue directories named `<short_id>` or `<short_id>-<slug>`, and a container-nested archive tree. Issues also carry document references that point into those trees.\n\nAfter the product change, an issue's documents live at `<data root>/docs/<short_id>-<slug>/`. This repository must be brought to that layout once, by a throwaway script that is not committed as product code. Issues created before slugs existed get a slug from their existing directory name where it has one.\n\nThe remaining development documentation (architecture, evaluation, vision, testing guide, authoring conventions, benchmarks) is plain repository content the engine knows nothing about.\n\n## Success Criteria\n\n- [hard] REQ-01: Every directory under `dev/active`, `dev/archive`, `dev/studies` and `dev/plans` whose name or archive record identifies an owning issue sits at that issue's resolved document directory, with its files' git history followable across the move.\n- [hard] REQ-02: Each moved issue whose former directory name carried a slug has that slug stored, so its resolved directory keeps the readable name.\n- [hard] REQ-03: Every document reference on an issue resolves to an existing file; references that pointed into the issue's own directory are removed.\n- [hard] REQ-04: Relative links inside the moved documents and links from the rest of the repository into them resolve, and validation reports no broken document link.\n- [hard] REQ-05: Files under the four areas with no owning issue remain under `dev/` in one clearly named directory, and the four area directories no longer exist.\n- [hard] REQ-06: This repository's configuration holds no documentation path setting other than, at most, the relocation key, and repository validation passes.\n- [hard] REQ-07: The charter's decision log holds a new decision stating that issue documents live at a stable path in the data root and that a state change never moves a document, with its rationale and the rejected alternative of archive relocation; the projected decision list in the agent guidance files includes it.\n- [hard] REQ-08: The agent guidance files, the agent skills and the content standards in this repository tell a writer to save issue documents in the issue's resolved directory, and name no development-area argument.\n- [hard] REQ-09: The migration script is absent from the repository's product, script and test trees after the move.\n\n## Notes\n\nThe move touches only this repository's content and guidance. It follows the product changes that introduce the stable directory and remove archival.\n",
   "documents": [],
@@ -26,7 +28,7 @@
     "satisfies:bba2903f/REQ-14"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "This repository's issue documents live in the data root",
-  "updated_at": "2026-11-19T20:06:14.425559415Z"
+  "updated_at": "2026-11-21T01:58:27.779269634Z"
 }

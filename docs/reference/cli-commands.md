@@ -1142,8 +1142,7 @@ jit issue reject $ISSUE --reason "wont-fix" --quiet
 - **Bypasses gates:** Can reject from any state, even with failing gates
 - **Closure outcome:** Records rejection without dependency or gate checks; do not
   treat it as an enforced no-return source state for later `issue update` calls
-- **Optional reason:** `--reason` adds the label `<ns>:<reason>` in the same mutation as the rejection, so a failure leaves neither; `<ns>` is the namespace declaring `role = "rejection-reason"` ([`[namespaces.*]`](configuration.md#namespaces)). A reason that cannot form a valid label (spaces, punctuation, empty) is refused with exit code 2, and a reason in a repository where no namespace, or more than one, declares the role is refused naming the declaration; neither writes anything. Put prose in the issue description instead
-- **Immediate:** No dependency or gate checks
+- **Optional reason:** `--reason` adds the label `<ns>:<reason>` in the same mutation as the rejection, so a failure leaves neither; `<ns>` is the namespace declaring `role = "rejection-reason"` ([`[namespaces.*]`](configuration.md#namespaces)). A reason that cannot form a valid label ([Label Format Specification](labels.md#label-format-specification)) is refused with exit code 2, and a reason in a repository where no namespace, or more than one, declares the role is refused naming the declaration. Put prose in the issue description instead
 
 **Common rejection reasons:**
 - `duplicate` - Duplicate of another issue
@@ -1784,9 +1783,9 @@ store invoked from outside every Git checkout. Pinned references still resolve
 at their named commit and fail validation if unavailable in every layout;
 unsupported artifact types also remain errors.
 
-Validation also reads every document an issue owns or references, at the version
-its reference names, for broken internal links and missing local assets
-(`document-link`; severity in
+Validation also scans supported documents an issue owns or references, at the
+version its reference names, for broken internal links and missing local assets
+(`document-link`; scanned formats and severity in
 [Worktree Validation](worktree-validate.md)). Assets are discovered from that
 content, and each asset target is judged at that version; a target that
 resolves outside the repository is reported by name. `jit validate <id>` checks

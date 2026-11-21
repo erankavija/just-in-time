@@ -524,15 +524,12 @@ fn derive_batch_dependency_add(
         )?;
         let graph = dependency_graph(&acyclic_candidate);
         let redundant = graph
-            .find_redundant_edges()
-            .into_iter()
+            .find_redundant_edges()?
             .map(|(from, to)| (from.id.clone(), to.id.clone()))
             .collect::<Vec<_>>();
         let self_redundant = redundant
             .iter()
-            .filter(|(from, to)| {
-                from == &full_issue_id && valid_edges.iter().any(|(_, _, full_id)| full_id == to)
-            })
+            .filter(|(from, _)| from == &full_issue_id)
             .map(|(_, to)| to.clone())
             .collect::<HashSet<_>>();
 
@@ -563,8 +560,7 @@ fn derive_batch_dependency_add(
                 }
                 let singleton = candidate_issues(issues, &full_issue_id, [full_id])?;
                 let singleton_redundant = dependency_graph(&singleton)
-                    .find_redundant_edges()
-                    .into_iter()
+                    .find_redundant_edges()?
                     .map(|(from, to)| (from.id.clone(), to.id.clone()))
                     .collect::<Vec<_>>();
                 if !singleton_redundant.is_empty() {
@@ -581,9 +577,9 @@ fn derive_batch_dependency_add(
             }
         }
         reduced_from = graph
-            .compute_transitive_reduction(&full_issue_id)
-            .into_iter()
-            .map(|node| node.id.clone())
+            .present_dependencies(&full_issue_id)
+            .filter(|dep| !self_redundant.contains(*dep))
+            .cloned()
             .collect();
     }
 
@@ -685,35 +681,35 @@ pub(super) fn derive_reduced_graph_intents(
     original: &[Issue],
     candidate: &[Issue],
     source: Option<(&IssueId, &HashSet<IssueId>)>,
-) -> Result<Vec<MutationIntent>> {
+) -> Result<Vec<MutationIntent>, crate::graph::GraphError<IssueId>> {
     let graph = dependency_graph(candidate);
+    let ranks = graph.dependency_ranks()?;
     let mut updates = Vec::new();
     let mut events = Vec::new();
 
-    for candidate_issue in candidate {
-        let original_issue = captured_issue(original, &candidate_issue.id)?;
-        let original_deps = dependency_set(original_issue);
-        let reduced = match source {
-            Some((source_id, source_reduced)) if source_id == &candidate_issue.id => {
-                source_reduced.clone()
-            }
+    for original_issue in original {
+        let reduced: Vec<_> = match source {
+            Some((source_id, source_reduced)) if source_id == &original_issue.id => graph
+                .present_dependencies(source_id)
+                .filter(|dep| source_reduced.contains(*dep))
+                .cloned()
+                .collect(),
             _ => graph
-                .compute_transitive_reduction(&candidate_issue.id)
+                .compute_transitive_reduction(&original_issue.id, &ranks)
                 .into_iter()
                 .map(|node| node.id.clone())
                 .collect(),
         };
-        if reduced == original_deps {
+        let mut removed = dependency_set(original_issue);
+        let old_count = removed.len();
+        for dep in &reduced {
+            removed.remove(dep);
+        }
+        if removed.is_empty() && reduced.len() == old_count {
             continue;
         }
         let mut issue = original_issue.clone();
-        let mut removed = original_deps
-            .difference(&reduced)
-            .cloned()
-            .collect::<Vec<_>>();
-        removed.sort();
-        issue.dependencies = reduced.iter().cloned().collect();
-        issue.dependencies.sort();
+        issue.dependencies = reduced;
         let issue_id = issue.id.clone();
 
         let (phase, event) = if source.is_some_and(|(source_id, _)| source_id == &issue_id) {
@@ -730,9 +726,14 @@ pub(super) fn derive_reduced_graph_intents(
                 3,
                 EventBody::draft_dependency_reduced(
                     issue_id,
-                    original_deps.len(),
-                    reduced.len(),
-                    removed,
+                    old_count,
+                    issue.dependencies.len(),
+                    original_issue
+                        .dependencies
+                        .iter()
+                        .filter(|dep| removed.remove(*dep))
+                        .cloned()
+                        .collect(),
                 ),
             )
         };

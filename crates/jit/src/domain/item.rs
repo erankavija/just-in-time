@@ -1067,8 +1067,13 @@ pub struct AddressableItem {
     /// Scope prefix this item was projected from: an issue short-id, or `@` for
     /// the project scope.
     pub scope: String,
-    /// The raw text of the source list entry.
+    /// The entry's parsed text, with inline markup flattened.
     pub text: String,
+    /// The entry's exact source text: a markdown list entry's content without
+    /// its bullet, or a registry entry's text field.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub source: String,
     /// `<namespace>:<target>` link labels the item carries, projected from a
     /// registry-first kind's `link-fields` mapping. Empty for markdown-sourced and
     /// invariant items (links there are carried by the linking NODE, not the item),
@@ -1089,8 +1094,10 @@ pub struct RawScopeItem {
     pub kind: String,
     /// The human-authored self-id.
     pub self_id: String,
-    /// The raw source text of the item.
+    /// The parsed text of the item.
     pub text: String,
+    /// The exact source text of the item (see [`AddressableItem::source`]).
+    pub source: String,
     /// `<namespace>:<target>` link labels carried by the item (empty for markdown
     /// substrates; populated by a registry-first kind's `link-fields` mapping).
     pub links: Vec<String>,
@@ -1134,6 +1141,7 @@ pub fn derive_scope_items(
             kind: candidate.kind,
             self_id: candidate.self_id,
             text: candidate.text,
+            source: candidate.source,
             links: candidate.links,
         });
     }
@@ -1160,7 +1168,7 @@ pub fn index_items(
 ) -> Result<Vec<AddressableItem>, ItemError> {
     let projection = project(issue).with_sections(&issue.description, parser);
     let sections = projection.sections.unwrap_or_default();
-    let raw = extract_raw_items(&sections, kinds);
+    let raw = extract_raw_items(&sections, kinds, &issue.description);
     derive_scope_items(&Scope::parse(&issue.short_id())?, raw)
 }
 
@@ -1171,14 +1179,16 @@ pub fn index_items(
 /// ([`index_items`] for issue descriptions, [`index_markdown_items`] for a
 /// project-scope source file): for each kind it scans its declared section's list
 /// entries, keeps those that match the kind's markers, and extracts the self-id
-/// under its id-pattern. Candidates are ordered by their source entry's
-/// document-order ordinal; an entry several kinds match keeps `kinds` order. A
+/// under its id-pattern, slicing each entry's source text out of `document`, the
+/// text the sections were parsed from. Candidates are in document order; an
+/// entry several kinds match keeps `kinds` order. A
 /// line with no self-id match is plain prose and is skipped, never an error
 /// (REQ-06). Per-(scope, kind) uniqueness is NOT enforced here — that is
 /// [`derive_scope_items`]' job — so this stays a pure, reusable scanner.
 fn extract_raw_items(
     sections: &std::collections::BTreeMap<String, crate::domain::projection::ProjectedSection>,
     kinds: &[ItemKind],
+    document: &str,
 ) -> Vec<RawScopeItem> {
     let mut candidates: Vec<(usize, RawScopeItem)> = kinds
         .iter()
@@ -1187,8 +1197,8 @@ fn extract_raw_items(
             section
                 .items
                 .iter()
-                .zip(&section.ordinals)
-                .filter_map(move |(text, &ordinal)| {
+                .zip(&section.spans)
+                .filter_map(move |(text, span)| {
                     if !kind.marker_matches(text) {
                         return None;
                     }
@@ -1199,11 +1209,12 @@ fn extract_raw_items(
                         .find(text)
                         .map(|m| m.as_str().to_string())?;
                     Some((
-                        ordinal,
+                        span.start,
                         RawScopeItem {
                             kind: kind.name().to_string(),
                             self_id,
                             text: text.clone(),
+                            source: document.get(span.clone()).unwrap_or_default().to_string(),
                             // Markdown items carry no item-side links: a markdown link
                             // lives on the linking NODE's labels, not the addressed item.
                             links: Vec::new(),
@@ -1212,7 +1223,7 @@ fn extract_raw_items(
                 })
         })
         .collect();
-    candidates.sort_by_key(|(ordinal, _)| *ordinal);
+    candidates.sort_by_key(|(start, _)| *start);
     candidates.into_iter().map(|(_, raw)| raw).collect()
 }
 
@@ -1234,7 +1245,7 @@ pub fn index_markdown_items(
     parser: &dyn ContentParser,
 ) -> Result<Vec<AddressableItem>, ItemError> {
     let sections = sections_from_markdown(markdown, parser);
-    let raw = extract_raw_items(&sections, kinds);
+    let raw = extract_raw_items(&sections, kinds, markdown);
     derive_scope_items(scope, raw)
 }
 
@@ -1322,6 +1333,7 @@ pub struct ProjectSource {
 ///     kind: "invariant".to_string(),
 ///     self_id: "atomic-writes".to_string(),
 ///     text: "all writes are atomic".to_string(),
+///     source: "all writes are atomic".to_string(),
 ///     links: Vec::new(),
 /// }];
 /// let items = index_project_sources(&sources, registry, &MarkdownContentParser).unwrap();
@@ -1338,7 +1350,11 @@ pub fn index_project_sources(
         .iter()
         .flat_map(|source| {
             let sections = sections_from_markdown(&source.markdown, parser);
-            extract_raw_items(&sections, std::slice::from_ref(&source.kind))
+            extract_raw_items(
+                &sections,
+                std::slice::from_ref(&source.kind),
+                &source.markdown,
+            )
         })
         .collect();
     raw.extend(registry_items);
@@ -1448,6 +1464,7 @@ fn project_toml_entry(
     Ok(RawScopeItem {
         kind: kind_name.to_string(),
         self_id,
+        source: text.clone(),
         text,
         links,
     })
@@ -2380,6 +2397,7 @@ mod tests {
             kind: "invariant".to_string(),
             self_id: "sample-invariant".to_string(),
             text: "atomic writes".to_string(),
+            source: "atomic writes".to_string(),
             links: Vec::new(),
         }];
         let items = index_project_sources(&sources, registry, &MarkdownContentParser).unwrap();
@@ -2401,6 +2419,7 @@ mod tests {
             kind: "requirement".to_string(),
             self_id: "REQ-01".to_string(),
             text: "dup".to_string(),
+            source: "dup".to_string(),
             links: Vec::new(),
         }];
         let err = index_project_sources(&sources, registry, &MarkdownContentParser).unwrap_err();
@@ -2642,6 +2661,7 @@ name = \"bare\"
             kind: kind.to_string(),
             self_id: self_id.to_string(),
             text: format!("{self_id} text"),
+            source: format!("{self_id} text"),
             links: Vec::new(),
         }
     }

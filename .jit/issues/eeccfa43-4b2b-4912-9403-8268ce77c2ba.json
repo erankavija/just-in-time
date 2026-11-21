@@ -8,6 +8,7 @@
   ],
   "description": "`jit issue reject --reason` writes a `resolution:<reason>` label whatever the repository declares. The reason must land in the namespace the repository declares for that role, and a repository declaring none must be refused instead of receiving an undeclared label.\n\n## Background\n\n- `labels::resolution_label` (`crates/jit/src/labels.rs`) formats the literal `resolution:{reason}`. `reject_issue` (`crates/jit/src/commands/issue.rs`) calls it before the captured mutation attempt, and `CapturedFieldUpdate::rejection` (`crates/jit/src/commands/mod.rs`) carries the pre-formed label past rule enforcement. A repository initialized with no profile records `resolution:duplicate` although it declares no namespace.\n- The `resolution` namespace is a profile declaration: the shipped `jit-default` profile contributes it as a `namespaces` map entry (`profiles/jit-default/manifest.toml`), and this repository declares it in `.jit/config.toml`. `jit init` alone declares no namespace.\n- A namespace declaration is `NamespaceConfig` (`crates/jit/src/config.rs`, `[namespaces.<ns>]`, unknown fields denied) with `description`, `unique` and `examples`; it maps to the domain type `LabelNamespace` (`crates/jit/src/domain/types.rs`) in `namespaces_from_config` (`crates/jit/src/config_manager.rs`). Profiles contribute whole namespace entries, so a field on the entry travels with a profile through the existing mechanism.\n- A mutation derives everything it writes from one captured read of the repository's declarations (`CapturedRepositoryDeclarations`, `crates/jit/src/repository_state/mod.rs`).\n- The `--reason` help in `crates/jit/src/cli.rs` and the documentation (`docs/reference/cli-commands.md`, `docs/concepts/core-model.md`, `docs/reference/labels.md`, `docs/reference/glossary.md`, `docs/reference/example-config.toml`) state the `resolution:` label as fixed behaviour.\n\n## Success Criteria\n\n- [hard] REQ-01: A namespace declaration accepts an optional `role` field whose vocabulary is one semantic type with the single value `rejection-reason`; an unknown role value is a configuration error naming the accepted values.\n- [hard] REQ-02: Rejecting with a reason in a repository where exactly one namespace declares `role = \"rejection-reason\"` records the label `<that-namespace>:<reason>`; a test over a repository declaring a namespace other than `resolution` for the role observes that namespace on the rejected issue.\n- [hard] REQ-03: Rejecting with a reason in a repository where no namespace declares the role fails with an error naming the missing `role = \"rejection-reason\"` declaration, and the issue's state, labels and event log are unchanged; a test covers a repository that declares no namespace at all.\n- [hard] REQ-04: Rejecting with a reason where two or more namespaces declare the role fails naming each declaring namespace, and writes nothing.\n- [hard] REQ-05: The namespace is resolved from the same captured declarations the rejection is written against, not from a separate read.\n- [hard] REQ-06: Rejecting without a reason succeeds in a repository that declares no role.\n- [hard] REQ-07: The `jit-default` profile's `resolution` entry and this repository's `.jit/config.toml` declare the role, so rejecting with a reason in either still records `resolution:<reason>`.\n- [hard] REQ-08: No production source formats a `resolution:` label; the `--reason` help and the reject, label, glossary and core-model documentation describe the label as recorded under the namespace declared for the role, and the configuration reference and example configuration document the `role` field.\n\n## Notes\n\n- A reason that cannot form a valid label value is still refused before any write.\n- A lease refusal still precedes the role check.\n- Work in flight elsewhere edits `cli.rs`, the command reference and profile manifests (command-surface reduction) and `commands/issue.rs` and `commands/mod.rs` (issue deletion over the reverse dependency index); this change lands after them or rebases onto them.\n- Serves `@/inv/domain-agnostic`, `@/inv/semantic-types` and `@/inv/derived-state-coherence`.",
   "documents": [],
+  "done_at": "2026-11-21T05:12:19.387628967Z",
   "first_ready_at": "2026-11-21T00:45:47.259119402Z",
   "gates_required": [
     "cargo-ci",
@@ -17,27 +18,27 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "edf2a288-1616-4f7d-9874-6ad62edd45aa",
+      "run_id": "380b975b-4b92-49c6-a378-4af7e11ac188",
       "status": "passed",
-      "updated_at": "2026-11-21T01:54:21.251022703Z",
+      "updated_at": "2026-11-21T02:07:17.567191218Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "073d25f9-c546-46cb-91a9-1fb9c652cb7c",
-      "status": "failed",
-      "updated_at": "2026-11-21T01:55:59.517852904Z",
+      "run_id": "28bab4ed-a9e5-4e33-89dd-56ebd2bfa04c",
+      "status": "passed",
+      "updated_at": "2026-11-21T02:03:49.443075129Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
-      "run_id": "94e77688-e01d-4198-ad2a-eb066716df53",
-      "status": "failed",
-      "updated_at": "2026-11-21T01:57:35.253605667Z",
+      "run_id": "fbc8d714-af53-49d7-9820-835253375710",
+      "status": "passed",
+      "updated_at": "2026-11-21T05:12:15.190947703Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "9c99d171-6d32-43cd-b605-8c186cbb781f",
+      "run_id": "271619f3-ee9b-4074-9e6f-b751a49e7403",
       "status": "passed",
-      "updated_at": "2026-11-21T01:54:22.328067664Z",
+      "updated_at": "2026-11-21T02:07:18.639590824Z",
       "updated_by": "auto:executor"
     }
   },
@@ -56,7 +57,7 @@
     "satisfies:f368ce3d/REQ-13"
   ],
   "priority": "high",
-  "state": "in_progress",
+  "state": "done",
   "title": "Record rejection reasons under the namespace declared for that role",
-  "updated_at": "2026-11-21T01:57:35.253605667Z"
+  "updated_at": "2026-11-21T05:12:19.387628967Z"
 }
