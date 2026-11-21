@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "A redo record checks that the paths it writes are disjoint by comparing every pair, so a mutation's cost grows quadratically with the number of files it writes. Deleting an issue with many dependents and creating a large batch both hit this.\n\n## Background\n\n`RedoRecord::ensure_disjoint_paths` in `crates/jit/src/storage/redo_record.rs` collects the record's directories, puts, deletes and the event-log path and tests each pair for overlap, $O(P^2)$ for $P$ paths. Two paths overlap when they are equal or one is an ancestor of the other.\n\nMeasurements from the graph-engine evidence record (`dev/benchmarks/graph-engine-39831798/`): deleting an issue with $K$ dependents rewrites one record per dependent; the dependent term is independent of repository size and multiplies by 8.1 from 1,000 to 3,000 dependents; at $K = 3{,}000$ about 94 % of instructions are path comparison under this function. The cost-slope scenario G8 (`issue delete` with a dependent count that grows with $N$) measures 11.97 against a threshold near 10 for this reason, and it is the one graph scenario outside the enforced set. The same check makes batch creation superlinear.\n\n## Success Criteria\n\n- [hard] REQ-01: The disjointness check costs $O(P \\log P)$ or better in the number of paths $P$ and reports the same overlaps as the pairwise check: equal paths and ancestor-descendant pairs, including the event-log path.\n- [hard] REQ-02: A property test over generated path sets shows the check accepts a set exactly when the pairwise reference accepts it, and that a rejected set names a pair that overlaps.\n- [hard] REQ-03: The cost-slope scenario G8 passes its gated threshold when measured through the harness, and the baseline is regenerated through the harness's own tightening procedure so that G8 joins the enforced set.\n- [hard] REQ-04: The batch-creation profile in the graph-engine evidence record is re-measured at the same sizes, and the result is recorded beside the earlier figures.\n\n## Notes\n\n- Serves `@/charter/D-17` (a mutation's cost is bounded by the files it writes) and `@/inv/history-independent-cost`.\n- Sorting the paths and comparing each with its successor is sufficient when the order places an ancestor directly before its descendants; any structure meeting REQ-01 is acceptable.\n",
   "documents": [],
+  "done_at": "2026-11-21T08:19:10.082660762Z",
   "first_ready_at": "2026-11-21T06:37:54.040404432Z",
   "gates_required": [
     "cargo-ci",
@@ -13,15 +14,15 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "5b910ba0-bd33-4008-a09f-6138d42ac4e6",
+      "run_id": "492d713e-99fd-4821-8822-a3d19e3a90a1",
       "status": "passed",
-      "updated_at": "2026-11-21T08:06:42.025763720Z",
+      "updated_at": "2026-11-21T08:15:34.870164588Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "6bc8b7e0-5efa-41c1-8b25-20443991d22d",
-      "status": "failed",
-      "updated_at": "2026-11-21T08:10:03.384488452Z",
+      "run_id": "21f7ed0d-4498-4fb0-9f63-3398c62f53c9",
+      "status": "passed",
+      "updated_at": "2026-11-21T08:19:00.541474465Z",
       "updated_by": "auto:executor"
     }
   },
@@ -34,7 +35,7 @@
     "type:task"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Redo-record path disjointness check is subquadratic",
-  "updated_at": "2026-11-21T08:10:03.384488452Z"
+  "updated_at": "2026-11-21T08:19:10.082660762Z"
 }
