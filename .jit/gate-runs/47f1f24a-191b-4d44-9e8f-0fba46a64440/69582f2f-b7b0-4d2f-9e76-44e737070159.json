@@ -1,0 +1,24 @@
+{
+  "branch": "worktree-agent-47f1f24a",
+  "by": "auto:executor",
+  "command": "./scripts/docs-mechanical.sh",
+  "commit": "aa2702687fb1a7fb234eba94fb0daf17910dd9eb",
+  "completed_at": "2026-11-21T05:12:10.437094807Z",
+  "duration_ms": 900,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "docs-mechanical",
+  "inputs_digest": "3cc61ee8a7260eaa020c9e5091e6faf814337d99c640f798835d921220ba262c",
+  "issue_id": "47f1f24a-191b-4d44-9e8f-0fba46a64440",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "69582f2f-b7b0-4d2f-9e76-44e737070159",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T05:12:09.536315604Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "== M2 links & anchors ==\nOK: all links and anchors resolve\n\n== M3 citations ==\nOK: all cited paths and @/ items resolve\n\n== M5 projections ==\nOK: projections fresh\n\n== M6 canonical homes ==\nOK: canonical homes resolve, and each fact is live and unique\n\n== M8 package content ==\nOK: packaged citations resolve and no package carries prohibited content\n\n== M9 policy phrases ==\nOK: declared policy phrases hold\n\n"
+}

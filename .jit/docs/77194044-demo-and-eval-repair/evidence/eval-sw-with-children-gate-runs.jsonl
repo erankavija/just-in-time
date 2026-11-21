@@ -1,0 +1,89 @@
+{
+  "count": 2,
+  "message": "2 gate run(s) listed for issue 544eeae9-168a-41dd-94d8-a7631603e33e",
+  "results": [
+    {
+      "by": "agent:lead",
+      "command": "",
+      "completed_at": "2026-11-21T01:38:10.086705950+00:00",
+      "evaluation_stability": "stable",
+      "key": "code-review",
+      "origin": {
+        "derivation": "attested"
+      },
+      "run_id": "666dac42-6e5f-415e-b3ac-7734362a563b",
+      "stage": "postcheck",
+      "started_at": "2026-11-21T01:38:10.086705950+00:00",
+      "status": "passed",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "branch": "main",
+      "by": "auto:executor",
+      "command": "cd '/mnt/nvme/jit/agents/worktrees/.eval-run-sw' && python -m pytest tests/ -q",
+      "commit": "4537e8c28f0bd5193423d80c53fbf9c44cc90536",
+      "completed_at": "2026-11-21T01:38:10.018974118+00:00",
+      "duration_ms": 701,
+      "evaluation_stability": "stable",
+      "exit_code": 0,
+      "key": "tests",
+      "origin": {
+        "derivation": "executed"
+      },
+      "run_id": "a9a7581e-ecb1-4a06-a3bd-f96f13123140",
+      "stage": "postcheck",
+      "started_at": "2026-11-21T01:38:09.317457724+00:00",
+      "status": "passed",
+      "stderr": "",
+      "stdout": "...............                                                          [100%]\n15 passed in 0.02s\n"
+    }
+  ]
+}
+{
+  "count": 0,
+  "message": "0 gate run(s) listed for issue 5b875e8c-1762-4863-b393-8127a61c7877",
+  "results": []
+}
+{
+  "count": 2,
+  "message": "2 gate run(s) listed for issue 7adbd260-0c34-4a5a-b95e-8b395bda0629",
+  "results": [
+    {
+      "by": "agent:lead",
+      "command": "",
+      "completed_at": "2026-11-21T01:37:57.021912102+00:00",
+      "evaluation_stability": "stable",
+      "key": "code-review",
+      "origin": {
+        "derivation": "attested"
+      },
+      "run_id": "d60dce3d-2cd6-4ab4-ae7b-2d4355bd3a3b",
+      "stage": "postcheck",
+      "started_at": "2026-11-21T01:37:57.021912102+00:00",
+      "status": "passed",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "branch": "main",
+      "by": "auto:executor",
+      "command": "cd '/mnt/nvme/jit/agents/worktrees/.eval-run-sw' && python -m pytest tests/ -q",
+      "commit": "3183a5e951a80d74b5c356c35b7a4e9835edf2f8",
+      "completed_at": "2026-11-21T01:37:52.562718692+00:00",
+      "duration_ms": 601,
+      "evaluation_stability": "stable",
+      "exit_code": 0,
+      "key": "tests",
+      "origin": {
+        "derivation": "executed"
+      },
+      "run_id": "f8cb9383-c08b-4f62-80f1-afd1418fabae",
+      "stage": "postcheck",
+      "started_at": "2026-11-21T01:37:51.960814375+00:00",
+      "status": "passed",
+      "stderr": "",
+      "stdout": ".......                                                                  [100%]\n7 passed in 0.01s\n"
+    }
+  ]
+}

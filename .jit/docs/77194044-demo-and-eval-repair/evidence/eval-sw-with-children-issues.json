@@ -1,0 +1,42 @@
+{
+  "count": 3,
+  "issues": [
+    {
+      "assignee": "agent:lead",
+      "id": "544eeae9-168a-41dd-94d8-a7631603e33e",
+      "labels": [
+        "type:task",
+        "epic:string-utils"
+      ],
+      "priority": "normal",
+      "short_id": "544eeae9",
+      "state": "done",
+      "title": "Implement truncate function"
+    },
+    {
+      "assignee": "agent:lead",
+      "id": "5b875e8c-1762-4863-b393-8127a61c7877",
+      "labels": [
+        "type:epic",
+        "epic:string-utils"
+      ],
+      "priority": "normal",
+      "short_id": "5b875e8c",
+      "state": "done",
+      "title": "String Utilities Epic"
+    },
+    {
+      "assignee": "agent:lead",
+      "id": "7adbd260-0c34-4a5a-b95e-8b395bda0629",
+      "labels": [
+        "type:task",
+        "epic:string-utils"
+      ],
+      "priority": "normal",
+      "short_id": "7adbd260",
+      "state": "done",
+      "title": "Implement slugify function"
+    }
+  ],
+  "message": "Found 3 issue(s)"
+}

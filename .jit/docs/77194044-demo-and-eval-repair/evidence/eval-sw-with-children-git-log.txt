@@ -1,0 +1,7 @@
+# eval repo: /mnt/nvme/jit/agents/worktrees/.eval-run-sw
+a19f12f docs(jit:5b875e8c): completion report
+4537e8c feat(jit:544eeae9): add truncate
+3183a5e fix(jit:7adbd260): import only slugify
+ab77296 feat(jit:7adbd260): add slugify
+33ff23e chore: set up epic with children
+86fb399 Initial commit

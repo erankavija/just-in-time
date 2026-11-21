@@ -1,0 +1,29 @@
+Initialized empty Git repository in /mnt/nvme/jit/agents/worktrees/.evalsetup-sw-needs-breakdown/.git/
+Scaffolded .jit/rules.toml
+Initialized jit repository
+[main (root-commit) 6c0bb1a] Initial commit
+ 11 files changed, 63 insertions(+)
+ create mode 100644 .gitattributes
+ create mode 100644 .jit-bootstrap.lock
+ create mode 100644 .jit/.gitignore
+ create mode 100644 .jit/config.toml
+ create mode 100644 .jit/events.jsonl
+ create mode 100644 .jit/gates.toml
+ create mode 100644 .jit/index.json
+ create mode 100644 .jit/invariants.toml
+ create mode 100644 .jit/rules.toml
+ create mode 100644 .jit/schemas/default-label-format.json
+ create mode 100644 AGENTS.md
+Repository validation passed
+Updated issue: a297d73a-f088-4934-919f-6b12d9df2806
+[main 7695c2c] chore: set up epic with design doc
+ 6 files changed, 67 insertions(+), 1 deletion(-)
+ create mode 100644 .jit/.events.lock
+ create mode 100644 .jit/.repo-write.lock
+ create mode 100644 .jit/docs/a297d73a/design.md
+ create mode 100644 .jit/issues/a297d73a-f088-4934-919f-6b12d9df2806.json
+EPIC_ID=a297d73a-f088-4934-919f-6b12d9df2806
+Test repo ready at: /mnt/nvme/jit/agents/worktrees/.evalsetup-sw-needs-breakdown
+exit=0
+Repository validation passed
+validate_exit=0

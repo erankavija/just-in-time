@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "Validation reads every file an issue owns as a markdown document, so fonts, scripts, archives and vendored JavaScript in an issue's directory produce spurious broken-link and \"could not be scanned\" findings. Only files in a document format the engine recognises should be scanned for links and assets.\n\n## Background\n\nThe document-link pass of repository validation scans each owned or referenced document for internal links and local assets. The engine already declares its document formats through its format adapters, each of which recognises the paths it supports. The scan does not consult them, so a `.woff2` font fails as non-UTF-8 and a `.js` or `.sh` file yields regular-expression fragments and e-mail addresses reported as broken links.\n\n## Success Criteria\n\n- [hard] REQ-01: The document-link pass scans a document for links and assets only when a registered document format supports its path; any other file yields no `document-link` finding, whatever its content.\n- [hard] REQ-02: A document in a supported format keeps its current findings: a broken link or missing asset in a markdown or HTML document is still reported.\n- [hard] REQ-03: Tests show an unsupported file with link-like or non-UTF-8 content producing no finding, beside a supported document whose broken link is still reported, at the cheapest layer that observes both.\n- [hard] REQ-04: The user documentation of the document-link finding states which files are scanned.\n",
   "documents": [],
+  "done_at": "2026-11-21T05:19:50.405394581Z",
   "first_ready_at": "2026-11-21T01:58:22.007258899Z",
   "gates_required": [
     "cargo-ci",
@@ -42,7 +43,7 @@
   ],
   "priority": "normal",
   "slug": "scan-recognised-formats",
-  "state": "in_progress",
+  "state": "done",
   "title": "Validation scans only documents in a recognised format",
-  "updated_at": "2026-11-21T05:17:53.718804764Z"
+  "updated_at": "2026-11-21T05:19:50.405394581Z"
 }

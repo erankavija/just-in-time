@@ -60,7 +60,7 @@
           "id": "a69e3988-5fe2-44b5-9817-81dedc25e431",
           "short_id": "a69e3988",
           "title": "Registries are edited as TOML and checked by one validation command",
-          "status": "in_progress"
+          "status": "done"
         }
       ]
     },
@@ -71,7 +71,7 @@
           "id": "47f1f24a-191b-4d44-9e8f-0fba46a64440",
           "short_id": "47f1f24a",
           "title": "This repository's issue documents live in the data root",
-          "status": "pending"
+          "status": "done"
         }
       ]
     },
@@ -82,7 +82,7 @@
           "id": "77194044-ca01-4ca6-8463-198c4c876a11",
           "short_id": "77194044",
           "title": "Demo script and sw-with-children eval run clean on the current CLI",
-          "status": "pending"
+          "status": "done"
         }
       ]
     }
@@ -335,5 +335,24 @@
   "steward_assignments": [
     "cd1da611 container slugs: take over claim after 47f1f24a; escalate if slug no longer earns its mechanism (D-18)",
     "Document a verified jq filter for findings across gate-run history in docs/how-to/custom-gates.md"
-  ]
+  ],
+  "session_3_end": {
+    "date": "2026-11-21",
+    "state": "all children done; epic gates evaluating",
+    "added_tasks": [
+      "299c7342",
+      "58eec397"
+    ],
+    "landings": {
+      "a69e3988": "0081c5b45 + 2e0f8c946",
+      "77194044": "f7481ee14",
+      "58eec397": "102c51aa6",
+      "47f1f24a": "06600265f"
+    },
+    "production_lines": 66280,
+    "deferred_findings": [
+      "a69e3988 code-review advisory F1: registered document paths bypass filesystem checks (crates/jit/src/document/link_validator.rs:95)"
+    ],
+    "completion_report": ".jit/docs/bba2903f-stable-docs-lean-cli/completion-report.md"
+  }
 }
