@@ -9,7 +9,8 @@
   "first_ready_at": "2026-11-21T05:35:04.111970422Z",
   "gates_required": [
     "cargo-ci",
-    "code-review"
+    "code-review",
+    "doc-build"
   ],
   "gates_status": {
     "cargo-ci": {
@@ -20,6 +21,11 @@
     "code-review": {
       "status": "pending",
       "updated_at": "2026-11-21T22:02:48.456432243Z",
+      "updated_by": null
+    },
+    "doc-build": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:09:14.274593936Z",
       "updated_by": null
     }
   },
@@ -33,5 +39,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Workspace API documentation builds without errors",
-  "updated_at": "2026-11-21T22:06:55.423265841Z"
+  "updated_at": "2026-11-21T22:09:14.274593936Z"
 }
