@@ -40,7 +40,7 @@ Adjacent subsystems include `validation/`, `document/`, `query_engine/`, and `se
 
 - `Rejected` and `Archived` are reachable from any state.
 - Dependencies must reach a terminal state (`Done` or `Rejected`) before an issue becomes `Ready`.
-- Gates must pass before transitioning through `Gated` to `Done` (`@/inv/gate-semantics`).
+- A `done` request with unpassed gates diverts to `Gated`; the pass that clears the last gate completes an issue from `In Progress` or `Gated` (`@/inv/gate-semantics`).
 
 ### Storage
 
