@@ -1783,9 +1783,9 @@ store invoked from outside every Git checkout. Pinned references still resolve
 at their named commit and fail validation if unavailable in every layout;
 unsupported artifact types also remain errors.
 
-Validation also reads every document an issue owns or references, at the version
-its reference names, for broken internal links and missing local assets
-(`document-link`; severity in
+Validation also scans supported documents an issue owns or references, at the
+version its reference names, for broken internal links and missing local assets
+(`document-link`; scanned formats and severity in
 [Worktree Validation](worktree-validate.md)). Assets are discovered from that
 content, and each asset target is judged at that version; a target that
 resolves outside the repository is reported by name. `jit validate <id>` checks
