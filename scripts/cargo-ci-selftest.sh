@@ -403,12 +403,10 @@ EOF
     shift 2
     (
       cd "$repo" || exit 3
-      env -u PROFILE_TEST_SUITE_LOCKED -u SESSION_BENCH_BIN \
+      env -u PROFILE_TEST_SUITE_LOCKED \
         PATH="$path_prefix:$PATH" SELFTEST_CARGO_RAN="$cargo_ran" \
         CARGO_CI_BUILD_LOCK="$lock" CARGO_CI_LOCK_TIMEOUT="$bound" \
         PROFILE_TEST_SUITE_OUTPUT="$fixture/profile.json" \
-        SESSION_BENCH_OUT_DIR="$fixture/session-out" SESSION_BENCH_WORK_DIR="$fixture/session-work" \
-        SESSION_BENCH_TARGET_DIR="$fixture/session-target" \
         BENCH_OUT_DIR="$fixture/bench-out" BENCH_TARGET_BASE="$fixture/bench-target" \
         BENCH_PROBE_FILE=src/lib.rs "$@" "$script_path"
     ) >"$out" 2>&1
@@ -441,7 +439,7 @@ EOF
 
   echo
   echo "== script build lock: the wait is bounded, announced and builds nothing =="
-  for script in profile-test-suite.sh benchmark-session-cost.sh benchmark-rust-build.sh; do
+  for script in profile-test-suite.sh benchmark-rust-build.sh; do
     name=$script
     script="$here/$script"
     out="$fixture/$name.out"

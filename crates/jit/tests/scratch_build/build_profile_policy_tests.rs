@@ -188,7 +188,7 @@ fn test_cargo_ci_builds_product_binaries_before_dynamic_dependency_check() {
 }
 
 #[test]
-fn test_cargo_ci_enables_available_sccache_and_benchmark_scripts_share_the_host_lock() {
+fn test_cargo_ci_enables_available_sccache_and_build_profiling_scripts_share_the_host_lock() {
     let root = workspace_root();
     let gate =
         fs::read_to_string(root.join("scripts/cargo-ci.sh")).expect("read scripts/cargo-ci.sh");
@@ -217,7 +217,7 @@ fn test_cargo_ci_enables_available_sccache_and_benchmark_scripts_share_the_host_
 
     for script in [
         "scripts/benchmark-rust-build.sh",
-        "scripts/benchmark-session-cost.sh",
+        "scripts/profile-test-suite.sh",
     ] {
         let contents = fs::read_to_string(root.join(script))
             .unwrap_or_else(|error| panic!("read {script}: {error}"));
