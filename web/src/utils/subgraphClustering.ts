@@ -45,38 +45,42 @@ export function selectClusterContainerType(
  * Presentation as a pure projection of the resolution the server ships: cluster
  * membership follows each node's `parent` field, the single source of
  * containment facts. A node belongs to the container it reaches by walking up
- * that parent chain to the nearest ancestor at exactly `containerLevel`. Nodes
- * with no such ancestor are orphans; the
- * container node itself owns its own cluster.
+ * that parent chain to the nearest container ancestor. Nodes with no such
+ * ancestor are orphans; the container node itself owns its own cluster.
  *
  * @param nodes - Nodes to cluster
  * @param edges - Edges between these nodes (`from → to` = "from depends on to")
  * @param hierarchy - Hierarchy level mapping
  * @param containerLevel - The hierarchy level whose nodes are containers
+ * @param containerType - When given, only nodes of this type at `containerLevel` are containers
  * @returns Clustered graph with containers and their children
  */
 export function assignNodesToClusters(
   nodes: GraphNode[],
   edges: GraphEdge[],
   hierarchy: HierarchyLevelMap,
-  containerLevel: number
+  containerLevel: number,
+  containerType?: string
 ): ClusteredGraph {
-  const containerNodes = nodes.filter(n => getNodeLevel(n, hierarchy) === containerLevel);
+  const containerNodes = nodes.filter(n =>
+    getNodeLevel(n, hierarchy) === containerLevel &&
+    (containerType === undefined || n.type === containerType)
+  );
 
   if (containerNodes.length === 0) {
     return { clusters: new Map(), crossClusterEdges: [], orphanNodes: nodes };
   }
 
   const parentById = new Map(nodes.map(n => [n.id, n.parent]));
-  const levelById = new Map(nodes.map(n => [n.id, getNodeLevel(n, hierarchy)]));
+  const containerIds = new Set(containerNodes.map(n => n.id));
 
-  // The container that owns `id` at this level: walk up the served parent chain
-  // to the nearest ancestor whose level equals `containerLevel`.
-  const ownerAtLevel = (id: string): string | null => {
+  // The container that owns `id`: walk up the served parent chain to the
+  // nearest container ancestor.
+  const ownerOf = (id: string): string | null => {
     let cur: string | null = id;
     const seen = new Set<string>();
     while (cur !== null && !seen.has(cur)) {
-      if (levelById.get(cur) === containerLevel) return cur;
+      if (containerIds.has(cur)) return cur;
       seen.add(cur);
       cur = parentById.get(cur) ?? null;
     }
@@ -89,8 +93,8 @@ export function assignNodesToClusters(
   for (const container of containerNodes) members.set(container.id, [container]);
   const assignment = new Map<string, string>(); // node id -> cluster id
   for (const node of nodes) {
-    const owner = ownerAtLevel(node.id);
-    if (owner !== null && members.has(owner)) {
+    const owner = ownerOf(node.id);
+    if (owner !== null) {
       if (node.id !== owner) members.get(owner)!.push(node);
       assignment.set(node.id, owner);
     }

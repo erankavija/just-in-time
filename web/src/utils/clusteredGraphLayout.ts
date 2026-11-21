@@ -35,7 +35,7 @@ export interface ClusteredGraphForReactFlow {
  * Prepare a clustered graph for ReactFlow rendering with multi-level clustering support.
  * 
  * This function:
- * 1. Clusters on the level of the type {@link selectClusterContainerType} selects
+ * 1. Clusters on the nodes of the type {@link selectClusterContainerType} selects
  * 2. Within expanded clusters, sub-clusters on the next greater served level
  * 3. Determines visible nodes based on hierarchical expansion state
  * 4. Creates virtual edges for collapsed containers at any level
@@ -58,9 +58,9 @@ export function prepareClusteredGraphForReactFlow(
   const { levels } = hierarchy;
   const containerType = selectClusterContainerType(nodes, hierarchy);
   const primaryContainerLevel = containerType === null ? undefined : levels[containerType];
-  const primaryClustered = primaryContainerLevel === undefined
+  const primaryClustered = containerType === null
     ? { clusters: new Map<string, SubgraphCluster>(), crossClusterEdges: [], orphanNodes: nodes }
-    : assignNodesToClusters(nodes, edges, levels, primaryContainerLevel);
+    : assignNodesToClusters(nodes, edges, levels, levels[containerType], containerType);
 
   const subContainerLevel = primaryContainerLevel === undefined
     ? undefined

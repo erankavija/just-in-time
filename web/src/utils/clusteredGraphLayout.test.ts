@@ -205,6 +205,23 @@ describe('clusteredGraphLayout', () => {
         expect(sub[0].nodes.map(n => n.id).sort()).toEqual(['d', 's']);
       });
 
+      it('test_prepare_clustered_graph_keeps_a_non_strategic_type_at_the_container_level_out_of_containers', () => {
+        const sharedLevel: HierarchyConfig = {
+          ...foreign,
+          levels: { ...foreign.levels, initiative: foreign.levels.workstream },
+        };
+        const withPeer = [
+          ...nodes,
+          graphNode('i', { type: 'initiative', parent: 'p', children: [], cluster: 'p', rank: 2 }),
+        ];
+
+        const result = prepareClusteredGraphForReactFlow(withPeer, edges, sharedLevel, allExpanded);
+
+        const primary = result.clusters.filter(c => c.parentClusterId === null);
+        expect(primary.map(c => c.containerId)).toEqual(['w']);
+        expect(result.orphanNodes.map(n => n.id).sort()).toEqual(['i', 'p']);
+      });
+
       it('test_prepare_clustered_graph_renders_unclustered_when_no_strategic_type_is_served', () => {
         const result = prepareClusteredGraphForReactFlow(
           nodes, edges, { ...foreign, strategicTypes: [] }, {}
