@@ -26855,3 +26855,12 @@
 {"from":"ready","id":"876e7400-273f-45f2-ad9a-ac31589ec43d","issue_id":"47f1f24a-191b-4d44-9e8f-0fba46a64440","timestamp":"2026-11-21T01:41:23.920752928Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:lead-bba2903f","id":"b881ecba-d7a9-4cd0-9054-7ba56df3908c","issue_id":"47f1f24a-191b-4d44-9e8f-0fba46a64440","timestamp":"2026-11-21T01:41:23.920752928Z","type":"issue_claimed"}
 {"fields":["description"],"id":"4feca863-3a9b-4790-a85d-639ed1413463","issue_id":"5d151a98-a1e3-45a3-9beb-d57be2eca5f2","timestamp":"2026-11-21T01:43:43.047512490Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"cargo-ci","id":"2cdbc5d0-b2a7-45c4-8275-e7d0798a667a","issue_id":"3788798d-917b-4ab5-bf24-97e0c49d4b2f","timestamp":"2026-11-21T01:44:10.684286121Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"4d490f35-f1e5-4f3b-8277-581949e81278","issue_id":"a69e3988-5fe2-44b5-9817-81dedc25e431","timestamp":"2026-11-21T01:44:23.493990743Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"b12b68a0-65a7-463d-b3ee-e2d2915e229c","issue_id":"a69e3988-5fe2-44b5-9817-81dedc25e431","timestamp":"2026-11-21T01:46:57.989602969Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"b6267a67-ce5b-4388-836e-ceb457a7f622","issue_id":"3788798d-917b-4ab5-bf24-97e0c49d4b2f","timestamp":"2026-11-21T01:46:58.238934385Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"backlog","id":"4ee1dd6f-3d8e-4540-ae59-d8065d253a10","issue_id":"5c0731bf-bdb1-4f19-ad0b-db1b17d56e30","timestamp":"2026-11-21T01:47:05.414871421Z","to":"ready","type":"issue_state_changed"}
+{"from":"in_progress","id":"f139bcfa-f35c-4c53-96cf-1db528d6767a","issue_id":"a69e3988-5fe2-44b5-9817-81dedc25e431","timestamp":"2026-11-21T01:47:05.414871421Z","to":"done","type":"issue_state_changed"}
+{"id":"da0b9afb-18af-42af-aa33-4bb664dd9458","issue_id":"a69e3988-5fe2-44b5-9817-81dedc25e431","timestamp":"2026-11-21T01:47:05.414871421Z","type":"issue_completed"}
+{"from":"in_progress","id":"12207c18-de11-4e47-8afb-13358be4bebc","issue_id":"3788798d-917b-4ab5-bf24-97e0c49d4b2f","timestamp":"2026-11-21T01:47:18.376020848Z","to":"done","type":"issue_state_changed"}
+{"id":"65ec66df-3e56-4f7b-9e88-967092b60a5f","issue_id":"3788798d-917b-4ab5-bf24-97e0c49d4b2f","timestamp":"2026-11-21T01:47:18.376020848Z","type":"issue_completed"}
