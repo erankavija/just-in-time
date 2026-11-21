@@ -27298,3 +27298,5 @@
 {"gate_key":"code-review","id":"7ccdab11-6138-4a8f-8881-17f47047a2e3","issue_id":"57129f99-1533-4618-9452-752e1b706625","timestamp":"2026-11-21T22:02:48.673884585Z","type":"gate_added"}
 {"gate_key":"cargo-ci","id":"91ce3db6-2c32-483f-a5e3-7f3618832a9f","issue_id":"cd1da611-c869-4d7b-968e-4ea20ff4481f","timestamp":"2026-11-21T22:02:48.778715204Z","type":"gate_added"}
 {"gate_key":"code-review","id":"9e97017a-a8f2-42ef-afc4-7573bcf93c04","issue_id":"cd1da611-c869-4d7b-968e-4ea20ff4481f","timestamp":"2026-11-21T22:02:48.778715204Z","type":"gate_added"}
+{"fields":["description"],"id":"8a25697d-6bcd-456a-b2f0-abe5694724f2","issue_id":"5d151a98-a1e3-45a3-9beb-d57be2eca5f2","timestamp":"2026-11-21T22:03:49.088172057Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"cost-slope","id":"42df9947-9bbf-4a28-bd64-072e8b95c63b","issue_id":"bb03df0a-65c7-496a-bb09-2620eb253fd5","timestamp":"2026-11-21T22:03:49.201251293Z","type":"gate_added"}

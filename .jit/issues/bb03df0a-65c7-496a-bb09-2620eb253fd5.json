@@ -37,9 +37,16 @@
   "gates_required": [
     "repo-validate",
     "docs-mechanical",
-    "jit-validate"
+    "jit-validate",
+    "cost-slope"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cost-slope": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:03:49.201251293Z",
+      "updated_by": null
+    }
+  },
   "id": "bb03df0a-65c7-496a-bb09-2620eb253fd5",
   "labels": [
     "type:task",
@@ -56,5 +63,5 @@
   "priority": "critical",
   "state": "backlog",
   "title": "Cut the v1.0.0 tag and verify the published release",
-  "updated_at": "2026-11-21T08:20:46.960002583Z"
+  "updated_at": "2026-11-21T22:03:49.201251293Z"
 }
