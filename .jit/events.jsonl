@@ -26917,3 +26917,4 @@
 {"id":"5d0d4ba0-96a6-4a95-a4a7-127de66c27b5","issue_id":"bf55e731-e26e-4a97-a519-8d6c3ef1f655","timestamp":"2026-11-21T05:18:17.877440357Z","type":"issue_completed"}
 {"from":"ready","id":"0e59ec18-e797-4fd5-93bb-ca75d5598431","issue_id":"7a794c55-933f-43a6-9545-fd4104edf2e2","timestamp":"2026-11-21T05:18:18.039435022Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:graph-lead","id":"9bddec9f-5279-4027-94aa-81726818f7d9","issue_id":"7a794c55-933f-43a6-9545-fd4104edf2e2","timestamp":"2026-11-21T05:18:18.039435022Z","type":"issue_claimed"}
+{"gate_key":"code-review","id":"d2e884fa-204c-4710-827d-099512a52523","issue_id":"cffb38fe-c75a-4229-9034-4f7e16aa078d","timestamp":"2026-11-21T05:19:05.864238Z","type":"gate_failed","updated_by":"auto:executor"}

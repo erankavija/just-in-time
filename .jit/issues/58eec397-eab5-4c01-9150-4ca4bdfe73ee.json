@@ -12,7 +12,26 @@
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "a3580a9b-5b09-45f2-a98b-c634d31f232f",
+      "status": "passed",
+      "updated_at": "2026-11-21T05:17:53.718804764Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "f6df2e0c-e715-4053-a18f-cdf00c245b4a",
+      "status": "passed",
+      "updated_at": "2026-11-21T05:17:31.868043385Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "2ce7bc8a-b6da-40c0-87f3-152b052f0640",
+      "status": "passed",
+      "updated_at": "2026-11-21T05:15:57.495686147Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "58eec397-eab5-4c01-9150-4ca4bdfe73ee",
   "labels": [
     "epic:stable-docs-lean-cli",
@@ -25,5 +44,5 @@
   "slug": "scan-recognised-formats",
   "state": "in_progress",
   "title": "Validation scans only documents in a recognised format",
-  "updated_at": "2026-11-21T01:58:23.139356096Z"
+  "updated_at": "2026-11-21T05:17:53.718804764Z"
 }

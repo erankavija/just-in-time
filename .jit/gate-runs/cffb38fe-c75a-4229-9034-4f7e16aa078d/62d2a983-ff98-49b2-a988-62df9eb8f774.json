@@ -1,0 +1,41 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "c54ee2bce1aaf764084699d51a252ee35324d36e",
+  "completed_at": "2026-11-21T05:19:05.861271003Z",
+  "duration_ms": 192784,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/templates.rs",
+        "id": "F1",
+        "line": 870,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/cffb38fe/requirement/REQ-01"
+        ],
+        "severity": "medium",
+        "summary": "Criteria inserted at line 870 undergo subsequent directory and document token substitution, violating exact source-text preservation."
+      }
+    ],
+    "summary": "Prior parser and markup findings are addressed, but subsequent interpolation still alters criteria source text containing literal tokens.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "62d2a983-ff98-49b2-a988-62df9eb8f774",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T05:15:53.077219756Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 8846 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fc88-4c3c-7632-a502-2acf0f947ab6\n--------\nuser\n--- 8833 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:cffb38fe` — dfc99a2a3, edb1dd5ff, 4cdd25543, b11fa62ef, a972a2d2c, c54ee2bce; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`.\nResolved items: `.jit/invariants.toml` — @/invariant/domain-agnostic, @/invariant/canonical-cutover, @/invariant/one-computation, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/shared-test-contracts, @/invariant/semantic-test-assertions, @/invariant/architecture-dependency-direction; issue descriptions — @/issue/cffb38fe/requirement/REQ-01, @/issue/cffb38fe/requirement/REQ-02, @/issue/cffb38fe/requirement/REQ-03, @/issue/cffb38fe/requirement/REQ-04, @/issue/cffb38fe/requirement/REQ-05, @/issue/cffb38fe/requirement/REQ-06, @/issue/f368ce3d/requirement/REQ-01, @/issue/f368ce3d/requirement/REQ-04, @/issue/f368ce3d/requirement/REQ-13; `.jit/gates.toml` — @/gate/jit-validate.\nGate evidence: cargo-ci=passed (exit none, 2026-11-21T01:54:22.501417653+00:00; ancestry unavailable); doc-review=failed (exit 1, 2026-11-21T01:56:07.468424938+00:00; excludes a972a2d2c and c54ee2bce); docs-mechanical=passed (exit none, 2026-11-21T01:54:22.673042112+00:00; ancestry unavailable). No gates rerun.\nTruncation recovery: narrower commit/path patches, issue-description sections, and investigation excerpts recovered relevant omissions; other investigation topics are outside this issue’s footprint.\n\n1. **F1 — medium, blocking, issue-impact: Inserted criteria undergo further token substitution.** [templates.rs:870](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/templates.rs:870) inserts the item source before replacing `{container.dir}` and `{doc}` at lines 873 and 876. Consequently, a criterion such as ``[must] AC-1: support `{container.dir}``` changes to ``[must] AC-1: support `dir` `` when the container directory is `dir`. This violates REQ-01’s source-text requirement despite the parser and markup fixes addressing the prior findings. Substitute tokens only in the original template, treating inserted source text as opaque, and add a literal-token regression test. Reference: @/issue/cffb38fe/requirement/REQ-01.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Prior parser and markup findings are addressed, but subsequent interpolation still alters criteria source text containing literal tokens.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Criteria inserted at line 870 undergo subsequent directory and document token substitution, violating exact source-text preservation.\",\"file\":\"crates/jit/src/templates.rs\",\"line\":870,\"references\":[\"@/issue/cffb38fe/requirement/REQ-01\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
