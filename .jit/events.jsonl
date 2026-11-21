@@ -27473,3 +27473,5 @@
 {"from":"ready","id":"07c7cf80-e135-4bf3-8ceb-45838880797b","issue_id":"f57396c9-7eb3-43ce-80a8-fbdb9bc23110","timestamp":"2026-11-21T23:36:37.780839582Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:planning-lead-cli-friction","id":"d01607ac-6577-44b4-89ba-e4aced93c8d9","issue_id":"f57396c9-7eb3-43ce-80a8-fbdb9bc23110","timestamp":"2026-11-21T23:36:37.780839582Z","type":"issue_claimed"}
 {"gate_key":"plan-review","id":"bc40af94-6ec9-4059-9e2b-03e62d811662","issue_id":"f57396c9-7eb3-43ce-80a8-fbdb9bc23110","timestamp":"2026-11-21T23:40:31.546498679Z","type":"gate_failed","updated_by":"auto:executor"}
+{"id":"d48f78c5-5600-4e9a-95d0-6241b4609c79","issue_id":"a450fe06-4f99-439b-b5e3-2450034f5f6c","priority":"normal","timestamp":"2026-11-21T23:41:34.860571939Z","title":"A filtered issue update applies the single-issue update's rules","type":"issue_created"}
+{"fields":["dependencies"],"id":"b537401e-f09a-4010-9206-17116870a5c8","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T23:41:34.993898892Z","type":"issue_updated","updated_by":"dependency-add"}

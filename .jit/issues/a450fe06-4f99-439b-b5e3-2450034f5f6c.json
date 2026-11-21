@@ -1,0 +1,23 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-21T23:41:34.860571939Z",
+  "dependencies": [],
+  "description": "A filtered `jit issue update` writes labels the single-issue update refuses: it leaves an issue with two type labels and makes a slugless issue a breakable container.\n\n## Background\n\nReproduced on main `3782c39f3` in a scratch repository declaring `types = { bundle = 1, action = 2 }` and a template with `applies_to = [\"bundle\"]`:\n\n- `jit issue update <id> --type bundle` on a slugless `action` issue fails with \"issue of breakable type 'bundle' has no slug\".\n- `jit issue update --filter \"label:type:action\" --label type:bundle` reports \"Modified 1 issue(s)\"; the issue then carries `type:action` and `type:bundle` and no slug.\n\nThe single-issue path derives its update through `derive_field_update`, which applies the type-label rules (4f31ca03) and `validate_container_slug` (cd1da611). The bulk path (`crates/jit/src/commands/bulk_update.rs`) applies label changes without them (`@/charter/D-20`).\n\n## Success Criteria\n\n- [hard] REQ-01: A filtered update derives each issue's change through the same function as the single-issue update, so every rule that function applies holds for both.\n- [hard] REQ-02: A filtered update that would give an issue a second label in a namespace declared unique, or make a slugless issue a breakable type, fails for that issue with the single-issue path's error and writes nothing for the whole command.\n- [hard] REQ-03: One test runs the same refused changes through both paths and asserts the same error and an unchanged store; rules proven on the single-issue path are not re-proven per rule on the bulk path (`@/inv/orthogonal-tests`).\n- [hard] REQ-04: A filtered update that every matched issue accepts behaves as before.\n\n## Notes\n\n- If the bulk path today applies partial results by design (some issues modified, some reported failed), report that to the steward before changing it; REQ-02 assumes all-or-nothing.\n- Found by the 85e6ff84 worker; verified by the graph lead.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-21T23:41:34.860571939Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "a450fe06-4f99-439b-b5e3-2450034f5f6c",
+  "labels": [
+    "type:bug",
+    "milestone:v1.0"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "A filtered issue update applies the single-issue update's rules",
+  "updated_at": "2026-11-21T23:41:34.860571939Z"
+}
