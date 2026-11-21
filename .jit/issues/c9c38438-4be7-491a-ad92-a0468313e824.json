@@ -1,0 +1,40 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-21T22:16:44.118444469Z",
+  "dependencies": [
+    "f57396c9-7eb3-43ce-80a8-fbdb9bc23110"
+  ],
+  "description": "After the plan-review checkpoint passes, decompose the plan for Remove the highest-frequency CLI friction measured in agent sessions (a03fc676) into well-ordered implementation issues.",
+  "documents": [],
+  "gates_required": [
+    "coverage-preview",
+    "breakdown-review"
+  ],
+  "gates_status": {
+    "breakdown-review": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:16:44.118444469Z",
+      "updated_by": null
+    },
+    "coverage-preview": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:16:44.118444469Z",
+      "updated_by": null
+    }
+  },
+  "id": "c9c38438-4be7-491a-ad92-a0468313e824",
+  "labels": [
+    "epic:cli-friction",
+    "milestone:v1.1",
+    "component:cli",
+    "per:@/charter/D-18",
+    "per:@/charter/D-20",
+    "type:breakdown",
+    "brackets:a03fc676"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "breakdown: Remove the highest-frequency CLI friction measured in agent sessions",
+  "updated_at": "2026-11-21T22:16:44.118444469Z"
+}

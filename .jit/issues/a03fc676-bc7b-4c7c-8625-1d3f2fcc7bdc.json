@@ -1,0 +1,42 @@
+{
+  "assignee": "agent:planning-lead-cli-friction",
+  "claimed_at": "2026-11-21T22:16:43.963994394Z",
+  "context": {},
+  "created_at": "2026-11-21T22:16:24.521017716Z",
+  "dependencies": [
+    "c9c38438-4be7-491a-ad92-a0468313e824"
+  ],
+  "description": "Agents operating jit repeatedly fail and retry on a small set of CLI forms. This epic removes the highest-frequency causes measured in agent-session transcripts, so an agent's first attempt at a common intent succeeds or its first failure names the working form.\n\n## Background\n\nUnintuitiveness is measured by friction in agent sessions: failed invocations, guessed subcommands or flags, misread JSON shapes, and retries of one intent. The investigation document in this epic's document directory tallies that friction by cause. Fixes prefer removing a surface, then unifying it with its sibling, then correcting the first error message, then correcting documentation (`@/charter/D-18`, `@/charter/D-20`). Wrappers over trivial JSON queries are out of scope.\n\n## Success Criteria\n\n- [hard] REQ-01: Criteria are finalized from the investigation tally before planning completes.\n\n## Notes\n\nFree-text option values that start with a hyphen are tracked separately and excluded here.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-21T22:16:24.521017716Z",
+  "gates_required": [
+    "repo-validate",
+    "holistic-review"
+  ],
+  "gates_status": {
+    "holistic-review": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:16:43.665558972Z",
+      "updated_by": null
+    },
+    "repo-validate": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:16:43.665558972Z",
+      "updated_by": null
+    }
+  },
+  "id": "a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc",
+  "labels": [
+    "epic:cli-friction",
+    "milestone:v1.1",
+    "component:cli",
+    "per:@/charter/D-18",
+    "per:@/charter/D-20",
+    "type:epic"
+  ],
+  "priority": "normal",
+  "slug": "cli-friction",
+  "state": "in_progress",
+  "title": "Remove the highest-frequency CLI friction measured in agent sessions",
+  "updated_at": "2026-11-21T22:16:55.955398884Z"
+}
