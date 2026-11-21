@@ -1,0 +1,23 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-21T22:43:02.724939091Z",
+  "dependencies": [],
+  "description": "Remove every code branch for, and every mention of, an operating system other than Linux, so the sources state the one platform `@/charter/D-33` supports.\n\n## Background\n\nThe Rust sources carry platform conditionals (`cfg(windows)`, `cfg(unix)`, `cfg(not(unix))`, `target_os`, `target_family`) in about 60 files under `crates/`. No gate or CI job builds another target, and the Windows build fails on main `ebda313e1` (`cargo check -p jit --target x86_64-pc-windows-gnu --all-targets`, two errors in the library). Scripts and documentation also name other systems: `scripts/rust-build-budget.sh` and `scripts/workflow-contract.sh` branch on Darwin and Windows, `docs/how-to/dependency-management.md` has a macOS command, and `.github/workflows/ci.yml` carries a comment on Windows defects.\n\n## Success Criteria\n\n- [hard] REQ-01: No Rust source in the workspace contains a `cfg` predicate on `windows`, `unix`, `target_os` or `target_family`; code that was gated on Unix is unconditional and every other branch is deleted with the helpers, imports and tests only it used.\n- [hard] REQ-02: No manifest declares a target-specific dependency section, and a dependency used only by a deleted branch is removed from `Cargo.toml` and `Cargo.lock`.\n- [hard] REQ-03: No file under `crates/`, `scripts/`, `docs/`, `dev/` (outside dated benchmark evidence and `dev/vision/`), `web/src/`, `.github/` or the repository root names Windows, macOS, Darwin, Cygwin, MinGW or MSYS, in code, comments or prose.\n- [hard] REQ-04: The installation documentation states once that jit supports Linux, citing `@/charter/D-33`.\n- [hard] REQ-05: Behavior on Linux is unchanged: no test is weakened, and a test deleted with a non-Linux branch is named in the completion report.\n\n## Notes\n\n- Owner decisions 2026-11-22: \"Windows doesn't need to be supported\"; \"All references of mac or windows shall be removed if any exist\".\n- Records stay as written: tracker data under `.jit/`, the charter, and dated evidence under `dev/benchmarks/`.\n- The change is wide and mechanical. Land it when no other lead has open branches over `crates/jit/src/storage/`, or split it by directory.\n- An upstream tool's per-platform checksum table (`scripts/workflow-contract.sh`) keeps only its Linux rows.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-21T22:43:02.724939091Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "546cc9e6-bee7-467c-aa7d-7d689c20d656",
+  "labels": [
+    "type:task",
+    "milestone:v1.0"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Remove every non-Linux code path and platform mention",
+  "updated_at": "2026-11-21T22:43:02.724939091Z"
+}

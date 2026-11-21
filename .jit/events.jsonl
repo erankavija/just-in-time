@@ -27403,3 +27403,5 @@
 {"id":"94a31095-318a-407b-8336-1c8d888f7703","paths":["AGENTS.md"],"timestamp":"2026-11-21T22:42:44.211427494Z","type":"files_published"}
 {"from":"in_progress","id":"5850e6b7-c915-44c8-a23f-3e4705325797","issue_id":"5cd89ac8-11d3-4569-817d-b12ddd26f9d8","timestamp":"2026-11-21T22:42:54.940356489Z","to":"done","type":"issue_state_changed"}
 {"id":"0b2bab45-6768-424d-a716-f04dbefc3c63","issue_id":"5cd89ac8-11d3-4569-817d-b12ddd26f9d8","timestamp":"2026-11-21T22:42:54.940356489Z","type":"issue_completed"}
+{"id":"24df7417-5514-4e0d-8e93-4bc221561ec6","issue_id":"546cc9e6-bee7-467c-aa7d-7d689c20d656","priority":"normal","timestamp":"2026-11-21T22:43:02.724939091Z","title":"Remove every non-Linux code path and platform mention","type":"issue_created"}
+{"fields":["dependencies"],"id":"c47ca384-ce09-40f6-8fb4-0d5eb9442ed3","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T22:43:02.857860744Z","type":"issue_updated","updated_by":"dependency-add"}
