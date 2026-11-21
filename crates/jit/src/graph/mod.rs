@@ -135,16 +135,19 @@ pub struct DependencyGraph<'a, T: GraphNode> {
     /// and sorted by id so a dependents traversal is deterministic. Built once in
     /// [`new`](Self::new); every dependents query reads it.
     dependents: HashMap<&'a T::Id, Vec<&'a T>>,
+    /// Node ids in the order given to [`new`](Self::new), the detector's seed
+    /// order.
+    input_order: Vec<&'a T::Id>,
 }
 
 impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     /// Create a new dependency graph from a list of nodes, building its
     /// reverse-dependency index in O(V + E log E).
     pub fn new(nodes: &[&'a T]) -> Self {
-        let nodes_map: HashMap<T::Id, &'a T> = nodes
+        let (input_order, nodes_map): (Vec<&'a T::Id>, HashMap<T::Id, &'a T>) = nodes
             .iter()
-            .map(|node| (node.id().clone(), *node))
-            .collect();
+            .map(|node| (node.id(), (node.id().clone(), *node)))
+            .unzip();
         let mut dependents: HashMap<&'a T::Id, Vec<&'a T>> = HashMap::new();
         nodes_map.values().for_each(|node| {
             node.dependencies()
@@ -158,6 +161,7 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         Self {
             nodes: nodes_map,
             dependents,
+            input_order,
         }
     }
 
@@ -311,12 +315,14 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
             .filter(|dependency| self.nodes.contains_key(*dependency))
     }
 
-    /// Every node after all of its dependencies, seeded in id order so the
-    /// order and a reported cycle are deterministic.
+    /// Every node after all of its dependencies, seeded in the order the nodes
+    /// were given to [`new`](Self::new), so the order and a reported cycle are
+    /// a function of the input.
     fn topological_order(&self) -> Result<Vec<&'a T::Id>, GraphError<T::Id>> {
-        let mut seeds: Vec<&'a T::Id> = self.nodes.values().map(|node| node.id()).collect();
-        seeds.sort_unstable();
-        cycle::topological_order(seeds, |id| self.present_dependencies(id)).map_err(cycle_error)
+        cycle::topological_order(self.input_order.iter().copied(), |id| {
+            self.present_dependencies(id)
+        })
+        .map_err(cycle_error)
     }
 
     /// Each node's rank, the length of its longest dependency path to a sink:
