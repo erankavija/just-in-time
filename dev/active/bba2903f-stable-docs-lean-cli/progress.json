@@ -182,7 +182,8 @@
     "A background worker's idle report can predate messages queued to it; check branch HEAD before acting.",
     "land.sh refuses while another lead's untracked file sits in main (dev/active/166a32c0/). Merge under `jit worktree exec -- git merge --no-ff <branch>` and commit only this epic's tracker files.",
     "An unquoted heredoc expands backticks: a brief edit ran `jit query all` and inflated the brief to 7 MB, failing codex with input_too_large. Quote heredocs (<<'EOF').",
-    "Reviewer findings arrive piecemeal on doc sweeps (f8077672 took 5 rounds). Brief workers to sweep capability wording, not only command names."
+    "Reviewer findings arrive piecemeal on doc sweeps (f8077672 took 5 rounds). Brief workers to sweep capability wording, not only command names.",
+    "Concurrent epic 16c53cc2 (lead just-in-time-cb) owns crates/jit/src/graph/, validation/graph.rs, commands/dependency.rs, issue deletion derivation, cycle-detector call sites; shares cli.rs, dispatch/, output/, non-graph validation/, docs/reference/. Merge main before each landing; leave graph-w* worktrees alone."
   ],
   "production_lines": {
     "ff2a4580f": 78360,
