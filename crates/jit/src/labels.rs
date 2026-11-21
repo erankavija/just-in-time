@@ -46,17 +46,20 @@ pub(crate) fn label_regex() -> &'static Regex {
 /// Validate a label format
 ///
 /// Returns an error if the label doesn't match the expected format,
-/// with suggestions for common mistakes.
+/// naming the violated format rule.
 pub fn validate_label(label: &str) -> Result<()> {
     if !label_regex().is_match(label) {
-        // Provide helpful suggestions for common errors
-        let suggestion = suggest_label_fix(label);
         let mut msg = format!(
             "Invalid label format: '{}'. Expected 'namespace:value'",
             label
         );
-        if let Some(hint) = suggestion {
-            msg.push_str(&format!(". {}", hint));
+        if label.matches(':').count() > 1 {
+            msg.push_str(". Label can only have one colon separator");
+        } else if label
+            .split_once(':')
+            .is_some_and(|(namespace, _)| namespace.chars().any(char::is_uppercase))
+        {
+            msg.push_str(". Namespace must be lowercase");
         }
         return Err(anyhow!(msg));
     }
@@ -122,40 +125,6 @@ pub fn resolution_label(reason: &str) -> Result<String> {
          (@/invariant/label-format)"
     ))
     .into())
-}
-
-/// Suggest a corrected label format for common mistakes
-fn suggest_label_fix(label: &str) -> Option<String> {
-    // No colon: suggest adding namespace
-    if !label.contains(':') {
-        return Some(format!(
-            "Did you mean 'type:{}' or 'component:{}'?",
-            label.to_lowercase(),
-            label.to_lowercase()
-        ));
-    }
-
-    // Wrong separator (dash instead of colon)
-    if label.contains('-') && !label.contains(':') {
-        let fixed = label.replacen('-', ":", 1);
-        return Some(format!("Did you mean '{}'?", fixed));
-    }
-
-    // Uppercase namespace
-    if label.starts_with(|c: char| c.is_uppercase()) {
-        let fixed = label.chars().next().unwrap().to_lowercase().to_string() + &label[1..];
-        return Some(format!(
-            "Namespace must be lowercase. Did you mean '{}'?",
-            fixed
-        ));
-    }
-
-    // Multiple colons
-    if label.matches(':').count() > 1 {
-        return Some("Label can only have one colon separator".to_string());
-    }
-
-    None
 }
 
 /// The namespace used for the issue type label.
@@ -360,17 +329,24 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_label_invalid_missing_namespace() {
-        let result = validate_label("auth");
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(err.to_string().contains("Invalid label format"));
+    fn test_validate_label_invalid_missing_namespace_names_input_and_required_format() {
+        let error = validate_label("auth").unwrap_err().to_string();
+
+        assert!(error.contains("auth"));
+        assert!(error.contains("Expected 'namespace:value'"));
+        assert!(!error.contains("Did you mean"));
+        assert!(!error.contains("type:auth"));
+        assert!(!error.contains("component:auth"));
     }
 
     #[test]
-    fn test_validate_label_invalid_uppercase_namespace() {
-        let result = validate_label("Milestone:v1.0");
-        assert!(result.is_err());
+    fn test_validate_label_invalid_uppercase_namespace_names_input_and_rule() {
+        let error = validate_label("Component:x").unwrap_err().to_string();
+
+        assert!(error.contains("Component:x"));
+        assert!(error.contains("Namespace must be lowercase"));
+        assert!(!error.contains("Did you mean"));
+        assert!(!error.contains("component:x"));
     }
 
     #[test]
@@ -438,24 +414,13 @@ mod tests {
     }
 
     #[test]
-    fn test_suggest_label_fix_missing_namespace() {
-        let suggestion = suggest_label_fix("auth");
-        assert!(suggestion.is_some());
-        assert!(suggestion.unwrap().contains("type:auth"));
-    }
+    fn test_validate_label_invalid_multiple_colons_preserves_message() {
+        let error = validate_label("ns:val:extra").unwrap_err().to_string();
 
-    #[test]
-    fn test_suggest_label_fix_uppercase_namespace() {
-        let suggestion = suggest_label_fix("Milestone:v1.0");
-        assert!(suggestion.is_some());
-        assert!(suggestion.unwrap().contains("milestone:v1.0"));
-    }
-
-    #[test]
-    fn test_suggest_label_fix_multiple_colons() {
-        let suggestion = suggest_label_fix("ns:val:extra");
-        assert!(suggestion.is_some());
-        assert!(suggestion.unwrap().contains("one colon"));
+        assert_eq!(
+            error,
+            "Invalid label format: 'ns:val:extra'. Expected 'namespace:value'. Label can only have one colon separator"
+        );
     }
 
     // Tests for is_type_label
