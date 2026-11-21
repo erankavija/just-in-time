@@ -93,7 +93,10 @@
     }
   ],
   "created_during_execution": [],
-  "escalations": [],
+  "escalations": [
+    "2026-11-21 steward ruling: 25b58c05 assigned to this lead (finish, land, close); rest of ea7c70e5 stays outside.",
+    "2026-11-21 owner directive: no Fable sub-agents; Claude workers capped at Opus."
+  ],
   "rework_counts": {},
   "surfaced_pitfalls": [
     "Wire cost-slope gate onto every unfinished graph task when 5d151a98 is done (DEC-16).",
@@ -108,9 +111,9 @@
       "issue": "4827ea01",
       "worktree": "graph-w1",
       "vendor": "claude",
-      "model": "fable",
+      "model": "opus",
       "effort": "default",
-      "reason": "algorithmic: cycle detector, rank, proptest design"
+      "reason": "algorithmic; redispatched from fable under owner cap (Claude workers top out at Opus), partial tree kept"
     },
     {
       "issue": "93aef84a",
@@ -127,6 +130,14 @@
       "model": "opus",
       "effort": "default",
       "reason": "moderate command-layer refactor"
+    },
+    {
+      "issue": "25b58c05",
+      "worktree": "agent-25b58c05",
+      "vendor": "claude",
+      "model": "sonnet",
+      "effort": "default",
+      "reason": "rebase, verify, re-baseline; assigned by steward ruling 2026-11-21 (epic ea7c70e5 task)"
     }
   ]
 }
