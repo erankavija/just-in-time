@@ -12,14 +12,14 @@
       "commit": null,
       "doc_type": "notes",
       "label": "Session Notes: Incomplete Implementation",
-      "path": "dev/archive/71373e37-docs-lifecycle/sessions/session-2024-12-24-check-links-incomplete.md"
+      "path": ".jit/docs/71373e37-docs-lifecycle/sessions/session-2024-12-24-check-links-incomplete.md"
     },
     {
       "commit": null,
       "doc_type": "notes",
       "format": "markdown",
       "label": "Authoring Conventions Draft",
-      "path": "dev/archive/71373e37-docs-lifecycle/studies/authoring-conventions-draft.md"
+      "path": ".jit/docs/71373e37-docs-lifecycle/studies/authoring-conventions-draft.md"
     }
   ],
   "done_at": "2025-12-24T19:28:59.521092963Z",

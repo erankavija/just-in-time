@@ -20,14 +20,14 @@
       "doc_type": "analysis",
       "format": "markdown",
       "label": "REQ-02 execution evidence",
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/active/99f4a2b4-req02-evidence.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/active/99f4a2b4-req02-evidence.md"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/2d109173-plan.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/2d109173-plan.md"
     }
   ],
   "done_at": "2026-07-10T23:27:46.424473445Z",

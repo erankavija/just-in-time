@@ -12,31 +12,10 @@
   "documents": [
     {
       "commit": null,
-      "doc_type": "documentation",
-      "format": "markdown",
-      "label": "Completion report",
-      "path": "dev/archive/9ac9fdac-graph-templates/active/9ac9fdac-completion-report.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "slides",
-      "format": "html",
-      "label": "Showcase slides",
-      "path": "dev/archive/9ac9fdac-graph-templates/active/9ac9fdac-graph-templates-showcase/talk.html"
-    },
-    {
-      "commit": null,
       "doc_type": null,
       "format": "markdown",
       "label": "Dogfood evidence",
-      "path": "dev/archive/9ac9fdac-graph-templates/features/25064508/dogfood-9ac9fdac.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "reference",
-      "format": "markdown",
-      "label": "Showcase alternate theme",
-      "path": "dev/archive/9ac9fdac-graph-templates/active/9ac9fdac-graph-templates-showcase/themes/gruvbox.css"
+      "path": ".jit/docs/25064508-structured-knowledge/dogfood-9ac9fdac.md"
     }
   ],
   "done_at": "2026-06-24T05:30:05.247973747Z",
@@ -50,7 +29,8 @@
     "epic:graph-templates"
   ],
   "priority": "high",
+  "slug": "graph-templates",
   "state": "archived",
   "title": "Graph templates: configurable parameterized subgraphs applied to the work DAG",
-  "updated_at": "2026-07-29T09:48:51.078493156Z"
+  "updated_at": "2026-11-21T01:49:07.670204701Z"
 }

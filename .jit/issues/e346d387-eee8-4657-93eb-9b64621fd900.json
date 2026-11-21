@@ -10,16 +10,10 @@
   "documents": [
     {
       "commit": null,
-      "doc_type": "evidence",
-      "label": null,
-      "path": "dev/archive/f1dc843a-redo-mutations/active/e346d387/sweep-evidence.md"
-    },
-    {
-      "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/f1dc843a-redo-mutations/active/plan.md"
+      "path": ".jit/docs/f1dc843a-redo-mutations/active/plan.md"
     }
   ],
   "done_at": "2026-10-01T15:16:09.969948991Z",
@@ -72,5 +66,5 @@
   "priority": "high",
   "state": "done",
   "title": "Rust prose and command help state the redo record",
-  "updated_at": "2026-10-01T23:22:48.024084713Z"
+  "updated_at": "2026-11-21T01:49:11.002144371Z"
 }

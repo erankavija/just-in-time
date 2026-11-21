@@ -13,7 +13,7 @@
       "doc_type": "report",
       "format": "markdown",
       "label": "Production-line baseline",
-      "path": "dev/archive/df129d9e-rust-code-quality/active/line-count-baseline.md"
+      "path": ".jit/docs/df129d9e-rust-code-quality/active/line-count-baseline.md"
     }
   ],
   "done_at": "2026-10-21T05:55:13.501056991Z",

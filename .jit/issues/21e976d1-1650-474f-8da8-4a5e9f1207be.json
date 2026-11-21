@@ -15,21 +15,21 @@
       "doc_type": "reference",
       "format": "markdown",
       "label": "Delivered footprint (REQ-06 evidence)",
-      "path": "dev/archive/f1dc843a-redo-mutations/active/footprint.md"
+      "path": ".jit/docs/f1dc843a-redo-mutations/active/footprint.md"
     },
     {
       "commit": null,
       "doc_type": "artifact",
       "format": "markdown",
       "label": "Footprint measurement script",
-      "path": "dev/archive/f1dc843a-redo-mutations/active/footprint.py"
+      "path": ".jit/docs/f1dc843a-redo-mutations/active/footprint.py"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/f1dc843a-redo-mutations/active/plan.md"
+      "path": ".jit/docs/f1dc843a-redo-mutations/active/plan.md"
     }
   ],
   "done_at": "2026-09-20T20:40:57.965113919Z",

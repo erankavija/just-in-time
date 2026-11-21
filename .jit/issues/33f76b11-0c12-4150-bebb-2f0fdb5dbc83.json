@@ -12,28 +12,28 @@
       "doc_type": "research",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/c639cfb5-jit-profiles-complete/active/c639cfb5-research.md"
+      "path": ".jit/docs/c639cfb5-jit-profiles-complete/active/c639cfb5-research.md"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": "Implementation plan",
-      "path": "dev/archive/c639cfb5-jit-profiles-complete/active/plan.md"
+      "path": ".jit/docs/c639cfb5-jit-profiles-complete/active/plan.md"
     },
     {
       "commit": null,
       "doc_type": "research",
       "format": "markdown",
       "label": "Current-system investigation",
-      "path": "dev/archive/c639cfb5-jit-profiles-complete/active/investigation.md"
+      "path": ".jit/docs/c639cfb5-jit-profiles-complete/active/investigation.md"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": "Authoritative breakdown manifest",
-      "path": "dev/archive/c639cfb5-jit-profiles-complete/active/breakdown.json"
+      "path": ".jit/docs/c639cfb5-jit-profiles-complete/active/breakdown.json"
     }
   ],
   "done_at": "2026-08-08T23:10:45.777078245Z",

@@ -13,14 +13,14 @@
       "doc_type": "analysis",
       "format": "markdown",
       "label": "REQ-01 mechanism trace + real scoped run (unscoped deferred to audits)",
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/active/d24008f0-req01-evidence.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/active/d24008f0-req01-evidence.md"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/2d109173-plan.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/2d109173-plan.md"
     }
   ],
   "done_at": "2026-07-10T23:01:51.865451266Z",

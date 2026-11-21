@@ -48,6 +48,7 @@
     "component:testing"
   ],
   "priority": "high",
+  "slug": "cold-warm-verdict",
   "state": "done",
   "title": "The build gate decides on build-cache state instead of the tree",
   "updated_at": "2026-08-13T12:22:19.657860270Z"

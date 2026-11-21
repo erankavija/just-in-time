@@ -11,15 +11,7 @@
     "872cdccd-a25d-4f61-8495-e7310358ddc4"
   ],
   "description": "Make validation enforcement fire at the right lifecycle moments and make findings actionable enough that an agent can self-correct, so structural validation actually steers agents instead of training them to ignore it.\n\n## Background\n\nA June 2026 evaluation of the SDD example ruleset in an isolated repo found that the graph rules (criteria coverage, req/satisfies integrity) report error-severity findings during the entire legitimate planning phase, while the one moment they should bite is unenforced: an epic with declared `req:` labels, an uncovered `[hard]` criterion, and zero children transitions to `done` with exit 0. A fabricated `req:` id and a not-yet-implemented one produce identical findings. Schema findings for unparsed sections are content-free (`[] has less than 1 item`). The engine also lacks primitives for requirement-to-check mapping, evidence freshness, and cross-graph analysis, and there is no way to measure whether rule changes improve agent steering.\n\n## Success Criteria\n\n- [ ] A correctly authored in-flight parent issue with declared `req:` labels and incomplete children produces zero error-severity findings from `jit validate`\n- [ ] An issue cannot transition to `done` while an enforcing graph rule fails for it (blocked, exit 4, findings shown)\n- [ ] A `req:` label whose id is absent from the canonical criteria section yields a finding distinct from a declared-but-unsatisfied one\n- [ ] Schema findings name the failing section/field; the empty-section case states that items must be Markdown bullets\n- [ ] Criteria-to-check mapping, gate-result recency, and repo-wide graph scope are each available as engine primitives and demonstrated by an example ruleset under docs/examples/\n- [ ] A non-software example ruleset demonstrates the engine on a hierarchy without epics or milestones\n- [ ] A deterministic steering-scenario suite runs in CI, and an LLM-agent eval measures iterations-to-green against the same scenarios",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "design",
-      "format": "markdown",
-      "label": "Design Document",
-      "path": "dev/archive/94d26c42-validation-lifecycle/features/94d26c42-validation-lifecycle-design.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-06-11T05:32:06.324569320Z",
   "first_ready_at": "2026-06-10T20:12:15.951418930Z",
   "gates_required": [
@@ -47,7 +39,8 @@
     "milestone:v1.0"
   ],
   "priority": "high",
+  "slug": "validation-lifecycle",
   "state": "archived",
   "title": "Lifecycle-aware validation enforcement and steering quality",
-  "updated_at": "2026-07-29T09:08:29.451161686Z"
+  "updated_at": "2026-11-21T01:49:07.238415736Z"
 }

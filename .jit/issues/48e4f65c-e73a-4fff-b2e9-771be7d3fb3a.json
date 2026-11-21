@@ -10,17 +10,10 @@
   "documents": [
     {
       "commit": null,
-      "doc_type": "research",
-      "format": "markdown",
-      "label": "Event-log capture ceiling survey",
-      "path": "dev/archive/f1dc843a-redo-mutations/active/48e4f65c/event-log-capture-ceilings.md"
-    },
-    {
-      "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/f1dc843a-redo-mutations/active/plan.md"
+      "path": ".jit/docs/f1dc843a-redo-mutations/active/plan.md"
     }
   ],
   "done_at": "2026-09-20T11:25:54.045881417Z",
@@ -53,5 +46,5 @@
   "priority": "high",
   "state": "done",
   "title": "Document commands stop capping the event log",
-  "updated_at": "2026-10-01T23:22:48.024084713Z"
+  "updated_at": "2026-11-21T01:49:03.489556892Z"
 }

@@ -19,28 +19,7 @@
     "11682766-316e-4fd7-9bbf-eaddf7c01b04"
   ],
   "description": "Improve user experience and reduce friction through gate templates/presets and web UI state transition buttons. Gate templates encode best practices for common workflows (Rust/Python/JavaScript TDD, security audits) and reduce setup time from minutes to seconds. Web UI enhancements enable direct state transitions and gate execution from the browser, eliminating constant context switching to CLI. While not strictly required for functionality, these quality-of-life improvements significantly enhance usability for both human users and AI agents.\n\n## Outcome\n\nGate templates/presets delivered. CLI ergonomics, DAG layout, domain consolidation, and web UI visual enhancements completed. Interactive web UI (state transition buttons, claim/unclaim, gate execution from browser) deferred to epic 13c69884.",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "design",
-      "label": "Design Document",
-      "path": "dev/archive/9d427a6b-production-polish/active/production-polish-design.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "study",
-      "format": "markdown",
-      "label": "Agent UX Observations",
-      "path": "dev/archive/9d427a6b-production-polish/studies/agent-ux-observations.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "design",
-      "format": "markdown",
-      "label": "Implementation plan",
-      "path": "dev/archive/9d427a6b-production-polish/active/9d427a6b-a8f7-4478-a0e1-1637781e00f6-plan.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-03-14T19:37:51.524399732Z",
   "first_ready_at": "2026-02-19T18:34:20.027109908Z",
   "gates_required": [
@@ -61,7 +40,8 @@
     "milestone:v1.0"
   ],
   "priority": "normal",
+  "slug": "production-polish",
   "state": "archived",
   "title": "Epic: Production Polish",
-  "updated_at": "2026-07-29T09:50:17.438912368Z"
+  "updated_at": "2026-11-21T01:49:08.418069777Z"
 }

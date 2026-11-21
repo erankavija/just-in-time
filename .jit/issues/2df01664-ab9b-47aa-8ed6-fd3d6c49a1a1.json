@@ -11,21 +11,21 @@
       "doc_type": "investigation",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/9876a23a-one-validation-report/active/investigation.md"
+      "path": ".jit/docs/9876a23a-one-validation-report/active/investigation.md"
     },
     {
       "commit": null,
       "doc_type": "plan",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/9876a23a-one-validation-report/active/plan.md"
+      "path": ".jit/docs/9876a23a-one-validation-report/active/plan.md"
     },
     {
       "commit": null,
       "doc_type": "breakdown-manifest",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/9876a23a-one-validation-report/active/breakdown.json"
+      "path": ".jit/docs/9876a23a-one-validation-report/active/breakdown.json"
     }
   ],
   "done_at": "2026-10-21T20:31:28.058463901Z",

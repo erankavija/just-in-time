@@ -10,21 +10,21 @@
       "doc_type": "investigation",
       "format": "markdown",
       "label": null,
-      "path": "dev/active/ea7c70e5-cost-gate/investigation.md"
+      "path": ".jit/docs/ea7c70e5-cost-gate/investigation.md"
     },
     {
       "commit": null,
       "doc_type": "plan",
       "format": "markdown",
       "label": null,
-      "path": "dev/active/ea7c70e5-cost-gate/plan.md"
+      "path": ".jit/docs/ea7c70e5-cost-gate/plan.md"
     },
     {
       "commit": null,
       "doc_type": "manifest",
       "format": "markdown",
       "label": null,
-      "path": "dev/active/ea7c70e5-cost-gate/breakdown.json"
+      "path": ".jit/docs/ea7c70e5-cost-gate/breakdown.json"
     }
   ],
   "done_at": "2026-11-10T23:59:40.540014370Z",

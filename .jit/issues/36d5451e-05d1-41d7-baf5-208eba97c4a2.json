@@ -13,35 +13,35 @@
       "doc_type": "documentation",
       "format": "markdown",
       "label": "Audit notes",
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/active/36d5451e-audit-notes.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/active/36d5451e-audit-notes.md"
     },
     {
       "commit": null,
       "doc_type": "analysis",
       "format": "markdown",
       "label": "Lead review — round 4",
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-4.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-4.md"
     },
     {
       "commit": null,
       "doc_type": "analysis",
       "format": "markdown",
       "label": "Lead review — round 5",
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-5.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-5.md"
     },
     {
       "commit": null,
       "doc_type": "analysis",
       "format": "markdown",
       "label": "Lead review — final",
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-6.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/active/36d5451e-review-round-6.md"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/2d109173-plan.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/2d109173-plan.md"
     }
   ],
   "done_at": "2026-07-11T13:12:24.251410010Z",
