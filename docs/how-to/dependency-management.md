@@ -298,8 +298,7 @@ jit issue list --include-archived --full --json | jq -r '"digraph deps {", (.iss
 
 # View with Graphviz
 dot -Tpng deps.dot -o deps.png
-open deps.png  # macOS
-xdg-open deps.png  # Linux
+xdg-open deps.png
 ```
 
 **Advanced Graphviz rendering:**

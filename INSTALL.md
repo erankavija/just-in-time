@@ -3,7 +3,7 @@
 How to install JIT from the archive a release publishes, and how to build it
 from a source checkout. An adjacent workflow has its own home:
 [Deployment](docs/how-to/deployment.md) serves the API and web UI from a
-container.
+container. JIT supports Linux only (`@/charter/D-33`).
 
 ## Table of Contents
 

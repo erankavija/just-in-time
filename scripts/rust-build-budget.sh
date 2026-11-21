@@ -324,7 +324,6 @@ fi
 
 # REQ-01: inspect the exact ELF DT_NEEDED entries of both shipped executables.
 # `readelf -d` exposes DT_NEEDED directly without scanning unrelated sections.
-dynamic_dependencies_status="checked"
 dynamic_dependencies=""
 if [ -n "$DYNAMIC_DEPENDENCIES_FILE" ]; then
   [ -r "$DYNAMIC_DEPENDENCIES_FILE" ] || {
@@ -336,50 +335,42 @@ if [ -n "$DYNAMIC_DEPENDENCIES_FILE" ]; then
     exit 2
   }
 else
-  host_os=$(uname -s 2>/dev/null || true)
-  case "$host_os" in
-    Darwin | Windows_NT | CYGWIN* | MINGW* | MSYS*)
-      dynamic_dependencies_status="skipped-non-ELF"
-      ;;
-    *)
-      command -v readelf >/dev/null 2>&1 || {
-        echo "rust-build-budget: 'readelf' not found on ELF host; cannot inspect executable dynamic dependencies" >&2
-        exit 2
+  command -v readelf >/dev/null 2>&1 || {
+    echo "rust-build-budget: 'readelf' not found; cannot inspect executable dynamic dependencies" >&2
+    exit 2
+  }
+  target_directory=$(printf '%s' "$metadata" | jq -r '.target_directory // empty')
+  if [ -z "$target_directory" ]; then
+    echo "rust-build-budget: Cargo metadata has no target_directory for dynamic-dependency inspection" >&2
+    exit 2
+  fi
+  build_directory="$target_directory"
+  if [ -n "${CARGO_BUILD_TARGET:-}" ]; then
+    build_directory="$build_directory/$CARGO_BUILD_TARGET"
+  fi
+  build_directory="$build_directory/debug"
+  for binary in jit jit-server; do
+    executable="$build_directory/$binary"
+    if [ ! -x "$executable" ]; then
+      echo "rust-build-budget: built executable is missing or not executable: $executable" >&2
+      exit 2
+    fi
+    if ! dynamic_section=$(readelf -d "$executable" 2>/dev/null); then
+      echo "rust-build-budget: readelf could not inspect executable: $executable" >&2
+      exit 2
+    fi
+    binary_dependencies=$(printf '%s\n' "$dynamic_section" | awk -v executable="$executable" '
+      /\(NEEDED\)/ {
+        soname = $0
+        sub(/^.*\[/, "", soname)
+        sub(/\].*$/, "", soname)
+        if (soname != "") print executable "\t" soname
       }
-      target_directory=$(printf '%s' "$metadata" | jq -r '.target_directory // empty')
-      if [ -z "$target_directory" ]; then
-        echo "rust-build-budget: Cargo metadata has no target_directory for dynamic-dependency inspection" >&2
-        exit 2
-      fi
-      build_directory="$target_directory"
-      if [ -n "${CARGO_BUILD_TARGET:-}" ]; then
-        build_directory="$build_directory/$CARGO_BUILD_TARGET"
-      fi
-      build_directory="$build_directory/debug"
-      for binary in jit jit-server; do
-        executable="$build_directory/$binary"
-        if [ ! -x "$executable" ]; then
-          echo "rust-build-budget: built executable is missing or not executable: $executable" >&2
-          exit 2
-        fi
-        if ! dynamic_section=$(readelf -d "$executable" 2>/dev/null); then
-          echo "rust-build-budget: readelf could not inspect executable: $executable" >&2
-          exit 2
-        fi
-        binary_dependencies=$(printf '%s\n' "$dynamic_section" | awk -v executable="$executable" '
-          /\(NEEDED\)/ {
-            soname = $0
-            sub(/^.*\[/, "", soname)
-            sub(/\].*$/, "", soname)
-            if (soname != "") print executable "\t" soname
-          }
-        ')
-        if [ -n "$binary_dependencies" ]; then
-          dynamic_dependencies+="$binary_dependencies"$'\n'
-        fi
-      done
-      ;;
-  esac
+    ')
+    if [ -n "$binary_dependencies" ]; then
+      dynamic_dependencies+="$binary_dependencies"$'\n'
+    fi
+  done
 fi
 
 while IFS=$'\t' read -r executable library extra || [ -n "${executable:-}${library:-}${extra:-}" ]; do
@@ -459,4 +450,4 @@ fi
 
 # REQ-06: one concise, parseable success line. cargo-ci.sh's summarize_pass
 # folds it into the persisted gate summary.
-echo "rust-build-budget: integration-targets=${target_count}/${MAX_INTEGRATION_TARGETS} active-executables=${#executables[@]} bytes=${executable_bytes}/${MAX_EXECUTABLE_BYTES} profile=${profile_mode} dep-features=${dep_feature_policy} dynamic-dependencies=${dynamic_dependencies_status} main-rs-lines=${main_rs_lines}/${MAX_MAIN_RS_CODE_LINES}"
+echo "rust-build-budget: integration-targets=${target_count}/${MAX_INTEGRATION_TARGETS} active-executables=${#executables[@]} bytes=${executable_bytes}/${MAX_EXECUTABLE_BYTES} profile=${profile_mode} dep-features=${dep_feature_policy} main-rs-lines=${main_rs_lines}/${MAX_MAIN_RS_CODE_LINES}"

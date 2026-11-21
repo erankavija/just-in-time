@@ -281,7 +281,6 @@ jobs:
 
   profile-adoption:
     name: Profile adoption (Linux)
-    # This workflow exercises Linux only because Windows defects are not being acted on.
     runs-on: ubuntu-latest
 
     steps:
