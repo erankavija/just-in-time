@@ -856,26 +856,47 @@ impl InterpolationContext {
         }
     }
 
-    /// Substitute every supported `{token}` in `template` with its context value.
+    /// Substitute every supported `{token}` in `template` with its context value,
+    /// in one pass: an inserted value is never scanned for tokens.
     ///
     /// A token this context does not carry (`{container.criteria}`,
     /// `{container.dir}` and `{doc}` before a node is selected) is left
     /// verbatim, like any unknown `{...}` text.
     pub(crate) fn interpolate(&self, template: &str) -> String {
-        let mut out = template
-            .replace("{container.id}", self.id.as_str())
-            .replace("{container.short_id}", self.id.short_id())
-            .replace("{container.title}", &self.title);
-        if let Some(criteria) = &self.criteria {
-            out = out.replace("{container.criteria}", criteria);
+        let mut out = String::with_capacity(template.len());
+        let mut rest = template;
+        while let Some(open) = rest.find('{') {
+            out.push_str(&rest[..open]);
+            let tail = &rest[open..];
+            match tail.find('}').and_then(|close| {
+                self.token_value(&tail[1..close])
+                    .map(|value| (close, value))
+            }) {
+                Some((close, value)) => {
+                    out.push_str(value);
+                    rest = &tail[close + 1..];
+                }
+                None => {
+                    out.push('{');
+                    rest = &tail[1..];
+                }
+            }
         }
-        if let Some(directory) = &self.directory {
-            out = out.replace("{container.dir}", directory);
-        }
-        if let Some(doc) = &self.doc {
-            out = out.replace("{doc}", doc);
-        }
+        out.push_str(rest);
         out
+    }
+
+    /// The value this context carries for the token named `name`.
+    fn token_value(&self, name: &str) -> Option<&str> {
+        match name {
+            "container.id" => Some(self.id.as_str()),
+            "container.short_id" => Some(self.id.short_id()),
+            "container.title" => Some(&self.title),
+            "container.criteria" => self.criteria.as_deref(),
+            "container.dir" => self.directory.as_deref(),
+            "doc" => self.doc.as_deref(),
+            _ => None,
+        }
     }
 }
 
@@ -909,8 +930,9 @@ pub(crate) fn declared_container_label(
 }
 
 /// The `{container.criteria}` expansion: the container's items of every
-/// issue-scope kind that declares a marker, one source text per line, parsed
-/// in the container's own content format or else `repo_format`.
+/// issue-scope kind that declares a marker, as source text in description
+/// order separated by newlines, parsed in the container's own content format
+/// or else `repo_format`.
 fn container_criteria(
     container: &Issue,
     item_kinds: &[ItemKind],
@@ -1207,6 +1229,29 @@ source-of-truth = "markdown-first"
     #[test]
     fn test_interpolate_criteria_empty_when_no_kind_is_declared() {
         assert_eq!(criteria_of("## Acceptance\n\n- [must] AC-1: a\n", &[]), "");
+    }
+
+    #[test]
+    fn test_interpolate_criteria_expands_token_literals_in_source_unchanged() {
+        let description = "## Acceptance\n\n\
+            - [must] AC-1: write {doc} under {container.dir}\n";
+        assert_eq!(
+            criteria_of(description, &declared_kinds(ACCEPTANCE_KIND)),
+            "[must] AC-1: write {doc} under {container.dir}"
+        );
+    }
+
+    #[test]
+    fn test_interpolate_title_with_token_literal_is_not_rescanned() {
+        let issue =
+            crate::test_utils::fixture_issue("Move {container.dir}".to_string(), String::new());
+        let context =
+            InterpolationContext::for_container(&issue, "dir", &[], ContentFormat::Markdown)
+                .unwrap();
+        assert_eq!(
+            context.interpolate("{container.title} in {container.dir}"),
+            "Move {container.dir} in dir"
+        );
     }
 
     #[test]
