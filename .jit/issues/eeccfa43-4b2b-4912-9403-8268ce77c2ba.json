@@ -30,7 +30,7 @@
     "satisfies:f368ce3d/REQ-13"
   ],
   "priority": "high",
-  "state": "backlog",
+  "state": "ready",
   "title": "Record rejection reasons under the namespace declared for that role",
-  "updated_at": "2026-11-21T00:45:56.360716470Z"
+  "updated_at": "2026-11-21T00:48:52.508462182Z"
 }

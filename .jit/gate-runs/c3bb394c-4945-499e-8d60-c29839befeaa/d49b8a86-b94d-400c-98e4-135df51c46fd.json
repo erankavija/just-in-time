@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "f5fc1947aa12a6db86938398d61c239129ee73fe",
+  "completed_at": "2026-11-21T00:48:44.038057185Z",
+  "duration_ms": 153344,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All seven created issues match the authoritative manifest; required checks, graph reconciliation, contract checks, and assignment simulation pass.",
+    "verdict": "pass"
+  },
+  "gate_key": "breakdown-review",
+  "issue_id": "c3bb394c-4945-499e-8d60-c29839befeaa",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "d49b8a86-b94d-400c-98e4-135df51c46fd",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T00:46:10.693740904Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Created issue count: **7**. This is the first breakdown-review round (`run_history` is empty): **+7** from the pre-creation graph, unchanged from the approved seven-entry manifest.\n\nAll required checks pass: manifest validation with warnings denied, renderer `--check`, native batch dry-run, and `jit validate`.\n\nCreation events and stored records establish exactly one issue per manifest entry. Titles, standalone descriptions, types, priorities, labels, and gates match. There are no intra-manifest edges. Every source depends on breakdown node `c3bb394c`; container `f368ce3d` depends on every sink. The external prerequisite is correctly re-homed to `5c0731bf → a69e3988`. No extra implementation issues remain.\n\n`planning` is absent from stored issues and batch export. All four shared contracts are plan-fixed, so no producer-reachability edges are required. Every declared footprint path exists; uncertainties and overlaps are credible. No warning overrides or landing groups are present.\n\n| Key / issue | Coherent change | Observable test boundary | Footprint credible | One focused implementation/review cycle | Not a chain link | Result |\n|---|---|---|---|---|---|---|\n| reject-reason-declared-namespace / eeccfa43 | Namespace role through captured rejection | Rejection command harness | Yes | Yes | Yes | Pass |\n| container-criteria-token / cffb38fe | Token rename and declaration-driven extraction | Interpolation unit tests | Yes | Yes | Yes | Pass |\n| label-error-without-namespace-guess / 13b3c288 | Remove namespace suggestions | Label unit tests | Yes | Yes | Yes | Pass |\n| strategic-filter-declared-types / 5d3bfddf | Delete strategic fallback | Query command harness | Yes | Yes | Yes | Pass |\n| web-cluster-declared-strategic-types / fdd3acfb | Carry declared selection through clustering | Cluster assignment and layout tests | Yes | Yes | Yes | Pass |\n| init-identity-unborn-head / 4c6ba734 | Remove fabricated branch identity | Init unit test and CLI projection | Yes | Yes | Yes | Pass |\n| remove-branch-comparisons / 5c0731bf | Delete comparisons and hooks surface | CLI surface and preserved semantic tests | Yes; chiefly deletion | Yes | Yes | Pass |\n\nAll seven descriptions meet content standards and provide enough context to begin from a fresh checkout once declared prerequisites finish. The graph is below the validator’s 50-issue budget. Cited decisions are implemented consistently, and no superseded implementation issues have accumulated.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All seven created issues match the authoritative manifest; required checks, graph reconciliation, contract checks, and assignment simulation pass.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

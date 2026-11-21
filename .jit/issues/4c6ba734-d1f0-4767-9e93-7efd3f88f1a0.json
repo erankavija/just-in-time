@@ -26,7 +26,7 @@
     "satisfies:f368ce3d/REQ-01"
   ],
   "priority": "high",
-  "state": "backlog",
+  "state": "ready",
   "title": "Record no worktree identity on an unborn branch instead of a fabricated main",
-  "updated_at": "2026-11-21T00:45:55.557273376Z"
+  "updated_at": "2026-11-21T00:48:52.508462182Z"
 }

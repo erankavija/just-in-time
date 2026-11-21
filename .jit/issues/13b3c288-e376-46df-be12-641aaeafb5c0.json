@@ -28,7 +28,7 @@
     "satisfies:f368ce3d/REQ-13"
   ],
   "priority": "high",
-  "state": "backlog",
+  "state": "ready",
   "title": "Report a malformed label without guessing a namespace",
-  "updated_at": "2026-11-21T00:45:55.958704197Z"
+  "updated_at": "2026-11-21T00:48:52.508462182Z"
 }

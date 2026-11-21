@@ -30,7 +30,7 @@
     "satisfies:f368ce3d/REQ-13"
   ],
   "priority": "high",
-  "state": "backlog",
+  "state": "ready",
   "title": "Expand the container criteria token from declared item-kind markers",
-  "updated_at": "2026-11-21T00:45:55.162649191Z"
+  "updated_at": "2026-11-21T00:48:52.508462182Z"
 }

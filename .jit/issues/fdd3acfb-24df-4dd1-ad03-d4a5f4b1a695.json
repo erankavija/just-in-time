@@ -29,7 +29,7 @@
     "satisfies:f368ce3d/REQ-13"
   ],
   "priority": "high",
-  "state": "backlog",
+  "state": "ready",
   "title": "Cluster the web graph on the declared strategic types",
-  "updated_at": "2026-11-21T00:45:57.554190455Z"
+  "updated_at": "2026-11-21T00:48:52.508462182Z"
 }
