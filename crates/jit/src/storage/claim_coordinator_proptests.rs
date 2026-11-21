@@ -129,8 +129,8 @@ proptest! {
 
         prop_assert!(!sequences.is_empty(), "acquisition must append a log entry");
         prop_assert_eq!(sequences[0], 1);
-        for (previous, next) in sequences.iter().zip(sequences.iter().skip(1)) {
-            prop_assert_eq!(*next, *previous + 1,
+        for pair in sequences.windows(2) {
+            prop_assert_eq!(pair[1], pair[0] + 1,
                 "sequence numbers must increase without gaps in append order");
         }
     }

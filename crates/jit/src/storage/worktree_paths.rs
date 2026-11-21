@@ -798,7 +798,7 @@ mod tests {
                 .collect::<Vec<_>>()
         });
 
-        assert!(projected.iter().all(|context| context == &projected[0]));
+        assert!(projected.windows(2).all(|pair| pair[0] == pair[1]));
         assert!(projected[0]
             .for_worktree_root(repository.root().to_path_buf())
             .unwrap()
