@@ -27470,3 +27470,6 @@
 {"fields":["description"],"id":"7b526722-1f4b-496d-8440-8897d82490a5","issue_id":"9635a038-8532-4078-b968-ed4565420291","timestamp":"2026-11-21T23:35:46.543408923Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["documents"],"id":"5a6f8177-426b-401e-8c8b-24f4f2f5497e","issue_id":"f57396c9-7eb3-43ce-80a8-fbdb9bc23110","timestamp":"2026-11-21T23:36:29.629034183Z","type":"issue_updated","updated_by":"doc-add"}
 {"fields":["documents"],"id":"14bdb149-d4b1-46da-bc90-9250a45bfd83","issue_id":"f57396c9-7eb3-43ce-80a8-fbdb9bc23110","timestamp":"2026-11-21T23:36:29.659965692Z","type":"issue_updated","updated_by":"doc-add"}
+{"from":"ready","id":"07c7cf80-e135-4bf3-8ceb-45838880797b","issue_id":"f57396c9-7eb3-43ce-80a8-fbdb9bc23110","timestamp":"2026-11-21T23:36:37.780839582Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:planning-lead-cli-friction","id":"d01607ac-6577-44b4-89ba-e4aced93c8d9","issue_id":"f57396c9-7eb3-43ce-80a8-fbdb9bc23110","timestamp":"2026-11-21T23:36:37.780839582Z","type":"issue_claimed"}
+{"gate_key":"plan-review","id":"bc40af94-6ec9-4059-9e2b-03e62d811662","issue_id":"f57396c9-7eb3-43ce-80a8-fbdb9bc23110","timestamp":"2026-11-21T23:40:31.546498679Z","type":"gate_failed","updated_by":"auto:executor"}
