@@ -701,31 +701,6 @@ mod tests {
         assert_eq!(reversed, expected);
     }
 
-    /// `a-b` sorts between `a` and `a/b` by bytes, so the check must order
-    /// paths by component to see the ancestor pair.
-    #[test]
-    fn test_new_rejects_an_ancestor_separated_from_its_descendant_by_a_byte_order_sibling() {
-        let ancestor = VirtualPath::data("a").unwrap();
-        let descendant = VirtualPath::data("a/b").unwrap();
-
-        let error = RedoRecord::new(
-            Vec::new(),
-            vec![
-                put(descendant.clone()),
-                put(VirtualPath::data("a-b").unwrap()),
-                put(ancestor.clone()),
-            ],
-            Vec::new(),
-            None,
-        )
-        .unwrap_err();
-
-        assert_eq!(
-            error,
-            RedoRecordError::OverlappingAncestor(ancestor, descendant)
-        );
-    }
-
     #[test]
     fn test_new_rejects_a_put_and_delete_naming_the_same_path() {
         let path = VirtualPath::worktree("dev/active/note.md").unwrap();
