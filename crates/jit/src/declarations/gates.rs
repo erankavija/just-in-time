@@ -173,7 +173,7 @@ pub fn parse_gate_registry(bytes: &[u8]) -> Result<GateRegistry, GateDeclaration
     super::count_parse(super::ParsedSource::Gates);
     let text = std::str::from_utf8(bytes)?;
     let file: AuthoredGateFile = toml::from_str(text)
-        .map_err(|error| malformed_entry(text).unwrap_or(GateDeclarationError::Toml(error)))?;
+        .map_err(|error| malformed_entry(text).unwrap_or_else(|| syntax_error(text, &error)))?;
     file.gates
         .into_iter()
         .try_fold(GateRegistry::default(), |mut registry, gate| {
@@ -208,6 +208,76 @@ fn malformed_entry(text: &str) -> Option<GateDeclarationError> {
         })
 }
 
+/// A TOML syntax error located by line and column and, when it falls inside
+/// a `[[gates]]` entry's body, by that entry's key, else its 1-based position.
+fn syntax_error(text: &str, error: &toml::de::Error) -> GateDeclarationError {
+    let offset = error
+        .span()
+        .map_or(text.len(), |span| span.start.min(text.len()));
+    let before = &text[..offset];
+    let line_start = before.rfind('\n').map_or(0, |index| index + 1);
+    let preceding = text[..line_start].lines().collect::<Vec<_>>();
+    let headers = preceding
+        .iter()
+        .enumerate()
+        .filter_map(|(index, line)| table_header(line).map(|header| (index, header)))
+        .collect::<Vec<_>>();
+    let on_header = table_header(text[line_start..].lines().next().unwrap_or_default()).is_some();
+    let entry = headers
+        .last()
+        .filter(|_| !on_header)
+        .filter(|(_, header)| {
+            header == "[gates]" || header.starts_with("gates.") || header.starts_with("[gates.")
+        })
+        .and_then(|_| {
+            let position = headers
+                .iter()
+                .filter(|(_, header)| header == "[gates]")
+                .count();
+            let (start, _) = headers
+                .iter()
+                .rev()
+                .find(|(_, header)| header == "[gates]")?;
+            let key = preceding[start + 1..]
+                .iter()
+                .take_while(|line| table_header(line).is_none())
+                .find_map(|line| entry_key(line));
+            Some(key.map_or_else(|| format!("#{position}"), |key| format!("'{key}'")))
+        });
+    GateDeclarationError::Syntax {
+        entry,
+        line: before.matches('\n').count() + 1,
+        column: before[line_start..].chars().count() + 1,
+        message: error.message().trim_end().to_owned(),
+    }
+}
+
+/// The header name of a table line: `gates.checker` for `[gates.checker]`,
+/// `[gates]` for the array-of-tables header `[[gates]]`.
+fn table_header(line: &str) -> Option<String> {
+    let line = line.trim();
+    let name = |inner: &str| inner.split_whitespace().collect::<String>();
+    line.strip_prefix("[[")
+        .and_then(|rest| rest.split_once("]]"))
+        .map(|(inner, _)| format!("[{}]", name(inner)))
+        .or_else(|| {
+            line.strip_prefix('[')
+                .and_then(|rest| rest.split_once(']'))
+                .map(|(inner, _)| name(inner))
+        })
+}
+
+/// The string value of a `key = "..."` line.
+fn entry_key(line: &str) -> Option<&str> {
+    let (name, value) = line.split_once('=')?;
+    (name.trim() == "key").then_some(())?;
+    let value = value.trim();
+    value
+        .strip_prefix('"')
+        .and_then(|rest| rest.split_once('"'))
+        .map(|(key, _)| key)
+}
+
 /// Serialize a registry as deterministic TOML for a new document; reserved
 /// null values, which TOML cannot represent, are dropped.
 pub fn serialize_gate_registry(registry: &GateRegistry) -> Result<Vec<u8>, GateDeclarationError> {
@@ -229,8 +299,21 @@ pub fn serialize_gate_registry(registry: &GateRegistry) -> Result<Vec<u8>, GateD
 pub enum GateDeclarationError {
     #[error("gate registry is not UTF-8: {0}")]
     Utf8(#[from] std::str::Utf8Error),
-    #[error("gate registry TOML is invalid: {}", .0.message())]
-    Toml(#[from] toml::de::Error),
+    /// The registry is not TOML.
+    #[error(
+        "gate registry TOML is invalid at line {line}, column {column}{}: {message}",
+        .entry.as_ref().map(|entry| format!(" in gate {entry}")).unwrap_or_default()
+    )]
+    Syntax {
+        /// The enclosing entry's quoted key, or `#<position>` when it has none.
+        entry: Option<String>,
+        /// 1-based line of the error.
+        line: usize,
+        /// 1-based column of the error.
+        column: usize,
+        /// The parser's message.
+        message: String,
+    },
     #[error("gate registry cannot be serialized: {0}")]
     Serialize(#[from] toml::ser::Error),
     #[error("duplicate gate key '{0}'")]
@@ -311,6 +394,47 @@ mod tests {
                 "{error:?}"
             );
             assert!(error.to_string().starts_with(named), "{error}");
+        }
+    }
+
+    /// A TOML syntax error names its line and column and, inside a
+    /// `[[gates]]` entry, that entry by key, else by position.
+    #[test]
+    fn test_parse_gate_registry_locates_a_syntax_error_and_names_its_entry() {
+        let valid = "[[gates]]\nkey = \"ok\"\ntitle = \"T\"\ndescription = \"D\"\n\
+                     stage = \"postcheck\"\nmode = \"manual\"\n";
+        for (text, entry, line) in [
+            (
+                format!("{valid}[[gates]]\nkey = \"typo\"\n[gates.checker]\ntype = = 1\n"),
+                Some("'typo'"),
+                10,
+            ),
+            (
+                format!("{valid}[[gates]]\ntitle = \"T\nmode = 1\n"),
+                Some("#2"),
+                8,
+            ),
+            (format!("version = = 1\n{valid}"), None, 1),
+            (format!("{valid}[[gates]\n"), None, 7),
+        ] {
+            let error = parse_gate_registry(text.as_bytes()).unwrap_err();
+            let GateDeclarationError::Syntax {
+                entry: named,
+                line: at,
+                column,
+                ..
+            } = &error
+            else {
+                panic!("{error:?}");
+            };
+            assert_eq!((named.as_deref(), *at), (entry, line), "{error}");
+            assert!(*column > 1, "{error}");
+            assert!(
+                error
+                    .to_string()
+                    .contains(&format!("line {line}, column {column}")),
+                "{error}"
+            );
         }
     }
 
