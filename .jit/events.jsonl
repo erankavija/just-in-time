@@ -27459,3 +27459,11 @@
 {"fields":["dependencies"],"id":"803307d3-54df-43fb-b64e-c8a0975f98c8","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T23:32:45.190105221Z","type":"issue_updated","updated_by":"dependency-add"}
 {"id":"35c13c3e-9c9c-4da3-80e2-e03a6fb2a672","issue_id":"85e6ff84-7e52-41fa-9628-c3465fc778b6","priority":"normal","timestamp":"2026-11-21T23:32:45.309612255Z","title":"The missing-slug error names the option that supplies one","type":"issue_created"}
 {"fields":["dependencies"],"id":"14fcb253-726b-4ed0-b044-6e28efe909a6","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T23:32:45.437433644Z","type":"issue_updated","updated_by":"dependency-add"}
+{"from":"ready","id":"6f77537f-aca2-492c-bdab-e17a3e7c8728","issue_id":"9635a038-8532-4078-b968-ed4565420291","timestamp":"2026-11-21T23:33:38.735740067Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:graph-lead","id":"6885bdf1-5483-4516-9ad3-1cec4ba3daea","issue_id":"9635a038-8532-4078-b968-ed4565420291","timestamp":"2026-11-21T23:33:38.735740067Z","type":"issue_claimed"}
+{"from":"ready","id":"03591487-98a6-4327-ac94-e917da6fbdb9","issue_id":"85e6ff84-7e52-41fa-9628-c3465fc778b6","timestamp":"2026-11-21T23:33:38.932407784Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:graph-lead","id":"ca8e2ff9-b3d8-47db-8196-c51cdc45d41f","issue_id":"85e6ff84-7e52-41fa-9628-c3465fc778b6","timestamp":"2026-11-21T23:33:38.932407784Z","type":"issue_claimed"}
+{"fields":["description"],"id":"460b964e-4875-463a-93e3-83bb17b02078","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-21T23:35:02.742607124Z","type":"issue_updated","updated_by":"issue-update"}
+{"gate_key":"code-review","id":"e225f3b7-786f-4f14-a25b-3bbdb0546618","issue_id":"546cc9e6-bee7-467c-aa7d-7d689c20d656","timestamp":"2026-11-21T23:35:23.198985045Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"ca158a45-74f5-4c7f-91c7-cf77af3d9ca0","issue_id":"546cc9e6-bee7-467c-aa7d-7d689c20d656","timestamp":"2026-11-21T23:35:23.310756287Z","to":"done","type":"issue_state_changed"}
+{"id":"4dba05f3-4453-4306-982d-dd3fd28b8868","issue_id":"546cc9e6-bee7-467c-aa7d-7d689c20d656","timestamp":"2026-11-21T23:35:23.310756287Z","type":"issue_completed"}

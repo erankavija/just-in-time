@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "f5c1f1e454adb7f495d8f28aa51e6aa805fab479",
+  "completed_at": "2026-11-21T23:35:23.190300057Z",
+  "duration_ms": 166640,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All five hard criteria are satisfied; no issue-impact defects found, and recorded cargo-ci evidence covers every tagged commit.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "546cc9e6-bee7-467c-aa7d-7d689c20d656",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "32980626-9313-482c-9922-1d2fafb02183",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T23:32:36.550172071Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:546cc9e6 — 95c09ae5e, 3d994d64a, 074f93e1d, 8bb045f84, 4b4911dab, 703a9e6f8, 408163331, 2f116ea20, 077ef0b73, 8a827fa5e, ba736e5e7; individual patches inspected\nPolicy sources: AGENTS.md; no subtree AGENTS.md\nResolved items: @/charter/D-33 → dev/vision/9db27a3a-charter.md; @/inv/canonical-cutover, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/pid-safety → .jit/invariants.toml; @/gate/cargo-ci, @/gate/jit-validate → .jit/gates.toml\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T23:31:10.025060235+00:00; wrapper ancestry confirms coverage of all 11 tagged commits; code-review pending, no recorded run\nTruncation recovery: recovered Rust patches by path, script reads by line range, and platform search with explicit exemptions; exempt lockfiles and historical archives excluded\n\nREQ-01–05 are satisfied. The scoped search leaves only 17 slice-method calls and two common-noun matches. INSTALL.md:6 states Linux support with the required citation. Linux behavior and assertions are preserved; the completion report names the sole deleted, non-Linux-only test.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All five hard criteria are satisfied; no issue-impact defects found, and recorded cargo-ci evidence covers every tagged commit.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
