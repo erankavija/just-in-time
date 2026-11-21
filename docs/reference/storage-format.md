@@ -84,7 +84,10 @@ their inodes for advisory-lock race safety; they are opened with
 create-if-absent semantics and are not unlinked. The claims lock
 `locks/claims.lock` retains its inode by the same rule: no jit command unlinks
 or replaces it, and `jit recover` clears only the `.meta` of a lock no process
-holds. No lock and no
+holds. An acquisition returns a lock only on the file now at its lock path: when the
+entry or a containing directory was replaced before the lock was granted, it
+locks the current file instead, and fails after a bounded number of such
+replacements. No lock and no
 `worktree.json` write creates `.jit/`; `jit init` alone creates the data root.
 Against an absent data root, acquiring `.repo-write.lock` and recording
 `worktree.json` fail as repository-not-found, and `.jit-bootstrap.lock`, beside

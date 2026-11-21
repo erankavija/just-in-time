@@ -3,6 +3,7 @@
 //! This module provides cross-platform file locking using advisory locks
 //! to prevent race conditions when multiple processes access `.jit/` concurrently.
 
+use super::capability_fs::capability_metadata_identity;
 use super::warnings::StorageWarning;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
@@ -11,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The access a caller was waiting for when its lock wait expired.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,49 +105,184 @@ pub struct LockMetadata {
     pub last_updated: DateTime<Utc>,
 }
 
-/// Lock guard that automatically releases the lock when dropped (RAII pattern)
+/// Attempts an acquisition makes to lock the file currently at its path before
+/// it fails with [`LockFileReplaced`].
+const LOCK_FILE_ATTEMPTS: usize = 8;
+
+/// An acquisition whose locked file was replaced at its lock path on every
+/// attempt, through its entry or a containing directory.
+#[derive(Debug, thiserror::Error)]
+#[error(
+    "Lock file {} was replaced while being locked on each of {attempts} attempts",
+    path.display()
+)]
+pub struct LockFileReplaced {
+    /// The lock path whose file kept changing.
+    pub path: PathBuf,
+    /// The attempts made.
+    pub attempts: usize,
+}
+
+/// Opens the directory holding a dir-relative lock file, the same way on every
+/// call, so a replaced directory is seen at its path.
+pub(crate) type LockDirOpener = Arc<dyn Fn() -> Result<cap_std::fs::Dir> + Send + Sync>;
+
+/// Opens a site's lock file for one attempt, with the directory a dir-relative
+/// site opened it in; `None` for a shared request that proceeds without an OS
+/// lock.
+type OpenLockFile<'a> = &'a dyn Fn() -> Result<Option<(File, Option<cap_std::fs::Dir>)>>;
+
+/// Where a lock file lives; reopened the same way to compare identities.
+#[derive(Clone)]
+enum LockSite {
+    /// An ambient path, opened following links.
+    Path(PathBuf),
+    /// `path`'s leaf in the directory `open_dir` yields, opened without
+    /// following a link; `path` names it in errors.
+    In {
+        open_dir: LockDirOpener,
+        path: PathBuf,
+    },
+}
+
+impl std::fmt::Debug for LockSite {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Path(path) => formatter.debug_tuple("Path").field(path).finish(),
+            Self::In { path, .. } => formatter.debug_struct("In").field("path", path).finish(),
+        }
+    }
+}
+
+impl LockSite {
+    fn path(&self) -> &Path {
+        match self {
+            Self::Path(path) | Self::In { path, .. } => path,
+        }
+    }
+
+    fn leaf(path: &Path) -> Result<&Path> {
+        path.file_name()
+            .map(Path::new)
+            .with_context(|| format!("{} names no lock file", path.display()))
+    }
+
+    /// Identity of the file now at this site, or `None` when nothing is there.
+    fn current_identity(&self) -> Result<Option<String>> {
+        let opened = match self {
+            Self::Path(path) => File::open(path),
+            Self::In { open_dir, path } => {
+                let mut options = cap_std::fs::OpenOptions::new();
+                options.read(true);
+                options._cap_fs_ext_follow(cap_primitives::fs::FollowSymlinks::No);
+                open_dir()?
+                    .open_with(Self::leaf(path)?, &options)
+                    .map(cap_std::fs::File::into_std)
+            }
+        };
+        match opened {
+            Ok(file) => file_identity(&file, self.path()).map(Some),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error)
+                .with_context(|| format!("Failed to reopen lock file {}", self.path().display())),
+        }
+    }
+}
+
+/// The identity the capability layer records for a directory, of an open file.
+fn file_identity(file: &File, path: &Path) -> Result<String> {
+    cap_std::fs::Metadata::from_file(file)
+        .map_err(anyhow::Error::from)
+        .and_then(|metadata| Ok(capability_metadata_identity(&metadata)?))
+        .with_context(|| format!("Failed to identify lock file {}", path.display()))
+}
+
+/// The locked file, its identity, and for a dir-relative site the directory
+/// it was opened in.
+#[derive(Debug)]
+struct HeldFile {
+    file: File,
+    identity: String,
+    dir: Option<cap_std::fs::Dir>,
+}
+
+/// Lock guard that releases the lock when dropped.
 ///
-/// Optionally tracks lock metadata for diagnostics when claim coordination is active.
+/// It records the identity of the file it locked, and acquisition returns it
+/// only while that file is the one at its lock path (see
+/// [`LockGuard::is_current`]). Optionally tracks lock metadata for diagnostics
+/// when claim coordination is active.
 #[derive(Debug)]
 pub struct LockGuard {
-    file: Option<File>,
-    #[cfg(test)]
-    path: PathBuf,
+    /// `None` for a shared request granted without an OS lock.
+    held: Option<HeldFile>,
+    site: LockSite,
     /// The metadata file beside the lock, in its held directory (if tracking
     /// enabled).
     meta: Option<(cap_std::fs::Dir, PathBuf)>,
 }
 
 impl LockGuard {
-    fn new(file: Option<File>, path: &Path, meta: Option<(cap_std::fs::Dir, PathBuf)>) -> Self {
-        #[cfg(not(test))]
-        let _ = path;
-        Self {
-            file,
-            #[cfg(test)]
-            path: path.to_path_buf(),
-            meta,
-        }
+    /// Whether the file now at this guard's lock path, reopened the way it was
+    /// acquired, is the file this guard holds locked. `false` when the entry or
+    /// a containing directory was replaced, and for a guard holding no OS lock.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the lock path cannot be reopened for a reason other than
+    /// being absent.
+    pub fn is_current(&self) -> Result<bool> {
+        let Some(held) = &self.held else {
+            return Ok(false);
+        };
+        Ok(self.site.current_identity()?.as_deref() == Some(held.identity.as_str()))
     }
 
     /// Get the path of the locked file
     #[cfg(test)]
     pub fn path(&self) -> &Path {
-        &self.path
+        self.site.path()
     }
 }
 
 impl Drop for LockGuard {
     fn drop(&mut self) {
-        // fs4 automatically unlocks on file close (drop)
-        if let Some(file) = self.file.as_ref() {
-            let _ = Fs4FileExt::unlock(file);
+        if let Some(held) = self.held.as_ref() {
+            let _ = Fs4FileExt::unlock(&held.file);
         }
 
         // Clean up metadata file if it exists
         if let Some((dir, leaf)) = self.meta.as_ref() {
             let _ = dir.remove_file(leaf);
         }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static OPEN_HOOK: std::cell::RefCell<Option<Box<dyn FnMut()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Run `body` with `hook` called on this thread after each lock-file open and
+/// before its lock is requested.
+#[cfg(test)]
+pub(in crate::storage) fn with_open_hook<R>(
+    hook: impl FnMut() + 'static,
+    body: impl FnOnce() -> R,
+) -> R {
+    OPEN_HOOK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+    let result = body();
+    OPEN_HOOK.with(|slot| slot.borrow_mut().take());
+    result
+}
+
+#[cfg(test)]
+fn run_open_hook() {
+    // Taken out while it runs, so a hook that locks does not reenter itself.
+    if let Some(mut hook) = OPEN_HOOK.with(|slot| slot.borrow_mut().take()) {
+        hook();
+        OPEN_HOOK.with(|slot| *slot.borrow_mut() = Some(hook));
     }
 }
 
@@ -198,10 +334,13 @@ impl FileLocker {
     /// Returns an error if:
     /// - The file cannot be opened
     /// - The lock cannot be acquired within the timeout
+    /// - The file at `path` was replaced on every attempt ([`LockFileReplaced`])
     pub fn lock_exclusive(&self, path: &Path) -> Result<LockGuard> {
-        let file = self.open_or_create(path)?;
-        self.poll_lock(&file, path, LockMode::Exclusive)?;
-        Ok(LockGuard::new(Some(file), path, None))
+        self.wait(
+            LockSite::Path(path.to_path_buf()),
+            LockMode::Exclusive,
+            &|| self.open_or_create(path).map(|file| Some((file, None))),
+        )
     }
 
     /// Acquire a shared (read) lock on the file
@@ -211,15 +350,16 @@ impl FileLocker {
     ///
     /// # Errors
     ///
-    /// Returns an error if the lock cannot be acquired within the timeout.
+    /// Returns an error if the lock cannot be acquired within the timeout, or
+    /// the file at `path` was replaced on every attempt ([`LockFileReplaced`]).
     /// If the lock file cannot be created or opened for reading, the shared
     /// request succeeds without an OS lock and records a storage warning.
     pub fn lock_shared(&self, path: &Path) -> Result<LockGuard> {
-        let Some(file) = self.open_for_shared(path) else {
-            return Ok(LockGuard::new(None, path, None));
-        };
-        self.poll_lock(&file, path, LockMode::Shared)?;
-        Ok(LockGuard::new(Some(file), path, None))
+        self.wait(
+            LockSite::Path(path.to_path_buf()),
+            LockMode::Shared,
+            &|| Ok(self.open_for_shared(path).map(|file| (file, None))),
+        )
     }
 
     /// Try to acquire an exclusive lock without blocking
@@ -229,12 +369,16 @@ impl FileLocker {
     ///
     /// # Errors
     ///
-    /// Returns an error only if the file cannot be opened.
+    /// Returns an error if the file cannot be opened, or was replaced on every
+    /// attempt.
     #[cfg(any(test, feature = "test-support"))]
     pub fn try_lock_exclusive(&self, path: &Path) -> Result<Option<LockGuard>> {
-        let file = self.open_or_create(path)?;
-
-        Ok(try_lock(&file, LockMode::Exclusive)?.then(|| LockGuard::new(Some(file), path, None)))
+        self.acquire(
+            &LockSite::Path(path.to_path_buf()),
+            LockMode::Exclusive,
+            Duration::ZERO,
+            &|| self.open_or_create(path).map(|file| Some((file, None))),
+        )
     }
 
     /// Try to acquire a shared lock without blocking
@@ -249,52 +393,61 @@ impl FileLocker {
     /// returns an unlocked guard and records a storage warning.
     #[cfg(test)]
     pub fn try_lock_shared(&self, path: &Path) -> Result<Option<LockGuard>> {
-        let Some(file) = self.open_for_shared(path) else {
-            return Ok(Some(LockGuard::new(None, path, None)));
-        };
-
-        Ok(try_lock(&file, LockMode::Shared)?.then(|| LockGuard::new(Some(file), path, None)))
+        self.acquire(
+            &LockSite::Path(path.to_path_buf()),
+            LockMode::Shared,
+            Duration::ZERO,
+            &|| Ok(self.open_for_shared(path).map(|file| (file, None))),
+        )
     }
 
-    /// Acquire an exclusive lock on `path`'s leaf in the held directory `dir`,
-    /// opening the leaf without following a link; `path` names it in errors.
+    /// Acquire an exclusive lock on `path`'s leaf in the directory `open_dir`
+    /// yields, opening the leaf without following a link; `path` names it in
+    /// errors. Each attempt, and [`LockGuard::is_current`], reopens the
+    /// directory through `open_dir`.
     ///
     /// With `holder`, writes a `.lock.meta` file beside the lock the same way,
     /// carrying PID, holder and timestamps for diagnostics, and removes it
-    /// through `dir` when the lock is released.
+    /// through the directory when the lock is released.
     ///
     /// # Errors
     ///
     /// Returns an error if:
-    /// - The lock or metadata leaf is a link or cannot be opened
+    /// - The directory, the lock or the metadata leaf cannot be opened, or a
+    ///   leaf is a link
     /// - The lock cannot be acquired within the timeout
+    /// - The file at `path` was replaced on every attempt ([`LockFileReplaced`])
     /// - Metadata cannot be written
     pub(crate) fn lock_exclusive_in(
         &self,
-        dir: &cap_std::fs::Dir,
+        open_dir: LockDirOpener,
         path: &Path,
         holder: Option<&str>,
     ) -> Result<LockGuard> {
-        let leaf = Path::new(
-            path.file_name()
-                .with_context(|| format!("{} names no lock file", path.display()))?,
-        );
-        let open = |leaf: &Path, truncate: bool| {
-            let mut options = cap_std::fs::OpenOptions::new();
-            options
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(truncate);
-            options._cap_fs_ext_follow(cap_primitives::fs::FollowSymlinks::No);
-            dir.open_with(leaf, &options)
-                .map(cap_std::fs::File::into_std)
-        };
-        let file = open(leaf, false)
-            .with_context(|| format!("Failed to open file for locking: {}", path.display()))?;
-        self.poll_lock(&file, path, LockMode::Exclusive)?;
-        let meta = holder
-            .map(|agent_id| -> Result<_> {
+        let leaf = LockSite::leaf(path)?;
+        let mut guard = self.wait(
+            LockSite::In {
+                open_dir: Arc::clone(&open_dir),
+                path: path.to_path_buf(),
+            },
+            LockMode::Exclusive,
+            &|| {
+                let dir = open_dir()?;
+                let file = open_in(&dir, leaf, false).with_context(|| {
+                    format!("Failed to open file for locking: {}", path.display())
+                })?;
+                Ok(Some((file, Some(dir))))
+            },
+        )?;
+        let dir = guard
+            .held
+            .as_ref()
+            .and_then(|held| held.dir.as_ref())
+            .map(cap_std::fs::Dir::try_clone)
+            .transpose()?;
+        guard.meta = holder
+            .zip(dir)
+            .map(|(agent_id, dir)| -> Result<_> {
                 let meta_leaf = leaf.with_extension("lock.meta");
                 let metadata = LockMetadata {
                     pid: std::process::id(),
@@ -304,31 +457,94 @@ impl FileLocker {
                 };
                 let bytes = serde_json::to_vec_pretty(&metadata)
                     .context("Failed to serialize lock metadata")?;
-                std::io::Write::write_all(&mut open(&meta_leaf, true)?, &bytes).with_context(
-                    || format!("Failed to write lock metadata beside {}", path.display()),
-                )?;
-                Ok((dir.try_clone()?, meta_leaf))
+                std::io::Write::write_all(&mut open_in(&dir, &meta_leaf, true)?, &bytes)
+                    .with_context(|| {
+                        format!("Failed to write lock metadata beside {}", path.display())
+                    })?;
+                Ok((dir, meta_leaf))
             })
             .transpose()?;
-        Ok(LockGuard::new(Some(file), path, meta))
+        Ok(guard)
     }
 
-    /// Poll for `mode` on `file` until it is granted or the timeout expires.
-    fn poll_lock(&self, file: &File, path: &Path, mode: LockMode) -> Result<()> {
-        let start = std::time::Instant::now();
+    /// [`Self::acquire`] within this locker's timeout, reporting an expired
+    /// wait as [`LockTimeout`].
+    fn wait(&self, site: LockSite, mode: LockMode, open: OpenLockFile) -> Result<LockGuard> {
+        self.acquire(&site, mode, self.timeout, open)?
+            .ok_or_else(|| {
+                LockTimeout {
+                    mode,
+                    path: site.path().to_path_buf(),
+                    waited: self.timeout,
+                }
+                .into()
+            })
+    }
+
+    /// Lock the file currently at `site`, opened by `open`, in `mode`, waiting
+    /// up to `timeout`; `Ok(None)` when the wait expires.
+    ///
+    /// A lock taken on a file that is no longer the one at `site` guards
+    /// nothing another caller can see, so it is released and the current file
+    /// opened and locked instead, up to [`LOCK_FILE_ATTEMPTS`] times.
+    fn acquire(
+        &self,
+        site: &LockSite,
+        mode: LockMode,
+        timeout: Duration,
+        open: OpenLockFile,
+    ) -> Result<Option<LockGuard>> {
+        let start = Instant::now();
+        for _ in 0..LOCK_FILE_ATTEMPTS {
+            let Some((file, dir)) = open()? else {
+                return Ok(Some(LockGuard {
+                    held: None,
+                    site: site.clone(),
+                    meta: None,
+                }));
+            };
+            #[cfg(test)]
+            run_open_hook();
+            if !self.poll_lock(&file, site.path(), mode, start, timeout)? {
+                return Ok(None);
+            }
+            let identity = file_identity(&file, site.path())?;
+            let guard = LockGuard {
+                held: Some(HeldFile {
+                    file,
+                    identity,
+                    dir,
+                }),
+                site: site.clone(),
+                meta: None,
+            };
+            if guard.is_current()? {
+                return Ok(Some(guard));
+            }
+        }
+        Err(LockFileReplaced {
+            path: site.path().to_path_buf(),
+            attempts: LOCK_FILE_ATTEMPTS,
+        }
+        .into())
+    }
+
+    /// Poll for `mode` on `file` until it is granted (`true`) or `timeout`
+    /// counted from `start` expires (`false`).
+    fn poll_lock(
+        &self,
+        file: &File,
+        path: &Path,
+        mode: LockMode,
+        start: Instant,
+        timeout: Duration,
+    ) -> Result<bool> {
         let poll_interval = Duration::from_millis(crate::runtime_defaults::LOCK_POLL_INTERVAL_MS);
 
         loop {
             match try_lock(file, mode) {
-                Ok(true) => return Ok(()),
-                Ok(false) if start.elapsed() >= self.timeout => {
-                    return Err(LockTimeout {
-                        mode,
-                        path: path.to_path_buf(),
-                        waited: self.timeout,
-                    }
-                    .into());
-                }
+                Ok(true) => return Ok(true),
+                Ok(false) if start.elapsed() >= timeout => return Ok(false),
                 Ok(false) => std::thread::sleep(poll_interval),
                 Err(e) => {
                     anyhow::bail!("IO error while trying to lock {}: {}", path.display(), e);
@@ -377,6 +593,19 @@ impl FileLocker {
             });
         None
     }
+}
+
+/// Open `leaf` in `dir` read-write, creating it, without following a link.
+fn open_in(dir: &cap_std::fs::Dir, leaf: &Path, truncate: bool) -> std::io::Result<File> {
+    let mut options = cap_std::fs::OpenOptions::new();
+    options
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(truncate);
+    options._cap_fs_ext_follow(cap_primitives::fs::FollowSymlinks::No);
+    dir.open_with(leaf, &options)
+        .map(cap_std::fs::File::into_std)
 }
 
 /// One non-blocking attempt at `mode`; `Ok(false)` means another holder blocks it.
@@ -852,8 +1081,15 @@ mod tests {
         );
     }
 
-    fn held(temp_dir: &TempDir) -> cap_std::fs::Dir {
-        cap_std::fs::Dir::open_ambient_dir(temp_dir.path(), cap_std::ambient_authority()).unwrap()
+    /// Opens `dir` ambiently on every call.
+    fn ambient_opener(dir: &Path) -> LockDirOpener {
+        let dir = dir.to_path_buf();
+        Arc::new(move || {
+            Ok(cap_std::fs::Dir::open_ambient_dir(
+                &dir,
+                cap_std::ambient_authority(),
+            )?)
+        })
     }
 
     #[test]
@@ -863,7 +1099,11 @@ mod tests {
 
         let locker = FileLocker::new(Duration::from_millis(100));
         let _guard = locker
-            .lock_exclusive_in(&held(&temp_dir), &file_path, Some("agent:test-1"))
+            .lock_exclusive_in(
+                ambient_opener(temp_dir.path()),
+                &file_path,
+                Some("agent:test-1"),
+            )
             .unwrap();
 
         // Metadata file should exist
@@ -888,7 +1128,11 @@ mod tests {
 
         {
             let _guard = locker
-                .lock_exclusive_in(&held(&temp_dir), &file_path, Some("agent:test-1"))
+                .lock_exclusive_in(
+                    ambient_opener(temp_dir.path()),
+                    &file_path,
+                    Some("agent:test-1"),
+                )
                 .unwrap();
             assert!(meta_path.exists(), "Metadata should exist while locked");
         } // Lock dropped
@@ -898,5 +1142,171 @@ mod tests {
             !meta_path.exists(),
             "Metadata file should be removed on lock release"
         );
+    }
+
+    /// Whether some caller other than the guard's holder can lock `path`.
+    fn is_free(path: &Path) -> bool {
+        FileLocker::new(EXPIRING_LOCK_WAIT)
+            .try_lock_exclusive(path)
+            .unwrap()
+            .is_some()
+    }
+
+    /// A hook that runs `step` on its first call only and counts every call.
+    fn once(step: impl FnOnce() + 'static) -> (impl FnMut() + 'static, Arc<AtomicUsize>) {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let mut step = Some(step);
+        let hook = move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+            if let Some(step) = step.take() {
+                step();
+            }
+        };
+        (hook, calls)
+    }
+
+    #[test]
+    fn test_lock_exclusive_relocks_the_current_file_when_the_entry_is_replaced_before_locking() {
+        let temp_dir = TempDir::new().unwrap();
+        let lock_path = temp_dir.path().join("test.lock");
+        let displaced = temp_dir.path().join("displaced.lock");
+        let (hook, opens) = once({
+            let (lock_path, displaced) = (lock_path.clone(), displaced.clone());
+            move || {
+                std::fs::rename(&lock_path, &displaced).unwrap();
+                std::fs::write(&lock_path, b"").unwrap();
+            }
+        });
+
+        let guard = with_open_hook(hook, || {
+            FileLocker::new(EXPIRING_LOCK_WAIT).lock_exclusive(&lock_path)
+        })
+        .unwrap();
+
+        assert_eq!(
+            opens.load(Ordering::SeqCst),
+            2,
+            "acquisition reopened the lock path"
+        );
+        assert!(guard.is_current().unwrap());
+        assert!(
+            !is_free(&lock_path),
+            "the file now at the lock path is held"
+        );
+        assert!(is_free(&displaced), "the detached file is not held");
+    }
+
+    #[test]
+    fn test_lock_exclusive_relocks_the_current_file_when_the_entry_goes_a_to_b_to_a() {
+        let temp_dir = TempDir::new().unwrap();
+        let lock_path = temp_dir.path().join("test.lock");
+        let saved_a = temp_dir.path().join("a.lock");
+        let saved_b = temp_dir.path().join("b.lock");
+        // A is swapped out for B before the open, so the open reaches B.
+        std::fs::write(&saved_a, b"").unwrap();
+        std::fs::write(&lock_path, b"").unwrap();
+        let (hook, opens) = once({
+            let (lock_path, saved_a, saved_b) =
+                (lock_path.clone(), saved_a.clone(), saved_b.clone());
+            move || {
+                std::fs::rename(&lock_path, &saved_b).unwrap();
+                std::fs::rename(&saved_a, &lock_path).unwrap();
+            }
+        });
+
+        let guard = with_open_hook(hook, || {
+            FileLocker::new(EXPIRING_LOCK_WAIT).lock_exclusive(&lock_path)
+        })
+        .unwrap();
+
+        assert_eq!(
+            opens.load(Ordering::SeqCst),
+            2,
+            "acquisition reopened the lock path"
+        );
+        assert!(guard.is_current().unwrap());
+        assert!(!is_free(&lock_path), "A, back at the lock path, is held");
+        assert!(is_free(&saved_b), "B, the file first opened, is not held");
+    }
+
+    #[test]
+    fn test_lock_exclusive_in_relocks_the_current_file_when_its_directory_is_replaced() {
+        let temp_dir = TempDir::new().unwrap();
+        let locks = temp_dir.path().join("locks");
+        let displaced = temp_dir.path().join("displaced");
+        std::fs::create_dir(&locks).unwrap();
+        let lock_path = locks.join("test.lock");
+        let (hook, _) = once({
+            let (locks, displaced) = (locks.clone(), displaced.clone());
+            move || {
+                std::fs::rename(&locks, &displaced).unwrap();
+                std::fs::create_dir(&locks).unwrap();
+            }
+        });
+
+        let guard = with_open_hook(hook, || {
+            FileLocker::new(EXPIRING_LOCK_WAIT).lock_exclusive_in(
+                ambient_opener(&locks),
+                &lock_path,
+                None,
+            )
+        })
+        .unwrap();
+
+        assert!(guard.is_current().unwrap());
+        assert!(
+            !is_free(&lock_path),
+            "the file in the current directory is held"
+        );
+        assert!(
+            is_free(&displaced.join("test.lock")),
+            "the file in the replaced directory is not held"
+        );
+    }
+
+    #[test]
+    fn test_lock_exclusive_fails_typed_when_the_entry_is_replaced_on_every_attempt() {
+        let temp_dir = TempDir::new().unwrap();
+        let lock_path = temp_dir.path().join("test.lock");
+        let opens = Arc::new(AtomicUsize::new(0));
+        let hook = {
+            let (lock_path, opens) = (lock_path.clone(), Arc::clone(&opens));
+            move || {
+                opens.fetch_add(1, Ordering::SeqCst);
+                std::fs::remove_file(&lock_path).unwrap();
+                std::fs::write(&lock_path, b"").unwrap();
+            }
+        };
+
+        let error = with_open_hook(hook, || {
+            FileLocker::new(EXPIRING_LOCK_WAIT).lock_exclusive(&lock_path)
+        })
+        .unwrap_err();
+
+        assert!(
+            error.downcast_ref::<LockFileReplaced>().is_some(),
+            "{error:#}"
+        );
+        assert_eq!(opens.load(Ordering::SeqCst), LOCK_FILE_ATTEMPTS);
+        assert!(is_free(&lock_path), "the failed acquisition holds nothing");
+    }
+
+    #[test]
+    fn test_is_current_reports_a_lock_file_replaced_after_acquisition() {
+        let temp_dir = TempDir::new().unwrap();
+        let lock_path = temp_dir.path().join("test.lock");
+        let guard = FileLocker::new(EXPIRING_LOCK_WAIT)
+            .lock_exclusive(&lock_path)
+            .unwrap();
+        assert!(
+            guard.is_current().unwrap(),
+            "nothing has replaced the file yet"
+        );
+
+        std::fs::rename(&lock_path, temp_dir.path().join("displaced.lock")).unwrap();
+        std::fs::write(&lock_path, b"").unwrap();
+
+        assert!(!guard.is_current().unwrap());
     }
 }

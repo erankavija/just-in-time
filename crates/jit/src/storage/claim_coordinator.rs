@@ -611,9 +611,9 @@ impl ClaimCoordinator {
         let order = crate::storage::guard_order::CoordinationOrderGuard::enter()
             .map_err(|error| anyhow::anyhow!("{error}"))?;
         let lock_path = self.paths.shared_jit.join("locks").join("claims.lock");
-        let (lock_dir, _) = open_control_parent(&self.paths, &lock_path, true)?;
+        let (paths, target) = (self.paths.clone(), lock_path.clone());
         let lock = self.locker.lock_exclusive_in(
-            &lock_dir,
+            Arc::new(move || open_control_parent(&paths, &target, true).map(|(dir, _)| dir)),
             &lock_path,
             Some(&self.agent_id.to_string()),
         )?;

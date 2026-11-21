@@ -215,6 +215,9 @@ impl RepoWriteLock {
     /// That is the caller reporting itself still queued rather than the lock
     /// refusing it, so callers that must tell the two apart match it with
     /// [`is_lock_timeout`](super::lock::is_lock_timeout) and may wait again.
+    /// The file lock is held on the file at the lock path when acquisition
+    /// returns, or acquisition fails with
+    /// [`LockFileReplaced`](super::lock::LockFileReplaced).
     pub fn acquire(self: &Arc<Self>) -> Result<RepoWriteGuard> {
         let predecessor_guard = self
             .predecessor
@@ -590,5 +593,36 @@ mod tests {
 
         // Unwinding dropped the guard; the lock is usable again.
         let _guard = lock.acquire().unwrap();
+    }
+
+    /// The repository lock acquires through [`FileLocker`]'s identity check:
+    /// a lock-file entry replaced before locking leaves the guard on the file
+    /// now at the path.
+    #[test]
+    fn test_acquire_holds_the_current_lock_file_when_the_entry_is_replaced_before_locking() {
+        let temp = TempDir::new().unwrap();
+        let lock = RepoWriteLock::for_storage_root(temp.path(), Duration::from_millis(1));
+        let lock_path = lock.path().unwrap().to_path_buf();
+        let mut replaced = false;
+        let hook = {
+            let lock_path = lock_path.clone();
+            move || {
+                if !std::mem::replace(&mut replaced, true) {
+                    std::fs::rename(&lock_path, lock_path.with_extension("displaced")).unwrap();
+                    std::fs::write(&lock_path, b"").unwrap();
+                }
+            }
+        };
+
+        let _guard = crate::storage::lock::with_open_hook(hook, || lock.acquire()).unwrap();
+
+        let other = RepoWriteLock::for_storage_root(temp.path(), Duration::from_millis(1));
+        assert!(
+            other
+                .acquire()
+                .err()
+                .is_some_and(|error| is_lock_timeout(&error)),
+            "the file now at the lock path is held"
+        );
     }
 }
