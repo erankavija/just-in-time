@@ -48,7 +48,6 @@ const EXEMPT: &[&str] = &["recover", "validate"];
 /// Mutating leaves that write no existing issue record, run in order against one
 /// repository.
 const NO_RECORD_WRITERS: &[(&str, &str, &str)] = &[
-    ("hooks install", OTHER, "hooks install"),
     ("init", OTHER, "init"),
     (
         "profile pack",

@@ -305,47 +305,6 @@ then act on the reason:
 
 ---
 
-## Git Hook Issues
-
-### Divergence Error
-
-**Symptom:**
-```
-error: Pre-commit hook: Global .jit/ changes require common history with main
-   Your branch has diverged from origin/main
-```
-
-**Cause:** You're modifying shared repository configuration (`.jit/`) while diverged from main.
-
-**Solution:**
-```bash
-git fetch origin
-git rebase origin/main
-git commit  # Retry
-```
-
-### Hook Not Running
-
-**Symptom:** Hooks don't enforce anything.
-
-**Cause:** The hook isn't installed or enforcement is off. The hook checks only
-branch divergence on shared configuration. Lease enforcement occurs during
-issue writes; a hand edit is not caught at commit. See the
-[Configuration Reference](../reference/configuration.md#enforce_leases).
-
-**Solution:**
-1. Install hooks:
-   ```bash
-   jit hooks install
-   ```
-2. Enable enforcement in `.jit/config.toml`:
-   ```toml
-   [worktree]
-   enforce_leases = "strict"  # or "warn"
-   ```
-
----
-
 ## Worktree Issues
 
 ### Worktree Not Detected

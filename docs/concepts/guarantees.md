@@ -239,7 +239,6 @@ Issue assignment (`jit issue update --assignee` / `jit issue claim` / `jit issue
 **What requires git:**
 
 ❌ `jit claim acquire` / `release` / `renew` / `heartbeat` / `status` / `list` / `force-evict` - Advisory work leases (`RequiresGitError`, exit code 10)\
-❌ `jit hooks install` - Installs hooks in a Git checkout (`REQUIRES_GIT`, exit code 10; `@/charter/D-24`)\
 ❌ Document asset validation from Git history
 
 **Fallback behavior:**

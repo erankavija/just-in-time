@@ -173,11 +173,11 @@ through the wrong command:
 | `jit issue edit <id>` | `jit issue update <id>` |
 
 One flag hints the same way. `jit validate --divergence` (exit code 2) names
-both commands that word could mean:
+the command that reports membership divergence:
 
 ```
 $ jit validate --divergence
-Error: `--divergence` is not a `jit validate` flag. Use `jit validate --branch-drift` for git branch drift, or `jit query divergence` for membership labels the DAG does not back.
+Error: `--divergence` is not a `jit validate` flag. Use `jit query divergence` for membership labels the DAG does not back.
 ```
 
 ## Global Options
@@ -2072,7 +2072,7 @@ jit validate <ID> --explain
 jit validate <ID> --rule <RULE>
 jit validate --scope <ID>
 jit validate --fix [--dry-run]
-jit validate --branch-drift [--leases]
+jit validate --leases
 ```
 
 | Mode | What it does |
@@ -2083,12 +2083,11 @@ jit validate --branch-drift [--leases]
 | `--explain` | Per-rule outcome for one issue: which selectors matched, and `PASS`/`FAIL`/`SKIP` for each rule with the reason a skipped selector did not apply. Requires an issue id. |
 | `--scope <ID>` | Reports the findings of the issues in a container's transitive dependency closure, bounded at its template's breakdown node, excluding whole-repository rules. Shaped as a deterministic gate checker: exit `4` on any error-severity finding, `0` when clean ([exit-code reference](exit-codes.md#command-specific-mappings)). |
 | `--fix` | Publish every automatic rule/graph/state fix and derived-state repair through one mutation, then report over the fixed repository as plain `validate` does, exit status included, whether or not a fix applied. `--dry-run` reports what would be fixed and writes nothing. See [repairs](worktree-validate.md#repairs). |
-| `--branch-drift` | Check that `origin/main` is an ancestor of the current branch. Requires the `git` executable on `PATH` and a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)). |
 | `--leases` | Check lease records for expiry and references to missing worktrees or issues. Plain validation does not check leases. |
 
-Under `--branch-drift` and `--leases`, the report prints a line for each passed
-check and the details of each failed check; `error.details.validations` keeps
-each check's `valid` and `message`, and the summary names the failed checks
+Under `--leases`, the report prints a line when the check passes and its
+details when it fails; `error.details.validations` keeps
+the check's `valid` and `message`, and the summary names the failed check
 ([failure contract](#cli-json-contracts)).
 
 The per-issue, `--rule`, `--explain`, and `--scope` modes are views: selections
@@ -2101,23 +2100,20 @@ missing unpinned documents warn for a relocated code checkout and fail without
 one; pinned references retain their commit-based validation.
 
 **Mode exclusivity.** `--scope` may not be combined with a positional id or with
-`--fix`/`--branch-drift`/`--leases`/`--explain`/`--rule`. `--rule` requires a
-positional id and may not be combined with `--fix`/`--branch-drift`/`--leases`/
-`--explain`. `--fix`, `--branch-drift`, and
-`--leases` are repository-wide, so combining any of them with a positional id is
+`--fix`/`--leases`/`--explain`/`--rule`. `--rule` requires a
+positional id and may not be combined with `--fix`/`--leases`/`--explain`.
+`--fix` and `--leases` are repository-wide, so combining either with a positional id is
 a usage error rather than a silently ignored argument. `--dry-run` requires
 `--fix`.
 
-**Two distinct concepts.** `--branch-drift` is about git: it asks whether the
-current branch still sits on top of `origin/main`. Membership divergence is
-about the work graph: a membership label the DAG does not back, reported by
-[`jit query divergence`](#membership-divergence-jit-query-divergence) and
+**Membership divergence.** A membership label the DAG does not back is reported
+by [`jit query divergence`](#membership-divergence-jit-query-divergence) and
 mirrored in this command's advisory `divergence_count`.
 
 Every successful JSON validation mode emits its normal mode-specific report. A
 failing invocation emits the canonical error envelope and retains that same
 report under `error.details`. This applies to whole-repository, per-issue,
-`--explain`, `--scope`, `--rule`, `--fix`, `--branch-drift`, and `--leases` validation. For example,
+`--explain`, `--scope`, `--rule`, `--fix`, and `--leases` validation. For example,
 a whole-repository rule failure reports:
 
 ```json
@@ -2463,31 +2459,6 @@ run that ended, carrying its `exit_code`), or `error` (a start, stop, or status
 operation that failed, carrying an accompanying `error` message field).
 `web_ui_source` is `embedded` or `filesystem`, per where the UI assets were
 served from.
-
-## Git Hook Commands
-
-### `jit hooks install`
-
-Copy the hook templates into the `hooks/` directory of the selected repository's common git directory and make them executable.
-
-```bash
-jit hooks install
-```
-
-One hook is installed: `pre-commit` validates branch divergence before a commit.
-An existing hook of the same name is left in place and reported as skipped.
-Lease enforcement occurs during issue writes; a hand edit is not caught at
-commit. See the [Configuration Reference](configuration.md#enforce_leases).
-
-JSON returns `{hooks_dir, installed, skipped, message}`. Failures use the shared
-error classifier, which determines the envelope code and process exit status.
-
-Enforcement strictness is configuration, set in `.jit/config.toml`:
-
-```toml
-[worktree]
-enforce_leases = "strict"
-```
 
 ## Configuration
 

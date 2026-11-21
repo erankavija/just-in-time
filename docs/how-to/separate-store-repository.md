@@ -156,9 +156,6 @@ leaving out machine-local files (locks, `tmp/`, `control/`, `worktree.json`,
 the server log and pid file), then merges `my-feature` into the current branch. The code
 repository receives the merge and no tracker commit.
 
-`jit hooks install` refuses in this layout, so no jit hook guards store
-commits.
-
 ## Hold Dependents Until Merge
 
 In this layout an issue's gates are evaluated against the invoking checkout, so

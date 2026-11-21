@@ -26,7 +26,6 @@ mod emit;
 pub mod failure;
 pub mod gate;
 mod graph;
-pub mod hooks;
 mod init;
 mod issue;
 mod item;

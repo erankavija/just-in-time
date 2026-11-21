@@ -265,18 +265,6 @@ pub(crate) fn drive_recorded_failure(
     drive_recorded_failure_from(invocation, None)
 }
 
-pub(crate) fn drive_named_failure_with_args(path: &str, argv: Vec<String>) -> ForcedFailure {
-    let invocation = failure_lever_registry()
-        .arms
-        .into_iter()
-        .find_map(|lever| match lever {
-            FailureLever::Invocation(invocation) if invocation.path == path => Some(invocation),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("failure-lever registry has no invocation `{path}`"));
-    drive_recorded_failure_from_args(&invocation, None, &argv)
-}
-
 fn drive_recorded_failure_from(
     invocation: &super::failure_lever_registry::FailureLeverInvocation,
     init_baseline: Option<&Path>,
@@ -923,27 +911,32 @@ fn test_failure_probe_fixture_names_arms_from_registry() {
 
 #[test]
 fn test_failure_probe_fixture_keeps_git_absent_from_inheriting_tmp_ancestor() {
-    match drive_named_failure("hooks install") {
-        RecordedFailure::Invoked(result) => {
-            assert!(!result.status.success());
-            let envelope: serde_json::Value = serde_json::from_slice(&result.stdout)
-                .expect("git-absent hook probe emits a JSON error envelope");
-            assert_eq!(envelope["error"]["code"], "REQUIRES_GIT");
-            assert_eq!(result.status.code(), Some(10));
-            let message = envelope["error"]["message"].as_str().unwrap();
-            assert!(message.contains("git init"));
+    let invocation = super::failure_lever_registry::FailureLeverInvocation {
+        path: "claim status".to_owned(),
+        argv: vec!["claim".to_owned(), "status".to_owned(), "--json".to_owned()],
+        setup: vec!["init".to_owned(), "git:absent".to_owned()],
+        setup_notes: None,
+        expected_failure: "This command requires a git repository".to_owned(),
+        expected_code: ErrorCode::RequiresGit,
+    };
+    let result = drive_recorded_failure(&invocation);
+    assert!(!result.status.success());
+    let envelope: serde_json::Value = serde_json::from_slice(&result.stdout)
+        .expect("git-absent probe emits a JSON error envelope");
+    assert_eq!(envelope["error"]["code"], "REQUIRES_GIT");
+    assert_eq!(result.status.code(), Some(10));
+    let message = envelope["error"]["message"].as_str().unwrap();
+    assert!(message.contains("git init"));
 
-            let human = drive_named_failure_with_args(
-                "hooks install",
-                vec!["hooks".to_owned(), "install".to_owned()],
-            );
-            assert!(!human.status.success());
-            assert_eq!(human.status.code(), result.status.code());
-            assert_eq!(
-                String::from_utf8(human.stderr).unwrap(),
-                format!("Error: {message}\n")
-            );
-        }
-        RecordedFailure::Exempt { .. } => panic!("hooks install has a recorded invocation"),
-    }
+    let human = drive_recorded_failure_from_args(
+        &invocation,
+        None,
+        &["claim".to_owned(), "status".to_owned()],
+    );
+    assert!(!human.status.success());
+    assert_eq!(human.status.code(), result.status.code());
+    assert_eq!(
+        String::from_utf8(human.stderr).unwrap(),
+        format!("Error: {message}\n")
+    );
 }

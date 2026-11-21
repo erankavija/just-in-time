@@ -221,26 +221,6 @@ fn test_validate_json_rule_failure_emits_one_registered_envelope() {
 }
 
 #[test]
-fn test_validate_json_branch_drift_failure_emits_one_registered_envelope() {
-    let repository = JitCli::initialised().unwrap();
-
-    let output = repository
-        .command(["validate", "--branch-drift", "--json"])
-        .output()
-        .expect("run branch-drift failure fixture");
-
-    let (envelope, code) = parse_single_error(&output);
-    assert_eq!(code, ErrorCode::ValidationFailed);
-    assert!(!output.status.success());
-    assert_eq!(envelope["error"]["details"]["valid"], false);
-    assert_eq!(
-        envelope["error"]["details"]["validations"][0]["validation"],
-        "branch_drift"
-    );
-    assert!(output.stderr.is_empty());
-}
-
-#[test]
 fn test_startup_repository_not_found_json_emits_envelope() {
     let cli = JitCli::uninitialised().unwrap();
 

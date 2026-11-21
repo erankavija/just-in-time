@@ -351,12 +351,11 @@ fn invoke_apply_prospective_cycle(json: bool) -> Vec<Output> {
 }
 
 /// `jit validate` on repository-integrity findings, error-severity rule
-/// findings, branch drift and invalid leases: the one `validate` row covers all.
+/// findings and invalid leases: the one `validate` row covers all.
 fn invoke_validate(json: bool) -> Vec<Output> {
     [
         invoke_validate_integrity,
         invoke_validate_rule_findings,
-        invoke_validate_branch_drift,
         invoke_validate_leases,
     ]
     .iter()
@@ -410,12 +409,6 @@ fn invoke_validate_rule_findings(json: bool) -> Vec<Output> {
         output_in_form(&cli, &["validate", &id], json),
         output_in_form(&cli, &["validate", &id, "--explain"], json),
     ]
-}
-
-/// `jit validate --branch-drift`; with no git upstream the check cannot succeed.
-fn invoke_validate_branch_drift(json: bool) -> Vec<Output> {
-    let cli = JitCli::initialised().unwrap();
-    vec![output_in_form(&cli, &["validate", "--branch-drift"], json)]
 }
 
 /// `jit validate --leases` over a malformed lease record, so lease validation
@@ -563,10 +556,7 @@ fn invoke_issue_delete_unconfirmed(json: bool) -> Vec<Output> {
 /// Git-required command families reject an initialized repository without Git.
 fn invoke_commands_without_git(json: bool) -> Vec<Output> {
     let cli = JitCli::initialised().unwrap();
-    [["claim", "status"], ["hooks", "install"]]
-        .into_iter()
-        .map(|args| output_in_form(&cli, &args, json))
-        .collect()
+    vec![output_in_form(&cli, &["claim", "status"], json)]
 }
 
 fn invoke_profile_conflict(command: &str, json: bool) -> Vec<Output> {
@@ -715,7 +705,7 @@ row_bindings! {
     test_command_exit_codes_unsupported_format_emits_10: ("*", 10, false) => invoke_unsupported_format;
     test_command_exit_codes_expired_lock_wait_emits_11: ("*", 11, false) => invoke_expired_lock_wait;
     test_command_exit_codes_broken_pipe_emits_141: ("*", 141, true) => invoke_broken_pipe;
-    test_command_exit_codes_commands_without_git_emit_10: ("claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict, hooks install", 10, false) => invoke_commands_without_git;
+    test_command_exit_codes_commands_without_git_emit_10: ("claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict", 10, false) => invoke_commands_without_git;
     test_command_exit_codes_apply_and_dep_add_cycle_emit_4: ("apply, dep add", 4, false) => invoke_apply_and_dep_add_cycle;
     test_command_exit_codes_profile_pack_occupied_output_emits_6: ("profile pack", 6, false) => invoke_profile_pack_occupied_output;
     test_command_exit_codes_issue_status_pending_gate_emits_4: ("issue status", 4, true) => invoke_issue_status_pending_gate;
