@@ -13,12 +13,28 @@
 # Exit: 0 every enforced scenario within threshold; 1 an enforced scenario over threshold, a fixture
 # failing `jit validate`, a failing verdict self-check or a build error in the code; 2 usage;
 # 75 the environment cannot measure or build (no python3, /proc/self/io, perf_event_open, git,
-# rsync or cargo; out of disk space or network while building).
+# rsync or cargo; out of disk space, network or a compiler wrapper that cannot run while building).
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(dirname -- "$here")
 usage() { sed -n '6,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+# A build failure the compiler wrapper caused is the environment's: an empty crate that fails with the
+# configured wrappers and builds without them (the probe of scripts/cargo-ci.sh) means no source error.
+compiler_runs() {
+  local probe ok=0
+  probe=$(mktemp -d) || return 1
+  mkdir "$probe/src" && : >"$probe/src/lib.rs"
+  printf '[workspace]\n\n[package]\nname = "cost-slope-probe"\nversion = "0.0.0"\nedition = "2021"\n' >"$probe/Cargo.toml"
+  local -a check=(cargo check --manifest-path "$probe/Cargo.toml" --target-dir "$probe/target")
+  if ! CARGO_INCREMENTAL=0 "${check[@]}" >/dev/null 2>&1 &&
+    RUSTC_WRAPPER='' RUSTC_WORKSPACE_WRAPPER='' CARGO_INCREMENTAL=0 "${check[@]}" >/dev/null 2>&1; then
+    ok=1
+  fi
+  rm -rf "$probe"
+  return "$ok"
+}
 
 binary="" helper_args=()
 while (($#)); do
@@ -46,7 +62,8 @@ else
   started=$(date +%s.%N)
   if ! (cd "$root" && cargo build --release --locked -p jit) >"$log" 2>&1; then
     tail -n 30 "$log" >&2
-    if grep -Eq 'No space left on device|os error 28|failed to download|Could not resolve host|spurious network error' "$log"; then
+    if grep -Eq 'No space left on device|os error 28|failed to download|Could not resolve host|spurious network error' "$log" ||
+      ! compiler_runs; then
       echo "cost-slope: build failed for environment reasons (exit 75)" >&2
       exit 75
     fi
