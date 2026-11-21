@@ -1420,7 +1420,7 @@
       "situation": "holistic-review F1 (high, blocking) found REQ-09 unmet: dev/active/fdb039ee-modular-document-rendering.md, owned by terminal story fdb039ee of terminal container 41d07c6b outside this epic's subtree, was never archived. The container previewed eligible but its only action was retain, because the document reference carried a commit pin written by fe7667ed when that issue structure was created - no recorded purpose, and no committed script reads the path. REQ-09 states no commit-pin exception.",
       "options": "1) unpin then execute, relocating the artifact; 2) execute as-is, which runs the mechanism but moves nothing and would likely re-raise the finding; 3) amend REQ-09 to except a pinned reference.",
       "recommendation": "1 - the pin is incidental rather than deliberate, it is the only reading under which the artifact is genuinely archived, and it leaves the criterion unamended.",
-      "resolution": "Owner chose 1. Filed d8d7f317 inside the epic, unpinned, executed. Artifact at .jit/docs/41d07c6b-usability/active/fdb039ee-modular-document-rendering.md with an identical blob, reference relinked, 41d07c6b retired to archived, jit validate passes. The REQ-09 population re-derived after the run is 0."
+      "resolution": "Owner chose 1. Filed d8d7f317 inside the epic, unpinned, executed. Artifact at .jit/docs/41d07c6b-usability/fdb039ee-modular-document-rendering.md with an identical blob, reference relinked, 41d07c6b retired to archived, jit validate passes. The REQ-09 population re-derived after the run is 0."
     }
   ],
   "rework_counts": {

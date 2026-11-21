@@ -54,7 +54,7 @@ that population, so it is counted rather than exempted.
 
 | path | what happened |
 |---|---|
-| `dev/active/planning-bracket-showcase/themes/gruvbox.css` | relocated by the re-run of container `2fbd2a82` and now at `.jit/docs/2fbd2a82-planning-bracket/active/planning-bracket-showcase/themes/gruvbox.css`, recorded in `dev/active/8e071e18-dev-artifact-layout/disposition-showcase-theme.md` |
+| `dev/active/planning-bracket-showcase/themes/gruvbox.css` | relocated by the re-run of container `2fbd2a82` and now at `.jit/docs/2fbd2a82-planning-bracket/planning-bracket-showcase/themes/gruvbox.css`, recorded in `dev/active/8e071e18-dev-artifact-layout/disposition-showcase-theme.md` |
 
 Its former parent directory `dev/active/planning-bracket-showcase/themes` is now empty. Git records
 no empty directory, so it is absent from a checkout built from the committed tree while the path

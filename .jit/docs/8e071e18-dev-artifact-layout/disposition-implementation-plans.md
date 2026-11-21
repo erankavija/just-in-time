@@ -36,16 +36,16 @@ development root beneath the container's directory in the archive.
 
 | path | disposition | location |
 |---|---|---|
-| `dev/active/bulk-operations-plan.md` | archived location | `.jit/docs/14303b30-phase5-2/active/bulk-operations-plan.md` |
-| `dev/active/config-consolidation-plan.md` | archived location | `.jit/docs/5fe00921-production-stability/active/config-consolidation-plan.md` |
-| `dev/active/dependency-display-improvements-plan.md` | archived location | `.jit/docs/9d427a6b-production-polish/active/dependency-display-improvements-plan.md` |
-| `dev/active/gate-modification-flags-plan.md` | archived location | `.jit/docs/14303b30-phase5-2/active/gate-modification-flags-plan.md` |
-| `dev/active/gate-presets-implementation-plan.md` | archived location | `.jit/docs/9d427a6b-production-polish/active/gate-presets-implementation-plan.md` |
-| `dev/active/json-output-standardization-plan.md` | archived location | `.jit/docs/9d427a6b-production-polish/active/json-output-standardization-plan.md` binds; a second archived copy stands at `.jit/docs/14303b30-phase5-2/active/json-output-standardization-plan.md` |
-| `dev/active/multi-issue-bulk-operations-plan.md` | archived location | `.jit/docs/5fe00921-production-stability/active/multi-issue-bulk-operations-plan.md` |
-| `dev/active/quiet-mode-plan.md` | archived location | `.jit/docs/14303b30-phase5-2/active/quiet-mode-plan.md` |
-| `dev/active/snapshot-export-implementation-plan.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/active/snapshot-export-implementation-plan.md` |
-| `dev/active/transitive-reduction-validation-plan.md` | archived location | `.jit/docs/5fe00921-production-stability/active/transitive-reduction-validation-plan.md` |
+| `dev/active/bulk-operations-plan.md` | archived location | `.jit/docs/14303b30-phase5-2/bulk-operations-plan.md` |
+| `dev/active/config-consolidation-plan.md` | archived location | `.jit/docs/5fe00921-production-stability/config-consolidation-plan.md` |
+| `dev/active/dependency-display-improvements-plan.md` | archived location | `.jit/docs/9d427a6b-production-polish/dependency-display-improvements-plan.md` |
+| `dev/active/gate-modification-flags-plan.md` | archived location | `.jit/docs/14303b30-phase5-2/gate-modification-flags-plan.md` |
+| `dev/active/gate-presets-implementation-plan.md` | archived location | `.jit/docs/9d427a6b-production-polish/gate-presets-implementation-plan.md` |
+| `dev/active/json-output-standardization-plan.md` | archived location | `.jit/docs/9d427a6b-production-polish/json-output-standardization-plan.md` binds; a second archived copy stands at `.jit/docs/14303b30-phase5-2/json-output-standardization-plan.md` |
+| `dev/active/multi-issue-bulk-operations-plan.md` | archived location | `.jit/docs/5fe00921-production-stability/multi-issue-bulk-operations-plan.md` |
+| `dev/active/quiet-mode-plan.md` | archived location | `.jit/docs/14303b30-phase5-2/quiet-mode-plan.md` |
+| `dev/active/snapshot-export-implementation-plan.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/snapshot-export-implementation-plan.md` |
+| `dev/active/transitive-reduction-validation-plan.md` | archived location | `.jit/docs/5fe00921-production-stability/transitive-reduction-validation-plan.md` |
 
 The owning issue behind each row, and the run that produced each location, are the corresponding
 `move` and `copy` rows of `archive-run-evidence.md`.

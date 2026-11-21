@@ -663,7 +663,7 @@ Impl blocks narrow `S` in three ways:
 - No prior study on splitting `CommandExecutor`, capability traits, `[lints]`, or extracting the harness. The only hits are the df129d9e entry in `.jit/docs/9db27a3a-v1-0/9db27a3a-progress.json:194` and an unrelated profiles brief.
 - `dev/TESTING.md:81-162` and `dev/archive/4b7c06d0-test-suite-performance/TESTING.md:83-143` document the `#[path = "../common/harness.rs"] mod harness;` convention. REQ-07 must sweep that prose in `dev/TESTING.md`.
 - `dev/benchmarks/rust-build-budgets/README.md` derives the three budgets. Its rule is "declared once in the script, derived here", so a new `main.rs` ceiling must add its derivation there too.
-- `.jit/docs/f1dc843a-redo-mutations/active/footprint.py` counts net production lines per commit and per task. It excludes `*_tests.rs`, `#[cfg(test)] mod x;` files and brace-matched `#[cfg(test)]` items. It does not report per-module totals, and it keeps comments and blank lines.
+- `.jit/docs/f1dc843a-redo-mutations/footprint.py` counts net production lines per commit and per task. It excludes `*_tests.rs`, `#[cfg(test)] mod x;` files and brace-matched `#[cfg(test)]` items. It does not report per-module totals, and it keeps comments and blank lines.
 - `dev/active/df129d9e-rust-code-quality/` exists and is empty.
 - No line counter is installed (`tokei`, `scc`, `cloc` are absent).
 

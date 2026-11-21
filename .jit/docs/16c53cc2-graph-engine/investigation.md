@@ -127,11 +127,11 @@ REQ-07 status: graph rule evaluation and scoped-bracket resolution are done. Onl
   - Rulings in its description: graph rule neighbour resolution goes through the reverse index; id/prefix resolution has one indexed form on `IssueIndex`; `require_issue_in_capture` goes through `IdIndex`.
   - Commits: `fb38ed248` ("one traversal": `IssueView::reach` over `traverse_with`) and `be754ee04` (`bracket_scope_ids` and selection through one index).
   - Evidence: `dev/benchmarks/cost-evidence-45d0a971/README.md:91` (graph-rule smoke).
-- **b697a3f7** completion report: `.jit/docs/b697a3f7-one-mutation-path/active/b697a3f7-one-mutation-path/completion-report.md:30` lists e7635f2f and 6a19e93f under REQ-22.
+- **b697a3f7** completion report: `.jit/docs/b697a3f7-one-mutation-path/b697a3f7-one-mutation-path/completion-report.md:30` lists e7635f2f and 6a19e93f under REQ-22.
 - **45d0a971** harness: `scripts/benchmark-cost-evidence.sh`. Its `dep` scenario times `jit dep add` against declaration size, not graph size.
 - **ea7c70e5** (backlog; planning node 5bf8117c `ready`; breakdown a58224a2) is the cost-slope harness, one gate measuring $c(10N)/c(N)$. The harness is not yet on main (no `scripts/benchmark-slope*`). Manifest key `cost-slope-harness` in ea7c70e5's draft breakdown delivers it, together with the `dev/benchmarks/cost-slope/` scenario format. Its investigation, `.jit/docs/ea7c70e5-cost-gate/investigation.md` (§1b, §4c), records the measured main-branch slopes. Its Notes declare `graph/`, `validation/graph.rs` and `commands/dependency.rs` out of scope and say the gate enforces only the scenarios that pass at main, with 16c53cc2 tightening the rest.
-- `.jit/docs/9876a23a-one-validation-report/active/investigation.md:300,475` defers graph queries to 16c53cc2.
-- `.jit/docs/2195c98f-semantic-types/active/plan.md:417` (DEC-05) leaves evaluation algorithms to 16c53cc2.
+- `.jit/docs/9876a23a-one-validation-report/investigation.md:300,475` defers graph queries to 16c53cc2.
+- `.jit/docs/2195c98f-semantic-types/plan.md:417` (DEC-05) leaves evaluation algorithms to 16c53cc2.
 - No study or decision document on traversal unification exists under `dev/studies` or `dev/architecture`.
 
 ## Consumer sweep

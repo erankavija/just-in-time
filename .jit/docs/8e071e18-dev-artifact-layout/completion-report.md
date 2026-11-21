@@ -67,7 +67,7 @@ its document reference carried a commit pin written by `fe7667ed` when that issu
 created, with no recorded purpose and no script reading the path. REQ-09 states no commit-pin
 exception. Escalated (E19); the owner chose to unpin and execute rather than amend the criterion.
 `d8d7f317` did so: the artifact is now at
-`.jit/docs/41d07c6b-usability/active/fdb039ee-modular-document-rendering.md` with an identical
+`.jit/docs/41d07c6b-usability/fdb039ee-modular-document-rendering.md` with an identical
 blob, its reference relinked, and the population REQ-09 ranges over re-derived to zero.
 
 **REQ-06.** `jit doc conformance` resolved an owner only from a filename's short-id prefix and passed

@@ -76,7 +76,7 @@ The Background misses six facts:
 
 ## 2. Prior-art sweep
 
-- `.jit/docs/4b7c06d0-test-suite-performance/active/plan.md` (Archived): origin of the `suite-clock`, `nextest-reporter-evidence`, and `suite-timing-evidence` contracts.
+- `.jit/docs/4b7c06d0-test-suite-performance/plan.md` (Archived): origin of the `suite-clock`, `nextest-reporter-evidence`, and `suite-timing-evidence` contracts.
 - `dev/benchmarks/rust-build-budgets/README.md` (`0708d692`): derives the three limits. Warm clocks were 24,171/22,437/21,841 ms. The first run after clearing the fixture cache was 29,726 ms. That 5.5–8 s difference is the cold-key cost REQ-11 addresses.
 - `dev/benchmarks/applied-profile-baselines-ae17798d/` (`ae17798d`, Done): introduced the nextest setup recipes and their named-test filters.
 - `dev/benchmarks/ephemeral-nextest-receipts-4ee95d17/` (Rejected, `no_change`): measured setup scripts summing to about 10.6 s at the time. Today a warm cache takes 0.54 s for all three.

@@ -153,7 +153,7 @@ Each failure is removed by a named D-8 Consequence. **Premise holds.**
 - **Charter D-8** (`dev/vision/9db27a3a-charter.md:145-186`, revised 2026-10-15 in commit 2917cf319). Index line at :31, mirrored at `AGENTS.md:110` and `CLAUDE.md:110`.
 - **c639cfb5** (archived) built the machinery D-8 deletes.
   - REQ-05: records. REQ-07: three-way reconfigure/upgrade. REQ-13: capture. REQ-14: pack/add.
-  - `.jit/docs/c639cfb5-jit-profiles-complete/active/plan.md:39-128` is the contract list (selector, graph, ownership composition, applied record, three-way decision, capture tree, package archive); :217-232 is the decision table.
+  - `.jit/docs/c639cfb5-jit-profiles-complete/plan.md:39-128` is the contract list (selector, graph, ownership composition, applied record, three-way decision, capture tree, package archive); :217-232 is the decision table.
   - `c639cfb5-research.md` §5 (:468-590) argues for one source-neutral pipeline and one tagged selector. That is the prior design REQ-06 restores.
 - **9b7b5f9c** (archived): MVP with the minimal `.jit/profiles/` record (REQ-05).
 - **42c8c9c1** (done): ownership claims, aggregate publication, three-way reconfigure/upgrade. Children 7156f64b and 9a81ab12.

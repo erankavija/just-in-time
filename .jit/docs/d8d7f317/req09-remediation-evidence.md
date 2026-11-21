@@ -41,7 +41,7 @@ then reported it as `[HEAD]` rather than pinned.
 | execution | `2 publication(s), 1 reference change(s), 1 source deletion(s)`, exit 0 |
 
 Afterwards the artifact is at
-`.jit/docs/41d07c6b-usability/active/fdb039ee-modular-document-rendering.md`, the source is
+`.jit/docs/41d07c6b-usability/fdb039ee-modular-document-rendering.md`, the source is
 absent, the `.jit-container` marker holds `41d07c6b-24ff-4d4d-8f7f-56daba93bfd7`, the document
 reference resolves to the new path, and `41d07c6b` retired to `archived`.
 

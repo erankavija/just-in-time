@@ -635,7 +635,7 @@ REQ-02's acceptance test — it already asserts the negative on this exact block
   decision**, not a bug fix. The plan should say so; `a9b5dd08` passed `code-review` and
   `doc-review`. Its REQ-03 (freeze the name at first archive) and REQ-04 (adopt legacy id-only
   directories with no migration) are what make the single rename safe.
-- **`.jit/docs/7d3a3a47/active/7d3a3a47-plan.md`** — the archival mechanism's own design.
+- **`.jit/docs/7d3a3a47/7d3a3a47-plan.md`** — the archival mechanism's own design.
   **D-12** (`:90-109`): the destination is one container-owned directory mirroring the
   repository-relative source subtree — rationale is relative-offset preservation,
   collision-freedom, and invertibility for rerun convergence. **D-21** (`:766-773`): archival

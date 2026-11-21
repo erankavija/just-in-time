@@ -333,7 +333,7 @@ during implementation.
 
 **The repository already lived through, and partly fixed, this exact class of problem once
 before, via a different mechanism than a worktree write-refusal.**
-`.jit/docs/4a00b2b0-agent-validation/studies/worktree-merge-analysis.md` (2026-02-17) is a
+`.jit/docs/4a00b2b0-agent-validation/worktree-merge-analysis.md` (2026-02-17) is a
 first-hand friction report from an early two-agent worktree session: "Issue state changes
 (.jit/) are conflict magnets" — both agents wrote the same issue JSON, one claiming it, one
 completing it; "Forgotten `.jit/` commits create a second merge round" — issue state updates
@@ -391,7 +391,7 @@ for where and how a REQ-01 guard should be implemented — see §5.
 
 **No prior design note prohibits restore-vs-capture guidance in JSON errors (REQ-04); the
 prior profile-lifecycle epic's own documents anticipate exactly this kind of follow-on
-work.** `.jit/docs/c639cfb5-jit-profiles-complete/active/plan.md:20-35,48-53,94-105,217-231`
+work.** `.jit/docs/c639cfb5-jit-profiles-complete/plan.md:20-35,48-53,94-105,217-231`
 defines the delivered typed three-way conflict/decision model and requires coordinated
 updates across schema/MCP/tests/docs for any structural change — i.e., the plan for REQ-04
 should expect to touch the generated schema, the MCP bridge, and the profile test suite

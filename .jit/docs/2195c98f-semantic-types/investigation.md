@@ -68,7 +68,7 @@ On-disk data check (this repository): all 1,185 issue records, every `dependenci
 - `dev/active/842b0ac6-greenfield-cutover/plan.md:169` DEC-domain-path: domain types resolve only as `crate::domain::<Type>`; new types follow it. `:168` DEC-backfill-parse: the backfill tag is skipped by `parse_known_events`'s unknown-tag rule. `:191` DEC-follow-ups: archive short-id destination fallback (`artifact_classifier.rs:417-431`, `storage/artifact_planning.rs:27-75`, `commands/archive.rs:203-224`) was reported, not planned. `:197`: 16d63038 overlaps `IssueStore` edits with `remove-read-lock-sidecar-sweep`.
 - `dev/active/842b0ac6-greenfield-cutover/investigation.md:131`: agent id is a validated-then-discarded `String`; typing deferred to this epic. `:546`: `flatten` is used in `visualization.rs`, `output.rs`, `claim_coordinator.rs`.
 - `.jit/docs/b80e3c70-v1-release/handoff-4.md:43-44`: short-id prefix must not be treated as equivalent to a full container slug.
-- `.jit/docs/7095769d-code-smell-cleanup/active/7095769d-smell-hunt-report.md:29`: introduced `read_worktree_id` (now `storage/worktree_identity.rs:217`).
+- `.jit/docs/7095769d-code-smell-cleanup/7095769d-smell-hunt-report.md:29`: introduced `read_worktree_id` (now `storage/worktree_identity.rs:217`).
 - a122b9b3 (Rejected, `resolution:ill-planned`): earlier attempt at mechanical semantic-type enforcement. No dev/ doc records an `IssueId` design.
 - `storage/reference.rs:56` const-asserts `SHORT_ID_LENGTH >= MIN_ID_PREFIX_LENGTH`; `:517-527` projects both into the storage reference page; `:765-790` test `test_full_id_resolves_only_in_canonical_form` asserts today's case/hyphen behaviour, which 16d63038 flips.
 
@@ -388,7 +388,7 @@ Tally: 19 background claims in scope, all checked: 0 already-done, 18 valid-and-
   - REQ-04 §4 at `:600-606` recommends typed `Raw*` structs with `deny_unknown_fields` that keep the table payload.
   - Open decision 4 at `:883-885` defers full payload typing "to a semantic-types refactor", which is this epic's REQ-16.
   - REQ-09 at `:689-729` recommends exact-match state parsing. Its open decision 2 (`:877-879`) leaves `Priority::from_str` case folding to this epic.
-- `.jit/docs/a2546471-json-error-contract/active/investigation-guard-docs.md:470-500` records the `ErrorCode` conversion from a struct of constants to an enum with a hand-written `ALL` and `as_str`. That produced today's `output.rs:770-830` pattern: a hand-written table plus a schemars conformance test. No study evaluated strum or a macro.
+- `.jit/docs/a2546471-json-error-contract/investigation-guard-docs.md:470-500` records the `ErrorCode` conversion from a struct of constants to an enum with a hand-written `ALL` and `as_str`. That produced today's `output.rs:770-830` pattern: a hand-written table plus a schemars conformance test. No study evaluated strum or a macro.
 - `.jit/docs/b80e3c70-v1-release/handoff-4.md:49`: a122b9b3, which tried to enforce semantic types mechanically, was Rejected as `ill-planned` for an overbroad enforcement promise. This epic should not promise a grep-style enforcement check.
 - No other `dev/` or `docs/` study covers these vocabularies, `HierarchyConfig` construction, or the typing of graph-assertion tables.
 

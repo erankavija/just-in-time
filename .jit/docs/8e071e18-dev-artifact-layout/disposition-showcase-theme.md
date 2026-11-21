@@ -22,7 +22,7 @@ discovery never saw it.
 
 ## Disposition: archived location
 
-`.jit/docs/2fbd2a82-planning-bracket/active/planning-bracket-showcase/themes/gruvbox.css`
+`.jit/docs/2fbd2a82-planning-bracket/planning-bracket-showcase/themes/gruvbox.css`
 
 Reached through the mechanism rather than by hand, per
 `@/issue/8e071e18/decision/D-10`. The missing reference was added to `2fbd2a82` and

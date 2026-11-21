@@ -1672,7 +1672,7 @@
     },
     {
       "subject": "three enforced build budgets rest on obsolete measurements",
-      "detail": "scripts/rust-build-budget.sh:34-37 states that the justification for MAX_INTEGRATION_TARGETS=12, MAX_EXECUTABLE_BYTES=2 GiB and MAX_TEST_SUITE_SECONDS=30 lives in .jit/docs/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md, not in the script. The owner confirmed on 2026-08-13 that every measurement in that document is obsoleted by the test-suite speedup work: it records 92 GiB target/, 19 GiB incremental, 140 integration targets and 712 executables, against a current 10 targets and 14 executables. scripts/cargo-ci.sh:152 and dev/TESTING.md:288 cite it as well. Five sites justify enforced constants with evidence that no longer describes the tree (@/inv/single-source-prose).",
+      "detail": "scripts/rust-build-budget.sh:34-37 states that the justification for MAX_INTEGRATION_TARGETS=12, MAX_EXECUTABLE_BYTES=2 GiB and MAX_TEST_SUITE_SECONDS=30 lives in .jit/docs/6eb585bc-core-maintenance/73482aa1-rust-build-efficiency.md, not in the script. The owner confirmed on 2026-08-13 that every measurement in that document is obsoleted by the test-suite speedup work: it records 92 GiB target/, 19 GiB incremental, 140 integration targets and 712 executables, against a current 10 targets and 14 executables. scripts/cargo-ci.sh:152 and dev/TESTING.md:288 cite it as well. Five sites justify enforced constants with evidence that no longer describes the tree (@/inv/single-source-prose).",
       "status": "resolved-by-0708d692",
       "owner": "invoker",
       "note": "The owner later expanded 0708d692 with REQ-06. That issue is done: dev/benchmarks/rust-build-budgets/README.md now holds fresh measurements and the headroom rule, while the checker and current guidance cite the new authority. The archived 73482aa1 document remains identified only as the obsolete baseline it supersedes."
@@ -1840,7 +1840,7 @@
     {
       "date": "2026-08-13",
       "subject": "gate-run incremental ban, re-measured against the current topology",
-      "why": "The owner noted that every measurement in .jit/docs/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md is obsoleted by the test-suite speedup work, and asked for the incremental ban's premise to be re-measured rather than re-argued. Measured directly, no issue filed.",
+      "why": "The owner noted that every measurement in .jit/docs/6eb585bc-core-maintenance/73482aa1-rust-build-efficiency.md is obsoleted by the test-suite speedup work, and asked for the incremental ban's premise to be re-measured rather than re-argued. Measured directly, no issue filed.",
       "obsolete_baseline_2026_07_14": {
         "target_total": "92 GiB",
         "target_debug_incremental": "19 GiB",

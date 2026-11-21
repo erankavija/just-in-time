@@ -36,9 +36,9 @@ development root beneath the container's directory in the archive.
 
 | path | disposition | location or owner |
 |---|---|---|
-| `dev/active/config-consolidation-documentation-requirements.md` | archived location | `.jit/docs/5fe00921-production-stability/active/config-consolidation-documentation-requirements.md` |
-| `dev/active/doc-archive-implementation-guide.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/active/doc-archive-implementation-guide.md` |
-| `dev/active/gate-examples.md` | archived location | `.jit/docs/14303b30-phase5-2/active/gate-examples.md` |
+| `dev/active/config-consolidation-documentation-requirements.md` | archived location | `.jit/docs/5fe00921-production-stability/config-consolidation-documentation-requirements.md` |
+| `dev/active/doc-archive-implementation-guide.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/doc-archive-implementation-guide.md` |
+| `dev/active/gate-examples.md` | archived location | `.jit/docs/14303b30-phase5-2/gate-examples.md` |
 | `dev/active/v1-production-readiness-scope-brief.md` | assigned owning issue | `8b05a612`, in `backlog`; the brief stays at `dev/active/v1-production-readiness-scope-brief.md` until that container's own artifacts are archived |
 
 The owning issue behind each archived row, and the run that produced each location, are the

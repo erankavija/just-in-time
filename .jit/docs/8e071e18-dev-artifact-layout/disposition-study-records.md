@@ -53,25 +53,25 @@ configured development root beneath the container's directory in the archive.
 
 | path | disposition | location |
 |---|---|---|
-| `dev/studies/addressing-v2-item-use-cases.md` | archived location | `.jit/docs/2821e177-addressing-v2/studies/addressing-v2-item-use-cases.md` |
-| `dev/studies/addressing-v2-rule-gate-items.md` | archived location | `.jit/docs/2821e177-addressing-v2/studies/addressing-v2-rule-gate-items.md` |
-| `dev/studies/agent-ux-observations.md` | archived location | `.jit/docs/9d427a6b-production-polish/studies/agent-ux-observations.md` |
-| `dev/studies/ai-tool-worktree-compatibility.md` | archived location | `.jit/docs/4a00b2b0-agent-validation/studies/ai-tool-worktree-compatibility.md` |
+| `dev/studies/addressing-v2-item-use-cases.md` | archived location | `.jit/docs/2821e177-addressing-v2/addressing-v2-item-use-cases.md` |
+| `dev/studies/addressing-v2-rule-gate-items.md` | archived location | `.jit/docs/2821e177-addressing-v2/addressing-v2-rule-gate-items.md` |
+| `dev/studies/agent-ux-observations.md` | archived location | `.jit/docs/9d427a6b-production-polish/agent-ux-observations.md` |
+| `dev/studies/ai-tool-worktree-compatibility.md` | archived location | `.jit/docs/4a00b2b0-agent-validation/ai-tool-worktree-compatibility.md` |
 | `dev/unowned/studies/architecture-pitfalls.md` | retained | `dev/unowned/studies/architecture-pitfalls.md` |
-| `dev/studies/cdc840ad-audit-2026-07-23.md` | archived location | `.jit/docs/1cc809de-repository-state-quality/studies/cdc840ad-audit-2026-07-23.md` |
+| `dev/studies/cdc840ad-audit-2026-07-23.md` | archived location | `.jit/docs/1cc809de-repository-state-quality/cdc840ad-audit-2026-07-23.md` |
 | `dev/unowned/studies/clippy-suppressions.md` | retained | `dev/unowned/studies/clippy-suppressions.md` |
-| `dev/studies/documentation-lifecycle-strategy.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/studies/documentation-lifecycle-strategy.md` |
-| `dev/studies/documentation-organization-strategy.md` | mirrored location | `.jit/docs/71373e37-docs-lifecycle/studies/documentation-organization-strategy.md`, `.jit/docs/cfb3ba94-docs/studies/documentation-organization-strategy.md`, source retained at `dev/studies/documentation-organization-strategy.md` |
-| `dev/studies/documentation-tooling-evaluation.md` | archived location | `.jit/docs/a4e3cfb0/studies/documentation-tooling-evaluation.md` |
+| `dev/studies/documentation-lifecycle-strategy.md` | archived location | `.jit/docs/71373e37-docs-lifecycle/documentation-lifecycle-strategy.md` |
+| `dev/studies/documentation-organization-strategy.md` | mirrored location | `.jit/docs/71373e37-docs-lifecycle/documentation-organization-strategy.md`, `.jit/docs/cfb3ba94-docs/documentation-organization-strategy.md`, source retained at `dev/studies/documentation-organization-strategy.md` |
+| `dev/studies/documentation-tooling-evaluation.md` | archived location | `.jit/docs/a4e3cfb0/documentation-tooling-evaluation.md` |
 | `dev/unowned/studies/jit-vs-agentic-trends-2026.md` | retained | `dev/unowned/studies/jit-vs-agentic-trends-2026.md` |
 | `dev/unowned/studies/multi-agent-parallelism-analysis.md` | retained | `dev/unowned/studies/multi-agent-parallelism-analysis.md` |
 | `dev/studies/perf/session-cost-27ffbd2d.json` | retained | `dev/studies/perf/session-cost-27ffbd2d.json` |
 | `dev/unowned/studies/perf/session-cost-27ffbd2d.md` | retained | `dev/unowned/studies/perf/session-cost-27ffbd2d.md` |
 | `dev/studies/perf/session-cost-c488ef85.json` | retained | `dev/studies/perf/session-cost-c488ef85.json` |
 | `dev/unowned/studies/research-workflow-examples.md` | retained | `dev/unowned/studies/research-workflow-examples.md` |
-| `dev/studies/session-mining-jit-improvements.md` | archived location | `.jit/docs/53e3fa36-agent-ergonomics/studies/session-mining-jit-improvements.md` |
-| `dev/studies/short-hash-implementation-plan.md` | archived location | `.jit/docs/14303b30-phase5-2/studies/short-hash-implementation-plan.md` |
-| `dev/studies/worktree-merge-analysis.md` | archived location | `.jit/docs/4a00b2b0-agent-validation/studies/worktree-merge-analysis.md` |
+| `dev/studies/session-mining-jit-improvements.md` | archived location | `.jit/docs/53e3fa36-agent-ergonomics/session-mining-jit-improvements.md` |
+| `dev/studies/short-hash-implementation-plan.md` | archived location | `.jit/docs/14303b30-phase5-2/short-hash-implementation-plan.md` |
+| `dev/studies/worktree-merge-analysis.md` | archived location | `.jit/docs/4a00b2b0-agent-validation/worktree-merge-analysis.md` |
 
 Three of the retained rows are the carve-out; the other five carry the project-scoped
 reclassification the blanket call assigns to a record no terminal owner claims. The owning issue

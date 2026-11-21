@@ -5,7 +5,7 @@
 ## Doctest substep — 871df4b0
 
 The measurements below verify @/issue/871df4b0/requirement/REQ-01 under the
-[suite measurement protocol](../../active/c780514e-test-topology/plan.md#suite-measurement-protocol-plan-fixed--how-suite-cost-is-measured).
+[suite measurement protocol](../../c780514e-test-topology/plan.md#suite-measurement-protocol-plan-fixed--how-suite-cost-is-measured).
 Both runs used commit `f66a7d35da40e3209be50eff49889281f575dde5`, containing
 implementation `c7bb5037d` and its removed-example ownership mappings. Both used
 `CARGO_INCREMENTAL=0`, acquired `/tmp/jit-ci-turnstile.lock` before an exclusive
