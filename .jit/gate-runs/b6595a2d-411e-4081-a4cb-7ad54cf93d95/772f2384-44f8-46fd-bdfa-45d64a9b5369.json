@@ -1,0 +1,26 @@
+{
+  "branch": null,
+  "by": "auto:executor",
+  "command": "cargo doc --workspace --no-deps",
+  "commit": null,
+  "completed_at": "2026-11-21T22:09:41.816909563Z",
+  "duration_ms": 0,
+  "evaluation_stability": "stable",
+  "exit_code": null,
+  "gate_key": "doc-build",
+  "inputs_digest": "40e84e6ca3851981e9fb89e3bcc9e3e585cafa1b815d1b5c9ae31b4ca508fa52",
+  "issue_id": "b6595a2d-411e-4081-a4cb-7ad54cf93d95",
+  "message": null,
+  "origin": {
+    "derivation": "reused",
+    "source_issue": "b6595a2d-411e-4081-a4cb-7ad54cf93d95",
+    "source_run": "21326267-461f-4019-a34d-7a4614e50c19"
+  },
+  "run_id": "772f2384-44f8-46fd-bdfa-45d64a9b5369",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T22:09:41.816909563Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": ""
+}

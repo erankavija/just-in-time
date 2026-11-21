@@ -1,0 +1,24 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "cargo doc --workspace --no-deps",
+  "commit": "7863f820e02b1b60a57f2b612642925876c75e2e",
+  "completed_at": "2026-11-21T22:09:41.675354897Z",
+  "duration_ms": 9909,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "doc-build",
+  "inputs_digest": "40e84e6ca3851981e9fb89e3bcc9e3e585cafa1b815d1b5c9ae31b4ca508fa52",
+  "issue_id": "b6595a2d-411e-4081-a4cb-7ad54cf93d95",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "21326267-461f-4019-a34d-7a4614e50c19",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T22:09:31.766197701Z",
+  "status": "passed",
+  "stderr": "   Compiling jit v1.0.0 (/home/vkaskivuo/Projects/just-in-time/crates/jit)\n Documenting jit v1.0.0 (/home/vkaskivuo/Projects/just-in-time/crates/jit)\n Documenting jit-server v1.0.0 (/home/vkaskivuo/Projects/just-in-time/crates/server)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.78s\n   Generated /home/vkaskivuo/Projects/just-in-time/target/doc/jit/index.html and 1 other file\n",
+  "stdout": ""
+}
