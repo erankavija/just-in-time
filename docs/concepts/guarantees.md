@@ -53,6 +53,14 @@ jit dep add g7h8i9 a1b2c3  # fails: Dependency cycle: a1b2c3 → d4e5f6 → g7h8
 
 JIT keeps the dependency graph transitively reduced. When `A→B→C` already holds, adding the redundant `A→C` is rejected by default, and `jit validate` enforces the reduced form. `jit dep add --reduce` instead accepts the new edge and drops whatever it makes redundant, in the same operation. Either way the graph represents the *minimal* set of relationships needed.
 
+The reduction check is exact. A node's rank is the length of its longest path to a sink.
+Rank decreases along every edge, so a search below the lowest direct-dependency rank
+can stop. On layered or rank-local graphs of bounded degree, the walks take linear
+work in the graph size. In a rank-local graph, each edge spans a bounded number of
+ranks. Seeding the walks adds $O(\sum_w \deg^-(w)\deg^+(w))$ work because each
+incoming edge to $w$ seeds from its outgoing edges. On graphs with long-range edges,
+the worst-case total is superlinear.
+
 ### Atomic Operations
 
 **Guarantee:** A repository mutation is published through one durable redo record
