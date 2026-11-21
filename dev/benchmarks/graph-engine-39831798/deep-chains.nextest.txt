@@ -1,0 +1,15 @@
+   Compiling jit v1.0.0 (/mnt/nvme/jit/agents/worktrees/graph-w2/crates/jit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.80s
+info: using target runner `/home/vkaskivuo/.dotfiles/bin/cargo-pool-run` defined by environment variable `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER`
+────────────
+ Nextest run ID 2e7f9aea-4c90-472f-af58-e5947ee23bed with nextest profile: default
+    Starting 7 tests across 4 binaries (4389 tests skipped)
+        PASS [   0.083s] (1/7) jit graph::cycle::tests::test_topological_order_reports_a_100k_cycle_on_a_small_stack
+        PASS [   0.098s] (2/7) jit graph::cycle::tests::test_topological_order_orders_a_100k_chain_on_a_small_stack
+        PASS [   0.245s] (3/7) jit graph::cycle::tests::test_validate_dag_names_a_100k_cycle_on_a_small_stack
+        PASS [   0.271s] (4/7) jit graph::cycle::tests::test_validate_dag_accepts_a_100k_chain_on_a_small_stack
+        PASS [   0.313s] (5/7) jit graph::expansion_tests::test_expansion_fold_counts_a_deep_chain_on_a_small_stack
+        PASS [   0.361s] (6/7) jit graph::cycle::tests::test_dependency_ranks_ranks_a_100k_chain_on_a_small_stack
+        PASS [   2.945s] (7/7) jit::contracts fast_issue::dependency_tree_tests::test_graph_deps_unlimited_renders_a_hundred_thousand_issue_chain_on_a_small_stack
+────────────
+     Summary [   2.949s] 7 tests run: 7 passed, 4389 skipped

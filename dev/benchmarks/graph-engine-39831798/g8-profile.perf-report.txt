@@ -1,0 +1,310 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 15K of event 'instructions:u'
+# Event count (approx.): 15230000000
+#
+# Overhead       Samples  Shared Object     Symbol                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           IPC   [IPC Coverage]
+# ........  ............  ................  ............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................  ....................
+#
+    25.00%          3808  jit               [.] <std::path::Components as core::iter::traits::iterator::Iterator>::next
+    19.92%          3034  jit               [.] <std::path::Path>::_starts_with
+    12.28%          1870  jit               [.] <std::path::Components>::parse_next_component_back
+     9.17%          1397  jit               [.] <std::path::Components as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+     5.78%           880  jit               [.] <std::path::Component as core::cmp::PartialEq>::eq
+     3.36%           512  jit               [.] jit::storage::redo_record::overlap
+     2.92%           445  libc.so.6         [.] 0x0000000000176108
+     2.48%           378  libc.so.6         [.] 0x000000000017603c
+     1.77%           270  jit               [.] <core::iter::adapters::rev::Rev<std::path::Components> as core::iter::traits::iterator::Iterator>::eq_by::<core::iter::adapters::rev::Rev<std::path::Components>, <core::iter::adapters::rev::Rev<std::path::Components> as core::iter::traits::iterator::Iterator>::eq<core::iter::adapters::rev::Rev<std::path::Components>>::{closure#0}>
+     1.63%           248  jit               [.] <std::path::Path>::components
+     1.21%           185  [unknown]         [k] 0000000000000000
+     1.14%           173  libc.so.6         [.] 0x0000000000176323
+     1.09%           166  libc.so.6         [.] 0x0000000000176020
+     1.00%           152  libc.so.6         [.] 0x0000000000176036
+     0.98%           149  libc.so.6         [.] 0x0000000000176104
+     0.93%           141  jit               [.] jit::repository_state::mutation::updated_issue
+     0.76%           115  libc.so.6         [.] 0x0000000000176024
+     0.71%           108  libc.so.6         [.] 0x000000000017631d
+     0.58%            88  libc.so.6         [.] 0x000000000017610e
+     0.38%            58  libc.so.6         [.] 0x0000000000176032
+     0.35%            54  libc.so.6         [.] 0x000000000017610c
+     0.28%            42  jit               [.] <core::iter::adapters::flatten::FlatMap<core::slice::iter::Iter<alloc::vec::Vec<u8>>, alloc::vec::Vec<u8>, jit::repository_state::mutation::compose_events::{closure#0}> as core::iter::traits::iterator::Iterator>::next
+     0.26%            39  libc.so.6         [.] cfree
+     0.24%            36  jit               [.] <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, jit::repository_state::path::identity::VirtualPath, alloc::collections::btree::set_val::SetValZST, alloc::collections::btree::node::marker::LeafOrInternal>>::search_tree::<jit::repository_state::path::identity::VirtualPath>
+     0.23%            35  libc.so.6         [.] 0x0000000000176343
+     0.21%            32  libc.so.6         [.] 0x000000000017632e
+     0.20%            30  jit               [.] <jit::repository_state::issue_record::KeyedValue as serde_core::de::Deserialize>::deserialize::<&mut serde_json::de::Deserializer<serde_json::read::SliceRead>>
+     0.19%            29  jit               [.] <jit::storage::redo_record::RedoRecord>::with_binding
+     0.16%            25  libc.so.6         [.] 0x0000000000176328
+     0.16%            24  libc.so.6         [.] 0x0000000000176319
+     0.15%            23  jit               [.] <std::path::Path>::_strip_prefix
+     0.14%            22  jit               [.] serde_json::ser::format_escaped_str_contents::<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter>
+     0.14%            22  libc.so.6         [.] malloc
+     0.11%            16  jit               [.] <alloc::collections::btree::map::BTreeMap<alloc::string::String, serde_json::value::Value>>::insert
+     0.11%            16  jit               [.] chrono::format::parse::parse_internal::<core::slice::iter::Iter<chrono::format::Item>, &chrono::format::Item>
+     0.11%            16  jit               [.] sha2::sha256::x86::digest_blocks
+     0.10%            15  jit               [.] <serde_json::read::SliceRead as serde_json::read::Read>::parse_str
+     0.09%            14  jit               [.] <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry, alloc::collections::btree::node::marker::LeafOrInternal>>::search_tree::<jit::repository_state::path::identity::VirtualPath>
+     0.09%            13  libc.so.6         [.] 0x00000000000a4fbe
+     0.09%            13  libc.so.6         [.] 0x0000000000176357
+     0.08%            12  jit               [.] <alloc::collections::btree::map::entry::VacantEntry<alloc::string::String, serde_json::value::Value>>::insert_entry
+     0.07%            11  jit               [.] <alloc::collections::btree::map::IntoIter<jit::repository_state::path::identity::VirtualPath, alloc::vec::Vec<jit::repository_state::managed_document::ManagedDocumentClaim>>>::dying_next
+     0.07%            10  libc.so.6         [.] 0x0000000000176780
+     0.06%             9  jit               [.] <alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value> as core::ops::drop::Drop>::drop
+     0.06%             9  jit               [.] <serde_json::read::SliceRead>::skip_to_escape
+     0.06%             9  jit               [.] jit::repository_state::path::lexical_absolute
+     0.05%             8  jit               [.] <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, alloc::string::String, serde_json::value::Value, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::insert_recursing::<alloc::alloc::Global, <alloc::collections::btree::map::entry::VacantEntry<alloc::string::String, serde_json::value::Value>>::insert_entry::{closure#0}>
+     0.05%             7  jit               [.] <jit::domain::queries::IssueIndex>::get
+     0.05%             7  jit               [.] core::str::converts::from_utf8
+     0.05%             7  libc.so.6         [.] 0x00000000000a4efb
+     0.04%             6  jit               [.] <jit::domain::relative_path::RootRelativePath>::parse::<&std::path::Path>
+     0.04%             6  jit               [.] <str>::trim_start_matches::<<char>::is_whitespace>
+     0.04%             6  jit               [.] __rustc::__rust_no_alloc_shim_is_unstable_v2
+     0.04%             6  jit               [.] jit::domain::identity::is_canonical_uuid
+     0.04%             6  jit               [.] jit::repository_state::mutation::finalize
+     0.04%             6  jit               [.] regex_automata::dfa::search::find_fwd::<&regex_automata::dfa::dense::DFA<alloc::vec::Vec<u32>>>
+     0.04%             6  libc.so.6         [.] 0x000000000017634d
+     0.03%             5  jit               [.] <alloc::vec::Vec<alloc::string::String> as core::clone::Clone>::clone
+     0.03%             5  jit               [.] <chrono::datetime::DateTime<chrono::offset::fixed::FixedOffset> as core::str::traits::FromStr>::from_str
+     0.03%             5  jit               [.] <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write
+     0.03%             5  jit               [.] <serde_json::de::MapAccess<serde_json::read::SliceRead> as serde_core::de::MapAccess>::next_key_seed::<core::marker::PhantomData<alloc::string::String>>
+     0.03%             5  jit               [.] <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&jit::domain::identity::WorktreeId>
+     0.03%             5  jit               [.] <std::path::Path>::_join
+     0.03%             5  jit               [.] core::slice::memchr::memchr_aligned
+     0.03%             5  jit               [.] jit::repository_state::image::validate_listing_name
+     0.03%             5  libc.so.6         [.] 0x0000000000176784
+     0.03%             4  jit               [.] <&mut serde_json::de::Deserializer<serde_json::read::SliceRead> as serde_core::de::Deserializer>::deserialize_struct::<<jit::domain::types::IssueWire as serde_core::de::Deserialize>::deserialize::__Visitor>
+     0.03%             4  jit               [.] <&serde_json::map::Map<alloc::string::String, serde_json::value::Value> as serde_core::de::Deserializer>::deserialize_any::<<jit::domain::types::IssueWire as serde_core::de::Deserialize>::deserialize::__Visitor>
+     0.03%             4  jit               [.] <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+     0.03%             4  jit               [.] <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+     0.03%             4  jit               [.] <alloc::string::String as core::clone::Clone>::clone
+     0.03%             4  jit               [.] <alloc::string::String as core::fmt::Write>::write_char
+     0.03%             4  jit               [.] <jit::repository_state::image::RepositoryDelta>::new
+     0.03%             4  jit               [.] <serde_json::value::Value as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>, serde_json::ser::PrettyFormatter>>
+     0.03%             4  jit               [.] <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&&jit::domain::identity::ProfileId>
+     0.03%             4  jit               [.] __rustc::__rdl_dealloc
+     0.03%             4  jit               [.] uuid::parser::parse_hyphenated
+     0.03%             4  libc.so.6         [.] realloc
+     0.03%             4  libc.so.6         [.] 0x00000000000a4ee3
+     0.03%             4  libc.so.6         [.] 0x0000000000176372
+     0.03%             4  libc.so.6         [.] 0x0000000000176791
+     0.02%             3  jit               [.] <alloc::string::String as core::fmt::Write>::write_str
+     0.02%             3  jit               [.] <alloc::vec::Vec<u8> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<u8, core::iter::adapters::flatten::FlatMap<core::slice::iter::Iter<alloc::vec::Vec<u8>>, alloc::vec::Vec<u8>, jit::repository_state::mutation::compose_events::{closure#0}>>>::from_iter
+     0.02%             3  jit               [.] <chrono::format::parsed::Parsed>::to_naive_date
+     0.02%             3  jit               [.] <chrono::naive::datetime::NaiveDateTime>::checked_add_offset
+     0.02%             3  jit               [.] <core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<alloc::collections::btree::set::Iter<alloc::string::String>, jit::repository_state::index::listed_issue_ids<&alloc::collections::btree::set::BTreeSet<alloc::string::String>>::{closure#0}>, jit::repository_state::index::listed_issue_ids<&alloc::collections::btree::set::BTreeSet<alloc::string::String>>::{closure#1}> as core::iter::traits::iterator::Iterator>::try_fold::<(), <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<alloc::collections::btree::set::Iter<alloc::string::String>, jit::repository_state::index::listed_issue_ids<&alloc::collections::btree::set::BTreeSet<alloc::string::String>>::{closure#0}>, jit::repository_state::index::listed_issue_ids<&alloc::collections::btree::set::BTreeSet<alloc::string::String>>::{closure#1}>, core::result::Result<core::convert::Infallible, jit::repository_state::index::RepositoryIndexError>> as core::iter::traits::iterator::Iterator>::try_fold<(), core::iter::traits::iterator::Iterator::try_for_each::call<jit::domain::identity::IssueId, core::ops::control_flow::ControlFlow<jit::domain::identity::IssueId>, core::ops::control_flow::ControlFlow<jit::domain::identity::IssueId>::Break>::{closure#0}, core::ops::control_flow::ControlFlow<jit::domain::identity::IssueId>>::{closure#0}, core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<jit::domain::identity::IssueId>>>
+     0.02%             3  jit               [.] <jit::domain::queries::IssueIndex>::replace
+     0.02%             3  jit               [.] <jit::domain::types::Issue as core::clone::Clone>::clone
+     0.02%             3  jit               [.] <jit::repository_state::path::identity::VirtualPath>::ensure_semantic
+     0.02%             3  jit               [.] <serde_json::value::Value as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>>
+     0.02%             3  jit               [.] <uuid::Uuid>::parse_str
+     0.02%             3  jit               [.] __rustc::__rdl_realloc
+     0.02%             3  jit               [.] __rustc::__rust_alloc
+     0.02%             3  jit               [.] core::ptr::drop_glue::<serde_json::value::Value>
+     0.02%             3  libc.so.6         [.] 0x00000000000a62d7
+     0.02%             3  libc.so.6         [.] 0x00000000000a7fa8
+     0.02%             3  libc.so.6         [.] 0x00000000001767ab
+     0.02%             3  libc.so.6         [.] 0x00000000001768f1
+     0.01%             2  jit               [.] <&mut <jit::repository_state::image::RepositoryImage>::close::{closure#1} as core::ops::function::FnMut<(u64, (&jit::repository_state::path::identity::VirtualPath, &str))>>::call_mut
+     0.01%             2  jit               [.] <&mut core::iter::traits::iterator::Iterator::for_each::call<(jit::domain::identity::IssueId, bool), jit::storage::json::merge_store_membership::{closure#4}>::{closure#0} as core::ops::function::FnMut<((), (jit::domain::identity::IssueId, bool))>>::call_mut
+     0.01%             2  jit               [.] <&mut serde_json::de::Deserializer<serde_json::read::SliceRead> as serde_core::de::Deserializer>::deserialize_map::<<std::collections::hash::map::HashMap<_, _, _> as serde_core::de::Deserialize>::deserialize::MapVisitor<jit::domain::identity::GateKey, jit::domain::types::GateState, std::hash::random::RandomState>>
+     0.01%             2  jit               [.] <<jit::domain::types::IssueWire as serde_core::de::Deserialize>::deserialize::__FieldVisitor as serde_core::de::Visitor>::visit_str::<serde_json::error::Error>
+     0.01%             2  jit               [.] <alloc::collections::btree::map::BTreeMap<_, _, _> as core::clone::Clone>::clone::clone_subtree::<jit::domain::identity::ProfileId, alloc::collections::btree::set_val::SetValZST, alloc::alloc::Global>
+     0.01%             2  jit               [.] <alloc::ffi::c_str::CString as core::convert::From<&core::ffi::c_str::CStr>>::from
+     0.01%             2  jit               [.] <alloc::raw_vec::RawVec<gimli::read::unit::AttributeValue<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>, usize>>>::grow_one
+     0.01%             2  jit               [.] <alloc::string::String as core::fmt::Write>::write_str
+     0.01%             2  jit               [.] <chrono::format::parsed::Parsed>::set_second
+     0.01%             2  jit               [.] <core::ffi::c_str::CStr>::from_bytes_with_nul
+     0.01%             2  jit               [.] <core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<alloc::string::String>, jit::repository_state::index::listed_issue_ids<&alloc::vec::Vec<alloc::string::String>>::{closure#0}>, jit::repository_state::index::listed_issue_ids<&alloc::vec::Vec<alloc::string::String>>::{closure#1}> as core::iter::traits::iterator::Iterator>::try_fold::<(), <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<alloc::string::String>, jit::repository_state::index::listed_issue_ids<&alloc::vec::Vec<alloc::string::String>>::{closure#0}>, jit::repository_state::index::listed_issue_ids<&alloc::vec::Vec<alloc::string::String>>::{closure#1}>, core::result::Result<core::convert::Infallible, jit::repository_state::index::RepositoryIndexError>> as core::iter::traits::iterator::Iterator>::try_fold<(), core::iter::traits::iterator::Iterator::try_for_each::call<jit::domain::identity::IssueId, core::ops::control_flow::ControlFlow<jit::domain::identity::IssueId>, core::ops::control_flow::ControlFlow<jit::domain::identity::IssueId>::Break>::{closure#0}, core::ops::control_flow::ControlFlow<jit::domain::identity::IssueId>>::{closure#0}, core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<jit::domain::identity::IssueId>>>
+     0.01%             2  jit               [.] <core::str::pattern::CharSearcher as core::str::pattern::Searcher>::next_match
+     0.01%             2  jit               [.] <hashbrown::map::HashMap<&jit::domain::identity::IssueId, alloc::vec::Vec<&jit::domain::identity::IssueId>, std::hash::random::RandomState>>::rustc_entry
+     0.01%             2  jit               [.] <hashbrown::map::HashMap<jit::domain::identity::IssueId, (), std::hash::random::RandomState>>::insert
+     0.01%             2  jit               [.] <jit::domain::identity::GateRunId as core::convert::TryFrom<&str>>::try_from
+     0.01%             2  jit               [.] <jit::repository_state::path::RepositoryLayout>::ensure_canonical
+     0.01%             2  jit               [.] <jit::repository_state::path::identity::VirtualPath>::issue_record
+     0.01%             2  jit               [.] <rustix::backend::fs::dir::Dir>::read
+     0.01%             2  jit               [.] <serde_json::de::SeqAccess<_> as serde_core::de::SeqAccess>::next_element_seed::has_next_element::<serde_json::read::SliceRead>
+     0.01%             2  jit               [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, chrono::datetime::DateTime<chrono::offset::utc::Utc>>
+     0.01%             2  jit               [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>>
+     0.01%             2  jit               [.] <serde_json::value::ser::Serializer as serde_core::ser::Serializer>::collect_seq::<&alloc::vec::Vec<alloc::string::String>>
+     0.01%             2  jit               [.] <std::fs::ReadDir as core::iter::traits::iterator::Iterator>::next
+     0.01%             2  jit               [.] <std::path::Components>::as_path
+     0.01%             2  jit               [.] <std::path::Path>::file_name
+     0.01%             2  jit               [.] <std::path::PathBuf>::_push
+     0.01%             2  jit               [.] __rustc::__rdl_alloc
+     0.01%             2  jit               [.] alloc::fmt::format::format_inner
+     0.01%             2  jit               [.] alloc::str::join_generic_copy::<str, u8, &str>
+     0.01%             2  jit               [.] core::ptr::drop_glue::<jit::domain::types::Issue>
+     0.01%             2  jit               [.] core::ptr::drop_glue::<serde_json::value::Value>
+     0.01%             2  jit               [.] jit::commands::derive_corrected_readiness
+     0.01%             2  jit               [.] jit::repository_state::mutation::write_issue_action
+     0.01%             2  jit               [.] sha2::sha256::compress256
+     0.01%             2  jit               [.] uuid::fmt::format_hyphenated
+     0.01%             2  libc.so.6         [.] 0x00000000000a4ef1
+     0.01%             2  libc.so.6         [.] 0x00000000000a4fd9
+     0.01%             2  libc.so.6         [.] 0x00000000000a5058
+     0.01%             2  libc.so.6         [.] 0x00000000000a617b
+     0.01%             2  libc.so.6         [.] 0x00000000000a61f6
+     0.01%             2  libc.so.6         [.] 0x00000000000a625e
+     0.01%             2  libc.so.6         [.] 0x00000000000a6371
+     0.01%             2  libc.so.6         [.] 0x00000000000a7122
+     0.01%             2  libc.so.6         [.] 0x00000000000a7126
+     0.01%             2  libc.so.6         [.] 0x00000000000a7557
+     0.01%             2  libc.so.6         [.] 0x00000000000a7584
+     0.01%             2  libc.so.6         [.] 0x00000000000a7976
+     0.01%             2  libc.so.6         [.] 0x00000000000a7fda
+     0.01%             2  libc.so.6         [.] 0x000000000017628a
+     0.01%             2  libc.so.6         [.] 0x0000000000176369
+     0.01%             2  libc.so.6         [.] 0x0000000000176378
+     0.01%             2  libc.so.6         [.] 0x00000000001767a5
+     0.01%             2  libc.so.6         [.] 0x00000000001767ae
+     0.01%             2  libc.so.6         [.] 0x00000000001767f6
+     0.01%             1  jit               [.] <&mut serde_json::de::Deserializer<serde_json::read::SliceRead> as serde_core::de::Deserializer>::deserialize_map::<<std::collections::hash::map::HashMap<_, _, _> as serde_core::de::Deserialize>::deserialize::MapVisitor<alloc::string::String, alloc::string::String, std::hash::random::RandomState>>
+     0.01%             1  jit               [.] <&mut serde_json::de::Deserializer<serde_json::read::SliceRead> as serde_core::de::Deserializer>::deserialize_string::<serde_core::de::impls::StringVisitor>
+     0.01%             1  jit               [.] <&serde_json::map::Map<alloc::string::String, serde_json::value::Value> as serde_core::de::Deserializer>::deserialize_any::<<std::collections::hash::map::HashMap<_, _, _> as serde_core::de::Deserialize>::deserialize::MapVisitor<jit::domain::identity::GateKey, jit::domain::types::GateState, std::hash::random::RandomState>>
+     0.01%             1  jit               [.] <(alloc::vec::Vec<&jit::domain::identity::IssueId>, std::collections::hash::map::HashMap<jit::domain::identity::IssueId, &jit::domain::types::Issue>) as core::iter::traits::collect::default_extend::SpecExtend<core::iter::adapters::map::Map<core::slice::iter::Iter<&jit::domain::types::Issue>, <jit::graph::DependencyGraph<jit::domain::types::Issue>>::new::{closure#0}>>>::extend
+     0.01%             1  jit               [.] <<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<jit::domain::identity::GateKey> as serde_core::de::Visitor>::visit_seq::<serde_json::de::SeqAccess<serde_json::read::SliceRead>>
+     0.01%             1  jit               [.] <<chrono::datetime::DateTime<_> as serde_core::ser::Serialize>::serialize::FormatIso8601<chrono::offset::utc::Utc> as core::fmt::Display>::fmt
+     0.01%             1  jit               [.] <alloc::collections::btree::map::BTreeMap<jit::repository_state::path::identity::VirtualPath, alloc::collections::btree::set_val::SetValZST> as core::cmp::PartialEq>::eq
+     0.01%             1  jit               [.] <alloc::collections::btree::map::Iter<jit::domain::identity::ProfileId, alloc::collections::btree::set_val::SetValZST> as core::iter::traits::iterator::Iterator>::next
+     0.01%             1  jit               [.] <alloc::collections::btree::map::entry::Entry<jit::domain::identity::IssueId, bool>>::or_insert
+     0.01%             1  jit               [.] <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, &jit::repository_state::image::EntryIdentity, &jit::repository_state::path::identity::VirtualPath, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::insert_recursing::<alloc::alloc::Global, <alloc::collections::btree::map::entry::VacantEntry<&jit::repository_state::image::EntryIdentity, &jit::repository_state::path::identity::VirtualPath>>::insert_entry::{closure#0}>
+     0.01%             1  jit               [.] <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, jit::repository_state::path::identity::VirtualPath, alloc::collections::btree::set_val::SetValZST, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::insert_recursing::<alloc::alloc::Global, <alloc::collections::btree::map::entry::VacantEntry<jit::repository_state::path::identity::VirtualPath, alloc::collections::btree::set_val::SetValZST>>::insert_entry::{closure#0}>
+     0.01%             1  jit               [.] <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Owned, jit::repository_state::path::identity::VirtualPath, alloc::collections::btree::set_val::SetValZST, alloc::collections::btree::node::marker::LeafOrInternal>>::bulk_push::<alloc::collections::btree::dedup_sorted_iter::DedupSortedIter<jit::repository_state::path::identity::VirtualPath, alloc::collections::btree::set_val::SetValZST, core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<jit::repository_state::path::identity::VirtualPath>, <alloc::collections::btree::set::BTreeSet<jit::repository_state::path::identity::VirtualPath>>::from_sorted_iter<alloc::vec::into_iter::IntoIter<jit::repository_state::path::identity::VirtualPath>>::{closure#0}>>, alloc::alloc::Global>
+     0.01%             1  jit               [.] <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+     0.01%             1  jit               [.] <alloc::raw_vec::RawVecInner>::finish_grow
+     0.01%             1  jit               [.] <alloc::raw_vec::RawVecInner>::finish_grow
+     0.01%             1  jit               [.] <alloc::raw_vec::RawVecInner>::try_allocate_in
+     0.01%             1  jit               [.] <alloc::string::String as core::fmt::Write>::write_str
+     0.01%             1  jit               [.] <alloc::vec::Vec<&jit::domain::identity::IssueId>>::retain::<<jit::domain::queries::IssueIndex>::dependent_ids::{closure#1}>
+     0.01%             1  jit               [.] <alloc::vec::Vec<&str> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<&str, core::str::iter::SplitN<char>>>::from_iter
+     0.01%             1  jit               [.] <alloc::vec::Vec<jit::domain::identity::GateKey> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<jit::domain::identity::GateKey, core::iter::adapters::cloned::Cloned<core::iter::adapters::filter::Filter<core::slice::iter::Iter<jit::domain::identity::GateKey>, jit::commands::derive_state_transition::{closure#0}>>>>::from_iter
+     0.01%             1  jit               [.] <alloc::vec::Vec<jit::domain::identity::IssueId> as alloc::vec::spec_from_iter::SpecFromIter<jit::domain::identity::IssueId, core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<alloc::collections::btree::set::Iter<alloc::string::String>, jit::repository_state::index::listed_issue_ids<&alloc::collections::btree::set::BTreeSet<alloc::string::String>>::{closure#0}>, jit::repository_state::index::listed_issue_ids<&alloc::collections::btree::set::BTreeSet<alloc::string::String>>::{closure#1}>, core::result::Result<core::convert::Infallible, jit::repository_state::index::RepositoryIndexError>>>>::from_iter
+     0.01%             1  jit               [.] <alloc::vec::Vec<jit::repository_state::image::RepositoryAction> as core::clone::Clone>::clone
+     0.01%             1  jit               [.] <alloc::vec::into_iter::IntoIter<(u8, jit::domain::types::EventBody)> as core::iter::traits::iterator::Iterator>::fold::<(), core::iter::adapters::map::map_fold<(u8, jit::domain::types::EventBody), jit::repository_state::mutation::MutationIntent, (), jit::commands::derive_captured_issue_mutation::{closure#1}, core::iter::traits::iterator::Iterator::for_each::call<jit::repository_state::mutation::MutationIntent, <alloc::vec::Vec<jit::repository_state::mutation::MutationIntent>>::extend_trusted<core::iter::adapters::chain::Chain<core::iter::adapters::chain::Chain<core::iter::sources::once::Once<jit::repository_state::mutation::MutationIntent>, core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<jit::domain::types::GateRunResult>, jit::commands::derive_captured_issue_mutation::{closure#0}>>, core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<(u8, jit::domain::types::EventBody)>, jit::commands::derive_captured_issue_mutation::{closure#1}>>>::{closure#0}>::{closure#0}>::{closure#0}>
+     0.01%             1  jit               [.] <chrono::format::parsed::Parsed>::set_hour
+     0.01%             1  jit               [.] <chrono::format::parsed::Parsed>::to_naive_datetime_with_offset
+     0.01%             1  jit               [.] <chrono::offset::LocalResult<chrono::offset::fixed::FixedOffset>>::and_then::<chrono::datetime::DateTime<chrono::offset::fixed::FixedOffset>, <chrono::offset::fixed::FixedOffset as chrono::offset::TimeZone>::from_local_datetime::{closure#0}>
+     0.01%             1  jit               [.] <core::fmt::Formatter as core::fmt::Write>::write_char
+     0.01%             1  jit               [.] <core::fmt::Formatter as core::fmt::Write>::write_str
+     0.01%             1  jit               [.] <core::fmt::Formatter>::pad
+     0.01%             1  jit               [.] <core::fmt::Formatter>::pad_integral
+     0.01%             1  jit               [.] <core::iter::adapters::chain::Chain<core::iter::adapters::chain::Chain<core::iter::adapters::chain::Chain<core::iter::sources::once::Once<jit::repository_state::mutation::MutationIntent>, core::iter::adapters::map::Map<core::iter::adapters::filter::Filter<core::slice::iter::Iter<jit::domain::types::Issue>, jit::commands::issue::derive_issue_deletion::{closure#2}>, jit::commands::issue::derive_issue_deletion::{closure#3}>>, core::iter::adapters::map::Map<core::slice::iter::Iter<jit::domain::types::Issue>, jit::commands::issue::derive_issue_deletion::{closure#4}>>, core::iter::sources::once::Once<jit::repository_state::mutation::MutationIntent>> as core::iter::traits::iterator::Iterator>::next
+     0.01%             1  jit               [.] <core::iter::adapters::chain::Chain<core::iter::adapters::filter_map::FilterMap<alloc::collections::btree::map::Values<jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry>, jit::repository_state::image::captured_byte_count::{closure#0}>, core::iter::adapters::filter_map::FilterMap<alloc::collections::btree::map::Values<(alloc::string::String, alloc::string::String), jit::repository_state::image::PinnedDocumentEvidence>, jit::repository_state::image::captured_byte_count::{closure#1}>> as core::iter::traits::iterator::Iterator>::fold::<u64, <u64>::saturating_add>
+     0.01%             1  jit               [.] <core::iter::adapters::map::Map<core::slice::iter::Iter<jit::domain::identity::IssueId>, jit::repository_state::issue_record::parse_issue_records<jit::repository_state::issue_record::image_issue_bytes::{closure#0}>::{closure#0}> as core::iter::traits::iterator::Iterator>::try_fold::<(), <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::slice::iter::Iter<jit::domain::identity::IssueId>, jit::repository_state::issue_record::parse_issue_records<jit::repository_state::issue_record::image_issue_bytes::{closure#0}>::{closure#0}>, core::result::Result<core::convert::Infallible, jit::repository_state::issue_record::IssueRecordsError>> as core::iter::traits::iterator::Iterator>::try_fold<(), core::iter::traits::iterator::Iterator::try_for_each::call<(jit::domain::types::Issue, serde_json::value::Value), core::ops::control_flow::ControlFlow<(jit::domain::types::Issue, serde_json::value::Value)>, core::ops::control_flow::ControlFlow<(jit::domain::types::Issue, serde_json::value::Value)>::Break>::{closure#0}, core::ops::control_flow::ControlFlow<(jit::domain::types::Issue, serde_json::value::Value)>>::{closure#0}, core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<(jit::domain::types::Issue, serde_json::value::Value)>>>
+     0.01%             1  jit               [.] <core::marker::PhantomData<core::option::Option<jit::domain::types::Assignee>> as serde_core::de::DeserializeSeed>::deserialize::<&mut serde_json::de::Deserializer<serde_json::read::SliceRead>>
+     0.01%             1  jit               [.] <hashbrown::map::HashMap<jit::domain::identity::GateKey, jit::domain::types::GateState, std::hash::random::RandomState> as core::clone::Clone>::clone
+     0.01%             1  jit               [.] <hashbrown::map::HashMap<jit::domain::identity::IssueId, &jit::domain::types::Issue, std::hash::random::RandomState>>::insert
+     0.01%             1  jit               [.] <hashbrown::raw::RawTable<(&alloc::string::String, ())>>::reserve_rehash::<hashbrown::map::make_hasher<&alloc::string::String, (), std::hash::random::RandomState>::{closure#0}>
+     0.01%             1  jit               [.] <jit::domain::identity::IssueId as serde_core::de::Deserialize>::deserialize::<&mut serde_json::de::Deserializer<serde_json::read::SliceRead>>
+     0.01%             1  jit               [.] <jit::domain::identity::IssueId as serde_core::de::Deserialize>::deserialize::<&serde_json::value::Value>
+     0.01%             1  jit               [.] <jit::domain::queries::IssueIndex>::unlink_replacement
+     0.01%             1  jit               [.] <jit::domain::types::Issue as core::clone::Clone>::clone
+     0.01%             1  jit               [.] <jit::domain::types::State as serde_core::ser::Serialize>::serialize::<serde_json::value::ser::Serializer>
+     0.01%             1  jit               [.] <jit::graph::DependencyGraph<jit::domain::types::Issue>>::new
+     0.01%             1  jit               [.] <jit::repository_state::image::ExpectedPreimage as core::clone::Clone>::clone
+     0.01%             1  jit               [.] <jit::repository_state::image::ExpectedPreimage>::of
+     0.01%             1  jit               [.] <jit::repository_state::image::RepositoryImage>::entry
+     0.01%             1  jit               [.] <jit::repository_state::mutation::IdAuthority>::uuid_value_at
+     0.01%             1  jit               [.] <jit::repository_state::path::RepositoryLayout>::classify_and_canonicalize::<std::path::PathBuf>
+     0.01%             1  jit               [.] <jit::storage::capability_fs::DirectoryHandles>::handle
+     0.01%             1  jit               [.] <jit::storage::capability_fs::DirectoryHandles>::open_parent
+     0.01%             1  jit               [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, alloc::vec::Vec<jit::domain::identity::IssueId>>
+     0.01%             1  jit               [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, core::option::Option<chrono::datetime::DateTime<chrono::offset::utc::Utc>>>
+     0.01%             1  jit               [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, jit::domain::types::Priority>
+     0.01%             1  jit               [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeStruct>::serialize_field::<std::collections::hash::map::HashMap<jit::domain::identity::GateKey, jit::domain::types::GateState>>
+     0.01%             1  jit               [.] <serde_json::value::ser::Serializer as serde_core::ser::Serializer>::collect_map::<&jit::domain::identity::GateKey, &jit::domain::types::GateState, &std::collections::hash::map::HashMap<jit::domain::identity::GateKey, jit::domain::types::GateState>>
+     0.01%             1  jit               [.] <serde_json::value::ser::Serializer as serde_core::ser::Serializer>::collect_seq::<&alloc::vec::Vec<jit::domain::identity::IssueId>>
+     0.01%             1  jit               [.] <uuid::fmt::Hyphenated as core::fmt::LowerHex>::fmt
+     0.01%             1  jit               [.] chrono::format::scan::nanosecond
+     0.01%             1  jit               [.] core::fmt::write
+     0.01%             1  jit               [.] core::ptr::drop_glue::<alloc::vec::Vec<jit::repository_state::mutation::MutationIntent>>
+     0.01%             1  jit               [.] core::ptr::drop_glue::<jit::domain::types::EventBody>
+     0.01%             1  jit               [.] core::ptr::drop_glue::<jit::domain::types::Issue>
+     0.01%             1  jit               [.] core::ptr::drop_glue::<jit::domain::types::Issue>
+     0.01%             1  jit               [.] core::ptr::drop_glue::<jit::repository_state::image::CaptureSpec>
+     0.01%             1  jit               [.] core::slice::memchr::memrchr
+     0.01%             1  jit               [.] core::slice::sort::stable::drift::sort::<(jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry), <[(jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry)]>::sort_by<<alloc::collections::btree::map::BTreeMap<jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry> as core::iter::traits::collect::FromIterator<(jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry)>>::from_iter<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<alloc::collections::btree::set::Iter<jit::repository_state::path::identity::VirtualPath>, jit::storage::repository_state_store::capture_capability_image::{closure#0}>, core::result::Result<core::convert::Infallible, jit::storage::repository_state_store::RepositoryStateStoreError>>>::{closure#0}>::{closure#0}>
+     0.01%             1  jit               [.] core::slice::sort::stable::drift::sort::<jit::repository_state::image::RepositoryAction, <[jit::repository_state::image::RepositoryAction]>::sort_by<<jit::repository_state::image::RepositoryDelta>::new::{closure#0}>::{closure#0}>
+     0.01%             1  jit               [.] core::slice::sort::stable::drift::sort::<jit::repository_state::path::identity::VirtualPath, <jit::repository_state::path::identity::VirtualPath as core::cmp::PartialOrd>::lt>
+     0.01%             1  jit               [.] jit::labels::parse_label
+     0.01%             1  jit               [.] jit::labels::type_value_of
+     0.01%             1  jit               [.] jit::repository_state::issue_record::decode_issue_value
+     0.01%             1  jit               [.] jit::storage::capability_fs::walk_held_directories
+     0.01%             1  jit               [.] jit::storage::repository_state_store::inspect_capability_path
+     0.01%             1  jit               [.] jit::templates::plan_document_ref
+     0.01%             1  jit               [.] serde_json::value::de::visit_array_ref::<<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<alloc::string::String>>
+     0.01%             1  jit               [.] serde_json::value::de::visit_array_ref::<<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<jit::domain::identity::GateKey>>
+     0.01%             1  jit               [.] std::path::compare_components
+     0.01%             1  libc.so.6         [.] __sbrk
+     0.01%             1  libc.so.6         [.] llseek
+     0.01%             1  libc.so.6         [.] 0x00000000000a4edf
+     0.01%             1  libc.so.6         [.] 0x00000000000a4fb1
+     0.01%             1  libc.so.6         [.] 0x00000000000a4fee
+     0.01%             1  libc.so.6         [.] 0x00000000000a5007
+     0.01%             1  libc.so.6         [.] 0x00000000000a5051
+     0.01%             1  libc.so.6         [.] 0x00000000000a5054
+     0.01%             1  libc.so.6         [.] 0x00000000000a5cb0
+     0.01%             1  libc.so.6         [.] 0x00000000000a5ead
+     0.01%             1  libc.so.6         [.] 0x00000000000a5ecc
+     0.01%             1  libc.so.6         [.] 0x00000000000a615d
+     0.01%             1  libc.so.6         [.] 0x00000000000a6161
+     0.01%             1  libc.so.6         [.] 0x00000000000a6174
+     0.01%             1  libc.so.6         [.] 0x00000000000a6177
+     0.01%             1  libc.so.6         [.] 0x00000000000a61bc
+     0.01%             1  libc.so.6         [.] 0x00000000000a61be
+     0.01%             1  libc.so.6         [.] 0x00000000000a61c1
+     0.01%             1  libc.so.6         [.] 0x00000000000a61cc
+     0.01%             1  libc.so.6         [.] 0x00000000000a61fe
+     0.01%             1  libc.so.6         [.] 0x00000000000a625b
+     0.01%             1  libc.so.6         [.] 0x00000000000a62c1
+     0.01%             1  libc.so.6         [.] 0x00000000000a6dee
+     0.01%             1  libc.so.6         [.] 0x00000000000a6df7
+     0.01%             1  libc.so.6         [.] 0x00000000000a6e07
+     0.01%             1  libc.so.6         [.] 0x00000000000a6e69
+     0.01%             1  libc.so.6         [.] 0x00000000000a6e8b
+     0.01%             1  libc.so.6         [.] 0x00000000000a6fcb
+     0.01%             1  libc.so.6         [.] 0x00000000000a70dd
+     0.01%             1  libc.so.6         [.] 0x00000000000a71bc
+     0.01%             1  libc.so.6         [.] 0x00000000000a7363
+     0.01%             1  libc.so.6         [.] 0x00000000000a73ae
+     0.01%             1  libc.so.6         [.] 0x00000000000a754a
+     0.01%             1  libc.so.6         [.] 0x00000000000a75be
+     0.01%             1  libc.so.6         [.] 0x00000000000a75e2
+     0.01%             1  libc.so.6         [.] 0x00000000000a7625
+     0.01%             1  libc.so.6         [.] 0x00000000000a7633
+     0.01%             1  libc.so.6         [.] 0x00000000000a7644
+     0.01%             1  libc.so.6         [.] 0x00000000000a787d
+     0.01%             1  libc.so.6         [.] 0x00000000000a788a
+     0.01%             1  libc.so.6         [.] 0x00000000000a78a8
+     0.01%             1  libc.so.6         [.] 0x00000000000a7960
+     0.01%             1  libc.so.6         [.] 0x00000000000a7a58
+     0.01%             1  libc.so.6         [.] 0x00000000000a7ee0
+     0.01%             1  libc.so.6         [.] 0x00000000000a7f2d
+     0.01%             1  libc.so.6         [.] 0x00000000000a7f41
+     0.01%             1  libc.so.6         [.] 0x00000000000a7f9c
+     0.01%             1  libc.so.6         [.] 0x00000000000a7fae
+     0.01%             1  libc.so.6         [.] 0x0000000000176046
+     0.01%             1  libc.so.6         [.] 0x0000000000176303
+     0.01%             1  libc.so.6         [.] 0x0000000000176348
+     0.01%             1  libc.so.6         [.] 0x000000000017635b
+     0.01%             1  libc.so.6         [.] 0x00000000001763a5
+     0.01%             1  libc.so.6         [.] 0x0000000000176403
+     0.01%             1  libc.so.6         [.] 0x00000000001767a1
+     0.01%             1  libc.so.6         [.] 0x00000000001767df
+     0.01%             1  libc.so.6         [.] 0x0000000000176805
+     0.01%             1  libc.so.6         [.] 0x0000000000176808
+     0.01%             1  libc.so.6         [.] 0x0000000000176810
+     0.01%             1  libc.so.6         [.] 0x0000000000176874
+     0.01%             1  libc.so.6         [.] 0x000000000017690a
+     0.01%             1  libc.so.6         [.] 0x0000000000176940
+     0.01%             1  libc.so.6         [.] 0x000000000017694a
+     0.01%             1  libc.so.6         [.] 0x0000000000176951
+     0.01%             1  libc.so.6         [.] 0x0000000000176958
+
+
+#
+# (Tip: If you have debuginfo enabled, try: perf report -s sym,srcline)
+#

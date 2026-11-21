@@ -1,0 +1,2 @@
+issues 20 width 4 records 20 edges 64
+issues 200 width 14 records 200 edges 2604

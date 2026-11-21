@@ -1,0 +1,37 @@
+## issue delete grid (instructions:u, median of 2 runs)
+n	k	dependents	instructions_M	spread_%	above_k0_M	per_dependent_M
+300	0	2	35.6	0.018	0.0	
+300	30	30	44.6	0.021	8.9	0.30
+300	300	300	253.8	0.001	218.2	0.73
+3000	0	2	314.2	0.000	0.0	
+3000	30	30	322.7	0.010	8.5	0.28
+3000	300	300	533.2	0.003	219.0	0.73
+3000	1000	1000	2144.6	0.012	1830.4	1.83
+3000	3000	3000	15236.2	0.008	14921.9	4.97
+G8 cells (300,30)->(3000,300) ratio	11.96
+few-dependent repository term (300,0)->(3000,0) ratio	8.82
+dependent term growth k 1000->3000	8.15
+per-dependent growth k 1000->3000	2.72
+10N with the dependent term linear from (300,30)	403.5 M	ratio 9.05
+
+## batch-create (perf stat)
+300	instructions 0.862 G	task-clock 0.085 s
+3000	instructions 23.594 G	task-clock 1.590 s
+10000	instructions 209.301 G	task-clock 12.147 s
+instructions ratio 300->3000	27.4
+task-clock ratio 300->3000	18.7
+
+## rerun against the regenerated baseline (instructions ratio)
+G1	9.1281	9.1566	+0.31 %
+G1b	9.1634	9.1937	+0.33 %
+G2	7.8213	7.755	-0.85 %
+G3	9.2433	9.2383	-0.05 %
+G4	8.9332	8.9567	+0.26 %
+G5	8.2576	8.2578	+0.00 %
+G6	8.5832	8.583	-0.00 %
+G7	8.6894	8.7211	+0.36 %
+G8	11.9739	11.977	+0.03 %
+G9	8.637	8.5855	-0.60 %
+G10	6.6327	6.6313	-0.02 %
+largest deviation	0.85 %
+rerun commit 53091ddbfa6f3e45f1f789512097d3b2a2147e12 exit 0 host {'cpus': 24, 'load1_before': 0.88, 'load1_after': 0.58}

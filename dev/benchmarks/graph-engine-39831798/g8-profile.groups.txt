@@ -1,0 +1,11 @@
+samples	15230	listed overhead 100.40 %
+pairwise path comparison	52.1 %
+other std::path	26.8 %
+graph, index, readiness	0.1 %
+regex compilation and matching	0.0 %
+deserialization and serialization	1.6 %
+repository image, listing, storage	2.3 %
+allocation, B-tree, hashing	0.8 %
+unresolved libc.so.6	14.5 %
+unattributed ([unknown])	1.2 %
+other	0.6 %
