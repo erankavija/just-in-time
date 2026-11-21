@@ -1,23 +1,38 @@
 {
-  "assignee": null,
+  "assignee": "agent:graph-lead",
+  "claimed_at": "2026-11-21T22:53:38.156433086Z",
   "context": {},
   "created_at": "2026-11-21T22:44:11.267298936Z",
   "dependencies": [],
   "description": "Remove `IssueStore::read_repo_file`, a storage trait method that no production code calls since 3084a48f moved item sources onto the captured image.\n\n## Background\n\n`read_repo_file` is declared in `crates/jit/src/storage/mod.rs` and implemented by the JSON-file and in-memory stores. Its remaining callers are tests and the storage conformance suite. A trait method kept alive only by its own tests is mechanism without a consumer (`@/charter/D-18`).\n\n## Success Criteria\n\n- [hard] REQ-01: The `IssueStore` trait declares no `read_repo_file`, and neither implementation carries one.\n- [hard] REQ-02: Conformance tests that existed only to exercise the method are deleted; a test that used it to observe another property reads through a remaining interface and still proves that property.\n- [hard] REQ-03: No doc comment or document names the removed method, and helpers left without a caller by the removal are deleted too.\n\n## Notes\n\n- If a production caller exists at the time of work, stop and report it to the steward.\n- Found by the graph lead after 3084a48f.\n",
   "documents": [],
+  "done_at": "2026-11-21T23:07:39.257375500Z",
   "first_ready_at": "2026-11-21T22:44:11.267298936Z",
   "gates_required": [
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "7e0e6083-9173-4ade-afb2-1e815e623b89",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:04:53.593147514Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "0f1638ff-e297-481e-9b6b-c182256861f1",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:06:45.345536702Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "ebfe0671-1065-478b-9db1-b4715ae50cb2",
   "labels": [
     "type:task",
     "milestone:v1.0"
   ],
   "priority": "low",
-  "state": "ready",
+  "state": "done",
   "title": "Remove the storage read_repo_file method no production code calls",
-  "updated_at": "2026-11-21T22:44:11.267298936Z"
+  "updated_at": "2026-11-21T23:07:39.257375500Z"
 }
