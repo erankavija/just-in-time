@@ -4,7 +4,15 @@
   "created_at": "2026-11-21T22:16:44.118444469Z",
   "dependencies": [],
   "description": "Plan Remove the highest-frequency CLI friction measured in agent sessions (a03fc676) against every hard success criterion, write the concise design at .jit/docs/a03fc676-cli-friction/plan.md and its authoritative sibling breakdown manifest, and link both to this planning issue.",
-  "documents": [],
+  "documents": [
+    {
+      "commit": null,
+      "doc_type": "investigation",
+      "format": "markdown",
+      "label": null,
+      "path": ".jit/docs/a03fc676-cli-friction/investigation.md"
+    }
+  ],
   "first_ready_at": "2026-11-21T22:16:44.118444469Z",
   "gates_required": [
     "plan-review"
@@ -28,5 +36,5 @@
   "priority": "normal",
   "state": "ready",
   "title": "planning: Remove the highest-frequency CLI friction measured in agent sessions",
-  "updated_at": "2026-11-21T22:16:44.118444469Z"
+  "updated_at": "2026-11-21T23:31:52.816742775Z"
 }

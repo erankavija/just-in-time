@@ -1,0 +1,157 @@
+### [1] jit item show @/issue/dfd0885c
+Error: cannot resolve item address '@/issue/dfd0885c'
+### [2] jit item show dfd0885c
+Error: 'dfd0885c' is not a qualified id; expected '<short-id>/<self-id>'
+### [1] jit item show @/issue/dfd0885c/REQ-01
+Error: cannot resolve item address '@/issue/dfd0885c/REQ-01'
+### [2] jit item show REQ-01
+Error: 'REQ-01' is not a qualified id; expected '<short-id>/<self-id>'
+### [3] jit item show invariant/single-source-prose
+Error: cannot resolve issue scope 'invariant' in 'invariant/single-source-prose'
+### [2] jit item show single-source-prose
+Error: 'single-source-prose' is not a qualified id; expected '<short-id>/<self-id>'
+### [2] jit item show dfd0885c:REQ-01
+Error: 'dfd0885c:REQ-01' is not a qualified id; expected '<short-id>/<self-id>'
+### [2] jit item show dfd0885c REQ-01
+error: unexpected argument 'REQ-01' found
+Usage: jit item show [OPTIONS] <QUALIFIED_ID>
+For more information, try '--help'.
+### [2] jit item show @/charter/D-18 @/charter/D-20
+error: unexpected argument '@/charter/D-20' found
+Usage: jit item show [OPTIONS] <QUALIFIED_ID>
+For more information, try '--help'.
+### [2] jit item list --issue dfd0885c
+error: unexpected argument '--issue' found
+Usage: jit item list [OPTIONS]
+For more information, try '--help'.
+### [1] jit item show @/requirement/dfd0885c/REQ-01
+Error: cannot resolve item address '@/requirement/dfd0885c/REQ-01'
+### [1] jit item show @/issue/dfd0885c/requirement/REQ-09
+Error: issue dfd0885c declares no addressable item of kind 'requirement' with self-id 'REQ-09'
+### [2] jit gate status dfd0885c
+Error: a gate key is required; provide it as a positional argument or via --gate.
+Usage: jit gate status <ISSUE_ID> <GATE_KEY>
+Usage: jit gate status <ISSUE_ID> --gate <GATE_KEY>
+### [2] jit gate status dfd0885c --all --findings
+Error: history (--all/--limit), flat-output (--stdout/--stderr/--tail), and findings (--findings) views are mutually exclusive.
+### [2] jit gate list dfd0885c
+error: unrecognized subcommand 'list'
+Usage: jit gate [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit claim status dfd0885c
+error: unexpected argument 'dfd0885c' found
+Usage: jit claim status [OPTIONS]
+For more information, try '--help'.
+### [2] jit claim status --all
+error: unexpected argument '--all' found
+Usage: jit claim status [OPTIONS]
+For more information, try '--help'.
+### [2] jit claim release dfd0885c --reason x
+error: unexpected argument '--reason' found
+  tip: a similar argument exists: '--json'
+Usage: jit claim release --json <ISSUE_ID>
+### [2] jit issue status
+error: the following required arguments were not provided:
+  <IDS>...
+Usage: jit issue status <IDS>...
+### [2] jit doc dir
+error: the following required arguments were not provided:
+  <ID>
+Usage: jit doc dir <ID>
+### [2] jit doc dir dfd0885c active
+error: unexpected argument 'active' found
+Usage: jit doc dir [OPTIONS] <ID>
+For more information, try '--help'.
+### [2] jit gate pass dfd0885c
+error: unrecognized subcommand 'pass'
+Usage: jit gate [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit gate check
+error: unrecognized subcommand 'check'
+Usage: jit gate [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit gate history
+error: unrecognized subcommand 'history'
+Usage: jit gate [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit gate findings dfd0885c code-review
+error: unrecognized subcommand 'findings'
+Usage: jit gate [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit gate status-all dfd0885c
+error: unrecognized subcommand 'status-all'
+  tip: a similar subcommand exists: 'status'
+Usage: jit gate [OPTIONS] <COMMAND>
+### [2] jit gate evaluate dfd0885c cargo-ci --dry-run
+error: unexpected argument '--dry-run' found
+  tip: to pass '--dry-run' as a value, use '-- --dry-run'
+Usage: jit gate evaluate <ID> <GATE_KEY>
+### [2] jit query all
+error: unrecognized subcommand 'all'
+Usage: jit query [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit lease --help
+error: unrecognized subcommand 'lease'
+Usage: jit [OPTIONS] [COMMAND]
+For more information, try '--help'.
+### [2] jit issue assign dfd0885c agent:w
+error: unrecognized subcommand 'assign'
+Usage: jit issue [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit issue release dfd0885c
+error: unrecognized subcommand 'release'
+  tip: a similar subcommand exists: 'delete'
+Usage: jit issue [OPTIONS] <COMMAND>
+### [2] jit issue comment dfd0885c
+error: unrecognized subcommand 'comment'
+Usage: jit issue [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit issue export
+error: unrecognized subcommand 'export'
+Usage: jit issue [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit issue label
+error: unrecognized subcommand 'label'
+Usage: jit issue [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit doc check-links dfd0885c
+error: unrecognized subcommand 'check-links'
+Usage: jit doc [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit issue show dfd0885c --format json
+error: unexpected argument '--format' found
+  tip: to pass '--format' as a value, use '-- --format'
+Usage: jit issue show <IDS>...
+### [2] jit graph deps dfd0885c --transitive
+error: unexpected argument '--transitive' found
+  tip: to pass '--transitive' as a value, use '-- --transitive'
+Usage: jit graph deps <ID>
+### [2] jit graph show dfd0885c
+error: unrecognized subcommand 'show'
+Usage: jit graph [OPTIONS] <COMMAND>
+For more information, try '--help'.
+### [2] jit graph upstream dfd0885c
+error: unrecognized subcommand 'upstream'
+  tip: a similar subcommand exists: 'tree'
+Usage: jit graph [OPTIONS] <COMMAND>
+### [2] jit validate dfd0885c dfd0885c
+error: unexpected argument 'dfd0885c' found
+Usage: jit validate [OPTIONS] [ID]
+For more information, try '--help'.
+### [0] jit worktree info --field data_root
+<scratch>/repo/.jit
+Warning: Worktree relocated: /home/vkaskivuo/Projects/just-in-time -> <scratch>
+### [4] jit issue create "Probe epic" --type epic
+Error: issue of breakable type 'epic' has no slug
+### [0] jit issue update dfd0885c --title "-leading hyphen"
+Updated issue: dfd0885c-ac17-49e0-b651-067a6e52d588
+### [4] jit dep add 0735879a f57396c9
+Error: Rejected 1 dependency edge for 0735879a; none were added:
+  - f57396c9-7eb3-43ce-80a8-fbdb9bc23110: Refusing to add dependency 0735879a→f57396c9: it would leave the graph not transitively reduced. Redundant edge(s): 0735879a→f57396c9. Re-run with `jit dep add --reduce` to drop the now-redunda
+### JSON shapes
+issue status 1 id: ["gates","short_id","state","title","unmet_dependencies"]
+issue status 2 ids: ["count","issues"]
+issue show dependencies[0]: ["assignee","id","labels","priority","short_id","state","title"]
+issue show gate key: ["gates"]  storage: ["gates_required","gates_status"]
+gate status latest: ["branch","by","command","commit","completed_at","duration_ms","evaluation_stability","exit_code","inputs_digest","key","message","origin","run_id","stage","started_at","status","stderr","stdout"]
+gate status --all: ["count","message","results"]
