@@ -6,12 +6,26 @@
   "dependencies": [],
   "description": "Recovery keeps the claims lock's inode, so concurrent claimants never hold locks on different files.\n\n## Background\n\n`jit recover` sweeps stale control-plane locks in `crates/jit/src/storage/lock_cleanup.rs`: when it acquires `claims.lock` non-blocking, or finds its holder's PID dead, it drops the lock and unlinks the lock file and its `.meta`. A claimant that opened the old file before the unlink and a claimant that creates a new file after it then lock different inodes, so both can enter the claims critical section at once. The storage-format reference requires the `.jit/` storage locks to keep their inodes for this reason; the claims lock has no such rule. Code-review of 166a32c0 (run at aaedb9542) reported the race as pre-existing.\n\n## Success Criteria\n\n- [hard] REQ-01: No jit command unlinks or replaces `claims.lock` or any other control-plane lock file while the lock can be contended; stale-lock recovery leaves the inode in place\n- [hard] REQ-02: A test shows that a claimant holding the claims lock across a recovery run excludes a second claimant\n- [hard] REQ-03: The storage-format reference states the claims lock's inode rule beside the storage locks' rule\n",
   "documents": [],
+  "done_at": "2026-11-21T22:21:29.504909671Z",
   "first_ready_at": "2026-11-19T21:07:58.082873269Z",
   "gates_required": [
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "1931402a-d83c-4e97-98e4-32d446f0ced4",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:19:34.719682361Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "baeba1a6-2adf-4d29-95c2-6395aeb186a7",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:21:22.735358421Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "f7059f15-cda2-4ee4-855b-354cc2e161e1",
   "labels": [
     "component:storage",
@@ -19,7 +33,7 @@
     "milestone:v1.1"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Recovery keeps the claims lock's inode",
-  "updated_at": "2026-11-21T22:02:34.421870995Z"
+  "updated_at": "2026-11-21T22:21:29.504909671Z"
 }
