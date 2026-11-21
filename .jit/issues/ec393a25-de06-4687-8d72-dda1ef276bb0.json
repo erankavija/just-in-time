@@ -6,12 +6,26 @@
   "dependencies": [],
   "description": "Make every living document that describes transitive reduction say what dependency addition does since it stopped rejecting or repairing redundancy it did not cause, so no page claims the graph is always transitively reduced.\n\n## Background\n\n- Since 7a794c55, `jit dep add` rejects, or under `--reduce` repairs, only the redundancy its requested edges cause; redundancy the call did not cause stays, `jit validate` reports it and `jit validate --fix` repairs it (`crates/jit/tests/fast_issue/dep_add_atomic_tests.rs`, `test_dependency_add_leaves_unrelated_redundancy_for_validate`). `docs/concepts/guarantees.md` (\"Transitive reduction\"), `docs/reference/cli-commands.md` (`jit dep add`) and `docs/how-to/dependency-management.md` (\"Redundant Edges\") state this.\n- The second holistic review of epic 16c53cc2 found `docs/concepts/planning-bracket.md:123` still saying \"The DAG is always kept in transitively-reduced form (an invariant JIT already …)\" because dependencies reduce on addition. The first review had found the same claim in the guarantees page, and a sweep limited to that finding missed this one.\n- Other sentences on the subject, to be checked against the behaviour: `README.md:22` and `:133`, `docs/concepts/core-model.md:457`, `docs/how-to/dependency-management.md` (\"Transitive Reduction\", from `:512`), `docs/how-to/adopt-planning-bracket.md:393-394`, `docs/reference/glossary.md:65`, `docs/reference/configuration.md:425`, and the `--reduce` help text in `crates/jit/src/cli.rs`, which the CLI reference projects.\n\n## Success Criteria\n\n- [hard] REQ-01: `docs/concepts/planning-bracket.md` no longer says the DAG is always kept transitively reduced; it states the guarantee as the guarantees page does, or cites that page, and the reasoning that depended on \"always reduced\" in that section holds under the corrected statement or is restated so it does.\n- [hard] REQ-02: No living document (a file under `docs/`, the root `README.md`, `dev/*.md`) states or implies that the dependency graph is transitively reduced at all times, that dependency addition keeps the whole graph reduced, or that `--reduce` accepts every requested edge. Each sentence listed in the Background is either correct as it stands or corrected, and the completion notes say which, with the reason for each one left unchanged.\n- [hard] REQ-03: The completion notes record the search that backs REQ-02: the patterns searched and every match, each marked correct or corrected.\n- [hard] REQ-04: No file under `crates/` changes, generated reference pages are changed only by regeneration from their source, and `./scripts/docs-mechanical.sh` passes.\n\n## Notes\n\n- Created during execution of epic 16c53cc2 from its second holistic-review finding F1 (@/inv/single-source-prose).\n- Sentences that define transitive reduction, or that describe `jit validate` and `jit validate --fix` enforcing it, are correct and stay.\n",
   "documents": [],
+  "done_at": "2026-11-21T07:22:36.426465431Z",
   "first_ready_at": "2026-11-21T07:16:38.953689781Z",
   "gates_required": [
     "docs-mechanical",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "code-review": {
+      "run_id": "b85989b7-bd39-4662-b2be-701344672021",
+      "status": "passed",
+      "updated_at": "2026-11-21T07:22:36.257597382Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "a32493d2-b824-45cb-b5a9-2e8b83d16037",
+      "status": "passed",
+      "updated_at": "2026-11-21T07:20:14.514853807Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "ec393a25-de06-4687-8d72-dda1ef276bb0",
   "labels": [
     "epic:graph-engine",
@@ -22,7 +36,7 @@
     "type:task"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "No page claims the dependency graph is always transitively reduced",
-  "updated_at": "2026-11-21T07:16:48.243681160Z"
+  "updated_at": "2026-11-21T07:22:36.426465431Z"
 }

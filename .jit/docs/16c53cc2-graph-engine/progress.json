@@ -109,7 +109,7 @@
           "id": "ec393a25-de06-4687-8d72-dda1ef276bb0",
           "short_id": "ec393a25",
           "title": "No page claims the dependency graph is always transitively reduced",
-          "status": "in_progress"
+          "status": "done"
         }
       ]
     }
@@ -268,5 +268,6 @@
     "8608a830 cycle-detection": "done 2026-11-21: one detector graph/cycle.rs topological_order; callers validate_dag, validate_add_dependency, dependency_ranks, keyed_topological_order (batch create, template expansion, template registry, profile graph); has_cycle_dfs, detect_cycle, find_keyed_cycle, would_create_cycle, ProspectiveNode absent from crates; 100k tests and prop_topological_order_orders_or_reports_a_real_cycle in graph/cycle.rs",
     "64424371 traversal": "done 2026-11-21: breadth_first_walk (graph/mod.rs) behind traverse, closures, find_shortest_path (predecessor map), IssueView::reach, bracket_scope_ids, hierarchy container walk and divergence closure, profile package walks; is_transitive, has_path_excluding_direct, traverse_with, EdgeView, longest_path absent; proptest traversal_tests::test_walk_matches_reference_distances_in_both_directions; deep chain: expansion_tests::test_expansion_fold_counts_a_deep_chain_on_a_small_stack and fast_issue::dependency_tree_tests::test_graph_deps_unlimited_renders_a_hundred_thousand_issue_chain_on_a_small_stack; REQ-06 by done task e7635f2f. membership_closure, cluster_of, Expansion walks and directory walks are non-dependency walks per investigation.md.",
     "664ef127 reduction-and-mutation-cost": "done 2026-11-21: bf55e731 (redundant_dependencies: one rank-bounded walk per node, ranks once per graph; property test in graph/mod.rs reduction_tests), 7a794c55 (dependency_add_effects: k+2 walks, one graph per operation; property test dependency_add_tests incl. the fixed counterexample pair), 3788798d (deletion through the reverse index, keyed layered IssueIndex)"
-  }
+  },
+  "completed_at": "2026-11-21"
 }
