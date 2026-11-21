@@ -82,7 +82,8 @@ over an existing shape is an edit of `baseline.json` alone.
 
 ## Why each value
 
-Figures cite the `measured` run in `baseline.json` unless they name the investigation
+Figures cite the `measured` run of the baseline recorded at `83d0188f7`
+(`git show 26db8218b:dev/benchmarks/cost-slope/baseline.json`) unless they name the investigation
 ([.jit/docs/ea7c70e5-cost-gate/investigation.md](../../../.jit/docs/ea7c70e5-cost-gate/investigation.md))
 or the probes of 2026-11-11 on this host (AMD Ryzen 9 5900X, 24 CPUs, 1-minute load 10–25 from other
 work during every measurement).
@@ -98,7 +99,7 @@ work during every measurement).
 | History sizes | events and claims 20 000 → 200 000; gate runs 2 000 → 20 000; 1 000-issue base | Events and claims near this repository's 26 263 and 4 116 lines; a gate run is a 4 KB file, and 200 000 took 5.5 s and 782 MB (investigation §4b). |
 | Graph size | 300 → 3 000 issues, width 50, out-degree 2, `spokes` 0.1 | c(N) is several times the start-up floor and the superlinear scenarios still finish at 10N (largest, G1 `dep add`, 3.5 s); 10 000 issues takes 20 s to batch-create (investigation §4c). |
 | G6 shape | complete-bipartite, width 4, 100 → 1 000 issues | Every fixture must pass whole-repository `validate`, which is superlinear in edges: probe, width 10 at 3 000 issues took 254 s; at 300 issues 1.75 s. Width 4 at 1 000 issues validates in seconds. |
-| G10 shape | complete-bipartite, width √N, 20 → 200 issues (widths 4 and 14) | The same validation cost bounds it: width 17 → 55 at 300 → 3 000 issues would hold 165 000 edges. At 200 issues the 10N run takes 1.0 s. Reported only; it quantifies the transitive-reduction seeding term for epic 16c53cc2. |
+| G10 shape | complete-bipartite, width √N, 20 → 200 issues (widths 4 and 14) | The same validation cost bounds it: width 17 → 55 at 300 → 3 000 issues would hold 165 000 edges. At 200 issues the 10N run took 1.0 s before epic 16c53cc2. It quantifies the transitive-reduction seeding term; a pass at these sizes is a guard, not a claim of linear cost on wide layers. |
 | Repeats | history 5, graph 3, one warm-up, median | The gated counters are deterministic: `rchar` spread 0, instructions spread ≤ 0.35 % across every scenario's repeats, so more repeats move no verdict; they only steady the advisory timings. |
 | Time cap | 10 s per run | About three times the slowest run (G1 at 10N, 3.5 s), so it binds only on a runaway path such as an exploding tree expansion; a size stops at its first capped run, and a capped N skips 10N. |
 | Step cap | 30 s per fixture-build step or `prep` command | Ten times the slowest step measured, `batch-create` of 3 000 issues (2.8 s under load 12) and whole-repository `validate` of the 10N graph fixtures (≤ 3.3 s in every earlier run recorded here), so only a runaway step reaches it. |
@@ -106,8 +107,8 @@ work during every measurement).
 ## Stable scenario ids over regenerated fixtures
 
 Scenario ids are stable; fixture issue ids are fresh UUIDs on every run, because `batch-create`
-allocates them, and commands reach their issues through roles. Five full runs at `baseline.json`'s
-commit, each regenerating every fixture, bound how much that moves an enforced ratio (the first run
+allocates them, and commands reach their issues through roles. Five full runs at `83d0188f7`,
+each regenerating every fixture, bound how much that moves an enforced ratio (the first run
 wrote the baseline; 1-minute load 2.9–4.4 across the five):
 
 | Enforced scenarios | Gated metric | Ratio range over 5 runs | Threshold |
@@ -125,7 +126,8 @@ verdict in all five runs (G8, the nearest, 11.94–11.97).
 Post-build runtime over the five runs was 67.5–70.1 s at 1-minute load 2.9–4.4; fixtures took
 5.6 s of it (built in parallel). The graph scenarios dominate: G1 `dep add` alone reaches 3.5 s at
 10N and G1b, G3, G5, G9 and G10 about 1–1.5 s each, per run, over the repeats and warm-up. The cost
-of the paths epic 16c53cc2 owns, not fixture generation or the history axes, keeps the run above 45 s.
+of the paths epic 16c53cc2 owns kept the run above 45 s; after that epic, at `26db8218b`, the post-build
+runtime is 28.5 s ([graph-engine evidence](../graph-engine-39831798/README.md)).
 
 ### Gate runtime (jit:5d151a98)
 
@@ -181,11 +183,12 @@ on the quiet run's own fixture.
 
 ## Recorded failures and tightening
 
-At the baseline commit every history scenario passes; the reported graph scenarios are G1, G1b,
-G3, G5 and G10 (the expected `dep add`, `validate`, `validate <id>` and seeding paths), plus G4 and
-G6 (`graph deps --depth 0` repeats shared subtrees on diamonds), G8 (`issue delete` at 12.0) and G9.
-G9 measures `graph tree --json` over the whole repository: the REQ-05 command `graph export` no
-longer exists, and `graph tree` is the remaining whole-graph read. Epic 16c53cc2 owns those paths.
+At the baseline commit every history scenario and every graph scenario except G8 passes and is
+enforced. G8 (`issue delete` at 12.0) stays reported: its excess is the redo record's pairwise path
+check, quadratic in the dependents a deletion rewrites
+([graph-engine evidence](../graph-engine-39831798/README.md)). G9 measures `graph tree --json` over
+the whole repository, the remaining whole-graph read. G10 passes at 20 → 200 issues, a guard at that
+size rather than a claim of linear cost on wide layers.
 
 To tighten after a change makes a reported scenario pass, run
 `scripts/benchmark-cost-slope.sh --write-baseline` on that commit and commit `baseline.json`. The
