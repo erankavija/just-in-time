@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "7c3c2d894f4a0106fb2ff9820a4233be1c943a69",
+  "completed_at": "2026-11-21T22:52:09.195848486Z",
+  "duration_ms": 132611,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All five hard success criteria are supported; no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "cd1da611-c869-4d7b-968e-4ea20ff4481f",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "b1b23618-6469-4f33-86da-dbfeb4697064",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T22:49:56.583944228Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:cd1da611` — a18ca762, 3d139af57, 5d4dc48a, b96fdf375; individual patches inspected.\nPolicy sources: AGENTS.md; .jit/config.toml; dev/TESTING.md.\nResolved items: .jit/invariants.toml — @/inv/domain-agnostic, @/inv/atomic-writes, @/inv/derived-state-coherence, @/inv/architecture-dependency-direction, @/inv/shared-test-contracts, @/inv/semantic-test-assertions, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/semantic-types, @/inv/one-computation, @/inv/single-source-prose; dev/vision/9db27a3a-charter.md — @/charter/D-32; .jit/gates.toml — @/gate/cargo-ci, @/gate/jit-validate.\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T22:47:53.179862405+00:00; supplied ancestry confirms coverage of all four commits; no stdout supplied or rerun. Current issue inspection also shows code-review pending, with no prior run.\nTruncation recovery: Narrower reads recovered documentation, scripts, fixtures, issue records, template changes, and historical event patches.\n\nAll five hard criteria are supported by the current implementation and attributable tests. Creation and batch validation reject missing container slugs before publication; type changes use the same validation while preserving existing slugless containers. The rule uses captured repository templates.\n\nThe requirement appears in [CLI help source](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/cli.rs:582) and the [CLI reference](/home/vkaskivuo/Projects/just-in-time/docs/reference/cli-commands.md:687). The completed dependency remains integrated. Uncommitted tracker changes were not automatically attributed.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All five hard success criteria are supported; no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

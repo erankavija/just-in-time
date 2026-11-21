@@ -27411,3 +27411,10 @@
 {"assignee":"agent:lead-68a10bf1","id":"a7df6e96-5f20-4ef9-acbe-f6951793ddbf","issue_id":"68a10bf1-0fc7-48b9-90d6-3ada23214811","timestamp":"2026-11-21T22:43:27.733472715Z","type":"issue_claimed"}
 {"id":"6052489f-58bc-4592-b4a5-0781dd43af4f","issue_id":"ebfe0671-1065-478b-9db1-b4715ae50cb2","priority":"low","timestamp":"2026-11-21T22:44:11.267298936Z","title":"Remove the storage read_repo_file method no production code calls","type":"issue_created"}
 {"fields":["dependencies"],"id":"30d2246f-38d1-4e08-bbe1-0f4f00cd1cfa","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T22:44:11.400058828Z","type":"issue_updated","updated_by":"dependency-add"}
+{"gate_key":"cargo-ci","id":"4a1d422d-049d-4f84-a94a-bbea0ec6180d","issue_id":"f532daf2-f109-40e1-a621-8c0155cf5692","timestamp":"2026-11-21T22:45:07.108576754Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"496cef8b-64f0-4ec2-916a-77133b4da96b","issue_id":"f532daf2-f109-40e1-a621-8c0155cf5692","timestamp":"2026-11-21T22:47:52.911806406Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"e1bb7156-9f36-47de-84d7-9d1d2e5a5696","issue_id":"cd1da611-c869-4d7b-968e-4ea20ff4481f","timestamp":"2026-11-21T22:49:56.301319867Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"7b214adf-8179-4904-99e2-d29e31ceb64c","issue_id":"57129f99-1533-4618-9452-752e1b706625","timestamp":"2026-11-21T22:51:51.887311574Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"76a60c2f-8182-47b0-9b4f-f2e9dc1f8958","issue_id":"cd1da611-c869-4d7b-968e-4ea20ff4481f","timestamp":"2026-11-21T22:52:09.201224107Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"1f84f17a-457b-4be0-a726-71b6552996d0","issue_id":"cd1da611-c869-4d7b-968e-4ea20ff4481f","timestamp":"2026-11-21T22:52:27.801260413Z","to":"done","type":"issue_state_changed"}
+{"id":"624f0867-1595-48d7-aa02-8c7aae65bf87","issue_id":"cd1da611-c869-4d7b-968e-4ea20ff4481f","timestamp":"2026-11-21T22:52:27.801260413Z","type":"issue_completed"}
