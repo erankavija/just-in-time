@@ -7,6 +7,7 @@ use crate::repository_state::{
     MutationIntent, RepositoryAction, RepositoryDeclarations, RepositoryImage,
 };
 use anyhow::Context;
+use std::collections::HashMap;
 
 #[derive(Clone, Copy)]
 enum BaseCapturePurpose<'a> {
@@ -323,10 +324,22 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
 
 fn plan_reduction_fixes(projected: &mut [Issue]) -> Result<PlannedFixes> {
     let mut fixes = PlannedFixes::default();
-    for intent in super::dependency::derive_reduced_graph_intents(projected, projected, None)? {
+    let intents = match super::dependency::derive_reduced_graph_intents(projected, projected, None)
+    {
+        Ok(intents) => intents,
+        Err(cycle @ crate::graph::GraphError::CycleDetected { .. }) => {
+            return Ok(PlannedFixes::skipped("reduction fixes", cycle));
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let mut targets: HashMap<_, _> = projected
+        .iter_mut()
+        .map(|issue| (issue.id.clone(), issue))
+        .collect();
+    for intent in intents {
         match intent {
             MutationIntent::UpdateIssue { issue } => {
-                if let Some(target) = projected.iter_mut().find(|target| target.id == issue.id) {
+                if let Some(target) = targets.remove(&issue.id) {
                     let removed = target.dependencies.len() - issue.dependencies.len();
                     fixes.count += removed;
                     fixes.messages.push(format!(

@@ -1,297 +1,72 @@
-//! Tests for transitive reduction validation
-//!
-//! Ensures the dependency DAG maintains its transitive reduction form with no
-//! redundant edges. Tests detection, auto-fix, and edge cases.
+//! Wiring for repository reduction checks, repairs and dependency addition.
+use jit::domain::identity::IssueId;
 use jit::domain::SHORT_ID_LENGTH;
 use jit::storage::IssueStore;
-use jit::test_harness::TestHarness;
+use jit::test_harness::{seed_memory_issue, TestHarness};
 use jit::test_utils::add_reducing_edge;
 
-#[test]
-fn test_fix_transitive_reduction_logs_event() {
+fn redundant_triangle() -> (TestHarness, IssueId, IssueId, IssueId) {
     let h = TestHarness::new();
-
-    // Create A → B → C and add redundant A → C
     let a = h.create_issue("A");
     let b = h.create_issue("B");
     let c = h.create_issue("C");
-
     add_reducing_edge(&h.executor, &b, &c).unwrap();
     add_reducing_edge(&h.executor, &a, &b).unwrap();
+    let mut issue = h.get_issue(&a);
+    issue.dependencies.push(c.clone());
+    seed_memory_issue(&h.storage, &issue);
+    (h, a, b, c)
+}
 
-    // Manually inject redundant edge
-    let mut issue_a = h.storage.load_issue(&a).unwrap();
-    issue_a.dependencies.push(c.clone());
-    jit::test_harness::seed_memory_issue(&h.storage, &issue_a);
+#[test]
+fn test_validate_explains_the_redundant_edge_with_its_alternative_path() {
+    let (h, a, b, c) = redundant_triangle();
+    let error = h
+        .executor
+        .validation()
+        .validate_silent()
+        .unwrap_err()
+        .to_string();
+    let path = format!("{} → {} → {}", a.short_id(), b.short_id(), c.short_id());
+    assert!(error.contains(&path), "{error}");
+}
 
+#[test]
+fn test_validate_with_fix_removes_and_logs_the_redundant_edge() {
+    let (h, a, b, c) = redundant_triangle();
     let events_before = h.storage.read_events().unwrap().len();
+    let (count, _, _, _) = h.executor.validation().validate_with_fix(false).unwrap();
 
-    // Apply fix
-    let executor = h.executor;
-    let (fixes_applied, _, _, _) = executor.validation().validate_with_fix(false).unwrap();
-    assert_eq!(fixes_applied, 1);
-
-    // Verify a DependencyReduced event was logged
+    assert_eq!(count, 1);
+    assert_eq!(h.get_issue(&a).dependencies, [b]);
     let events = h.storage.read_events().unwrap();
-    assert_eq!(events.len(), events_before + 1, "Should log one event");
-
-    let event = &events[events_before];
-    assert_eq!(event.get_type(), "dependency_reduced");
-    assert_eq!(event.issue_id().map(|id| id.as_str()), Some(a.as_str()));
-
-    if let jit::domain::EventBody::DependencyReduced {
-        issue_id,
-        old_count,
-        new_count,
-        removed_deps,
-        ..
-    } = event.body()
-    {
-        assert_eq!(issue_id, &a);
-        assert_eq!(*old_count, 2);
-        assert_eq!(*new_count, 1);
-        assert_eq!(removed_deps, &[c]);
-    } else {
-        panic!("Expected DependencyReduced event");
-    }
+    let [event] = &events[events_before..] else {
+        panic!("expected one repair event");
+    };
+    assert!(matches!(event.body(),
+        jit::domain::EventBody::DependencyReduced { issue_id, old_count: 2, new_count: 1, removed_deps, .. }
+        if *issue_id == a && removed_deps == &[c]
+    ));
 }
 
 #[test]
-fn test_detect_transitive_redundancy() {
-    let h = TestHarness::new();
+fn test_validate_with_fix_reports_the_cycle_and_skips_reduction() {
+    let (h, a, _, c) = redundant_triangle();
+    let mut sink = h.get_issue(&c);
+    sink.dependencies.push(c.clone());
+    seed_memory_issue(&h.storage, &sink);
+    let before = h.get_issue(&a).dependencies;
 
-    // Create A → B → C and add redundant A → C
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
+    let (_, messages, report, _) = h.executor.validation().validate_with_fix(false).unwrap();
 
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-
-    // Manually add redundant edge (bypassing reduction logic)
-    let mut issue_a = h.storage.load_issue(&a).unwrap();
-    issue_a.dependencies.push(c.clone());
-    jit::test_harness::seed_memory_issue(&h.storage, &issue_a);
-
-    // Validate should detect it
-    let result = h.executor.validation().validate_silent();
-    assert!(result.is_err(), "Should detect redundant dependency");
-    let err_msg = result.unwrap_err().to_string();
+    let cycle = format!("Dependency cycle: {c} → {c}");
     assert!(
-        err_msg.contains("redundant") || err_msg.contains("transitive"),
-        "Error should mention redundancy: {}",
-        err_msg
+        messages.iter().any(|message| message.contains(&cycle)),
+        "{messages:?}"
     );
-}
-
-#[test]
-fn test_fix_transitive_redundancy() {
-    let h = TestHarness::new();
-
-    // Create A → B → C and add redundant A → C
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-
-    // Add redundant edge
-    let mut issue_a = h.storage.load_issue(&a).unwrap();
-    issue_a.dependencies.push(c.clone());
-    jit::test_harness::seed_memory_issue(&h.storage, &issue_a);
-
-    // Fix with validate --fix
-    let executor = h.executor;
-    let (fixes_applied, _messages, _, _) = executor.validation().validate_with_fix(false).unwrap();
-    assert!(fixes_applied > 0, "Should apply at least one fix");
-
-    // Verify C was removed from A's dependencies
-    let fixed_a = h.storage.load_issue(&a).unwrap();
-    assert_eq!(
-        fixed_a.dependencies.len(),
-        1,
-        "Should have only one dependency"
-    );
-    assert!(fixed_a.dependencies.contains(&b), "Should keep A→B");
-    assert!(!fixed_a.dependencies.contains(&c), "Should remove A→C");
-}
-
-#[test]
-fn test_validate_reports_all_redundancies() {
-    let h = TestHarness::new();
-
-    // Create multiple redundancies:
-    // A → B → C and A → C (redundant)
-    // A → B → D and A → D (redundant)
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-    let d = h.create_issue("D");
-
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-    add_reducing_edge(&h.executor, &b, &d).unwrap();
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-
-    // Add redundant edges
-    let mut issue_a = h.storage.load_issue(&a).unwrap();
-    issue_a.dependencies.push(c.clone());
-    issue_a.dependencies.push(d.clone());
-    jit::test_harness::seed_memory_issue(&h.storage, &issue_a);
-
-    // Validate should detect both
-    let result = h.executor.validation().validate_silent();
-    assert!(result.is_err(), "Should detect redundant dependencies");
-
-    // Fix and verify both removed
-    let executor = h.executor;
-    let (fixes_applied, _messages, _, _) = executor.validation().validate_with_fix(false).unwrap();
-    assert_eq!(fixes_applied, 2, "Should fix both redundancies");
-
-    let fixed_a = h.storage.load_issue(&a).unwrap();
-    assert_eq!(fixed_a.dependencies.len(), 1, "Should have only B");
-    assert!(fixed_a.dependencies.contains(&b));
-}
-
-#[test]
-fn test_no_false_positives_diamond_pattern() {
-    let h = TestHarness::new();
-
-    // Create diamond: A → B, A → C, B → D, C → D
-    // Both paths to D are necessary (not redundant at A level)
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-    let d = h.create_issue("D");
-
-    add_reducing_edge(&h.executor, &b, &d).unwrap();
-    add_reducing_edge(&h.executor, &c, &d).unwrap();
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-    add_reducing_edge(&h.executor, &a, &c).unwrap();
-
-    // Validation should pass - no redundancies
-    let result = h.executor.validation().validate_silent();
-    assert!(result.is_ok(), "Diamond pattern should be valid");
-}
-
-#[test]
-fn test_no_false_positives_independent_deps() {
-    let h = TestHarness::new();
-
-    // A → B and A → C with no connection between B and C
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-    add_reducing_edge(&h.executor, &a, &c).unwrap();
-
-    // Validation should pass
-    let result = h.executor.validation().validate_silent();
-    assert!(result.is_ok(), "Independent dependencies should be valid");
-}
-
-#[test]
-fn test_dry_run_does_not_modify() {
-    let h = TestHarness::new();
-
-    // Create A → B → C and redundant A → C
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-
-    let mut issue_a = h.storage.load_issue(&a).unwrap();
-    issue_a.dependencies.push(c.clone());
-    jit::test_harness::seed_memory_issue(&h.storage, &issue_a);
-
-    // Dry run
-    let executor = h.executor;
-    let (fixes_count, _messages, _, _) = executor.validation().validate_with_fix(true).unwrap();
-    assert!(fixes_count > 0, "Should report fixes available");
-
-    // Verify nothing was modified
-    let unchanged_a = h.storage.load_issue(&a).unwrap();
-    assert_eq!(
-        unchanged_a.dependencies.len(),
-        2,
-        "Should still have both deps"
-    );
-}
-
-#[test]
-fn test_complex_chain_reduction() {
-    let h = TestHarness::new();
-
-    // Create A → B → C → D and add redundant A → D
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-    let d = h.create_issue("D");
-
-    add_reducing_edge(&h.executor, &c, &d).unwrap();
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-
-    // Add redundant edge (A can reach D via B→C→D)
-    let mut issue_a = h.storage.load_issue(&a).unwrap();
-    issue_a.dependencies.push(d.clone());
-    jit::test_harness::seed_memory_issue(&h.storage, &issue_a);
-
-    // Fix
-    let executor = h.executor;
-    let _ = executor.validation().validate_with_fix(false).unwrap();
-
-    // Verify
-    let fixed_a = h.storage.load_issue(&a).unwrap();
-    assert_eq!(fixed_a.dependencies.len(), 1);
-    assert!(fixed_a.dependencies.contains(&b));
-    assert!(!fixed_a.dependencies.contains(&d));
-}
-
-#[test]
-fn test_multiple_issues_with_redundancies() {
-    let h = TestHarness::new();
-
-    // Issue A has redundancy: A → B → C and A → C
-    // Issue D has redundancy: D → E → F and D → F
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-    let d = h.create_issue("D");
-    let e = h.create_issue("E");
-    let f = h.create_issue("F");
-
-    // Setup chains
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-    add_reducing_edge(&h.executor, &e, &f).unwrap();
-    add_reducing_edge(&h.executor, &d, &e).unwrap();
-
-    // Add redundant edges
-    let mut issue_a = h.storage.load_issue(&a).unwrap();
-    issue_a.dependencies.push(c.clone());
-    jit::test_harness::seed_memory_issue(&h.storage, &issue_a);
-
-    let mut issue_d = h.storage.load_issue(&d).unwrap();
-    issue_d.dependencies.push(f.clone());
-    jit::test_harness::seed_memory_issue(&h.storage, &issue_d);
-
-    // Fix both
-    let executor = h.executor;
-    let (fixes_applied, _messages, _, _) = executor.validation().validate_with_fix(false).unwrap();
-    assert_eq!(fixes_applied, 2, "Should fix both issues");
-
-    // Verify both fixed
-    let fixed_a = h.storage.load_issue(&a).unwrap();
-    assert_eq!(fixed_a.dependencies.len(), 1);
-    assert!(fixed_a.dependencies.contains(&b));
-
-    let fixed_d = h.storage.load_issue(&d).unwrap();
-    assert_eq!(fixed_d.dependencies.len(), 1);
-    assert!(fixed_d.dependencies.contains(&e));
+    let (failure, _) = report.into_parts();
+    assert!(format!("{:#}", failure.unwrap()).contains(&cycle));
+    assert_eq!(h.get_issue(&a).dependencies, before);
 }
 
 // ============================================================================

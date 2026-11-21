@@ -316,7 +316,7 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
     // Canonical edge set: the transitive reduction, computed once for the whole
     // input and read by every step below. Reducing here makes every fact a
     // function of the reachability relation alone.
-    let edges = transitively_reduced_edges(&graph, nodes);
+    let edges = transitively_reduced_edges(&graph, nodes, &ranks);
     let leaf_level = config.types().map(|(_, l)| *l).max();
 
     let level_of = |id: &T::Id| -> Option<u8> {
@@ -432,12 +432,13 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
 fn transitively_reduced_edges<'a, T: HierarchyNode>(
     graph: &DependencyGraph<'a, T>,
     nodes: &[&'a T],
+    ranks: &HashMap<&T::Id, u32>,
 ) -> HashMap<&'a T::Id, Vec<&'a T::Id>> {
     nodes
         .iter()
         .map(|node| {
             let deps = graph
-                .compute_transitive_reduction(node.id())
+                .compute_transitive_reduction(node.id(), ranks)
                 .into_iter()
                 .map(GraphNode::id)
                 .collect();
