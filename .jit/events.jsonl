@@ -26797,8 +26797,11 @@
 {"gate_key":"doc-review","id":"17b23b79-9fd7-4575-bc71-3c3f7c016499","issue_id":"fdd3acfb-24df-4dd1-ad03-d4a5f4b1a695","timestamp":"2026-11-21T01:08:06.658920501Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"d22f3382-1d3a-43d8-8d50-bbaca7cd5e09","issue_id":"fdd3acfb-24df-4dd1-ad03-d4a5f4b1a695","timestamp":"2026-11-21T01:08:10.813178959Z","to":"done","type":"issue_state_changed"}
 {"id":"36881c56-0fd9-4529-b36c-81d5ff9c1b13","issue_id":"fdd3acfb-24df-4dd1-ad03-d4a5f4b1a695","timestamp":"2026-11-21T01:08:10.813178959Z","type":"issue_completed"}
+{"fields":["description"],"id":"e96a8305-be1b-4159-bcd6-8fc22f4435b7","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-21T01:09:02.196676156Z","type":"issue_updated","updated_by":"issue-update"}
 {"gate_key":"code-review","id":"a56ee22a-3c7f-4a49-9270-6ea562583bbf","issue_id":"13b3c288-e376-46df-be12-641aaeafb5c0","timestamp":"2026-11-21T01:10:14.493718011Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"0dd038f0-7b58-49a9-8ef0-afff5631a0aa","issue_id":"3788798d-917b-4ab5-bf24-97e0c49d4b2f","timestamp":"2026-11-21T01:10:31.623957134Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"doc-review","id":"cc38600e-d267-430b-8065-d3f17f8584a1","issue_id":"13b3c288-e376-46df-be12-641aaeafb5c0","timestamp":"2026-11-21T01:11:17.353284957Z","type":"gate_failed","updated_by":"auto:executor"}
 {"gate_key":"doc-review","id":"dc609c38-8f7a-4aee-8479-757ef3c1b4ae","issue_id":"13b3c288-e376-46df-be12-641aaeafb5c0","timestamp":"2026-11-21T01:12:20.929507603Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"21710a70-e52e-414e-a44c-d78cadd3ab24","issue_id":"13b3c288-e376-46df-be12-641aaeafb5c0","timestamp":"2026-11-21T01:12:24.425794679Z","to":"done","type":"issue_state_changed"}
 {"id":"1f4910b4-aca6-4763-bcf3-762093271ade","issue_id":"13b3c288-e376-46df-be12-641aaeafb5c0","timestamp":"2026-11-21T01:12:24.425794679Z","type":"issue_completed"}
+{"gate_key":"code-review","id":"c1da4bff-5207-4469-926f-1630509bb918","issue_id":"3788798d-917b-4ab5-bf24-97e0c49d4b2f","timestamp":"2026-11-21T01:13:12.064792893Z","type":"gate_failed","updated_by":"auto:executor"}
