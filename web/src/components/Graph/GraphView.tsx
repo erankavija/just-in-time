@@ -62,6 +62,9 @@ const priorityColors: Record<Priority, string> = {
   low: 'var(--success)',
 };
 
+/** Cluster boxes are layout-only group nodes; every other node id is an issue id. */
+const isClusterBox = (node: Pick<Node, 'type'>): boolean => node.type === 'group';
+
 // Layout algorithm types
 export type LayoutAlgorithm = 'dagre' | 'compact';
 
@@ -891,7 +894,7 @@ export function GraphView({
 
         const finalNodes = layouted.nodes.filter(node => {
           // Always show visual cluster boxes (for expanded clusters only, created in layout)
-          if (node.id.startsWith('cluster-')) return true;
+          if (isClusterBox(node)) return true;
 
           // Show nodes that are visible according to expansion state
           return visibleNodeIds.has(node.id);
@@ -1017,7 +1020,7 @@ export function GraphView({
 
   const handleNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
-      if (onNodeClick) {
+      if (onNodeClick && !isClusterBox(node)) {
         onNodeClick(node.id);
       }
     },
