@@ -1,7 +1,7 @@
 {
   "epic_id": "16c53cc2-f324-4e1e-8881-039bce61d96d",
   "epic_short_id": "16c53cc2",
-  "current_wave": 1,
+  "current_wave": 2,
   "waves": [
     {
       "wave_number": 1,
@@ -11,14 +11,14 @@
           "short_id": "3788798d",
           "key": "indexed-issue-deletion",
           "title": "Issue deletion finds dependents through the reverse index",
-          "status": "merged 349fdcb03; gates running"
+          "status": "rework-1 (code-review F1: quadratic replaced-record lookups)"
         },
         {
           "id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
           "short_id": "4827ea01",
           "key": "one-cycle-detector",
           "title": "One iterative cycle detector that reports the cycle",
-          "status": "rework-1 (merged e734d84e5; code-review F1 seed sort, F2 design-philosophy message)"
+          "status": "done"
         },
         {
           "id": "93aef84a-9c30-4a6e-92a7-b8ed06479c60",
@@ -37,21 +37,21 @@
           "short_id": "466b103b",
           "key": "cycle-detector-consumers",
           "title": "Batch create, template and profile graphs on the one cycle detector",
-          "status": "pending"
+          "status": "held: dispatch after cffb38fe (epic f368ce3d) lands on main; it edits templates.rs and template_expand.rs"
         },
         {
           "id": "93c58b0d-5a7a-44a3-84d6-c86138239830",
           "short_id": "93c58b0d",
           "key": "hierarchy-graph-nodes",
           "title": "Hierarchy resolution over graph nodes and the shared traversal",
-          "status": "pending"
+          "status": "in_progress"
         },
         {
           "id": "8fe33d1d-1349-4d65-b641-40507498f529",
           "short_id": "8fe33d1d",
           "key": "iterative-dependency-tree",
           "title": "Dependency tree as a flat occurrence list built without recursion",
-          "status": "pending"
+          "status": "in_progress"
         }
       ]
     },
@@ -92,7 +92,9 @@
       ]
     }
   ],
-  "created_during_execution": [],
+  "created_during_execution": [
+    "25b58c05 (epic ea7c70e5) finished and closed here under steward ruling: done 2026-11-21"
+  ],
   "escalations": [
     "2026-11-21 steward ruling: 25b58c05 assigned to this lead (finish, land, close); rest of ea7c70e5 stays outside.",
     "2026-11-21 owner directive: no Fable sub-agents; Claude workers capped at Opus.",
@@ -103,7 +105,8 @@
   ],
   "rework_counts": {
     "4827ea01": 1,
-    "25b58c05": 2
+    "25b58c05": 3,
+    "3788798d": 1
   },
   "surfaced_pitfalls": [
     "Wire cost-slope gate onto every unfinished graph task when 5d151a98 is done (DEC-16).",
@@ -144,6 +147,22 @@
       "model": "sonnet",
       "effort": "default",
       "reason": "rebase, verify, re-baseline; assigned by steward ruling 2026-11-21 (epic ea7c70e5 task)"
+    },
+    {
+      "issue": "93c58b0d",
+      "worktree": "graph-w1",
+      "vendor": "claude",
+      "model": "opus",
+      "effort": "default",
+      "reason": "trait and module refactor across graph, commands, server"
+    },
+    {
+      "issue": "8fe33d1d",
+      "worktree": "graph-w2",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "multi-layer output cutover with iterative rewrites; alternation"
     }
   ]
 }
