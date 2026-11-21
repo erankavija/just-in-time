@@ -10,14 +10,14 @@ Practical recipes for academic research, experiments, and literature management.
 
 ```bash
 # Main research question as epic
-jit issue create --title "RQ: Does X improve Y?" \
+jit issue create --slug rq-does-x-improve-y --title "RQ: Does X improve Y?" \
   --label "type:epic" --label "research:main-study"
 
 # Sub-questions as stories
-jit issue create --title "RQ1: Baseline measurement" \
+jit issue create --slug rq1-baseline-measurement --title "RQ1: Baseline measurement" \
   --label "type:story" --label "research:main-study"
 
-jit issue create --title "RQ2: Intervention effect" \
+jit issue create --slug rq2-intervention-effect --title "RQ2: Intervention effect" \
   --label "type:story" --label "research:main-study"
 
 # RQ2 depends on RQ1 baseline
@@ -34,7 +34,7 @@ jit issue create --title "Design baseline survey" \
 
 ```bash
 # Literature review epic
-jit issue create --title "Literature Review: Topic X" \
+jit issue create --slug literature-review-topic-x --title "Literature Review: Topic X" \
   --label "type:epic" --label "lit-review:topic-x"
 
 # Papers as tasks

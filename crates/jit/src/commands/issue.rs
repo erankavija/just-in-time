@@ -1007,6 +1007,172 @@ mod tests {
         Arc,
     };
 
+    const SLUG_CONFIG: &str = r#"
+[type_hierarchy]
+types = { bundle = 1, action = 2 }
+[validation]
+default_type = "bundle"
+[worktree]
+enforce_leases = "off"
+"#;
+    const SLUG_TEMPLATES: &str = r#"
+[[template]]
+name = "bracket"
+applies_to = ["bundle"]
+[[template.nodes]]
+role = "work"
+type = "action"
+"#;
+
+    fn slug_executor(templates: &str) -> CommandExecutor<InMemoryStorage> {
+        memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(SLUG_CONFIG),
+                templates: Some(templates),
+                ..Default::default()
+            },
+        )
+    }
+
+    #[test]
+    fn test_create_issue_requires_container_slug_for_explicit_label_and_default_types() {
+        for (kind, labels) in [
+            (Some("bundle".to_string()), vec![]),
+            (None, vec!["type:bundle".to_string()]),
+            (None, vec![]),
+        ] {
+            let executor = slug_executor(SLUG_TEMPLATES);
+            let before = executor.storage.repository_state().entries.clone();
+            let error = executor
+                .issues()
+                .create_issue(
+                    "Container".into(),
+                    String::new(),
+                    Priority::Normal,
+                    vec![],
+                    labels,
+                    None,
+                    kind,
+                    None,
+                    true,
+                )
+                .unwrap_err();
+            assert!(error.to_string().contains("bundle"), "{error}");
+            assert!(error.to_string().contains("no slug"), "{error}");
+            assert_eq!(executor.storage.repository_state().entries, before);
+        }
+    }
+
+    #[test]
+    fn test_batch_create_requires_every_container_slug_before_publication() {
+        let executor = slug_executor(SLUG_TEMPLATES);
+        let definitions = serde_json::from_str(
+            r#"[
+            {"key":"named","title":"Named","slug":"named"},
+            {"key":"bare","title":"Bare"}
+        ]"#,
+        )
+        .unwrap();
+        let before = executor.storage.repository_state().entries.clone();
+        let error = executor
+            .issues()
+            .batch_create_from_json(definitions)
+            .unwrap_err();
+        let error = error
+            .downcast_ref::<crate::commands::BatchValidationError>()
+            .unwrap();
+        assert!(matches!(error.problems.as_slice(),
+            [crate::commands::BatchValidationProblem::WriteValidation {key, ..}] if key == "bare"));
+        assert_eq!(executor.storage.repository_state().entries, before);
+    }
+
+    #[test]
+    fn test_update_issue_rejects_changing_a_slugless_issue_to_a_container() {
+        for (kind, labels) in [
+            (Some("bundle".to_string()), vec![]),
+            (None, vec!["type:bundle".to_string()]),
+        ] {
+            let executor = slug_executor(SLUG_TEMPLATES);
+            let mut issue = crate::test_utils::fixture_issue("Action".into(), String::new());
+            issue.labels = vec!["type:action".into()];
+            let id = issue.id.clone();
+            crate::commands::test_helpers::seed_issue(&executor.storage, issue);
+            let before = executor.storage.repository_state().entries.clone();
+            let error = executor
+                .issues()
+                .update_issue(
+                    &id,
+                    None,
+                    None,
+                    None,
+                    None,
+                    labels,
+                    vec!["type:action".into()],
+                    None,
+                    kind,
+                    true,
+                )
+                .unwrap_err();
+            assert!(error.to_string().contains("no slug"), "{error}");
+            assert_eq!(executor.storage.repository_state().entries, before);
+        }
+    }
+
+    #[test]
+    fn test_slugless_stored_container_remains_valid_and_accepts_ordinary_updates() {
+        let executor = slug_executor(SLUG_TEMPLATES);
+        let mut issue = crate::test_utils::fixture_issue("Container".into(), String::new());
+        issue.labels = vec!["type:bundle".into()];
+        issue.state = State::Ready;
+        let id = issue.id.clone();
+        crate::commands::test_helpers::seed_issue(&executor.storage, issue);
+        executor
+            .issues()
+            .update_issue(
+                &id,
+                Some("Renamed".into()),
+                None,
+                None,
+                None,
+                vec![],
+                vec![],
+                None,
+                None,
+                false,
+            )
+            .unwrap();
+        executor.validation().validate_silent().unwrap();
+        let stored = executor.storage.load_issue(&id).unwrap();
+        assert!(stored.slug.is_none());
+        assert_eq!(stored.title, "Renamed");
+    }
+
+    #[test]
+    fn test_create_issue_slug_requirement_follows_the_declared_templates() {
+        for (templates, kind, slug) in [
+            ("", "bundle", None),
+            (SLUG_TEMPLATES, "action", None),
+            (SLUG_TEMPLATES, "bundle", Some("readable".parse().unwrap())),
+        ] {
+            let executor = slug_executor(templates);
+            executor
+                .issues()
+                .create_issue(
+                    "Issue".into(),
+                    String::new(),
+                    Priority::Normal,
+                    vec![],
+                    vec![],
+                    None,
+                    Some(kind.into()),
+                    slug,
+                    false,
+                )
+                .unwrap();
+        }
+    }
+
     struct SessionOpenCounter(AtomicUsize);
 
     impl crate::storage::MutationInterruptionInjector for SessionOpenCounter {

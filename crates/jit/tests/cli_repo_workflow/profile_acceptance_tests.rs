@@ -555,6 +555,8 @@ fn test_offline_public_cli_profile_reaches_implementation_ready_breakdown() {
             "issue",
             "create",
             "Acceptance epic",
+            "--slug",
+            "acceptance",
             "--description",
             "Profile adoption is exercised through its public workflow.\n\n## Success Criteria\n\n- [hard] REQ-01: Produces one implementation-ready task.",
             "--type",

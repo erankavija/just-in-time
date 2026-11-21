@@ -657,7 +657,7 @@ jit issue create --title <TITLE> [OPTIONS]
 | `-g`, `--gate <GATE>` | Gate keys the issue requires. Repeatable. Keys are persisted as given without a registry lookup; `jit validate` later flags any that no gate defines. |
 | `-l`, `--label <LABEL>` | Labels in `namespace:value` form. Repeatable. |
 | `--content-format <FORMAT>` | Parser for the description body during validation: `markdown`, `html`, or `xml`. Omitted, the repository default (`[validation].content_format`) applies, falling back to the default content format in [Runtime Defaults](runtime-defaults.md). `html`/`xml` require the matching cargo feature. |
-| `--slug <SLUG>` | Lowercase kebab-case name of the issue's [document directory](configuration.md#issue-document-directories), `<short-id>-<slug>`. Stored on the issue and fixed for its lifetime. A slug that is not lowercase kebab-case is refused with exit code `2` and nothing is created. |
+| `--slug <SLUG>` | Lowercase kebab-case name of the issue's [document directory](configuration.md#issue-document-directories), `<short-id>-<slug>`. Stored on the issue and fixed for its lifetime. Required for any type named in a template's `applies_to` in `.jit/templates.toml`. A slug that is not lowercase kebab-case is refused with exit code `2` and nothing is created. |
 | `--force` | Create the issue despite blocking (`enforce = true`) rule failures; each bypassed failure is recorded as a `local_rule_bypassed` event, not reported in `findings`. Non-blocking findings are reported either way. |
 | `--json` | Emit the created issue as the `issue show` object, plus `findings` and a `message` field. |
 
@@ -684,13 +684,24 @@ then recorded as an event rather than reported. JSON carries the findings as
 `findings`; human output prints one `<severity> [<rule>] <message>` line per
 finding after the created id.
 
-**Slug hint.** Creating an issue without `--slug` succeeds; JSON then carries a
+**Container slugs.** A type named in any template's `applies_to` in
+`.jit/templates.toml` is breakable and requires a creator-supplied `--slug`.
+This includes types selected through a `type:*` label or the configured default.
+A missing slug fails before any write, naming the type and missing slug; `--force`
+does not bypass this requirement. A repository with no templates requires no slug.
+
+For other types, creating an issue without `--slug` succeeds; JSON then carries a
 `hint` naming the option, and human output ends with a `Hint:` line.
 
 Under `--quiet` the command prints only the new issue's id, which is what
 scripts capture.
 
 ### Updating Issues (`jit issue update`)
+
+Changing a stored issue's type to a breakable type requires that the issue already
+has a slug. Slugs are fixed at creation, so a slugless issue cannot make that type
+change. Existing slugless containers remain valid and accept updates that keep
+their type.
 
 Update one issue by id, or every issue matching a `--filter` expression. The two
 modes are mutually exclusive; giving neither is a usage error (exit code `2`).
@@ -829,14 +840,14 @@ jit issue batch-create --from-json plan.json --dry-run --json
 | `labels`      | no       | `[]`                 | Each must be `namespace:value`; see key references |
 | `gates`       | no       | `[]`                 | Each must be a registered gate key                 |
 | `depends_on`  | no       | `[]`                 | Symbolic `key`s of other entries in the same file  |
-| `slug`        | no       | —                    | Lowercase kebab-case [document directory](configuration.md#issue-document-directories) name, stored on the issue |
+| `slug`        | for breakable types | —              | Lowercase kebab-case [document directory](configuration.md#issue-document-directories) name; required when the type is named in a template's `applies_to` |
 | `planning`    | no       | —                    | Opaque authoring metadata; accepted but not stored or exported |
 
 Example `plan.json`:
 
 ```json
 [
-  { "key": "spec", "title": "Write the spec", "type": "story" },
+  { "key": "spec", "title": "Write the spec", "type": "story", "slug": "spec" },
   { "key": "impl", "title": "Implement it", "type": "task", "depends_on": ["spec"] },
   { "key": "test", "title": "Test it", "type": "task", "depends_on": ["impl"] }
 ]
@@ -850,7 +861,7 @@ id, with the `{<key>.short_id}` token graph templates use for their container:
 
 ```json
 [
-  { "key": "story", "title": "Login story", "type": "story",
+  { "key": "story", "title": "Login story", "type": "story", "slug": "login",
     "description": "## Success Criteria\n\n- [hard] REQ-01: users log in",
     "depends_on": ["impl"] },
   { "key": "impl", "title": "Implement login", "type": "task",
@@ -873,6 +884,7 @@ at the first) and, on any failure, creates **zero** issues and exits with code
 - cycles in the symbolic `depends_on` graph,
 - priority strings that do not parse,
 - `type` values not in the project's `[type_hierarchy]` (when one is configured),
+- a missing `slug` on any entry whose final type is named in a template's `applies_to`,
 - labels that are not `namespace:value`,
 - gates not present in the gate registry.
 

@@ -268,7 +268,7 @@ the declared type name and use the other only in prose.
 
 ```bash
 # Epic issue itself
-jit issue create \
+jit issue create --slug user-authentication-system \
   --title "User Authentication System" \
   --type epic \
   --label "epic:auth" \
@@ -388,7 +388,7 @@ jit issue update <id> --type bug
 
 Both can coexist:
 ```bash
-jit issue create \
+jit issue create --slug backend-infrastructure-epic \
   --title "Backend Infrastructure Epic" \
   --type epic \
   --label "epic:backend" \
@@ -444,7 +444,7 @@ jit issue show <id> --json | jq '.labels'
 grep '^\[namespaces\.' .jit/config.toml
 
 # 2. Creates epic issue
-EPIC=$(jit issue create \
+EPIC=$(jit issue create --slug user-authentication-system \
   --title "User Authentication System" \
   --type epic \
   --priority high \
@@ -641,7 +641,7 @@ configured default can require or supply one when that is part of its workflow.
 
 **Creating an Epic:**
 ```bash
-jit issue create \
+jit issue create --slug user-authentication-system \
   --title "User Authentication System" \
   --type epic \                  # This IS an epic
   --label "epic:auth" \          # This epic is about auth (group ID)
@@ -665,7 +665,7 @@ jit issue create \
 
 **Creating a Milestone:**
 ```bash
-jit issue create \
+jit issue create --slug release-v1-0 \
   --title "Release v1.0" \
   --type milestone \             # This IS a milestone
   --label "milestone:v1.0"       # Self-referential group ID

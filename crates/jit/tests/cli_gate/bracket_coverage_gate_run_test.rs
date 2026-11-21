@@ -79,9 +79,16 @@ assert = { label-coverage = { criteria-section = "success_criteria", marker = "[
 fn create_issue(cli: &JitCli, title: &str, description: &str, labels: &[&str]) -> String {
     let labels = labels.iter().flat_map(|label| ["--label", label]);
     cli.create_issue(
-        ["--title", title, "--description", description]
-            .into_iter()
-            .chain(labels),
+        [
+            "--title",
+            title,
+            "--description",
+            description,
+            "--slug",
+            "coverage-work",
+        ]
+        .into_iter()
+        .chain(labels),
     )
     .unwrap()
 }

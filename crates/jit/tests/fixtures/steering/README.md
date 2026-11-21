@@ -31,7 +31,7 @@ ruleset = "sdd"
 #              When omitted the step is still asserted to exit 0.
 #
 [[steps]]
-argv = ["issue", "create", "--title", "My Epic", "--label", "type:epic"]
+argv = ["issue", "create", "--title", "My Epic", "--slug", "my-epic", "--label", "type:epic"]
 capture = "id"          # read the created id from --json output
 id_slot = "epic"        # store as "$epic"
 # expect omitted -> exit 0 is asserted implicitly

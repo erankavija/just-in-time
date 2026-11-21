@@ -14,7 +14,7 @@ Practical recipes for common software development workflows using JIT.
 
 ```bash
 # Create epic for the feature
-EPIC_ID=$(jit issue create \
+EPIC_ID=$(jit issue create --slug user-authentication-system \
   --title "User Authentication System" \
   --description "Implement JWT-based authentication with login/logout" \
   --label "type:epic" \
@@ -288,13 +288,13 @@ chmod +x scripts/add-backend-gates.sh
 
 ```bash
 # Create issues with milestone label
-jit issue create \
+jit issue create --slug core-authentication \
   --title "Core authentication" \
   --label "milestone:v1.0" \
   --label "type:epic" \
   --priority critical
 
-jit issue create \
+jit issue create --slug basic-dashboard-ui \
   --title "Basic dashboard UI" \
   --label "milestone:v1.0" \
   --label "type:epic" \
@@ -368,7 +368,7 @@ jit dep add $V2_ISSUE $V1_ISSUE  # v2.0 depends on v1.0 work
 
 ```bash
 # Create release checklist
-jit issue create \
+jit issue create --slug v1-0-release-checklist \
   --title "v1.0 Release Checklist" \
   --label "type:epic" \
   --label "milestone:v1.0" \

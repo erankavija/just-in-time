@@ -308,7 +308,18 @@ timeout_seconds = 300
     }
 
     fn create(&self, title: &str) -> String {
-        let output = self.run(OWNER, &["issue", "create", "--title", title, "--json"]);
+        let output = self.run(
+            OWNER,
+            &[
+                "issue",
+                "create",
+                "--title",
+                title,
+                "--slug",
+                "leased-work",
+                "--json",
+            ],
+        );
         assert!(output.status.success(), "{}", stderr(&output));
         jit::test_cli::created_issue_id(&serde_json::from_slice(&output.stdout).unwrap()).unwrap()
     }

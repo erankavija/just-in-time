@@ -582,7 +582,8 @@ pub enum IssueCommands {
 
         /// Lowercase kebab-case name for the issue's document directory,
         /// `<short_id>-<slug>` (`jit doc dir`). Stored on the issue and fixed
-        /// for its lifetime.
+        /// for its lifetime. Required when the issue type is named in a
+        /// template's `applies_to` in `.jit/templates.toml`.
         #[arg(long, value_name = "SLUG")]
         slug: Option<String>,
 
@@ -610,12 +611,12 @@ pub enum IssueCommands {
     ///   labels      (optional, array of "namespace:value")
     ///   gates       (optional, array of registered gate keys)
     ///   depends_on  (optional, array of symbolic keys in the same file)
-    ///   slug        (optional, lowercase kebab-case document directory name)
+    ///   slug        (required for template container types; lowercase kebab-case)
     ///   planning    (optional opaque authoring metadata; never persisted/exported)
     ///
     /// Example file:
     ///   [
-    ///     { "key": "spec", "title": "Write spec", "type": "story" },
+    ///     { "key": "spec", "title": "Write spec", "type": "story", "slug": "spec" },
     ///     { "key": "impl", "title": "Implement", "type": "task",
     ///       "depends_on": ["spec"] }
     ///   ]

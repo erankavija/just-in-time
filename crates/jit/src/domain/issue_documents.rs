@@ -10,6 +10,30 @@ use crate::domain::{DocumentReference, Issue};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// A newly created or retyped container has no document-directory slug.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("issue of breakable type '{issue_type}' has no slug")]
+pub struct MissingContainerSlugError {
+    pub issue_type: String,
+}
+
+/// Require a slug when a declared template can bracket this issue's type.
+pub fn validate_container_slug(
+    issue: &Issue,
+    templates: &crate::templates::TemplateRegistry,
+) -> Result<(), MissingContainerSlugError> {
+    if issue.slug.is_none() {
+        if let Some(issue_type) = crate::labels::type_label_value(&issue.labels)
+            .filter(|kind| templates.template_for_container(kind).is_some())
+        {
+            return Err(MissingContainerSlugError {
+                issue_type: issue_type.to_string(),
+            });
+        }
+    }
+    Ok(())
+}
+
 /// A configured documents root: a normalized path below the code checkout
 /// root outside the logical data-root prefix, so an absolute path, one
 /// escaping the repository, or one spelled under `.jit` is rejected at

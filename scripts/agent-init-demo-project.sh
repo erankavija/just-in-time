@@ -54,7 +54,7 @@ echo ""
 
 echo "📦 Phase 2: Create Milestone"
 echo "----------------------------"
-MILESTONE=$(jit issue create \
+MILESTONE=$(jit issue create --slug release-v1-0-mvp-launch \
   --title "Release v1.0 - MVP Launch" \
   --description "First production-ready release with core features" \
   --label "type:milestone" \
@@ -67,7 +67,7 @@ echo ""
 echo "🎯 Phase 3: Create Epics"
 echo "------------------------"
 
-AUTH_EPIC=$(jit issue create \
+AUTH_EPIC=$(jit issue create --slug user-authentication-system \
   --title "User Authentication System" \
   --description "JWT-based authentication with login, logout, token refresh" \
   --label "type:epic" \
@@ -77,7 +77,7 @@ AUTH_EPIC=$(jit issue create \
   --gate integration-tests --gate review | grep -oP 'Created issue: \K\S+')
 echo "  ✅ Auth Epic: $AUTH_EPIC"
 
-API_EPIC=$(jit issue create \
+API_EPIC=$(jit issue create --slug restful-api-endpoints \
   --title "RESTful API Endpoints" \
   --description "CRUD operations for main entities with proper error handling" \
   --label "type:epic" \
@@ -87,7 +87,7 @@ API_EPIC=$(jit issue create \
   --gate integration-tests --gate review | grep -oP 'Created issue: \K\S+')
 echo "  ✅ API Epic: $API_EPIC"
 
-UI_EPIC=$(jit issue create \
+UI_EPIC=$(jit issue create --slug web-user-interface \
   --title "Web User Interface" \
   --description "React-based responsive UI with modern design" \
   --label "type:epic" \
@@ -97,7 +97,7 @@ UI_EPIC=$(jit issue create \
   --gate review | grep -oP 'Created issue: \K\S+')
 echo "  ✅ UI Epic: $UI_EPIC"
 
-INFRA_EPIC=$(jit issue create \
+INFRA_EPIC=$(jit issue create --slug database-infrastructure-setup \
   --title "Database & Infrastructure Setup" \
   --description "PostgreSQL schema, migrations, deployment configuration" \
   --label "type:epic" \

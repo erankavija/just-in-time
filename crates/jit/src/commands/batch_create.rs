@@ -471,6 +471,15 @@ impl<S: IssueStore> IssueOps<'_, S> {
             let Some(candidate) = draft else {
                 continue;
             };
+            if let Err(error) = crate::domain::issue_documents::validate_container_slug(
+                &candidate,
+                &declarations.config().templates,
+            ) {
+                problems.push(BatchValidationProblem::WriteValidation {
+                    key: def.key.clone(),
+                    message: error.to_string(),
+                });
+            }
             if let Err(err) = derive_write_validation(&candidate, declarations, false) {
                 problems.push(BatchValidationProblem::WriteValidation {
                     key: def.key.clone(),
