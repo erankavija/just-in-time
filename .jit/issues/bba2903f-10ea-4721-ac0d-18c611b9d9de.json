@@ -4,6 +4,7 @@
   "context": {},
   "created_at": "2026-11-18T21:11:13.497888495Z",
   "dependencies": [
+    "299c7342-9763-44e9-a221-2743ec0ae8b9",
     "47f1f24a-191b-4d44-9e8f-0fba46a64440",
     "5e925051-2ab9-46bd-9e25-b4061f895f0e",
     "77194044-ca01-4ca6-8463-198c4c876a11",
@@ -41,5 +42,5 @@
   "priority": "normal",
   "state": "backlog",
   "title": "Keep issue documents at stable paths and give each CLI capability one command",
-  "updated_at": "2026-11-20T19:16:43.438057244Z"
+  "updated_at": "2026-11-21T01:26:26.407586799Z"
 }

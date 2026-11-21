@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "a3da45da-5f49-4442-92e6-e18f2f1552ff",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:38:24.166553600Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "a7b557ec-227f-45a5-a7f6-90bdd1105bbc",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:34:40.235124679Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "5e337d20-3afb-4b3e-bca9-2be3f9a00e65",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:39:08.624435310Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "47d3cf9f-1225-4020-b065-5a961d3dd8d3",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:32:46.123034478Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "5d3bfddf-21f1-411c-a238-07feba8ee327",
   "labels": [
     "type:task",
@@ -32,5 +57,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Answer the strategic filter from declared strategic types alone",
-  "updated_at": "2026-11-21T01:24:51.112528598Z"
+  "updated_at": "2026-11-21T01:39:08.624435310Z"
 }

@@ -1,0 +1,41 @@
+{
+  "assignee": "agent:lead-bba2903f",
+  "claimed_at": "2026-11-21T01:26:31.096733570Z",
+  "context": {},
+  "created_at": "2026-11-21T01:26:22.536693981Z",
+  "dependencies": [],
+  "description": "The gate how-to shows how to read the latest run's structured findings, but not how to list the findings of every recorded run. Adopters auditing rework need that listing, and the existing JSON run history already carries it.\n\n## Background\n\nThe findings view of gate status covers only the latest run. A native multi-run projection was rejected because one jq filter over the JSON run history yields the same listing.\n\n## Success Criteria\n\n- [hard] REQ-01: The custom-gates how-to, next to its findings-inspection example, shows one jq filter over the JSON run history of gate status that prints one line per structured finding across every recorded run, each carrying its run's id and completion time.\n- [hard] REQ-02: The filter printed in the how-to produces that listing when run against this repository's recorded gate history.\n- [hard] REQ-03: Only documentation changes.\n",
+  "documents": [],
+  "done_at": "2026-11-21T01:28:03.612987011Z",
+  "first_ready_at": "2026-11-21T01:26:22.536693981Z",
+  "gates_required": [
+    "docs-mechanical",
+    "code-review"
+  ],
+  "gates_status": {
+    "code-review": {
+      "run_id": "789e8bd3-1d20-4175-a39a-95ac3277ddca",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:27:56.982169114Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "4b2ba721-dae8-4bf9-afcf-c25f5e52e05d",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:26:44.890951898Z",
+      "updated_by": "auto:executor"
+    }
+  },
+  "id": "299c7342-9763-44e9-a221-2743ec0ae8b9",
+  "labels": [
+    "epic:stable-docs-lean-cli",
+    "milestone:v1.0",
+    "component:docs",
+    "type:task"
+  ],
+  "priority": "normal",
+  "slug": "gate-findings-jq",
+  "state": "done",
+  "title": "Gate how-to lists findings across every recorded run",
+  "updated_at": "2026-11-21T01:28:03.612987011Z"
+}

@@ -26828,3 +26828,12 @@
 {"from":"in_progress","id":"0b9a10b9-91ee-4116-9cbe-f1bb750fffa5","issue_id":"299c7342-9763-44e9-a221-2743ec0ae8b9","timestamp":"2026-11-21T01:28:03.612987011Z","to":"done","type":"issue_state_changed"}
 {"id":"1f9caa41-856e-4b82-97d8-644ee6f9dfc3","issue_id":"299c7342-9763-44e9-a221-2743ec0ae8b9","timestamp":"2026-11-21T01:28:03.612987011Z","type":"issue_completed"}
 {"gate_key":"code-review","id":"a6e04364-9d41-4159-9ec6-255c474b2658","issue_id":"3788798d-917b-4ab5-bf24-97e0c49d4b2f","timestamp":"2026-11-21T01:29:07.513252658Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"e21509b2-a72b-4861-a4ea-202599fbac44","issue_id":"a69e3988-5fe2-44b5-9817-81dedc25e431","timestamp":"2026-11-21T01:32:07.399125347Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"10310072-67d7-476c-8235-9077bb7e3e06","issue_id":"5d3bfddf-21f1-411c-a238-07feba8ee327","timestamp":"2026-11-21T01:32:44.571710441Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"docs-mechanical","id":"d92466ae-ba61-4636-abc6-615231afb32f","issue_id":"5d3bfddf-21f1-411c-a238-07feba8ee327","timestamp":"2026-11-21T01:32:46.123034478Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"d412c157-1fa3-459d-8649-17016cd5ba19","issue_id":"93c58b0d-5a7a-44a3-84d6-c86138239830","timestamp":"2026-11-21T01:32:57.120134033Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"d57b2ee7-3a8f-4efb-a1f9-b8f4f8eef361","issue_id":"5d3bfddf-21f1-411c-a238-07feba8ee327","timestamp":"2026-11-21T01:34:40.235124679Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"doc-review","id":"8b109584-df13-4986-b0cb-3007e980fb16","issue_id":"5d3bfddf-21f1-411c-a238-07feba8ee327","timestamp":"2026-11-21T01:36:04.983189216Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"65f020c5-00f9-4251-8ca3-85050d728203","issue_id":"466b103b-aeb3-4567-a0da-be48d27d38d4","timestamp":"2026-11-21T01:36:45.325995150Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"83e1badd-5a67-4fcc-85e0-50f15ea32a6c","issue_id":"5d3bfddf-21f1-411c-a238-07feba8ee327","timestamp":"2026-11-21T01:38:24.166553600Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"doc-review","id":"e5e2654a-9203-4def-87b4-628c76f9bc32","issue_id":"5d3bfddf-21f1-411c-a238-07feba8ee327","timestamp":"2026-11-21T01:39:08.624435310Z","type":"gate_passed","updated_by":"auto:executor"}

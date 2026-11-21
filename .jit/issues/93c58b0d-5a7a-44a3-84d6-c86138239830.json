@@ -14,7 +14,14 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "e90292dc-98ca-449a-909c-6b161e725860",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:32:57.120134033Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "93c58b0d-5a7a-44a3-84d6-c86138239830",
   "labels": [
     "type:task",
@@ -30,5 +37,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Hierarchy resolution over graph nodes and the shared traversal",
-  "updated_at": "2026-11-21T01:21:05.476722865Z"
+  "updated_at": "2026-11-21T01:32:57.120134033Z"
 }

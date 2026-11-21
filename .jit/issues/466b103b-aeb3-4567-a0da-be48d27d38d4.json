@@ -14,7 +14,14 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "97a613d3-bf36-4ab8-b40c-379b56abf1b4",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:36:45.325995150Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "466b103b-aeb3-4567-a0da-be48d27d38d4",
   "labels": [
     "type:task",
@@ -31,5 +38,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Batch create, template and profile graphs on the one cycle detector",
-  "updated_at": "2026-11-21T01:23:34.723868198Z"
+  "updated_at": "2026-11-21T01:36:45.325995150Z"
 }

@@ -1,0 +1,50 @@
+{
+  "branch": "worktree-agent-5e925051",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "f01edcfcb4da0ac29cba4328321c599bfae7f196",
+  "completed_at": "2026-11-19T23:17:13.420500534Z",
+  "duration_ms": 318395,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/cli.rs",
+        "id": "F1",
+        "line": 2697,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/5e925051/requirement/REQ-01"
+        ],
+        "severity": "medium",
+        "summary": "The duplicate-command guard misses the former top-level List because differing argument inventories exempt duplicate capabilities."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/concepts/core-model.md",
+        "id": "F2",
+        "line": 1238,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "The migrated timeout-recovery example clears ownership without restoring ready state, leaving timed-out work unavailable; add --state ready."
+      }
+    ],
+    "summary": "Prior findings are addressed; the duplicate-command guard and migrated timeout-recovery example retain two blocking defects.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "5e925051-2ab9-46bd-9e25-b4061f895f0e",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "0438d395-1564-4c2d-94d7-71c19e1ef789",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-19T23:11:55.025106533Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 15914 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1f614-b730-7672-bd98-95c746a06cc9\n--------\nuser\n--- 15901 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: jit:5e925051 — 154878cb0161b259deefb3a74f5f836d00205342, f01edcfcb4da0ac29cba4328321c599bfae7f196; uncommitted tracker changes excluded\nPolicy sources: AGENTS.md\nResolved items: @/charter/D-18, @/charter/D-20 → dev/vision/9db27a3a-charter.md; @/issue/5e925051/requirement/REQ-01, @/issue/5e925051/requirement/REQ-02, @/issue/5e925051/requirement/REQ-03, @/issue/5e925051/requirement/REQ-04, @/issue/5e925051/requirement/REQ-05, @/issue/5e925051/requirement/REQ-06, @/issue/5e925051/requirement/REQ-07, @/issue/5e925051/requirement/REQ-08 → issue description; @/issue/bba2903f/requirement/REQ-08, @/issue/bba2903f/requirement/REQ-09, @/issue/bba2903f/requirement/REQ-12, @/issue/bba2903f/requirement/REQ-15 → parent issue description; @/invariant/canonical-cutover, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/semantic-test-assertions, @/invariant/shared-test-contracts, @/invariant/one-computation, @/invariant/assignee-format, @/invariant/architecture-dependency-direction → .jit/invariants.toml; @/gate/jit-validate → .jit/gates.toml\nGate evidence: cargo-ci pending (exit code none); docs-mechanical pending (exit code none); ancestry unavailable for both; latest prior code-review failed (exit 1), its five findings addressed\nTruncation recovery: narrower reads recovered configuration, CLI, documentation, and test patches\n\n1. **Medium · blocking · issue-impact — Duplicate-command guard misses the former top-level listing.** At [cli.rs:2697](/mnt/nvme/jit/agents/worktrees/agent-0efc3ea2/crates/jit/src/cli.rs:2697), the test rejects duplicates only when their names **and argument inventories** match. Restoring the former top-level `List` with its original filters and `full` flag would pass: grouped `issue list` now has four additional flags. REQ-01 requires this guard to reject duplicated capabilities regardless of differing options.\n\n2. **Medium · blocking · issue-impact — Timeout recovery no longer returns work to the available queue.** The migrated example at [core-model.md:1238](/mnt/nvme/jit/agents/worktrees/agent-0efc3ea2/docs/concepts/core-model.md:1238) replaces `issue release` with `issue update --unassign`. The removed release path transitioned `in_progress` to `ready`; unassigning preserves `in_progress`, so subsequent `query available` and `claim-next` calls cannot select the timed-out task. Add `--state ready` to preserve the example’s recovery behavior.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Prior findings are addressed; the duplicate-command guard and migrated timeout-recovery example retain two blocking defects.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The duplicate-command guard misses the former top-level List because differing argument inventories exempt duplicate capabilities.\",\"file\":\"crates/jit/src/cli.rs\",\"line\":2697,\"references\":[\"@/issue/5e925051/requirement/REQ-01\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The migrated timeout-recovery example clears ownership without restoring ready state, leaving timed-out work unavailable; add --state ready.\",\"file\":\"docs/concepts/core-model.md\",\"line\":1238,\"references\":[]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

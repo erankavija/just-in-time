@@ -13,10 +13,23 @@
     "docs-mechanical"
   ],
   "gates_status": {
+    "cargo-ci": {
+      "run_id": "6bcf3521-da90-4171-9c6f-936b8dc4d834",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:25:58.126501891Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "bc7295f4-5cda-47e5-a79a-1051e673d9e8",
+      "status": "failed",
+      "updated_at": "2026-11-21T01:32:07.399125347Z",
+      "updated_by": "auto:executor"
+    },
     "docs-mechanical": {
-      "status": "pending",
-      "updated_at": "2026-11-18T21:38:56.674330947Z",
-      "updated_by": null
+      "run_id": "e47e8d8a-0f6d-4a93-86a5-6b70b2301828",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:23:36.136453857Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "a69e3988-5fe2-44b5-9817-81dedc25e431",
@@ -38,5 +51,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Registries are edited as TOML and checked by one validation command",
-  "updated_at": "2026-11-19T23:00:19.522459738Z"
+  "updated_at": "2026-11-21T01:32:07.399125347Z"
 }
