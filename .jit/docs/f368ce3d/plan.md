@@ -3,56 +3,54 @@
 > **Diátaxis Type:** Reference
 
 > Planning node: 3204f6a5. Authoritative graph:
-> [breakdown.json](breakdown.json).
+> [breakdown.json](breakdown.json). Facts verified at `ecf4712cb`.
 
 ## Outcome and criterion approach
 
-Every hardcoded instance the [investigation](investigation.md) classifies as
-valid-and-open is either rebound to an existing or new declaration or confined
-to test support. Each rebound site's terminal owns its two REQ-13 tests at the
-cheapest layer (D8). The graph is a flat task list under the epic: ten
-terminals in disjoint consumer families, one real edge (the hook reads the key
-the engine terminal adds). An intermediate story tier would group nothing.
+Every instance the [investigation](investigation.md) classifies as
+valid-and-open is rebound to a declaration or deleted (`@/charter/D-18`). The
+graph is a flat task list under the epic: eight terminals in disjoint consumer
+families with no edge among them. Six are settled. The two branch-comparison
+terminals form a separate section that follows a69e3988 and is drafted for
+deletion pending the owner ruling in D2.
 
 | Criterion | Approach | Evidence / open gap |
 |---|---|---|
-| REQ-01 | Union of the per-site terminals plus the D5 sweep item S2 and the S7 lease decoupling. S3 is already done; S1, S4 (except `cli.rs` reject help) and C22 are exempt; S5, S6 are out of scope (D5). | Investigation §1, §3.1 |
+| REQ-01 | Union of the per-site terminals and sweep item S2. The link-validator path list (C5) is deleted by a69e3988 (D4). S1, S4 and C22 are exempt (D5). | Investigation §1, §3.1 |
 | REQ-02 | `reason-namespace-role` on the namespace declaration. | C1, C2, §3.2 |
 | REQ-04 | `container-criteria-token` over the existing item extraction. | C3, C4, §3.3, §4 |
-| REQ-05 | Link permanence through `ArtifactClassificationPolicy` over declared `permanent_paths`; literal list deleted. | C5, §3.4 |
-| REQ-06 | Suggestion takes the namespace registry as an argument. | C6, §3.5 |
+| REQ-06 | The malformed-label error names no namespace (D10). | C6, §3.5 |
 | REQ-07 | Fallback deleted; the pure query already returns empty for no types. | C7, §3.6 |
 | REQ-08 | `strategic-cluster-selection`. | C8, §3.7 |
-| REQ-09 | README generated from `SnapshotManifest` fields only. | C10, §3.8 |
-| REQ-10 | Already met (C11, C14, C16). The base-branch terminal keeps the guard decided by caller-supplied executor inputs and adds no ambient read (D6). | §1 REQ-10 |
-| REQ-11 | `base-branch-declaration` for guard, drift check and hook. | C13, C17-C20, §3.9 |
-| REQ-12 | Prose fixes travel with the two base-branch terminals. | §1 REQ-12 |
-| REQ-13 | Per-terminal tests (D8). No open site names a rule: REQ-13's "rule name" example has no remaining consumer since REQ-03 was removed. | §1 REQ-13 |
+| REQ-10 | Already met (C11, C14, C16, §3.10); the drift-check terminal carries the standing property (D6). | §1 REQ-10 |
+| REQ-11 | `branch-comparison-removal`. | C13, C17-C20, §3.9 |
+| REQ-12 | The prose leaves with the code it describes. | §1 REQ-12 |
+| REQ-13 | Each rebinding terminal owns its differing-declaration and none-declared tests (D8). Deleted sites have nothing to test. | §1 REQ-13 |
 
 ## Shared architectural contracts
 
 ### `reason-namespace-role` [plan-fixed] — Rejection-reason namespace role
 
-`[namespaces.<ns>] role = "rejection-reason"` (optional field on
-`NamespaceConfig`, `config.rs`). The role vocabulary is one semantic type with
-the single wire token `rejection-reason` (`@/inv/semantic-types`); an unknown
-token fails configuration parsing. `issue reject --reason` writes
-`<ns>:<reason>` for the unique declaring namespace. Zero declaring namespaces:
-error naming the missing `role = "rejection-reason"` declaration. Two or more:
-error naming each. Both errors write nothing. Uniqueness is checked at use
-time, not in `config validate`. Declared by the `jit-default` profile's
-`resolution` entry and by this repository's `.jit/config.toml`.
+`[namespaces.<ns>] role = "rejection-reason"`: an optional field on
+`NamespaceConfig` (`config.rs`), carried to `LabelNamespace`
+(`domain/types.rs`). The role vocabulary is one semantic type with the single
+wire token `rejection-reason` (`@/inv/semantic-types`). `issue reject --reason`
+writes `<ns>:<reason>` for the unique declaring namespace, resolved from the
+captured declarations the rejection is written against
+(`@/inv/derived-state-coherence`). Zero declaring namespaces: error naming the
+missing declaration. Two or more: error naming each. Both write nothing.
+Declared by the `jit-default` profile's `resolution` entry and by this
+repository's `.jit/config.toml`.
 
-### `container-criteria-token` [plan-fixed] — `{container.hard_criteria}` expansion
+### `container-criteria-token` [plan-fixed] — `{container.criteria}` expansion
 
-The token expands to the container's addressable items, extracted through
-`domain/item.rs` (`index_items` path), of every item kind with
-`scope = "issue"` and a non-empty `markers` list. Each kind is scanned in its
-own declared `section` and an item is kept when `marker_matches` holds for one
-of that kind's markers; a marked line with no id-pattern match is prose and is
-dropped. Items render as their source text, one per line, in description
-order. No such kind declared: empty string. In this repository only
-`requirement` qualifies, so `[hard]` and `[aspirational]` items both expand.
+`{container.criteria}` replaces `{container.hard_criteria}` with no alias. It
+expands to the container's addressable items, extracted through
+`domain/item.rs`, of every item kind with `scope = "issue"` and a non-empty
+`markers` list. Each kind is scanned in its declared `section`; an item is
+kept when it carries one of that kind's markers, and a marked line with no
+id-pattern match is prose. Items render as their source text, one per line, in
+description order. No such kind declared: empty string.
 
 ### `strategic-cluster-selection` [plan-fixed] — Web cluster container
 
@@ -60,58 +58,40 @@ The primary cluster container type is the served strategic type
 (`GET /config/hierarchy` → `strategic_types`) with the greatest served level
 among types present in the graph. The sub-cluster level is the next greater
 level in the served level map. No strategic type served, or none present: no
-clustering. This repository (`milestone`, `epic`) keeps epic clusters with
-milestones as visible nodes.
+clustering.
 
-### `base-branch-declaration` [plan-fixed] — Declared base branch
+### `branch-comparison-removal` [plan-fixed] — No product branch comparison
 
-`[worktree] base_branch = "<revision>"` (`WorktreeConfig`, `config.rs`), any
-revision git resolves. Consumers: the gate-registry guard (gate define,
-update, remove), `validate --branch-drift`, and the shipped pre-commit hook
-(through `jit config get worktree.base_branch`). The value is a non-empty
-revision other than `null`. The effective configuration always carries the
-key, so `jit config get worktree.base_branch` prints the revision, or `null`
-with exit status 0 when undeclared; a missing key would exit 2, which the hook
-already treats as "jit unreadable, skip". Undeclared: the guard allows and the
-command output reports the skip; the drift check is reported not run with that
-reason and does not fail; the hook prints the reason and allows.
-With a declaration, each keeps its current outcome policy (guard allows an
-unresolved base or unrelated histories; drift fails on them). The hook's
-check no longer depends on `worktree.enforce_leases`. This repository
-declares `origin/main` as repository-local policy; the shipped default
-profile declares none and documents the key in its adopter-left comment
-(`profiles/jit-default/manifest.toml`), since `[worktree]` is
-adopter-authored.
+The product performs no branch comparison and holds no base-branch name.
+a69e3988 removes the gate-registry guard with the gate definition commands;
+this epic removes `validate --branch-drift` and the shipped pre-commit hook
+with `jit hooks install`. `GitCheckout::compare_with_base` goes with its last
+caller. No configuration key is added.
 
 ## Generated decomposition overview
 
 <!-- jit:breakdown-overview:begin -->
 | Key | Title | Type | Outcome | Contracts | Sources | Footprint | Landing | Depends on |
 |---|---|---|---|---|---|---|---|---|
-| reject-reason-declared-namespace | Record rejection reasons under the namespace declared for that role | task | issue reject --reason records under the declared rejection-reason namespace and refuses when none is declared | reason-namespace-role | REQ-01, REQ-02, REQ-13, C1, C2, D1 | touches 13, uncertain | — | — |
-| container-criteria-declared-markers | Expand the container criteria token from declared item-kind markers | task | The container criteria token expands from declared item-kind markers and sections | container-criteria-token | REQ-01, REQ-04, REQ-13, C3, C4, D3 | touches 5 | — | — |
-| permanent-links-declared-paths | Classify permanent links by the declared permanent paths | task | Link permanence follows the declared permanent paths alone | — | REQ-01, REQ-05, REQ-13, C5, D4 | touches 5 | — | — |
-| label-suggestions-declared-namespaces | Suggest label fixes only with declared namespaces | task | Label-format suggestions name only declared namespaces | — | REQ-01, REQ-06, REQ-13, C6 | touches 4 | — | — |
-| strategic-query-declared-types | Answer the strategic query from declared strategic types alone | task | query strategic returns declared strategic types only, empty when none declared | — | REQ-01, REQ-07, REQ-13, C7 | touches 3 | — | — |
-| web-cluster-declared-strategic-types | Cluster the web graph on the declared strategic types | task | The web graph clusters on the served strategic types with no level literal | strategic-cluster-selection | REQ-01, REQ-08, REQ-13, C8, C9, D7 | touches 9 | — | — |
-| snapshot-readme-from-manifest | Derive the snapshot README from its manifest | task | The snapshot README lists only manifest-recorded contents | — | REQ-01, REQ-09, REQ-13, C10 | touches 2 | — | — |
-| base-branch-declaration | Compare gate-registry edits and branch drift against the declared base branch | task | The gate-registry guard and branch-drift check compare against the declared base branch or report it undeclared | base-branch-declaration | REQ-01, REQ-10, REQ-11, REQ-12, REQ-13, C11, C12, C13, C14, C15, C16, C17, C18, C19, C21, D2, D6 | touches 16 | — | — |
-| pre-commit-hook-declared-base | Check shared configuration commits against the declared base branch in the shipped hook | task | The shipped pre-commit hook compares against the declared base branch whatever the lease mode | base-branch-declaration | REQ-01, REQ-11, REQ-12, REQ-13, C20, S7 | touches 8 | — | base-branch-declaration |
+| reject-reason-declared-namespace | Record rejection reasons under the namespace declared for that role | task | issue reject --reason records under the declared rejection-reason namespace and refuses when none is declared | reason-namespace-role | REQ-01, REQ-02, REQ-13, C1, C2, D1 | touches 18, uncertain | — | — |
+| container-criteria-token | Expand the container criteria token from declared item-kind markers | task | {container.criteria} expands declared-marker items of the container; the hard_criteria token is gone | container-criteria-token | REQ-01, REQ-04, REQ-13, C3, C4, D3 | touches 6, uncertain | — | — |
+| label-error-without-namespace-guess | Report a malformed label without guessing a namespace | task | A malformed label error states the namespace:value form and names no namespace | — | REQ-01, REQ-06, REQ-13, C6, D10 | touches 2 | — | — |
+| strategic-filter-declared-types | Answer the strategic filter from declared strategic types alone | task | issue list --strategic returns declared strategic types only, empty when none is declared | — | REQ-01, REQ-07, REQ-13, C7 | touches 5 | — | — |
+| web-cluster-declared-strategic-types | Cluster the web graph on the declared strategic types | task | The web graph clusters on the served strategic types with no level literal | strategic-cluster-selection | REQ-01, REQ-08, REQ-13, C8, C9, D7 | touches 10 | — | — |
 | init-identity-unborn-head | Record no worktree identity on an unborn branch instead of a fabricated main | task | Init records no worktree identity on an unborn branch rather than the literal main | — | REQ-01, S2, D5 | touches 3, uncertain | — | — |
+| remove-branch-drift-check | Remove the branch-drift check that compares against a hardcoded base | task | validate has no branch-drift check and no production source names a base branch | branch-comparison-removal | REQ-01, REQ-10, REQ-11, REQ-12, C11, C12, C13, C14, C15, C16, C17, C18, C19, C21, D2, D6 | touches 14 | — | — |
+| remove-pre-commit-hook | Remove the shipped pre-commit hook and its install command | task | The product ships no pre-commit hook and no hooks command; the charter records the retirement | branch-comparison-removal | REQ-01, REQ-11, REQ-12, C20, S7, D2 | touches 11, uncertain | — | — |
 
 ```mermaid
 flowchart LR
     N0["reject-reason-declared-namespace: Record rejection reasons under the namespace declared for that role"]
-    N1["container-criteria-declared-markers: Expand the container criteria token from declared item-kind markers"]
-    N2["permanent-links-declared-paths: Classify permanent links by the declared permanent paths"]
-    N3["label-suggestions-declared-namespaces: Suggest label fixes only with declared namespaces"]
-    N4["strategic-query-declared-types: Answer the strategic query from declared strategic types alone"]
-    N5["web-cluster-declared-strategic-types: Cluster the web graph on the declared strategic types"]
-    N6["snapshot-readme-from-manifest: Derive the snapshot README from its manifest"]
-    N7["base-branch-declaration: Compare gate-registry edits and branch drift against the declared base branch"]
-    N8["pre-commit-hook-declared-base: Check shared configuration commits against the declared base branch in the shipped hook"]
-    N9["init-identity-unborn-head: Record no worktree identity on an unborn branch instead of a fabricated main"]
-    N7 --> N8
+    N1["container-criteria-token: Expand the container criteria token from declared item-kind markers"]
+    N2["label-error-without-namespace-guess: Report a malformed label without guessing a namespace"]
+    N3["strategic-filter-declared-types: Answer the strategic filter from declared strategic types alone"]
+    N4["web-cluster-declared-strategic-types: Cluster the web graph on the declared strategic types"]
+    N5["init-identity-unborn-head: Record no worktree identity on an unborn branch instead of a fabricated main"]
+    N6["remove-branch-drift-check: Remove the branch-drift check that compares against a hardcoded base"]
+    N7["remove-pre-commit-hook: Remove the shipped pre-commit hook and its install command"]
 ```
 <!-- jit:breakdown-overview:end -->
 
@@ -119,21 +99,21 @@ flowchart LR
 
 | Risk / decision | Resolution and rationale |
 |---|---|
-| D1 reason namespace (REQ-02) | Chosen: `role` field on the namespace declaration, carried by existing profile namespace entries. Rejected: a scalar binding key (needs a new profile `ScalarTarget`, more mechanism, `@/charter/D-18`); deleting `--reason` (contradicts REQ-02). |
-| D2 base branch (REQ-11/12) | Chosen: `[worktree] base_branch`, the one source for guard, drift and hook. Rejected: deleting the three comparisons (removes capabilities, `@/charter/D-9`); a new `[git]` table (a table for one key). |
-| D3 token name (REQ-04) | Chosen: keep `{container.hard_criteria}` as REQ-04's literal text names it; it expands every declared marker, so aspirational items are included. Not adopted: renaming to `{container.criteria}`, which stays an open owner question. If the owner adopts it, REQ-04 is amended first, then the token string in the `container-criteria-token` contract and its task changes; no shipped template uses the token. |
-| D4 permanent links (REQ-05) | Chosen: permanent exactly under declared `permanent_paths`; the `config.rs` rustdoc stops scoping them to the development root. Risk: declaring `docs/` or root files in this repository may change archival classification; the terminal declares them only if archive plans stay unchanged, otherwise those links report as risky. |
-| D5 sweep (REQ-01) | In scope: S2 (init records no identity on an unborn `HEAD`, as outside git, rather than an optional identity field, `@/charter/D-18`), S7 lease decoupling. Already done: S3 (`71c258a8c` gated `registry_region` to test support). Exempt: S1 (`PLAN_DOC_LABEL`, read only at `templates.rs:833`): a document label is outside REQ-01's listed categories (namespace, rule, type, level, marker, branch, documentation path); S4: illustrative help prose the product never reads, except `cli.rs` reject help, which changes with REQ-02; C22 mechanism vocabulary. Out of scope: S5 (owned by c140921c); S6 (`JIT_SERVER_REPORT_FIRST_READS`, follow-up candidate for the owner). C23 (`mcp-server/`) is vacuous. |
-| D6 REQ-10 | Already met; covered by the base-branch terminal's no-ambient-read criterion. No separate work. |
-| D7 web cluster (REQ-08) | Chosen: served `strategic_types`. Rejected: served per-node `cluster`, which names the topmost container (milestone), changing this repository's epic-level view. |
-| D8 REQ-13 tests | Each rebound terminal owns its differing-declaration and none-declared tests (`@/inv/orthogonal-tests`); no test terminal. |
-| b697a3f7 config work | cfc87a55 (in progress, branch `worktree-agent-cfc87a55`, commit `bca3d1b1b`, not yet on main) reads configuration files only through `storage::configuration_store::load_configuration(&layout)`, builds `EffectiveConfig::new(JitConfig)`, and drops the registry file loaders in `templates.rs` and `declarations/invariants.rs`. Off limits: configuration loading (`config.rs`, `config_manager.rs`, `storage/configuration_store.rs`), `config validate`, `commands/config.rs`, `commands/claim.rs`. Coordination points: struct-field additions to `NamespaceConfig` and `WorktreeConfig` (no loading edit); one key added to `EffectiveConfig::full_snapshot`'s `worktree` object by the hook terminal. Line citations name main; `templates.rs` lines shift when cfc87a55 lands. |
-| `commands/gate.rs`, `cli.rs` | c2b3cefa, 9a2563fd, 1a737bb4 change lease checks, gate define registry writes, presets and claims-first classification; the base-branch terminal rebases onto them, and the strategic-query, label-suggestion, reject and hook terminals rebase on the `cli.rs` changes. |
-| `commands/issue.rs`, `commands/mod.rs`, lease tests | 783b33fa is done; no overlap remains. b697a3f7 changes field updates and readiness in `issue.rs`/`mod.rs`; c2b3cefa edits `cli.rs` and `tests/cli_repo_workflow/lease_enforcement_tests.rs`, whose `issue reject --reason` case runs in a repository declaring no role. The reject terminal fixes the order: lease refusal precedes the role check. |
-| 0723860e, cd1da611, 1a737bb4 | Touch template apply, `InterpolationContext` and presets reached from `commands/template.rs`; the criteria-token terminal rebases. |
-| c140921c, 19404174 | Touch `commands/snapshot.rs`; the README terminal rebases. If declaration files enter the manifest, the README lists them through the same derivation. |
-| 030df4b1 | Moves config reads onto captured declarations; the REQ-05, REQ-06, REQ-07, REQ-08 and base-branch reads use whichever path exists. |
+| D1 reason namespace (REQ-02) | Chosen: `role` field on the namespace declaration, carried by existing profile namespace entries. Rejected: a separate binding table (new profile target, more mechanism, `@/charter/D-18`); deleting `--reason` (contradicts REQ-02). |
+| D2 branch comparisons (REQ-11, REQ-12) | Drafted, pending the owner: delete both remaining comparisons, as REQ-11's last sentence permits. The drift check wraps `git merge-base --is-ancestor`, and the hook's only function is the comparison, so the hook and `jit hooks install` go, which amends `@/charter/D-24` and needs a `@/charter/D-9` capability judgement. Steward direction 2026-11-21: draft for deletion, separated from the six settled terminals. Alternative if the owner keeps a surface: `[worktree] base_branch` read by drift and, through a new `jit config get` leaf, by the hook; the `branch-comparison-removal` contract and its two terminals are then replaced and plan review reruns. |
+| D3 token name (REQ-04) | Steward ruling 2026-11-21: `{container.criteria}`, no alias; REQ-04 amended. |
+| D4 permanent links (former REQ-05) | Steward ruling 2026-11-21: REQ-05 removed. `permanent_paths` no longer exists (C24) and a69e3988 deletes link permanence with its path list; no terminal here. |
+| D5 sweep (REQ-01) | In scope: S2 (init records no identity on an unborn `HEAD`). S7 leaves with the hook. Done: S3, S5, S6. Exempt: S1 (a document label is outside REQ-01's categories), S4 (illustrative help prose; the reject help changes with REQ-02), C22 mechanism vocabulary. |
+| D6 REQ-10 | Already met. The drift-check terminal carries a standing criterion that no production source reads an environment variable as a test switch. |
+| D7 web cluster (REQ-08) | Chosen: served `strategic_types`. Rejected: the served per-node `cluster`, which names the topmost container and would collapse a graph with one milestone into one cluster. |
+| D8 REQ-13 tests | Each rebinding terminal owns its two tests (`@/inv/orthogonal-tests`); no test terminal. |
+| D9 snapshot README (former REQ-09) | Steward ruling 2026-11-21: REQ-09 removed; snapshot export is deleted (C10). |
+| D10 label suggestion (REQ-06) | Chosen: the error states the `namespace:value` form and names no namespace, which names only declared ones. Rejected: threading the namespace registry into filter parsing, which loads configuration before argument parsing to decorate one error (`@/charter/D-18`). |
+| External dependency: a69e3988 (bba2903f, in progress) | Approved by the steward 2026-11-21. Re-homed onto `remove-branch-drift-check` and `remove-pre-commit-hook`: it deletes the guard, the gate definition commands and the last other caller of the comparison primitive, and rewrites `cli.rs`, `commands/validate.rs` and the command reference. |
+| Overlap with bba2903f | a69e3988 also edits `cli.rs`, `docs/reference/cli-commands.md`, `config.rs` rustdoc and profile manifests. `reject-reason-declared-namespace`, `strategic-filter-declared-types` and `init-identity-unborn-head` touch those files and are sequenced after it or rebase onto it. |
+| Overlap with 16c53cc2 | 4827ea01 and 466b103b edit `templates.rs`, `commands/template_expand.rs` and `commands/template.rs`: `container-criteria-token` follows them. 3788798d edits `commands/issue.rs` and `commands/mod.rs`: `reject-reason-declared-namespace` follows it. 93c58b0d rewrites `graph/hierarchy.rs`: the rustdoc paragraph of `web-cluster-declared-strategic-types` follows it. |
+| Other overlap | cd1da611 (in progress) adds `{container.slug}` to `InterpolationContext`; `container-criteria-token` rebases onto it. |
 
 ## Investigation sources
 
-- [Investigation](investigation.md): claim classification C1-C23, sweep S1-S7, consumer inventories §3, primitives §4 and overlaps §7 remain there; its §8 open decisions carry this table's numbering.
+- [Investigation](investigation.md): claim classification C1-C24, sweep S1-S7, consumer inventories §3, primitives §4 and overlaps §7 remain there; its §8 open decisions carry this table's numbering.
