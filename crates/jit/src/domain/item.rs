@@ -1275,7 +1275,7 @@ fn sections_from_markdown(
 pub struct ProjectSource {
     /// The project-scope kind whose items this source holds.
     pub kind: ItemKind,
-    /// The markdown text of the kind's `source` file (already read from disk).
+    /// The markdown text of the kind's `source` file, as the caller captured it.
     pub markdown: String,
 }
 
