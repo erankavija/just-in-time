@@ -212,7 +212,8 @@ impl IndexedIssues {
 /// Captured issues keyed by id over the session's [`DependencyGraph`], whose
 /// reverse index answers dependents, and by label, so a derivation over a few
 /// issues reads their neighbours and label holders without scanning the issue
-/// list. Records replaced since capture shadow the captured ones.
+/// list. Records replaced since capture shadow the captured ones, and a view
+/// can remove records.
 pub struct IssueIndex<'a> {
     captured: &'a [Issue],
     ids: IdIndex,
@@ -297,15 +298,17 @@ impl<'a> IssueIndex<'a> {
 
     /// This index as it stands.
     pub fn view(&self) -> IssueView<'_> {
-        self.with(&[])
+        self.with(&[], &[])
     }
 
     /// This index with `replaced` records, the last for an id winning, in place
-    /// of or beside its own.
-    pub fn with<'v>(&'v self, replaced: &'v [Issue]) -> IssueView<'v> {
+    /// of or beside its own, and without the `removed` ids, which no read
+    /// returns.
+    pub fn with<'v>(&'v self, replaced: &'v [Issue], removed: &'v [IssueId]) -> IssueView<'v> {
         IssueView {
             index: self,
             replaced,
+            removed,
         }
     }
 
@@ -363,12 +366,13 @@ impl<'a> IssueIndex<'a> {
     }
 }
 
-/// An [`IssueIndex`] read through a few replaced records, which cost each read
-/// at most a pass over them.
+/// An [`IssueIndex`] read through a few replaced and removed records, which
+/// cost each read at most a pass over them.
 #[derive(Clone, Copy)]
 pub struct IssueView<'a> {
     index: &'a IssueIndex<'a>,
     replaced: &'a [Issue],
+    removed: &'a [IssueId],
 }
 
 impl<'a> IssueView<'a> {
@@ -380,7 +384,14 @@ impl<'a> IssueView<'a> {
         self.replaced
     }
 
+    pub fn removed(&self) -> &'a [IssueId] {
+        self.removed
+    }
+
     pub fn get(&self, id: &IssueId) -> Option<&'a Issue> {
+        if self.removed.contains(id) {
+            return None;
+        }
         self.replaced
             .iter()
             .rev()
@@ -388,8 +399,8 @@ impl<'a> IssueView<'a> {
             .or_else(|| self.index.get(id))
     }
 
-    /// Every issue: the index's in its order, then the replaced records it
-    /// lacks.
+    /// Every issue but the removed: the index's in its order, then the
+    /// replaced records it lacks.
     pub fn issues(&self) -> impl Iterator<Item = &'a Issue> + 'a {
         let view = *self;
         let added = self
@@ -402,6 +413,7 @@ impl<'a> IssueView<'a> {
                     && !view.replaced[position + 1..]
                         .iter()
                         .any(|later| later.id == issue.id)
+                    && !view.removed.contains(&issue.id)
             })
             .map(|(_, issue)| issue);
         self.index
@@ -1413,7 +1425,7 @@ mod tests {
         }];
         let mut owned = IssueIndex::new(&issues);
         owned.replace(replacement[0].clone());
-        for view in [index.with(&replacement), owned.view()] {
+        for view in [index.with(&replacement, &[]), owned.view()] {
             let reached = |id: &IssueId, direction| {
                 view.reach(id, direction, |_| true)
                     .into_iter()
@@ -2100,7 +2112,7 @@ mod tests {
                 1..12,
             ),
             edits in proptest::collection::vec(
-                (0u8..3, 0usize..16, 0usize..16, 0..State::ALL.len(), any::<bool>()),
+                (0u8..4, 0usize..16, 0usize..16, 0..State::ALL.len(), any::<bool>()),
                 1..4,
             ),
             relabels in proptest::collection::vec(0usize..4, 12),
@@ -2113,7 +2125,10 @@ mod tests {
                 .collect::<Vec<_>>();
             let after = edits
                 .into_iter()
-                .fold(before.clone(), |issues, edit| edit_issues(issues, edit).0)
+                .fold(before.clone(), |issues, edit| match issues.is_empty() {
+                    true => issues,
+                    false => edit_issues(issues, edit).0,
+                })
                 .into_iter()
                 .zip(&relabels)
                 .map(|(issue, &relabel)| match relabel {
@@ -2145,6 +2160,11 @@ mod tests {
                     [stale, issue.clone()]
                 })
                 .collect::<Vec<_>>();
+            let removed = before
+                .iter()
+                .map(|issue| issue.id.clone())
+                .filter(|id| after.iter().all(|issue| &issue.id != id))
+                .collect::<Vec<_>>();
             let base = IssueIndex::new(&before);
             let mut owned = IssueIndex::new(&before);
             history
@@ -2153,7 +2173,7 @@ mod tests {
             let expected =
                 derive_readiness_corrections(&before, &after, ReadinessScope::Affected);
 
-            for view in [base.with(&history), owned.view()] {
+            for view in [base.with(&history, &removed), owned.with(&[], &removed)] {
                 prop_assert_eq!(view.issues().collect::<Vec<_>>(), after.iter().collect::<Vec<_>>());
                 for target in &before {
                     let dependents = after
@@ -2198,7 +2218,9 @@ mod tests {
                 }
                 let changes = replaced
                     .iter()
-                    .map(|issue| (&issue.id, prior.get(&issue.id).copied()));
+                    .map(|issue| &issue.id)
+                    .chain(&removed)
+                    .map(|id| (id, prior.get(id).copied()));
                 prop_assert_eq!(
                     &derive_changed_readiness_corrections(view, changes),
                     &expected
