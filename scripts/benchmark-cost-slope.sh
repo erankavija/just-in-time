@@ -13,7 +13,7 @@
 # Exit: 0 every enforced scenario within threshold; 1 an enforced scenario over threshold, a fixture
 # failing `jit validate`, a failing verdict self-check or a build error in the code; 2 usage;
 # 75 the environment cannot measure or build (no python3, /proc/self/io, perf_event_open, git,
-# rsync or cargo; out of disk space, network or a compiler wrapper that cannot run while building).
+# rsync or cargo; out of disk space or network while building, or a toolchain that cannot build an empty crate).
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
