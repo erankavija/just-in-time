@@ -6,8 +6,22 @@
   "description": "Link validation treats a link target as an existing file when the target is a registered document path, without looking at the working tree. Whole-repository validation and validation of one issue can therefore disagree about the same link.\n\n## Background\n\n`LinkValidator::validate_link` in `crates/jit/src/document/link_validator.rs` answers \"file\" for any target contained in its set of all document paths and consults the filesystem only for other targets. A document reference whose file is absent, or is a directory, still satisfies links that point at it. The set differs between a whole-repository run and an issue-scoped run, so the two can classify one link differently. A code review of the registry-and-checker work recorded this as an advisory finding that predates that work.\n\n## Success Criteria\n\n- [hard] REQ-01: A link's target kind is decided by one computation, the same for a registered document path and any other path, at the version the linking document is read at.\n- [hard] REQ-02: A link to a registered document whose file is missing is reported as broken, by whole-repository validation and by validation of the issue that owns the linking document alike.\n- [hard] REQ-03: For any link, whole-repository validation and issue-scoped validation report the same finding; a test shows this for an existing target, a missing registered target and a directory target.\n",
   "documents": [],
   "first_ready_at": "2026-11-21T05:35:04.216530648Z",
-  "gates_required": [],
-  "gates_status": {},
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {
+    "cargo-ci": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:02:48.347970563Z",
+      "updated_by": null
+    },
+    "code-review": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:02:48.347970563Z",
+      "updated_by": null
+    }
+  },
   "id": "5cd89ac8-11d3-4569-817d-b12ddd26f9d8",
   "labels": [
     "component:validation",
@@ -18,5 +32,5 @@
   "priority": "normal",
   "state": "ready",
   "title": "Link validation decides a registered document target from the working tree",
-  "updated_at": "2026-11-21T05:35:04.216530648Z"
+  "updated_at": "2026-11-21T22:02:48.347970563Z"
 }

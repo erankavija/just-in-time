@@ -6,8 +6,22 @@
   "description": "A text-valued option whose value starts with a hyphen is parsed as a flag, so appending a markdown bullet to a description fails with a usage error. Bullets are the normal shape of a criterion or note, which makes this a recurring obstacle when an agent amends an issue.\n\n## Background\n\n`issue update --append-description \"- Steward ruling ...\"` exits with a usage error, while the same text through `--append-description-file -` succeeds. The replace form of the description option and the same options on issue creation take free text in the same way.\n\n## Success Criteria\n\n- [hard] REQ-01: `issue update --append-description` and `--description`, and `issue create --description`, accept a value that starts with `-` or `--`, given as the next argument, and store it verbatim.\n- [hard] REQ-02: Every other option on issue creation and update that takes free text rather than a token accepts a leading hyphen in the same way; options that take a constrained token keep rejecting it.\n- [hard] REQ-03: A CLI test for each affected option stores a value beginning with `- ` and reads it back unchanged.\n",
   "documents": [],
   "first_ready_at": "2026-11-21T05:35:04.005354696Z",
-  "gates_required": [],
-  "gates_status": {},
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {
+    "cargo-ci": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:02:48.561823175Z",
+      "updated_by": null
+    },
+    "code-review": {
+      "status": "pending",
+      "updated_at": "2026-11-21T22:02:48.561823175Z",
+      "updated_by": null
+    }
+  },
   "id": "e883614b-b350-4ee9-bf78-ea4464d3cbc0",
   "labels": [
     "component:cli",
@@ -17,5 +31,5 @@
   "priority": "normal",
   "state": "ready",
   "title": "Free-text options accept a value that starts with a hyphen",
-  "updated_at": "2026-11-21T05:35:04.005354696Z"
+  "updated_at": "2026-11-21T22:02:48.561823175Z"
 }
