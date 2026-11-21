@@ -432,15 +432,11 @@ fn create_staged_file(
     options._cap_fs_ext_follow(FollowSymlinks::No);
     let mut file = parent.open_with(leaf, &options)?;
     std::io::copy(&mut content, &mut file)?;
-    #[cfg(unix)]
     file.set_permissions(permissions(mode))?;
-    #[cfg(not(unix))]
-    let _ = mode;
     Ok(file)
 }
 
 /// The permission bits a staged file carries.
-#[cfg(unix)]
 fn permissions(mode: FileMode) -> cap_std::fs::Permissions {
     use cap_std::fs::PermissionsExt;
 
@@ -468,7 +464,6 @@ pub(in crate::storage) fn sync_directory_for(
     }
 }
 
-#[cfg(target_os = "linux")]
 pub(in crate::storage) fn rename_noreplace_cap(
     source_dir: &Dir,
     source: impl AsRef<OsStr>,
@@ -484,19 +479,6 @@ pub(in crate::storage) fn rename_noreplace_cap(
         RenameFlags::RENAME_NOREPLACE,
     )
     .map_err(std::io::Error::from)
-}
-
-#[cfg(not(target_os = "linux"))]
-pub(in crate::storage) fn rename_noreplace_cap(
-    _source_dir: &Dir,
-    _source: impl AsRef<OsStr>,
-    _target_dir: &Dir,
-    _target: impl AsRef<OsStr>,
-) -> std::io::Result<()> {
-    Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        "atomic no-replace rename is unsupported on this target",
-    ))
 }
 
 #[cfg(test)]
@@ -515,7 +497,6 @@ mod tests {
 
     /// A handle to `path` that resolves names beneath it but cannot be synced:
     /// an `O_PATH` descriptor, which fsync refuses.
-    #[cfg(target_os = "linux")]
     fn unsyncable_directory(path: &Path) -> Dir {
         use nix::fcntl::{open, OFlag};
         use nix::sys::stat::Mode;
@@ -566,7 +547,6 @@ mod tests {
     }
 
     /// A parent the process may not write into refuses the stage itself.
-    #[cfg(unix)]
     #[test]
     fn test_publish_file_failed_stage_write_leaves_the_previous_target_and_no_stage() {
         use std::os::unix::fs::PermissionsExt;
@@ -639,7 +619,6 @@ mod tests {
         );
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
     fn test_publish_file_full_reports_a_directory_sync_failure() {
         let directory = TempDir::new().unwrap();
@@ -652,7 +631,6 @@ mod tests {
         );
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
     fn test_publish_file_deferred_leaves_the_directory_sync_to_its_caller() {
         let directory = TempDir::new().unwrap();
@@ -700,7 +678,6 @@ mod tests {
         assert!(!orphan.exists(), "the sweep left the orphaned stage");
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_write_staged_file_refuses_a_symlink_occupying_the_staged_name() {
         let directory = TempDir::new().unwrap();
@@ -751,7 +728,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_publish_control_file_refuses_a_symlinked_data_root() {
         let directory = TempDir::new().unwrap();
@@ -821,7 +797,6 @@ mod tests {
     /// A store repository's `control/` is reached without following links, so
     /// claims and identity writes refuse a linked one and write nothing
     /// through it.
-    #[cfg(unix)]
     #[test]
     fn test_control_writes_over_a_store_repository_refuse_a_linked_control_directory() {
         let (directory, paths, coordinator) = store_control_fixture();
@@ -849,7 +824,6 @@ mod tests {
     /// links: a linked lock, lock metadata or claim log is refused and its
     /// target, beside it so that only the no-follow open refuses it, keeps its
     /// bytes.
-    #[cfg(unix)]
     #[test]
     fn test_control_writes_over_a_store_repository_refuse_linked_leaves() {
         let (_directory, paths, coordinator) = store_control_fixture();
@@ -909,7 +883,6 @@ mod tests {
 
     /// Only absence reads as no leases: an unsearchable control directory
     /// fails the lease read instead of reporting none.
-    #[cfg(unix)]
     #[test]
     fn test_lease_reads_over_a_store_repository_fail_on_an_unsearchable_control_directory() {
         use std::os::unix::fs::PermissionsExt;
@@ -950,7 +923,6 @@ mod tests {
         (directory, paths, coordinator)
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_publish_git_control_file_follows_a_linked_control_directory() {
         let directory = TempDir::new().unwrap();

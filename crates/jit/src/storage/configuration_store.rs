@@ -75,7 +75,6 @@ mod tests {
         assert!(error.to_string().contains("templates.toml"));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_load_configuration_unreadable_directory_names_source() {
         use std::os::unix::fs::PermissionsExt;

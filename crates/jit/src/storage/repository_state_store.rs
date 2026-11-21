@@ -2440,19 +2440,11 @@ fn entry_identity(
 }
 
 fn normalized_mode(metadata: &cap_std::fs::Metadata) -> FileMode {
-    #[cfg(unix)]
-    {
-        use cap_std::fs::PermissionsExt as _;
-        if metadata.permissions().mode() & 0o111 == 0 {
-            FileMode::Regular
-        } else {
-            FileMode::Executable
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = metadata;
+    use cap_std::fs::PermissionsExt as _;
+    if metadata.permissions().mode() & 0o111 == 0 {
         FileMode::Regular
+    } else {
+        FileMode::Executable
     }
 }
 
@@ -2550,43 +2542,10 @@ pub(crate) fn ensure_symlink_free_ancestry(
     Ok(())
 }
 
-#[cfg(unix)]
 fn std_metadata_identity(path: &Path) -> Result<String, RepositoryStateStoreError> {
     use std::os::unix::fs::MetadataExt as _;
     let metadata = std::fs::symlink_metadata(path)?;
     Ok(format!("{}:{}", metadata.dev(), metadata.ino()))
-}
-
-/// A `std::fs::Metadata`-only conversion leaves `volume_serial_number`/
-/// `file_index` `None` on Windows (they come from the open handle, not the
-/// stat), so this opens the path itself: `FILE_FLAG_OPEN_REPARSE_POINT`
-/// preserves the no-follow semantics the callers rely on, and
-/// `FILE_FLAG_BACKUP_SEMANTICS` is required to open a directory handle at
-/// all. Once a live handle is in hand, `capability_metadata_identity`
-/// already knows how to format the resulting Windows identity.
-#[cfg(windows)]
-fn std_metadata_identity(path: &Path) -> Result<String, RepositoryStateStoreError> {
-    use std::os::windows::fs::OpenOptionsExt as _;
-
-    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(path)?;
-    let metadata = cap_primitives::fs::Metadata::from_file(&file)?;
-    capability_metadata_identity(&metadata)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn std_metadata_identity(path: &Path) -> Result<String, RepositoryStateStoreError> {
-    let metadata = std::fs::symlink_metadata(path)?;
-    Ok(format!(
-        "{}:{}",
-        metadata.len(),
-        metadata.permissions().readonly()
-    ))
 }
 
 fn lexical_absolute(

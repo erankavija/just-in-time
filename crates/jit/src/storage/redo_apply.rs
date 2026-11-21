@@ -88,18 +88,12 @@ fn is_synced(durability: Durability) -> bool {
     matches!(durability, Durability::Full | Durability::Deferred)
 }
 
-#[cfg(unix)]
 fn adopt_mode(root: &Dir, directory: &str) -> anyhow::Result<()> {
     use cap_std::fs::{Permissions, PermissionsExt};
 
     let mode = root.dir_metadata()?.permissions().mode() & 0o7777;
     root.set_permissions(directory, Permissions::from_mode(mode))
         .map_err(Into::into)
-}
-
-#[cfg(not(unix))]
-fn adopt_mode(_root: &Dir, _directory: &str) -> anyhow::Result<()> {
-    Ok(())
 }
 
 /// One step of a record's application, named so an interruption matrix can stop
@@ -578,16 +572,10 @@ pub(crate) mod test_fixtures {
             .collect()
     }
 
-    #[cfg(unix)]
     pub(crate) fn is_executable(path: &Path) -> bool {
         use std::os::unix::fs::PermissionsExt;
 
         std::fs::metadata(path).unwrap().permissions().mode() & 0o111 != 0
-    }
-
-    #[cfg(not(unix))]
-    pub(crate) fn is_executable(_path: &Path) -> bool {
-        false
     }
 
     /// Records every point the pass checks, in order.
@@ -799,7 +787,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_commit_redo_record_creates_an_absent_scratch_directory_with_the_data_root_mode() {
         use std::os::unix::fs::PermissionsExt;
@@ -1040,7 +1027,6 @@ mod tests {
     /// A link to a directory is the one occupant whose target lies outside the
     /// roots the record resolved. It is not the directory the record makes, so
     /// it is refused rather than adopted.
-    #[cfg(unix)]
     #[test]
     fn test_make_directory_refuses_a_symlink_to_a_directory_at_its_target() {
         let (worktree, roots) = repository();
@@ -1207,7 +1193,6 @@ mod tests {
     /// A put replaces whatever occupies its path. A symlink there is the one
     /// occupant that could carry the bytes, or a mode, somewhere the roots do
     /// not reach: the staged write plus rename replaces the link itself.
-    #[cfg(unix)]
     #[test]
     fn test_redo_applier_apply_replaces_a_symlink_at_its_target_without_following_it() {
         use crate::storage::redo_apply::test_fixtures::is_executable;
@@ -1363,7 +1348,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_redo_applier_apply_refuses_a_path_outside_the_roots_before_any_live_write() {
         let (worktree, roots) = repository();

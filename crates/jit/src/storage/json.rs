@@ -1365,7 +1365,6 @@ mod tests {
     use super::*;
     use crate::domain::identity::IssueIdPrefix;
     use crate::repository_state::SUPPORTED_INDEX_SCHEMA_VERSION;
-    #[cfg(unix)]
     use crate::storage::capability_fs::{
         open_absolute_dir_nofollow, open_child_dir_nofollow, open_regular_file_nofollow,
         CapabilityFsError,
@@ -1435,7 +1434,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_exact_store_refuses_symlinked_records_and_a_fifo_record_without_blocking() {
         for relative in ["issues/link.json", "events.jsonl", "issues/pipe.json"] {
@@ -1722,7 +1720,6 @@ mod tests {
         assert!(!external.path().join("docs/guide.md").exists());
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_held_gate_run_issue_directory_capability_cannot_escape_after_parent_symlink_swaps() {
         let temp = TempDir::new().unwrap();
@@ -2786,7 +2783,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_path_bytes_at_commit_reads_binary_through_one_object_reader() {
         use crate::test_harness::git::{GitRepository, GitStandIn};
@@ -2883,7 +2879,6 @@ mod tests {
         ));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_path_bytes_at_commit_returns_symlink_blob() {
         use crate::test_harness::git::GitRepository;
@@ -2907,7 +2902,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_path_bytes_accepts_symlink_inside_repo() {
         use std::os::unix::fs as unix_fs;
@@ -2934,7 +2928,6 @@ mod tests {
         assert_eq!(label, "working-tree");
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_path_bytes_rejects_symlink_escape() {
         use crate::storage::PathReadError;

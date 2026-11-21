@@ -540,7 +540,6 @@ pub(crate) enum OpenRefusal {
 }
 
 /// Distinguish kind refusals, links and capability escapes from ordinary I/O.
-#[cfg(unix)]
 pub(crate) fn classify_open_failure(error: &std::io::Error) -> OpenRefusal {
     if error
         .get_ref()
@@ -556,34 +555,11 @@ pub(crate) fn classify_open_failure(error: &std::io::Error) -> OpenRefusal {
     }
 }
 
-/// Non-Unix platforms distinguish handle-kind and capability-escape refusals.
-#[cfg(not(unix))]
-pub(crate) fn classify_open_failure(error: &std::io::Error) -> OpenRefusal {
-    if error
-        .get_ref()
-        .is_some_and(|source| source.is::<UnexpectedLeafKind>())
-    {
-        return OpenRefusal::Unopenable;
-    }
-    if error.raw_os_error().is_none() && error.kind() == std::io::ErrorKind::PermissionDenied {
-        OpenRefusal::Escape
-    } else {
-        OpenRefusal::Io
-    }
-}
-
-/// Whether the opened file carries an executable Unix mode.
-#[cfg(unix)]
+/// Whether the opened file carries an executable mode.
 pub(crate) fn is_executable(metadata: &Metadata) -> bool {
     use cap_std::fs::PermissionsExt as _;
 
     metadata.permissions().mode() & 0o111 != 0
-}
-
-/// Windows has no executable mode bit for package-reader purposes.
-#[cfg(not(unix))]
-pub(crate) fn is_executable(_metadata: &Metadata) -> bool {
-    false
 }
 
 #[cfg(test)]
@@ -743,51 +719,17 @@ fn ensure_capability_identity(
 }
 
 /// Directory-capability identity in the same `dev:ino` form the layout records
-/// for the absent-root parent. `None` on platforms without stable inode identity,
-/// where the absent-root parent binding is skipped.
+/// for the absent-root parent. `None` when the directory's metadata cannot be
+/// read, where the absent-root parent binding is skipped.
 pub(crate) fn capability_dir_identity(directory: &Dir) -> Option<String> {
-    #[cfg(any(unix, windows))]
-    {
-        let metadata = directory.dir_metadata().ok()?;
-        capability_metadata_identity(&metadata).ok()
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        let _ = directory;
-        None
-    }
+    let metadata = directory.dir_metadata().ok()?;
+    capability_metadata_identity(&metadata).ok()
 }
 
-#[cfg(unix)]
 pub(in crate::storage) fn capability_metadata_identity(
     metadata: &cap_std::fs::Metadata,
 ) -> Result<String, CapabilityFsError> {
     Ok(format!("{}:{}", metadata.dev(), metadata.ino()))
-}
-
-#[cfg(windows)]
-pub(in crate::storage) fn capability_metadata_identity(
-    metadata: &cap_std::fs::Metadata,
-) -> Result<String, CapabilityFsError> {
-    let volume =
-        cap_primitives::fs::_WindowsByHandle::volume_serial_number(metadata).ok_or_else(|| {
-            CapabilityFsError::UnsafeTarget("Windows volume identity unavailable".into())
-        })?;
-    let index = cap_primitives::fs::_WindowsByHandle::file_index(metadata).ok_or_else(|| {
-        CapabilityFsError::UnsafeTarget("Windows file identity unavailable".into())
-    })?;
-    Ok(format!("{volume}:{index}"))
-}
-
-#[cfg(not(any(unix, windows)))]
-pub(in crate::storage) fn capability_metadata_identity(
-    metadata: &cap_std::fs::Metadata,
-) -> Result<String, CapabilityFsError> {
-    Ok(format!(
-        "{}:{}",
-        metadata.len(),
-        metadata.permissions().readonly()
-    ))
 }
 
 #[cfg(test)]
@@ -799,7 +741,6 @@ mod tests {
 
     /// A walk that lost the race to create a component finds it present when
     /// it creates it: an ordinary directory counts as created, a link does not.
-    #[cfg(unix)]
     #[test]
     fn test_create_child_dir_nofollow_accepts_a_racing_directory_and_refuses_a_racing_link() {
         let temp = TempDir::new().unwrap();
@@ -823,7 +764,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_open_regular_file_nofollow_refuses_a_symbolic_link() {
         use std::os::unix::fs::symlink;
@@ -893,7 +833,6 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_repository_file_confined_refuses_a_link_resolving_to_a_non_canonical_path() {
         use std::os::unix::ffi::OsStrExt as _;
@@ -909,7 +848,6 @@ mod tests {
         assert!(matches!(error, CapabilityFsError::UnsafeTarget(_)));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_open_regular_file_nofollow_refuses_a_fifo_without_waiting_for_a_writer() {
         let temp = TempDir::new().unwrap();

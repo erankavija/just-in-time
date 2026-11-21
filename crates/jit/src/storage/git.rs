@@ -1410,7 +1410,6 @@ mod tests {
         .for_each(|output| assert!(parse_head_identity(output).is_none(), "{output:?}"));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_parse_head_output_rejects_failed_noisy_or_non_utf8_output() {
         use std::os::unix::process::ExitStatusExt;
