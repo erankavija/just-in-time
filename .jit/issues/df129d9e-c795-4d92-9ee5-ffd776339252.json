@@ -45,40 +45,6 @@
       "path": "dev/archive/df129d9e-rust-code-quality/active/completion-report.md"
     },
     {
-      "assets": [
-        {
-          "asset_type": "local",
-          "content_hash": "e5099fd96f86de2d1e09f3c12536382dc25b900f03d8c164c01fa912b6eadba9",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "prodlines.py",
-          "resolved_path": "dev/archive/df129d9e-rust-code-quality/active/prodlines.py"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "81339ff0829c3cafa4dabebd4c3a3352eab0d173ef1e1090576562e72b2caf34",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "investigation.md",
-          "resolved_path": "dev/archive/df129d9e-rust-code-quality/active/investigation.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "dec352ba3127f2daf831a5fdd88b15ad86e53fa7b0054543a0ad2fa74ac3606f",
-          "is_shared": false,
-          "mime_type": "text/plain",
-          "original_path": "ledger-2026-11-04.txt",
-          "resolved_path": "dev/archive/df129d9e-rust-code-quality/active/ledger-2026-11-04.txt"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "c368e36b90d54bfb5f8db97332e31aabc75fe57300d29d83a39ba2efeb5d3188",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "breakdown.json",
-          "resolved_path": "dev/archive/df129d9e-rust-code-quality/active/breakdown.json"
-        }
-      ],
       "commit": null,
       "doc_type": null,
       "format": "markdown",

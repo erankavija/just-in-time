@@ -9,24 +9,6 @@
   "description": "The event stream has a finite source-defined tag vocabulary, but no maintained projection records event tags or which events carry an `issue_id`.\n\nSource: `crates/jit/src/domain/types.rs:1305-1581,1981-2031`; `crates/jit/src/storage/json.rs:735-775`.\n\n## Success Criteria\n\n- [hard] REQ-01: A generated machine-consumable and documentation-friendly surface lists every event tag and its association scope, including `issue_id` presence.\n- [hard] REQ-02: The no-issue set correctly includes `document_archived`, gate-definition events, and `lifecycle_timestamps_backfilled`.\n- [hard] REQ-03: Automated coverage fails when an Event change leaves the catalog stale.",
   "documents": [
     {
-      "assets": [
-        {
-          "asset_type": "local",
-          "content_hash": "8b492a0b0fc26407087a158347e53c6624eb916cba4eac7d8a8c7be6d9307881",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "storage-format.md",
-          "resolved_path": "docs/reference/storage-format.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "f85181c18f659df6849ecb1938c475562d0f1a14db2123262caeb50e575f1fbb",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "cli-commands.md",
-          "resolved_path": "docs/reference/cli-commands.md"
-        }
-      ],
       "commit": null,
       "doc_type": null,
       "format": "markdown",

@@ -9,24 +9,6 @@
   "description": "Plan Take engine vocabulary and test switches only from declarations and caller inputs (f368ce3d) against every hard success criterion, write the concise design at .jit/docs/f368ce3d/plan.md and its authoritative sibling breakdown manifest, and link both to this planning issue.",
   "documents": [
     {
-      "assets": [
-        {
-          "asset_type": "local",
-          "content_hash": "55bee9c42bff5dab6fc102613c60eb5538a3c5b5a7c4ba35d1b9316fb163b78d",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "investigation.md",
-          "resolved_path": ".jit/docs/f368ce3d/investigation.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "cdd38c07786c0dd2e1266f30585c0ddf95979e2548c4a06b5fba734fe5bb14c5",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "breakdown.json",
-          "resolved_path": ".jit/docs/f368ce3d/breakdown.json"
-        }
-      ],
       "commit": null,
       "doc_type": "design",
       "format": "markdown",

@@ -20,40 +20,6 @@
       "path": "dev/archive/f8a6b298-history-independent-reads/active/f8a6b298-history-independent-reads/completion-report.md"
     },
     {
-      "assets": [
-        {
-          "asset_type": "local",
-          "content_hash": "32ef6de89371003847c039ce0d991479abb8c916c33ae9c08376b810a11013ad",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "../../archive/3d9a0ce3-lead-friction/active/format3-window.sh",
-          "resolved_path": "dev/archive/f8a6b298-history-independent-reads/archive/3d9a0ce3-lead-friction/active/format3-window.sh"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "7a0f9b1e2918d11b0612261c8bf1d5033e9700078546f21ad79562a48b67ed23",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "breakdown.json",
-          "resolved_path": "dev/archive/f8a6b298-history-independent-reads/active/f8a6b298-history-independent-reads/breakdown.json"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "bfdfc82300add7f5fcf11ba2cc6ad9be6cc961876813c1909b079b52610bde96",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "investigation.md",
-          "resolved_path": "dev/archive/f8a6b298-history-independent-reads/active/f8a6b298-history-independent-reads/investigation.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "ba3c3af28dcc0b0ff59cb1dc4aa52dec12b6e2c53a8b24e7a8b6d9313ebb2ef1",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "drift-audit.md",
-          "resolved_path": "dev/archive/f8a6b298-history-independent-reads/active/f8a6b298-history-independent-reads/drift-audit.md"
-        }
-      ],
       "commit": null,
       "doc_type": null,
       "format": "markdown",

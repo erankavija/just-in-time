@@ -13,32 +13,6 @@
       "path": "dev/active/ea7c70e5-cost-gate/investigation.md"
     },
     {
-      "assets": [
-        {
-          "asset_type": "directory",
-          "content_hash": null,
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "prototype/",
-          "resolved_path": "dev/active/ea7c70e5-cost-gate/prototype"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "a6f9302283efabd2d2cdc632194bfa3c58afbdd8cc5f15c67a542b8145c81b55",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "investigation.md",
-          "resolved_path": "dev/active/ea7c70e5-cost-gate/investigation.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "c180d818114b0907d3e576aed53da111f68762fd455ca7e53966b092f27bd1f2",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "breakdown.json",
-          "resolved_path": "dev/active/ea7c70e5-cost-gate/breakdown.json"
-        }
-      ],
       "commit": null,
       "doc_type": "plan",
       "format": "markdown",

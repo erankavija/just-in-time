@@ -14,24 +14,6 @@
       "path": "dev/archive/4a559332-gf2-adopter-reliability/investigation.md"
     },
     {
-      "assets": [
-        {
-          "asset_type": "local",
-          "content_hash": "48c039ad6326b3c25ef41f7e56998a05b852b0e255cc05f5a1d983989fe70644",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "breakdown.json",
-          "resolved_path": "dev/archive/4a559332-gf2-adopter-reliability/breakdown.json"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "230ea32960bff6f86ccac5d1a7379e669e6009ff6f444723171d7a2fcde1d1d8",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "investigation.md",
-          "resolved_path": "dev/archive/4a559332-gf2-adopter-reliability/investigation.md"
-        }
-      ],
       "commit": null,
       "doc_type": null,
       "format": "markdown",

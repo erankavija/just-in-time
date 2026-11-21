@@ -9,56 +9,6 @@
   "description": "The deployment guide's backup procedure accounts for the data root's scratch directory, so a backup carries no pending redo record.\n\n## Background\n\nThe guide tells the reader to archive the whole data root and restore it elsewhere. Under the redo record that captures a pending commit point: restoring it into a repository that never performed the mutation would apply the record at the next session open.\n\n## Success Criteria\n\n- [hard] REQ-01: The backup procedure excludes the data root's scratch directory.\n- [hard] REQ-02: The restore procedure states that a restored data root carries no pending record.\n- [hard] REQ-03: The guide states why the scratch directory is excluded, in one sentence.\n- [hard] REQ-04: The guide carries no description of journaled publication.\n",
   "documents": [
     {
-      "assets": [
-        {
-          "asset_type": "local",
-          "content_hash": "493169f855cfea1b98acbf4770ac3162c95d7580c5fd193153875c14ed1d4141",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "../reference/profiles.md",
-          "resolved_path": "docs/reference/profiles.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "74d8fa8df7ba9a61fada7d41534922b85c7b0ad37b508ebe5c8150d34461b71c",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "mcp-integration.md",
-          "resolved_path": "docs/how-to/mcp-integration.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "aa88a6efac48fa4effa073f2fd63778bcae9ce59da84273d821d932e09fd68ab",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "../../INSTALL.md",
-          "resolved_path": "INSTALL.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "65f78747d7e144d665959fb1640c6d9b200031598dab49d54a162f93a9058ee3",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "../reference/runtime-defaults.md",
-          "resolved_path": "docs/reference/runtime-defaults.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "20020e8f799425c8befb77bfa2041dbb42ea3b47de33544eb6dcb1acef61d4d8",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "multi-agent-coordination.md",
-          "resolved_path": "docs/how-to/multi-agent-coordination.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "2ac943330b6dce1fc114e4fa621636f0e31b01a69be33e37562e2a771c6deb81",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "../reference/configuration.md",
-          "resolved_path": "docs/reference/configuration.md"
-        }
-      ],
       "commit": "f0add631d58304738db38e1746e6151969626dc2",
       "doc_type": "documentation",
       "format": "markdown",

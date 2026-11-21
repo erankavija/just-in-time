@@ -16,40 +16,6 @@
       "path": "dev/active/16c53cc2-graph-engine/investigation.md"
     },
     {
-      "assets": [
-        {
-          "asset_type": "local",
-          "content_hash": "79650daae2bb7d9ee74403ffda8ffca0f396c316e49c3fd8ef58a49e648adabd",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "breakdown.json",
-          "resolved_path": "dev/active/16c53cc2-graph-engine/breakdown.json"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "a6f9302283efabd2d2cdc632194bfa3c58afbdd8cc5f15c67a542b8145c81b55",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "../ea7c70e5-cost-gate/investigation.md",
-          "resolved_path": "dev/active/ea7c70e5-cost-gate/investigation.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "75e4211f7bb4fd391f61b288fc5dd566a56adffade3e57a3f31e5bdc53b57035",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "investigation.md",
-          "resolved_path": "dev/active/16c53cc2-graph-engine/investigation.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "218732791bfd9ffd978884866bf6b1297bc6b7658cdeb11fcff21e4f309ef508",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "../ea7c70e5-cost-gate/breakdown.json",
-          "resolved_path": "dev/active/ea7c70e5-cost-gate/breakdown.json"
-        }
-      ],
       "commit": null,
       "doc_type": "design",
       "format": "markdown",

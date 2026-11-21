@@ -37,56 +37,6 @@
       "path": ".agents/skills/jit-planning-lead/evals/transcripts/plan-from-existing.completion-report.md"
     },
     {
-      "assets": [
-        {
-          "asset_type": "local",
-          "content_hash": "087379fec5dabcebb4fd619194b5a6e81d8255ed930498d3ab61b263cfa25adc",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "../../../../dev/eval/skill-eval-adjudication.md",
-          "resolved_path": "dev/eval/skill-eval-adjudication.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "c52506669b0cd222dad600d1a128ed09b489325cb90d401255d9d6ded9ed8d67",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "transcripts/research-and-plan.completion-report.md",
-          "resolved_path": ".agents/skills/jit-planning-lead/evals/transcripts/research-and-plan.completion-report.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "781a6c1d67fbbfc2b31eb6a6006e07ac362f496c1483dd245f153d34c21ab1ec",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "evals.json",
-          "resolved_path": ".agents/skills/jit-planning-lead/evals/evals.json"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "b551c2fbc4ce7f8edeff4fdd0b7d0bb556b96fbac6dea5e377f6792a24ce38fe",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "transcripts/plan-from-existing.completion-report.md",
-          "resolved_path": ".agents/skills/jit-planning-lead/evals/transcripts/plan-from-existing.completion-report.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "2f16f2a54132d9183f7a88e5213d4564f3dc14f901d1197ac2081c2663074ff8",
-          "is_shared": false,
-          "mime_type": "text/markdown",
-          "original_path": "transcripts/plan-from-import.completion-report.md",
-          "resolved_path": ".agents/skills/jit-planning-lead/evals/transcripts/plan-from-import.completion-report.md"
-        },
-        {
-          "asset_type": "local",
-          "content_hash": "b72eeb38d48f3a415555c5791cec66486ed18d7e57feb602ceb2302ee328e507",
-          "is_shared": false,
-          "mime_type": null,
-          "original_path": "setup-test-repo.sh",
-          "resolved_path": ".agents/skills/jit-planning-lead/evals/setup-test-repo.sh"
-        }
-      ],
       "commit": "6b799832a1e4db1e008d735c0e63f6c1fc96fe43",
       "doc_type": "notes",
       "format": "markdown",
