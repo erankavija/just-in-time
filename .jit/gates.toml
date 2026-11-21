@@ -200,6 +200,39 @@ exclude = []
 
 [[gates]]
 version = 1
+key = "doc-build"
+title = "Workspace API documentation build"
+description = "Builds the workspace's API documentation without dependencies (`cargo doc --workspace --no-deps`) with rustdoc warnings denied: the gate passes exactly when the build reports no error and no rustdoc warning."
+stage = "postcheck"
+mode = "auto"
+priority = 100
+
+[gates.checker]
+type = "exec"
+command = "cargo doc --workspace --no-deps"
+timeout_seconds = 600
+pass_context = false
+
+[gates.checker.env]
+RUSTDOCFLAGS = "-D warnings"
+
+[gates.inputs]
+roots = [
+    "Cargo.lock",
+    "Cargo.toml",
+    "crates/jit/Cargo.toml",
+    "crates/jit/build.rs",
+    "crates/jit/src",
+    "crates/server/Cargo.toml",
+    "crates/server/build.rs",
+    "crates/server/src",
+]
+exclude = []
+
+[gates.reserved]
+
+[[gates]]
+version = 1
 key = "coverage-preview"
 title = "Coverage Preview"
 description = "Evaluate the configured coverage-preview rule with the gated breakdown as its sole firing issue; blocks when a [hard] criterion is uncovered at plan time"
