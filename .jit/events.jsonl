@@ -27405,3 +27405,5 @@
 {"id":"0b2bab45-6768-424d-a716-f04dbefc3c63","issue_id":"5cd89ac8-11d3-4569-817d-b12ddd26f9d8","timestamp":"2026-11-21T22:42:54.940356489Z","type":"issue_completed"}
 {"id":"24df7417-5514-4e0d-8e93-4bc221561ec6","issue_id":"546cc9e6-bee7-467c-aa7d-7d689c20d656","priority":"normal","timestamp":"2026-11-21T22:43:02.724939091Z","title":"Remove every non-Linux code path and platform mention","type":"issue_created"}
 {"fields":["dependencies"],"id":"c47ca384-ce09-40f6-8fb4-0d5eb9442ed3","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T22:43:02.857860744Z","type":"issue_updated","updated_by":"dependency-add"}
+{"from":"ready","id":"84edd9e5-c6a8-470d-b6ca-c15e9f23221c","issue_id":"68a10bf1-0fc7-48b9-90d6-3ada23214811","timestamp":"2026-11-21T22:43:27.733472715Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:lead-68a10bf1","id":"a7df6e96-5f20-4ef9-acbe-f6951793ddbf","issue_id":"68a10bf1-0fc7-48b9-90d6-3ada23214811","timestamp":"2026-11-21T22:43:27.733472715Z","type":"issue_claimed"}

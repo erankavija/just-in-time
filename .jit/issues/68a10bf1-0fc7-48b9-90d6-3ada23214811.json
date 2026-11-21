@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:lead-68a10bf1",
+  "claimed_at": "2026-11-21T22:43:27.733472715Z",
   "context": {},
   "created_at": "2026-11-21T22:34:58.402834045Z",
   "dependencies": [],
@@ -17,7 +18,7 @@
     "milestone:v1.0"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Initialization leaves no stageable lock file at the worktree root",
-  "updated_at": "2026-11-21T22:36:36.586883075Z"
+  "updated_at": "2026-11-21T22:43:27.733472715Z"
 }
