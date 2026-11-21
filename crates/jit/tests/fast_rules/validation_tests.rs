@@ -9,6 +9,81 @@ use jit::test_utils::add_reducing_edge;
 use jit::test_utils::issue_id;
 
 #[test]
+fn test_validation_document_links_agree_between_repository_and_issue_for_registered_target_kinds() {
+    use jit::document::DocumentTargetKind;
+    use jit::test_harness::TestHarness;
+    use jit::validation::report::Selection;
+
+    for kind in [
+        DocumentTargetKind::File,
+        DocumentTargetKind::Missing,
+        DocumentTargetKind::Directory,
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let h = TestHarness::rooted_at(root.path());
+        let source = h.create_issue("Linking document");
+        let target = h.create_issue("Registered target");
+        let content = "[target](target.md)\n";
+        std::fs::create_dir_all(root.path().join("docs")).unwrap();
+        std::fs::write(root.path().join("docs/source.md"), content).unwrap();
+        h.storage.add_worktree_file("docs/source.md", content);
+        match kind {
+            DocumentTargetKind::File => {
+                std::fs::write(root.path().join("docs/target.md"), "# Target\n").unwrap();
+                h.storage.add_worktree_file("docs/target.md", "# Target\n");
+            }
+            DocumentTargetKind::Directory => {
+                std::fs::create_dir(root.path().join("docs/target.md")).unwrap();
+                h.storage
+                    .add_worktree_file("docs/target.md/entry.txt", "entry");
+            }
+            DocumentTargetKind::Missing => {}
+            DocumentTargetKind::Unsupported => unreachable!(),
+        }
+        for (id, path) in [(&source, "docs/source.md"), (&target, "docs/target.md")] {
+            let mut issue = h.get_issue(id);
+            issue
+                .documents
+                .push(jit::test_utils::document_reference(path));
+            jit::test_harness::seed_memory_issue(&h.storage, &issue);
+        }
+        let links = |report: jit::validation::ValidationReport| {
+            report
+                .rule_report()
+                .findings
+                .into_iter()
+                .filter(|finding| {
+                    finding.rule == "document-link" && finding.issue_id.as_ref() == Some(&source)
+                })
+                .collect::<Vec<_>>()
+        };
+        let whole = links(
+            h.executor
+                .validation()
+                .validate_repository_report()
+                .unwrap(),
+        );
+        let scoped = links(
+            h.executor
+                .validation()
+                .selection_report(&Selection::Issue((&source).into()))
+                .unwrap(),
+        );
+
+        assert_eq!(whole, scoped, "{kind:?}: validation scopes disagree");
+        if kind == DocumentTargetKind::Missing {
+            let [finding] = whole.as_slice() else {
+                panic!("{kind:?}: expected one broken link, got {whole:?}");
+            };
+            assert!(finding.message.contains("broken link 'target.md'"));
+            assert!(finding.message.contains("not found"));
+        } else {
+            assert!(whole.is_empty(), "{kind:?}: {whole:?}");
+        }
+    }
+}
+
+#[test]
 fn test_validation_detects_broken_dependency() {
     let storage = InMemoryStorage::new();
     storage.add_data_file("config.toml", "");
