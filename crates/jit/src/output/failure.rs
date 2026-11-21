@@ -191,7 +191,7 @@ fn derive_guidance(error: &anyhow::Error) -> Guidance {
             details: Some(serde_json::json!({ "cycle": cycle })),
             suggestions: vec![
                 "Remove existing dependencies that create the cycle".to_owned(),
-                "Use 'jit graph show' to visualize the dependency graph".to_owned(),
+                "Inspect an issue's dependencies with 'jit graph deps <id>'".to_owned(),
             ],
         };
     }
@@ -1781,7 +1781,7 @@ mod derived_guidance_tests {
         assert_eq!(classified.exit_code(), dedicated.exit_code());
         assert_eq!(classified.error.details, dedicated.error.details);
         assert_eq!(classified.error.suggestions, dedicated.error.suggestions);
-        assert_suggestions(&classified, &[&["Remove", "cycle"], &["graph show"]]);
+        assert_suggestions(&classified, &[&["Remove", "cycle"], &["graph deps"]]);
         assert_eq!(details_of(&classified)["from"], issue_id(1).to_string());
         assert_eq!(details_of(&classified)["to"], "loop");
     }
