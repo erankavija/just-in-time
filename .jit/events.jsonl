@@ -27390,3 +27390,4 @@
 {"id":"8c518333-0062-4326-959d-e35468ac8ead","paths":[".jit/.gitignore"],"timestamp":"2026-11-21T22:34:50.010628926Z","type":"files_published"}
 {"id":"583319d9-e647-4e6d-bdbd-e723589ac34f","issue_id":"68a10bf1-0fc7-48b9-90d6-3ada23214811","priority":"normal","timestamp":"2026-11-21T22:34:58.402834045Z","title":"Initialization leaves no stageable lock file at the worktree root","type":"issue_created"}
 {"fields":["dependencies"],"id":"7452efdd-2138-41ad-be76-f16b7c2be154","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T22:34:58.544552158Z","type":"issue_updated","updated_by":"dependency-add"}
+{"fields":["description"],"id":"53781668-bbee-4144-a917-25924e468bb5","issue_id":"68a10bf1-0fc7-48b9-90d6-3ada23214811","timestamp":"2026-11-21T22:36:36.586883075Z","type":"issue_updated","updated_by":"issue-update"}
