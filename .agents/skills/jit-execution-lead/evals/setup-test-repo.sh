@@ -117,9 +117,9 @@ DESC
     --gate tests --gate code-review \
     --json 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
 
-  # Wire dependencies: task2 depends on task1 (shared file), epic depends on both
+  # Wire dependencies: task2 depends on task1 (shared file), epic depends on task2
   $JIT dep add "$TASK2_ID" "$TASK1_ID"
-  $JIT dep add "$EPIC_ID" "$TASK1_ID" "$TASK2_ID"
+  $JIT dep add "$EPIC_ID" "$TASK2_ID"
 
   # Add epic label
   $JIT issue update "$EPIC_ID" --label "epic:string-utils"

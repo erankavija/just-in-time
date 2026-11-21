@@ -56,7 +56,7 @@ echo "📦 Phase 2: Create Milestone"
 echo "----------------------------"
 MILESTONE=$(jit issue create \
   --title "Release v1.0 - MVP Launch" \
-  --desc "First production-ready release with core features" \
+  --description "First production-ready release with core features" \
   --label "type:milestone" \
   --label "milestone:v1.0" \
   --priority critical \
@@ -69,7 +69,7 @@ echo "------------------------"
 
 AUTH_EPIC=$(jit issue create \
   --title "User Authentication System" \
-  --desc "JWT-based authentication with login, logout, token refresh" \
+  --description "JWT-based authentication with login, logout, token refresh" \
   --label "type:epic" \
   --label "epic:auth" \
   --label "milestone:v1.0" \
@@ -79,7 +79,7 @@ echo "  ✅ Auth Epic: $AUTH_EPIC"
 
 API_EPIC=$(jit issue create \
   --title "RESTful API Endpoints" \
-  --desc "CRUD operations for main entities with proper error handling" \
+  --description "CRUD operations for main entities with proper error handling" \
   --label "type:epic" \
   --label "epic:api" \
   --label "milestone:v1.0" \
@@ -89,7 +89,7 @@ echo "  ✅ API Epic: $API_EPIC"
 
 UI_EPIC=$(jit issue create \
   --title "Web User Interface" \
-  --desc "React-based responsive UI with modern design" \
+  --description "React-based responsive UI with modern design" \
   --label "type:epic" \
   --label "epic:ui" \
   --label "milestone:v1.0" \
@@ -99,7 +99,7 @@ echo "  ✅ UI Epic: $UI_EPIC"
 
 INFRA_EPIC=$(jit issue create \
   --title "Database & Infrastructure Setup" \
-  --desc "PostgreSQL schema, migrations, deployment configuration" \
+  --description "PostgreSQL schema, migrations, deployment configuration" \
   --label "type:epic" \
   --label "epic:infra" \
   --label "milestone:v1.0" \
@@ -122,7 +122,7 @@ echo "----------------------------------------------------"
 
 INFRA_T1=$(jit issue create \
   --title "Design PostgreSQL database schema" \
-  --desc "Define tables, relationships, indexes for all entities" \
+  --description "Define tables, relationships, indexes for all entities" \
   --label "type:task" \
   --label "epic:infra" \
   --label "milestone:v1.0" \
@@ -133,7 +133,7 @@ echo "  ✅ $INFRA_T1: Database schema"
 
 INFRA_T2=$(jit issue create \
   --title "Setup Alembic database migrations" \
-  --desc "Initialize migration framework and create initial migration" \
+  --description "Initialize migration framework and create initial migration" \
   --label "type:task" \
   --label "epic:infra" \
   --label "milestone:v1.0" \
@@ -144,7 +144,7 @@ echo "  ✅ $INFRA_T2: Migrations setup"
 
 INFRA_T3=$(jit issue create \
   --title "Configure database connection pooling" \
-  --desc "Setup SQLAlchemy connection pool with proper settings" \
+  --description "Setup SQLAlchemy connection pool with proper settings" \
   --label "type:task" \
   --label "epic:infra" \
   --label "milestone:v1.0" \
@@ -153,8 +153,6 @@ INFRA_T3=$(jit issue create \
   --gate unit-tests --gate review | grep -oP 'Created issue: \K\S+')
 echo "  ✅ $INFRA_T3: Connection pooling"
 
-jit dep add $INFRA_EPIC $INFRA_T1
-jit dep add $INFRA_EPIC $INFRA_T2
 jit dep add $INFRA_EPIC $INFRA_T3
 jit dep add $INFRA_T2 $INFRA_T1  # Migrations need schema
 jit dep add $INFRA_T3 $INFRA_T2  # Pooling needs migrations
@@ -165,7 +163,7 @@ echo "---------------------------------------"
 
 AUTH_T1=$(jit issue create \
   --title "Create User model with authentication fields" \
-  --desc "SQLAlchemy model: id, email, password_hash, created_at, updated_at" \
+  --description "SQLAlchemy model: id, email, password_hash, created_at, updated_at" \
   --label "type:task" \
   --label "epic:auth" \
   --label "milestone:v1.0" \
@@ -176,7 +174,7 @@ echo "  ✅ $AUTH_T1: User model"
 
 AUTH_T2=$(jit issue create \
   --title "Implement JWT token generation and validation" \
-  --desc "Utility functions for creating, signing, and verifying JWT tokens" \
+  --description "Utility functions for creating, signing, and verifying JWT tokens" \
   --label "type:task" \
   --label "epic:auth" \
   --label "milestone:v1.0" \
@@ -187,7 +185,7 @@ echo "  ✅ $AUTH_T2: JWT utilities"
 
 AUTH_T3=$(jit issue create \
   --title "Build POST /api/auth/login endpoint" \
-  --desc "Accept email/password, validate credentials, return JWT access token" \
+  --description "Accept email/password, validate credentials, return JWT access token" \
   --label "type:task" \
   --label "epic:auth" \
   --label "milestone:v1.0" \
@@ -198,7 +196,7 @@ echo "  ✅ $AUTH_T3: Login endpoint"
 
 AUTH_T4=$(jit issue create \
   --title "Create authentication middleware" \
-  --desc "FastAPI dependency to verify JWT and inject user into request context" \
+  --description "FastAPI dependency to verify JWT and inject user into request context" \
   --label "type:task" \
   --label "epic:auth" \
   --label "milestone:v1.0" \
@@ -209,7 +207,7 @@ echo "  ✅ $AUTH_T4: Auth middleware"
 
 AUTH_T5=$(jit issue create \
   --title "Write authentication integration tests" \
-  --desc "E2E tests: successful login, invalid credentials, token validation, protected routes" \
+  --description "E2E tests: successful login, invalid credentials, token validation, protected routes" \
   --label "type:task" \
   --label "epic:auth" \
   --label "milestone:v1.0" \
@@ -218,18 +216,12 @@ AUTH_T5=$(jit issue create \
   --gate review | grep -oP 'Created issue: \K\S+')
 echo "  ✅ $AUTH_T5: Integration tests"
 
-jit dep add $AUTH_EPIC $AUTH_T1
-jit dep add $AUTH_EPIC $AUTH_T2
-jit dep add $AUTH_EPIC $AUTH_T3
-jit dep add $AUTH_EPIC $AUTH_T4
 jit dep add $AUTH_EPIC $AUTH_T5
 jit dep add $AUTH_T1 $INFRA_T2  # User model needs migrations
 jit dep add $AUTH_T3 $AUTH_T1   # Login needs User model
 jit dep add $AUTH_T3 $AUTH_T2   # Login needs JWT utils
 jit dep add $AUTH_T4 $AUTH_T2   # Middleware needs JWT utils
-jit dep add $AUTH_T5 $AUTH_T1   # Tests need all components
-jit dep add $AUTH_T5 $AUTH_T2
-jit dep add $AUTH_T5 $AUTH_T3
+jit dep add $AUTH_T5 $AUTH_T3   # Tests need all components through their dependencies
 jit dep add $AUTH_T5 $AUTH_T4
 echo ""
 
@@ -238,7 +230,7 @@ echo "----------------------------"
 
 API_T1=$(jit issue create \
   --title "Create FastAPI router structure" \
-  --desc "Setup router modules with proper separation of concerns" \
+  --description "Setup router modules with proper separation of concerns" \
   --label "type:task" \
   --label "epic:api" \
   --label "milestone:v1.0" \
@@ -249,7 +241,7 @@ echo "  ✅ $API_T1: Router structure"
 
 API_T2=$(jit issue create \
   --title "Implement CRUD endpoints for main entities" \
-  --desc "GET, POST, PUT, DELETE endpoints with proper validation" \
+  --description "GET, POST, PUT, DELETE endpoints with proper validation" \
   --label "type:task" \
   --label "epic:api" \
   --label "milestone:v1.0" \
@@ -260,7 +252,7 @@ echo "  ✅ $API_T2: CRUD endpoints"
 
 API_T3=$(jit issue create \
   --title "Add API error handling and validation" \
-  --desc "Global exception handler, Pydantic validation, proper HTTP status codes" \
+  --description "Global exception handler, Pydantic validation, proper HTTP status codes" \
   --label "type:task" \
   --label "epic:api" \
   --label "milestone:v1.0" \
@@ -271,7 +263,7 @@ echo "  ✅ $API_T3: Error handling"
 
 API_T4=$(jit issue create \
   --title "Write API integration tests" \
-  --desc "Test all CRUD operations, error cases, validation" \
+  --description "Test all CRUD operations, error cases, validation" \
   --label "type:task" \
   --label "epic:api" \
   --label "milestone:v1.0" \
@@ -280,15 +272,11 @@ API_T4=$(jit issue create \
   --gate review | grep -oP 'Created issue: \K\S+')
 echo "  ✅ $API_T4: Integration tests"
 
-jit dep add $API_EPIC $API_T1
-jit dep add $API_EPIC $API_T2
-jit dep add $API_EPIC $API_T3
 jit dep add $API_EPIC $API_T4
 jit dep add $API_T1 $AUTH_T4   # Router needs auth middleware
 jit dep add $API_T2 $API_T1    # CRUD needs router
 jit dep add $API_T3 $API_T2    # Error handling integrated with CRUD
-jit dep add $API_T4 $API_T2    # Tests need all components
-jit dep add $API_T4 $API_T3
+jit dep add $API_T4 $API_T3    # Tests need all components through their dependencies
 echo ""
 
 echo "💻 Phase 8: Create Frontend Tasks"
@@ -296,7 +284,7 @@ echo "---------------------------------"
 
 UI_T1=$(jit issue create \
   --title "Setup React project with Vite" \
-  --desc "Initialize React app with TypeScript, routing, state management" \
+  --description "Initialize React app with TypeScript, routing, state management" \
   --label "type:task" \
   --label "epic:ui" \
   --label "milestone:v1.0" \
@@ -307,7 +295,7 @@ echo "  ✅ $UI_T1: React setup"
 
 UI_T2=$(jit issue create \
   --title "Create authentication UI components" \
-  --desc "Login form, logout button, protected route wrapper" \
+  --description "Login form, logout button, protected route wrapper" \
   --label "type:task" \
   --label "epic:ui" \
   --label "milestone:v1.0" \
@@ -318,7 +306,7 @@ echo "  ✅ $UI_T2: Auth components"
 
 UI_T3=$(jit issue create \
   --title "Build main dashboard interface" \
-  --desc "Responsive layout with navigation, data display" \
+  --description "Responsive layout with navigation, data display" \
   --label "type:task" \
   --label "epic:ui" \
   --label "milestone:v1.0" \
@@ -329,7 +317,7 @@ echo "  ✅ $UI_T3: Dashboard"
 
 UI_T4=$(jit issue create \
   --title "Implement API client with authentication" \
-  --desc "Axios/fetch wrapper with JWT token handling" \
+  --description "Axios/fetch wrapper with JWT token handling" \
   --label "type:task" \
   --label "epic:ui" \
   --label "milestone:v1.0" \
@@ -338,15 +326,11 @@ UI_T4=$(jit issue create \
   --gate unit-tests --gate review | grep -oP 'Created issue: \K\S+')
 echo "  ✅ $UI_T4: API client"
 
-jit dep add $UI_EPIC $UI_T1
 jit dep add $UI_EPIC $UI_T2
 jit dep add $UI_EPIC $UI_T3
-jit dep add $UI_EPIC $UI_T4
-jit dep add $UI_T2 $UI_T1   # Auth components need React setup
-jit dep add $UI_T3 $UI_T1   # Dashboard needs React setup
-jit dep add $UI_T4 $UI_T1   # API client needs React setup
 jit dep add $UI_T2 $UI_T4   # Auth components need API client
 jit dep add $UI_T3 $UI_T4   # Dashboard needs API client
+jit dep add $UI_T4 $UI_T1   # API client needs React setup
 echo ""
 
 echo "📊 Phase 9: Project Summary"
@@ -364,11 +348,11 @@ jit issue list --strategic --full --json 2>/dev/null | jq -r '.issues[] | "  [\(
 echo ""
 echo "Dependency Graph Visualization:"
 echo "------------------------------"
-jit graph show $MILESTONE
+jit graph deps $MILESTONE --depth 0
 
 echo ""
 echo "Ready Issues (foundation to start with):"
-jit query available --json 2>/dev/null | jq -r '.[] | "  \(.id): \(.title)"' || echo "  None (all blocked by dependencies)"
+jit query available --json 2>/dev/null | jq -r '.issues[] | "  \(.id): \(.title)"' || echo "  None (all blocked by dependencies)"
 
 echo ""
 echo "✅ Project Structure Complete!"
@@ -385,10 +369,10 @@ echo "🚀 Next Steps:"
 echo "  1. Mark foundation task as ready:  jit issue update $INFRA_T1 --state ready"
 echo "  2. Claim and start work:           jit issue claim $INFRA_T1 agent:your-name"
 echo "  3. Monitor progress:               jit status"
-echo "  4. View full graph:                jit graph show $MILESTONE"
+echo "  4. View full graph:                jit graph deps $MILESTONE --depth 0"
 echo ""
 echo "📚 Resources:"
-echo "  - Full guide: docs/agent-project-initialization-guide.md"
+echo "  - Full guide: docs/tutorials/first-workflow.md"
 echo "  - Examples: docs/tutorials/"
-echo "  - Label conventions: docs/label-conventions.md"
+echo "  - Label conventions: docs/reference/labels.md"
 echo ""
