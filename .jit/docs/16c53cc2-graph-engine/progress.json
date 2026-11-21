@@ -1,7 +1,7 @@
 {
   "epic_id": "16c53cc2-f324-4e1e-8881-039bce61d96d",
   "epic_short_id": "16c53cc2",
-  "current_wave": 5,
+  "current_wave": 6,
   "waves": [
     {
       "wave_number": 1,
@@ -90,10 +90,22 @@
           "status": "done"
         }
       ]
+    },
+    {
+      "wave_number": 6,
+      "issues": [
+        {
+          "id": "fe660f27-9d1e-4e4c-9254-29ce4ce7dd66",
+          "short_id": "fe660f27",
+          "title": "Graph-engine evidence keeps its raw outputs and two pages match the delivered behaviour",
+          "status": "in_progress"
+        }
+      ]
     }
   ],
   "created_during_execution": [
-    "25b58c05 (epic ea7c70e5) finished and closed here under steward ruling: done 2026-11-21"
+    "25b58c05 (epic ea7c70e5) finished and closed here under steward ruling: done 2026-11-21",
+    "fe660f27 remediation task (wave 6): holistic-review round 1 findings F1 raw evidence outputs, F2 guarantees page vs dep add behaviour, F3 TESTING.md property table"
   ],
   "escalations": [
     "2026-11-21 steward ruling: 25b58c05 assigned to this lead (finish, land, close); rest of ea7c70e5 stays outside.",
@@ -226,6 +238,14 @@
       "model": "opus",
       "effort": "default",
       "reason": "measurement, profiling and evidence write-up; needs perf and commits"
+    },
+    {
+      "issue": "fe660f27",
+      "worktree": "graph-w2",
+      "vendor": "claude",
+      "model": "opus",
+      "effort": "default",
+      "reason": "re-measurement with saved outputs plus two doc corrections; same worker as the evidence task"
     }
   ],
   "stories": {

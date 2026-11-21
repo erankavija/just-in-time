@@ -1,0 +1,28 @@
+{
+  "assignee": "agent:graph-lead",
+  "claimed_at": "2026-11-21T06:49:43.849732371Z",
+  "context": {},
+  "created_at": "2026-11-21T06:49:24.714431018Z",
+  "dependencies": [],
+  "description": "Close the three findings of the epic's first holistic review: keep the raw outputs behind the graph-engine evidence, make the guarantees page state what `jit dep add` now does, and bring the testing guide's property table up to date.\n\n## Background\n\n- The holistic review of epic 16c53cc2 (gate run of 2026-11-21) accepted the implementation and failed on evidence and documentation.\n- `dev/benchmarks/graph-engine-39831798/README.md` reports an instruction grid for `issue delete`, a `perf` profile grouped by function, a `batch-create` profile at 300 and 3,000 issues, the durations of seven 100,000-issue tests, and a rerun against the regenerated baseline whose gated graph ratios stayed within 0.95 %. Only the first harness run's verdict document, `cost-slope-run.json`, is saved beside it.\n- `docs/concepts/guarantees.md` (\"Transitive reduction\") says JIT keeps the graph transitively reduced, that `jit dep add --reduce` \"accepts the new edge and drops whatever it makes redundant\", and that \"either way the graph represents the minimal set of relationships\". Since 7a794c55, `--reduce` skips a requested edge that is already implied, adds a requested edge that shadows existing edges and drops those, and dependency addition neither rejects nor repairs redundancy it did not cause; `jit validate` reports that redundancy and `jit validate --fix` repairs it. `docs/reference/cli-commands.md` and `docs/how-to/dependency-management.md` already say so.\n- `dev/TESTING.md` (property-testing table) locates cycle detection in `crates/jit/src/graph/mod.rs` with the property \"cycle detection reports none for DAGs\". The owning property is `prop_topological_order_orders_or_reports_a_real_cycle` in `crates/jit/src/graph/cycle.rs`; the traversal, reduction and dependency-add properties live in `graph/mod.rs` submodules; `prop_apply_always_yields_acyclic_dag` no longer exists in `template_apply_tests.rs`.\n\n## Success Criteria\n\n- [hard] REQ-01: `dev/benchmarks/graph-engine-39831798/` holds the raw output behind every measurement its README reports beyond the first harness run: the per-cell `perf stat` instruction counts of the `issue delete` grid, the `perf report` output the function-group table summarises, the `batch-create` measurements and profile at both sizes, the test runner's output for the seven 100,000-issue tests, and the verdict document of the rerun against the regenerated baseline. Each README figure cites the file it comes from.\n- [hard] REQ-02: The README states, for each of those files, the command that produced it, including how the fixture was built and how profile symbols were grouped, so that a reader can regenerate it. Figures in the README equal the saved outputs; where a re-measurement differs from the committed text, the text is corrected to the saved output and the baseline is left unchanged.\n- [hard] REQ-03: The guarantees page's transitive-reduction section states that dependency addition rejects, or under `--reduce` repairs, only the redundancy the requested edges cause: an already implied request is rejected by default and skipped under `--reduce`, a request that shadows existing edges is added under `--reduce` and those edges are dropped, and redundancy the call did not cause is reported by `jit validate` and repaired by `jit validate --fix`. It no longer says that `--reduce` accepts every new edge or that the graph is minimal after every add.\n- [hard] REQ-04: The property-testing table in `dev/TESTING.md` names the module and property of each graph property test as they exist: the walk, the cycle detector in `graph/cycle.rs`, the reduction and the dependency-add effects, and no row names a property test that no longer exists.\n- [hard] REQ-05: No file under `crates/`, no `scripts/benchmark-*` file, `dev/benchmarks/cost-slope/baseline.json` and no `.jit/gates.toml` entry changes.\n\n## Notes\n\n- Created during execution of epic 16c53cc2 from its holistic-review findings F1 to F3 (@/inv/single-source-prose for the two documentation findings).\n- The measurements are evidence for 39831798's REQ-03, REQ-04 and REQ-06; their conclusions are not reopened here.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-21T06:49:24.714431018Z",
+  "gates_required": [
+    "docs-mechanical",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "fe660f27-9d1e-4e4c-9254-29ce4ce7dd66",
+  "labels": [
+    "epic:graph-engine",
+    "milestone:v1.0",
+    "component:testing",
+    "per:@/charter/D-20",
+    "satisfies:16c53cc2/REQ-10",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "in_progress",
+  "title": "Graph-engine evidence keeps its raw outputs and two pages match the delivered behaviour",
+  "updated_at": "2026-11-21T06:49:43.849732371Z"
+}
