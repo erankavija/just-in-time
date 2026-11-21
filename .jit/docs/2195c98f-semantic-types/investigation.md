@@ -243,7 +243,7 @@ Summary: 9 claims or REQs are valid-and-open, 2 are invalid-as-stated, none is a
 - `dev/vision/9db27a3a-charter.md:145-185`: D-8, which decides the profile surface.
 - `dev/active/842b0ac6-greenfield-cutover/investigation.md:628-687`: deleting the V1 manifest wire. Records that the dogfood manifest edit changes package hashes but not target hashes (`:661`), that this repository has no applied record (`:662`), and that the 3d9a0ce3 REQ-04/06/07/09-13 children are unfiled (`:684`). `:921` records the convention that a type added to `domain/types.rs` is reachable only as `domain::X`, and a new submodule only by its module path.
 - `.jit/docs/cdc840ad-repository-materialization/cdc840ad-plan.md:31`: the origin of the "producer/ownership identity" on each action. `:57` lets schema deletion rely on "recorded producer ownership". That is a design intent; the current code does not read owners for it (see section 3).
-- `.jit/docs/c639cfb5-jit-profiles-complete/active/{plan.md,investigation.md,handoff-4.md,handoff-6.md}` and `.jit/docs/e204e63d-derived-package-sources/active/*`: history of the ownership lifecycle that D-8 rejects. None of it records an identity-typing decision.
+- `.jit/docs/c639cfb5-jit-profiles-complete/{plan.md,investigation.md,handoff-4.md,handoff-6.md}` and `.jit/docs/e204e63d-derived-package-sources/*`: history of the ownership lifecycle that D-8 rejects. None of it records an identity-typing decision.
 - `docs/` has no hit for `ProfilePackageId`, reserved application targets or action owners.
 
 ### 3. Consumer sweep

@@ -463,7 +463,7 @@ Tally: invalid-as-stated **2** (C1, C2b), valid-and-open **11** (C2a, C2c, C2d, 
 
 ### 2. Prior-art sweep
 
-- **D-17 redo epic** (`.jit/docs/f1dc843a-redo-mutations/active/`):
+- **D-17 redo epic** (`.jit/docs/f1dc843a-redo-mutations/`):
   - `plan.md:182-187` (`positioned-event-append`): the append is offset plus bytes, the composer may prefix a separator newline, and "Torn-tail certification is preserved".
   - `plan.md:19` (REQ-04): the conflict check uses length plus the last 4 KiB "as bytes … because the torn-tail protocol admits an incomplete final line".
   - Owner decision **`@/issue/c88822a5/decision/D-1`**: the tail is bounded by the final line and re-reads back to the last newline "so torn-tail certification judges the whole final line".
