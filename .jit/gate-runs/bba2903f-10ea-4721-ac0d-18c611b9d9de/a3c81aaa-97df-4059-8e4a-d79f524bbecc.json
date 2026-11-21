@@ -1,0 +1,78 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "52066f61466c2fda4d4f012b58bb76a83e0d8824",
+  "completed_at": "2026-11-21T05:29:07.487217677Z",
+  "duration_ms": 341150,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": ".jit/docs/77194044-demo-and-eval-repair/script-run-evidence.md",
+        "id": "F1",
+        "line": 5,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/77194044/requirement/REQ-01",
+          "@/issue/77194044/requirement/REQ-02"
+        ],
+        "severity": "high",
+        "summary": "Demo and skill-eval success, including the reported 15 passing tests, is supported only by narrative rather than inspectable execution artifacts."
+      },
+      {
+        "disposition": "advisory",
+        "file": ".jit/docs/bba2903f-stable-docs-lean-cli/completion-report.md",
+        "id": "F2",
+        "line": 3,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/single-source-prose"
+        ],
+        "severity": "low",
+        "summary": "The report incorrectly says all 838 development documents moved into issue directories; migration history distinguishes owned moves, unowned moves, and duplicate removals."
+      },
+      {
+        "disposition": "advisory",
+        "file": "crates/jit/src/document/link_validator.rs",
+        "id": "F3",
+        "line": 95,
+        "origin": "pre-existing",
+        "references": [
+          "@/charter/D-20"
+        ],
+        "severity": "medium",
+        "summary": "Registered document paths bypass filesystem checks, allowing whole-repository and issue-scoped validation to disagree about the same link."
+      },
+      {
+        "disposition": "advisory",
+        "file": ".jit/docs/bba2903f-stable-docs-lean-cli/handoff.md",
+        "id": "F4",
+        "line": 30,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/single-source-prose"
+        ],
+        "severity": "low",
+        "summary": "Historical review-round and finding totals in the handoffs lack corroborating preserved run records."
+      }
+    ],
+    "summary": "Demo and skill-eval completion lacks independent execution evidence; three advisory findings concern reporting accuracy and validation consistency.",
+    "verdict": "fail"
+  },
+  "gate_key": "holistic-review",
+  "issue_id": "bba2903f-10ea-4721-ac0d-18c611b9d9de",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "a3c81aaa-97df-4059-8e4a-d79f524bbecc",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T05:23:26.336269687Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 11007 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fc8f-36a1-7b20-9e8c-4d7e388a5585\n--------\nuser\n--- 10994 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Read-only review covered the container and all ten dependencies. Repository validation passes with zero errors and warnings. The stable-path implementation, command removals, charter decision, and production-code reduction are substantiated.\n\n1. **F1 — High, blocking: demo/eval completion is only narratively supported.** [script-run-evidence.md:5](/home/vkaskivuo/Projects/just-in-time/.jit/docs/77194044-demo-and-eval-repair/script-run-evidence.md:5) asserts successful script execution, completed eval issues, passed gates, and “15 passed,” but supplies no execution output, eval repository, or corresponding gate records. The recorded Cargo gate does not execute these scripts; the recorded review relies on this same summary. Consequently, `@/issue/77194044/requirement/REQ-01` and `REQ-02` remain unsubstantiated under the review’s independence policy. Preserve independently inspectable execution artifacts tied to the tested commit.\n\n2. **F2 — Low, advisory: the migration total is inaccurate.** [completion-report.md:3](/home/vkaskivuo/Projects/just-in-time/.jit/docs/bba2903f-stable-docs-lean-cli/completion-report.md:3) says all 838 development documents now occupy issue directories. Reproducing `git diff-tree --no-commit-id --name-status -r -M 26af49e68` shows 790 moves into `.jit/docs`, 38 moves into `dev/unowned`, and ten deleted duplicate sources. Correct the claim or describe the migration without a total.\n\n3. **F3 — Medium, advisory, pre-existing: link validation depends on issue selection.** [link_validator.rs:95](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/document/link_validator.rs:95) treats registered document paths as existing files without checking their filesystem location. Registration comes from the selected issues. Thus whole-repository validation can accept a link to another issue’s document available only in Git, while validation scoped to the linking issue rejects it. The shortcut exists at the epic baseline and remains deferred. Resolve targets independently of selection, consistent with `@/charter/D-20`.\n\n4. **F4 — Low, advisory: historical review totals lack preserved corroboration.** [handoff.md:30](/home/vkaskivuo/Projects/just-in-time/.jit/docs/bba2903f-stable-docs-lean-cli/handoff.md:30) reports three review rounds with six and two findings; [handoff-2.md:25](/home/vkaskivuo/Projects/just-in-time/.jit/docs/bba2903f-stable-docs-lean-cli/handoff-2.md:25) reports two rounds for `0efc3ea2` and five for `f8077672`. Each issue currently has only one recorded review run, and the event log supplies no missing rounds. Repeated narrative totals are not a second source. Preserve the underlying runs or mark these counts unverified.\n\nTotal findings: 4\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Demo and skill-eval completion lacks independent execution evidence; three advisory findings concern reporting accuracy and validation consistency.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Demo and skill-eval success, including the reported 15 passing tests, is supported only by narrative rather than inspectable execution artifacts.\",\"file\":\".jit/docs/77194044-demo-and-eval-repair/script-run-evidence.md\",\"line\":5,\"references\":[\"@/issue/77194044/requirement/REQ-01\",\"@/issue/77194044/requirement/REQ-02\"]},{\"id\":\"F2\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"The report incorrectly says all 838 development documents moved into issue directories; migration history distinguishes owned moves, unowned moves, and duplicate removals.\",\"file\":\".jit/docs/bba2903f-stable-docs-lean-cli/completion-report.md\",\"line\":3,\"references\":[\"@/inv/single-source-prose\"]},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"advisory\",\"origin\":\"pre-existing\",\"summary\":\"Registered document paths bypass filesystem checks, allowing whole-repository and issue-scoped validation to disagree about the same link.\",\"file\":\"crates/jit/src/document/link_validator.rs\",\"line\":95,\"references\":[\"@/charter/D-20\"]},{\"id\":\"F4\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"Historical review-round and finding totals in the handoffs lack corroborating preserved run records.\",\"file\":\".jit/docs/bba2903f-stable-docs-lean-cli/handoff.md\",\"line\":30,\"references\":[\"@/inv/single-source-prose\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

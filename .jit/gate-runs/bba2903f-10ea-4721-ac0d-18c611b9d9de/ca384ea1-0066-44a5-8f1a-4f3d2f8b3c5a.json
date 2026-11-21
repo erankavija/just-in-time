@@ -1,0 +1,53 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "9ca67c2300b44c41fb268f64ca11419112c43115",
+  "completed_at": "2026-11-21T05:33:47.821542339Z",
+  "duration_ms": 227384,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "advisory",
+        "file": "crates/jit/src/document/link_validator.rs",
+        "id": "F1",
+        "line": 95,
+        "origin": "pre-existing",
+        "references": [
+          "@/charter/D-20"
+        ],
+        "severity": "medium",
+        "summary": "Registered document paths bypass filesystem checks, allowing whole-repository and issue-scoped validation to disagree about the same link."
+      },
+      {
+        "disposition": "advisory",
+        "file": ".jit/docs/bba2903f-stable-docs-lean-cli/handoff.md",
+        "id": "F2",
+        "line": 30,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/single-source-prose"
+        ],
+        "severity": "low",
+        "summary": "Historical review-round and finding totals in the handoffs lack corroborating preserved run records."
+      }
+    ],
+    "summary": "All hard criteria verified; the previous blocker is resolved, with two advisory findings remaining.",
+    "verdict": "pass"
+  },
+  "gate_key": "holistic-review",
+  "issue_id": "bba2903f-10ea-4721-ac0d-18c611b9d9de",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "ca384ea1-0066-44a5-8f1a-4f3d2f8b3c5a",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T05:30:00.436572736Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "All 15 hard criteria are verifiably met. Repository validation passes with zero errors or warnings; pinned document references resolve; the reported Rust line reduction reproduces. Recorded demo logs, eval gate runs, and pytest output resolve the previous blocking evidence gap.\n\n1. **F1 — Medium, advisory, pre-existing:** [link_validator.rs:95](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/document/link_validator.rs:95) treats registered document paths as existing files without checking disk. Because validation’s registered-path set depends on scope, whole-repository and issue-scoped validation can disagree about the same link. Reference: `@/charter/D-20`.\n\n2. **F2 — Low, advisory, issue-impact:** Historical review totals remain unsubstantiated. [handoff.md:30](/home/vkaskivuo/Projects/just-in-time/.jit/docs/bba2903f-stable-docs-lean-cli/handoff.md:30) claims three ed7f6f5f review rounds with six and two findings, but only its passing run is preserved. Likewise, handoff-2.md claims five f8077672 rounds while only its passing run remains. Preserve corroborating records or identify these totals as unverified recollections. Reference: `@/inv/single-source-prose`.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard criteria verified; the previous blocker is resolved, with two advisory findings remaining.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"advisory\",\"origin\":\"pre-existing\",\"summary\":\"Registered document paths bypass filesystem checks, allowing whole-repository and issue-scoped validation to disagree about the same link.\",\"file\":\"crates/jit/src/document/link_validator.rs\",\"line\":95,\"references\":[\"@/charter/D-20\"]},{\"id\":\"F2\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"Historical review-round and finding totals in the handoffs lack corroborating preserved run records.\",\"file\":\".jit/docs/bba2903f-stable-docs-lean-cli/handoff.md\",\"line\":30,\"references\":[\"@/inv/single-source-prose\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
