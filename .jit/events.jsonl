@@ -26804,3 +26804,5 @@
 {"assignee":"agent:graph-lead","id":"3cdfee48-264f-47a4-8520-4d9125ec5f05","issue_id":"8fe33d1d-1349-4d65-b641-40507498f529","timestamp":"2026-11-21T01:19:34.233587090Z","type":"issue_claimed"}
 {"fields":["description"],"id":"15522f20-73de-4907-94c3-0d30cb3db430","issue_id":"93c58b0d-5a7a-44a3-84d6-c86138239830","timestamp":"2026-11-21T01:21:05.476722865Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["description"],"id":"c8f36015-f997-43a9-bacf-1e28274442c2","issue_id":"16c53cc2-f324-4e1e-8881-039bce61d96d","timestamp":"2026-11-21T01:21:05.583718391Z","type":"issue_updated","updated_by":"issue-update"}
+{"from":"ready","id":"06ff8f3a-1bc5-44af-88e0-d4d57c8fcd59","issue_id":"466b103b-aeb3-4567-a0da-be48d27d38d4","timestamp":"2026-11-21T01:23:34.723868198Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:graph-lead","id":"5ee9625e-92ce-413a-abc1-005954a338a4","issue_id":"466b103b-aeb3-4567-a0da-be48d27d38d4","timestamp":"2026-11-21T01:23:34.723868198Z","type":"issue_claimed"}
