@@ -114,9 +114,9 @@ files it creates there are:
   worktree whose data root it contains; versioned.
 - The files a repository declares for jit to write, such as projection and
   profile-package targets; versioned.
-- The control plane and a relocated data root's `worktree.json` and
-  `worktree.lock`, inside the Git directory; machine-local, and never in the
-  worktree.
+- The `.git/jit/` control plane and, for a data root outside every checkout,
+  each checkout's `worktree.json` and `worktree.lock` under `<git dir>/jit/`;
+  machine-local, inside the Git directory, never in the worktree.
 
 Lease records live in the control plane: under `.git/jit/`, or under
 `.jit/control/` for a store repository. See
