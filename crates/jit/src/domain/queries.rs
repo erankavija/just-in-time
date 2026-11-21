@@ -215,12 +215,16 @@ impl IndexedIssues {
 /// dependents; over another index's view, that view answers them. Records
 /// replaced or removed in this index shadow those beneath it through keyed
 /// lookups, so each read costs one lookup per layer.
+///
+/// An id is in `replaced` or `removed`, never both; `added` and `added_ids`
+/// hold, once and in first-insertion order, every id inserted here that the
+/// base lacks, removed since or not, and reads skip those without a record.
 pub struct IssueIndex<'a> {
     base: IssueBase<'a>,
     replaced: HashMap<IssueId, Issue>,
     removed: HashSet<IssueId>,
-    /// Ids absent from the base, in insertion order.
     added: Vec<IssueId>,
+    added_ids: HashSet<IssueId>,
     /// Dependents gained by replaced records' dependency lists, which the
     /// base lacks.
     relinked: HashMap<IssueId, BTreeSet<IssueId>>,
@@ -268,6 +272,7 @@ impl<'a> IssueIndex<'a> {
             replaced: HashMap::new(),
             removed: HashSet::new(),
             added: Vec::new(),
+            added_ids: HashSet::new(),
             relinked: HashMap::new(),
             relabelled: BTreeMap::new(),
         }
@@ -306,10 +311,19 @@ impl<'a> IssueIndex<'a> {
     /// Insert `issue`, or replace the record with its id.
     pub fn replace(&mut self, issue: Issue) {
         let prior = self.base_record(&issue.id);
+        let prior_dependencies = prior
+            .map(|prior| prior.dependencies.iter().collect::<HashSet<_>>())
+            .unwrap_or_default();
+        let prior_labels = prior
+            .map(|prior| prior.labels.iter().collect::<HashSet<_>>())
+            .unwrap_or_default();
         issue
             .dependencies
             .iter()
-            .filter(|id| prior.is_none_or(|prior| !prior.dependencies.contains(id)))
+            .filter(|id| {
+                note_index_lookup();
+                !prior_dependencies.contains(id)
+            })
             .for_each(|id| {
                 self.relinked
                     .entry(id.clone())
@@ -319,7 +333,10 @@ impl<'a> IssueIndex<'a> {
         issue
             .labels
             .iter()
-            .filter(|label| prior.is_none_or(|prior| !prior.labels.contains(label)))
+            .filter(|label| {
+                note_index_lookup();
+                !prior_labels.contains(label)
+            })
             .filter_map(|label| label_parts(label))
             .for_each(|(namespace, value)| {
                 self.relabelled
@@ -327,11 +344,7 @@ impl<'a> IssueIndex<'a> {
                     .or_default()
                     .insert(issue.id.clone());
             });
-        // An id absent beneath and removed here was added here earlier.
-        if prior.is_none()
-            && !self.replaced.contains_key(&issue.id)
-            && !self.removed.contains(&issue.id)
-        {
+        if prior.is_none() && self.added_ids.insert(issue.id.clone()) {
             self.added.push(issue.id.clone());
         }
         self.removed.remove(&issue.id);
@@ -1423,6 +1436,59 @@ mod tests {
         issue.labels = vec![crate::labels::type_label(type_)];
         issue.dependencies = deps.to_vec();
         issue
+    }
+
+    #[test]
+    fn test_issue_index_reinserted_ids_reach_every_read_once() {
+        let present = scope_issue(issue_id(300), "task", &[]);
+        let dependency = scope_issue(issue_id(301), "task", &[]);
+        let absent = scope_issue(issue_id(302), "task", &[]);
+        let captured = [present.clone(), dependency.clone()];
+        let reinserted = |issue: &Issue| Issue {
+            dependencies: vec![dependency.id.clone()],
+            labels: vec!["ns9:v9".to_string()],
+            ..issue.clone()
+        };
+        let edits = |index: &mut IssueIndex<'_>| {
+            index.remove(&present.id);
+            index.replace(reinserted(&present));
+            index.remove(&absent.id);
+            index.replace(absent.clone());
+            index.remove(&absent.id);
+            index.replace(reinserted(&absent));
+        };
+        let base = IssueIndex::new(&captured);
+        let mut layered = IssueIndex::over(base.view());
+        let mut owned = IssueIndex::new(&captured);
+        edits(&mut layered);
+        edits(&mut owned);
+        let expected = [present.id.clone(), absent.id.clone()];
+
+        for view in [layered.view(), owned.view()] {
+            let ids = |issues: Vec<&Issue>| {
+                issues
+                    .into_iter()
+                    .map(|issue| issue.id.clone())
+                    .filter(|id| id != &dependency.id)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(view.get(&present.id), Some(&reinserted(&present)));
+            assert_eq!(view.get(&absent.id), Some(&reinserted(&absent)));
+            assert_eq!(ids(view.issues().collect()), expected);
+            assert_eq!(
+                view.dependents(&dependency.id)
+                    .into_iter()
+                    .cloned()
+                    .collect::<Vec<_>>(),
+                expected
+            );
+            assert_eq!(ids(view.labelled("ns9", Some("v9"))), expected);
+            let prefix = IssueIdPrefix::try_from(&absent.id.as_str()[..10]).unwrap();
+            assert_eq!(
+                ids(view.resolve_prefix(&prefix)),
+                std::slice::from_ref(&absent.id)
+            );
+        }
     }
 
     #[test]
