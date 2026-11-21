@@ -17,10 +17,11 @@
     "milestone:v1.0",
     "component:cli",
     "component:gates",
-    "type:enhancement"
+    "type:enhancement",
+    "resolution:jq-over-existing-json-suffices"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "rejected",
   "title": "Project structured findings across gate-run history",
-  "updated_at": "2026-11-05T23:22:32.336235489Z"
+  "updated_at": "2026-11-21T00:16:33.463642952Z"
 }

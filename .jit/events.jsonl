@@ -26705,3 +26705,4 @@
 {"assignee":"agent:graph-lead","id":"7ab06820-cd52-4838-b35c-0d53e3c22c91","issue_id":"93aef84a-9c30-4a6e-92a7-b8ed06479c60","timestamp":"2026-11-21T00:12:27.744523703Z","type":"issue_claimed"}
 {"from":"ready","id":"c5eb0fb5-41e3-4677-a72f-90272c8bda37","issue_id":"3788798d-917b-4ab5-bf24-97e0c49d4b2f","timestamp":"2026-11-21T00:12:27.906108043Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:graph-lead","id":"9bd7b2ee-ef15-4e8f-9a8c-e0758b4a29d2","issue_id":"3788798d-917b-4ab5-bf24-97e0c49d4b2f","timestamp":"2026-11-21T00:12:27.906108043Z","type":"issue_claimed"}
+{"from":"in_progress","id":"01d6b792-a5c2-4f14-8358-d0feff049479","issue_id":"e57095a4-0500-4bb5-adde-8734d2b64602","timestamp":"2026-11-21T00:16:33.463642952Z","to":"rejected","type":"issue_state_changed"}
