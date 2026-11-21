@@ -303,7 +303,7 @@ A node's `description`, `labels`, and `doc` interpolate these tokens; any other
 | `{container.id}` | The container's full id. |
 | `{container.short_id}` | The container's short id. |
 | `{container.title}` | The container's title. |
-| `{container.criteria}` | The container's items of every `scope = "issue"` item kind that declares at least one marker: each kind's declared `section` is scanned, and a top-level list entry is kept when it begins with one of that kind's `markers` and contains a match of its `id-pattern`. Each item is its source text, one per line: kinds in name order, each kind's items in description order. Empty when no such kind is declared. |
+| `{container.criteria}` | The container's items of every `scope = "issue"` item kind that declares at least one marker: each kind's declared `section` is scanned, and a top-level list entry is kept when it begins with one of that kind's `markers` and contains a match of its `id-pattern`. Each item is its source text, one per line, in the order the items appear in the container description. Empty when no such kind is declared. |
 | `{container.dir}` | The document directory the container owns. |
 | `{doc}` | The node's interpolated `doc` path (in `description` and `labels`). |
 

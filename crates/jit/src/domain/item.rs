@@ -1151,16 +1151,45 @@ pub fn derive_scope_items(
 /// Self-id uniqueness is enforced per (scope, kind) (here, the issue): a self-id
 /// repeated under the SAME kind is an [`ItemError::DuplicateSelfId`]; the same
 /// self-id under a *different* kind coexists. A list entry with no self-id match
-/// is plain prose and is skipped, never an error (REQ-06).
+/// is plain prose and is skipped, never an error (REQ-06). Items are grouped
+/// by kind, in `kinds` order.
 pub fn index_items(
     issue: &Issue,
     kinds: &[ItemKind],
     parser: &dyn ContentParser,
 ) -> Result<Vec<AddressableItem>, ItemError> {
+    let (scope, candidates) = issue_candidates(issue, kinds, parser)?;
+    derive_scope_items(&scope, without_ordinals(candidates))
+}
+
+/// [`index_items`] with the items in description order across kinds and
+/// sections instead of grouped by kind.
+pub fn index_items_in_description_order(
+    issue: &Issue,
+    kinds: &[ItemKind],
+    parser: &dyn ContentParser,
+) -> Result<Vec<AddressableItem>, ItemError> {
+    let (scope, mut candidates) = issue_candidates(issue, kinds, parser)?;
+    candidates.sort_by_key(|(ordinal, _)| *ordinal);
+    derive_scope_items(&scope, without_ordinals(candidates))
+}
+
+/// `issue`'s scope and its candidates, each with its document-order ordinal.
+fn issue_candidates(
+    issue: &Issue,
+    kinds: &[ItemKind],
+    parser: &dyn ContentParser,
+) -> Result<(Scope, Vec<(usize, RawScopeItem)>), ItemError> {
     let projection = project(issue).with_sections(&issue.description, parser);
     let sections = projection.sections.unwrap_or_default();
-    let raw = extract_raw_items(&sections, kinds);
-    derive_scope_items(&Scope::parse(&issue.short_id())?, raw)
+    Ok((
+        Scope::parse(&issue.short_id())?,
+        extract_ordered_items(&sections, kinds),
+    ))
+}
+
+fn without_ordinals(candidates: Vec<(usize, RawScopeItem)>) -> Vec<RawScopeItem> {
+    candidates.into_iter().map(|(_, raw)| raw).collect()
 }
 
 /// Extract raw item candidates from already-parsed sections across all kinds.
@@ -1177,29 +1206,45 @@ fn extract_raw_items(
     sections: &std::collections::BTreeMap<String, crate::domain::projection::ProjectedSection>,
     kinds: &[ItemKind],
 ) -> Vec<RawScopeItem> {
+    without_ordinals(extract_ordered_items(sections, kinds))
+}
+
+/// The [`extract_raw_items`] scan, each candidate paired with its source
+/// entry's document-order ordinal.
+fn extract_ordered_items(
+    sections: &std::collections::BTreeMap<String, crate::domain::projection::ProjectedSection>,
+    kinds: &[ItemKind],
+) -> Vec<(usize, RawScopeItem)> {
     kinds
         .iter()
         .filter_map(|kind| sections.get(kind.section()).map(|section| (kind, section)))
         .flat_map(|(kind, section)| {
-            section.items.iter().filter_map(move |text| {
-                if !kind.marker_matches(text) {
-                    return None;
-                }
-                // No self-id match means plain prose: skip, never error (REQ-06).
-                let self_id = kind
-                    .id_pattern
-                    .regex()
-                    .find(text)
-                    .map(|m| m.as_str().to_string())?;
-                Some(RawScopeItem {
-                    kind: kind.name().to_string(),
-                    self_id,
-                    text: text.clone(),
-                    // Markdown items carry no item-side links: a markdown link lives
-                    // on the linking NODE's labels, not the addressed item.
-                    links: Vec::new(),
+            section
+                .items
+                .iter()
+                .zip(&section.ordinals)
+                .filter_map(move |(text, &ordinal)| {
+                    if !kind.marker_matches(text) {
+                        return None;
+                    }
+                    // No self-id match means plain prose: skip, never error (REQ-06).
+                    let self_id = kind
+                        .id_pattern
+                        .regex()
+                        .find(text)
+                        .map(|m| m.as_str().to_string())?;
+                    Some((
+                        ordinal,
+                        RawScopeItem {
+                            kind: kind.name().to_string(),
+                            self_id,
+                            text: text.clone(),
+                            // Markdown items carry no item-side links: a markdown link
+                            // lives on the linking NODE's labels, not the addressed item.
+                            links: Vec::new(),
+                        },
+                    ))
                 })
-            })
         })
         .collect()
 }

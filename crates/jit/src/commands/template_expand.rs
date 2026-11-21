@@ -191,23 +191,24 @@ pub fn expand_template(
     item_kinds: &[ItemKind],
 ) -> Result<TemplateDelta> {
     let inherited = inherited_membership_labels(container);
+    let container_context =
+        InterpolationContext::for_container(container, container_dir, item_kinds)?;
 
     let creates: Vec<PlannedNode> = template
         .nodes
         .iter()
         .map(|node| {
-            let node_context =
-                InterpolationContext::for_node(container, node, container_dir, item_kinds)?;
-            Ok(PlannedNode {
+            let node_context = container_context.for_node(node);
+            PlannedNode {
                 role: node.role.clone(),
                 title: node_title(node, container),
                 description: node_description(node, &node_context),
                 labels: node_labels(node, &inherited, &node_context),
                 gates: node.gates.clone(),
                 priority: container.priority,
-            })
+            }
         })
-        .collect::<Result<_>>()?;
+        .collect();
 
     let declared_role = |role: &str| template.nodes.iter().any(|n| n.role == role);
 
@@ -308,8 +309,9 @@ pub fn expand_template(
     })
 }
 
-/// The repository-relative document path `node` declares for `container`, or
-/// `None` when the node declares no [`doc`](TemplateNode::doc).
+/// The repository-relative document path `node` declares for the container
+/// `container_context` resolves, or `None` when the node declares no
+/// [`doc`](TemplateNode::doc).
 ///
 /// This is the path an apply writes into the node's `{doc}` token: it resolves
 /// the same per-node context ([`InterpolationContext::for_node`]), so a
@@ -317,20 +319,11 @@ pub fn expand_template(
 /// apply produces instead of substituting the declaration a second time.
 pub(super) fn node_document_path(
     node: &TemplateNode,
-    container: &Issue,
-    container_dir: &str,
-    item_kinds: &[ItemKind],
-) -> Result<Option<String>> {
+    container_context: &InterpolationContext,
+) -> Option<String> {
     node.doc
         .is_some()
-        .then(|| {
-            Ok(
-                InterpolationContext::for_node(container, node, container_dir, item_kinds)?
-                    .doc
-                    .unwrap_or_default(),
-            )
-        })
-        .transpose()
+        .then(|| container_context.for_node(node).doc.unwrap_or_default())
 }
 
 /// The full id bound to `anchor_name`, or an error naming the unbound anchor.
@@ -922,8 +915,9 @@ applies_to = ["epic"]
             labels: vec![],
             depends_on: vec![],
         };
-        let ctx =
-            InterpolationContext::for_node(&issue, &node, &container_dir(&issue), &[]).unwrap();
+        let ctx = InterpolationContext::for_container(&issue, &container_dir(&issue), &[])
+            .unwrap()
+            .for_node(&node);
         let rendered = node_description(&node, &ctx);
         assert!(!rendered.is_empty());
         assert!(rendered.contains("Epic X"));
@@ -944,8 +938,9 @@ applies_to = ["epic"]
                 labels: vec![],
                 depends_on: vec![],
             };
-            let ctx =
-                InterpolationContext::for_node(&issue, &node, &container_dir(&issue), &[]).unwrap();
+            let ctx = InterpolationContext::for_container(&issue, &container_dir(&issue), &[])
+                .unwrap()
+                .for_node(&node);
             let rendered = node_description(&node, &ctx);
             assert!(!rendered.trim().is_empty(), "desc {desc:?} yielded empty");
             assert!(rendered.contains("Epic Y"));
@@ -973,9 +968,9 @@ applies_to = ["epic"]
             depends_on: vec![],
         };
         let inherited = inherited_membership_labels(&container);
-        let ctx =
-            InterpolationContext::for_node(&container, &node, &container_dir(&container), &[])
-                .unwrap();
+        let ctx = InterpolationContext::for_container(&container, &container_dir(&container), &[])
+            .unwrap()
+            .for_node(&node);
         let labels = node_labels(&node, &inherited, &ctx);
 
         // Inherited non-type label is carried; the container's `type:epic` is not.

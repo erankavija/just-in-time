@@ -27,7 +27,7 @@
 //!
 //! [`items`]: Section::items
 
-use super::{merge_section, normalize_ws, ContentParser, ParsedContent, Section};
+use super::{merge_section, normalize_ws, push_item, ContentParser, ParsedContent, Section};
 use crate::document::{DocFormatAdapter, HtmlAdapter};
 use tl::{Node, Parser as TlParser};
 
@@ -76,13 +76,14 @@ fn walk(node: &Node, parser: &TlParser, result: &mut ParsedContent, current: &mu
             heading: normalize_ws(&tag.inner_text(parser)),
             level,
             items: Vec::new(),
+            ordinals: Vec::new(),
         });
         return;
     }
 
     if name == "li" {
         if let Some(section) = current.as_mut() {
-            section.items.push(normalize_ws(&tag.inner_text(parser)));
+            push_item(result, section, normalize_ws(&tag.inner_text(parser)));
         }
         // Do not descend: nested-list text is already part of inner_text above,
         // mirroring the Markdown parser's top-level-only item capture.

@@ -42,7 +42,7 @@
 //!
 //! [`items`]: Section::items
 
-use super::{merge_section, normalize_ws, ContentParser, ParsedContent, Section};
+use super::{merge_section, normalize_ws, push_item, ContentParser, ParsedContent, Section};
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 use quick_xml::XmlVersion;
@@ -114,6 +114,7 @@ impl ContentParser for XmlContentParser {
                                 heading: String::new(),
                                 level: heading_level(&start),
                                 items: Vec::new(),
+                                ordinals: Vec::new(),
                             });
                             in_heading = true;
                             text_buf.clear();
@@ -140,7 +141,7 @@ impl ContentParser for XmlContentParser {
                         if item_depth == 0 {
                             let item = normalize_ws(&text_buf);
                             if let Some(section) = current.as_mut() {
-                                section.items.push(item);
+                                push_item(&result, section, item);
                             }
                             text_buf.clear();
                         }

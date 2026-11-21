@@ -7,7 +7,7 @@
 //! Format detection delegates to [`MarkdownAdapter`] so the heuristic lives in a
 //! single place (DR §6.2). Built on `pulldown-cmark` 0.13.
 
-use super::{merge_section, ContentParser, ParsedContent, Section};
+use super::{merge_section, push_item, ContentParser, ParsedContent, Section};
 use crate::document::{DocFormatAdapter, MarkdownAdapter};
 use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 
@@ -65,6 +65,7 @@ impl ContentParser for MarkdownContentParser {
                         heading: String::new(),
                         level: heading_level_to_u8(level),
                         items: Vec::new(),
+                        ordinals: Vec::new(),
                     });
                 }
                 Event::End(TagEnd::Heading(_)) => {
@@ -89,7 +90,7 @@ impl ContentParser for MarkdownContentParser {
                 Event::End(TagEnd::Item) if capturing_item && list_depth == 1 => {
                     let item = text_buf.trim().to_string();
                     if let Some(section) = current.as_mut() {
-                        section.items.push(item);
+                        push_item(&result, section, item);
                     }
                     capturing_item = false;
                     text_buf.clear();
@@ -226,6 +227,30 @@ mod tests {
             .expect("section present");
         assert_eq!(section.heading, "Success Criteria");
         assert_eq!(section.level, 1);
+    }
+
+    #[test]
+    fn test_parse_ordinals_follow_document_order_across_sections() {
+        let md = "## A\n\n- a1\n\n## B\n\n- b1\n- b2\n\n## A\n\n- a2\n";
+        let parsed = MarkdownContentParser.parse(md);
+        let ordered = |slug: &str| {
+            let section = &parsed.sections[slug];
+            section
+                .ordinals
+                .iter()
+                .copied()
+                .zip(section.items.iter().cloned())
+                .collect::<Vec<_>>()
+        };
+        let mut document = [ordered("a"), ordered("b")].concat();
+        document.sort();
+        assert_eq!(
+            document
+                .into_iter()
+                .map(|(_, item)| item)
+                .collect::<Vec<_>>(),
+            ["a1", "b1", "b2", "a2"]
+        );
     }
 
     #[test]
