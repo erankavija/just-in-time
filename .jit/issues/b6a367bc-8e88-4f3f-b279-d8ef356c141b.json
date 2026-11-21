@@ -15,10 +15,11 @@
   "labels": [
     "component:cli",
     "milestone:v1.0",
-    "type:task"
+    "type:task",
+    "resolution:wont-fix"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "rejected",
   "title": "jit --version identifies the source commit of the build",
-  "updated_at": "2026-11-16T23:06:47.155740386Z"
+  "updated_at": "2026-11-21T22:00:42.229612476Z"
 }
