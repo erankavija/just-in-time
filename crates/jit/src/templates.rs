@@ -4,7 +4,7 @@
 
 use crate::document::MarkdownContentParser;
 use crate::domain::identity::{GateKey, IssueId};
-use crate::domain::item::{index_items_in_description_order, ItemError, ItemKind};
+use crate::domain::item::{index_items, ItemError, ItemKind};
 use crate::domain::{Issue, State};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -815,7 +815,7 @@ impl InterpolationContext {
     /// # Errors
     ///
     /// The container's items do not index under `item_kinds`
-    /// (see [`index_items_in_description_order`]).
+    /// (see [`index_items`]).
     pub(crate) fn for_container(
         container: &Issue,
         container_dir: &str,
@@ -914,13 +914,11 @@ fn container_criteria(container: &Issue, item_kinds: &[ItemKind]) -> Result<Stri
         .filter(|kind| !kind.kind_scope().is_project() && !kind.markers().is_empty())
         .cloned()
         .collect();
-    Ok(
-        index_items_in_description_order(container, &marked, &MarkdownContentParser)?
-            .into_iter()
-            .map(|item| item.text)
-            .collect::<Vec<_>>()
-            .join("\n"),
-    )
+    Ok(index_items(container, &marked, &MarkdownContentParser)?
+        .into_iter()
+        .map(|item| item.text)
+        .collect::<Vec<_>>()
+        .join("\n"))
 }
 
 #[cfg(test)]
