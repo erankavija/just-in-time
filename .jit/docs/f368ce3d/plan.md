@@ -18,7 +18,7 @@ a69e3988.
 | REQ-01 | Union of the per-site terminals and sweep item S2. The link-validator path list (C5) is deleted by a69e3988 (D4). S1, S4 and C22 are exempt (D5). | Investigation §1, §3.1 |
 | REQ-02 | `reason-namespace-role` on the namespace declaration. | C1, C2, §3.2 |
 | REQ-04 | `container-criteria-token` over the existing item extraction. | C3, C4, §3.3, §4 |
-| REQ-06 | The malformed-label error names no namespace (D10). | C6, §3.5 |
+| REQ-06 | No label-format message names a namespace (D10). | C6, §3.5 |
 | REQ-07 | Fallback deleted; the pure query already returns empty for no types. | C7, §3.6 |
 | REQ-08 | `strategic-cluster-selection`. | C8, §3.7 |
 | REQ-10 | Already met (C11, C14, C16, §3.10); the branch-comparison terminal carries the standing property (D6). | §1 REQ-10 |
@@ -75,11 +75,11 @@ key is added.
 |---|---|---|---|---|---|---|---|---|
 | reject-reason-declared-namespace | Record rejection reasons under the namespace declared for that role | task | issue reject --reason records under the declared rejection-reason namespace and refuses when none is declared | reason-namespace-role | REQ-01, REQ-02, REQ-13, C1, C2, D1 | touches 18, uncertain | — | — |
 | container-criteria-token | Expand the container criteria token from declared item-kind markers | task | {container.criteria} expands declared-marker items of the container; the hard_criteria token is gone | container-criteria-token | REQ-01, REQ-04, REQ-13, C3, C4, D3 | touches 6, uncertain | — | — |
-| label-error-without-namespace-guess | Report a malformed label without guessing a namespace | task | A malformed label error states the namespace:value form and names no namespace | — | REQ-01, REQ-06, REQ-13, C6, D10 | touches 2 | — | — |
+| label-error-without-namespace-guess | Report a malformed label without guessing a namespace | task | Label-format errors state the broken rule and name no namespace | — | REQ-01, REQ-06, REQ-13, C6, D10 | touches 2 | — | — |
 | strategic-filter-declared-types | Answer the strategic filter from declared strategic types alone | task | issue list --strategic returns declared strategic types only, empty when none is declared | — | REQ-01, REQ-07, REQ-13, C7 | touches 5 | — | — |
 | web-cluster-declared-strategic-types | Cluster the web graph on the declared strategic types | task | The web graph clusters on the served strategic types with no level literal | strategic-cluster-selection | REQ-01, REQ-08, REQ-13, C8, C9, D7 | touches 10 | — | — |
 | init-identity-unborn-head | Record no worktree identity on an unborn branch instead of a fabricated main | task | Init records no worktree identity on an unborn branch rather than the literal main | — | REQ-01, S2, D5 | touches 3, uncertain | — | — |
-| remove-branch-comparisons | Remove the branch-drift check and the shipped pre-commit hook | task | jit has no branch-drift check, no shipped hook and no hooks command; no source names a base branch | branch-comparison-removal | REQ-01, REQ-10, REQ-11, REQ-12, C11, C12, C13, C14, C15, C16, C17, C18, C19, C20, C21, S7, D2, D6 | touches 28, uncertain | — | — |
+| remove-branch-comparisons | Remove the branch-drift check and the shipped pre-commit hook | task | jit has no branch-drift check, no shipped hook and no hooks command; no source names a base branch | branch-comparison-removal | REQ-01, REQ-10, REQ-11, REQ-12, C11, C12, C13, C14, C15, C16, C17, C18, C19, C20, C21, S7, D2, D6 | touches 31, uncertain | — | — |
 
 ```mermaid
 flowchart LR
@@ -106,10 +106,10 @@ flowchart LR
 | D7 web cluster (REQ-08) | Chosen: served `strategic_types`. Rejected: the served per-node `cluster`, which names the topmost container and would collapse a graph with one milestone into one cluster. |
 | D8 REQ-13 tests | Each rebinding terminal owns its two tests (`@/inv/orthogonal-tests`); no test terminal. |
 | D9 snapshot README (former REQ-09) | Steward ruling 2026-11-21: REQ-09 removed; snapshot export is deleted (C10). |
-| D10 label suggestion (REQ-06) | Chosen: the error states the `namespace:value` form and names no namespace, which names only declared ones. Rejected: threading the namespace registry into filter parsing, which loads configuration before argument parsing to decorate one error (`@/charter/D-18`). |
+| D10 label suggestion (REQ-06) | Chosen: no label-format message names a namespace: the errors state the broken rule and propose no label, so every namespace they name is declared. Rejected: threading the namespace registry into filter parsing, which loads configuration before argument parsing to decorate one error (`@/charter/D-18`). |
 | External dependency: a69e3988 (bba2903f, in progress) | Approved by the steward 2026-11-21. Re-homed onto `remove-branch-comparisons`: it deletes the guard, the gate definition commands and the last other caller of the comparison primitive, and rewrites `cli.rs`, `commands/validate.rs` and the command reference. |
-| Overlap with bba2903f | a69e3988 also edits `cli.rs`, `docs/reference/cli-commands.md`, `config.rs` rustdoc and profile manifests. `reject-reason-declared-namespace`, `strategic-filter-declared-types` and `init-identity-unborn-head` touch those files and are sequenced after it or rebase onto it. |
-| Overlap with 16c53cc2 | 4827ea01 and 466b103b edit `templates.rs`, `commands/template_expand.rs` and `commands/template.rs`: `container-criteria-token` follows them. 3788798d edits `commands/issue.rs` and `commands/mod.rs`: `reject-reason-declared-namespace` follows it. 93c58b0d rewrites `graph/hierarchy.rs`: the rustdoc paragraph of `web-cluster-declared-strategic-types` follows it. |
+| Overlap with bba2903f | a69e3988 also edits `cli.rs`, `docs/reference/cli-commands.md`, `config.rs` rustdoc and profile manifests. `reject-reason-declared-namespace`, `strategic-filter-declared-types` and `init-identity-unborn-head` touch those files and rebase onto it; no edge. |
+| Overlap with 16c53cc2 | No edge; whichever lands later rebases. 4827ea01 (in progress) and 466b103b (backlog) edit `templates.rs`, `commands/template_expand.rs` and `commands/template.rs`, the territory of `container-criteria-token`. 3788798d (in progress) edits `commands/issue.rs` and `commands/mod.rs`, the territory of `reject-reason-declared-namespace`. 93c58b0d (backlog) rewrites `graph/hierarchy.rs`, where `web-cluster-declared-strategic-types` edits one rustdoc paragraph. |
 | Other overlap | cd1da611 (in progress) adds `{container.slug}` to `InterpolationContext`; `container-criteria-token` rebases onto it. |
 
 ## Investigation sources
