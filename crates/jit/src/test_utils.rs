@@ -8,6 +8,7 @@ use crate::commands::{test_helpers::ExecutorTestAccess, CommandExecutor};
 use crate::config::ItemKindConfig;
 use crate::domain::relative_path::RootRelativePath;
 use crate::domain::{identity::IssueId, DocumentReference};
+use crate::graph::breadth_first_walk;
 use crate::profile::{capture_package_tree, ProfilePackage, ProfilePackageModel};
 use crate::repository_state::{Contribution, MapEntryTarget};
 use crate::repository_state::{FileMode, RepositoryEntry, VirtualPath};
@@ -417,26 +418,30 @@ fn capture_profile_package_closure(id: &str) -> Result<BTreeMap<String, ProfileP
     let checkout = repository_checkout();
     let layout = discover_repository_layout(&checkout, checkout.join(".jit"))?;
     let published = published_package_ids();
-    let mut pending = vec![id.to_string()];
     let mut packages = BTreeMap::new();
-    while let Some(package_id) = pending.pop() {
-        if packages.contains_key(&package_id) {
-            continue;
-        }
-        if !published.contains(&package_id) {
-            bail!("profile package '{package_id}' in '{id}'s dependency closure is not published");
-        }
-        let source = VirtualPath::worktree(Path::new(PROFILE_PACKAGE_SOURCES).join(&package_id))?;
-        let package = capture_package_tree(&source, &layout)?;
-        pending.extend(
-            package
+    breadth_first_walk(
+        [id.to_string()],
+        0,
+        |package_id| -> Result<Vec<String>> {
+            if !published.contains(package_id) {
+                bail!(
+                    "profile package '{package_id}' in '{id}'s dependency closure is not published"
+                );
+            }
+            let source =
+                VirtualPath::worktree(Path::new(PROFILE_PACKAGE_SOURCES).join(package_id))?;
+            let package = capture_package_tree(&source, &layout)?;
+            let dependencies = package
                 .model()
                 .dependencies
                 .iter()
-                .map(|dependency| dependency.id.as_str().to_string()),
-        );
-        packages.insert(package_id, package);
-    }
+                .map(|dependency| dependency.id.as_str().to_string())
+                .collect();
+            packages.insert(package_id.clone(), package);
+            Ok(dependencies)
+        },
+        |_| true,
+    )?;
     Ok(packages)
 }
 

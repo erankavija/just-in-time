@@ -3,18 +3,11 @@
 //! [`DependencyGraph`](super::DependencyGraph) needs nodes that carry a real id.
 //! Callers that reason about a graph before it exists — batch creation over
 //! symbolic keys, breakdown over child indices, template roles, profile-package
-//! ids — hold nothing but an adjacency list. [`find_keyed_cycle`] and
-//! [`keyed_topological_order`] run the one detector over any `(K, Vec<K>)`
-//! adjacency.
+//! ids — hold nothing but an adjacency list. [`keyed_topological_order`] runs the
+//! one detector over any `(K, Vec<K>)` adjacency.
 
 use std::collections::HashMap;
 use std::hash::Hash;
-
-/// Find one cycle in a keyed adjacency list, or `None` when it is acyclic:
-/// the cycle [`keyed_topological_order`] refuses with.
-pub fn find_keyed_cycle<K: Eq + Hash + Clone>(adjacency: &[(K, Vec<K>)]) -> Option<Vec<K>> {
-    keyed_topological_order(adjacency).err()
-}
 
 /// Order the keys of a keyed adjacency list so each key follows every key it
 /// points at, or report the cycle that makes such an order impossible

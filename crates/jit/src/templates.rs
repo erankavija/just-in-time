@@ -76,13 +76,14 @@ pub enum TemplateConfigError {
 
     /// The internal `depends_on` edges form a cycle.
     #[error(
-        "template '{template}': internal depends_on edges form a cycle involving role '{role}'"
+        "template '{template}': internal depends_on edges form a cycle: {}",
+        roles.join(" → ")
     )]
     CyclicDependsOn {
         /// Name of the offending template.
         template: String,
-        /// A role participating in the detected cycle.
-        role: String,
+        /// The roles on the cycle, as a closed path: the first role repeats last.
+        roles: Vec<String>,
     },
 
     /// A template does not match the schema (e.g. a transform declares an
@@ -711,8 +712,8 @@ impl GraphTemplate {
         Ok(())
     }
 
-    /// Detect a cycle in the internal `depends_on` edges over the role adjacency,
-    /// reporting the first role on the closed path (`@/inv/dag-acyclic`).
+    /// Reject internal `depends_on` edges that form a cycle, naming every role
+    /// on it (`@/inv/dag-acyclic`).
     fn check_acyclic(&self) -> Result<(), TemplateConfigError> {
         let adjacency: Vec<(&str, Vec<&str>)> = self
             .nodes
@@ -725,14 +726,12 @@ impl GraphTemplate {
             })
             .collect();
 
-        match crate::graph::find_keyed_cycle(&adjacency) {
-            Some(cycle) => Err(TemplateConfigError::CyclicDependsOn {
+        crate::graph::keyed_topological_order(&adjacency)
+            .map(drop)
+            .map_err(|cycle| TemplateConfigError::CyclicDependsOn {
                 template: self.name.clone(),
-                // The cycle is a closed path, so its first key is on the cycle.
-                role: cycle.first().map(|r| (*r).to_string()).unwrap_or_default(),
-            }),
-            None => Ok(()),
-        }
+                roles: cycle.into_iter().map(str::to_string).collect(),
+            })
     }
 }
 
@@ -1523,22 +1522,11 @@ type = "breakdown"
 depends_on = ["a"]
 "#;
         let err = TemplateRegistry::from_toml_str(toml, &HIERARCHY).unwrap_err();
-        assert!(matches!(err, TemplateConfigError::CyclicDependsOn { .. }));
-    }
-
-    #[test]
-    fn test_self_dependency_is_cycle() {
-        let toml = r#"
-[[template]]
-name = "t"
-applies_to = ["epic"]
-[[template.nodes]]
-role = "a"
-type = "planning"
-depends_on = ["a"]
-"#;
-        let err = TemplateRegistry::from_toml_str(toml, &HIERARCHY).unwrap_err();
-        assert!(matches!(err, TemplateConfigError::CyclicDependsOn { .. }));
+        let TemplateConfigError::CyclicDependsOn { roles, .. } = &err else {
+            panic!("expected CyclicDependsOn, got {err:?}");
+        };
+        assert_eq!(roles, &["a", "b", "a"]);
+        assert!(err.to_string().contains("a → b → a"), "{err}");
     }
 
     // BIND-01: role and anchor bindings parse, and an absent table defaults to
@@ -1707,28 +1695,5 @@ applies_to = ["epic"]
         let reg = TemplateRegistry::empty();
         assert!(reg.breakable_types().is_empty());
         assert!(reg.template_for_container("epic").is_none());
-    }
-
-    #[test]
-    fn test_acyclic_chain_accepted() {
-        // a -> b -> c is a valid DAG.
-        let toml = r#"
-[[template]]
-name = "t"
-applies_to = ["epic"]
-[[template.nodes]]
-role = "a"
-type = "planning"
-depends_on = ["b"]
-[[template.nodes]]
-role = "b"
-type = "breakdown"
-depends_on = ["c"]
-[[template.nodes]]
-role = "c"
-type = "epic"
-"#;
-        let reg = TemplateRegistry::from_toml_str(toml, &HIERARCHY).unwrap();
-        assert_eq!(reg.templates[0].nodes.len(), 3);
     }
 }

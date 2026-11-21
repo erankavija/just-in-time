@@ -409,8 +409,17 @@ impl<S: IssueStore> IssueOps<'_, S> {
         // 3. Cycle detection over the symbolic graph (only over edges whose
         //    endpoints are both defined, so missing-ref problems aren't
         //    double-reported as cycles).
-        if let Some(cycle) = detect_cycle(defs) {
-            problems.push(BatchValidationProblem::Cycle { keys: cycle });
+        let adjacency: Vec<(&str, Vec<&str>)> = defs
+            .iter()
+            .map(|def| {
+                let edges = def.depends_on.iter().map(String::as_str).collect();
+                (def.key.as_str(), edges)
+            })
+            .collect();
+        if let Err(cycle) = crate::graph::keyed_topological_order(&adjacency) {
+            problems.push(BatchValidationProblem::Cycle {
+                keys: cycle.into_iter().map(str::to_string).collect(),
+            });
         }
 
         // 4-7. Per-entry field validity: type, gates, and the
@@ -645,26 +654,6 @@ fn resolve_labels(
             .filter_map(std::result::Result::err)
             .collect())
     }
-}
-
-/// Detect a cycle in the symbolic `depends_on` graph over the given entries.
-///
-/// Projects the entries onto a keyed adjacency and hands it to
-/// [`crate::graph::find_keyed_cycle`], which ignores edges to keys the batch never defines, so
-/// an unknown-reference problem is not double-reported as a cycle. Returns the
-/// keys forming one detected cycle (in traversal order, closing back to the
-/// start), or `None` when the graph is acyclic.
-fn detect_cycle(defs: &[BatchIssueDef]) -> Option<Vec<String>> {
-    let adjacency: Vec<(&str, Vec<&str>)> = defs
-        .iter()
-        .map(|def| {
-            let edges = def.depends_on.iter().map(String::as_str).collect();
-            (def.key.as_str(), edges)
-        })
-        .collect();
-
-    crate::graph::find_keyed_cycle(&adjacency)
-        .map(|cycle| cycle.into_iter().map(str::to_string).collect())
 }
 
 #[cfg(test)]

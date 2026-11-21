@@ -75,9 +75,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::topological_order;
-    use crate::graph::{
-        find_keyed_cycle, keyed_topological_order, DependencyGraph, GraphError, GraphNode,
-    };
+    use crate::graph::{keyed_topological_order, DependencyGraph, GraphError, GraphNode};
     use std::collections::{HashMap, HashSet};
 
     struct Node {
@@ -219,14 +217,11 @@ mod tests {
     }
 
     #[test]
-    fn test_find_keyed_cycle_reports_the_cycle_the_keyed_order_refuses_with() {
+    fn test_keyed_topological_order_reports_the_cycle_it_refuses_with() {
         // `a` reaches the cycle b → c → b without being on it.
         let cyclic = [("a", vec!["b"]), ("b", vec!["c"]), ("c", vec!["b"])];
-        let acyclic = [("a", vec!["b"]), ("b", vec![])];
 
         assert_eq!(keyed_topological_order(&cyclic), Err(vec!["b", "c", "b"]));
-        assert_eq!(find_keyed_cycle(&cyclic), Some(vec!["b", "c", "b"]));
-        assert_eq!(find_keyed_cycle(&acyclic), None);
     }
 
     #[test]

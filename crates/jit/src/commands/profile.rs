@@ -2,6 +2,7 @@ use super::{with_mutation_session, with_read_session, CommandExecutor, SessionSt
 use crate::domain::identity::ProfileId;
 use crate::domain::relative_path::RootRelativePath;
 use crate::domain::ProfileLifecycleOperation;
+use crate::graph::breadth_first_walk;
 use crate::profile::{
     build_profile_claims_from_resolved, capture_package_tree, pack_package_archive,
     read_package_archive, resolve_package, EngineVersion, PackageCaptureError, ProfileAddEntry,
@@ -23,7 +24,7 @@ use crate::repository_state::{
 use crate::storage::{IssueStore, RepositoryReadSession, RepositoryStateStore, WorktreePaths};
 use anyhow::Result;
 use serde::Deserialize;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -913,8 +914,7 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
             selected_ids.insert(package.model().id.clone());
             insert_candidate_package(&mut packages, package.clone())?;
         }
-        let mut pending = selected_ids.iter().cloned().collect::<VecDeque<_>>();
-        self.load_package_dependencies(&mut packages, &mut pending)?;
+        self.load_package_dependencies(&mut packages, selected_ids.iter().cloned())?;
 
         let engine = EngineVersion::running()
             .map_err(|source| anyhow::anyhow!("running JIT engine version is invalid: {source}"))?;
@@ -925,38 +925,47 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         )?)
     }
 
-    /// Extend `packages` with dependencies in canonical id order.
+    /// Extend `packages` with the dependency closure of `roots` in canonical
+    /// id order; the first unresolvable dependency ends the walk.
     fn load_package_dependencies(
         &self,
         packages: &mut BTreeMap<ProfileId, ProfilePackage>,
-        pending: &mut VecDeque<ProfileId>,
+        roots: impl IntoIterator<Item = ProfileId>,
     ) -> Result<()> {
-        while let Some(id) = pending.pop_front() {
-            let declaring = packages
-                .get(&id)
-                .cloned()
-                .ok_or_else(|| anyhow::anyhow!("profile '{id}' left the graph being built"))?;
-            let mut dependencies = declaring.model().dependencies.clone();
-            dependencies.sort_by_cached_key(|dependency| {
-                (dependency.id.clone(), dependency.version.to_string())
-            });
-            for dependency in dependencies {
-                if packages.contains_key(&dependency.id) {
-                    continue;
-                }
-                let package = self
-                    .resolve_dependency_package_from(&declaring, &dependency.id)
-                    .map_err(|cause| ProfileResolutionError::UnresolvableDependency {
-                        package: id.to_string(),
-                        dependency: dependency.id.to_string(),
-                        cause,
-                    })?;
-                let dependency_id = package.model().id.clone();
-                insert_candidate_package(packages, package)?;
-                pending.push_back(dependency_id);
-            }
-        }
-        Ok(())
+        breadth_first_walk(
+            roots,
+            0,
+            |id| -> Result<Vec<ProfileId>> {
+                let declaring = packages
+                    .get(id)
+                    .cloned()
+                    .ok_or_else(|| anyhow::anyhow!("profile '{id}' left the graph being built"))?;
+                let mut dependencies = declaring.model().dependencies.clone();
+                dependencies.sort_by_cached_key(|dependency| {
+                    (dependency.id.clone(), dependency.version.to_string())
+                });
+                dependencies
+                    .into_iter()
+                    .map(|dependency| {
+                        if packages.contains_key(&dependency.id) {
+                            return Ok(dependency.id);
+                        }
+                        let package = self
+                            .resolve_dependency_package_from(&declaring, &dependency.id)
+                            .map_err(|cause| ProfileResolutionError::UnresolvableDependency {
+                                package: id.to_string(),
+                                dependency: dependency.id.to_string(),
+                                cause,
+                            })?;
+                        let dependency_id = package.model().id.clone();
+                        insert_candidate_package(packages, package)?;
+                        Ok(dependency_id)
+                    })
+                    .collect()
+            },
+            |_| true,
+        )
+        .map(drop)
     }
 
     /// Resolve a dependency from a sibling package.
