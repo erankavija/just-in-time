@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "a5adcddd339f51f63e335429e03505948098c223",
+  "completed_at": "2026-11-21T01:18:19.118025532Z",
+  "duration_ms": 190360,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard criteria are satisfied; both prior blocking findings are resolved, with no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "481f438d-8006-4a5b-b64d-3a45d559f7e8",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:15:08.757583396Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:4827ea01 — 518ab8bb, 93b58d17, e734d84e, 8e1ddee0, 1f11a8eb, a5adcddd; individual patches inspected; uncommitted tracker changes excluded.\nPolicy sources: AGENTS.md (only applicable AGENTS.md); dev/TESTING.md; .jit/config.toml; .jit/invariants.toml; .jit/gates.toml; dev/vision/9db27a3a-charter.md.\nResolved items: @/charter/D-18, @/charter/D-20 (charter Markdown); @/inv/dag-acyclic, @/inv/history-independent-cost, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/architecture-dependency-direction, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/canonical-cutover, @/inv/one-computation, @/inv/convention-convergence (.jit/invariants.toml); @/gate/jit-validate, @/gate/cargo-ci, @/gate/docs-mechanical (.jit/gates.toml); @/issue/16c53cc2/requirement/REQ-03, @/issue/16c53cc2/requirement/REQ-04, @/issue/16c53cc2/requirement/REQ-05, @/issue/16c53cc2/requirement/REQ-11, @/issue/4827ea01/requirement/REQ-09 (respective issue descriptions).\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T01:13:40Z; docs-mechanical passed, exit 0, 2026-11-21T01:15:07Z; supplied ancestry confirms both cover every attributable commit; neither rerun.\nTruncation recovery: narrower graph patch reads; routes.rs:35–90; repository.rs:655–715; plan.md:1–75 and 95–130.\n\nNo findings. Prior F1 is resolved by preserving input seed order in [graph/mod.rs:322](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/graph/mod.rs:322); F2 is resolved by documenting the cycle message in [design-philosophy.md:234](/home/vkaskivuo/Projects/just-in-time/docs/concepts/design-philosophy.md:234). The current implementation, tests, caller wiring, and documentation satisfy the issue’s hard criteria.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard criteria are satisfied; both prior blocking findings are resolved, with no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

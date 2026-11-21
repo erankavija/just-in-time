@@ -15,9 +15,9 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "d808a6c9-a85d-41fd-869c-c417c63554c7",
+      "run_id": "736140ff-7e63-4de6-9277-ebaf70346acc",
       "status": "passed",
-      "updated_at": "2026-11-21T00:59:43.603875925Z",
+      "updated_at": "2026-11-21T01:15:07.581583593Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
@@ -44,5 +44,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cost-slope harness with fixtures, scenario set and baseline",
-  "updated_at": "2026-11-21T01:09:02.196676156Z"
+  "updated_at": "2026-11-21T01:15:07.581583593Z"
 }

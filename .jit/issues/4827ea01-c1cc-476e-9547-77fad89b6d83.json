@@ -16,21 +16,21 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "fee060f5-eef4-4ac0-8228-9524bb909b76",
+      "run_id": "fde49a95-8503-4a3c-99d7-7bc2cd06da3f",
       "status": "passed",
-      "updated_at": "2026-11-21T00:59:43.792122529Z",
+      "updated_at": "2026-11-21T01:15:07.410981290Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "d4353909-5184-4b1a-b99f-5b46bb3b6d9a",
-      "status": "failed",
-      "updated_at": "2026-11-21T01:08:05.363034809Z",
+      "run_id": "481f438d-8006-4a5b-b64d-3a45d559f7e8",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:18:19.121500320Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "da71785b-dce3-4fde-b246-5f30a3cb6512",
+      "run_id": "91bdfb76-8a42-4891-a7bf-913d8591f1dd",
       "status": "passed",
-      "updated_at": "2026-11-21T00:59:44.881091103Z",
+      "updated_at": "2026-11-21T01:15:08.649453683Z",
       "updated_by": "auto:executor"
     }
   },
@@ -56,5 +56,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "One iterative cycle detector that reports the cycle",
-  "updated_at": "2026-11-21T01:08:05.363034809Z"
+  "updated_at": "2026-11-21T01:18:19.121500320Z"
 }
