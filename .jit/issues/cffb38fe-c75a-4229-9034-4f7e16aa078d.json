@@ -8,6 +8,7 @@
   ],
   "description": "The template token `{container.hard_criteria}` scans the container description for lines starting with the literal `[hard]`, so a repository declaring another criterion marker gets an empty expansion, and the token's own name carries a marker a repository declares. The token becomes `{container.criteria}` and takes its markers and sections from the repository's item-kind declarations.\n\n## Background\n\n- `extract_hard_criteria` (`crates/jit/src/templates.rs`) collects every list line in the whole description that starts with `[hard]`; `InterpolationContext` (same file) substitutes the result for `{container.hard_criteria}`.\n- Item kinds declare `section`, `id-pattern` and `markers` under `[item_kinds.<kind>]`. The pure extraction in `crates/jit/src/domain/item.rs` (`index_items`, `ItemKind::markers`, `marker_matches`) already scans a kind's declared section and keeps entries matching its declared markers and id pattern; parts of it are private.\n- `InterpolationContext::for_node` and `for_container`, `expand_template` (`crates/jit/src/commands/template_expand.rs`, public, with a doctest) and `node_document_path` (`crates/jit/src/commands/template.rs`) receive no item-kind declarations; the template-apply path already holds the captured item kinds.\n- The only users of the token are `templates.rs` and one fixture template in `crates/jit/tests/fast_docs_templates/template_apply_tests.rs`. No shipped profile, template registry or document names it.\n\n## Success Criteria\n\n- [hard] REQ-01: `{container.criteria}` expands to the container's items of every issue-scope item kind that declares at least one marker, each extracted from that kind's declared section and kept when it carries one of that kind's markers, as its source text: items in description order, separated by newlines; an item's source text keeps its internal line breaks. (Steward-approved amendment 2026-11-21: replaces \"one per line\".)\n- [hard] REQ-02: `{container.hard_criteria}` is no longer a token: no production source, test or fixture names it, and no alias expands it.\n- [hard] REQ-03: A test over a repository whose criterion kind declares a marker other than `[hard]` (for example `[must]`) expands the token to exactly the container's items carrying that marker.\n- [hard] REQ-04: A test over a repository that declares no item kind with markers expands the token to an empty block.\n- [hard] REQ-05: No production source names a criterion marker; `extract_hard_criteria` and its literal scan are gone, and the expansion goes through the one item-extraction path in the item domain module.\n- [hard] REQ-06: Where a reference document lists the template interpolation tokens, it lists `{container.criteria}` with this meaning.\n\n## Notes\n\n- A marked line without an id-pattern match is prose, not an item, and is not expanded.\n- With the shipped default profile the requirement kind declares both `[hard]` and `[aspirational]`, so both expand.\n- Work in flight elsewhere adds a `{container.slug}` token to `InterpolationContext` and moves template, batch and profile graph checks in `templates.rs`, `commands/template_expand.rs` and `commands/template.rs` onto one cycle detector; this change lands after them or rebases onto them.\n- Serves `@/inv/domain-agnostic`, `@/inv/canonical-cutover` and `@/inv/one-computation`.\n",
   "documents": [],
+  "done_at": "2026-11-21T05:32:43.828543569Z",
   "first_ready_at": "2026-11-21T00:45:47.259119402Z",
   "gates_required": [
     "cargo-ci",
@@ -17,27 +18,27 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "0387c086-9deb-476c-b1b4-e41f2fcc5aad",
+      "run_id": "6316836e-3a83-46c7-8e7b-30397311b8bf",
       "status": "passed",
-      "updated_at": "2026-11-21T05:17:53.596435373Z",
+      "updated_at": "2026-11-21T05:30:34.149206857Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "62d2a983-ff98-49b2-a988-62df9eb8f774",
-      "status": "failed",
-      "updated_at": "2026-11-21T05:19:05.864238Z",
+      "run_id": "422df1d6-5b19-4682-bccd-d2a8a2697114",
+      "status": "passed",
+      "updated_at": "2026-11-21T05:32:35.201519470Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
-      "run_id": "fab94341-406e-4aa8-a3e8-127f75032863",
-      "status": "failed",
-      "updated_at": "2026-11-21T05:20:52.125504914Z",
+      "run_id": "4cb3d99e-4353-4cd8-bbec-286ecfbc9c73",
+      "status": "passed",
+      "updated_at": "2026-11-21T05:30:24.479883826Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "9b2c2f46-a8de-4671-b2f2-ca3562930268",
+      "run_id": "812d9f2b-c3d5-4838-b2c5-2046e94c126a",
       "status": "passed",
-      "updated_at": "2026-11-21T05:17:53.809103694Z",
+      "updated_at": "2026-11-21T05:30:35.229380302Z",
       "updated_by": "auto:executor"
     }
   },
@@ -56,7 +57,7 @@
     "satisfies:f368ce3d/REQ-13"
   ],
   "priority": "high",
-  "state": "in_progress",
+  "state": "done",
   "title": "Expand the container criteria token from declared item-kind markers",
-  "updated_at": "2026-11-21T05:24:38.531784488Z"
+  "updated_at": "2026-11-21T05:32:43.828543569Z"
 }

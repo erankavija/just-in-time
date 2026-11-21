@@ -1,7 +1,7 @@
 {
   "epic_id": "f368ce3d-2049-4171-b0ec-927bbfaf5321",
   "epic_short_id": "f368ce3d",
-  "current_wave": 2,
+  "current_wave": "complete",
   "waves": [
     {
       "wave_number": 1,
@@ -49,28 +49,29 @@
           "id": "eeccfa43-4b2b-4912-9403-8268ce77c2ba",
           "short_id": "eeccfa43",
           "title": "Record rejection reasons under the namespace declared for that role",
-          "status": "rework-1 (gate findings)",
+          "status": "done",
           "dispatch": "claude opus (contract-setting)"
         },
         {
           "id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
           "short_id": "cffb38fe",
           "title": "Expand the container criteria token from declared item-kind markers",
-          "status": "escalated: past rework limit, gate findings",
+          "status": "done",
           "dispatch": "claude opus (contract-setting)"
         },
         {
           "id": "5c0731bf-bdb1-4f19-ad0b-db1b17d56e30",
           "short_id": "5c0731bf",
           "title": "Remove the branch-drift check and the shipped pre-commit hook",
-          "status": "in_progress",
+          "status": "done",
           "dispatch": "claude opus (widest deletion)"
         }
       ],
       "landed": {
         "5d3bfddf": "e4ad9a99a + docs 4cb94f605",
-        "eeccfa43": "code c38011562, config 7d9e2ab77 (jit reinstalled between)",
-        "cffb38fe": "b11fa62ef"
+        "eeccfa43": "c38011562, 7d9e2ab77, rework cf34ea94f, docs 65d5f5806",
+        "cffb38fe": "b11fa62ef, c54ee2bce, takeover fee86bc01",
+        "5c0731bf": "9747b7303 + docs 0629f82ed"
       }
     }
   ],
@@ -84,26 +85,31 @@
     {
       "issue": "cffb38fe",
       "kind": "rework limit",
-      "options": "4th attempt / amend REQ-01 / takeover",
-      "recommendation": "4th attempt preserving source text",
-      "status": "open"
+      "decision": "steward: one final attempt, REQ-01 source text stands",
+      "status": "resolved"
+    },
+    {
+      "issue": "cffb38fe",
+      "kind": "blocking findings after final attempt",
+      "decision": "steward: lead takeover, one-pass interpolation, REQ-01 amended to newline-separated",
+      "status": "resolved"
     }
   ],
   "rework_counts": {
     "fdd3acfb": 1,
-    "cffb38fe": 2,
+    "cffb38fe": 3,
     "eeccfa43": 1
   },
   "surfaced_pitfalls": [
     {
       "source": "4c6ba734 review",
       "finding": "crates/jit/src/storage/reference.rs:443 sample gate-run record uses branch \"main\" (illustrative reference sample, not an identity fallback); code-review passed",
-      "status": "deferred, reconcile at epic gate against REQ-01"
+      "status": "reconciled at epic gate: illustrative doc-sample data, same class as plan D5's exempt S4; named in completion report"
     },
     {
       "source": "fdd3acfb worker",
       "finding": "cargo doc -p jit --no-deps fails on 7 pre-existing private-link errors in commands/document.rs, materialize.rs, lock_cleanup.rs; not part of cargo-ci",
-      "status": "outside epic scope; report to steward"
+      "status": "reported to steward; steward owns it outside this epic"
     }
   ],
   "started_at": "2026-11-21T03:00:00Z",

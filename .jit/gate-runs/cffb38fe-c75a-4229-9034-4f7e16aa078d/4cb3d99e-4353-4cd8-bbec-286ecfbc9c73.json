@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "fee86bc01f451ef0be30a779093795e95cd08ad5",
+  "completed_at": "2026-11-21T05:30:24.475331621Z",
+  "duration_ms": 76777,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The token reference matches current behavior, and the prior blocking finding is resolved; no documentation findings remain.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "4cb3d99e-4353-4cd8-bbec-286ecfbc9c73",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T05:29:07.697888672Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "The configured hierarchy places `task` at the maximum level, and the resolved DAG shows no children. Attribution uses the nine reachable `jit:cffb38fe` commits, inspected individually with rename detection and checked against the current tree.\n\n[docs/reference/configuration.md:309](/home/vkaskivuo/Projects/just-in-time/docs/reference/configuration.md:309) accurately documents declared markers, sections, item selection, source preservation, ordering, and empty expansion. The prior blocking finding is resolved: the reference now explicitly preserves internal line breaks. No additional documentation update is required within this issue’s impact cone.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The token reference matches current behavior, and the prior blocking finding is resolved; no documentation findings remain.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
