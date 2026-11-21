@@ -171,9 +171,9 @@ impl InMemoryStorage {
     #[doc(hidden)]
     pub fn seed_issue_fixture(&self, issue: &Issue) {
         let index = self
-            .read_repo_file(".jit/index.json")
-            .expect("fixture index path is valid")
-            .map(|bytes| RepositoryIndex::parse(bytes.as_bytes()).expect("fixture index is valid"))
+            .read_path_bytes(".jit/index.json", None)
+            .ok()
+            .map(|(bytes, _)| RepositoryIndex::parse(&bytes).expect("fixture index is valid"))
             .unwrap_or_default();
 
         let issue_bytes = serialize_issue(issue).expect("fixture issue serializes");

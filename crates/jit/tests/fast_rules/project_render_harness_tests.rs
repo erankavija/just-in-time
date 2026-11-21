@@ -16,7 +16,7 @@ use jit::repository_state::render_invariants_markdown;
 use jit::repository_state::render_rules_and_gates_markdown;
 use jit::repository_state::VirtualPath;
 use jit::storage::{InMemoryStorage, IssueStore};
-use jit::test_utils::shipped_item_kind_tables;
+use jit::test_utils::{read_repo_text, shipped_item_kind_tables};
 use std::collections::HashMap;
 
 const INVARIANTS_TOML: &str = r#"
@@ -112,7 +112,7 @@ style = "id-anchor"
     assert_eq!(result.items[0].target, "AGENTS.md");
     assert_eq!(result.items[0].count, 2);
 
-    let updated = storage.read_repo_file("AGENTS.md").unwrap().unwrap();
+    let updated = read_repo_text(&storage, "AGENTS.md").unwrap();
     // The self-id prefix (`D-1: `) is stripped, not doubled (REQ-06 shape).
     assert_eq!(
         region_body(&updated, begin, end),
@@ -176,10 +176,10 @@ style = "id-anchor"
     assert_eq!(result.items[0].target, "CAPTURED.md");
     assert_eq!(result.items[0].count, 1);
     assert_eq!(
-        storage.read_repo_file("CAPTURED.md").unwrap().unwrap(),
+        read_repo_text(&storage, "CAPTURED.md").unwrap(),
         "- **D-1** — Captured authority\n"
     );
-    assert!(storage.read_repo_file("STALE.md").unwrap().is_none());
+    assert!(read_repo_text(&storage, "STALE.md").is_none());
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
@@ -204,10 +204,8 @@ fn test_invariants_projection_parity_with_typed_render() {
     );
 
     executor.items().project_render(Some("invariants")).unwrap();
-    let written = storage
-        .read_repo_file(".jit/invariants.md")
-        .unwrap()
-        .expect("separate-file target written");
+    let written =
+        read_repo_text(&storage, ".jit/invariants.md").expect("separate-file target written");
 
     // Parity oracle: an independent code path (the typed id-anchor render over the
     // same registry), not a committed mirror.
@@ -248,10 +246,8 @@ fn test_rules_and_gates_projection_parity_with_typed_render() {
         .items()
         .project_render(Some("rules-and-gates"))
         .unwrap();
-    let written = storage
-        .read_repo_file(".jit/rules-and-gates.md")
-        .unwrap()
-        .expect("separate-file target written");
+    let written =
+        read_repo_text(&storage, ".jit/rules-and-gates.md").expect("separate-file target written");
 
     // Parity oracle: the typed render over the same effective registries.
     let namespaces = jit::config_manager::namespaces_from_config(&toml::from_str(&config).unwrap());
@@ -294,7 +290,7 @@ style = \"id-anchor\"
         err.to_string().contains("bad") || err.chain().any(|c| c.to_string().contains("unknown")),
         "unexpected error: {err:#}"
     );
-    assert!(storage.read_repo_file(".jit/out.md").unwrap().is_none());
+    assert!(read_repo_text(&storage, ".jit/out.md").is_none());
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
@@ -332,10 +328,7 @@ fn test_missing_target_is_typed_error_naming_projection() {
         "expected MissingTarget naming the projection, got {err:#}"
     );
     // The removed silent default `.jit/invariants.md` is NOT created.
-    assert!(storage
-        .read_repo_file(".jit/invariants.md")
-        .unwrap()
-        .is_none());
+    assert!(read_repo_text(&storage, ".jit/invariants.md").is_none());
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
@@ -388,12 +381,12 @@ fn test_two_phase_render_writes_nothing_when_a_later_projection_fails() {
         "expected RequiredRegionAbsent(\"b-bad\"), got {err:#}"
     );
     assert_eq!(
-        storage.read_repo_file("FIRST.md").unwrap().unwrap(),
+        read_repo_text(&storage, "FIRST.md").unwrap(),
         first_original,
         "the valid first projection's target must be byte-identical"
     );
     assert_eq!(
-        storage.read_repo_file("SECOND.md").unwrap().unwrap(),
+        read_repo_text(&storage, "SECOND.md").unwrap(),
         second_original
     );
     let _ = std::fs::remove_dir_all(storage.root());
@@ -416,7 +409,7 @@ fn test_full_style_dispatches_on_registry_source_not_kind_name() {
     );
     // Full style renders `config.invariants`, loaded from the `.jit/invariants.toml`
     // store on the filesystem root — seed it there. The pre-write source-existence
-    // guard probes the same store over `read_repo_file`, so seed the repo-file map
+    // guard reads the same store, so seed the repo-file map
     // too.
     let storage = InMemoryStorage::new();
     let executor = memory_executor_declaring(
@@ -430,10 +423,7 @@ fn test_full_style_dispatches_on_registry_source_not_kind_name() {
     );
 
     executor.items().project_render(Some("house")).unwrap();
-    let written = storage
-        .read_repo_file(".jit/house.md")
-        .unwrap()
-        .expect("separate-file target written");
+    let written = read_repo_text(&storage, ".jit/house.md").expect("separate-file target written");
 
     // Byte-identical to the built-in `full` invariant render over the same registry
     // — the exact output the built-in `invariant`-named projection would write.
@@ -480,16 +470,13 @@ fn test_full_style_issue_scoped_kind_is_typed_error_and_writes_nothing() {
         ),
         "expected NotProjectScoped naming the kind, got {err:#}"
     );
-    assert!(storage
-        .read_repo_file(".jit/decisions.md")
-        .unwrap()
-        .is_none());
+    assert!(read_repo_text(&storage, ".jit/decisions.md").is_none());
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
 /// F2 (REQ-07): the full style shares the anchor style's missing-source guard.
-/// A full-style projection whose declared registry store is absent over the
-/// `read_repo_file` boundary is a typed `ProjectionError::SourceNotFound` raised
+/// A full-style projection whose declared registry store is absent from the
+/// repository image is a typed `ProjectionError::SourceNotFound` raised
 /// BEFORE any write, never a silent empty render from the defaulted in-memory
 /// registry.
 #[test]
@@ -501,7 +488,7 @@ fn test_full_style_missing_registry_source_errors_pre_write() {
     );
     // The `.jit/invariants.toml` store is absent: config.invariants loads
     // empty (a missing store is indistinguishable from an empty one at render
-    // time), and the pre-write existence probe over `read_repo_file` finds nothing.
+    // time), and the pre-write existence probe finds nothing.
     let storage = InMemoryStorage::new();
     let executor = memory_executor_declaring(
         storage.clone(),
@@ -527,9 +514,6 @@ fn test_full_style_missing_registry_source_errors_pre_write() {
         "expected SourceNotFound for the absent store, got {err:#}"
     );
     // No empty block is written to the target.
-    assert!(storage
-        .read_repo_file(".jit/invariants.md")
-        .unwrap()
-        .is_none());
+    assert!(read_repo_text(&storage, ".jit/invariants.md").is_none());
     let _ = std::fs::remove_dir_all(storage.root());
 }

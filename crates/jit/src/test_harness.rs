@@ -259,10 +259,8 @@ pub fn seed_memory_issue(storage: &InMemoryStorage, issue: &Issue) {
 
 /// Seed one exact event-log preimage into the in-memory aggregate.
 pub fn seed_memory_event(storage: &InMemoryStorage, event: &crate::domain::Event) {
-    let mut events = storage
-        .read_repo_file(".jit/events.jsonl")
-        .unwrap()
-        .unwrap_or_default();
+    let mut events =
+        crate::test_utils::read_repo_text(storage, ".jit/events.jsonl").unwrap_or_default();
     if !events.is_empty() && !events.ends_with('\n') {
         events.push('\n');
     }

@@ -45,6 +45,16 @@ pub fn add_reducing_edge<S: IssueStore + crate::storage::RepositoryStateStore>(
     )
 }
 
+/// Working-tree text of the repository file at `path`; `None` when absent.
+/// Panics on any other read failure or non-UTF-8 content.
+pub fn read_repo_text<S: IssueStore>(store: &S, path: &str) -> Option<String> {
+    match store.read_path_bytes(path, None) {
+        Ok((bytes, _)) => Some(String::from_utf8(bytes).expect("repository file is UTF-8")),
+        Err(crate::storage::PathReadError::NotFound(_)) => None,
+        Err(error) => panic!("reading {path}: {error}"),
+    }
+}
+
 /// Give a temporary data root a valid repository layout for loader tests.
 #[cfg(any(test, feature = "test-support"))]
 pub fn repository_layout_for_data_root(data_root: &Path) -> RepositoryLayout {
@@ -2265,8 +2275,6 @@ mod tests {
 
     #[test]
     fn test_profiled_in_memory_repository_fixture_preserves_modes_and_clone_isolation() {
-        use crate::storage::IssueStore;
-
         let executable = packaged_asset_target("jit-dogfood", true);
         let regular = packaged_asset_target("jit-dogfood", false);
         let (executable, regular) = (executable.as_str(), regular.as_str());
@@ -2274,7 +2282,7 @@ mod tests {
         let (second_source, second) = profiled_in_memory_repository_fixture("jit-dogfood").unwrap();
 
         assert_eq!(
-            first.read_repo_file(executable).unwrap(),
+            read_repo_text(&first, executable),
             Some(fs::read_to_string(first_source.path().join(executable)).unwrap())
         );
         assert_eq!(
@@ -2291,19 +2299,19 @@ mod tests {
             FileMode::Regular
         );
         assert_eq!(
-            first.read_repo_file(regular).unwrap(),
+            read_repo_text(&first, regular),
             Some(fs::read_to_string(first_source.path().join(regular)).unwrap()),
             "the memory adapter must retain the baseline's exact regular profile asset"
         );
 
         first.add_worktree_file("AGENTS.md", "mutated memory clone");
         assert_ne!(
-            first.read_repo_file("AGENTS.md").unwrap(),
-            second.read_repo_file("AGENTS.md").unwrap(),
+            read_repo_text(&first, "AGENTS.md"),
+            read_repo_text(&second, "AGENTS.md"),
             "memory fixture clones must not share mutable aggregate state"
         );
         assert_eq!(
-            second.read_repo_file("AGENTS.md").unwrap(),
+            read_repo_text(&second, "AGENTS.md"),
             Some(fs::read_to_string(second_source.path().join("AGENTS.md")).unwrap())
         );
     }

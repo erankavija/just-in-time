@@ -364,7 +364,7 @@ impl InMemoryStorage {
     ///
     /// Mirrors the issue/gate seeding pattern: a test setter so command and domain
     /// tests can stage a config-declared file (e.g. a project-scope item source)
-    /// and have [`IssueStore::read_repo_file`]
+    /// and have [`IssueStore::read_path_bytes`]
     /// return it, without touching disk. The file lands in the same aggregate image
     /// a mutation session captures, so seeded state and session-published state
     /// share one store.
@@ -923,24 +923,6 @@ impl IssueStore for InMemoryStorage {
 
     fn list_gate_runs_for_issue(&self, issue_id: &IssueId) -> Result<Vec<GateRunResult>> {
         super::gate_run_reader::list_gate_runs_for_issue(self, issue_id)
-    }
-
-    fn read_repo_file(
-        &self,
-        rel_path: &str,
-    ) -> Result<Option<String>, crate::storage::PathReadError> {
-        use crate::storage::PathReadError;
-
-        let vpath = self.repo_file_vpath(rel_path)?;
-        match self.read_repository_state()?.entries.get(&vpath) {
-            Some(RepositoryEntry::File { content, .. }) => Ok(Some(
-                String::from_utf8(content.bytes().to_vec())
-                    .map_err(anyhow::Error::from)
-                    .map_err(PathReadError::Other)?,
-            )),
-            None | Some(RepositoryEntry::Absent) => Ok(None),
-            Some(_) => Err(PathReadError::OutsideRepoRoot(rel_path.to_string())),
-        }
     }
 
     fn read_path_bytes(

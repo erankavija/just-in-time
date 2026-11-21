@@ -1106,13 +1106,6 @@ impl IssueStore for FailingMutationStorage {
         self.inner.root()
     }
 
-    fn read_repo_file(
-        &self,
-        rel_path: &str,
-    ) -> Result<Option<String>, jit::storage::PathReadError> {
-        self.inner.read_repo_file(rel_path)
-    }
-
     fn read_path_bytes(
         &self,
         path: &str,

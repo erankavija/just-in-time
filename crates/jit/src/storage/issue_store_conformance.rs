@@ -1042,39 +1042,6 @@ fn test_root_is_shared_by_clones_and_names_the_data_root_when_file_backed<B: Bac
     );
 }
 
-fn test_read_repo_file_reads_present_files_and_refuses_unsafe_paths<B: Backend>() {
-    let repository = Repository::<B>::seeded(&[
-        (
-            VirtualPath::worktree("project-items.md").unwrap(),
-            "hello".to_string(),
-        ),
-        (VirtualPath::data("notes.md").unwrap(), "data".to_string()),
-    ]);
-    let read = |path: &str| repository.store.read_repo_file(path);
-
-    assert_eq!(read("project-items.md").unwrap().as_deref(), Some("hello"));
-    assert_eq!(read(".jit/notes.md").unwrap().as_deref(), Some("data"));
-    assert_eq!(read("missing.md").unwrap(), None);
-    for path in ["", "/etc/passwd", "../escape.md", "./a"] {
-        assert!(
-            matches!(read(path), Err(PathReadError::InvalidPath(_))),
-            "{path:?} was not refused"
-        );
-    }
-}
-
-fn test_read_repo_file_propagates_a_non_regular_source_error<B: Backend>() {
-    let repository = Repository::<B>::seeded(&[(
-        VirtualPath::worktree("project-items.md/child").unwrap(),
-        String::new(),
-    )]);
-
-    assert!(matches!(
-        repository.store.read_repo_file("project-items.md"),
-        Err(PathReadError::OutsideRepoRoot(_))
-    ));
-}
-
 fn test_captured_declarations_propagate_non_regular_source_errors<B: Backend>() {
     use crate::repository_state::{
         declarations_from_image, CaptureError, DeclarationParseError, ProducerError,
@@ -1167,19 +1134,6 @@ fn test_read_path_keeps_exact_bytes_of_invalid_utf8<B: Backend>() {
             .unwrap()
             .0,
         b"caf\xE9"
-    );
-}
-
-fn test_read_repo_file_refuses_invalid_utf8<B: Backend>() {
-    let repository = Repository::<B>::empty();
-    let path = VirtualPath::worktree("docs/latin1.txt").unwrap();
-    repository.write(&path, b"caf\xE9");
-
-    let outcome = repository.store.read_repo_file(path.relative().as_str());
-
-    assert!(
-        matches!(outcome, Err(PathReadError::Other(_))),
-        "{outcome:?}"
     );
 }
 
@@ -1355,13 +1309,10 @@ conformance_suite!(
         test_apply_admits_a_plan_only_against_its_exact_image,
         test_apply_refuses_a_plan_over_a_byte_identical_image_of_another_session,
         test_root_is_shared_by_clones_and_names_the_data_root_when_file_backed,
-        test_read_repo_file_reads_present_files_and_refuses_unsafe_paths,
-        test_read_repo_file_propagates_a_non_regular_source_error,
         test_captured_declarations_propagate_non_regular_source_errors,
         test_read_path_reports_a_missing_file_and_refuses_unsafe_paths,
         test_read_path_reads_a_seeded_file_and_refuses_a_directory,
         test_read_path_keeps_exact_bytes_of_invalid_utf8,
-        test_read_repo_file_refuses_invalid_utf8,
         test_read_path_at_commit_returns_the_state_recorded_for_that_commit,
         test_read_path_at_an_unknown_commit_reports_commit_not_found,
         test_read_path_at_commit_refuses_unsafe_paths_and_directories,
