@@ -1120,6 +1120,28 @@ fn validate_materializations(
 mod tests {
     use super::*;
 
+    #[test]
+    fn test_image_read_propagates_a_non_regular_item_source_error() {
+        use crate::repository_state::{CaptureError, EntryIdentity, FileMode, RepositoryEntry};
+
+        let path = VirtualPath::worktree("items.toml").unwrap();
+        let image = crate::test_harness::image::ImageBuilder::new()
+            .entry(
+                path.clone(),
+                RepositoryEntry::Directory {
+                    identity: EntryIdentity::for_bytes("directory", b"").unwrap(),
+                    mode: FileMode::Regular,
+                },
+            )
+            .build();
+
+        let error = image_read(&image, "items.toml").unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<CaptureError>(),
+            Some(&CaptureError::UnsafeCapturedOccupant(path))
+        );
+    }
+
     fn image_report(
         issues: &[Issue],
         item_kinds: &[&str],

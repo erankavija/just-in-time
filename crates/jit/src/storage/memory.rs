@@ -929,18 +929,18 @@ impl IssueStore for InMemoryStorage {
         &self,
         rel_path: &str,
     ) -> Result<Option<String>, crate::storage::PathReadError> {
-        // Serve from the aggregate repository image: a captured File returns
-        // Some, while an absent or non-file entry returns None.
-        use crate::repository_state::RepositoryEntry;
+        use crate::storage::PathReadError;
+
         let vpath = self.repo_file_vpath(rel_path)?;
-        Ok(match self.read_repository_state()?.entries.get(&vpath) {
-            Some(RepositoryEntry::File { content, .. }) => Some(
+        match self.read_repository_state()?.entries.get(&vpath) {
+            Some(RepositoryEntry::File { content, .. }) => Ok(Some(
                 String::from_utf8(content.bytes().to_vec())
                     .map_err(anyhow::Error::from)
-                    .map_err(crate::storage::PathReadError::Other)?,
-            ),
-            _ => None,
-        })
+                    .map_err(PathReadError::Other)?,
+            )),
+            None | Some(RepositoryEntry::Absent) => Ok(None),
+            Some(_) => Err(PathReadError::OutsideRepoRoot(rel_path.to_string())),
+        }
     }
 
     fn read_path_bytes(

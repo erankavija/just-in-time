@@ -1067,14 +1067,16 @@ impl RepositoryImage {
             .ok_or_else(|| CaptureError::IncompleteCapture(path.clone()))
     }
 
-    /// Read an ordinary file's exact bytes.
+    /// Read an ordinary file's exact bytes; only an absent entry returns `None`.
     pub fn file_bytes(&self, path: &VirtualPath) -> Result<Option<&[u8]>, CaptureError> {
         match self.entry(path)? {
             RepositoryEntry::File { content, .. } => Ok(Some(content.bytes())),
             RepositoryEntry::FileTail { .. } => Err(CaptureError::TailOnlyCapture(path.clone())),
             RepositoryEntry::FileKind { .. } => Err(CaptureError::KindOnlyCapture(path.clone())),
-            RepositoryEntry::Absent | RepositoryEntry::Directory { .. } => Ok(None),
-            RepositoryEntry::Symlink { .. } | RepositoryEntry::Unsupported { .. } => {
+            RepositoryEntry::Absent => Ok(None),
+            RepositoryEntry::Directory { .. }
+            | RepositoryEntry::Symlink { .. }
+            | RepositoryEntry::Unsupported { .. } => {
                 Err(CaptureError::UnsafeCapturedOccupant(path.clone()))
             }
         }
@@ -1699,7 +1701,7 @@ pub enum CaptureError {
     InvalidListingName(String),
     #[error("pure producer requested undiscovered path {0:?}")]
     UndiscoveredRepositoryPath(VirtualPath),
-    #[error("captured path {0:?} has a symlink or unsupported occupant")]
+    #[error("captured path {0:?} has a non-regular occupant")]
     UnsafeCapturedOccupant(VirtualPath),
     #[error("captured path {0:?} is not a directory")]
     NotADirectory(VirtualPath),
@@ -1741,6 +1743,31 @@ mod tests {
         }
     }
     use crate::repository_state::RepositoryRootEvidence;
+
+    #[test]
+    fn test_file_bytes_distinguishes_absence_from_non_regular_occupants() {
+        use crate::test_harness::image::ImageBuilder;
+
+        let path = VirtualPath::CONFIG;
+        let absent = ImageBuilder::new()
+            .entry(path.clone(), RepositoryEntry::Absent)
+            .build();
+        let occupied = ImageBuilder::new()
+            .entry(
+                path.clone(),
+                RepositoryEntry::Directory {
+                    identity: EntryIdentity::for_bytes("directory", b"").unwrap(),
+                    mode: FileMode::Regular,
+                },
+            )
+            .build();
+
+        assert_eq!(absent.file_bytes(&path), Ok(None));
+        assert_eq!(
+            occupied.file_bytes(&path),
+            Err(CaptureError::UnsafeCapturedOccupant(path))
+        );
+    }
 
     #[test]
     fn test_listed_toml_files_lists_toml_names_and_refuses_a_non_directory_occupant() {
