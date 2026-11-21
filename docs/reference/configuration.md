@@ -103,7 +103,7 @@ story = "story"
 | Field | Description |
 |-------|-------------|
 | `types` | Type name → hierarchy level (lower = more strategic) |
-| `strategic_types` | Types shown in `jit issue list --strategic` |
+| `strategic_types` | Types shown in `jit issue list --strategic`; the web graph clusters on one of them ([Resolution versus presentation](../concepts/hierarchy-resolution.md#resolution-versus-presentation)) |
 | `label_associations` | Type → membership label namespace mapping |
 
 The hierarchy is repository configuration: its type names are not a fixed JIT
