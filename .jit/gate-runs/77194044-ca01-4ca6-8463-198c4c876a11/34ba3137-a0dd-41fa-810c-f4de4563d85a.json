@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "f7481ee143be130c72c63ec9108b434f121f7376",
+  "completed_at": "2026-11-21T01:41:14.838280306Z",
+  "duration_ms": 119264,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The scoped script and fixture repairs satisfy the criteria on available execution records and current implementation inspection; no unresolved defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "77194044-ca01-4ca6-8463-198c4c876a11",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "34ba3137-a0dd-41fa-810c-f4de4563d85a",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:39:15.573451895Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:77194044` → `bbf067a677b6a7601691375487b0a6efe053d653`; only the demo script and eval fixture changed.\nPolicy sources: `AGENTS.md`; no applicable nested policies.\nResolved items: `@/issue/77194044/requirement/REQ-01`, `@/issue/77194044/requirement/REQ-02`, `@/issue/77194044/requirement/REQ-03` from its issue description; `@/issue/bba2903f/requirement/REQ-12` from the parent description; `@/inv/canonical-cutover`, `@/inv/dag-acyclic`, `@/inv/essential-code-prose`, `@/inv/orthogonal-tests`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/domain-agnostic` from `.jit/invariants.toml`; `@/gate/jit-validate` from `.jit/gates.toml`.\nGate evidence: cargo-ci pending, exit code none, timestamp none, ancestry unavailable; code-review pending; prior structured findings none.\nTruncation recovery: bounded rereads recovered policy, configuration, parent description, and relevant dependency/query implementation evidence.\n\nNo findings. The linked run record supports REQ-01 and REQ-02. Current command usage and dependency wiring agree with the implementation; the two-file footprint satisfies REQ-03. Both scripts pass shell syntax checks. Full executions were not repeated under the read-only boundary.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The scoped script and fixture repairs satisfy the criteria on available execution records and current implementation inspection; no unresolved defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

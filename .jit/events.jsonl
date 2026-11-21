@@ -26849,3 +26849,4 @@
 {"assignee":"agent:graph-lead","id":"da39f6ac-3295-4e04-9b14-fc44cae2894b","issue_id":"8608a830-5ce6-41da-8f98-26b42886330a","timestamp":"2026-11-21T01:40:56.902507674Z","type":"issue_claimed"}
 {"from":"in_progress","id":"f18d19d9-9da4-4b87-af0f-2be79108f5bd","issue_id":"8608a830-5ce6-41da-8f98-26b42886330a","timestamp":"2026-11-21T01:40:57.093096690Z","to":"done","type":"issue_state_changed"}
 {"id":"5f66e267-229d-46cd-9ed4-9e67e8bc272e","issue_id":"8608a830-5ce6-41da-8f98-26b42886330a","timestamp":"2026-11-21T01:40:57.093096690Z","type":"issue_completed"}
+{"gate_key":"code-review","id":"14e8a825-0ce0-4054-a1ab-24d49219491f","issue_id":"77194044-ca01-4ca6-8463-198c4c876a11","timestamp":"2026-11-21T01:41:14.855319830Z","type":"gate_passed","updated_by":"auto:executor"}

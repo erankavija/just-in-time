@@ -11,7 +11,20 @@
     "code-review",
     "cargo-ci"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "516d2560-2d85-40e1-ae58-767ed44a7199",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:39:58.584712411Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "34ba3137-a0dd-41fa-810c-f4de4563d85a",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:41:14.855319830Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "77194044-ca01-4ca6-8463-198c4c876a11",
   "labels": [
     "type:task",
@@ -24,5 +37,5 @@
   "slug": "demo-and-eval-repair",
   "state": "in_progress",
   "title": "Demo script and sw-with-children eval run clean on the current CLI",
-  "updated_at": "2026-11-21T01:27:27.746530086Z"
+  "updated_at": "2026-11-21T01:41:14.855319830Z"
 }
