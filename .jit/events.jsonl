@@ -27306,3 +27306,10 @@
 {"from":"in_progress","id":"692df771-7e2e-4828-9ad2-af850c62fe56","issue_id":"5d151a98-a1e3-45a3-9beb-d57be2eca5f2","timestamp":"2026-11-21T22:08:27.287575055Z","to":"done","type":"issue_state_changed"}
 {"from":"backlog","id":"7aaaa876-df08-4709-a945-a30110a85f6e","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-21T22:08:27.287575055Z","to":"ready","type":"issue_state_changed"}
 {"id":"652ff7a7-d6f5-4162-a052-e39d16c33b1c","issue_id":"5d151a98-a1e3-45a3-9beb-d57be2eca5f2","timestamp":"2026-11-21T22:08:27.287575055Z","type":"issue_completed"}
+{"assignee":"agent:steward","id":"5bb3ce79-cc4a-414f-b2bd-496945145938","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-21T22:08:51.153393206Z","type":"issue_claimed"}
+{"from":"ready","id":"db43ea45-16ef-49cb-83b7-ee22828f708e","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-21T22:08:51.153393206Z","to":"in_progress","type":"issue_state_changed"}
+{"gate_key":"repo-validate","id":"2652d7d9-42d2-4c0c-ad83-9d308502e4ae","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-21T22:08:54.134050068Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"backlog","id":"ea83767a-8ea1-4022-9d81-23b0195d9e41","issue_id":"bb03df0a-65c7-496a-bb09-2620eb253fd5","timestamp":"2026-11-21T22:08:54.327251174Z","to":"ready","type":"issue_state_changed"}
+{"from":"in_progress","id":"58c1e6b4-4a57-4348-a620-79135bf20fa4","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-21T22:08:54.327251174Z","to":"done","type":"issue_state_changed"}
+{"id":"b6f403db-957f-4021-ac11-2f71efc5e7c1","issue_id":"ea7c70e5-87fe-46fc-986e-fb904b1c70c0","timestamp":"2026-11-21T22:08:54.327251174Z","type":"issue_completed"}
+{"assignee":"human:owner","id":"eeabbc66-6e97-4cc3-baf1-9afed3f3457f","issue_id":"bb03df0a-65c7-496a-bb09-2620eb253fd5","timestamp":"2026-11-21T22:09:01.229363357Z","type":"issue_claimed"}
