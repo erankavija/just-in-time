@@ -20,16 +20,12 @@ Dependencies in JIT represent "FROM depends on TO" relationships. If issue A dep
 
 **How it works:**
 
-JIT uses depth-first search (DFS) to detect potential cycles before adding any dependency:
+One iterative three-colour depth-first search detects cycles. It runs on an explicit stack, so a long dependency chain cannot overflow the thread's stack, and it returns either a topological order or the cycle it closed, as the ordered issue ids along it.
 
-```rust
-// Simplified algorithm from crates/jit/src/graph/mod.rs
-fn would_create_cycle(from: &str, to: &str) -> bool {
-    // Adding edge from → to creates a cycle if there's already a path to → from
-    // In other words: if 'from' is reachable from 'to'
-    is_reachable(to, from)
-}
-```
+- `jit validate` runs it over the whole graph.
+- `jit dep add` runs it before adding `from → to`, from `to` over the graph plus the new edge, so the check visits only what `to` reaches.
+
+A rejected edge or a failed validation names every issue on the cycle: `Dependency cycle: a → b → a`.
 
 **Example:**
 
@@ -44,7 +40,7 @@ jit dep add a1b2c3 d4e5f6  # A depends on B
 jit dep add d4e5f6 g7h8i9  # B depends on C
 
 # Try to create a cycle: C ← A
-jit dep add g7h8i9 a1b2c3  # fails: Cycle detected
+jit dep add g7h8i9 a1b2c3  # fails: Dependency cycle: a1b2c3 → d4e5f6 → g7h8i9 → a1b2c3
 ```
 
 **Why this matters:**
@@ -689,4 +685,4 @@ jit validate --fix
 - [Design Philosophy](design-philosophy.md) - Why these guarantees matter
 - [Troubleshooting Guide](../how-to/troubleshooting.md) - Practical recovery procedures
 - Implementation: `crates/jit/src/storage/` - Atomic operations and locking
-- Implementation: `crates/jit/src/graph/mod.rs` - Cycle detection algorithm
+- Implementation: `crates/jit/src/graph/cycle.rs` - Cycle detection algorithm

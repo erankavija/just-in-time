@@ -116,10 +116,21 @@ fn test_validation_detects_cycle() {
     jit::test_harness::seed_memory_issue(&storage, &issue2_updated);
 
     // Validation should detect the cycle
-    let result = executor.validation().validate_silent();
-    assert!(result.is_err());
-    let err_msg = result.unwrap_err().to_string();
-    assert!(err_msg.contains("cycle") || err_msg.contains("Cycle"));
+    // The detector seeds in id order, so the cycle reads from the lower id.
+    let err_msg = executor
+        .validation()
+        .validate_silent()
+        .expect_err("a cycle fails validation")
+        .to_string();
+    let (low, high) = if issue1_id < issue2_id {
+        (&issue1_id, &issue2_id)
+    } else {
+        (&issue2_id, &issue1_id)
+    };
+    assert!(
+        err_msg.contains(&format!("Dependency cycle: {low} → {high} → {low}")),
+        "{err_msg}"
+    );
 }
 
 #[test]

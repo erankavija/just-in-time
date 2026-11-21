@@ -50,7 +50,16 @@ fn test_cycle_detected_error_json() {
         .as_str()
         .unwrap()
         .contains("CYCLE_DETECTED"));
-    assert!(json["error"]["message"].as_str().unwrap().contains("cycle"));
+    // The edge check searches from A, which reaches B, whose new edge closes the
+    // cycle back to A.
+    assert_eq!(
+        json["error"]["details"]["cycle"],
+        serde_json::json!([id1, id2, id1])
+    );
+    assert!(json["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains(&format!("Dependency cycle: {id1} → {id2} → {id1}")));
     assert!(json["error"]["suggestions"].is_array());
 }
 
