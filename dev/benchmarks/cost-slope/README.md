@@ -89,50 +89,49 @@ work during every measurement).
 |---|---|---|
 | History gated metric | `rchar` | Deterministic (spread 0 across repeats) and it sees a whole-history read as r ≈ 10; every fixed-key history scenario has r ≤ 1.0001. It misses directory listing and `mmap` (investigation §4b, §1a). |
 | History threshold | 1.1 | Fixed-key reads are flat to four decimals, so 1.1 is far from the measurement and far below the r ≈ 10 of a history read. |
-| Graph gated metric | `instructions:u` | The superlinear graph paths are compute: on G3 `validate` CPU r = 58.8, instructions r = 70.2, while `rchar` r = 8.4 and `syscr` r = 8.2; on G10 CPU r = 129, instructions r = 769, `rchar` 4.1, `syscr` 2.8; on G1 `dep add` CPU 102, instructions 119, `syscr` 7.4. A probe on the same layered fixture without `base`/`apex` also gave minor faults r = 4.6 for `validate`. No unprivileged counter shows the CPU slope, so retired user instructions are used; `perf_event_paranoid` ≤ 2 allows them unprivileged, and any refusal or missing PMU exits 75. |
+| Graph gated metric | `instructions:u` | The superlinear graph paths are compute: on G3 `validate` CPU r = 56.1, instructions r = 71.1, while `rchar` r = 8.4 and `syscr` r = 8.2; on G10 CPU r = 147, instructions r = 788, `rchar` 4.1, `syscr` 2.8; on G1 `dep add` CPU 103, instructions 120, `syscr` 7.4. A probe on the same layered fixture without `base`/`apex` also gave minor faults r = 4.6 for `validate`. No unprivileged counter shows the CPU slope, so retired user instructions are used; `perf_event_paranoid` ≤ 2 allows them unprivileged, and any refusal or missing PMU exits 75. |
 | Counter source | `perf_event_open` | The same event as `perf stat -e instructions:u` (probe: 99.39 M against 99.31–99.41 M on `validate` at 300 issues), but `perf stat` adds 21 ms per run (1.96 → 22.8 ms around `true`), more than c(N) of most graph scenarios. |
-| Graph threshold | 10 | Linear work with a fixed start-up stays below 10: G2 7.4, G7 8.4, G9 8.0. Superlinear paths land far above (G1 119, G3 70, G5 90). The nearest failure is G8 at 11.7. |
-| Advisory metrics | wall, CPU, `rchar`/`syscr` (graph), instructions/`syscr` (history) | Reported for every scenario and never gating by default; `--gate-time` gates wall and CPU too, at 1.5 (history) and 10 (graph). Wall spread across repeats reached 21 % in the baseline run and 115 % in an earlier run at load 25, so a time verdict would follow host load. |
+| Graph threshold | 10 | Linear work with a fixed start-up stays below 10: G2 7.7, G7 8.6. Superlinear paths land far above (G1 120, G3 71, G5 91, G9 115). The nearest failure is G8 at 12.0. |
+| Advisory metrics | wall, CPU, `rchar`/`syscr` (graph), instructions/`syscr` (history) | Reported for every scenario and never gating by default; `--gate-time` gates wall and CPU too, at 1.5 (history) and 10 (graph). Wall spread across repeats reached 24 % in the baseline run and 115 % in an earlier run at load 25, so a time verdict would follow host load. |
 | History sizes | events and claims 20 000 → 200 000; gate runs 2 000 → 20 000; 1 000-issue base | Events and claims near this repository's 26 263 and 4 116 lines; a gate run is a 4 KB file, and 200 000 took 5.5 s and 782 MB (investigation §4b). |
-| Graph size | 300 → 3 000 issues, width 50, out-degree 2, `spokes` 0.1 | c(N) is several times the start-up floor and the superlinear scenarios still finish at 10N (largest, G1 `dep add`, 3.6 s); 10 000 issues takes 20 s to batch-create (investigation §4c). |
+| Graph size | 300 → 3 000 issues, width 50, out-degree 2, `spokes` 0.1 | c(N) is several times the start-up floor and the superlinear scenarios still finish at 10N (largest, G1 `dep add`, 3.5 s); 10 000 issues takes 20 s to batch-create (investigation §4c). |
 | G6 shape | complete-bipartite, width 4, 100 → 1 000 issues | Every fixture must pass whole-repository `validate`, which is superlinear in edges: probe, width 10 at 3 000 issues took 254 s; at 300 issues 1.75 s. Width 4 at 1 000 issues validates in seconds. |
 | G10 shape | complete-bipartite, width √N, 20 → 200 issues (widths 4 and 14) | The same validation cost bounds it: width 17 → 55 at 300 → 3 000 issues would hold 165 000 edges. At 200 issues the 10N run takes 1.0 s. Reported only; it quantifies the transitive-reduction seeding term for epic 16c53cc2. |
-| Repeats | history 5, graph 3, one warm-up, median | The gated counters are deterministic: `rchar` spread 0, instructions spread ≤ 0.38 % across every scenario's repeats, so more repeats move no verdict; they only steady the advisory timings. |
-| Time cap | 10 s per run | About three times the slowest run (G1 at 10N, 3.6 s), so it binds only on a runaway path such as an exploding tree expansion; a size stops at its first capped run, and a capped N skips 10N. |
-| Step cap | 30 s per fixture-build step or `prep` command | Ten times the slowest step measured, `batch-create` of 3 000 issues (2.8 s under load 12) and whole-repository `validate` of the 10N graph fixtures (≤ 3.3 s in every run recorded here), so only a runaway step reaches it. |
+| Repeats | history 5, graph 3, one warm-up, median | The gated counters are deterministic: `rchar` spread 0, instructions spread ≤ 0.35 % across every scenario's repeats, so more repeats move no verdict; they only steady the advisory timings. |
+| Time cap | 10 s per run | About three times the slowest run (G1 at 10N, 3.5 s), so it binds only on a runaway path such as an exploding tree expansion; a size stops at its first capped run, and a capped N skips 10N. |
+| Step cap | 30 s per fixture-build step or `prep` command | Ten times the slowest step measured, `batch-create` of 3 000 issues (2.8 s under load 12) and whole-repository `validate` of the 10N graph fixtures (≤ 3.3 s in every earlier run recorded here), so only a runaway step reaches it. |
 
 ## Stable scenario ids over regenerated fixtures
 
 Scenario ids are stable; fixture issue ids are fresh UUIDs on every run, because `batch-create`
-allocates them, and commands reach their issues through roles. Five full runs at `dde75cd24`, each
-regenerating every fixture, bound how much that moves an enforced ratio (the first run wrote the
-baseline; 1-minute load 5–22 across the five):
+allocates them, and commands reach their issues through roles. Five full runs at `baseline.json`'s
+commit, each regenerating every fixture, bound how much that moves an enforced ratio (the first run
+wrote the baseline; 1-minute load 2.9–4.4 across the five):
 
 | Enforced scenarios | Gated metric | Ratio range over 5 runs | Threshold |
 |---|---|---|---|
 | all 24 history scenarios | `rchar` | 1.0000–1.0001, identical in every run | 1.1 |
-| G2 `query available` | instructions | 7.4435–7.4567 | 10 |
-| G7 `graph rdeps` | instructions | 8.3928–8.4133 | 10 |
-| G9 `graph export` | instructions | 8.0007–8.0287 | 10 |
+| G2 `query available` | instructions | 7.6689–7.7049 | 10 |
+| G7 `graph rdeps` | instructions | 8.5629–8.5872 | 10 |
 
-The widest enforced range is 0.35 % of its ratio (G9); every enforced ratio sits at least 9 % below
-its threshold (history 1.0001 against 1.1, graph 8.41 against 10). Every recorded failure kept its verdict in all five runs (G8, the nearest, 11.68–11.74).
+The widest enforced range is 0.47 % of its ratio (G2); every enforced ratio sits at least 14 % below
+its threshold (history 1.0001 against 1.1, graph 8.59 against 10). Every recorded failure kept its
+verdict in all five runs (G8, the nearest, 11.94–11.97).
 
 ## Runtime
 
-Post-build runtime over the five runs was 62.3, 63.4, 84.2, 88.8 and 124.0 s; the quietest state
-reached, 1-minute load 7.9 falling to 5.0, gave 63.4 s. Of that run, fixtures took 5.7 s (built in
-parallel), measured commands about 44 s, and fixture restores, `prep` steps and process start-up
-the rest. The commands split 7.6 s history and 36.2 s graph, and 35 s of the graph share is the
-reported superlinear scenarios: G1 14.3 s, G3 5.8 s, G5 5.7 s, G1b 5.0 s, G10 3.9 s. The cost of the
-paths epic 16c53cc2 owns, not fixture generation or the history axes, keeps the run above 45 s.
+Post-build runtime over the five runs was 67.5–70.1 s at 1-minute load 2.9–4.4; fixtures took
+5.6 s of it (built in parallel). The graph scenarios dominate: G1 `dep add` alone reaches 3.5 s at
+10N and G1b, G3, G5, G9 and G10 about 1–1.5 s each, per run, over the repeats and warm-up. The cost
+of the paths epic 16c53cc2 owns, not fixture generation or the history axes, keeps the run above 45 s.
 
 ## Recorded failures and tightening
 
 At the baseline commit every history scenario passes; the reported graph scenarios are G1, G1b,
 G3, G5 and G10 (the expected `dep add`, `validate`, `validate <id>` and seeding paths), plus G4 and
-G6 (`graph deps --depth 0` repeats shared subtrees on diamonds) and G8 (`issue delete` at 11.7).
-Epic 16c53cc2 owns those paths.
+G6 (`graph deps --depth 0` repeats shared subtrees on diamonds), G8 (`issue delete` at 12.0) and G9.
+G9 measures `graph tree --json` over the whole repository: the REQ-05 command `graph export` no
+longer exists, and `graph tree` is the remaining whole-graph read. Epic 16c53cc2 owns those paths.
 
 To tighten after a change makes a reported scenario pass, run
 `scripts/benchmark-cost-slope.sh --write-baseline` on that commit and commit `baseline.json`. The
