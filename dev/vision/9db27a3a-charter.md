@@ -52,6 +52,7 @@ one that adds it (D-18).
 - D-30: A store kept in its own Git repository holds its claims control plane and every checkout's identity
 - D-31: jit ships no Git hook and no branch-drift check; only claims and leases require Git
 - D-32: Issue documents live at a stable path in the data root; a state change never moves a document
+- D-33: jit supports Linux only; no other platform has a code path or a mention
 
 ## Decision Details
 
@@ -646,3 +647,19 @@ one that adds it (D-18).
   removes that mechanism (D-18), lets every link and reference stay valid
   forever, and keeps a document's location a pure function of its issue record.
 - **Date:** 2026-11-21
+
+### D-33: jit supports Linux only
+
+- **Chosen:** Linux is the one supported platform. The sources, scripts, CI and
+  documentation carry no branch for and no mention of another operating
+  system.
+- **Rejected:** Keeping other platforms compiling without supporting them. No
+  gate or CI job built the Windows target, so that build broke unnoticed after
+  issue 661e35c9 repaired it, while every platform-dependent mechanism (locks,
+  signals, atomic publication, file identity) kept a second, untested branch.
+  Supporting further platforms fully, which needs a CI target and a release
+  artifact per platform that no adopter has asked for.
+- **Reasoning:** A branch that nothing builds is a claim nobody checks. Stating
+  one platform removes the untested branches (D-18) and lets
+  platform-dependent mechanisms use Linux primitives directly.
+- **Date:** 2026-11-22
