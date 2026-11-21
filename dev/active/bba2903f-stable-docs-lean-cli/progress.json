@@ -174,7 +174,9 @@
   "started_at": "2026-11-18T21:39:17.224620+00:00",
   "owner_directives": [
     "Workers delete or rewrite tests of removed behaviour instead of patching them; new contracts get a small new test set; fixtures that served only removed behaviour are simplified. Every brief states this.",
-    "Session 2: do not restore tests for retained behaviour whose tests were deleted along with a removed command; leftovers that served only removed commands are deleted with their tests."
+    "Session 2: do not restore tests for retained behaviour whose tests were deleted along with a removed command; leftovers that served only removed commands are deleted with their tests.",
+    "No Fable sub-agents; Opus is the Claude ceiling; Codex gpt-6.2-astra is the top tier for algorithmic work.",
+    "Notify steward just-in-time-af when a69e3988 and its data rewrite are on main; steward reinstalls the shared jit binary. Do not reinstall."
   ],
   "traps": [
     "generate-template-region.sh refuses symlinked worktree paths (.agents/worktrees -> /mnt/nvme/jit/agents/worktrees); run generators from the real path.",
@@ -301,6 +303,16 @@
         "round": 3,
         "findings": 2,
         "note": "limit reached"
+      },
+      {
+        "round": 4,
+        "findings": 2,
+        "note": "F8 HEAD-resolved assets, F9 unknown registry keys; owner approved one more round"
+      },
+      {
+        "round": 5,
+        "findings": 1,
+        "note": "F10 syntax-error diagnostics lack entry and location; owner: lead fixes"
       }
     ]
   },
@@ -314,5 +326,14 @@
       "drop 22 gate_definition_* lines from .jit/events.jsonl",
       "strip documents[].assets from 42 .jit/issues records"
     ]
-  }
+  },
+  "session_2_end": {
+    "handoff": "dev/active/bba2903f-stable-docs-lean-cli/handoff-2.md",
+    "a69e3988_branch_head": "62027f14b",
+    "next": "lead fixes F10, review round 6, land with data repairs, notify steward"
+  },
+  "steward_assignments": [
+    "cd1da611 container slugs: take over claim after 47f1f24a; escalate if slug no longer earns its mechanism (D-18)",
+    "Document a verified jq filter for findings across gate-run history in docs/how-to/custom-gates.md"
+  ]
 }

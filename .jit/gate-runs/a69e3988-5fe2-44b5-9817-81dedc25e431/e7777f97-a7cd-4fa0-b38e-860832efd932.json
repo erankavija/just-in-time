@@ -1,0 +1,53 @@
+{
+  "branch": "worktree-agent-a69e3988",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "8c280ae51b3ac47c56c1f57fd70f1da49488881f",
+  "completed_at": "2026-11-20T21:07:29.790937789Z",
+  "duration_ms": 442138,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/document.rs",
+        "id": "F6",
+        "line": 610,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/a69e3988/requirement/REQ-05"
+        ],
+        "severity": "medium",
+        "summary": "Pinned references added with --skip-scan reuse an empty asset list, leaving missing images unchecked."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/document.rs",
+        "id": "F7",
+        "line": 619,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/a69e3988/requirement/REQ-05"
+        ],
+        "severity": "medium",
+        "summary": "An invalid asset path makes discovery fail and silently discards every asset check for the working-tree document."
+      }
+    ],
+    "summary": "Prior F4/F5 are addressed; pinned unscanned references and silently discarded asset-discovery errors still leave REQ-05 unmet.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "a69e3988-5fe2-44b5-9817-81dedc25e431",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "e7777f97-a7cd-4fa0-b38e-860832efd932",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-20T21:00:07.651942266Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 22591 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-a69e3988\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fac2-6afe-7021-9a82-cb6080847b31\n--------\nuser\n--- 22578 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:a69e3988`: d6b2c886c, a1ad84f44, 52010857f, 209163a33, 697b82290, 7cf33ab55, caf7aefc2, 62b5bb231, 8158acecb, 8ab26f8a1, 98fa96dac, 2beb6b099, 85338bda6, 06ef724bd, 8c280ae51.\nPolicy sources: AGENTS.md; .jit/config.toml.\nResolved items: @/issue/a69e3988/requirement/REQ-01 through @/issue/a69e3988/requirement/REQ-10 → context issue description; @/issue/bba2903f/requirement/REQ-10, @/issue/bba2903f/requirement/REQ-11, @/issue/bba2903f/requirement/REQ-12, @/issue/bba2903f/requirement/REQ-15 → parent issue description; @/charter/D-1, @/charter/D-4, @/charter/D-18, @/charter/D-20, @/charter/D-24 → dev/vision/9db27a3a-charter.md; @/inv/canonical-cutover, @/inv/gate-semantics, @/inv/shared-test-contracts, @/inv/semantic-test-assertions, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/history-independent-cost, @/inv/one-computation, @/inv/architecture-dependency-direction → .jit/invariants.toml; @/gate/jit-validate, @/gate/cargo-ci, @/gate/docs-mechanical → .jit/gates.toml.\nGate evidence: cargo-ci pending, exit none; docs-mechanical pending, exit none; ancestry unavailable for both. Prior code-review failed, exit 1; F4/F5 are addressed. Read-only `jit validate a69e3988 --json` exited 0; cargo, clippy and tests were not run.\nTruncation recovery: Narrower path and hunk reads recovered relevant configuration, registry, validation, output, test and documentation evidence; unrelated merge-import statistics were excluded.\n\n1. **F6 — medium, blocking, issue-impact:** Pinned references added with `--skip-scan` bypass missing-image validation. [document.rs:610](/mnt/nvme/jit/agents/worktrees/agent-a69e3988/crates/jit/src/commands/document.rs:610) reuses their empty saved asset list. The separate link scanner handles `Tag::Link`, excluding images. Consequently, a pinned document containing `![diagram](missing.png)` produces no asset finding, contrary to REQ-05. Discover assets from the pinned content and capture their targets regardless of whether registration scanned them.\n\n2. **F7 — medium, blocking, issue-impact:** An invalid asset path silently suppresses every asset finding for a working-tree document. [document.rs:619](/mnt/nvme/jit/agents/worktrees/agent-a69e3988/crates/jit/src/commands/document.rs:619) converts discovery errors into an empty asset list. For example, `docs/ref.md` containing both `![escape](../../outside.png)` and `![missing](missing.png)` loses both checks: path resolution rejects the escape, and discovery’s `Result` collection discards the remaining assets. Report discovery failures and preserve checks for other targets.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Prior F4/F5 are addressed; pinned unscanned references and silently discarded asset-discovery errors still leave REQ-05 unmet.\",\"findings\":[{\"id\":\"F6\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Pinned references added with --skip-scan reuse an empty asset list, leaving missing images unchecked.\",\"file\":\"crates/jit/src/commands/document.rs\",\"line\":610,\"references\":[\"@/issue/a69e3988/requirement/REQ-05\"]},{\"id\":\"F7\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"An invalid asset path makes discovery fail and silently discards every asset check for the working-tree document.\",\"file\":\"crates/jit/src/commands/document.rs\",\"line\":619,\"references\":[\"@/issue/a69e3988/requirement/REQ-05\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
