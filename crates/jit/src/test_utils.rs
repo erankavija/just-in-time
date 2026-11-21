@@ -727,7 +727,6 @@ fn tree_sha256(root: &Path) -> Result<String> {
                 entries.insert(relative, TreeEntry::Directory);
                 visit(root, &path, entries)?;
             } else if metadata.is_file() {
-                #[cfg(unix)]
                 let mode = {
                     use std::os::unix::fs::PermissionsExt;
                     if metadata.permissions().mode() & 0o111 == 0 {
@@ -736,8 +735,6 @@ fn tree_sha256(root: &Path) -> Result<String> {
                         FileMode::Executable
                     }
                 };
-                #[cfg(not(unix))]
-                let mode = FileMode::Regular;
                 entries.insert(relative, TreeEntry::File(mode, fs::read(&path)?));
             } else {
                 bail!("fixture tree contains irregular entry {}", path.display());
@@ -783,7 +780,6 @@ fn hash_field(hasher: &mut Sha256, bytes: &[u8]) {
 /// of that descriptor until it execs, and exec of the file fails with `ETXTBSY`
 /// meanwhile. So the file ends up as an inode only a child process ever wrote:
 /// that child has exited, and no descriptor of this process ever named the inode.
-#[cfg(unix)]
 pub fn write_executable(path: &Path, contents: impl AsRef<[u8]>) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     fs::write(path, contents)?;
@@ -1228,8 +1224,7 @@ pub fn capture_repository_package(id: &str, destination: &Path) -> Result<Profil
     Ok(ProfilePackage::from_directory(destination)?)
 }
 
-/// Publish one captured file's declared mode, on the platforms that carry one.
-#[cfg(unix)]
+/// Publish one captured file's declared mode.
 fn set_captured_mode(path: &Path, mode: FileMode) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let bits = match mode {
@@ -1240,10 +1235,6 @@ fn set_captured_mode(path: &Path, mode: FileMode) -> Result<()> {
     Ok(())
 }
 
-#[cfg(not(unix))]
-fn set_captured_mode(_path: &Path, _mode: FileMode) -> Result<()> {
-    Ok(())
-}
 const SHIPPED_PACKAGE_ID: &str = "jit-default";
 
 /// The item-kind declarations `manifest` contributes, keyed by kind name.
@@ -1754,7 +1745,6 @@ pub fn linked_checkout_paths(
 
 #[cfg(test)]
 mod tests {
-    #[cfg(unix)]
     #[test]
     fn test_write_executable_runs_while_other_threads_fork() {
         use std::sync::atomic::{AtomicBool, Ordering};
@@ -2349,7 +2339,6 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_keyed_fixture_cache_root_refuses_non_ordinary_runtime_artifact() {
         use std::os::unix::fs::symlink;

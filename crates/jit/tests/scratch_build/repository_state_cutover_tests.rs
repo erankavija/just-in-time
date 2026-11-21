@@ -976,7 +976,7 @@ fn test_repository_state_writer_scan_flags_unclassified_writers_wherever_their_p
         scan_fragments(&[(
             "storage/lock.rs",
             "pub fn lock(path: &Path) {\n    std::fs::write(path.with_extension(\"lock.meta\"), b\"\").unwrap();\n    \
-             locker.lock_exclusive(path);\n}\n\n#[cfg(all(test, unix))]\nmod tests {\n    \
+             locker.lock_exclusive(path);\n}\n\n#[cfg(test)]\nmod tests {\n    \
              pub fn seed(path: &Path) {\n        std::fs::write(path, b\"\").unwrap();\n    }\n}\n\n\
              pub fn read(path: &Path) {\n    // std::fs::write(path, b\"\")\n}\n",
         )]),

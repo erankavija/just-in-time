@@ -615,15 +615,9 @@ mod tests {
             git_events_pattern(&PathBuf::from("glob*/query?/open[close]")),
             "glob\\*/query\\?/open\\[close\\]/events.jsonl"
         );
-        #[cfg(unix)]
         assert_eq!(
             git_events_pattern(&PathBuf::from(r"back\slash")),
             r"back\\slash/events.jsonl"
-        );
-        #[cfg(windows)]
-        assert_eq!(
-            git_events_pattern(&PathBuf::from(r"back\slash")),
-            "back/slash/events.jsonl"
         );
     }
     use crate::test_utils::file_executor;

@@ -7,13 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Output};
 use tempfile::TempDir;
 
-#[cfg(unix)]
 struct CheckerPath {
     _directory: TempDir,
     value: PathBuf,
 }
 
-#[cfg(unix)]
 fn checker_path_without_jq() -> CheckerPath {
     use std::os::unix::fs::symlink;
 
@@ -133,15 +131,9 @@ fn is_machine_local_path(path: &str) -> bool {
         )
 }
 
-#[cfg(unix)]
 fn is_executable(metadata: &fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
     metadata.permissions().mode() & 0o111 != 0
-}
-
-#[cfg(not(unix))]
-fn is_executable(_metadata: &fs::Metadata) -> bool {
-    false
 }
 
 fn snapshot_tree(root: &Path) -> BTreeMap<String, SnapshotEntry> {
@@ -313,7 +305,6 @@ fn test_profile_fresh_init_and_existing_apply_are_equivalent_without_git() {
     assert!(!fresh.root().join(".git").exists());
     assert!(!existing.root().join(".git").exists());
 
-    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let script_mode = fs::metadata(existing.root().join("contrib/gates/ai-review.sh"))
@@ -329,17 +320,6 @@ fn test_profile_fresh_init_and_existing_apply_are_equivalent_without_git() {
             prompt_mode & 0o111,
             0,
             "review prompt must not be executable"
-        );
-    }
-
-    #[cfg(windows)]
-    {
-        let permissions = fs::metadata(existing.root().join("contrib/gates/ai-review.sh"))
-            .unwrap()
-            .permissions();
-        assert!(
-            !permissions.readonly(),
-            "Windows preserves executable intent in the public plan, not a Unix mode bit"
         );
     }
 }
@@ -512,7 +492,6 @@ fn test_profile_application_contributes_workflow_invariants_to_scaffolded_regist
 }
 
 #[test]
-#[cfg(unix)]
 fn test_offline_public_cli_profile_reaches_implementation_ready_breakdown() {
     let repo = JitCli::uninitialised().unwrap();
     let checker_path = checker_path_without_jq();

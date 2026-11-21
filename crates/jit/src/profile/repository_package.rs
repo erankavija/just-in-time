@@ -1011,7 +1011,6 @@ mod tests {
     ///
     /// Derived from the manifest, so a newly declared live asset joins the
     /// executable-mode contract without an edit here.
-    #[cfg(unix)]
     fn live_asset_executable_declarations(package: &ProfilePackage) -> Vec<(&str, bool)> {
         package
             .model()
@@ -1027,7 +1026,6 @@ mod tests {
     ///
     /// Panics when a declared target is unreadable, since a declaration that
     /// cannot be compared against a file is not a declaration that holds.
-    #[cfg(unix)]
     fn executable_mode_mismatches<'a>(
         root: &Path,
         declarations: impl IntoIterator<Item = (&'a str, bool)>,
@@ -1044,7 +1042,6 @@ mod tests {
             .collect()
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_executable_mode_mismatches_is_empty_across_every_declared_live_asset() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1061,7 +1058,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     #[should_panic(expected = "failed to stat")]
     fn test_executable_mode_mismatches_panics_when_a_declared_target_is_absent() {
@@ -1073,7 +1069,6 @@ mod tests {
         let _ = executable_mode_mismatches(empty.path(), declarations);
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_executable_mode_mismatches_reports_a_permission_change_on_a_live_source() {
         use std::os::unix::fs::PermissionsExt;
@@ -1124,7 +1119,6 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_executable_mode_mismatches_reports_a_declaration_inverted_against_its_repository_file()
     {

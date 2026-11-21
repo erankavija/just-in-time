@@ -211,7 +211,6 @@ fn invoke_not_found(json: bool) -> Vec<Output> {
 
 /// `*`/5: an unreadable index exercises the filesystem-permission row through
 /// the top-level query path (rather than a handler-owned mutation response).
-#[cfg(unix)]
 fn invoke_permission_denied(json: bool) -> Vec<Output> {
     use std::os::unix::fs::PermissionsExt;
 
@@ -451,7 +450,6 @@ fn invoke_issue_status_pending_gate(json: bool) -> Vec<Output> {
 /// `find_server_binary` prefers a sibling of the current executable, so this
 /// fixture drives the public foreground dispatch without starting a long-lived
 /// server or relying on PATH.
-#[cfg(unix)]
 fn jit_with_exiting_server(cli: &JitCli, exit_code: i32) -> std::path::PathBuf {
     let bin_dir = cli.root().join("serve-fg-bin");
     fs::create_dir(&bin_dir).unwrap();
@@ -470,7 +468,6 @@ fn jit_with_exiting_server(cli: &JitCli, exit_code: i32) -> std::path::PathBuf {
 
 /// `jit serve --fg` reports a failing server child as `SERVER_EXITED`, carrying
 /// the child's status in `error.details`.
-#[cfg(unix)]
 fn invoke_serve_foreground_exit(json: bool) -> Vec<Output> {
     const CHILD_EXIT: i32 = 42;
 
@@ -707,7 +704,6 @@ row_bindings! {
     test_command_exit_codes_malformed_stored_record_emits_1: ("*", 1, false) => invoke_malformed_stored_record;
     test_command_exit_codes_invalid_argument_emits_2: ("*", 2, false) => invoke_invalid_argument;
     test_command_exit_codes_not_found_emits_3: ("*", 3, false) => invoke_not_found;
-    #[cfg(unix)]
     test_command_exit_codes_permission_denied_emits_5: ("*", 5, false) => invoke_permission_denied;
     test_command_exit_codes_unsupported_format_emits_10: ("*", 10, false) => invoke_unsupported_format;
     test_command_exit_codes_expired_lock_wait_emits_11: ("*", 11, false) => invoke_expired_lock_wait;
@@ -723,16 +719,14 @@ row_bindings! {
     test_command_exit_codes_enforcing_write_rule_emits_4: ("issue create", 4, false) => invoke_enforcing_write_rule;
     test_command_exit_codes_blocked_transition_emits_4: ("issue update, issue claim, issue claim-next", 4, false) => invoke_blocked_transition;
     test_command_exit_codes_issue_delete_unconfirmed_emits_2: ("issue delete", 2, false) => invoke_issue_delete_unconfirmed;
-    #[cfg(unix)]
     test_command_exit_codes_serve_foreground_exit_emits_1: ("serve", 1, false) => invoke_serve_foreground_exit;
     test_command_exit_codes_validate_findings_emits_4: ("validate", 4, true) => invoke_validate;
 }
 
 /// Guard: **every** projected row, exception and standard alike, has exactly one
 /// binding case in [`row_bindings!`]. A row added without a binding, or bound
-/// twice, fails here. Unix-only: the `*`/5 and `serve --fg` rows are bound by
-/// cases that need Unix permissions and shell scripts.
-#[cfg(unix)]
+/// twice, fails here. The `*`/5 and `serve --fg` rows are bound by cases
+/// that need file permissions and shell scripts.
 #[test]
 fn test_command_exit_codes_every_row_is_verified() {
     let mut bound: Vec<(String, i32)> = BOUND_ROWS

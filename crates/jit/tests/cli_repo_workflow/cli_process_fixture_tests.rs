@@ -30,7 +30,6 @@ fn test_commit_stages_the_whole_tree_into_head() {
     assert!(cli.git(["status", "--porcelain"]).unwrap().is_empty());
 }
 
-#[cfg(unix)]
 #[test]
 fn test_program_command_runs_named_program_in_repository_without_inherited_product_vars() {
     let cli = JitCli::uninitialised().unwrap();

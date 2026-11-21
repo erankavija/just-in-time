@@ -289,7 +289,7 @@ pub enum RepositoryEntry {
     Symlink {
         /// Exact link payload and its identity.
         target: CapturedBytes,
-        /// Normalized link mode where the platform exposes one.
+        /// Normalized link mode.
         mode: FileMode,
     },
     /// An occupant unsafe for semantic mutation.
@@ -298,7 +298,7 @@ pub enum RepositoryEntry {
         identity: EntryIdentity,
         /// Stable diagnostic.
         reason: String,
-        /// Normalized occupant mode where the platform exposes one.
+        /// Normalized occupant mode.
         mode: FileMode,
     },
 }
@@ -1286,7 +1286,7 @@ pub enum ExpectedPreimage {
         identity: EntryIdentity,
         /// Exact link payload.
         target: Vec<u8>,
-        /// Normalized link mode where the platform exposes one.
+        /// Normalized link mode.
         mode: FileMode,
     },
     /// An occupant unsafe for semantic mutation.
@@ -1295,7 +1295,7 @@ pub enum ExpectedPreimage {
         identity: EntryIdentity,
         /// Stable diagnostic.
         reason: String,
-        /// Normalized occupant mode where the platform exposes one.
+        /// Normalized occupant mode.
         mode: FileMode,
     },
 }
@@ -1551,9 +1551,9 @@ impl RepositoryDelta {
     /// (across roots, or within one root) can name one inode.
     ///
     /// Pure: it compares only identities already captured at the boundary (the
-    /// no-follow object identity — `dev:ino` on unix), never touching the
-    /// filesystem. On unix, equal captured identities mean one inode, so a
-    /// distinct file with identical content — a distinct inode, distinct object —
+    /// no-follow object identity — `dev:ino`), never touching the filesystem.
+    /// Equal captured identities mean one inode, so a distinct file with
+    /// identical content — a distinct inode, distinct object —
     /// is correctly not flagged. An `Absent` preimage carries no identity and thus
     /// cannot collide: two not-yet-created targets cannot share physical storage.
     /// A hard link introduced only after capture is a distinct, second-layer

@@ -164,7 +164,6 @@ fn test_read_capture_answers_a_capture_within_the_cap_entire() {
 }
 
 #[test]
-#[cfg(unix)]
 fn test_read_capture_head_omits_a_line_the_writer_has_not_finished() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("out");
@@ -277,7 +276,6 @@ fn test_serve_status_and_stop_not_running_payload_is_the_status_document() {
 }
 
 #[test]
-#[cfg(unix)]
 fn test_serve_status_and_stop_of_a_live_server_state_their_payloads() {
     let cli = JitCli::initialised().unwrap();
     let mut server = Command::new("sleep").arg("60").spawn().unwrap();
@@ -379,7 +377,6 @@ fn test_serve_stop_rejects_pid_zero_gracefully() {
 /// and a case here must not build one for itself: the build it would spawn has
 /// to take the cargo lock the build running this very test already holds, and
 /// nothing bounds that wait (jit:76a4bd21).
-#[cfg(unix)]
 fn server_binary_beside_jit(case: &str) -> Option<std::path::PathBuf> {
     let server_bin: std::path::PathBuf = jit_binary().with_file_name("jit-server");
     if !server_bin.exists() {
@@ -395,7 +392,6 @@ fn server_binary_beside_jit(case: &str) -> Option<std::path::PathBuf> {
 }
 
 /// Wall-clock ceiling for the whole daemonizing-start case below.
-#[cfg(unix)]
 const DAEMON_BUDGET: Duration = Duration::from_secs(80);
 
 /// The share of [`DAEMON_BUDGET`] spent waiting for `jit serve` to report.
@@ -403,14 +399,11 @@ const DAEMON_BUDGET: Duration = Duration::from_secs(80);
 /// Above the `commands::serve::startup_bound` the case's lowered
 /// `JIT_LOCK_TIMEOUT` produces, so a start that gives up on an unreachable
 /// server reports that itself rather than being cut off here.
-#[cfg(unix)]
 const DAEMON_START_BUDGET: Duration = Duration::from_secs(40);
 
 /// The share spent stopping the server the case started.
-#[cfg(unix)]
 const DAEMON_STOP_BUDGET: Duration = Duration::from_secs(10);
 
-#[cfg(unix)]
 const _: () = assert!(
     DAEMON_START_BUDGET.as_secs() + DAEMON_STOP_BUDGET.as_secs() <= DAEMON_BUDGET.as_secs(),
     "the daemonizing-start phase budgets must fit inside DAEMON_BUDGET"
@@ -424,7 +417,6 @@ const _: () = assert!(
 ///
 /// The process is killed and reaped if it has not finished by `deadline`, so no
 /// case here can hold a continuous-integration job open (jit:76a4bd21).
-#[cfg(unix)]
 fn run_jit_capturing(
     cli: &JitCli,
     args: &[&str],
@@ -456,7 +448,6 @@ fn run_jit_capturing(
 /// that exit — which is why `JIT_LOCK_TIMEOUT` is lowered here: it bounds how
 /// long that failure takes to arrive rather than deciding the case.
 #[test]
-#[cfg(unix)]
 fn test_serve_reports_a_started_server_only_once_it_answers() {
     use jit::commands::serve::is_serving_on_port;
 
@@ -521,7 +512,6 @@ fn test_serve_reports_a_started_server_only_once_it_answers() {
 }
 
 /// The body `GET <path>` answers on `port`, or `None` when the server does not.
-#[cfg(unix)]
 fn http_get(port: u16, path: &str) -> Option<String> {
     use std::io::Write;
     let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).ok()?;
@@ -535,7 +525,6 @@ fn http_get(port: u16, path: &str) -> Option<String> {
 /// `jit serve` from a linked checkout with no `.jit` serves the store its
 /// primary checkout mounts as its own Git repository.
 #[test]
-#[cfg(unix)]
 fn test_serve_from_linked_checkout_without_store_serves_the_primary_store_repository() {
     let Some(_server_bin) = server_binary_beside_jit("`jit serve` from a linked checkout") else {
         return;
@@ -591,7 +580,6 @@ fn test_serve_from_linked_checkout_without_store_serves_the_primary_store_reposi
 // ── foreground serve end-to-end ───────────────────────────────────────────────
 
 /// Extracts the port from a `Starting server on http://localhost:<port> …` line.
-#[cfg(unix)]
 fn parse_localhost_port(line: &str) -> Option<u16> {
     const MARK: &str = "http://localhost:";
     let rest = &line[line.find(MARK)? + MARK.len()..];
@@ -608,24 +596,19 @@ fn parse_localhost_port(line: &str) -> Option<u16> {
 /// case reaches a verdict inside it even on a host where the server never comes
 /// up at all — it cannot hold a continuous-integration job open until the job's
 /// own execution ceiling cancels it (jit:76a4bd21).
-#[cfg(unix)]
 const FG_BUDGET: Duration = Duration::from_secs(90);
 
 /// The share of [`FG_BUDGET`] spent waiting for the parent to announce its port.
-#[cfg(unix)]
 const FG_PORT_BUDGET: Duration = Duration::from_secs(20);
 
 /// The share spent polling for a first served HTTP response.
-#[cfg(unix)]
 const FG_SERVING_BUDGET: Duration = Duration::from_secs(20);
 
 /// The share spent killing the spawned process group and confirming it drained.
-#[cfg(unix)]
 const FG_TEARDOWN_BUDGET: Duration = Duration::from_secs(15);
 
 /// The phases have to fit inside the stated total, or the total is not the
 /// bound it claims to be.
-#[cfg(unix)]
 const _: () = assert!(
     FG_PORT_BUDGET.as_secs() + FG_SERVING_BUDGET.as_secs() + FG_TEARDOWN_BUDGET.as_secs()
         <= FG_BUDGET.as_secs(),
@@ -640,7 +623,6 @@ const _: () = assert!(
 /// daemonizing path in `commands::serve::start_server`), so it stays in the
 /// group this test creates for the `jit` parent. The shared PID guard also
 /// refuses the process-group sentinels (`@/inv/pid-safety`).
-#[cfg(unix)]
 fn kill_process_group(pgid: u32) -> nix::Result<()> {
     use nix::sys::signal::{kill, Signal};
     use nix::unistd::Pid;
@@ -666,7 +648,6 @@ fn kill_process_group(pgid: u32) -> nix::Result<()> {
 /// the group has drained, and teardown signals the whole spawned process group
 /// and then confirms the group drained.
 #[test]
-#[cfg(unix)]
 fn test_serve_fg_serves_when_child_runs_bootstrap_recovery() {
     use jit::commands::serve::is_serving_on_port;
     use std::os::unix::process::CommandExt;

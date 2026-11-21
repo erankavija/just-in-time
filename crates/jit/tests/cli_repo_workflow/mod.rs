@@ -10,7 +10,6 @@ mod external_data_root_tests;
 mod first_guess_residuals_test;
 mod format_compat_cli_tests;
 mod gate_preset_edit_tests;
-#[cfg(unix)]
 mod git_process_budget_tests;
 mod git_unavailable_tests;
 mod help_cross_reference_tests;

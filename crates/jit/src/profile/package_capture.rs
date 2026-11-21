@@ -430,7 +430,6 @@ target = "docs/guide.md"
     fn write_file(path: &Path, bytes: &[u8], executable: bool) {
         fs::create_dir_all(path.parent().expect("a file has a parent")).expect("create a parent");
         fs::write(path, bytes).expect("write a file");
-        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let mode = if executable { 0o755 } else { 0o644 };
@@ -639,7 +638,6 @@ target = "docs/guide.md"
     /// executable bit is set and cleared, and the bytes captured either side of
     /// the refusal are identical. A mode read from anywhere other than the
     /// source that supplied those bytes could not track that.
-    #[cfg(unix)]
     #[test]
     fn test_capture_package_tree_judges_the_mode_of_the_source_whose_bytes_it_captured() {
         use std::os::unix::fs::PermissionsExt;
@@ -702,7 +700,6 @@ target = "docs/guide.md"
 
     /// A declared target that is a symbolic link is refused rather than
     /// dereferenced, so a link cannot decide what a package carries.
-    #[cfg(unix)]
     #[test]
     fn test_capture_package_tree_refuses_a_declared_target_that_is_a_symlink() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -724,7 +721,6 @@ target = "docs/guide.md"
 
     /// A declared target reached through a link out of the worktree is refused,
     /// so nothing outside the repository reaches a package.
-    #[cfg(unix)]
     #[test]
     fn test_capture_package_tree_refuses_a_declared_target_resolving_outside_the_worktree() {
         let outside = TempDir::new().expect("a directory outside the worktree");

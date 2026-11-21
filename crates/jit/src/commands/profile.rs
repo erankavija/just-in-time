@@ -4474,7 +4474,6 @@ template = true
             absolute,
             PathBuf::from("vendor/./workflow/"),
         ];
-        #[cfg(unix)]
         let selectors = {
             std::os::unix::fs::symlink("vendor", temp.path().join("alias")).unwrap();
             let mut selectors = selectors;
@@ -4513,7 +4512,6 @@ template = true
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_select_profiles_refuses_a_symlink_alias_of_a_cached_package() {
         let (temp, _) = setup_test_repo().unwrap();
@@ -4538,7 +4536,6 @@ template = true
         ));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_select_profiles_refuses_a_directory_resolving_outside_the_worktree() {
         let (temp, _) = setup_test_repo().unwrap();

@@ -226,7 +226,6 @@ fn execute_command(
 ) -> Result<CommandExecutionResult> {
     let timeout = Duration::from_secs(timeout_seconds);
 
-    #[cfg(unix)]
     let mut cmd = {
         use std::os::unix::process::CommandExt;
         let mut c = Command::new("sh");
@@ -235,13 +234,6 @@ fn execute_command(
         // on timeout we can signal all descendants (e.g. test binaries spawned
         // by `cargo test`) as a group, not just the immediate shell process.
         c.process_group(0);
-        c
-    };
-
-    #[cfg(windows)]
-    let mut cmd = {
-        let mut c = Command::new("cmd");
-        c.arg("/C").arg(command);
         c
     };
 
@@ -367,14 +359,13 @@ fn poll_until<T>(
 }
 
 /// End a timed-out checker and reap its leader, returning the leader's exit
-/// code. On unix the process GROUP (PGID == child PID, from `process_group(0)`)
+/// code. The process group (PGID == child PID, from `process_group(0)`)
 /// receives `SIGTERM`, and receives `SIGKILL` only if a member is still running
 /// once `grace` has passed ([`crate::process::is_group_running`]).
 ///
 /// The leader stays unreaped until after the last group signal, so its PID,
 /// which is the group ID, cannot be recycled into an unrelated group while jit
-/// still signals it. Other platforms kill the leader alone.
-#[cfg(unix)]
+/// still signals it.
 fn terminate_process_group(
     child: &mut std::process::Child,
     grace: Duration,
@@ -396,15 +387,6 @@ fn terminate_process_group(
     } else {
         let _ = child.kill();
     }
-    Ok(child.wait().ok().and_then(|status| status.code()))
-}
-
-#[cfg(not(unix))]
-fn terminate_process_group(
-    child: &mut std::process::Child,
-    _grace: Duration,
-) -> Result<Option<i32>> {
-    let _ = child.kill();
     Ok(child.wait().ok().and_then(|status| status.code()))
 }
 
@@ -745,8 +727,6 @@ mod tests {
         .expect("command runs")
     }
 
-    // Linux: elsewhere a group is held for the whole grace period.
-    #[cfg(target_os = "linux")]
     #[test]
     fn test_execute_command_timeout_sends_a_termination_signal_the_checker_can_handle() {
         let start = Instant::now();
@@ -765,7 +745,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_execute_command_timeout_kills_a_group_still_alive_after_the_grace_period() {
         let (timeout, grace) = (Duration::from_secs(1), Duration::from_secs(1));
@@ -783,7 +762,6 @@ mod tests {
         assert!(result.termination.is_some());
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
     fn test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed() {
         let state_of = |pid: u32| {
@@ -851,7 +829,6 @@ mod tests {
         assert!(result.termination.is_none());
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
     fn test_execute_command_timeout_lets_the_checker_stop_a_descendant_in_its_own_group() {
         let result = run_command(
@@ -880,7 +857,6 @@ mod tests {
         assert!(result.termination.is_some());
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
     fn test_timeout_kills_process_group_and_does_not_deadlock() {
         // The command spawns a long-lived BACKGROUND grandchild that inherits the
@@ -1374,10 +1350,7 @@ mod tests {
         let mut env = HashMap::new();
         env.insert("TEST_VAR".to_string(), "test_value".to_string());
 
-        #[cfg(unix)]
         let command = "echo $TEST_VAR";
-        #[cfg(windows)]
-        let command = "echo %TEST_VAR%";
 
         let checker = GateChecker::Exec {
             command: command.to_string(),

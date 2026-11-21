@@ -4747,7 +4747,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     /// starts first and publishes after a later-started B, and attestation A
     /// retries its publication after a concurrent attestation B. The latest-run
     /// view must select what readiness reflects, the last publication.
-    #[cfg(unix)]
     #[test]
     fn test_get_last_gate_runs_for_issue_follows_publication_order_across_run_kinds() {
         use crate::commands::test_helpers::{memory_executor, with_open_race, SessionRaceAction};
@@ -5580,7 +5579,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert!(!issue.gates_required.contains(&gate_key));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_lifecycle_precheck_records_one_moved_run_when_checker_mutates_repository() {
         let taxonomy = crate::test_taxonomy::test_taxonomy();
@@ -5636,7 +5634,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_claim_with_oversized_later_precheck_prompt_refuses_before_any_precheck_runs() {
         let taxonomy = crate::test_taxonomy::test_taxonomy();
@@ -5814,7 +5811,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_eq!(paths, expected);
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_records_inputs_moved_when_its_checker_changes_an_owned_document() {
         let (_repo, executor, issue_id, document) = seed_owned_document_repository();
@@ -5837,7 +5833,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_claim_records_a_moved_precheck_run_when_its_checker_changes_an_owned_document() {
         let (_repo, executor, issue_id, document) = seed_owned_document_repository();
@@ -6368,7 +6363,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_records_inputs_moved_without_reexecuting_when_prompt_changes_during_checker()
     {
@@ -6414,7 +6408,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_records_pre_run_verdict_when_issue_changes_during_checker() {
         let taxonomy = crate::test_taxonomy::test_taxonomy();
@@ -6465,7 +6458,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_records_pre_run_verdict_when_direct_dependency_changes() {
         let taxonomy = crate::test_taxonomy::test_taxonomy();
@@ -6529,7 +6521,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_records_pre_run_verdict_when_gate_registry_changes_during_checker() {
         // The evaluated gate's own definition, then another registered gate.
@@ -6587,7 +6578,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_never_retargets_resolved_id_after_replacement() {
         let taxonomy = crate::test_taxonomy::test_taxonomy();
@@ -6659,7 +6649,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .is_empty());
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_classifies_named_run_drift_but_not_unrelated_run() {
         let taxonomy = crate::test_taxonomy::test_taxonomy();
@@ -6770,7 +6759,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_reuses_checker_result_after_apply_only_conflict() {
         let executor = setup();
@@ -6835,7 +6823,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_records_one_run_and_event_when_inputs_move_during_checker() {
         let taxonomy = crate::test_taxonomy::test_taxonomy();
@@ -6902,7 +6889,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_check_gate_records_failing_verdict_and_findings_when_inputs_move_during_checker() {
         let taxonomy = crate::test_taxonomy::test_taxonomy();

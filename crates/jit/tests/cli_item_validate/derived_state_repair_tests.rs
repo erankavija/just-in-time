@@ -43,13 +43,10 @@ fn file_snapshot(root: &Path) -> BTreeMap<PathBuf, FileState> {
             if path.is_dir() {
                 visit(root, &path, files);
             } else {
-                #[cfg(unix)]
                 let executable = {
                     use std::os::unix::fs::PermissionsExt;
                     fs::metadata(&path).unwrap().permissions().mode() & 0o111 != 0
                 };
-                #[cfg(not(unix))]
-                let executable = false;
                 files.insert(
                     relative.to_path_buf(),
                     FileState {
@@ -106,7 +103,6 @@ fn test_cli_validate_fix_preserves_malformed_rules_validation_classification() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn test_cli_validate_fix_preserves_permission_error_classification() {
     use std::os::unix::fs::PermissionsExt;

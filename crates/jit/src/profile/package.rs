@@ -1359,14 +1359,14 @@ name = "NAME"
             Err(ProfilePackageError::UnsafePath { .. })
         ));
 
-        let windows_absolute = manifest_text().replace(
+        let prefixed_absolute = manifest_text().replace(
             "target = \"docs/workflow.txt\"",
             "target = \"C:/outside.txt\"",
         );
         let mut files = package().files.clone();
         files.insert(
             MANIFEST_FILE_NAME.to_string(),
-            windows_absolute.into_bytes(),
+            prefixed_absolute.into_bytes(),
         );
         assert!(matches!(
             validated_package(files),
@@ -1670,7 +1670,6 @@ name = "NAME"
         ));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_from_directory_rejects_an_entry_that_is_not_a_regular_file() {
         let temp = TempDir::new().unwrap();
@@ -1693,7 +1692,6 @@ name = "NAME"
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_from_directory_rejects_an_entry_escaping_the_package_root() {
         let temp = TempDir::new().unwrap();
@@ -1716,7 +1714,6 @@ name = "NAME"
         ));
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_from_directory_rejects_a_symlinked_package_source_root() {
         let temp = TempDir::new().unwrap();
@@ -1735,7 +1732,6 @@ name = "NAME"
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_from_directory_rejects_an_executable_asset_without_a_manifest_declaration() {
         use std::os::unix::fs::PermissionsExt;
@@ -1756,7 +1752,6 @@ name = "NAME"
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_regular_entry_refuses_a_name_relinked_outward_after_it_was_listed() {
         let temp = TempDir::new().unwrap();
@@ -1802,7 +1797,6 @@ name = "NAME"
     /// A read that waits for something is a defect these tests have to be able
     /// to observe: on its own thread it becomes an assertable `None` instead of
     /// a suite that never ends.
-    #[cfg(unix)]
     fn read_within(
         budget: std::time::Duration,
         read: impl FnOnce() -> Result<(Vec<u8>, bool), ProfilePackageError> + Send + 'static,
@@ -1812,7 +1806,6 @@ name = "NAME"
         receiver.recv_timeout(budget).ok()
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_regular_entry_refuses_a_name_replaced_by_a_pipe_after_it_was_listed() {
         let temp = TempDir::new().unwrap();
@@ -1852,7 +1845,6 @@ name = "NAME"
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_regular_entry_returns_a_multi_megabyte_regular_file_whole() {
         // The non-blocking open must be inert for the regular files a package
@@ -1879,7 +1871,6 @@ name = "NAME"
         assert!(!executable);
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_read_regular_entry_refuses_a_name_replaced_by_a_socket_after_it_was_listed() {
         let temp = TempDir::new().unwrap();
