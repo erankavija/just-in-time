@@ -1040,6 +1040,7 @@ mod tests {
     mod dependency_add_tests {
         use super::*;
         use proptest::prelude::*;
+        use proptest::test_runner::TestRunner;
 
         fn effects<'a>(
             graph: &DependencyGraph<'a, TestNode>,
@@ -1052,26 +1053,6 @@ mod tests {
                 |id| graph.present_dependencies(id),
                 |id| graph.dependents_of(id).map(GraphNode::id),
             )
-        }
-
-        #[test]
-        fn test_dependency_add_distinguishes_paths_from_the_source_to_a_sink() {
-            for (a_child, c_child, implied) in [("b", "d", true), ("d", "b", false)] {
-                let nodes = [
-                    TestNode::new("u", vec!["a"]),
-                    TestNode::new("a", vec![a_child]),
-                    TestNode::new("b", vec!["v"]),
-                    TestNode::new("v", vec![]),
-                    TestNode::new("p", vec!["c"]),
-                    TestNode::new("c", vec![c_child]),
-                    TestNode::new("d", vec!["q"]),
-                    TestNode::new("q", vec![]),
-                ];
-                let graph = DependencyGraph::new(&nodes.iter().collect::<Vec<_>>());
-                let effects = effects(&graph, &nodes[0].id, &[&nodes[3].id]);
-                let effect = effects.into_iter().next().unwrap();
-                assert_eq!(effect.unwrap().implied, implied);
-            }
         }
 
         fn requests() -> impl Strategy<Value = (Vec<u32>, usize, u32)> {
@@ -1113,49 +1094,92 @@ mod tests {
             prop_oneof![arbitrary, overlapping]
         }
 
-        proptest! {
-            #[test]
-            fn test_dependency_add_matches_whole_graph_redundancy_and_exact_shadow_attribution(
-                (masks, source, requested) in requests()
-            ) {
-                let nodes = dag_from_masks(&masks);
-                let original = DependencyGraph::new(&nodes.iter().collect::<Vec<_>>());
-                let ranks = original.dependency_ranks().unwrap();
-                let reduced: Vec<_> = nodes.iter().map(|node| TestNode {
+        /// Checks one request against whole-graph redundancy and shadow attribution.
+        fn check_request(
+            masks: &[u32],
+            source: usize,
+            requested: u32,
+        ) -> Result<(), TestCaseError> {
+            let nodes = dag_from_masks(masks);
+            let original = DependencyGraph::new(&nodes.iter().collect::<Vec<_>>());
+            let ranks = original.dependency_ranks().unwrap();
+            let reduced: Vec<_> = nodes
+                .iter()
+                .map(|node| TestNode {
                     id: node.id.clone(),
                     deps: ids(&original.compute_transitive_reduction(&node.id, &ranks)),
-                }).collect();
-                let graph = DependencyGraph::new(&reduced.iter().collect::<Vec<_>>());
-                let u = &reduced[source];
-                let direct: HashSet<_> = u.dependencies().collect();
-                let targets: Vec<_> = (0..source)
-                    .filter(|i| requested & (1 << i) != 0 && !direct.contains(&reduced[*i].id))
-                    .map(|i| &reduced[i].id).collect();
-                let mut final_nodes = reduced.clone();
-                final_nodes[source].deps.extend(targets.iter().copied().cloned());
-                let final_graph = DependencyGraph::new(&final_nodes.iter().collect::<Vec<_>>());
-                let redundant: HashSet<_> = final_graph.find_redundant_edges().unwrap()
-                    .map(|(from, to)| (from.id.clone(), to.id.clone())).collect();
-                let mut found = HashSet::new();
-                let effects = effects(&graph, &u.id, &targets);
-                prop_assert_eq!(effects.len(), targets.len());
-                for (target, effect) in targets.iter().zip(effects) {
-                    let effect = effect.unwrap();
-                    let requested_edge = (u.id.clone(), (*target).clone());
-                    prop_assert_eq!(effect.implied, redundant.contains(&requested_edge));
-                    if effect.implied {
-                        found.insert(requested_edge);
-                    }
-                    let closure: HashSet<_> = graph.get_transitive_dependencies(target).into_iter()
-                        .map(|node| &node.id).chain([*target]).collect();
-                    let expected: HashSet<_> = redundant.iter().filter(|(from, to)|
-                        (from != &u.id || direct.contains(to)) && closure.contains(to)).cloned().collect();
-                    let shadows: HashSet<_> = effect.shadowed.into_iter().collect();
-                    prop_assert_eq!(&shadows, &expected);
-                    found.extend(shadows);
+                })
+                .collect();
+            let graph = DependencyGraph::new(&reduced.iter().collect::<Vec<_>>());
+            let u = &reduced[source];
+            let direct: HashSet<_> = u.dependencies().collect();
+            let targets: Vec<_> = (0..source)
+                .filter(|i| requested & (1 << i) != 0 && !direct.contains(&reduced[*i].id))
+                .map(|i| &reduced[i].id)
+                .collect();
+            let mut final_nodes = reduced.clone();
+            final_nodes[source]
+                .deps
+                .extend(targets.iter().copied().cloned());
+            let final_graph = DependencyGraph::new(&final_nodes.iter().collect::<Vec<_>>());
+            let redundant: HashSet<_> = final_graph
+                .find_redundant_edges()
+                .unwrap()
+                .map(|(from, to)| (from.id.clone(), to.id.clone()))
+                .collect();
+            let mut found = HashSet::new();
+            let effects = effects(&graph, &u.id, &targets);
+            prop_assert_eq!(effects.len(), targets.len());
+            for (target, effect) in targets.iter().zip(effects) {
+                let effect = effect.unwrap();
+                let requested_edge = (u.id.clone(), (*target).clone());
+                prop_assert_eq!(effect.implied, redundant.contains(&requested_edge));
+                if effect.implied {
+                    found.insert(requested_edge);
                 }
-                prop_assert_eq!(found, redundant);
+                let closure: HashSet<_> = graph
+                    .get_transitive_dependencies(target)
+                    .into_iter()
+                    .map(|node| &node.id)
+                    .chain([*target])
+                    .collect();
+                let expected: HashSet<_> = redundant
+                    .iter()
+                    .filter(|(from, to)| {
+                        (from != &u.id || direct.contains(to)) && closure.contains(to)
+                    })
+                    .cloned()
+                    .collect();
+                let shadows: HashSet<_> = effect.shadowed.into_iter().collect();
+                prop_assert_eq!(&shadows, &expected);
+                found.extend(shadows);
             }
+            prop_assert_eq!(found, redundant);
+            Ok(())
+        }
+
+        /// Counterexamples to an implementation that ignores the source's
+        /// descendants, as `(masks, source, requested)` over two reduced graphs:
+        /// `u -> a -> b -> v` beside `p -> c -> d -> q` makes `u -> v` redundant;
+        /// `u -> a -> d -> q` beside `p -> c -> b -> v` leaves it valid.
+        const SINK_PATH_CASES: [([u32; 8], usize, u32); 2] = [
+            ([0, 1, 2, 0, 8, 16, 32, 4], 7, 1),
+            ([0, 1, 2, 4, 0, 16, 32, 64], 7, 1),
+        ];
+
+        #[test]
+        fn test_dependency_add_matches_whole_graph_redundancy_and_exact_shadow_attribution() {
+            SINK_PATH_CASES
+                .iter()
+                .try_for_each(|(masks, source, requested)| {
+                    check_request(masks, *source, *requested)
+                })
+                .unwrap();
+            TestRunner::default()
+                .run(&requests(), |(masks, source, requested)| {
+                    check_request(&masks, source, requested)
+                })
+                .unwrap();
         }
     }
 
