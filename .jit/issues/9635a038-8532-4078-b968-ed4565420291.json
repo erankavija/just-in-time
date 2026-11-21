@@ -1,9 +1,10 @@
 {
-  "assignee": null,
+  "assignee": "agent:graph-lead",
+  "claimed_at": "2026-11-21T23:33:38.735740067Z",
   "context": {},
   "created_at": "2026-11-21T23:32:45.050641727Z",
   "dependencies": [],
-  "description": "`--help` prints each command's example block as one run-on line, so the text an agent reads after a failed invocation shows no usable example.\n\n## Background\n\n`crates/jit/src/cli.rs` writes examples as consecutive `///   jit ...` doc-comment lines. clap reflows a doc comment's paragraph into one line unless the item preserves its line breaks, and no item in `cli.rs` does. `jit gate status --help` prints `jit gate status <ISSUE_ID> <GATE_KEY> jit gate status <ISSUE_ID> --gate <GATE_KEY>` on one line. The friction audit (investigation of epic a03fc676) counted 91 such example lines and found `--help` is the call agents make right after a failure.\n\n## Success Criteria\n\n- [hard] REQ-01: In the `--help` output of every command and subcommand, each example invocation written on its own source line is printed on its own line.\n- [hard] REQ-02: One test walks the whole command tree and fails when any help text contains two example invocations on one line, so a new command cannot regress.\n- [hard] REQ-03: Prose paragraphs in help text still reflow to the terminal width.\n\n## Notes\n\n- One mechanism for the whole tree is preferred over a per-item attribute repeated on every command (`@/charter/D-18`).\n- Found by the friction-audit lead.\n",
+  "description": "`--help` prints each command's example block as one run-on line, so the text an agent reads after a failed invocation shows no usable example.\n\n## Background\n\n`crates/jit/src/cli.rs` writes examples as consecutive `///   jit ...` doc-comment lines. clap reflows a doc comment's paragraph into one line unless the item preserves its line breaks, and no item in `cli.rs` does. `jit gate status --help` prints `jit gate status <ISSUE_ID> <GATE_KEY> jit gate status <ISSUE_ID> --gate <GATE_KEY>` on one line. The friction audit (investigation of epic a03fc676) counted 91 such example lines and found `--help` is the call agents make right after a failure.\n\n## Success Criteria\n\n- [hard] REQ-01: In the `--help` output of every command and subcommand, each example invocation written on its own source line is printed on its own line.\n- [hard] REQ-02: One test walks the whole command tree and fails when any help text contains two example invocations on one line, so a new command cannot regress.\n- [hard] REQ-03: Steward amendment 2026-11-22: each prose paragraph in help text still prints as one unbroken line, as it does today (clap's `wrap_help` feature is off and stays off); no manifest changes.\n\n## Notes\n\n- One mechanism for the whole tree is preferred over a per-item attribute repeated on every command (`@/charter/D-18`).\n- Found by the friction-audit lead.\n\n",
   "documents": [],
   "first_ready_at": "2026-11-21T23:32:45.050641727Z",
   "gates_required": [
@@ -17,7 +18,7 @@
     "milestone:v1.0"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Help output prints each example invocation on its own line",
-  "updated_at": "2026-11-21T23:32:45.050641727Z"
+  "updated_at": "2026-11-21T23:35:46.543408923Z"
 }
