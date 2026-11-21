@@ -36,12 +36,9 @@ impl DocumentReading {
     }
 }
 
-const EXTERNAL_URL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
-const EXTERNAL_URL_WORKERS: usize = 4;
-
 /// Bounds for one document reference edit, which mutates one named issue while
-/// also reading the document and its assets: the shared issue-mutation bounds
-/// at the depth those worktree paths reach.
+/// also reading the document: the shared issue-mutation bounds at the depth
+/// that worktree path reaches.
 fn document_capture_budget() -> crate::repository_state::CaptureBudget {
     crate::repository_state::CaptureBudget {
         max_depth: 8,
@@ -54,26 +51,14 @@ struct DerivedDocumentMutation<T> {
     intents: Vec<crate::repository_state::MutationIntent>,
 }
 
-struct CapturedDocumentScan {
-    format: Option<String>,
-    assets: Vec<crate::document::Asset>,
-    required_paths: std::collections::BTreeSet<crate::repository_state::VirtualPath>,
-    warning: Option<DocumentScanWarning>,
-}
-
-enum DocumentScanWarning {
-    Missing(String),
-    Failed(String),
-}
-
 enum DocumentScanSource {
     Worktree(crate::repository_state::VirtualPath),
     Pinned { revision: String, path: String },
 }
 
-/// Capture bounds for one link check: each pinned reference's content, plus the
-/// kinds of every reference and of the assets and link targets a pinned
-/// reference names at its commit.
+/// Capture bounds for one link check: the content of each reference that
+/// resolves at a revision, plus the kinds of every reference and of the assets
+/// and link targets that content names at its revision.
 const LINK_CHECK_CAPTURE_BUDGET: crate::repository_state::CaptureBudget =
     crate::repository_state::CaptureBudget {
         max_listings: 0,
@@ -83,24 +68,47 @@ const LINK_CHECK_CAPTURE_BUDGET: crate::repository_state::CaptureBudget =
 
 /// One document reference as the link checker read it at the version it names.
 enum CheckedDocument {
-    /// The reference's file does not exist at that version.
-    Unresolved(crate::document::UnresolvedDocumentReference),
-    /// An unpinned reference, whose neighbourhood the working tree answers for.
+    /// The reference's file does not exist at that version: the
+    /// document-reference pass's finding.
+    Unresolved,
+    /// The working tree holds the file, and answers for its neighbourhood.
     WorkingTree,
-    /// A commit-pinned reference, read at its commit.
-    Pinned(PinnedDocumentReading),
+    /// The file resolves at a revision: a pin, or `HEAD` for an unpinned
+    /// reference the working tree lacks. It and its neighbourhood are read
+    /// there.
+    AtRevision(RevisionDocumentReading),
 }
 
-/// A pinned document's content and neighbourhood, read at its commit.
-struct PinnedDocumentReading {
+/// The links and assets a document's content names.
+#[derive(Clone)]
+struct ScannedContent {
     links: Vec<crate::document::InternalLink>,
+    assets: Vec<crate::document::AssetReference>,
+}
+
+impl ScannedContent {
+    /// Scan `content` of the document at `path`.
+    fn of(path: &str, content: &str) -> Self {
+        Self {
+            links: crate::document::LinkValidator::scan_links(content),
+            assets: crate::document::discover_assets(
+                &crate::document::AdapterRegistry::with_builtins(),
+                std::path::Path::new(path),
+                content,
+            ),
+        }
+    }
+}
+
+/// A document's content and neighbourhood, read at the revision it resolves at.
+struct RevisionDocumentReading {
+    scanned: std::result::Result<ScannedContent, String>,
     target_kinds:
         std::collections::BTreeMap<std::path::PathBuf, crate::document::DocumentTargetKind>,
-    scan_error: Option<String>,
 }
 
-impl PinnedDocumentReading {
-    /// Captured kind of `path` at the pinned commit.
+impl RevisionDocumentReading {
+    /// Captured kind of `path` at the revision.
     ///
     /// Answers only for the assets and link targets the capture requested; any
     /// other path is reported absent rather than read from the working tree.
@@ -109,23 +117,6 @@ impl PinnedDocumentReading {
             .get(path)
             .copied()
             .unwrap_or(crate::document::DocumentTargetKind::Missing)
-    }
-
-    /// The internal links the pinned content names, or why it could not be
-    /// scanned.
-    fn links(&self) -> std::result::Result<Vec<crate::document::InternalLink>, String> {
-        match &self.scan_error {
-            Some(message) => Err(message.clone()),
-            None => Ok(self.links.clone()),
-        }
-    }
-}
-
-impl DocumentScanWarning {
-    fn message(&self) -> &str {
-        match self {
-            Self::Missing(message) | Self::Failed(message) => message,
-        }
     }
 }
 
@@ -150,12 +141,11 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         commit: Option<&str>,
         label: Option<&str>,
         doc_type: Option<&str>,
-        skip_scan: bool,
     ) -> Result<(DocumentAddResult, Vec<String>)>
     where
         S: crate::storage::RepositoryStateStore,
     {
-        self.publish_document_add(issue_id, path, commit, label, doc_type, skip_scan)
+        self.publish_document_add(issue_id, path, commit, label, doc_type)
     }
 
     /// Each of `issues` paired with its document listing, read from one image
@@ -290,9 +280,6 @@ impl<S: IssueStore> DocumentOps<'_, S> {
     }
 
     /// Add or refresh one document reference from a coherent repository image.
-    /// Asset discovery may expand the capture once; a changed document that
-    /// reveals additional assets restarts from a fresh session.
-    #[allow(clippy::too_many_arguments)]
     fn publish_document_add(
         &self,
         issue_id: &IssueId,
@@ -300,7 +287,6 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         commit: Option<&str>,
         label: Option<&str>,
         doc_type: Option<&str>,
-        skip_scan: bool,
     ) -> Result<(DocumentAddResult, Vec<String>)>
     where
         S: crate::storage::RepositoryStateStore,
@@ -332,20 +318,11 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         let context = super::production_mutation_context();
 
         with_mutation_session(&self.exec.storage, &layout, "document add", |session| {
-            let initial_paths = BTreeSet::from([VirtualPath::CONFIG, issue_path.clone()]);
-            let initial_spec = if skip_scan {
-                document_capture_spec(initial_paths)?
-            } else {
-                document_scan_capture_spec(initial_paths, &source, &BTreeSet::new())?
-            };
-            let Some(image) = capture_discovering(session, initial_spec, |image, spec| {
-                if skip_scan {
-                    return Ok(());
-                }
-                let scan = scan_document_source(image, path, &source)?;
-                discover_scan_assets(spec, &source, &scan.required_paths)
-            })?
-            else {
+            let spec = document_scan_capture_spec(
+                BTreeSet::from([VirtualPath::CONFIG, issue_path.clone()]),
+                &source,
+            )?;
+            let Some(image) = capture_or_retry(session.capture(spec))? else {
                 return Ok(SessionStep::Retry);
             };
             let config = crate::repository_state::assemble_config(&image)?;
@@ -356,28 +333,10 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             )?;
             let issue = captured_issue(&image, &issue_path, issue_id)?;
             refuse_owned_reference(&issue, &config, &document_path)?;
-            let scan = if skip_scan {
-                CapturedDocumentScan::empty()
-            } else {
-                scan_document_source(&image, path, &source)?
-            };
-            let scan = hydrate_document_scan(&image, &source, scan)?;
+            let format = detect_document_format(&image, path, &source)?;
 
-            let derived = derive_document_add(
-                issue,
-                path,
-                commit,
-                label,
-                doc_type,
-                scan.format,
-                scan.assets,
-            );
-            let mut warnings = lease_warnings;
-            warnings.extend(
-                scan.warning
-                    .as_ref()
-                    .map(|warning| warning.message().to_string()),
-            );
+            let derived = derive_document_add(issue, path, commit, label, doc_type, format);
+            let warnings = lease_warnings;
             if derived.intents.is_empty() {
                 return Ok(SessionStep::Done((derived.outcome, warnings)));
             }
@@ -533,76 +492,49 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         self.exec.storage.read_path_bytes(path, at_commit)
     }
 
-    fn validate_external_url(agent: &ureq::Agent, url: &str) -> bool {
-        agent.head(url).call().is_ok_and(|response| {
-            response.status().is_success() || response.status().is_redirection()
-        })
-    }
-
-    /// Check document links and assets for validity
+    /// The broken internal links and missing local assets of every document
+    /// `issues` own or reference: the document-link findings `jit validate`
+    /// reports, each naming its document and target.
     ///
-    /// Every reference is checked at the version it names: a commit-pinned
-    /// reference at its commit — its file, its assets, and its internal links
-    /// alike — and an unpinned reference in the working tree. Reference
-    /// resolution shares the rule whole-repository validation applies
-    /// ([`resolve_document_reference`](crate::document::resolve_document_reference)),
-    /// so the two commands classify a reference the same way.
-    ///
-    /// A pin is a claim about Git history. Where Git cannot resolve it the
-    /// reference is reported unresolved, carrying the capture boundary's reason;
-    /// unpinned references still resolve from the working tree, so link checking
-    /// stays usable in a repository without Git (`@/charter/D-4`).
-    pub fn check_document_links(
+    /// Every reference is checked at the version it resolves at
+    /// ([`resolve_document_reference`](crate::document::resolve_document_reference)):
+    /// a commit-pinned reference at its commit, and an unpinned reference in the
+    /// working tree, else at `HEAD`. Its links and assets are scanned from that
+    /// one content and their targets judged at that version.
+    /// A reference whose file does not resolve is the document-reference pass's
+    /// finding, not this one's. A finding on a terminal issue's document is a
+    /// warning: that document is history. Each document path resolves through
+    /// [`locate_document`](crate::storage::document_location::locate_document),
+    /// so a link from a separate store into the code checkout resolves there.
+    pub(crate) fn document_link_findings(
         &self,
-        scope: &crate::domain::issue_scope::IssueScope<crate::domain::identity::IssueId>,
-    ) -> Result<crate::commands::LinkCheckResult>
+        issues: Vec<crate::domain::Issue>,
+    ) -> Result<Vec<crate::validation::report::ReportFinding>>
     where
         S: crate::storage::RepositoryStateStore,
     {
-        use crate::document::{AssetType, LinkValidationResult, LinkValidator};
-        use crate::domain::issue_scope::{select_issues, IssueScope};
+        use crate::declarations::rules::Severity;
+        use crate::document::{
+            AssetLocation, DocumentTargetKind, LinkValidationResult, LinkValidator,
+        };
         use crate::storage::git::GitObjectType;
+        use crate::validation::report::{BuiltInPass, ReportFinding};
         use std::path::PathBuf;
 
         let layout = self.exec.require_layout()?;
-
-        // Read only the named issue for a single-issue scope.
-        let issues = match scope {
-            IssueScope::All | IssueScope::Label { .. } => self.exec.storage.list_issues()?,
-            IssueScope::Issue(issue_id) => vec![self.exec.storage.load_issue(issue_id)?],
-        };
-
-        // Every document in scope, owned or referenced, is checked and tracked.
-        let documented = self.with_issue_documents(select_issues(&issues, scope))?;
+        let documented = self.with_issue_documents(issues)?;
         let all_documents = documented
             .iter()
             .flat_map(|(issue, documents)| {
                 documents
                     .iter()
-                    .map(move |listed| (issue.id.clone(), &listed.document))
+                    .map(move |listed| (issue, &listed.document))
             })
             .collect::<Vec<_>>();
-        let all_document_paths = all_documents
-            .iter()
-            .map(|(_, document)| PathBuf::from(&document.path))
-            .collect::<Vec<_>>();
-
         if all_documents.is_empty() {
-            return Ok(crate::commands::LinkCheckResult {
-                valid: true,
-                errors: Vec::new(),
-                link_warnings: Vec::new(),
-                scope: scope.to_string(),
-                summary: crate::commands::LinkCheckSummary {
-                    total_documents: 0,
-                    valid: 0,
-                    errors: 0,
-                    warnings: 0,
-                },
-            });
+            return Ok(Vec::new());
         }
 
-        // Create link validator
         let link_validator = LinkValidator::new(
             {
                 let paths = self.exec.require_worktree_paths()?.clone();
@@ -614,25 +546,50 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                         .map(|location| location.file)
                 })
             },
-            all_document_paths,
+            all_documents
+                .iter()
+                .map(|(_, document)| PathBuf::from(&document.path))
+                .collect(),
         );
-
+        let references = all_documents
+            .iter()
+            .map(|(issue, document)| (issue.id.clone(), *document))
+            .collect::<Vec<_>>();
         // Read every reference at the version it names, before any classification.
         let readings =
-            self.read_documents_at_named_versions(&layout, &all_documents, &link_validator)?;
+            self.read_documents_at_named_versions(&layout, &references, &link_validator)?;
 
         let in_worktree = |path: &std::path::Path| {
             path.to_str()
                 .and_then(|path| self.locate_document(path).ok())
                 .is_some_and(|location| location.file.exists())
         };
-        let committed_assets = all_documents
+        // Each resolved reference's content, scanned once at the version it
+        // resolves at: the image holds a revision's bytes, and the working tree
+        // is read here.
+        let scans = all_documents
+            .iter()
+            .zip(&readings)
+            .map(|((_, document), reading)| match reading {
+                CheckedDocument::Unresolved => None,
+                CheckedDocument::AtRevision(reading) => Some(reading.scanned.clone()),
+                CheckedDocument::WorkingTree => Some(
+                    self.locate_document(&document.path)
+                        .map_err(|error| error.to_string())
+                        .and_then(|location| {
+                            std::fs::read_to_string(location.file)
+                                .map_err(|error| error.to_string())
+                        })
+                        .map(|content| ScannedContent::of(&document.path, &content)),
+                ),
+            })
+            .collect::<Vec<_>>();
+        let committed_assets = scans
             .iter()
             .zip(&readings)
             .filter(|(_, reading)| matches!(reading, CheckedDocument::WorkingTree))
-            .flat_map(|((_, document), _)| &document.assets)
-            .filter(|asset| asset.asset_type == AssetType::Local)
-            .filter_map(|asset| asset.resolved_path.as_ref())
+            .filter_map(|(scan, _)| scan.as_ref()?.as_ref().ok())
+            .flat_map(|scan| local_asset_targets(&scan.assets))
             .filter(|path| !in_worktree(path))
             .filter_map(|path| {
                 let git = self.locate_document(path.to_str()?).ok()?.git?;
@@ -669,222 +626,105 @@ impl<S: IssueStore> DocumentOps<'_, S> {
             .flatten()
             .collect::<std::collections::BTreeSet<_>>();
 
-        let mut urls = all_documents
-            .iter()
-            .zip(&readings)
-            .filter(|(_, reading)| !matches!(reading, CheckedDocument::Unresolved(_)))
-            .flat_map(|((_, document), _)| &document.assets)
-            .filter(|asset| asset.asset_type == AssetType::External)
-            .map(|asset| asset.original_path.as_str())
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .map(|url| (url, false))
-            .collect::<Vec<_>>();
-        let agent = ureq::Agent::new_with_config(
-            ureq::Agent::config_builder()
-                .timeout_global(Some(EXTERNAL_URL_TIMEOUT))
-                .build(),
-        );
-        let chunk_size = urls.len().div_ceil(EXTERNAL_URL_WORKERS).max(1);
-        std::thread::scope(|scope| {
-            urls.chunks_mut(chunk_size).for_each(|urls| {
-                let agent = &agent;
-                scope.spawn(move || {
-                    urls.iter_mut().for_each(|(url, reachable)| {
-                        *reachable = Self::validate_external_url(agent, url);
-                    });
-                });
-            });
-        });
-        let reachable = urls
-            .into_iter()
-            .collect::<std::collections::BTreeMap<_, _>>();
-
-        // Validate each document
-        let mut errors = Vec::new();
-        let mut warnings = Vec::new();
-
-        for ((issue_id, doc), reading) in all_documents.iter().zip(&readings) {
-            // A pinned reference answers every question about itself from its
-            // commit; an unpinned one answers from the working tree.
-            let pinned = match reading {
-                CheckedDocument::Unresolved(reason) => {
-                    errors.push(serde_json::json!({
-                        "issue_id": issue_id,
-                        "document": doc.path,
-                        "type": "missing_document",
-                        "message": reason.to_string(),
-                    }));
+        let mut findings = Vec::new();
+        for (((issue, doc), reading), scan) in all_documents.iter().zip(&readings).zip(&scans) {
+            // A reference resolved at a revision answers every question about
+            // itself there; one in the working tree answers from the working tree.
+            let (at_revision, Some(scan)) = (
+                match reading {
+                    CheckedDocument::AtRevision(reading) => Some(reading),
+                    _ => None,
+                },
+                scan,
+            ) else {
+                continue;
+            };
+            let severity = if issue.state.is_terminal() || issue.state == State::Archived {
+                Severity::Warn
+            } else {
+                Severity::Error
+            };
+            let mut report = |severity: Severity, message: String| {
+                findings.push(ReportFinding::built_in(
+                    BuiltInPass::DocumentLink,
+                    Some(issue.id.clone()),
+                    severity,
+                    format!("document '{}': {message}", doc.path),
+                ));
+            };
+            let scanned = match scan {
+                Ok(scanned) => scanned,
+                Err(message) => {
+                    report(
+                        Severity::Warn,
+                        format!("document could not be scanned: {message}"),
+                    );
                     continue;
                 }
-                CheckedDocument::Pinned(pinned) => Some(pinned),
-                CheckedDocument::WorkingTree => None,
             };
 
-            // Check assets
-            for asset in &doc.assets {
-                match asset.asset_type {
-                    AssetType::Local => {
-                        if let Some(ref resolved) = asset.resolved_path {
-                            let present = match pinned {
-                                Some(pinned) => pinned.target_kind(resolved).is_file(),
-                                None => {
-                                    in_worktree(resolved) || committed_assets.contains(resolved)
-                                }
-                            };
-
-                            if !present {
-                                errors.push(serde_json::json!({
-                                    "issue_id": issue_id,
-                                    "document": doc.path,
-                                    "type": "missing_asset",
-                                    "asset": asset.original_path,
-                                    "resolved": resolved.display().to_string(),
-                                    "message": format!("Asset not found: {}", asset.original_path),
-                                }));
-                            } else {
-                                // Check if path is risky (deep relative traversal)
-                                let parent_count = asset.original_path.matches("../").count();
-                                if parent_count >= 2 {
-                                    warnings.push(serde_json::json!({
-                                        "issue_id": issue_id,
-                                        "document": doc.path,
-                                        "type": "risky_asset_path",
-                                        "asset": asset.original_path,
-                                        "message": format!(
-                                            "Deep relative path '{}' may break if document is moved",
-                                            asset.original_path
-                                        ),
-                                    }));
-                                }
-                            }
-                        }
-                    }
-                    AssetType::Missing => {
-                        errors.push(serde_json::json!({
-                            "issue_id": issue_id,
-                            "document": doc.path,
-                            "type": "missing_asset",
-                            "asset": asset.original_path,
-                            "message": format!("Asset classified as missing: {}", asset.original_path),
-                        }));
-                    }
-                    AssetType::Directory => {
-                        // Directories are Markdown navigation targets, not assets.
-                    }
-                    AssetType::Unsupported => {
-                        errors.push(serde_json::json!({
-                            "issue_id": issue_id,
-                            "document": doc.path,
-                            "type": "unsupported_asset",
-                            "asset": asset.original_path,
-                            "message": format!(
-                                "Asset resolves to an unsupported artifact type: {}",
-                                asset.original_path
-                            ),
-                        }));
-                    }
-                    AssetType::External => {
-                        if reachable.get(asset.original_path.as_str()) != Some(&true) {
-                            errors.push(serde_json::json!({
-                                "issue_id": issue_id,
-                                "document": doc.path,
-                                "type": "unreachable_url",
-                                "asset": asset.original_path,
-                                "message": format!("External URL is unreachable: {}", asset.original_path),
-                            }));
-                        }
-                    }
+            let doc_path = PathBuf::from(&doc.path);
+            // A target reported as a broken link is not reported again as an asset.
+            let mut broken = std::collections::HashSet::new();
+            for link in &scanned.links {
+                let result = match at_revision {
+                    Some(reading) => link_validator
+                        .validate_link_at(&doc_path, link, |target| reading.target_kind(target)),
+                    None => link_validator.validate_link(&doc_path, link),
+                };
+                if let LinkValidationResult::Broken { reason } = result {
+                    broken.insert(link.target.clone());
+                    report(
+                        severity,
+                        format!(
+                            "broken link '{}' (line {}): {reason}",
+                            link.target, link.line_number
+                        ),
+                    );
                 }
             }
 
-            // Check internal document links
-            let doc_path_rel = PathBuf::from(&doc.path);
-            let scanned = match pinned {
-                Some(pinned) => pinned.links(),
-                None => link_validator
-                    .scan_document_links(&doc_path_rel)
-                    .map_err(|error| format!("Failed to scan document for links: {error}")),
-            };
-            match scanned {
-                Ok(links) => {
-                    for link in links {
-                        let result = match pinned {
-                            Some(pinned) => {
-                                link_validator.validate_link_at(&doc_path_rel, &link, |target| {
-                                    pinned.target_kind(target)
-                                })
-                            }
-                            None => link_validator.validate_link(&doc_path_rel, &link),
-                        };
-                        match result {
-                            LinkValidationResult::Broken { reason } => {
-                                errors.push(serde_json::json!({
-                                    "issue_id": issue_id,
-                                    "document": doc.path,
-                                    "type": "broken_link",
-                                    "link": link.target,
-                                    "line": link.line_number,
-                                    "message": reason,
-                                }));
-                            }
-                            LinkValidationResult::Risky { warning } => {
-                                warnings.push(serde_json::json!({
-                                    "issue_id": issue_id,
-                                    "document": doc.path,
-                                    "type": "risky_link",
-                                    "link": link.target,
-                                    "line": link.line_number,
-                                    "message": warning,
-                                }));
-                            }
-                            LinkValidationResult::Valid => {}
-                        }
+            for asset in scanned
+                .assets
+                .iter()
+                .filter(|asset| !broken.contains(&asset.target))
+            {
+                let target = &asset.target;
+                let problem = match &asset.location {
+                    // URLs are not judged.
+                    AssetLocation::External => None,
+                    AssetLocation::Unresolvable(reason) => {
+                        Some(format!("asset '{target}' cannot be resolved: {reason}"))
                     }
-                }
-                Err(message) => {
-                    warnings.push(serde_json::json!({
-                        "issue_id": issue_id,
-                        "document": doc.path,
-                        "type": "scan_error",
-                        "message": message,
-                    }));
+                    AssetLocation::Local(path) => match at_revision {
+                        Some(reading) => match reading.target_kind(path) {
+                            // Directories are navigation targets.
+                            DocumentTargetKind::File | DocumentTargetKind::Directory => None,
+                            DocumentTargetKind::Missing => {
+                                Some(format!("missing asset '{target}'"))
+                            }
+                            DocumentTargetKind::Unsupported => Some(format!(
+                                "asset '{target}' resolves to an unsupported artifact type"
+                            )),
+                        },
+                        None => (!(in_worktree(path) || committed_assets.contains(path)))
+                            .then(|| format!("missing asset '{target}'")),
+                    },
+                };
+                if let Some(message) = problem {
+                    report(severity, message);
                 }
             }
         }
-
-        // Count unique documents with errors (a document might have multiple errors)
-        let mut error_docs = std::collections::HashSet::new();
-        for error in &errors {
-            if let Some(doc) = error["document"].as_str() {
-                error_docs.insert(doc);
-            }
-        }
-
-        let error_count = error_docs.len();
-        let warning_count = warnings.len();
-
-        Ok(crate::commands::LinkCheckResult {
-            valid: errors.is_empty(),
-            errors,
-            link_warnings: warnings,
-            scope: scope.to_string(),
-            summary: crate::commands::LinkCheckSummary {
-                total_documents: all_documents.len(),
-                valid: all_documents.len() - error_count,
-                errors: error_count,
-                warnings: warning_count,
-            },
-        })
+        Ok(findings)
     }
 
     /// Read every document reference at the version it names, from one closed
     /// image.
     ///
-    /// A pinned reference's link targets are only known once its pinned content
-    /// has been scanned, so the capture expands once — the same discover-then-
-    /// re-capture shape document scanning uses — and a re-scan that reveals a
-    /// target the expanded capture does not hold retries the read.
+    /// A reference that resolves at a revision has its content read there, and
+    /// its link and asset targets are only known once that content is scanned,
+    /// so the capture grows until the scans request nothing new.
     fn read_documents_at_named_versions(
         &self,
         layout: &crate::repository_state::RepositoryLayout,
@@ -1102,11 +942,17 @@ fn capture_link_check_readings(
     documents: &[(IssueId, &crate::domain::DocumentReference)],
     link_validator: &crate::document::LinkValidator,
 ) -> Result<Option<Vec<CheckedDocument>>> {
-    let spec = link_check_capture_spec(documents, &std::collections::BTreeSet::new())?;
+    let spec = link_check_capture_spec(documents)?;
     let Some(image) = capture_discovering(session, spec, |image, spec| {
-        pinned_link_targets(image, documents, link_validator)
-            .iter()
-            .try_for_each(|(revision, path)| discover_derived_pinned(spec, revision, path))
+        documents.iter().try_for_each(|(_, document)| {
+            let Some(revision) = resolved_revision(image, document)? else {
+                return Ok(());
+            };
+            spec.discover_pinned(revision.as_str(), document.path.as_str())?;
+            revision_content_targets(image, &revision, document, link_validator)
+                .iter()
+                .try_for_each(|path| discover_derived_pinned(spec, &revision, path))
+        })
     })?
     else {
         return Ok(None);
@@ -1114,38 +960,39 @@ fn capture_link_check_readings(
     read_documents(&image, documents, link_validator).map(Some)
 }
 
-impl CapturedDocumentScan {
-    fn empty() -> Self {
-        Self {
-            format: None,
-            assets: Vec::new(),
-            required_paths: std::collections::BTreeSet::new(),
-            warning: None,
-        }
-    }
+/// The revision `document` resolves at in `image`, `None` when it resolves in
+/// the working tree or not at all.
+fn resolved_revision(
+    image: &crate::repository_state::RepositoryImage,
+    document: &crate::domain::DocumentReference,
+) -> Result<Option<String>> {
+    Ok(
+        match crate::document::resolve_document_reference(image, document)?.version() {
+            Some(crate::document::ResolvedVersion::Revision(revision)) => Some(revision.clone()),
+            _ => None,
+        },
+    )
 }
 
-/// Repository-relative paths of the local assets `document` records.
-fn local_asset_paths(
-    document: &crate::domain::DocumentReference,
-) -> impl Iterator<Item = &std::path::Path> {
-    document
-        .assets
-        .iter()
-        .filter(|asset| matches!(asset.asset_type, crate::document::AssetType::Local))
-        .filter_map(|asset| asset.resolved_path.as_deref())
+/// Repository-relative paths of the local targets among `assets`.
+fn local_asset_targets(
+    assets: &[crate::document::AssetReference],
+) -> impl Iterator<Item = &std::path::PathBuf> {
+    assets.iter().filter_map(|asset| match &asset.location {
+        crate::document::AssetLocation::Local(path) => Some(path),
+        _ => None,
+    })
 }
 
 /// Declare the evidence a link check reads: the kind of each reference at the
-/// version it names, the content of a pinned reference, whose links are scanned
-/// from it, and the kinds of a pinned reference's local assets at its commit and
-/// of `link_targets` discovered by scanning pinned content.
+/// version it names, and the content of a pinned reference. The content of an
+/// unpinned reference that resolves at `HEAD`, and the targets any revision's
+/// content names, are discovered from the image.
 ///
-/// An unpinned reference's links and assets are checked against the working
-/// tree itself, so its content is never captured.
+/// A reference in the working tree is read from the working tree itself, so
+/// its content is never captured.
 fn link_check_capture_spec(
     documents: &[(IssueId, &crate::domain::DocumentReference)],
-    link_targets: &std::collections::BTreeSet<(String, String)>,
 ) -> Result<crate::repository_state::CaptureSpec> {
     use crate::document::DocumentReferenceRequests;
     use crate::repository_state::CaptureSpec;
@@ -1159,17 +1006,11 @@ fn link_check_capture_spec(
         let (revision, path) = requests.pinned();
         if document.commit.is_some() {
             spec.discover_pinned(revision, path)?;
-            for asset in local_asset_paths(document) {
-                discover_derived_pinned(&mut spec, revision, &asset.to_string_lossy())?;
-            }
         } else {
             spec.discover_pinned_kind(revision, path)?;
         }
     }
     spec.discover_kinds(worktree)?;
-    for (revision, path) in link_targets {
-        discover_derived_pinned(&mut spec, revision, path)?;
-    }
     Ok(spec)
 }
 
@@ -1223,27 +1064,41 @@ fn pinned_target_kind(
         .unwrap_or(crate::document::DocumentTargetKind::Missing)
 }
 
-/// The link targets every pinned document's captured content names, as pinned
-/// requests at that document's own commit.
-fn pinned_link_targets(
+/// The link and local asset targets `document`'s content at `revision` names,
+/// empty while that content is not captured.
+fn revision_content_targets(
     image: &crate::repository_state::RepositoryImage,
-    documents: &[(IssueId, &crate::domain::DocumentReference)],
+    revision: &str,
+    document: &crate::domain::DocumentReference,
     link_validator: &crate::document::LinkValidator,
-) -> std::collections::BTreeSet<(String, String)> {
-    documents
-        .iter()
-        .filter_map(|(_, document)| {
-            let commit = document.commit.as_deref()?;
-            let content = pinned_text(image, commit, &document.path).ok()?;
-            let from = std::path::Path::new(&document.path);
-            Some(
-                crate::document::LinkValidator::scan_links(&content)
-                    .into_iter()
-                    .filter_map(|link| link_validator.resolve_target(from, &link))
-                    .map(move |target| (commit.to_string(), target.to_string_lossy().into_owned())),
+) -> Vec<String> {
+    pinned_text(image, revision, &document.path)
+        .map(|content| {
+            content_targets(
+                &document.path,
+                &ScannedContent::of(&document.path, &content),
+                link_validator,
             )
         })
-        .flatten()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|target| target.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// The repository paths `scanned`'s links and local assets name from the
+/// document at `path`.
+fn content_targets(
+    path: &str,
+    scanned: &ScannedContent,
+    link_validator: &crate::document::LinkValidator,
+) -> Vec<std::path::PathBuf> {
+    let from = std::path::Path::new(path);
+    scanned
+        .links
+        .iter()
+        .filter_map(|link| link_validator.resolve_target(from, link))
+        .chain(local_asset_targets(&scanned.assets).cloned())
         .collect()
 }
 
@@ -1264,40 +1119,28 @@ fn read_document(
     document: &crate::domain::DocumentReference,
     link_validator: &crate::document::LinkValidator,
 ) -> Result<CheckedDocument> {
-    use crate::document::LinkValidator;
+    use crate::document::ResolvedVersion;
 
-    if let Some(reason) = crate::document::resolve_document_reference(image, document)?.unresolved()
-    {
-        return Ok(CheckedDocument::Unresolved(reason.clone()));
-    }
-    let Some(commit) = document.commit.as_deref() else {
-        return Ok(CheckedDocument::WorkingTree);
+    let revision = match crate::document::resolve_document_reference(image, document)?.version() {
+        None => return Ok(CheckedDocument::Unresolved),
+        Some(ResolvedVersion::WorkingTree) => return Ok(CheckedDocument::WorkingTree),
+        Some(ResolvedVersion::Revision(revision)) => revision.clone(),
     };
-
-    let from = std::path::Path::new(&document.path);
-    let (links, scan_error) = match pinned_text(image, commit, &document.path) {
-        Ok(content) => (LinkValidator::scan_links(&content), None),
-        Err(error) => (
-            Vec::new(),
-            Some(format!("Failed to scan document for links: {error}")),
-        ),
-    };
-    let target_kinds = local_asset_paths(document)
-        .map(std::path::Path::to_path_buf)
-        .chain(
-            links
-                .iter()
-                .filter_map(|link| link_validator.resolve_target(from, link)),
-        )
+    let scanned = pinned_text(image, &revision, &document.path)
+        .map(|content| ScannedContent::of(&document.path, &content));
+    let target_kinds = scanned
+        .as_ref()
+        .map(|scanned| content_targets(&document.path, scanned, link_validator))
+        .unwrap_or_default()
+        .into_iter()
         .map(|path| {
-            let kind = pinned_target_kind(image, commit, &path);
+            let kind = pinned_target_kind(image, &revision, &path);
             (path, kind)
         })
         .collect();
-    Ok(CheckedDocument::Pinned(PinnedDocumentReading {
-        links,
+    Ok(CheckedDocument::AtRevision(RevisionDocumentReading {
+        scanned,
         target_kinds,
-        scan_error,
     }))
 }
 
@@ -1311,34 +1154,19 @@ fn document_capture_spec(
     Ok(spec)
 }
 
+/// The capture of `data_paths` and the scan's source document.
 fn document_scan_capture_spec(
     data_paths: std::collections::BTreeSet<crate::repository_state::VirtualPath>,
     source: &DocumentScanSource,
-    asset_paths: &std::collections::BTreeSet<crate::repository_state::VirtualPath>,
 ) -> Result<crate::repository_state::CaptureSpec> {
     let mut spec = document_capture_spec(data_paths)?;
-    discover_scan_assets(&mut spec, source, asset_paths)?;
-    Ok(spec)
-}
-
-/// Add a scan's source document and the assets it requires to `spec`.
-fn discover_scan_assets(
-    spec: &mut crate::repository_state::CaptureSpec,
-    source: &DocumentScanSource,
-    asset_paths: &std::collections::BTreeSet<crate::repository_state::VirtualPath>,
-) -> Result<()> {
     match source {
         DocumentScanSource::Worktree(document_path) => {
-            spec.discover_paths(asset_paths.iter().cloned().chain([document_path.clone()]))?
+            spec.discover_paths([document_path.clone()])?
         }
-        DocumentScanSource::Pinned { revision, path } => {
-            spec.discover_pinned(revision, path)?;
-            for asset_path in asset_paths {
-                spec.discover_pinned(revision, asset_path.repository_relative())?;
-            }
-        }
+        DocumentScanSource::Pinned { revision, path } => spec.discover_pinned(revision, path)?,
     }
-    Ok(())
+    Ok(spec)
 }
 
 fn captured_issue(
@@ -1366,144 +1194,32 @@ fn captured_issue(
     Ok(issue)
 }
 
-/// Discover one document exclusively from the supplied image.
-/// The returned paths are the complete local closure observed in that image.
-fn scan_document_from_image(
-    image: &crate::repository_state::RepositoryImage,
-    path: &str,
-    document_path: &crate::repository_state::VirtualPath,
-) -> Result<CapturedDocumentScan> {
-    let Some(bytes) = image.file_bytes(document_path)? else {
-        return Ok(CapturedDocumentScan {
-            warning: Some(DocumentScanWarning::Missing(format!(
-                "Could not read document at {path} - skipping asset scan"
-            ))),
-            ..CapturedDocumentScan::empty()
-        });
-    };
-    scan_document_bytes(path, bytes)
-}
-
-fn scan_document_source(
+/// The format of the document `source` names in `image`, `None` when it is
+/// not an ordinary file or no adapter recognises it. Content detection reads the bytes
+/// lossily, so a binary document is still referenced.
+fn detect_document_format(
     image: &crate::repository_state::RepositoryImage,
     path: &str,
     source: &DocumentScanSource,
-) -> Result<CapturedDocumentScan> {
-    match source {
-        DocumentScanSource::Worktree(document_path) => {
-            scan_document_from_image(image, path, document_path)
-        }
-        DocumentScanSource::Pinned { revision, path } => {
-            let evidence = image
-                .pinned_evidence()
-                .get(&(revision.clone(), path.clone()))
-                .ok_or_else(|| anyhow!("pinned evidence for '{path}' at '{revision}' is absent"))?;
-            let Some(bytes) = evidence.bytes() else {
-                return Ok(CapturedDocumentScan {
-                    warning: Some(DocumentScanWarning::Missing(format!(
-                        "Could not read document at {path} from {revision} - skipping asset scan"
-                    ))),
-                    ..CapturedDocumentScan::empty()
-                });
-            };
-            scan_document_bytes(path, bytes)
-        }
-    }
-}
-
-fn scan_document_bytes(path: &str, bytes: &[u8]) -> Result<CapturedDocumentScan> {
-    use crate::document::{AdapterRegistry, AssetScanner};
-    use crate::repository_state::VirtualPath;
-    use std::collections::BTreeSet;
-    use std::path::Path;
-
-    let content = std::str::from_utf8(bytes)
-        .map_err(|error| anyhow!("document '{path}' is not UTF-8: {error}"))?;
-    let registry = AdapterRegistry::with_builtins();
-    let format = registry
-        .resolve(path, content)
-        .map(|adapter| adapter.id().to_string());
-    let Some(_) = format else {
-        return Ok(CapturedDocumentScan::empty());
+) -> Result<Option<String>> {
+    let bytes = match source {
+        DocumentScanSource::Worktree(document_path) => match image.entry(document_path)? {
+            crate::repository_state::RepositoryEntry::File { content, .. } => Some(content.bytes()),
+            _ => None,
+        },
+        DocumentScanSource::Pinned { revision, path } => image
+            .pinned_evidence()
+            .get(&(revision.clone(), path.clone()))
+            .ok_or_else(|| anyhow!("pinned evidence for '{path}' at '{revision}' is absent"))?
+            .bytes(),
     };
-    let scanner = AssetScanner::new(registry);
-    let discovered = match scanner.discover_assets(Path::new(path), content) {
-        Ok(discovered) => discovered,
-        Err(error) => {
-            return Ok(CapturedDocumentScan {
-                format,
-                warning: Some(DocumentScanWarning::Failed(format!(
-                    "Failed to scan assets: {error}"
-                ))),
-                ..CapturedDocumentScan::empty()
-            })
-        }
-    };
-    let required_paths = discovered
-        .iter()
-        .filter_map(|asset| asset.resolved_path.as_ref())
-        .map(VirtualPath::from_repository_relative)
-        .collect::<Result<BTreeSet<_>, _>>()?;
-    Ok(CapturedDocumentScan {
-        format,
-        assets: discovered,
-        required_paths,
-        warning: None,
-    })
+    Ok(bytes.and_then(|bytes| {
+        crate::document::AdapterRegistry::with_builtins()
+            .resolve(path, &String::from_utf8_lossy(bytes))
+            .map(|adapter| adapter.id().to_string())
+    }))
 }
 
-fn hydrate_document_scan(
-    image: &crate::repository_state::RepositoryImage,
-    source: &DocumentScanSource,
-    mut scan: CapturedDocumentScan,
-) -> Result<CapturedDocumentScan> {
-    if scan.warning.is_none() {
-        match source {
-            DocumentScanSource::Worktree(_) => {
-                let scanner = crate::document::AssetScanner::new(
-                    crate::document::AdapterRegistry::with_builtins(),
-                );
-                scan.assets = scanner
-                    .hydrate_assets_from_image(scan.assets, image)
-                    .map_err(|error| anyhow!("failed to scan assets: {error}"))?;
-            }
-            DocumentScanSource::Pinned { revision, .. } => {
-                use crate::document::AssetType;
-                use sha2::{Digest, Sha256};
-
-                for asset in &mut scan.assets {
-                    let Some(path) = asset.resolved_path.as_ref() else {
-                        continue;
-                    };
-                    let key = (revision.clone(), path.to_string_lossy().into_owned());
-                    let evidence = image.pinned_evidence().get(&key).ok_or_else(|| {
-                        anyhow!("pinned evidence for '{}' at '{revision}' is absent", key.1)
-                    })?;
-                    match evidence.target_kind() {
-                        crate::document::DocumentTargetKind::File => {
-                            let bytes = evidence.bytes().ok_or_else(|| {
-                                anyhow!("pinned file evidence for '{}' has no bytes", key.1)
-                            })?;
-                            asset.asset_type = AssetType::Local;
-                            asset.mime_type = crate::document::AssetScanner::detect_mime_type(path);
-                            asset.content_hash = Some(format!("{:x}", Sha256::digest(bytes)));
-                        }
-                        crate::document::DocumentTargetKind::Directory => {
-                            asset.asset_type = AssetType::Directory;
-                        }
-                        crate::document::DocumentTargetKind::Unsupported => {
-                            asset.asset_type = AssetType::Unsupported;
-                        }
-                        crate::document::DocumentTargetKind::Missing => {}
-                    }
-                }
-            }
-        }
-    }
-    Ok(scan)
-}
-
-#[allow(clippy::too_many_arguments)]
 fn derive_document_add(
     mut issue: Issue,
     path: &str,
@@ -1511,7 +1227,6 @@ fn derive_document_add(
     label: Option<&str>,
     doc_type: Option<&str>,
     format: Option<String>,
-    assets: Vec<crate::document::Asset>,
 ) -> DerivedDocumentMutation<DocumentAddResult> {
     use crate::domain::DocumentReference;
     use crate::repository_state::MutationIntent;
@@ -1532,7 +1247,6 @@ fn derive_document_add(
                     .map(String::from)
                     .or_else(|| existing.doc_type.clone()),
                 format,
-                assets,
             }
         }
         None => DocumentReference {
@@ -1541,7 +1255,6 @@ fn derive_document_add(
             label: label.map(String::from),
             doc_type: doc_type.map(String::from),
             format,
-            assets,
         },
     };
     let outcome = DocumentAddResult {
@@ -1628,12 +1341,8 @@ fn commit_info_from_git(commit: crate::storage::git::FileHistoryCommit) -> Commi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repository_state::{finalize, CaptureSpec, MutationContext, VirtualPath};
-    use crate::storage::{
-        InMemoryStorage, IssueStore, RepositoryStateStore, RepositoryStateStoreError,
-    };
+    use crate::storage::{InMemoryStorage, IssueStore, RepositoryStateStore};
     use crate::test_utils::document_reference;
-    use std::collections::BTreeSet;
 
     #[test]
     fn test_state_transitions_preserve_repository_files_and_document_references() {
@@ -1701,7 +1410,7 @@ mod tests {
         std::fs::write(repo.path().join("reference.md"), "External reference").unwrap();
         executor
             .documents()
-            .add_document_reference(&id, "reference.md", None, None, None, true)
+            .add_document_reference(&id, "reference.md", None, None, None)
             .unwrap();
         let original = executor.storage.load_issue(&id).unwrap();
         let before = files(repo.path(), repo.path());
@@ -1771,7 +1480,7 @@ mod tests {
                 .id;
             executor
                 .documents()
-                .add_document_reference(&id, path, commit, None, None, true)
+                .add_document_reference(&id, path, commit, None, None)
                 .unwrap();
             id
         });
@@ -1819,7 +1528,7 @@ mod tests {
             .id;
         executor
             .documents()
-            .add_document_reference(&id, "notes.md", None, None, None, true)
+            .add_document_reference(&id, "notes.md", None, None, None)
             .unwrap();
         let history = |executor: &CommandExecutor<crate::storage::JsonFileStorage>| {
             executor
@@ -1848,82 +1557,6 @@ mod tests {
         };
 
         assert_eq!(reading.text(), "caf\u{FFFD}");
-    }
-
-    #[test]
-    fn test_validate_external_url_times_out_when_server_never_answers() {
-        use std::net::TcpListener;
-        use std::time::{Duration, Instant};
-
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/stalled", listener.local_addr().unwrap());
-        let (release, waiting) = std::sync::mpsc::channel();
-        let timeout = Duration::from_millis(50);
-        let agent = ureq::Agent::new_with_config(
-            ureq::Agent::config_builder()
-                .timeout_global(Some(timeout))
-                .build(),
-        );
-        std::thread::scope(|scope| {
-            scope.spawn(move || {
-                let (stream, _) = listener.accept().unwrap();
-                let _ = waiting.recv_timeout(Duration::from_secs(1));
-                drop(stream);
-            });
-            let started = Instant::now();
-            let reachable = DocumentOps::<InMemoryStorage>::validate_external_url(&agent, &url);
-            let elapsed = started.elapsed();
-            let _ = release.send(());
-            assert!(!reachable);
-            assert!(
-                elapsed < Duration::from_millis(500),
-                "probe took {elapsed:?}"
-            );
-        });
-    }
-
-    fn capture_spec(paths: impl IntoIterator<Item = VirtualPath>) -> CaptureSpec {
-        document_capture_spec(paths.into_iter().collect::<BTreeSet<_>>()).unwrap()
-    }
-
-    fn event_bytes(plan: &crate::repository_state::MaterializationPlan) -> Vec<u8> {
-        plan.delta().appended_event_bytes().unwrap().to_vec()
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn test_document_add_scan_classifies_a_symlinked_asset_unsupported_without_following_it() {
-        let (repo, executor) = crate::test_utils::setup_test_repo_with_config("").unwrap();
-        std::fs::create_dir_all(repo.path().join("docs")).unwrap();
-        std::fs::write(repo.path().join("docs/guide.md"), "![Linked](linked.png)\n").unwrap();
-        std::fs::write(repo.path().join("docs/actual.png"), "png bytes").unwrap();
-        std::os::unix::fs::symlink("actual.png", repo.path().join("docs/linked.png")).unwrap();
-        let id = executor
-            .issues()
-            .create_issue(
-                "Docs".into(),
-                String::new(),
-                crate::domain::Priority::Normal,
-                vec![],
-                vec![],
-                None,
-                None,
-                None,
-                false,
-            )
-            .unwrap()
-            .issue
-            .id;
-        executor
-            .documents()
-            .add_document_reference(&id, "docs/guide.md", None, None, None, false)
-            .unwrap();
-
-        let issue = executor.storage().load_issue(&id).unwrap();
-        assert_eq!(
-            issue.documents[0].assets[0].asset_type,
-            crate::document::AssetType::Unsupported
-        );
     }
 
     #[test]
@@ -1963,24 +1596,33 @@ mod tests {
     }
 
     #[test]
-    fn test_check_document_links_for_one_issue_completes_beside_a_held_mutation_session() {
+    fn test_document_link_findings_for_one_issue_complete_beside_a_held_mutation_session() {
         let executor = crate::commands::test_helpers::setup();
         executor
             .storage()
             .add_worktree_file("docs/guide.md", "# Guide\n");
         let mut issue = crate::test_utils::fixture_issue("Docs".into(), String::new());
         issue.documents.push(document_reference("docs/guide.md"));
-        let scope = crate::domain::issue_scope::IssueScope::Issue(issue.id.clone());
-        crate::commands::test_helpers::seed_issue(executor.storage(), issue);
+        crate::commands::test_helpers::seed_issue(executor.storage(), issue.clone());
 
         let checked = crate::commands::test_helpers::read_beside_held_mutation_session(
             executor.storage(),
             &executor.require_layout().unwrap(),
-            || executor.documents().check_document_links(&scope).unwrap(),
+            || {
+                executor
+                    .documents()
+                    .document_link_findings(vec![issue])
+                    .unwrap()
+            },
         );
 
-        assert_eq!(checked.summary.total_documents, 1);
-        assert!(checked.valid, "{:?}", checked.errors);
+        assert!(
+            checked
+                .iter()
+                .all(|finding| finding.reported.severity
+                    != crate::declarations::rules::Severity::Error),
+            "{checked:?}"
+        );
     }
 
     #[test]
@@ -1998,113 +1640,6 @@ mod tests {
 
         assert_eq!(value["issue_id"], id.as_str());
         assert_eq!(value["documents"][0]["path"], "docs/guide.md");
-    }
-
-    #[test]
-    fn test_document_add_retry_rederives_assets_and_preserves_unrelated_issue_changes() {
-        let storage = InMemoryStorage::new();
-        let mut issue = crate::test_utils::fixture_issue("Docs".into(), String::new());
-        issue.documents.push(document_reference("docs/other.md"));
-        let id = issue.id.clone();
-        crate::commands::test_helpers::seed_issue(&storage, issue);
-        storage.add_worktree_file("docs/guide.md", "![old](./old.png)\n");
-        storage.add_worktree_file("docs/old.png", "old bytes");
-        storage.add_worktree_file("docs/new.png", "new bytes");
-
-        let layout = storage.repository_layout();
-        let issue_path = VirtualPath::issue_record(&id);
-        let document_path = VirtualPath::worktree("docs/guide.md").unwrap();
-        let old_asset_path = VirtualPath::worktree("docs/old.png").unwrap();
-        let expected_time = chrono::DateTime::parse_from_rfc3339("2026-07-20T13:14:15Z")
-            .unwrap()
-            .with_timezone(&chrono::Utc);
-        let context = MutationContext::deterministic([91; 32], expected_time);
-
-        let mut first_session = storage.open_mutation_session(layout.clone()).unwrap();
-        let first_image = first_session
-            .capture(capture_spec([
-                issue_path.clone(),
-                document_path.clone(),
-                old_asset_path,
-            ]))
-            .unwrap();
-        let first_scan =
-            scan_document_from_image(&first_image, "docs/guide.md", &document_path).unwrap();
-        assert!(first_scan
-            .required_paths
-            .contains(&VirtualPath::worktree("docs/old.png").unwrap()));
-        let source = DocumentScanSource::Worktree(document_path.clone());
-        let first_scan = hydrate_document_scan(&first_image, &source, first_scan).unwrap();
-        let first = derive_document_add(
-            captured_issue(&first_image, &issue_path, &id).unwrap(),
-            "docs/guide.md",
-            None,
-            None,
-            None,
-            first_scan.format,
-            first_scan.assets,
-        );
-        let first_plan = finalize(&layout, &first_image, &context, &first.intents, None).unwrap();
-
-        let mut concurrent = storage.load_issue(&id).unwrap();
-        concurrent.labels.push("owner:concurrent".into());
-        crate::commands::test_helpers::seed_issue(&storage, concurrent);
-        storage.add_worktree_file("docs/guide.md", "![new](./new.png)\n");
-        assert!(matches!(
-            first_session.apply(&first_plan),
-            Err(RepositoryStateStoreError::RetryableConflict { .. })
-        ));
-        drop(first_session);
-
-        let new_asset_path = VirtualPath::worktree("docs/new.png").unwrap();
-        let mut retry_session = storage.open_mutation_session(layout.clone()).unwrap();
-        let retry_image = retry_session
-            .capture(capture_spec([
-                issue_path.clone(),
-                document_path.clone(),
-                new_asset_path,
-            ]))
-            .unwrap();
-        let retry_scan =
-            scan_document_from_image(&retry_image, "docs/guide.md", &document_path).unwrap();
-        assert!(retry_scan
-            .required_paths
-            .contains(&VirtualPath::worktree("docs/new.png").unwrap()));
-        let retry_scan = hydrate_document_scan(&retry_image, &source, retry_scan).unwrap();
-        let retry = derive_document_add(
-            captured_issue(&retry_image, &issue_path, &id).unwrap(),
-            "docs/guide.md",
-            None,
-            None,
-            None,
-            retry_scan.format,
-            retry_scan.assets,
-        );
-        let retry_plan = finalize(&layout, &retry_image, &context, &retry.intents, None).unwrap();
-        assert_eq!(event_bytes(&first_plan), event_bytes(&retry_plan));
-        retry_session.apply(&retry_plan).unwrap();
-
-        let updated = storage.load_issue(&id).unwrap();
-        assert!(updated
-            .labels
-            .iter()
-            .any(|label| label == "owner:concurrent"));
-        assert!(updated
-            .documents
-            .iter()
-            .any(|document| document.path == "docs/other.md"));
-        let guide = updated
-            .documents
-            .iter()
-            .find(|document| document.path == "docs/guide.md")
-            .unwrap();
-        assert_eq!(guide.assets.len(), 1);
-        assert_eq!(guide.assets[0].original_path, "./new.png");
-        assert_eq!(
-            guide.assets[0].asset_type,
-            crate::document::AssetType::Local
-        );
-        assert_eq!(updated.updated_at, expected_time);
     }
 
     #[test]
@@ -2144,7 +1679,7 @@ mod tests {
 
         let error = executor
             .documents()
-            .add_document_reference(&id, "../outside.md", None, None, None, false)
+            .add_document_reference(&id, "../outside.md", None, None, None)
             .unwrap_err();
         assert!(matches!(
             error.downcast_ref::<crate::storage::PathReadError>(),
@@ -2183,14 +1718,9 @@ mod tests {
         std::fs::write(temp.path().join("docs/plan.md"), "# Plan\n")?;
         crate::test_utils::grow_event_log_beyond(&storage, 64 * 1024 * 1024)?;
 
-        executor.documents().add_document_reference(
-            &issue_id,
-            "docs/plan.md",
-            None,
-            None,
-            None,
-            false,
-        )?;
+        executor
+            .documents()
+            .add_document_reference(&issue_id, "docs/plan.md", None, None, None)?;
 
         assert_eq!(
             storage
@@ -2238,7 +1768,6 @@ mod tests {
                 None,
                 None,
                 None,
-                true,
             );
 
             if mode == "strict" && leased {

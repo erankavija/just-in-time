@@ -68,19 +68,16 @@ fn test_show_summary_exposes_gates_array() {
         .unwrap();
 
     // Add a gate so the projected `gates` array is non-empty.
-    temp.command([
-        "gate",
-        "define",
-        "manual-gate",
-        "--title",
-        "Manual",
-        "--description",
-        "Manual gate",
-        "--mode",
-        "manual",
-    ])
-    .assert()
-    .success();
+    temp.declare_gates(
+        r#"[[gates]]
+key = "manual-gate"
+title = "Manual"
+description = "Manual gate"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
+    .unwrap();
     temp.command(["issue", "update", &id, "--add-gate", "manual-gate"])
         .assert()
         .success();

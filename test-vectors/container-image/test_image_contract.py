@@ -274,7 +274,6 @@ class RuntimeImageContractTests(unittest.TestCase):
             "add",
             issue_id,
             "docs/linked.md",
-            "--skip-scan",
             "--json",
             cwd=root,
         )

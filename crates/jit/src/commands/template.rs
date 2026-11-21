@@ -1068,7 +1068,7 @@ fn resolve_captured_gate(
     registry: &crate::declarations::GateRegistry,
     presets: &GatePresetCatalog,
 ) -> Result<TemplateGateResolution> {
-    if let Ok(preset) = presets.get(name.as_str()) {
+    if let Some(preset) = presets.get(name.as_str()) {
         return Ok(TemplateGateResolution::Preset(preset.resolve(registry)?));
     }
     if let Some(gate) = registry.gates.get(name) {

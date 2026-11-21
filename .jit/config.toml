@@ -156,7 +156,7 @@ source-of-truth = "registry-first"
 # the `jit init` scaffold (jit:bb7d57a2); a freshly-scaffolded `.jit/gates.toml`
 # starts as an EMPTY registry (unlike `rules.toml`, which `jit init` also seeds
 # with default rules), so `jit item list --kind gate` returns nothing until a
-# gate is defined via `jit gate define`.
+# gate is added to `.jit/gates.toml`.
 [item_kinds.gate]
 section = "success_criteria"
 id-pattern = "[a-z][a-z0-9-]*"

@@ -334,9 +334,8 @@ jit query available --quiet  # Only IDs, one per line
 
 **3. Readable summaries for recorded gate runs**
 ```bash
-jit gate status-all $ISSUE
-Gate 'tests' last run: passed (exit code: 0)
-Gate 'clippy' last run: failed (exit code: 1)
+jit issue status $ISSUE
+abc12345 [gated] gates: tests=passed,clippy=failed unmet: none title: Add login
 ```
 
 **4. Plain-word status output**
@@ -383,7 +382,7 @@ checkout rather than relying on a prose snapshot:
 # Inspect the local repository's live project state.
 jit query count --by state
 jit graph tree
-jit gate list
+cat .jit/gates.toml
 
 # Inspect an issue and the durable artifacts it owns.
 jit issue status <issue-id>

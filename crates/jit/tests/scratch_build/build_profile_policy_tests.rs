@@ -46,8 +46,7 @@ fn run_build_budget_checker(dynamic_dependencies: &str) -> Output {
     .unwrap();
     fs::write(
         fixture_root.join("crates/jit/Cargo.toml"),
-        "[dependencies]\njsonschema = { version = \"0.46\", default-features = false }\n\
-         ureq = { version = \"3\", default-features = false, features = [\"rustls\", \"gzip\"] }\n",
+        "[dependencies]\njsonschema = { version = \"0.46\", default-features = false }\n",
     )
     .unwrap();
     fs::write(

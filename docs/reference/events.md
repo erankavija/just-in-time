@@ -9,13 +9,10 @@ the `Event` type in `crates/jit/src/domain/types.rs` and is also served, as the
 `events` array, by `jit --schema`.
 
 The **scope** is the state a record is about, and it decides the `issue_id` field:
-an `issue`-scoped record names the one issue it concerns, while `registry`- and
-`repository`-scoped records omit `issue_id` entirely, because they record a change
+an `issue`-scoped record names the one issue it concerns, while a
+`repository`-scoped record omits `issue_id` entirely, because it records a change
 to shared state. The tags whose records carry no `issue_id` are exactly:
 
-- `gate_definition_updated` (registry)
-- `gate_definition_created` (registry)
-- `gate_definition_removed` (registry)
 - `profile_lifecycle` (repository)
 - `linked_checkout_write_overridden` (repository)
 - `files_published` (repository)
@@ -38,12 +35,9 @@ Filtering the log by `issue_id` therefore never returns them.
 | `local_rule_bypassed` | issue | yes | `--force` overrode an enforcing validation rule's error finding on an issue write; one record per bypassed rule. |
 | `transition_blocked` | issue | yes | An enforcing graph rule refused a state transition; the record carries the target state and the rule. |
 | `graph_rule_bypassed` | issue | yes | `--force` overrode an enforcing graph rule's error finding at a state transition; one record per bypassed rule. |
-| `gate_definition_updated` | registry | no | `jit gate update` edited a registered gate. |
-| `gate_definition_created` | registry | no | `jit gate define` registered a gate. |
-| `gate_definition_removed` | registry | no | `jit gate remove` unregistered a gate. |
 | `profile_lifecycle` | repository | no | A profile lifecycle operation reached its commit point, the redo record carrying its writes; the event summarizes per-profile actions, recording each package's id, version and applied variable values. |
 | `linked_checkout_write_overridden` | repository | no | An explicit per-invocation override permitted a state-mutating command inside a linked checkout that the declared write stance refuses; the record names the checkout, the refusing stance, and the permitting override. |
-| `files_published` | repository | no | A write that records no domain event, such as `jit config set` or `jit project render`, reached its commit point; the record names the sorted repository-relative paths it wrote, made or deleted. |
+| `files_published` | repository | no | A write that records no domain event, such as `jit project render`, reached its commit point; the record names the sorted repository-relative paths it wrote, made or deleted. |
 
 For the commands that read the log, see
 [Event Log](cli-commands.md#event-log); for the file's place in

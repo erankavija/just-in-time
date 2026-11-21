@@ -18,7 +18,7 @@ set -euo pipefail
 #       writer   one back-to-back loop of `jit issue update <id> --priority`,
 #                alternating high and normal
 #       readers  N back-to-back loops of
-#                `jit doc check-links --scope issue:<id> --json`
+#                `jit validate <id> --json`
 #   - Records every invocation's start, end and exit status under
 #     dev/benchmarks/read-concurrency-bb596228/raw/, then writes summary.json
 #     through that directory's validate.py, which owns the metrics and verdict.
@@ -108,11 +108,11 @@ fixture() {
       SESSION_BENCH_FIXTURE_DIR="$dir" "$repo_root/scripts/benchmark-session-cost.sh"
   ) || die "fixture generation for $label failed" 1
   mkdir -p "$dir/docs"
-  printf '# Read benchmark\n\nA tracked document the link check reads.\n' >"$dir/docs/read-bench.md"
+  printf '# Read benchmark\n\nA tracked document issue validation reads.\n' >"$dir/docs/read-bench.md"
   (cd "$dir" && "$bin" doc add "$target" docs/read-bench.md >/dev/null) ||
     die "doc add on the $label fixture failed" 1
-  (cd "$dir" && "$bin" doc check-links --scope "issue:$target" --json >/dev/null) ||
-    die "the $label fixture's link check failed before measurement" 1
+  (cd "$dir" && "$bin" validate "$target" --json >/dev/null) ||
+    die "the $label fixture's issue validation failed before measurement" 1
   printf '%s\n' "$target" >"$WORK/target-$label"
 }
 
@@ -183,7 +183,7 @@ def run_arm(round_index, label, readers):
         return [jit, "issue", "update", target, "--priority", ("high", "normal")[i % 2]]
 
     def reader(_):
-        return [jit, "doc", "check-links", "--scope", f"issue:{target}", "--json"]
+        return [jit, "validate", target, "--json"]
 
     samples, failures = [], []
     load_start = loadavg()
@@ -237,7 +237,7 @@ host = {
         "targets": targets,
     },
     "writer_argv": ["jit", "issue", "update", "<id>", "--priority", "high|normal"],
-    "reader_argv": ["jit", "doc", "check-links", "--scope", "issue:<id>", "--json"],
+    "reader_argv": ["jit", "validate", "<id>", "--json"],
 }
 sequence = 0
 for round_index in range(rounds):

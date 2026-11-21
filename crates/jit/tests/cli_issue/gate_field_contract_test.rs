@@ -10,17 +10,15 @@ fn seed_gated_issue(temp: &JitCli) -> String {
         .create_issue(["--title", "Gated", "--description", "Body"])
         .unwrap();
 
-    temp.run([
-        "gate",
-        "define",
-        "manual-gate",
-        "--title",
-        "Manual",
-        "--description",
-        "Manual gate",
-        "--mode",
-        "manual",
-    ])
+    temp.declare_gates(
+        r#"[[gates]]
+key = "manual-gate"
+title = "Manual"
+description = "Manual gate"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
     temp.run(["issue", "update", &id, "--add-gate", "manual-gate"])
         .unwrap();
@@ -77,8 +75,13 @@ fn test_issue_show_summary_exposes_gates_array() {
 fn test_issue_status_exposes_gates_array() {
     let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
     let id = seed_gated_issue(&temp);
-    let view = temp.run_json(["issue", "status", &id]).unwrap();
-    assert_gates_array(&view, "issue status --json");
+    // The pending gate sets the exit status; stdout is the status object.
+    let output = temp
+        .command(["issue", "status", &id, "--json"])
+        .output()
+        .unwrap();
+    let status: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_gates_array(&status, "issue status --json");
 }
 
 /// Pick the entry for `id` out of an `{issues: [...]}` list-envelope response.
@@ -183,17 +186,15 @@ fn test_issue_search_full_keeps_storage_gate_fields_and_summary_omits_them() {
 #[test]
 fn test_issue_create_exposes_gates_array() {
     let temp = JitCli::with_repository(jit::test_taxonomy::setup_test_repo_with_taxonomy().temp);
-    temp.run([
-        "gate",
-        "define",
-        "manual-gate",
-        "--title",
-        "Manual",
-        "--description",
-        "Manual gate",
-        "--mode",
-        "manual",
-    ])
+    temp.declare_gates(
+        r#"[[gates]]
+key = "manual-gate"
+title = "Manual"
+description = "Manual gate"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
     // `issue create --json` returns the `issue show` projection, so it exposes
     // the required gate under `gates`, never the storage split.

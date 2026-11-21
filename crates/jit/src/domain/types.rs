@@ -817,9 +817,6 @@ pub struct DocumentReference {
     /// Document format (e.g., "markdown", "asciidoc", "rst")
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
-    /// Assets referenced by this document (images, diagrams, etc.)
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub assets: Vec<crate::document::Asset>,
 }
 
 /// Structured context passed to gate checker processes
@@ -1379,32 +1376,6 @@ pub enum EventBody {
         /// Name of the enforce graph rule that was bypassed
         rule: String,
     },
-    /// A gate definition in the registry was edited (`jit gate update`).
-    ///
-    /// Registry-scoped: it carries no issue id
-    /// because it mutates the shared gate registry rather than a single issue.
-    GateDefinitionUpdated {
-        /// Registry key of the gate that was updated
-        gate_key: GateKey,
-    },
-    /// A gate definition was added to the registry (`jit gate define`).
-    ///
-    /// Registry-scoped, like [`EventBody::GateDefinitionUpdated`]: it carries no
-    /// issue id because it mutates the shared gate registry rather than a
-    /// single issue.
-    GateDefinitionCreated {
-        /// Registry key of the gate that was created
-        gate_key: GateKey,
-    },
-    /// A gate definition was removed from the registry (`jit gate remove`).
-    ///
-    /// Registry-scoped, like [`EventBody::GateDefinitionUpdated`]: it carries no
-    /// issue id because it mutates the shared gate registry rather than a
-    /// single issue.
-    GateDefinitionRemoved {
-        /// Registry key of the gate that was removed
-        gate_key: GateKey,
-    },
     /// A complete profile lifecycle mutation reached its durable commit point.
     ///
     /// One record summarizes the requested operation and every profile in the
@@ -1640,34 +1611,6 @@ impl EventBody {
         }
     }
 
-    /// Create a gate-definition-updated event.
-    ///
-    /// Registry-scoped (issue-less): records that the
-    /// gate registry entry `gate_key` was edited via `jit gate update`.
-    pub fn draft_gate_definition_updated(gate_key: GateKey) -> Self {
-        EventBody::GateDefinitionUpdated { gate_key }
-    }
-
-    /// Create a gate-definition-created event.
-    ///
-    /// Registry-scoped (issue-less, like
-    /// [`draft_gate_definition_updated`](Self::draft_gate_definition_updated)):
-    /// records that `gate_key` was added to the gate registry via `jit gate
-    /// define`.
-    pub fn draft_gate_definition_created(gate_key: GateKey) -> Self {
-        EventBody::GateDefinitionCreated { gate_key }
-    }
-
-    /// Create a gate-definition-removed event.
-    ///
-    /// Registry-scoped (issue-less, like
-    /// [`draft_gate_definition_updated`](Self::draft_gate_definition_updated)):
-    /// records that `gate_key` was removed from the gate registry via `jit
-    /// gate remove`.
-    pub fn draft_gate_definition_removed(gate_key: GateKey) -> Self {
-        EventBody::GateDefinitionRemoved { gate_key }
-    }
-
     /// Create the aggregate profile lifecycle audit event.
     pub fn draft_profile_lifecycle(
         operation: ProfileLifecycleOperation,
@@ -1704,7 +1647,7 @@ impl EventBody {
         EventBody::FilesPublished { paths }
     }
 
-    /// The issue this event names; `None` for repository- and registry-scoped events.
+    /// The issue this event names; `None` for repository-scoped events.
     pub fn issue_id(&self) -> Option<&crate::domain::identity::IssueId> {
         match self {
             EventBody::IssueCreated { issue_id, .. } => Some(issue_id),
@@ -1721,9 +1664,6 @@ impl EventBody {
             EventBody::LocalRuleBypassed { issue_id, .. } => Some(issue_id),
             EventBody::TransitionBlocked { issue_id, .. } => Some(issue_id),
             EventBody::GraphRuleBypassed { issue_id, .. } => Some(issue_id),
-            EventBody::GateDefinitionUpdated { .. } => None,
-            EventBody::GateDefinitionCreated { .. } => None,
-            EventBody::GateDefinitionRemoved { .. } => None,
             EventBody::ProfileLifecycle { .. } => None,
             EventBody::LinkedCheckoutWriteOverridden { .. } => None,
             EventBody::FilesPublished { .. } => None,
@@ -2548,48 +2488,11 @@ mod tests {
         assert!(!issue.is_blocked(&resolved));
     }
 
-    // Tests for extended DocumentReference schema with format and assets
-
-    #[test]
-    fn test_document_reference_with_format_and_assets() {
-        use crate::document::Asset;
-        use std::path::PathBuf;
-
-        let doc = DocumentReference {
-            label: Some("Design Doc".to_string()),
-            format: Some("markdown".to_string()),
-            assets: vec![Asset {
-                original_path: "./logo.png".to_string(),
-                resolved_path: Some(PathBuf::from("docs/logo.png")),
-                asset_type: crate::document::AssetType::Local,
-                mime_type: Some("image/png".to_string()),
-                content_hash: Some("sha256:abc123".to_string()),
-                is_shared: false,
-            }],
-            ..document_reference_typed("docs/design.md", "design")
-        };
-
-        assert_eq!(doc.format, Some("markdown".to_string()));
-        assert_eq!(doc.assets.len(), 1);
-        assert_eq!(doc.assets[0].original_path, "./logo.png");
-    }
-
     #[test]
     fn test_document_reference_serialization_with_new_fields() {
-        use crate::document::Asset;
-        use std::path::PathBuf;
-
         let doc = DocumentReference {
             label: Some("Design Doc".to_string()),
             format: Some("markdown".to_string()),
-            assets: vec![Asset {
-                original_path: "./logo.png".to_string(),
-                resolved_path: Some(PathBuf::from("docs/logo.png")),
-                asset_type: crate::document::AssetType::Local,
-                mime_type: Some("image/png".to_string()),
-                content_hash: Some("sha256:abc123".to_string()),
-                is_shared: false,
-            }],
             ..document_reference_typed("docs/design.md", "design")
         };
 
@@ -2597,13 +2500,11 @@ mod tests {
         let deserialized: DocumentReference = serde_json::from_str(&json).unwrap();
 
         assert_eq!(doc, deserialized);
-        assert_eq!(deserialized.format, Some("markdown".to_string()));
-        assert_eq!(deserialized.assets.len(), 1);
     }
 
     #[test]
     fn test_document_reference_backward_compatibility() {
-        // Old JSON without format and assets fields
+        // JSON without the format field
         let old_json = r#"{
             "path": "docs/design.md",
             "commit": null,
@@ -2616,68 +2517,7 @@ mod tests {
         assert_eq!(doc.path, "docs/design.md");
         assert_eq!(doc.label, Some("Design Doc".to_string()));
         assert_eq!(doc.doc_type, Some("design".to_string()));
-        // New fields should have default values
         assert_eq!(doc.format, None);
-        assert_eq!(doc.assets.len(), 0);
-    }
-
-    #[test]
-    fn test_document_reference_forward_compatibility() {
-        use crate::document::Asset;
-        use std::path::PathBuf;
-
-        // New JSON with format and assets
-        let doc = DocumentReference {
-            label: Some("Design".to_string()),
-            format: Some("markdown".to_string()),
-            assets: vec![
-                Asset {
-                    original_path: "./arch.png".to_string(),
-                    resolved_path: Some(PathBuf::from("docs/arch.png")),
-                    asset_type: crate::document::AssetType::Local,
-                    mime_type: Some("image/png".to_string()),
-                    content_hash: Some("sha256:def456".to_string()),
-                    is_shared: false,
-                },
-                Asset {
-                    original_path: "https://example.com/logo.svg".to_string(),
-                    resolved_path: None,
-                    asset_type: crate::document::AssetType::External,
-                    mime_type: Some("image/svg+xml".to_string()),
-                    content_hash: None,
-                    is_shared: false,
-                },
-            ],
-            ..document_reference_typed("docs/design.md", "design")
-        };
-
-        let json = serde_json::to_string_pretty(&doc).unwrap();
-        let deserialized: DocumentReference = serde_json::from_str(&json).unwrap();
-
-        assert_eq!(deserialized.format, Some("markdown".to_string()));
-        assert_eq!(deserialized.assets.len(), 2);
-        assert_eq!(
-            deserialized.assets[0].mime_type,
-            Some("image/png".to_string())
-        );
-        assert_eq!(
-            deserialized.assets[1].original_path,
-            "https://example.com/logo.svg"
-        );
-    }
-
-    #[test]
-    fn test_document_reference_empty_assets() {
-        let doc = DocumentReference {
-            format: Some("markdown".to_string()),
-            ..document_reference_typed("docs/notes.md", "notes")
-        };
-
-        let json = serde_json::to_string(&doc).unwrap();
-        let deserialized: DocumentReference = serde_json::from_str(&json).unwrap();
-
-        assert_eq!(doc, deserialized);
-        assert_eq!(deserialized.assets.len(), 0);
     }
 
     mod assignee_tests {

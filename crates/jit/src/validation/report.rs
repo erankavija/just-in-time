@@ -23,6 +23,10 @@ wire_vocabulary! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     pub enum BuiltInPass {
         RulesFile = "rules-file",
+        Configuration = "config",
+        DocumentLink = "document-link",
+        GateDefinition = "gate-definition",
+        GatePreset = "gate-preset",
         DanglingItemLink = "dangling-item-link",
         EnforcementDrift = "enforcement-drift",
         ReviewPlaceholder = "review-placeholder",

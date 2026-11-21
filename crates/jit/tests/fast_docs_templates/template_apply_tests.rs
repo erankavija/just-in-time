@@ -18,7 +18,7 @@ use jit::commands::test_helpers::ExecutorTestAccess;
 use jit::declarations::{GateChecker, GateMode};
 use jit::domain::identity::IssueId;
 use jit::domain::Priority;
-use jit::storage::{IssueStore, JsonFileStorage, PresetNotFoundError};
+use jit::storage::{IssueStore, JsonFileStorage};
 use jit::templates::TemplatePrerequisitesUnmetError;
 use jit::templates::{GraphTemplate, TemplateRegistry};
 use jit::test_harness::TestHarness;
@@ -684,12 +684,8 @@ fn test_apply_attaches_registry_gate_key_not_preset() {
         GateMode::Auto,
         Some(GateChecker::RepositoryValidation),
     );
-    // Guard: the name must NOT also be a preset, so the test exercises the
-    // registry-key branch and not the preset branch.
-    assert!(
-        h.executor.gates().show_gate_preset("deploy-check").is_err(),
-        "deploy-check must be a registry-only gate, not a preset"
-    );
+    // The harness declares no preset, so the test exercises the registry-key
+    // branch and not the preset branch.
 
     let toml = r#"
 [[template]]
@@ -813,8 +809,8 @@ applies_to  = ["epic"]
 /// Declare the preset `bundle` naming `keys`.
 fn declare_bundle_preset(h: &TestHarness, keys: &[&str]) {
     h.storage.add_data_file(
-        "config/gate-presets/bundle.json",
-        &serde_json::json!({"name": "bundle", "description": "Bundle", "gates": keys}).to_string(),
+        "config/gate-presets/bundle.toml",
+        &format!("name = \"bundle\"\ndescription = \"Bundle\"\ngates = {keys:?}\n"),
     );
 }
 
@@ -889,10 +885,6 @@ fn test_apply_reports_a_planning_bracket_gate_no_preset_and_no_registry_entry_su
         // A repository declaring no preset and no gate registry at all, so the
         // name under test is supplied by neither.
         let h = TestHarness::new();
-        assert!(
-            h.executor.gates().show_gate_preset(key).is_err(),
-            "{key} must not resolve as a preset this repository never declared"
-        );
         assert!(
             !h.executor
                 .config()
@@ -987,51 +979,22 @@ fn test_apply_propagates_malformed_preset_error_instead_of_falling_back_to_regis
 
     // `repo-validate` is a config-declared REGISTRY gate with no preset of that
     // name, so the registry-key fallback WOULD match it.
-    executor
-        .gates()
-        .define_gate(
-            &"repo-validate".parse().unwrap(),
-            "Repo Validate".to_string(),
-            "Whole-repository validation".to_string(),
-            jit::declarations::GateStage::Postcheck,
-            GateMode::Auto,
-            Some(GateChecker::RepositoryValidation),
-            100,
-        )
-        .unwrap();
-
-    // Guard: with no preset file yet, the name resolves only as a registry key — the
-    // preset lookup returns `PresetNotFoundError`, the swallowed-error case the bug
-    // abused to fall through to the registry key.
-    let pre_err = executor
-        .gates()
-        .show_gate_preset("repo-validate")
-        .unwrap_err();
-    assert!(
-        pre_err.downcast_ref::<PresetNotFoundError>().is_some(),
-        "repo-validate must be a registry-only gate so the fallback would match: {pre_err}"
-    );
+    std::fs::write(
+        temp.path().join("gates.toml"),
+        "[[gates]]\nkey = \"repo-validate\"\ntitle = \"Repo Validate\"\n\
+         description = \"Whole-repository validation\"\nstage = \"postcheck\"\n\
+         mode = \"auto\"\n\n[gates.checker]\ntype = \"repository_validation\"\n",
+    )
+    .unwrap();
 
     // The catalog must propagate a parse error for a same-named malformed preset.
     let presets_dir = temp.path().join("config").join("gate-presets");
     std::fs::create_dir_all(&presets_dir).unwrap();
     std::fs::write(
-        presets_dir.join("repo-validate.json"),
-        "{ this is not valid json",
+        presets_dir.join("repo-validate.toml"),
+        "this is not valid toml",
     )
     .unwrap();
-
-    // Sanity: the preset store now FAILS TO LOAD, and the failure is NOT a mere
-    // `PresetNotFoundError` — it is the parse error that `resolve_template_gate` must
-    // propagate rather than swallow.
-    let load_err = executor
-        .gates()
-        .show_gate_preset("repo-validate")
-        .unwrap_err();
-    assert!(
-        load_err.downcast_ref::<PresetNotFoundError>().is_none(),
-        "a malformed preset must surface a real load error, not PresetNotFoundError: {load_err}"
-    );
 
     // A template whose `container` anchor declares exactly that gate name, so apply
     // must resolve `repo-validate` — hitting the broken preset store.
@@ -1081,11 +1044,11 @@ applies_to  = ["epic"]
         .templates()
         .apply_template_with(&template, &epic, &container_binding(&epic), false)
         .unwrap_err();
-    // The malformed-preset load error PROPAGATES. It must NOT be `PresetNotFoundError`
-    // (which would mean the broken file was swallowed as "not a preset").
+    // The malformed-preset load error PROPAGATES rather than being swallowed as
+    // "not a preset".
     assert!(
-        err.downcast_ref::<PresetNotFoundError>().is_none(),
-        "apply must surface the malformed-preset error, not swallow it as not-a-preset: {err:#}"
+        format!("{err:#}").contains("repo-validate.toml"),
+        "apply must surface the malformed-preset error: {err:#}"
     );
 
     // Nothing was created: no breakdown node, no spine edges — the registry-key

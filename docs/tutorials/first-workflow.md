@@ -24,33 +24,45 @@ This tutorial demonstrates the full power of JIT for multi-agent workflows.
 
 ## Setup: Define Quality Gates
 
-First, define the gates we'll use for quality control:
+First, declare the gates we'll use for quality control in the gate registry,
+`.jit/gates.toml`. A new repository's registry holds only a comment; append
+these entries to it:
 
-```bash
+```toml
 # Automated gate - runs a checker command when evaluated.
 # The stand-in command below always passes so this tutorial is self-contained;
-# in a real project, point --checker-command at your test suite (e.g. pytest, cargo test).
-jit gate define unit-tests \
-  --title "Unit Tests" \
-  --description "Run test suite" \
-  --mode auto \
-  --checker-command "echo 'unit tests passed'"
+# in a real project, point the checker command at your test suite (e.g. pytest, cargo test).
+[[gates]]
+key = "unit-tests"
+title = "Unit Tests"
+description = "Run test suite"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "echo 'unit tests passed'", timeout_seconds = 300 }
 
 # Manual gate - requires human judgment
-jit gate define review \
-  --title "Code Review" \
-  --description "Peer review required" \
-  --mode manual
+[[gates]]
+key = "review"
+title = "Code Review"
+description = "Peer review required"
+stage = "postcheck"
+mode = "manual"
 
 # Automated integration tests (stand-in command, as above)
-jit gate define integration-tests \
-  --title "Integration Tests" \
-  --description "End-to-end test suite" \
-  --mode auto \
-  --checker-command "echo 'integration tests passed'"
+[[gates]]
+key = "integration-tests"
+title = "Integration Tests"
+description = "End-to-end test suite"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "echo 'integration tests passed'", timeout_seconds = 300 }
+```
 
-# List defined gates
-jit gate list
+Check the registry; `jit validate` reports a malformed or inconsistent gate
+definition:
+
+```bash
+jit validate
 ```
 
 ## Step 1: Create the Epic
@@ -329,7 +341,7 @@ jit status
 - **Parallel Execution**: Multiple agents work simultaneously
 
 ### Commands Mastered
-- `jit gate define` - Create quality gates
+- `.jit/gates.toml` and `jit validate` - Declare and check quality gates
 - `jit issue create` with labels and gates
 - `jit dep add` - Build dependency graph
 - `jit issue claim` - Agent assignment and ready-work promotion (not an exclusive lease)

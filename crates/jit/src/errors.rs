@@ -204,8 +204,7 @@ impl ItemNotFoundError {
 
 /// A generic "resource already exists" failure carrying its user-facing message.
 ///
-/// Shared typed carrier for already-exists conditions outside the gate registry
-/// (which uses [`crate::storage::GateAlreadyExistsError`]), e.g. a snapshot output
+/// Shared typed carrier for already-exists conditions, e.g. a snapshot output
 /// path that is already occupied. Carries the message verbatim; the CLI downcasts
 /// to it to classify the failure as an already-exists condition (exit code `6`).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -825,7 +824,7 @@ impl TransitionBlockedError {
     pub(crate) fn remediation_commands(&self) -> Vec<String> {
         let inspect_command = match self.blockers.first() {
             Some(TransitionBlocker::Gate { .. }) => {
-                format!("jit gate status-all {}", self.issue_id)
+                format!("jit issue status {}", self.issue_id)
             }
             Some(TransitionBlocker::GraphRule { .. }) => {
                 format!("jit validate --explain {}", self.issue_id)

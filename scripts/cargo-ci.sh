@@ -11,7 +11,7 @@ set -euo pipefail
 #
 # Why a wrapper instead of the raw `cargo fmt && clippy && test` command:
 # the `code-review` gate ingests this gate's stored stdout as the authoritative
-# test-run evidence (`--pass-context` run history). The raw `cargo nextest run
+# test-run evidence (`pass_context` run history). The raw `cargo nextest run
 # --workspace` output is thousands of lines (every test name across every
 # binary); dumping that verbatim floods the reviewer's context and pushes it to
 # distrust the evidence and re-run tests itself in a restricted sandbox where

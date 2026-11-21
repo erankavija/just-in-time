@@ -148,8 +148,7 @@ jit gate evaluate abc123 tests
 jit gate evaluate abc123 code-review --by "human:reviewer"
 
 # Inspect gate statuses, then explicitly request completion
-jit gate status-all abc123
-jit issue update abc123 --state done
+jit issue status abc123 && jit issue update abc123 --state done
 ```
 
 **Key Insight:** JIT has no central coordination server. Agents share repository

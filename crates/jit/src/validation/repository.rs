@@ -7,8 +7,8 @@
 
 use crate::config::JitConfig;
 use crate::declarations::rules::{RuleSet, Severity};
-use crate::declarations::GateChecker;
 use crate::declarations::GateRegistry;
+use crate::declarations::{GateChecker, GateMode};
 use crate::document::{content_parser_for, UnresolvedDocumentReference};
 use crate::domain::identity::IssueId;
 use crate::domain::identity::{GateKey, GateRunId};
@@ -219,6 +219,12 @@ pub struct ReportInputs {
     /// Findings resolved from captured latest-run evidence, from
     /// [`gate_run_reference_findings`].
     pub gate_run_references: Vec<ReportFinding>,
+    /// The preset catalog's findings, from [`gate_preset_findings`]; only
+    /// whole-repository validation supplies them.
+    pub gate_presets: Vec<ReportFinding>,
+    /// The broken links and missing assets of the documents of the issues in
+    /// scope, each attributed to its issue.
+    pub document_links: Vec<ReportFinding>,
 }
 
 /// Verdicts whose evidence lies outside the captured image. Each `Err` holds
@@ -415,19 +421,28 @@ fn image_read(image: &RepositoryImage, repo_rel: &str) -> Result<Option<Vec<u8>>
 /// state.
 pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> ValidationReport {
     let image = &*captured.image;
-    let failed = |error: anyhow::Error| {
+    let failed_with = |error: anyhow::Error, findings: Vec<ReportFinding>| {
         let error = Arc::new(error);
         ValidationReport {
             passes: Vec::new(),
             structural_failure: Some(Arc::clone(&error)),
             has_history: inputs.history.is_some(),
-            findings: Vec::new(),
+            findings,
             selectable: Err(error),
         }
     };
+    let failed = |error: anyhow::Error| failed_with(error, Vec::new());
     let declarations = match captured.declarations() {
         Ok(declarations) => declarations,
-        Err(error) => return failed(anyhow!(error).context("declaration validation pass")),
+        Err(error) => {
+            let drift = match &*error {
+                crate::repository_state::DeclarationParseError::Gate(_) => {
+                    unloadable_gate_drift_findings(image)
+                }
+                _ => Vec::new(),
+            };
+            return failed_with(anyhow!(error).context("declaration validation pass"), drift);
+        }
     };
     if let Some(error) = undeclared_template_node_types(declarations) {
         return failed(anyhow!(error).context("declaration validation pass"));
@@ -466,6 +481,8 @@ pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> Valid
     let rules_loaded = declarations.rules_loaded();
     let mut findings = inputs.document_references.clone();
     findings.extend(inputs.gate_run_references.iter().cloned());
+    findings.extend(inputs.gate_presets.iter().cloned());
+    findings.extend(inputs.document_links.iter().cloned());
     let rules_file_message = declarations
         .rules_load_error()
         .map(|error| format!("config error: {error:#}"));
@@ -542,8 +559,9 @@ pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> Valid
             namespace_and_hierarchy_complete = false;
         }
     }
-    findings.extend(collect_enforcement_drift_findings(declarations));
+    findings.extend(collect_enforcement_drift_findings(declarations, true));
     findings.extend(collect_review_placeholder_findings(gates));
+    findings.extend(collect_gate_definition_findings(gates));
     if namespace_and_hierarchy_complete {
         passes.push(RepositoryValidationPass::NamespaceAndHierarchy);
     }
@@ -820,10 +838,23 @@ fn collect_rule_findings(
     Ok(reported)
 }
 
+/// The drift of `image`, whose gate registry did not load: every gate binding
+/// is unresolvable. Declarations that fail for another reason leave none.
+fn unloadable_gate_drift_findings(image: &RepositoryImage) -> Vec<ReportFinding> {
+    crate::repository_state::validation_declarations_seeded(
+        image,
+        crate::repository_state::assemble_config(image),
+        Some(GateRegistry::default()),
+    )
+    .map(|declarations| collect_enforcement_drift_findings(&declarations, false))
+    .unwrap_or_default()
+}
+
 fn collect_enforcement_drift_findings(
     declarations: &crate::repository_state::CapturedRepositoryDeclarations,
+    gates_loaded: bool,
 ) -> Vec<ReportFinding> {
-    crate::validation::drift::from_declarations(declarations)
+    crate::validation::drift::from_declarations(declarations, gates_loaded)
         .into_iter()
         .map(|finding| {
             ReportFinding::built_in(
@@ -834,6 +865,77 @@ fn collect_enforcement_drift_findings(
             )
         })
         .collect()
+}
+
+/// One error per gate whose mode and checker disagree, in key order: an
+/// automated gate needs a checker (an `exec` checker a command), and a manual
+/// gate carries none.
+fn collect_gate_definition_findings(gates: &GateRegistry) -> Vec<ReportFinding> {
+    let mut gates = gates.gates.values().collect::<Vec<_>>();
+    gates.sort_unstable_by_key(|gate| &gate.key);
+    gates
+        .into_iter()
+        .filter_map(|gate| {
+            let problem = match (gate.mode, &gate.checker) {
+                (GateMode::Auto, None) => "an automated gate needs a checker",
+                (GateMode::Auto, Some(GateChecker::Exec { command, .. }))
+                    if command.trim().is_empty() =>
+                {
+                    "its exec checker has an empty command"
+                }
+                (GateMode::Manual, Some(_)) => "a manual gate carries no checker",
+                _ => return None,
+            };
+            Some(ReportFinding::built_in(
+                BuiltInPass::GateDefinition,
+                None,
+                Severity::Error,
+                format!(
+                    "{}: gate '{}': {problem}",
+                    VirtualPath::GATES.repository_relative(),
+                    gate.key
+                ),
+            ))
+        })
+        .collect()
+}
+
+/// The gate-preset findings of `image`: a preset catalog that does not load,
+/// or each preset naming gates `gates` lacks, in name order.
+pub(crate) fn gate_preset_findings(
+    image: &RepositoryImage,
+    gates: &GateRegistry,
+) -> Vec<ReportFinding> {
+    let finding = |message: String| {
+        ReportFinding::built_in(BuiltInPass::GatePreset, None, Severity::Error, message)
+    };
+    match crate::gate_presets::GatePresetCatalog::from_image(image) {
+        Err(error) => vec![finding(format!("{error:#}"))],
+        Ok(catalog) => {
+            let mut presets = catalog.definitions().values().collect::<Vec<_>>();
+            presets.sort_unstable_by_key(|preset| &preset.name);
+            presets
+                .into_iter()
+                .filter_map(|preset| {
+                    let absent = preset.absent_keys(gates);
+                    (!absent.is_empty()).then(|| {
+                        finding(format!(
+                            "{}/{}.toml: preset '{}' names gates absent from {}: {}",
+                            VirtualPath::GATE_PRESETS.repository_relative(),
+                            preset.name,
+                            preset.name,
+                            VirtualPath::GATES.repository_relative(),
+                            absent
+                                .iter()
+                                .map(ToString::to_string)
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ))
+                    })
+                })
+                .collect()
+        }
+    }
 }
 
 fn collect_review_placeholder_findings(gates: &GateRegistry) -> Vec<ReportFinding> {
@@ -1241,6 +1343,8 @@ mod tests {
                 history: None,
                 document_references: Vec::new(),
                 gate_run_references: Vec::new(),
+                gate_presets: Vec::new(),
+                document_links: Vec::new(),
             },
         )
     }
@@ -1272,6 +1376,109 @@ mod tests {
         assert!(!report
             .passes
             .contains(&RepositoryValidationPass::Projections));
+    }
+
+    /// Each gate whose mode and checker disagree is an error naming the
+    /// registry file and the gate; a consistent gate is not.
+    #[test]
+    fn test_image_report_names_file_and_gate_of_each_mode_checker_conflict() {
+        let gate = |key: &str, mode: &str, checker: &str| {
+            format!(
+                "[[gates]]\nkey = \"{key}\"\ntitle = \"T\"\ndescription = \"D\"\n\
+                 stage = \"postcheck\"\nmode = \"{mode}\"\n{checker}\n"
+            )
+        };
+        let exec = |command: &str| {
+            format!(
+                "[gates.checker]\ntype = \"exec\"\ncommand = \"{command}\"\ntimeout_seconds = 1\n"
+            )
+        };
+        let gates = [
+            gate("auto-bare", "auto", ""),
+            gate("auto-blank", "auto", &exec(" ")),
+            gate("manual-checked", "manual", &exec("true")),
+            gate("consistent", "auto", &exec("true")),
+        ]
+        .concat();
+
+        let report = image_report(&[], &[], "", &gates, "");
+
+        let named = report
+            .rule_report()
+            .findings
+            .into_iter()
+            .filter(|finding| finding.rule == BuiltInPass::GateDefinition.as_str())
+            .inspect(|finding| {
+                assert!(finding.is_error(), "{finding:?}");
+                assert!(finding.message.starts_with(".jit/gates.toml: gate '"));
+            })
+            .map(|finding| finding.message.split('\'').nth(1).unwrap().to_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(named, ["auto-bare", "auto-blank", "manual-checked"]);
+    }
+
+    /// A preset file that does not load, and a preset naming a gate the
+    /// registry lacks, are errors naming the preset file.
+    #[test]
+    fn test_gate_preset_findings_name_the_preset_file() {
+        let presets = VirtualPath::GATE_PRESETS;
+        let preset_image = |name: &str, bytes: &str| {
+            crate::test_harness::image::ImageBuilder::new()
+                .entry(
+                    presets.clone(),
+                    crate::repository_state::RepositoryEntry::Directory {
+                        identity: crate::repository_state::EntryIdentity::for_bytes("d", b"")
+                            .unwrap(),
+                        mode: crate::repository_state::FileMode::Regular,
+                    },
+                )
+                .listing(
+                    presets.clone(),
+                    crate::repository_state::DirectoryListing::new([format!("{name}.toml")])
+                        .unwrap(),
+                )
+                .file(
+                    VirtualPath::data(format!("{}/{name}.toml", presets.relative().as_str()))
+                        .unwrap(),
+                    bytes,
+                )
+                .build()
+        };
+        let registry = crate::test_harness::manual_gate_registry(&["tests".parse().unwrap()]);
+        for (image, expected) in [
+            (
+                preset_image(
+                    "ci",
+                    "name = \"ci\"\ndescription = \"d\"\ngates = [\"tests\", \"ghost\"]\n",
+                ),
+                "preset 'ci' names gates absent from .jit/gates.toml: ghost",
+            ),
+            (preset_image("broken", "gates = ["), "broken.toml"),
+            (
+                preset_image(
+                    "ok",
+                    "name = \"ok\"\ndescription = \"d\"\ngates = [\"tests\"]\n",
+                ),
+                "",
+            ),
+        ] {
+            let findings = gate_preset_findings(&image, &registry);
+            match expected {
+                "" => assert!(findings.is_empty(), "{findings:?}"),
+                expected => {
+                    let [finding] = findings.as_slice() else {
+                        panic!("{findings:?}")
+                    };
+                    assert_eq!(finding.reported.rule, BuiltInPass::GatePreset.as_str());
+                    assert!(finding.reported.is_error());
+                    assert!(
+                        finding.reported.message.contains(expected)
+                            && finding.reported.message.contains("gate-presets/"),
+                        "{finding:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -1335,6 +1542,8 @@ mod tests {
                     history,
                     document_references: Vec::new(),
                     gate_run_references: Vec::new(),
+                    gate_presets: Vec::new(),
+                    document_links: Vec::new(),
                 },
             ))
         };

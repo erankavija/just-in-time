@@ -3,6 +3,8 @@
 Each subdirectory here is one deterministic steering scenario exercised by
 `crates/jit/tests/steering_scenarios.rs`. **Adding a new scenario requires
 only a new fixture directory containing a `scenario.toml`** — no Rust changes.
+A scenario that needs gate definitions adds a `gates.toml` beside it, whose
+`[[gates]]` entries the runner declares before the first step.
 
 ## `scenario.toml` schema
 

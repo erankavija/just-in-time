@@ -123,6 +123,11 @@ pub(super) struct SharedValidation {
 /// A built-in checker's findings and whether they fail its gate.
 type Judgement = (Vec<GateFinding>, bool);
 
+/// The document-link findings of the issues a validation judges, read through
+/// the executor that runs the checker.
+pub(super) type DocumentLinks<'a> =
+    &'a dyn Fn(Vec<Issue>) -> Result<Vec<crate::validation::report::ReportFinding>>;
+
 impl SharedValidation {
     pub(super) fn with_relocated_checkout(mut self, has_relocated_checkout: bool) -> Self {
         self.has_relocated_checkout = has_relocated_checkout;
@@ -135,16 +140,27 @@ impl SharedValidation {
     }
 
     /// The [`ReportInputs`](crate::validation::ReportInputs) of `issues`'
-    /// captured evidence beside `history`, gate run records judged under
-    /// `residence`.
+    /// captured evidence and document links beside `history`, gate run records
+    /// judged under `residence`; whole-repository judgement (with `history`)
+    /// also judges the image's gate presets.
     fn evidence_inputs(
         &self,
         captured: &crate::validation::CapturedValidation<'_>,
         issues: &[Issue],
         history: Option<crate::validation::HistoryVerdicts>,
         residence: crate::config::RecordResidence,
+        links: DocumentLinks<'_>,
     ) -> Result<crate::validation::ReportInputs> {
+        let gate_presets = match (&history, captured.declarations()) {
+            (Some(_), Ok(declarations)) => crate::validation::repository::gate_preset_findings(
+                &captured.image,
+                declarations.gates(),
+            ),
+            _ => Vec::new(),
+        };
         Ok(crate::validation::ReportInputs {
+            gate_presets,
+            document_links: links(issues.to_vec())?,
             document_references: crate::validation::repository::document_reference_findings(
                 &captured.image,
                 issues.iter().flat_map(|issue| {
@@ -193,10 +209,11 @@ impl SharedValidation {
         &self,
         image: &crate::repository_state::RepositoryImage,
         config: &crate::config::JitConfig,
+        links: DocumentLinks<'_>,
     ) -> Result<Judgement> {
         self.whole
             .get_or_init(|| {
-                self.compute_whole_judgement(image, config)
+                self.compute_whole_judgement(image, config, links)
                     .map_err(std::sync::Arc::new)
             })
             .clone()
@@ -207,6 +224,7 @@ impl SharedValidation {
         &self,
         image: &crate::repository_state::RepositoryImage,
         config: &crate::config::JitConfig,
+        links: DocumentLinks<'_>,
     ) -> Result<Judgement> {
         let history = self
             .history
@@ -223,6 +241,7 @@ impl SharedValidation {
             captured.issues.as_deref().unwrap_or_default(),
             Some(super::validate::history_verdicts(&captured, history)?),
             config.gate_run_records(),
+            links,
         )?;
         selected_gate_findings(
             &crate::validation::report(&captured, &inputs),
@@ -234,10 +253,11 @@ impl SharedValidation {
         &self,
         image: &crate::repository_state::RepositoryImage,
         config: &crate::config::JitConfig,
+        links: DocumentLinks<'_>,
     ) -> Result<&crate::validation::ValidationReport> {
         self.captured
             .get_or_init(|| {
-                self.compute_report(image, config)
+                self.compute_report(image, config, links)
                     .map_err(std::sync::Arc::new)
             })
             .as_ref()
@@ -248,6 +268,7 @@ impl SharedValidation {
         &self,
         image: &crate::repository_state::RepositoryImage,
         config: &crate::config::JitConfig,
+        links: DocumentLinks<'_>,
     ) -> Result<crate::validation::ValidationReport> {
         let captured = crate::validation::CapturedValidation::with_config(
             image,
@@ -262,6 +283,7 @@ impl SharedValidation {
                 &self.validation_issues,
                 None,
                 config.gate_run_records(),
+                links,
             )?,
         ))
     }
@@ -1627,12 +1649,16 @@ impl<S: IssueStore> CommandExecutor<S> {
         };
         // An `Err` is a fault: the checker could not judge the repository.
         // An `Ok` carries a verdict on the content.
+        let links = |issues| self.documents().document_link_findings(issues);
         let select_over_image = |selection: Selection| {
-            selected_gate_findings(validation.report(repository_image, config)?, &selection)
+            selected_gate_findings(
+                validation.report(repository_image, config, &links)?,
+                &selection,
+            )
         };
         let judged: Result<(Vec<GateFinding>, bool)> = match checker {
             GateChecker::RepositoryValidation => {
-                validation.whole_judgement(repository_image, config)
+                validation.whole_judgement(repository_image, config, &links)
             }
             GateChecker::IssueValidation => select_over_image(Selection::Issue(issue_id.into())),
             GateChecker::RuleValidation { rule } => select_over_image(Selection::Rule {
@@ -1640,7 +1666,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                 rule: rule.clone(),
             }),
             GateChecker::LabelTargetValidation { label_namespace } => validation
-                .report(repository_image, config)
+                .report(repository_image, config, &links)
                 .and_then(|report| label_target(report.record(issue_id)?, label_namespace))
                 .and_then(|target| {
                     select_over_image(Selection::Scope(target.clone())).with_context(|| {
@@ -1983,51 +2009,6 @@ impl<S: IssueStore> GateOps<'_, S> {
                 Ok(runs)
             })
     }
-
-    /// Return the per-issue readiness status of every REQUIRED gate on an issue
-    /// (automated AND manual), ordered by gate priority (insertion order for
-    /// ties).
-    ///
-    /// The authoritative status is the issue's recorded `gates_status`, which
-    /// each gate run — an automated gate's checker run or a manual gate's
-    /// attestation — writes together with its run record and names that run. A gate with no
-    /// recorded state is reported as [`GateStatus::Pending`]. `status-all`
-    /// folds these statuses into its green/not-green readiness verdict.
-    pub fn get_required_gate_statuses_for_issue(
-        &self,
-        issue_id: &IssueId,
-    ) -> Result<Vec<(GateKey, GateStatus)>>
-    where
-        S: crate::storage::RepositoryStateStore,
-    {
-        let full_id = issue_id.clone();
-        let issue = self.exec.storage.load_issue(&full_id)?;
-        let declarations = self.exec.captured_declarations()?;
-        let registry = declarations.gates();
-
-        // Order by gate priority; a required key missing from the registry sorts
-        // last but is still reported (so it is never silently treated as green).
-        let mut ordered: Vec<_> = issue
-            .gates_required
-            .iter()
-            .map(|key| {
-                let priority = registry.gates.get(key).map_or(u32::MAX, |g| g.priority);
-                (key.clone(), priority)
-            })
-            .collect();
-        ordered.sort_by_key(|(_, priority)| *priority);
-
-        Ok(ordered
-            .into_iter()
-            .map(|(key, _)| {
-                let status = issue
-                    .gates_status
-                    .get(&key)
-                    .map_or(GateStatus::Pending, |state| state.status);
-                (key, status)
-            })
-            .collect())
-    }
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
@@ -2164,8 +2145,8 @@ mod tests {
     };
     use crate::commands::test_helpers::gate_reuse::{seed_gate_issue, ReuseFixture};
     use crate::commands::test_helpers::{seed_gate_registry, seed_issue, setup};
+    use crate::commands::CommandExecutor;
     use crate::commands::IssueShowResponse;
-    use crate::commands::{CommandExecutor, GateUpdate};
     use crate::declarations::{GateChecker, GateMode, GateStage};
     use crate::domain::gate_findings::GateFindings;
     use crate::domain::identity::{GateKey, GateRunId, IssueId};
@@ -2315,16 +2296,9 @@ mod tests {
             let executor = setup();
             let gate_key = "selected-documents".parse().unwrap();
             let target = add_builtin_gate(&executor, &gate_key, checker.clone(), Vec::new());
-            executor
-                .gates()
-                .update_gate(
-                    &gate_key,
-                    GateUpdate {
-                        stage: Some(GateStage::Precheck),
-                        ..Default::default()
-                    },
-                )
-                .unwrap();
+            crate::test_harness::edit_gate(&executor, &gate_key, |gate| {
+                gate.stage = GateStage::Precheck;
+            });
             let mut child = crate::test_utils::fixture_issue("Child".into(), String::new());
             child.documents.push(document_reference("child.md"));
             let mut issue = executor.storage.load_issue(&target).unwrap();
@@ -2361,7 +2335,7 @@ mod tests {
             let preflight = &preflights[0];
             let report = preflight
                 .validation
-                .report(&preflight.image, &preflight.config)
+                .report(&preflight.image, &preflight.config, &|_| Ok(Vec::new()))
                 .expect("only captured document evidence is judged");
             assert!(report.findings.iter().any(|finding| {
                 finding.reported.issue_id.as_ref() == Some(&target)
@@ -2804,26 +2778,31 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
         .unwrap();
         let executor = executor.with_worktree_paths(paths);
         let gate_key: GateKey = "nested-check".parse().unwrap();
-        executor
-            .gates()
-            .define_gate(
-                &gate_key,
-                "Nested check".to_string(),
-                "Nested check".to_string(),
-                GateStage::Postcheck,
-                GateMode::Auto,
-                Some(GateChecker::Exec {
-                    command: "true".to_string(),
-                    timeout_seconds: 10,
-                    working_dir: Some("nested".to_string()),
-                    env: HashMap::new(),
-                    pass_context: false,
-                    prompt: None,
-                    prompt_file: None,
-                }),
-                100,
-            )
-            .unwrap();
+        crate::test_harness::edit_gate_registry(&executor, |registry| {
+            registry.gates.insert(
+                gate_key.clone(),
+                crate::declarations::GateDefinition {
+                    version: 1,
+                    key: gate_key.clone(),
+                    title: "Nested check".to_string(),
+                    description: "Nested check".to_string(),
+                    stage: GateStage::Postcheck,
+                    mode: GateMode::Auto,
+                    checker: Some(GateChecker::Exec {
+                        command: "true".to_string(),
+                        timeout_seconds: 10,
+                        working_dir: Some("nested".to_string()),
+                        env: HashMap::new(),
+                        pass_context: false,
+                        prompt: None,
+                        prompt_file: None,
+                    }),
+                    inputs: None,
+                    priority: 100,
+                    reserved: std::collections::HashMap::new(),
+                },
+            );
+        });
         let issue_id = seed_gate_issue(&executor, &taxonomy, &gate_key, "Test", "Test");
 
         let run = executor.gates().check_gate(&issue_id, &gate_key).unwrap();
@@ -3077,30 +3056,43 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         issue_title: &str,
         issue_description: &str,
     ) -> IssueId {
-        executor
-            .gates()
-            .define_gate(
-                &"not-a-reserved-repository-key".parse().unwrap(),
-                "Portable check".to_string(),
-                "Portable check".to_string(),
-                GateStage::Postcheck,
-                GateMode::Auto,
-                Some(GateChecker::RepositoryValidation),
-                100,
-            )
-            .unwrap();
-        executor
-            .gates()
-            .define_gate(
-                &"editable-review".parse().unwrap(),
-                "Portable check".to_string(),
-                "Portable check".to_string(),
-                GateStage::Postcheck,
-                GateMode::Auto,
-                Some(GateChecker::ReviewPlaceholder),
-                100,
-            )
-            .unwrap();
+        crate::test_harness::edit_gate_registry(executor, |registry| {
+            let key: crate::domain::identity::GateKey =
+                "not-a-reserved-repository-key".parse().unwrap();
+            registry.gates.insert(
+                key.clone(),
+                crate::declarations::GateDefinition {
+                    version: 1,
+                    key: key.clone(),
+                    title: "Portable check".to_string(),
+                    description: "Portable check".to_string(),
+                    stage: GateStage::Postcheck,
+                    mode: GateMode::Auto,
+                    checker: Some(GateChecker::RepositoryValidation),
+                    inputs: None,
+                    priority: 100,
+                    reserved: std::collections::HashMap::new(),
+                },
+            );
+        });
+        crate::test_harness::edit_gate_registry(executor, |registry| {
+            let key: crate::domain::identity::GateKey = "editable-review".parse().unwrap();
+            registry.gates.insert(
+                key.clone(),
+                crate::declarations::GateDefinition {
+                    version: 1,
+                    key: key.clone(),
+                    title: "Portable check".to_string(),
+                    description: "Portable check".to_string(),
+                    stage: GateStage::Postcheck,
+                    mode: GateMode::Auto,
+                    checker: Some(GateChecker::ReviewPlaceholder),
+                    inputs: None,
+                    priority: 100,
+                    reserved: std::collections::HashMap::new(),
+                },
+            );
+        });
         seed_gate_issue(
             executor,
             taxonomy,
@@ -3565,7 +3557,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_ne!(after.inputs_digest, before.inputs_digest);
     }
 
-    fn add_exec_gate<S: IssueStore + crate::storage::RepositoryStateStore>(
+    fn add_exec_gate<
+        S: IssueStore + crate::storage::RepositoryStateStore + crate::test_harness::SeedAuthoredFile,
+    >(
         executor: &CommandExecutor<S>,
         issue_id: &IssueId,
         gate_key: &GateKey,
@@ -3573,26 +3567,31 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         command: String,
         prompt_file: Option<String>,
     ) {
-        executor
-            .gates()
-            .define_gate(
-                gate_key,
-                title.to_string(),
-                "Race fixture".to_string(),
-                GateStage::Postcheck,
-                GateMode::Auto,
-                Some(GateChecker::Exec {
-                    command,
-                    timeout_seconds: 10,
-                    working_dir: None,
-                    env: HashMap::new(),
-                    pass_context: true,
-                    prompt: Some("inline prompt".to_string()),
-                    prompt_file,
-                }),
-                100,
-            )
-            .unwrap();
+        crate::test_harness::edit_gate_registry(executor, |registry| {
+            registry.gates.insert(
+                gate_key.clone(),
+                crate::declarations::GateDefinition {
+                    version: 1,
+                    key: gate_key.clone(),
+                    title: title.to_string(),
+                    description: "Race fixture".to_string(),
+                    stage: GateStage::Postcheck,
+                    mode: GateMode::Auto,
+                    checker: Some(GateChecker::Exec {
+                        command,
+                        timeout_seconds: 10,
+                        working_dir: None,
+                        env: HashMap::new(),
+                        pass_context: true,
+                        prompt: Some("inline prompt".to_string()),
+                        prompt_file,
+                    }),
+                    inputs: None,
+                    priority: 100,
+                    reserved: std::collections::HashMap::new(),
+                },
+            );
+        });
         executor.gates().add_gate(issue_id, gate_key).unwrap();
     }
 
@@ -3810,16 +3809,13 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             "true".to_string(),
             None,
         );
-        executor
-            .gates()
-            .update_gate(
-                &"no-context".parse().unwrap(),
-                GateUpdate {
-                    pass_context: Some(false),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+        crate::test_harness::edit_gate(&executor, &"no-context".parse().unwrap(), |gate| {
+            if let Some(crate::declarations::GateChecker::Exec { pass_context, .. }) =
+                &mut gate.checker
+            {
+                *pass_context = false;
+            }
+        });
         write_corrupt_gate_run(repo.path(), &issue_id);
 
         let result = executor
@@ -4301,6 +4297,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             &crate::validation::ReportInputs {
                 document_references: Vec::new(),
                 gate_run_references: Vec::new(),
+                gate_presets: Vec::new(),
+                document_links: Vec::new(),
                 now: chrono::Utc::now(),
                 history: None,
             },
@@ -4590,118 +4588,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert!(result.unwrap_err().to_string().contains("manual"));
     }
 
-    #[test]
-    fn test_get_required_gate_statuses_covers_auto_and_manual() {
-        use crate::domain::GateStatus;
-        let executor = setup();
-
-        // One auto gate (priority 10) and one manual gate (priority 20).
-        let mut registry = executor.captured_declarations().unwrap().gates().clone();
-        registry.gates.insert(
-            "auto-gate".parse().unwrap(),
-            crate::declarations::GateDefinition {
-                version: 1,
-                key: "auto-gate".parse().unwrap(),
-                title: "Auto".to_string(),
-                description: "Test".to_string(),
-                stage: GateStage::Postcheck,
-                mode: GateMode::Auto,
-                checker: Some(GateChecker::Exec {
-                    command: "exit 0".to_string(),
-                    timeout_seconds: 10,
-                    working_dir: None,
-                    env: HashMap::new(),
-                    pass_context: false,
-                    prompt: None,
-                    prompt_file: None,
-                }),
-                priority: 10,
-                reserved: HashMap::new(),
-                inputs: None,
-            },
-        );
-        registry.gates.insert(
-            "manual-gate".parse().unwrap(),
-            crate::declarations::GateDefinition {
-                version: 1,
-                key: "manual-gate".parse().unwrap(),
-                title: "Manual".to_string(),
-                description: "Test".to_string(),
-                stage: GateStage::Postcheck,
-                mode: GateMode::Manual,
-                checker: None,
-                priority: 20,
-                reserved: HashMap::new(),
-                inputs: None,
-            },
-        );
-        seed_gate_registry(executor.storage(), &registry);
-
-        let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
-        let issue_id = issue.id.clone();
-        seed_issue(executor.storage(), issue);
-        executor
-            .gates()
-            .add_gate(&issue_id, &"auto-gate".parse().unwrap())
-            .unwrap();
-        executor
-            .gates()
-            .add_gate(&issue_id, &"manual-gate".parse().unwrap())
-            .unwrap();
-
-        // Before any evaluation: both required gates are pending, ordered by priority.
-        let statuses = executor
-            .gates()
-            .get_required_gate_statuses_for_issue(&issue_id)
-            .unwrap();
-        assert_eq!(
-            statuses,
-            vec![
-                ("auto-gate".parse::<GateKey>().unwrap(), GateStatus::Pending),
-                (
-                    "manual-gate".parse::<GateKey>().unwrap(),
-                    GateStatus::Pending
-                ),
-            ]
-        );
-
-        // Running the auto gate flips only its status; the manual gate stays pending.
-        executor
-            .gates()
-            .check_gate(&issue_id, &"auto-gate".parse().unwrap())
-            .unwrap();
-        let statuses = executor
-            .gates()
-            .get_required_gate_statuses_for_issue(&issue_id)
-            .unwrap();
-        assert_eq!(
-            statuses,
-            vec![
-                ("auto-gate".parse::<GateKey>().unwrap(), GateStatus::Passed),
-                (
-                    "manual-gate".parse::<GateKey>().unwrap(),
-                    GateStatus::Pending
-                ),
-            ]
-        );
-
-        // Attesting the manual gate makes every required gate green.
-        executor
-            .gates()
-            .pass_gate(
-                &issue_id,
-                &"manual-gate".parse().unwrap(),
-                Some("human:tester".to_string()),
-                false,
-            )
-            .unwrap();
-        let statuses = executor
-            .gates()
-            .get_required_gate_statuses_for_issue(&issue_id)
-            .unwrap();
-        assert!(statuses.iter().all(|(_, s)| *s == GateStatus::Passed));
-    }
-
     fn make_manual_gate(key: &GateKey) -> crate::declarations::GateDefinition {
         crate::declarations::GateDefinition {
             mode: GateMode::Manual,
@@ -4855,79 +4741,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .any(|run| run.gate_key == "tests".parse().unwrap() && run.origin.is_executed()));
     }
 
-    #[test]
-    fn test_get_last_gate_runs_for_issue_agrees_with_required_gate_statuses() {
-        let executor = setup();
-        let mut registry = executor.captured_declarations().unwrap().gates().clone();
-        let gates = [
-            make_auto_gate(&"auto-pass".parse().unwrap(), "exit 0"),
-            make_auto_gate(&"auto-fail".parse().unwrap(), "exit 1"),
-            make_auto_gate(&"auto-pending".parse().unwrap(), "exit 0"),
-            make_manual_gate(&"manual-pass".parse().unwrap()),
-            make_manual_gate(&"manual-fail".parse().unwrap()),
-            make_manual_gate(&"manual-pending".parse().unwrap()),
-        ];
-        for gate in &gates {
-            registry.gates.insert(gate.key.clone(), gate.clone());
-        }
-        seed_gate_registry(executor.storage(), &registry);
-        let mut issue = crate::test_utils::fixture_issue("T".to_string(), String::new());
-        issue.gates_required = gates.iter().map(|gate| gate.key.clone()).collect();
-        let issue_id = issue.id.clone();
-        seed_issue(executor.storage(), issue);
-
-        executor
-            .gates()
-            .check_gate(&issue_id, &"auto-pass".parse().unwrap())
-            .unwrap();
-        executor
-            .gates()
-            .check_gate(&issue_id, &"auto-fail".parse().unwrap())
-            .unwrap();
-        let attestor = Some("human:me".to_string());
-        executor
-            .gates()
-            .pass_gate(
-                &issue_id,
-                &"manual-pass".parse().unwrap(),
-                attestor.clone(),
-                false,
-            )
-            .unwrap();
-        executor
-            .gates()
-            .fail_gate(&issue_id, &"manual-fail".parse().unwrap(), attestor)
-            .unwrap();
-
-        let LatestGateRuns {
-            recorded: runs,
-            not_run,
-            ..
-        } = executor
-            .gates()
-            .get_last_gate_runs_for_issue(&issue_id)
-            .unwrap();
-        let latest: HashMap<_, _> = runs
-            .iter()
-            .map(|run| (run.gate_key.clone(), run.clone()))
-            .collect();
-        let readiness = executor
-            .gates()
-            .get_required_gate_statuses_for_issue(&issue_id)
-            .unwrap();
-        assert_eq!(readiness.len(), gates.len());
-        for (key, status) in readiness {
-            let from_run = match latest.get(&key) {
-                Some(run) => super::gate_state_from_run(run).status,
-                None => {
-                    assert!(not_run.contains(&key), "{key} is neither run nor not-run");
-                    crate::domain::GateStatus::Pending
-                }
-            };
-            assert_eq!(from_run, status, "views disagree on {key}");
-        }
-    }
-
     /// Runs publish in an order their start times do not follow: automated run A
     /// starts first and publishes after a later-started B, and attestation A
     /// retries its publication after a concurrent attestation B. The latest-run
@@ -5009,24 +4822,16 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             )
             .unwrap();
 
-        let readiness = base
-            .gates()
-            .get_required_gate_statuses_for_issue(&issue_id)
-            .unwrap();
-        assert_eq!(
-            readiness,
-            vec![
-                (
-                    "auto".parse::<GateKey>().unwrap(),
-                    crate::domain::GateStatus::Failed
-                ),
-                (
-                    "review".parse::<GateKey>().unwrap(),
-                    crate::domain::GateStatus::Failed
-                ),
-            ],
-            "each A published last"
-        );
+        let readiness = vec![
+            (
+                "auto".parse::<GateKey>().unwrap(),
+                crate::domain::GateStatus::Failed,
+            ),
+            (
+                "review".parse::<GateKey>().unwrap(),
+                crate::domain::GateStatus::Failed,
+            ),
+        ];
         let LatestGateRuns {
             recorded: latest,
             not_run,
@@ -5043,7 +4848,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
                 (run.gate_key.clone(), state.status)
             })
             .collect::<Vec<_>>();
-        assert_eq!(latest_status, readiness);
+        assert_eq!(latest_status, readiness, "each A published last");
     }
 
     #[test]
@@ -5389,17 +5194,18 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             "true".to_string(),
             None,
         );
-        executor
-            .gates()
-            .update_gate(
-                &"precheck-no-context".parse().unwrap(),
-                GateUpdate {
-                    stage: Some(GateStage::Precheck),
-                    pass_context: Some(false),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+        crate::test_harness::edit_gate(
+            &executor,
+            &"precheck-no-context".parse().unwrap(),
+            |gate| {
+                gate.stage = GateStage::Precheck;
+                if let Some(crate::declarations::GateChecker::Exec { pass_context, .. }) =
+                    &mut gate.checker
+                {
+                    *pass_context = false;
+                }
+            },
+        );
         crate::test_utils::transition_issue(&executor, &issue_id, State::Ready).unwrap();
         write_corrupt_gate_run(repo.path(), &issue_id);
 
@@ -5485,16 +5291,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             State::Ready,
             &[(gate_key.as_str(), "exit 1")],
         );
-        executor
-            .gates()
-            .update_gate(
-                &gate_key,
-                GateUpdate {
-                    stage: Some(GateStage::Precheck),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+        crate::test_harness::edit_gate(executor, &gate_key, |gate| {
+            gate.stage = GateStage::Precheck;
+        });
         if !required {
             let mut issue = executor.storage.load_issue(&issue_id).unwrap();
             issue.gates_required.clear();
@@ -5541,16 +5340,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         let make_precheck = |key: &str| {
             let key: GateKey = key.parse().unwrap();
             let issue = add_builtin_gate(&executor, &key, GateChecker::IssueValidation, Vec::new());
-            executor
-                .gates()
-                .update_gate(
-                    &key,
-                    GateUpdate {
-                        stage: Some(GateStage::Precheck),
-                        ..Default::default()
-                    },
-                )
-                .unwrap();
+            crate::test_harness::edit_gate(&executor, &key, |gate| {
+                gate.stage = GateStage::Precheck;
+            });
             issue
         };
         make_precheck("bulk-selected");
@@ -5600,16 +5392,13 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             GateChecker::RepositoryValidation,
             Vec::new(),
         );
-        executor
-            .gates()
-            .update_gate(
-                &"validation-precheck".parse().unwrap(),
-                GateUpdate {
-                    stage: Some(GateStage::Precheck),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+        crate::test_harness::edit_gate(
+            &executor,
+            &"validation-precheck".parse().unwrap(),
+            |gate| {
+                gate.stage = GateStage::Precheck;
+            },
+        );
 
         let mixed = add_builtin_gate(
             &executor,
@@ -5628,16 +5417,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         mixed_issue.gates_required.push(selected_key.clone());
         seed_issue(executor.storage(), mixed_issue);
         for key in ["mixed-whole", "mixed-selected"] {
-            executor
-                .gates()
-                .update_gate(
-                    &key.parse().unwrap(),
-                    GateUpdate {
-                        stage: Some(GateStage::Precheck),
-                        ..Default::default()
-                    },
-                )
-                .unwrap();
+            crate::test_harness::edit_gate(&executor, &key.parse().unwrap(), |gate| {
+                gate.stage = GateStage::Precheck;
+            });
         }
 
         reset();
@@ -5702,8 +5484,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         let config = crate::repository_state::assemble_config(&image).unwrap();
         reset();
         let shared = super::SharedValidation::default();
-        let _ = shared.report(&image, &config);
-        let _ = shared.whole_judgement(&image, &config);
+        let _ = shared.report(&image, &config, &|_| Ok(Vec::new()));
+        let _ = shared.whole_judgement(&image, &config, &|_| Ok(Vec::new()));
         let malformed_gates_counts = resolutions(&[Resolution::Registry]);
 
         for (case, counts) in [
@@ -5811,16 +5593,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             ),
             None,
         );
-        executor
-            .gates()
-            .update_gate(
-                &"precheck-race".parse().unwrap(),
-                GateUpdate {
-                    stage: Some(GateStage::Precheck),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+        crate::test_harness::edit_gate(&executor, &"precheck-race".parse().unwrap(), |gate| {
+            gate.stage = GateStage::Precheck;
+        });
         crate::test_utils::transition_issue(&executor, &issue_id, State::Ready).unwrap();
 
         executor
@@ -5887,17 +5662,10 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
                 command.to_string(),
                 prompt_file,
             );
-            executor
-                .gates()
-                .update_gate(
-                    &key,
-                    GateUpdate {
-                        stage: Some(GateStage::Precheck),
-                        priority: Some(priority),
-                        ..Default::default()
-                    },
-                )
-                .unwrap();
+            crate::test_harness::edit_gate(&executor, &key, |gate| {
+                gate.stage = GateStage::Precheck;
+                gate.priority = priority;
+            });
         }
         crate::test_utils::transition_issue(&executor, &issue_id, State::Ready).unwrap();
 
@@ -6074,16 +5842,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             format!("printf changed > {document}"),
             None,
         );
-        executor
-            .gates()
-            .update_gate(
-                &gate_key,
-                GateUpdate {
-                    stage: Some(GateStage::Precheck),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+        crate::test_harness::edit_gate(&executor, &gate_key, |gate| {
+            gate.stage = GateStage::Precheck;
+        });
         crate::test_utils::transition_issue(&executor, &issue_id, State::Ready).unwrap();
 
         executor
@@ -6119,21 +5880,14 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         let (repo, executor) = crate::test_utils::setup_test_repo_with_config(&config).unwrap();
         let issue_id = seed_file_repository(&executor, &taxonomy, "Test", "Test");
         let gate_key: GateKey = "not-a-reserved-repository-key".parse().unwrap();
-        executor
-            .gates()
-            .update_gate(
-                &gate_key,
-                GateUpdate {
-                    stage: Some(GateStage::Precheck),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+        crate::test_harness::edit_gate(&executor, &gate_key, |gate| {
+            gate.stage = GateStage::Precheck;
+        });
         std::fs::create_dir_all(repo.path().join("dev")).unwrap();
         std::fs::write(repo.path().join("dev/notes.md"), "# Notes\n").unwrap();
         executor
             .documents()
-            .add_document_reference(&issue_id, "dev/notes.md", None, None, None, true)
+            .add_document_reference(&issue_id, "dev/notes.md", None, None, None)
             .unwrap();
         crate::test_utils::transition_issue(&executor, &issue_id, State::Ready).unwrap();
 
@@ -7440,7 +7194,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
                 None,
                 Some("Implementation Plan"),
                 Some("design"),
-                true, // skip_scan: the path need not exist on disk for this test
             )
             .unwrap();
 

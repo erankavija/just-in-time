@@ -152,7 +152,7 @@ fn serve_two_document_versions(
         .id;
     executor
         .documents()
-        .add_document_reference(&id, path, Some(&pin), None, None, true)
+        .add_document_reference(&id, path, Some(&pin), None, None)
         .unwrap();
     (repo, serve(executor), id, pin, at)
 }

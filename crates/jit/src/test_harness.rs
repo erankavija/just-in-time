@@ -195,7 +195,7 @@ impl TestHarness {
         id
     }
 
-    /// Define a postcheck gate through the production definition path.
+    /// Declare a postcheck gate in the harness repository's gate registry.
     pub fn add_gate(
         &self,
         key: &GateKey,
@@ -204,18 +204,23 @@ impl TestHarness {
         mode: crate::declarations::GateMode,
         checker: Option<crate::declarations::GateChecker>,
     ) {
-        self.executor
-            .gates()
-            .define_gate(
-                key,
-                title.to_string(),
-                description.to_string(),
-                crate::declarations::GateStage::Postcheck,
-                mode,
-                checker,
-                100,
-            )
-            .unwrap();
+        edit_gate_registry(&self.executor, |registry| {
+            registry.gates.insert(
+                key.clone(),
+                crate::declarations::GateDefinition {
+                    version: 1,
+                    key: key.clone(),
+                    title: title.to_string(),
+                    description: description.to_string(),
+                    stage: crate::declarations::GateStage::Postcheck,
+                    mode,
+                    checker,
+                    inputs: None,
+                    priority: 100,
+                    reserved: std::collections::HashMap::new(),
+                },
+            );
+        });
     }
 
     /// Get all issues
@@ -340,4 +345,98 @@ impl Default for TestHarness {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// A store a test seeds an authored repository file into, as an author edits it.
+pub trait SeedAuthoredFile {
+    fn seed_authored_file(&self, path: &crate::repository_state::VirtualPath, bytes: &[u8]);
+}
+
+impl SeedAuthoredFile for crate::storage::InMemoryStorage {
+    fn seed_authored_file(&self, path: &crate::repository_state::VirtualPath, bytes: &[u8]) {
+        seed_memory_repository_file(
+            self,
+            &path.repository_relative(),
+            std::str::from_utf8(bytes).expect("authored fixture is UTF-8"),
+        );
+    }
+}
+
+impl SeedAuthoredFile for crate::storage::JsonFileStorage {
+    fn seed_authored_file(&self, path: &crate::repository_state::VirtualPath, bytes: &[u8]) {
+        let target = self
+            .repository_layout()
+            .expect("fixture store has a layout")
+            .resolve(path)
+            .expect("fixture path resolves");
+        std::fs::write(target, bytes).expect("fixture file is written");
+    }
+}
+
+/// Rewrite `executor`'s `.jit/gates.toml` with `edit` applied to the registry
+/// it declares now.
+pub fn edit_gate_registry<S>(
+    executor: &crate::commands::CommandExecutor<S>,
+    edit: impl FnOnce(&mut crate::declarations::GateRegistry),
+) where
+    S: crate::storage::IssueStore + crate::storage::RepositoryStateStore + SeedAuthoredFile,
+{
+    let mut registry = executor
+        .config()
+        .captured_declarations()
+        .unwrap()
+        .gates()
+        .clone();
+    edit(&mut registry);
+    let bytes = crate::declarations::serialize_gate_registry(&registry)
+        .expect("fixture gate registry serializes");
+    crate::commands::test_helpers::ExecutorTestAccess::storage(executor)
+        .seed_authored_file(&crate::repository_state::VirtualPath::GATES, &bytes);
+}
+
+/// Edit one declared gate of `executor`'s registry in place.
+pub fn edit_gate<S>(
+    executor: &crate::commands::CommandExecutor<S>,
+    key: &crate::domain::identity::GateKey,
+    edit: impl FnOnce(&mut crate::declarations::GateDefinition),
+) where
+    S: crate::storage::IssueStore + crate::storage::RepositoryStateStore + SeedAuthoredFile,
+{
+    edit_gate_registry(executor, |registry| {
+        edit(
+            registry
+                .gates
+                .get_mut(key)
+                .expect("fixture gate is declared"),
+        )
+    });
+}
+
+/// Declare a postcheck gate with `mode` and `checker` in `executor`'s registry.
+pub fn declare_gate<S>(
+    executor: &crate::commands::CommandExecutor<S>,
+    key: &crate::domain::identity::GateKey,
+    title: &str,
+    mode: crate::declarations::GateMode,
+    checker: Option<crate::declarations::GateChecker>,
+) where
+    S: crate::storage::IssueStore + crate::storage::RepositoryStateStore + SeedAuthoredFile,
+{
+    edit_gate_registry(executor, |registry| {
+        registry.gates.insert(
+            key.clone(),
+            crate::declarations::GateDefinition {
+                version: 1,
+                key: key.clone(),
+                title: title.to_owned(),
+                description: title.to_owned(),
+                stage: crate::declarations::GateStage::Postcheck,
+                mode,
+                checker,
+                inputs: None,
+                priority: 100,
+                reserved: std::collections::HashMap::new(),
+            },
+        );
+    });
 }

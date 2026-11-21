@@ -32,7 +32,6 @@ status taxonomy and command-specific exceptions, see [Exit Codes](exit-codes.md)
 | `LINKED_CHECKOUT_WRITE_REFUSED` | The linked checkout's write stance refuses state-mutating commands. | `2` |
 | `PROFILE_CONFLICT` | Profile planning found packages being applied that define one target or declaration differently. | `4` |
 | `PROFILE_UNCOMMITTED_TARGETS` | A profile application would overwrite paths that differ from HEAD; committing or discarding those changes lets it proceed. | `4` |
-| `PRESET_ERROR` | A gate-preset command failed. | `3` |
 | `ITEM_NOT_FOUND` | An issue item-address lookup did not resolve an item. | `1` |
 | `PROFILE_ERROR` | A profile command failed without a more specific classification. | `1` |
 | `SEARCH_FAILED` | The search backend failed while executing a query. | `1` |

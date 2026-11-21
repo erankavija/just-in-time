@@ -74,14 +74,10 @@ fn test_cli_every_issue_id_argument_rejects_a_short_prefix_before_reading_record
         &["gate", "status", SHORT, "g", "--findings"],
         &["gate", "status", SHORT, "g", "--stdout"],
         &["gate", "status", SHORT, "--all"],
-        &["gate", "status-all", SHORT],
-        &["gate", "preset", "apply", "p", SHORT],
-        &["gate", "preset", "create", SHORT, "p"],
         &["doc", "add", SHORT, "d.md"],
         &["doc", "list", SHORT],
         &["doc", "remove", SHORT, "d.md"],
         &["doc", "dir", SHORT],
-        &["doc", "check-links", "--scope", "issue:{short}"],
         &["graph", "deps", SHORT],
         &["graph", "rdeps", SHORT],
         &["graph", "tree", SHORT],
@@ -248,34 +244,6 @@ fn test_cli_validate_resolves_short_prefixes() {
     }
 }
 
-/// `doc check-links --scope issue:<prefix>` resolves the scope's issue at the CLI.
-#[test]
-fn test_cli_doc_check_links_issue_scope_resolves_short_prefix() {
-    let cli = JitCli::initialised().unwrap();
-    let id = cli.create_issue(["Scoped"]).unwrap();
-
-    let scope = format!("issue:{}", short(&id));
-    cli.run(["doc", "check-links", "--scope", &scope]).unwrap();
-    assert!(cli
-        .run(["doc", "check-links", "--scope", "issue:ffffffff"])
-        .is_err());
-    assert_rejects_too_short_prefix(&cli, &["doc", "check-links", "--scope", "issue:{short}"]);
-}
-
-#[test]
-fn test_cli_issue_scopes_reject_an_ambiguous_prefix() {
-    let cli = JitCli::initialised().unwrap();
-    let (prefix, _) = jit::test_cli::seed_ambiguous_prefix(&cli).unwrap();
-    let scope = format!("issue:{prefix}");
-    let output = cli
-        .command(["doc", "check-links", "--scope", &scope, "--json"])
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(2));
-    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(envelope["error"]["code"], "AMBIGUOUS_ID");
-}
-
 /// `claim status --issue` resolves its filter prefix at the CLI.
 #[test]
 fn test_cli_claim_status_issue_filter_resolves_short_prefix() {
@@ -343,19 +311,20 @@ fn test_cli_claim_release_resolves_short_prefix() {
 #[test]
 fn test_cli_gate_evaluation_and_run_loading_resolve_issue_spellings() {
     let cli = JitCli::initialised().unwrap();
-    cli.run([
-        "gate",
-        "define",
-        "verified",
-        "--title",
-        "Verified",
-        "--description",
-        "Passes",
-        "--mode",
-        "auto",
-        "--checker-command",
-        "true",
-    ])
+    cli.declare_gates(
+        r#"[[gates]]
+key = "verified"
+title = "Verified"
+description = "Passes"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "true"
+timeout_seconds = 300
+"#,
+    )
     .unwrap();
     let id = cli.create_issue(["Gated", "--gate", "verified"]).unwrap();
     for spelling in [

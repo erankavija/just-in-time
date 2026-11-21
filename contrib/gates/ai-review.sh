@@ -18,7 +18,7 @@ CANNOT_JUDGE=75
 #   stderr  — errors, shown by jit on failure
 #
 # Requires:
-#   JIT_CONTEXT_FILE  — set automatically by jit for --pass-context gates
+#   JIT_CONTEXT_FILE  — set automatically by jit for gates whose checker sets pass_context = true
 #   REVIEWER_AGENT    — command that reads a prompt from stdin and writes a
 #                       review to stdout. Evaluated as a shell command.
 # Optional: python3 and git add gate ancestry facts; jit resolves commits omitted
@@ -32,20 +32,27 @@ CANNOT_JUDGE=75
 #   1. Applying the profile installs this script, executable, at
 #      contrib/gates/ai-review.sh. Working from a source checkout instead,
 #      copy it there yourself and `chmod +x contrib/gates/ai-review.sh`.
-#   2. Define the gate:
-#        jit gate define ai-review \
-#          --title "AI Code Review" \
-#          --description "AI-powered code review" \
-#          --mode auto --stage postcheck \
-#          --pass-context \
-#          --prompt "Review the implementation for correctness and style." \
-#          --checker-command "./contrib/gates/ai-review.sh" \
-#          --env REVIEWER_AGENT="your-reviewer-command" \
-#          --timeout 120
+#   2. Declare the gate in .jit/gates.toml, then run `jit validate`:
+#        [[gates]]
+#        key = "ai-review"
+#        title = "AI Code Review"
+#        description = "AI-powered code review"
+#        stage = "postcheck"
+#        mode = "auto"
+#
+#        [gates.checker]
+#        type = "exec"
+#        command = "./contrib/gates/ai-review.sh"
+#        timeout_seconds = 120
+#        pass_context = true
+#        prompt = "Review the implementation for correctness and style."
+#
+#        [gates.checker.env]
+#        REVIEWER_AGENT = "your-reviewer-command"
 #   3. Run: jit gate evaluate <issue> ai-review
 
 if [ -z "${JIT_CONTEXT_FILE:-}" ]; then
-  echo "ERROR: JIT_CONTEXT_FILE not set. This gate requires --pass-context." >&2
+  echo "ERROR: JIT_CONTEXT_FILE not set. This gate requires pass_context = true in its checker." >&2
   exit "$CANNOT_JUDGE"
 fi
 
@@ -62,7 +69,7 @@ if [ -z "${REVIEWER_AGENT:-}" ]; then
 fi
 
 if ! grep -Eq '"prompt"[[:space:]]*:[[:space:]]*"[^"]+' "$JIT_CONTEXT_FILE"; then
-  echo "ERROR: No prompt defined for this gate. Set --prompt or --prompt-file when defining the gate." >&2
+  echo "ERROR: No prompt defined for this gate. Set prompt or prompt_file in the gate's checker in .jit/gates.toml." >&2
   exit "$CANNOT_JUDGE"
 fi
 
@@ -123,7 +130,7 @@ EOF
 
 # A reviewer agent's stderr can be enormous -- it may echo its entire prompt and
 # context back (observed: thousands of lines per run). jit stores this verbatim
-# in the gate run result, and a --pass-context gate feeds prior runs back into
+# in the gate run result, and a pass_context gate feeds prior runs back into
 # the next review round, so an unbounded dump both bloats .jit/gate-runs/ and
 # drowns the next reviewer. The one durably useful line is the session id, which
 # points at the agent's full transcript -- resume that to see everything. So we

@@ -125,13 +125,13 @@ Gate-blocked example:
         }
       ],
       "remediation": [
-        "jit gate status-all work-id",
+        "jit issue status work-id",
         "jit gate evaluate work-id code-review",
         "jit gate status work-id code-review --all  # run history"
       ]
     },
     "suggestions": [
-      "jit gate status-all work-id",
+      "jit issue status work-id",
       "jit gate evaluate work-id code-review",
       "jit gate status work-id code-review --all  # run history"
     ]
@@ -152,11 +152,10 @@ views with `jit graph deps`, `jit graph rdeps`, and `jit graph tree`.
 
 ### Wrong-verb hints (not aliases)
 
-Each command group has exactly one canonical spelling for removal: `jit issue
-delete`, `jit dep rm`, `jit gate remove`, `jit doc remove`. Other groups'
+Each command group with a removal verb has exactly one canonical spelling for
+it: `jit issue delete`, `jit dep rm`, `jit doc remove`. Other groups'
 spellings are NOT aliased onto each other — `dep remove`, `dep delete`, `issue
-rm`, `issue remove`, `gate rm`, `gate delete`, `doc rm`, and `doc delete` all
-fail (exit code 2). See [CLI JSON contracts](#cli-json-contracts) for parser
+rm`, `issue remove`, `doc rm`, and `doc delete` all fail (exit code 2). See [CLI JSON contracts](#cli-json-contracts) for parser
 output; for example:
 
 ```
@@ -193,7 +192,7 @@ jit issue create --title "Task" --label epic:auth --label type:task --label comp
 
 A comma is part of the value, never a separator: `--label epic:auth,type:task` names one malformed label, which the label-format rule blocks unless `--force` is passed. Gate-key and field flags always fail on a comma. `--remove-label` removes a stored label of that exact name and fails only when the issue lacks it.
 
-**Applies to:** `--label`, `--gate`, `--add-gate`, `--remove-label`, `--remove-gate`, `--except`, `--fields`
+**Applies to:** `--label`, `--gate`, `--add-gate`, `--remove-label`, `--remove-gate`, `--fields`
 
 **Positional arguments** (e.g., `jit gate add <id> <gates>...`, `jit dep add <from> <to>...`) are **space-separated only**:
 
@@ -1066,6 +1065,13 @@ state}` objects. Both use the same readiness-consistent unmet filter (terminal =
 met). A single id yields a bare object; two or more wrap in the
 `{"count": N, "issues": [...]}` list envelope.
 
+**Exit status.** `jit issue status` exits `4` (`GATE_FAILED`) when any named
+issue has a required gate pending or failed, and `0` otherwise; an issue with no
+required gate counts as passed. Stdout is the same either way, in text and
+under `--json`: the exit status alone carries the verdict, so `.gates` reads the
+same in both cases. A command error, such as an unknown issue, uses the
+[failure envelope](#cli-json-contracts).
+
 `jit issue status` does not accept the `--field`/`--fields` projection flags;
 those belong to `issue show`. Passing one is a usage error (exit code `2`).
 
@@ -1207,136 +1213,12 @@ JIT_ALLOW_DELETION=1 jit issue delete <ID>
 
 Gates are quality checkpoints that enforce process requirements. See [How-To: Custom Gates](../how-to/custom-gates.md) for practical examples and [Core Model - Gates](../concepts/core-model.md#gates) for conceptual understanding.
 
-### `jit gate define`
-
-Define a new gate in the registry for reuse across issues.
-
-**Usage:**
-```bash
-jit gate define <KEY> --title <TITLE> --description <DESCRIPTION> [OPTIONS]
-```
-
-**Arguments:**
-- `KEY` - Unique lowercase-kebab identifier (e.g., `tests`, `code-review`, `security-scan`); any other spelling is rejected with exit code `2`
-
-**Required Options:**
-- `--title <TITLE>` - Human-readable name
-- `--description <DESCRIPTION>` - What this gate checks
-
-**Optional:**
-- `--stage <STAGE>` - When gate runs: `precheck` or `postcheck` (default: `postcheck`)
-- `--mode <MODE>` - How gate is checked: `manual` or `auto`. When omitted, the
-  mode is inferred: `auto` if `--checker-command` is given, `manual`
-  otherwise. An explicit `--mode manual` combined with `--checker-command` is
-  a usage error (exit 2) — a manual gate cannot carry a checker, so the
-  conflict is rejected rather than silently dropping the checker.
-- `--auto` - Convenience flag for `--mode auto` (overrides `--mode` when both are given)
-- `--checker-command <COMMAND>` - Command to run for automated gates
-- `--timeout <SECONDS>` - Checker timeout in seconds (default: 300)
-- `--working-dir <PATH>` - Checker directory relative to the resolved code root; see [Data and Worktree Roots](storage-format.md#data-and-worktree-roots) for checkout selection and refusal
-- `--pass-context` - Pass structured context (issue data, run history, prompt) to checker via `JIT_CONTEXT_FILE`
-- `--prompt <TEXT>` - Inline prompt/instructions included in context
-- `--prompt-file <PATH>` - Path to prompt file (relative to repo root), read at check time; takes precedence over `--prompt`
-- `--env <KEY=VALUE>` - Environment variable to pass to the checker process (repeatable)
-
-**Examples:**
-```bash
-# Manual code review gate
-jit gate define code-review \
-  --title "Code Review" \
-  --description "Another developer must review code" \
-  --stage postcheck \
-  --mode manual
-
-# Automated test gate — --checker-command with no --mode infers auto
-jit gate define tests \
-  --title "All Tests Pass" \
-  --description "Full test suite must succeed" \
-  --stage postcheck \
-  --checker-command "cargo test --lib" \
-  --timeout 300
-
-# Context-aware gate with prompt
-jit gate define review \
-  --title "AI Review" \
-  --description "AI-powered code review" \
-  --mode auto \
-  --pass-context \
-  --prompt-file "docs/review-prompt.md" \
-  --checker-command "./contrib/gates/ai-review.sh" \
-  --env REVIEWER_AGENT="your-reviewer-command"
-
-# Usage error: explicit manual mode conflicts with a checker command
-jit gate define bad --title "Bad" --description "Bad" \
-  --mode manual --checker-command "cargo test"
-# error: --mode manual conflicts with --checker-command for gate 'bad': ...
-```
-
-### `jit gate update`
-
-Edit an existing gate definition in the registry without hand-editing the
-registry file. Only the fields you pass change; every other field keeps its
-current value. The gate KEY is the gate's identity and cannot be changed. This
-edits the registry definition only; per-issue gate status (`gates_status`) is
-left untouched. The registry change and its `gate_definition_updated` event
-publish as one redo record. This operation follows the issue lease rule in the
-[Configuration Reference](configuration.md#enforce_leases).
-
-**Usage:**
-```bash
-jit gate update <KEY> [OPTIONS]
-```
-
-**Arguments:**
-- `KEY` - Exact registry key of the gate to update
-
-**Optional (each leaves its field unchanged when omitted):**
-- `--title <TITLE>` - New human-readable name
-- `--description <DESCRIPTION>` - New description
-- `--stage <STAGE>` - New stage: `precheck` or `postcheck`
-- `--mode <MODE>` - New mode: `manual` or `auto`
-- `--auto` - Convenience flag for `--mode auto` (overrides `--mode` when both are given)
-- `--checker-command <COMMAND>` - New checker command for automated gates
-- `--timeout <SECONDS>` - New checker timeout in seconds
-- `--working-dir <PATH>` - New checker directory relative to the resolved code root; see [Data and Worktree Roots](storage-format.md#data-and-worktree-roots)
-- `--clear-working-dir` - Clear the checker working directory (mutually exclusive with `--working-dir`)
-- `--pass-context <BOOL>` - Set whether structured context is passed to the checker: `--pass-context true` or `--pass-context false`
-- `--prompt <TEXT>` - New inline prompt/instructions
-- `--clear-prompt` - Clear the inline prompt (mutually exclusive with `--prompt`)
-- `--prompt-file <PATH>` - New prompt file path (relative to repo root)
-- `--clear-prompt-file` - Clear the prompt file (mutually exclusive with `--prompt-file`)
-- `--env <KEY=VALUE>` - Checker environment variable (repeatable); when provided, replaces the gate's existing environment set
-- `--clear-env` - Clear the checker environment set (mutually exclusive with `--env`)
-- `--priority <N>` - New execution priority (lower runs first)
-- `--json` - Emit the updated gate definition as JSON
-
-Every mutable `exec`-checker field is reachable from the CLI: each clearable
-field has both a set flag and a `--clear-*` flag. Native checker types are
-selected in `.jit/gates.toml`; the CLI has no checker-type option. Passing a set
-flag together with its `--clear-*` twin is an `INVALID_ARGUMENT` error.
-
-Switching a gate to `auto` (via `--mode auto` or `--auto`) requires a configured
-checker. A gate that already has a native checker keeps it; otherwise supply
-`--checker-command` in the same call to configure an `exec` checker. Supplying
-`--checker-command` for a native checker replaces it with an `exec` checker.
-Switching to `manual` drops the checker. At least one field must be provided; an
-update with no fields is an `INVALID_ARGUMENT` error. Updating a key that is not
-in the registry is a `GATE_NOT_FOUND` error.
-
-**Examples:**
-```bash
-# Rename a gate
-jit gate update tests --title "All Tests Pass"
-
-# Raise the checker timeout, leaving everything else as-is
-jit gate update tests --timeout 600
-
-# Repoint an automated gate's checker command
-jit gate update tests --checker-command "cargo test --workspace"
-
-# Clear a gate's prompt file and disable context passing
-jit gate update review --clear-prompt-file --pass-context false
-```
+Gate definitions live in the [gate registry](storage-format.md#gate-registry),
+`.jit/gates.toml`, and gate presets in `.jit/config/gate-presets/` (see
+[Gate Presets](gate-presets.md)). Both are edited by hand; an edit takes effect
+on the next command, and `jit validate` reports a definition or preset that is
+malformed or inconsistent. The commands below attach, evaluate, and inspect
+registered gates.
 
 ### `jit gate add`
 
@@ -1363,65 +1245,6 @@ jit gate add abc123 tests clippy fmt
 jit issue update --filter "label:epic:auth" --add-gate tests
 ```
 
-### `jit gate list`
-
-List all gates defined in the registry.
-
-**Usage:**
-```bash
-jit gate list [--quiet]
-```
-
-**Output:**
-```
-Gates:
-  tests - All Tests Pass (Postcheck, Auto)
-  clippy - Clippy Lints Pass (Postcheck, Auto)
-  fmt - Code Formatted (Postcheck, Auto)
-  code-review - Code Review (Postcheck, Manual)
-  tdd-reminder - TDD Reminder (Precheck, Manual)
-```
-
-**JSON output:**
-```json
-{
-  "gates": [
-    {
-      "key": "tests",
-      "title": "All Tests Pass",
-      "description": "Full test suite must pass",
-      "stage": "postcheck",
-      "mode": "auto"
-    }
-  ],
-  "count": 1,
-  "message": "1 gate definition(s)"
-}
-```
-
-### `jit gate show`
-
-Show detailed information about a specific gate definition.
-
-**Usage:**
-```bash
-jit gate show <GATE_KEY> [--quiet]
-```
-
-**Example:**
-```bash
-$ jit gate show tests
-
-Gate: tests
-  Title: All Tests Pass
-  Description: Full test suite must pass
-  Stage: Postcheck
-  Mode: Auto
-  Checker:
-    Command: cargo test --lib
-    Timeout: 300s
-```
-
 ### `jit gate status`
 
 The unified gate-run inspection surface (inspection only, non-mutating). It
@@ -1432,8 +1255,8 @@ runs; none executes a checker or mutates gate state. A manual gate's
 attestation is a run record like a checker run: the latest-run and history
 views show it with its attestor (`by`), its time (`started_at`), and an
 `origin` of `{"derivation": "attested"}`. Unlike
-[`status-all`](#jit-gate-status-all), the singular `status` never exits nonzero
-on a pending or failed gate — it is pure inspection.
+[`jit issue status`](#compact-status-jit-issue-status), `gate status` never exits
+nonzero on a pending or failed gate — it is pure inspection.
 
 **Usage:**
 ```bash
@@ -1482,18 +1305,15 @@ as in a checkout of a store whose
 latest-run, flat, and findings views report the verdict the gate state records
 instead of a run: `--json` emits `{"key", "issue_id", "status",
 "absent_run_id"}` and the text view prints
-`Gate '<key>' status: <status> (run <run-id>: record absent)`. `status-all`
-prints the same line for such a gate and carries `absent_run_id` on its
-`gates` entry.
+`Gate '<key>' status: <status> (run <run-id>: record absent)`.
 
 **Structured findings.** When a run's checker emitted a machine-readable
 findings block (see
 [Structured Findings](../how-to/custom-gates.md#structured-findings-machine-readable-output)),
-its parsed form rides along as a `findings` object on the run in the latest-run,
-history, and `status-all` JSON. The object has `verdict`, `summary`, and a
-`findings` array of `{id, severity, summary, file?, line?}`. It is retained even
-in the lean (passing) `status-all` projection that drops raw stdout, and it is
-absent for plain-text checkers. Raw stdout is always kept alongside.
+its parsed form rides along as a `findings` object on the run in the latest-run
+and history JSON. The object has `verdict`, `summary`, and a
+`findings` array of `{id, severity, summary, file?, line?}`. It is absent for
+plain-text checkers. Raw stdout is always kept alongside.
 
 The `--findings` view reports only this structure for the latest run:
 
@@ -1532,53 +1352,6 @@ jit gate status abc123 code-review --findings
 # code-review verdict: fail summary: 2 issues found findings: 2
 # F1 [high] missing error context (src/x.rs:42)
 # F2 [low] prefer iterator combinator
-```
-
-### `jit gate status-all`
-
-Report the readiness of every required gate on an issue (inspection only,
-non-mutating).
-
-**Usage:**
-```bash
-jit gate status-all <ISSUE_ID> [--full]
-```
-
-**Behavior:**
-- Considers EVERY required gate on the issue — automated AND manual. A required
-  manual gate that has not been attested counts as pending.
-- Does not execute any checker commands; it only reports recorded state.
-- Exits `0` only when every required gate has passed; otherwise exits `4` (see
-  the [exit-code reference](exit-codes.md#command-specific-mappings)). A pending
-  (auto never run, manual never attested) or failed gate is not green, and both
-  map to the single nonzero code. This readiness contract is a single behaviour
-  with no flag.
-- With `--json`, the output is the list envelope
-  `{"count": N, "gates": [...], …}`. `count` is the length of
-  `gates` (one entry per required gate); it is the collection size, not
-  a readiness tally. `total` / `passed` / `not_run` count all required gates —
-  `total` is their number, `passed` how many are green, `not_run` the keys still
-  pending. Each `gates` entry carries a required gate's `key` and status (`passed`
-  / `failed` / `pending`) so a caller can tell a failed gate from a pending one.
-  `all_passed` mirrors the exit contract. `--full` includes stdout/stderr for
-  passing automated runs (failing runs always include them).
-- When a gate has not passed, `--json` prints the failure envelope with code
-  `GATE_FAILED` and this report under `error.details`; when all gates have passed
-  it prints the report as the success envelope.
-
-The singular [`jit gate status`](#jit-gate-status) carries the history
-(`--all` / `--limit` / `--status`) and flat (`--stdout` / `--stderr` / `--tail`)
-views over a single gate's run records; `status-all` is the cross-gate
-readiness snapshot only.
-
-**Example:**
-```bash
-$ jit gate status-all abc123          # exits 4 while any gate is not passed
-
-Gate readiness for issue abc123:
-Gate 'tests' last run: passed (exit code: 0)
-Gate 'fmt' last run: passed (exit code: 0)
-Gate 'clippy' has not been run yet for issue abc123. Use 'jit gate evaluate' to run it.
 ```
 
 ### `jit gate evaluate`
@@ -1694,7 +1467,7 @@ jit gate fail <ISSUE_ID> <GATE_KEY> [--by <WHO>]
 jit gate fail abc123 code-review --by "human:alice"
 ```
 
-### `jit gate remove`
+### Removing a gate requirement
 
 Remove a gate requirement from an issue.
 
@@ -1763,257 +1536,9 @@ jit issue list --full --json | jq '.issues[] | select(.gates_status.tests.status
 
 Gate commands follow the standard [exit-code reference](exit-codes.md); its
 [command-specific mappings](exit-codes.md#command-specific-mappings) list the
-`jit gate evaluate` and `jit gate status-all` rows, including the checker-verdict
+`jit gate evaluate` and `jit issue status` rows, including the checker-verdict
 exceptions. See [`jit gate evaluate`](#jit-gate-evaluate) above for the
 pass-specific `verdict` field.
-
-## Gate Preset Commands
-
-A gate preset is a named list of gate keys from the project's gate registry
-(`.jit/gates.toml`), applied to issues in one command. The registry is the
-source of every gate definition a preset names.
-
-### `jit gate preset list`
-
-List the gate presets this project declares.
-
-**Usage:**
-```bash
-jit gate preset list
-```
-
-**Output** (line format only — run `jit gate preset list` for the project's own
-set, and `jit gate preset show <name>` for a preset's actual gate list and
-count):
-```
-my-workflow - Custom preset created from issue abc123 (<N> gates)
-rust-ci - The project's Rust CI bundle (<N> gates)
-```
-
-**Example:**
-```bash
-# List all presets
-jit gate preset list
-
-# JSON output
-jit gate preset list --json
-```
-
-### `jit gate preset show`
-
-Display a preset with each of its keys resolved to the registry's current
-definition. Fails, naming the preset and every missing key, when the registry
-lacks any of them.
-
-**Usage:**
-```bash
-jit gate preset show <NAME>
-```
-
-**Arguments:**
-- `NAME` - Preset name (e.g. `rust-ci`), as `jit gate preset list` reports it
-
-**Output** (illustrative layout — run the command for a preset's actual gates,
-commands, and timeouts):
-```
-Preset: rust-ci
-Description: Custom preset created from issue abc123
-
-Gates:
-  tests - All tests pass (postcheck:auto)
-    Command: <command>
-    Timeout: <N>s
-  ...
-  code-review - Code review completed (postcheck:manual)
-```
-
-**Examples:**
-```bash
-# Show a preset's details
-jit gate preset show rust-ci
-
-# JSON output
-jit gate preset show rust-ci --json
-```
-
-### `jit gate preset apply`
-
-Add the gates a preset names to one or more issues' required gates, as the
-registry defines them. Every key must exist in the registry: otherwise the
-application fails before writing anything, naming the preset and every missing
-key.
-
-**Usage:**
-```bash
-jit gate preset apply <NAME> [ISSUE_ID]... [OPTIONS]
-```
-
-**Arguments:**
-- `NAME` - Preset name to apply
-- `ISSUE_ID...` - Issue IDs (repeatable for batch operations). Optional: passing
-  none succeeds and applies the preset to nothing.
-
-**Options:**
-- `--timeout <SECONDS>` - Set the registry checker timeout of each applied exec-checker gate
-- `--no-precheck` - Skip gates the registry declares as precheck
-- `--no-postcheck` - Skip gates the registry declares as postcheck
-- `--except <GATE>` - Exclude specific gates (repeatable)
-- `--quiet` - Suppress non-essential output
-
-**Examples:**
-```bash
-# Apply preset to single issue
-jit gate preset apply rust-ci abc123
-
-# Apply to multiple issues (batch mode)
-jit gate preset apply rust-ci abc123 def456 ghi789
-
-# Apply from query results (JSON is the xargs-safe source of ids)
-jit issue list --json | jq -r '.issues[].id' | xargs jit gate preset apply rust-ci
-
-# Apply with filtering - skip precheck gates
-jit gate preset apply rust-ci abc123 --no-precheck
-
-# Skip specific gates
-jit gate preset apply rust-ci abc123 --except clippy --except fmt
-
-# Override the timeout of each applied exec-checker gate
-jit gate preset apply rust-ci abc123 --timeout 600
-
-# Combine filters
-jit gate preset apply rust-ci abc123 --no-precheck --except clippy --timeout 120
-```
-
-**Batch Output:**
-```
-Applied preset 'rust-ci' to 2 issue(s):
-  abc123 - gates added: tests, clippy, fmt, code-review
-  def456 - gates added: tests, clippy, fmt, code-review
-
-Errors (1) applying preset 'rust-ci':
-  xyz999 - Issue not found: xyz999
-```
-
-**Notes:**
-- A preset key absent from the registry is a not-found failure (exit `3`) that writes nothing
-- The timeout override updates each applied exec-checker gate's registry
-  definition and records a `gate_definition_updated` event
-- A missing preset target is a not-found failure (exit `3`); see the
-  [exit-code reference](exit-codes.md#command-specific-mappings)
-- Use `--json` for machine-readable output
-
-### `jit gate preset create`
-
-Create a custom preset from an issue's current gates. Writes the keys of the
-gates the issue requires, each of which must be defined in the registry.
-
-**Usage:**
-```bash
-jit gate preset create <ISSUE_ID> <NAME>
-```
-
-**Arguments:**
-- `ISSUE_ID` - Issue to copy gates from
-- `NAME` - Name for the new preset
-
-**Options:**
-- `--quiet` - Suppress non-essential output
-
-**Output:**
-```
-Created preset 'my-workflow' at /path/to/.jit/config/gate-presets/my-workflow.json
-```
-
-**Examples:**
-```bash
-# Create preset from issue
-jit gate preset create abc123 my-workflow
-
-# Create team standard
-jit gate preset create abc123 team-standard
-
-# JSON output
-jit gate preset create abc123 my-workflow --json
-```
-
-**Validation:**
-- Issue must have at least one gate, each defined in the registry
-- Preset name must be lowercase kebab case, and must not already exist
-
-**Storage:**
-Presets are stored in `.jit/config/gate-presets/<name>.json`, and every JSON file
-in that directory loads as a preset whose name equals its filename stem.
-
-### Project Presets
-
-Every preset is declared by the project that uses it; see
-[Declaring a project preset](../how-to/custom-gates.md#declaring-a-project-preset)
-and [Gate Presets](gate-presets.md) for the preset contract and the portable
-checker syntax a registry gate can use. A template that gates its nodes by name
-resolves those names against the project's presets and then its gate registry,
-so a [planning bracket](../concepts/planning-bracket.md) declares the gate keys
-it brackets with.
-
-Presets are stored as JSON files in `.jit/config/gate-presets/`:
-
-**File Structure:**
-```json
-{
-  "name": "my-workflow",
-  "description": "Custom preset created from issue abc123",
-  "gates": ["tests", "clippy", "code-review"]
-}
-```
-
-Each `gates` entry is a gate key defined in `.jit/gates.toml`; a file whose
-entries are gate definitions fails to load.
-
-**Management:**
-- Every preset in that directory appears in `jit gate preset list`
-- Edit the key lists directly or recreate with `jit gate preset create`; edit
-  gate definitions in `.jit/gates.toml`
-- Delete files to remove presets
-
-### Preset Workflow Examples
-
-**Quick Start with a Project Preset:**
-```bash
-# Apply your project's CI workflow to a new issue
-jit issue create --title "Add user login"
-jit gate preset apply rust-ci abc123
-# Issue now carries the rust-ci preset's gates (run `jit gate preset show rust-ci` for the current set)
-```
-
-**Create Team Standard:**
-```bash
-# Set up one issue with desired gates
-jit gate add abc123 tests clippy code-review docs
-
-# Save as team standard
-jit gate preset create abc123 team-standard
-
-# Apply to visible issues in epic
-jit issue list --label epic:v2.0 --json | jq -r '.issues[].id' | xargs jit gate preset apply team-standard
-```
-
-**Customize for Special Cases:**
-```bash
-# Apply without precheck for hotfix
-jit gate preset apply rust-ci hotfix-123 --no-precheck
-
-# Apply with faster timeout for CI
-jit gate preset apply rust-ci abc123 --timeout 60
-
-# Apply subset of gates
-jit gate preset apply rust-ci abc123 --except fmt --except clippy
-```
-
-### Exit Codes
-
-`jit gate preset apply` follows the [exit-code reference](exit-codes.md); its
-[command-specific mappings](exit-codes.md#command-specific-mappings) record the
-missing-target case as the ordinary not-found status (exit `3`). A missing preset
-or issue is likewise a not-found error per the global taxonomy.
 
 ## Dependency Commands
 
@@ -2222,8 +1747,8 @@ never changes the validate exit status.
 ## Event Log
 
 `.jit/events.jsonl` is the repository's append-only history: every issue
-creation, state transition, claim, gate result, and registry edit appends one
-line. No command lists or filters it; read it with `tail` and `jq`, for example
+creation, state transition, claim, gate result, and other repository
+publication appends one line; a hand edit to a declaration file appends none. No command lists or filters it; read it with `tail` and `jq`, for example
 `tail -n 20 .jit/events.jsonl` or
 `jq -c 'select(.issue_id == "<id>")' .jit/events.jsonl`. The commands that read
 it for validation and store comparison are listed under
@@ -2239,7 +1764,7 @@ issue can find the design note, spec, or report that belongs with it. The file
 itself stays in the repository; jit stores the reference.
 
 Reading a document at a commit requires both the `git` executable on `PATH` and
-a Git repository; `jit doc check-links` reads a reference pinned with
+a Git repository; `jit validate` reads a reference pinned with
 `--commit` at that commit. See [Git Optional](../concepts/guarantees.md#git-optional).
 
 ### Document reference validation
@@ -2259,6 +1784,14 @@ store invoked from outside every Git checkout. Pinned references still resolve
 at their named commit and fail validation if unavailable in every layout;
 unsupported artifact types also remain errors.
 
+Validation also reads every document an issue owns or references, at the version
+its reference names, for broken internal links and missing local assets
+(`document-link`; severity in
+[Worktree Validation](worktree-validate.md)). Assets are discovered from that
+content, and each asset target is judged at that version; a target that
+resolves outside the repository is reported by name. `jit validate <id>` checks
+that issue's documents only. External URLs are not probed.
+
 ### `jit doc add`
 
 Attach a reference to a document outside the issue's own directory (`jit doc
@@ -2271,14 +1804,13 @@ for the path. The commit pin always reflects the invocation, exactly as on a
 fresh add: a supplied `--commit` pins the reference, an omitted one records it
 unpinned (the current version), so a re-run re-points a stale pin. An omitted
 `--label`/`--doc-type` on the re-add leaves the existing value alone; a
-supplied one overwrites it. The scanned
-`format`/assets are always the freshly computed result unless `--skip-scan` is
-given. The JSON result's `updated` field is `true` for a refresh and `false`
+supplied one overwrites it. The document's `format` is detected afresh on
+every add. The JSON result's `updated` field is `true` for a refresh and `false`
 for a genuinely new reference; the appended `issue_updated` event records the
 refresh under the `doc-update` tag rather than `doc-add`.
 
 ```bash
-jit doc add <ID> <PATH> [--commit <COMMIT>] [--label <LABEL>] [--doc-type <DOC_TYPE>] [--skip-scan]
+jit doc add <ID> <PATH> [--commit <COMMIT>] [--label <LABEL>] [--doc-type <DOC_TYPE>]
 ```
 
 | Argument / flag | Description |
@@ -2288,7 +1820,6 @@ jit doc add <ID> <PATH> [--commit <COMMIT>] [--label <LABEL>] [--doc-type <DOC_T
 | `-c`, `--commit <COMMIT>` | Git commit to pin the reference to. Omitted, the reference is stored unpinned and reads as the current version. |
 | `-l`, `--label <LABEL>` | Human-readable label for the reference. |
 | `--doc-type <DOC_TYPE>` | Free-form document type, e.g. `design`, `implementation`, `notes`. |
-| `--skip-scan` | Skip scanning the document for asset references. |
 
 ```bash
 jit doc add abc123 docs/design/auth.md --label "Auth design" --doc-type design
@@ -2332,42 +1863,6 @@ jit doc remove <ID> <PATH>
 
 `remove` is this group's canonical spelling: `doc rm` and `doc delete` exit `2`
 with a hint (see **Wrong-verb hints** above).
-
-### `jit doc check-links`
-
-Validate the links and asset references of the documents in scope.
-
-```bash
-jit doc check-links [--scope all|issue:<ID>|label:<namespace>:<value>]
-```
-
-`--scope` selects every issue with `all` (the default), one issue with
-`issue:<ID>` (a full ID or unique prefix), or issues carrying an exact label with
-`label:<namespace>:<value>`. The value may contain colons.
-
-The exit code carries the verdict per the
-[exit-code reference](exit-codes.md#command-specific-mappings): `0` unless a link is
-broken, which exits `4` (`VALIDATION_FAILED`); warnings are reported in the output and the JSON
-result but never change the exit status. JSON reports `valid`, `errors`, `link_warnings`, and a `summary`;
-each link error and warning carries the 1-based `line` where the link's
-destination is written, which for a reference link is its definition. With a
-broken link, the report arrives as the failure envelope's `error.details`.
-
-An external URL asset is probed with one HTTP `HEAD` request per distinct URL,
-however many documents cite it. A success or redirect status counts as
-reachable; any other status, a transport failure, or no answer within the
-request timeout is an `unreachable_url` error. Probes run concurrently over a
-bounded pool of workers.
-
-The documents in scope include the files in each issue's document directory,
-which are also tracked link targets. Each reference is checked at the version it names, the same version `jit
-validate` resolves it against. A reference pinned to a commit is read at that
-commit — its file, its assets, and its internal links alike — so it stays valid
-after the working tree moves past it, and stays invalid when its file is absent
-at that commit even while the working tree carries the path. An unpinned
-reference is read in the working tree, with `HEAD` covering a file that has left
-it. Resolving a pin needs Git: without Git a pinned reference is reported
-unresolved, carrying the reason, while unpinned references resolve as usual.
 
 ### `jit doc dir`
 
@@ -2882,21 +2377,6 @@ mode, style, kinds, count}`. Under `--json` the pre-write guards above surface t
 `VALIDATION_FAILED` envelope; an unrecognized `--name` returns the
 `INVALID_ARGUMENT` error envelope and exits `2`.
 
-### `jit invariant check`
-
-```bash
-jit invariant check
-```
-
-Reports enforcement drift in the declared-but-unenforced direction: an invariant
-whose `enforced-by` names a rule or gate that does not load. Bindings are
-declarations, and this check never executes them. An unloadable rule set makes
-every rule binding drift; an unloadable gate registry fails the command. Exits `4` when any drift is
-present (see the [exit-code reference](exit-codes.md#command-specific-mappings)).
-With no drift, JSON uses the list envelope `{"count": 0, "findings": []}`. Drift
-under `--json` returns the `VALIDATION_FAILED` error envelope and preserves the
-report as `error.details`, including its `count` and `findings` fields.
-
 ## Server Commands
 
 ### `jit serve`
@@ -2997,6 +2477,11 @@ enforce_leases = "strict"
 
 ## Configuration
 
+`jit config show` and `jit config get` read the configuration. To change it,
+edit `.jit/config.toml` and run `jit validate`. It reports a configuration
+that fails to load as a `config` finding (exit `4`), even though every other
+command refuses the repository. See the [Configuration Reference](configuration.md).
+
 ### `jit config get`
 
 Resolve a dotted key against the WHOLE configuration surface — type
@@ -3083,40 +2568,6 @@ settings and its other sections.
 jit config show
 ```
 
-### `jit config set`
-
-Set a `section.field` key in the repository `config.toml`. A set that changes the namespace
-registry also synchronizes the default `namespace-unique-*` rows in
-`rules.toml` (same write-through as re-init; custom rules and policy edits are
-untouched).
-
-```bash
-jit config set <KEY> <VALUE>
-
-jit config set coordination.max_indefinite_leases_per_agent 3
-```
-
-### `jit config validate`
-
-Validate the repository configuration and environment-variable overrides for
-syntax errors and invalid values.
-
-```bash
-jit config validate
-```
-
-See the [command-specific `config validate` mapping in the generated exit-code
-reference](exit-codes.md#command-specific-mappings) for its outcomes.
-
-### `jit config show-hierarchy`
-
-Prints the effective type→level map the repository's `[type_hierarchy]`
-declaration resolves to. A repository that declares none has an empty map.
-
-```bash
-jit config show-hierarchy
-```
-
 ## Scripting and Automation
 
 ### Quiet Mode for Scripts
@@ -3169,25 +2620,19 @@ shape. The collection key is command-specific:
 | --- | --- |
 | `issue list`, `query available`, `query blocked`, `issue search`, `issue show <id> <id> …`, `issue status <id> <id> …` | `issues` |
 | `query count` | `by_state` |
-| `gate list` | `gates` |
-| `gate preset list` | `presets` |
 | `doc list` | `documents` |
 | `claim list`, `claim status` | `leases` |
 | `item list`, `item search` | `items` |
 | `graph rdeps` | `dependents` |
 | `graph deps` | `nodes` |
 | `gate status --all`/`--limit` | `results` |
-| `gate status-all` | `gates` |
 | `query divergence`, `worktree store-divergence` | `divergences` |
-| `invariant check` (when no drift is found) | `findings` |
 
 Some commands add metadata beside `count` and the collection.
 
-For a few commands `count` is the size of the named collection while a separate
+For some commands `count` is the size of the named collection while a separate
 aggregate lives elsewhere: `graph deps` counts the top-level `nodes` (whereas
-`summary.total` is the unique-dependency count across the whole tree), and `gate
-status-all` counts the `gates` entries (whereas `total` / `passed` are
-readiness tallies over all required gates).
+`summary.total` is the unique-dependency count across the whole tree).
 
 ### Graceful Pipe Handling
 

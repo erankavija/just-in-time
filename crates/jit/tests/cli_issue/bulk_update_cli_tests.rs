@@ -173,16 +173,15 @@ fn test_bulk_update_validation_errors() {
         .unwrap();
 
     // Define a gate
-    temp.command([
-        "gate",
-        "define",
-        "tests",
-        "--title",
-        "Run tests",
-        "--description",
-        "Test gate",
-    ])
-    .output()
+    temp.declare_gates(
+        r#"[[gates]]
+key = "tests"
+title = "Run tests"
+description = "Test gate"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
 
     // Add gate to issue

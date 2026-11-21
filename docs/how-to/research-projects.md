@@ -67,14 +67,34 @@ jit issue list --closed --label "lit-review:topic-x"
 
 ### Recipe: Experiment Validation
 
-```bash
+```toml
+# .jit/gates.toml
 # Experiment with quality gates
-jit gate define irb-approved --title "IRB Approval" \
-  --description "IRB approval granted" --mode manual
-jit gate define data-collected --title "Data Collection Complete" \
-  --description "Data collection finished" --mode manual
-jit gate define analysis-done --title "Statistical Analysis Done" \
-  --description "Statistical analysis complete" --mode manual
+
+[[gates]]
+key = "irb-approved"
+title = "IRB Approval"
+description = "IRB approval granted"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "data-collected"
+title = "Data Collection Complete"
+description = "Data collection finished"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "analysis-done"
+title = "Statistical Analysis Done"
+description = "Statistical analysis complete"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 jit issue create --title "Experiment 1: User Study" \
   --label "type:task" --label "research:main-study" \
@@ -89,14 +109,34 @@ jit dep add <experiment-id> <irb-id>
 
 ### Recipe: Reproducibility Checklist
 
-```bash
+```toml
+# .jit/gates.toml
 # Gates for reproducible research
-jit gate define code-documented --title "Code Documented" \
-  --description "Analysis code documented" --mode manual
-jit gate define data-archived --title "Data Archived" \
-  --description "Data deposited in an archive" --mode manual
-jit gate define methods-described --title "Methods Section Complete" \
-  --description "Methods section written" --mode manual
+
+[[gates]]
+key = "code-documented"
+title = "Code Documented"
+description = "Analysis code documented"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "data-archived"
+title = "Data Archived"
+description = "Data deposited in an archive"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "methods-described"
+title = "Methods Section Complete"
+description = "Methods section written"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 jit issue create --title "Prepare replication package" \
   --label "type:task" --label "research:main-study" \
@@ -120,10 +160,22 @@ jit issue create --title "Write: Results" \
 
 # Results depends on experiments reaching an effective terminal state (done, rejected, or archived from one)
 jit dep add <results-id> <experiment-id>
+```
 
+```toml
+# .jit/gates.toml
 # Co-author review gates
-jit gate define coauthor-reviewed --title "Co-author Approval" \
-  --description "All co-authors approved" --mode manual
+
+[[gates]]
+key = "coauthor-reviewed"
+title = "Co-author Approval"
+description = "All co-authors approved"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 jit issue create --title "Final paper draft" \
   --label "type:task" --label "paper:main-paper" \

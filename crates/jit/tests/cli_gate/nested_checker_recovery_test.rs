@@ -22,21 +22,9 @@ use jit::test_cli::{jit_binary, JitCli};
 use std::time::Duration;
 
 fn define_gate_and_issue(cli: &JitCli, gate: &str, checker_command: &str) -> String {
-    cli.run([
-        "gate",
-        "define",
-        gate,
-        "--title",
-        gate,
-        "--description",
-        "nested-checker regression gate",
-        "--mode",
-        "auto",
-        "--checker-command",
-        checker_command,
-        "--timeout",
-        "30",
-    ])
+    cli.declare_gates(&format!(
+        "[[gates]]\nkey = \"{gate}\"\ntitle = \"{gate}\"\ndescription = \"nested-checker regression gate\"\nstage = \"postcheck\"\nmode = \"auto\"\n\n[gates.checker]\ntype = \"exec\"\ncommand = {checker_command:?}\ntimeout_seconds = 30\n"
+    ))
     .unwrap();
     cli.create_issue(["--title", "carrier", "--gate", gate])
         .unwrap()

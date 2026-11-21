@@ -243,6 +243,14 @@ impl JitCli {
         serde_json::from_str(&stdout).context("parse jit --json output")
     }
 
+    /// Append `[[gates]]` TOML to `.jit/gates.toml`, as an author adds a gate.
+    pub fn declare_gates(&self, toml: &str) -> Result<&Self> {
+        let path = self.root().join(".jit/gates.toml");
+        let existing = std::fs::read_to_string(&path).unwrap_or_default();
+        std::fs::write(&path, format!("{existing}\n{toml}\n")).context("write .jit/gates.toml")?;
+        Ok(self)
+    }
+
     /// Run `jit issue create args --json` and return the new issue's id.
     pub fn create_issue<I, S>(&self, args: I) -> Result<String>
     where

@@ -1,7 +1,7 @@
 //! Integration tests for `jit gate evaluate` over a prior pass: an automated
 //! checker executes again, and a manual gate requires a fresh attestation.
 
-use super::add_auto_gate_issue;
+use super::{add_auto_gate_issue, define_manual_gate};
 use jit::test_cli::JitCli;
 use std::fs;
 
@@ -81,11 +81,8 @@ fn test_manual_redefine_requires_attestation_over_stale_auto_pass() {
 
     // Redefine the gate to manual (the checker is dropped); the issue's stale
     // auto-era pass in gates_status is left untouched.
-    let redefine = cli
-        .command(["gate", "update", "counting", "--mode", "manual"])
-        .output()
-        .unwrap();
-    assert!(redefine.status.success());
+    fs::write(cli.root().join(".jit/gates.toml"), "").unwrap();
+    define_manual_gate(&cli, "counting");
 
     // Bare evaluate: must NOT short-circuit on the stale auto pass. Attestation is
     // required -> ManualGateAttestationRequiredError.

@@ -221,6 +221,10 @@ fn run_scenario(cli: &JitCli, name: &str, fixture_dir: &Path) {
         .unwrap_or_else(|e| panic!("scenario {name}: cannot parse scenario.toml: {e}"));
 
     install_scenario_ruleset(cli, &scenario.ruleset);
+    if let Ok(gates) = fs::read_to_string(fixture_dir.join("gates.toml")) {
+        cli.declare_gates(&gates)
+            .unwrap_or_else(|e| panic!("scenario {name}: cannot declare gates: {e}"));
+    }
 
     let repaired = cli
         .command_with_env(

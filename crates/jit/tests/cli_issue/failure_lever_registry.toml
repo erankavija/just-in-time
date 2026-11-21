@@ -79,32 +79,6 @@ expected_code = "INVALID_ARGUMENT"
 confirmation = "invoked"
 
 [[arms]]
-path = "config set"
-argv = ["config", "set", "validation.strictness", "banana", "--json"]
-setup = ["init"]
-expected_failure = "invalid [validation].strictness in .jit/config.toml: 'banana' (expected strict, loose, or permissive)"
-expected_code = "INVALID_ARGUMENT"
-confirmation = "invoked"
-
-[[arms]]
-path = "config validate"
-argv = ["config", "validate", "--json"]
-setup = ["init", "malformed-config-toml"]
-setup_notes = "Overwrite .jit/config.toml with malformed TOML after initialization so validation reaches a reproducible post-dispatch finding."
-expected_failure = "Configuration validation failed with 1 error(s)"
-expected_code = "VALIDATION_FAILED"
-confirmation = "invoked"
-
-[[arms]]
-path = "config show-hierarchy"
-argv = ["config", "show-hierarchy", "--json"]
-setup = ["init", "malformed-config-toml"]
-setup_notes = "Replace the [version] table header in .jit/config.toml with the malformed `[version` after initialization."
-expected_failure = "Failed to parse config.toml"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
 path = "dep add"
 argv = ["dep", "add", "missing-from", "missing-to", "--json"]
 setup = ["init", "no-issue:missing-from"]
@@ -155,14 +129,6 @@ expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
-path = "doc check-links"
-argv = ["doc", "check-links", "--scope", "issue:deadbeef", "--json"]
-setup = ["init"]
-expected_failure = "ISSUE_NOT_FOUND"
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
 path = "doc dir"
 argv = ["doc", "dir", "deadbeef", "--json"]
 setup = ["init"]
@@ -184,30 +150,6 @@ argv = ["doc", "remove", "deadbeef", ".jit/config.toml", "--json"]
 setup = ["init"]
 expected_failure = "ISSUE_NOT_FOUND"
 expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate define"
-argv = ["gate", "define", "survey-gate", "--title", "Duplicate Gate", "--description", "Duplicate definition probe", "--json"]
-setup = ["init", "duplicate-gate:survey-gate"]
-expected_failure = "ALREADY_EXISTS: Gate 'survey-gate' already exists"
-expected_code = "ALREADY_EXISTS"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate update"
-argv = ["gate", "update", "no-such-gate", "--title", "Missing gate update", "--json"]
-setup = ["init", "unknown-gate:no-such-gate"]
-expected_failure = "GATE_NOT_FOUND: Gate not found: no-such-gate"
-expected_code = "GATE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate remove"
-argv = ["gate", "remove", "no-such-gate", "--json"]
-setup = ["init", "unknown-gate:no-such-gate"]
-expected_failure = "GATE_NOT_FOUND: Gate not found: no-such-gate"
-expected_code = "GATE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
@@ -235,68 +177,10 @@ expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
 [[arms]]
-path = "gate list"
-argv = ["gate", "list", "--json"]
-setup = ["init", "malformed-gate-registry"]
-setup_notes = "Replace .jit/gates.toml with the malformed TOML `[[gates]` after initialization."
-expected_failure = "PARSE_ERROR: Failed to deserialize gate registry"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate show"
-argv = ["gate", "show", "no-such-gate", "--json"]
-setup = ["init", "unknown-gate:no-such-gate"]
-expected_failure = "GATE_NOT_FOUND: Gate not found: no-such-gate"
-expected_code = "GATE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
 path = "gate status"
 argv = ["gate", "status", "00000000-0000-0000-0000-000000000000", "--all", "--json"]
 setup = ["init", "no-issue:00000000-0000-0000-0000-000000000000"]
 expected_failure = "Issue not found: 00000000-0000-0000-0000-000000000000"
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate status-all"
-argv = ["gate", "status-all", "00000000-0000-0000-0000-000000000000", "--json"]
-setup = ["init", "no-issue:00000000-0000-0000-0000-000000000000"]
-expected_failure = "Issue not found: 00000000-0000-0000-0000-000000000000"
-expected_code = "ISSUE_NOT_FOUND"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate preset list"
-argv = ["gate", "preset", "list", "--json"]
-setup = ["init", "malformed-preset:survey-preset"]
-setup_notes = "Create .jit/config/gate-presets/survey-preset.json containing only `{` after initialization."
-expected_failure = "PARSE_ERROR: Failed to parse custom gate preset file 'survey-preset.json'"
-expected_code = "PARSE_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate preset show"
-argv = ["gate", "preset", "show", "no-such-preset", "--json"]
-setup = ["init", "unknown-preset:no-such-preset"]
-expected_failure = "PRESET_ERROR: Preset not found: no-such-preset"
-expected_code = "PRESET_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate preset apply"
-argv = ["gate", "preset", "apply", "plan-review", "00000000-0000-0000-0000-000000000000", "--json"]
-setup = ["init", "builtin-preset:plan-review", "no-issue:00000000-0000-0000-0000-000000000000"]
-expected_failure = "errors[0].error: Issue not found: 00000000-0000-0000-0000-000000000000"
-expected_code = "PRESET_ERROR"
-confirmation = "invoked"
-
-[[arms]]
-path = "gate preset create"
-argv = ["gate", "preset", "create", "00000000-0000-0000-0000-000000000000", "survey-preset", "--json"]
-setup = ["init", "no-issue:00000000-0000-0000-0000-000000000000"]
-expected_failure = "ISSUE_NOT_FOUND: Issue not found: 00000000-0000-0000-0000-000000000000"
 expected_code = "ISSUE_NOT_FOUND"
 confirmation = "invoked"
 
@@ -412,15 +296,6 @@ argv = ["item", "show", "not-a-qualified-address", "--json"]
 setup = ["init"]
 expected_failure = "INVALID_ARGUMENT: 'not-a-qualified-address' is not a qualified id; expected '<short-id>/<self-id>'"
 expected_code = "INVALID_ARGUMENT"
-confirmation = "invoked"
-
-[[arms]]
-path = "invariant check"
-argv = ["invariant", "check", "--json"]
-setup = ["init", "dangling-invariant-enforcement:survey-invariant"]
-setup_notes = "After initialization, create .jit/invariants.toml with one [[invariants]] entry: id = \"survey-invariant\", statement = \"Survey invariant used to reproduce missing enforcement drift.\", kind = \"enforced\", and enforced-by = \"@/rule/missing-survey-rule\"."
-expected_failure = "Exit 4 with message `Enforcement drift: 1 finding(s)` and one finding whose invariant_id is `survey-invariant`, subject is `@/rule/missing-survey-rule`, and unloadable is false."
-expected_code = "VALIDATION_FAILED"
 confirmation = "invoked"
 
 [[arms]]

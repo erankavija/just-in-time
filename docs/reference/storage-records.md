@@ -50,7 +50,7 @@ the object and vary by tag.
 ```jsonl
 {"id":"00000000-0000-0000-0000-000000000000","issue_id":"00000000-0000-0000-0000-000000000001","priority":"normal","timestamp":"1970-01-01T00:00:00Z","title":"Sample issue","type":"issue_created"}
 {"from":"ready","id":"00000000-0000-0000-0000-000000000000","issue_id":"00000000-0000-0000-0000-000000000001","timestamp":"1970-01-01T00:00:00Z","to":"in_progress","type":"issue_state_changed"}
-{"gate_key":"tests","id":"00000000-0000-0000-0000-000000000000","timestamp":"1970-01-01T00:00:00Z","type":"gate_definition_created"}
+{"id":"00000000-0000-0000-0000-000000000000","paths":[".jit/config.toml"],"timestamp":"1970-01-01T00:00:00Z","type":"files_published"}
 ```
 
 The tag vocabulary — every `type` value, what appends it, and which tags carry an

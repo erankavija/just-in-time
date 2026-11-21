@@ -84,8 +84,8 @@ content_format = "markdown"
 # derive their assertion — and their membership — from
 # the `[namespaces]` / `[type_hierarchy]` registry above, in
 # memory at load; the `schemas/default-*.json` files are regenerated projections,
-# not the authority. jit-driven writes to this file (config set, re-init) also
-# sync the default rows in rules.toml to the registry. Every default rule but the
+# not the authority. Re-init and `jit validate --fix` sync the default rows in
+# rules.toml to the registry. Every default rule but the
 # label grammar comes from one of those two tables, so declaring neither leaves
 # `label-format` alone. `strictness` above tunes how the rules gate operations
 # globally.

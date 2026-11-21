@@ -419,10 +419,6 @@ impl FailureFixture {
                 fs::write(self.root().join(".jit/events.jsonl"), "{\n")
                     .expect("write malformed event log");
             }
-            SetupStep::MalformedGateRegistry => {
-                fs::write(self.root().join(".jit/gates.toml"), "[[gates]")
-                    .expect("write malformed gate registry");
-            }
             SetupStep::MalformedServerPid => {
                 fs::write(self.root().join(".jit/server.pid.json"), "{")
                     .expect("write malformed server PID file");
@@ -461,12 +457,6 @@ impl FailureFixture {
                     "JIT_DATA_DIR".to_owned(),
                     Some(self.root().join("linked/.jit").display().to_string()),
                 );
-            }
-            SetupStep::MalformedPreset(name) => {
-                let presets = self.root().join(".jit/config/gate-presets");
-                fs::create_dir_all(&presets).expect("create preset directory");
-                fs::write(presets.join(format!("{name}.json")), "{")
-                    .expect("write malformed preset");
             }
             SetupStep::GitRepositoryWithHead => {
                 self.cli
@@ -522,25 +512,6 @@ impl FailureFixture {
                     "--json",
                 ]);
             }
-            SetupStep::DuplicateGate(name) => {
-                self.require_setup_jit(&[
-                    "gate",
-                    "define",
-                    &name,
-                    "--title",
-                    "Failure fixture gate",
-                    "--description",
-                    "Gate seeded by the shared failure fixture",
-                    "--json",
-                ]);
-            }
-            SetupStep::DanglingInvariant(name) => {
-                let registry = format!(
-                    "[[invariants]]\nid = \"{name}\"\nstatement = \"Failure fixture invariant.\"\nkind = \"enforced\"\nenforced-by = \"@/rule/missing-survey-rule\"\n"
-                );
-                fs::write(self.root().join(".jit/invariants.toml"), registry)
-                    .expect("write dangling invariant registry");
-            }
             SetupStep::MissingFile(path) => {
                 assert!(
                     !self.root().join(path).exists(),
@@ -548,13 +519,10 @@ impl FailureFixture {
                 );
             }
             SetupStep::MissingIssue(issue)
-            | SetupStep::UnknownGate(issue)
-            | SetupStep::UnknownPreset(issue)
             | SetupStep::MissingProjection(issue)
             | SetupStep::MissingProfile(issue)
             | SetupStep::MissingTemplate(issue)
-            | SetupStep::InvalidRegex(issue)
-            | SetupStep::BuiltinPreset(issue) => {
+            | SetupStep::InvalidRegex(issue) => {
                 assert!(!issue.is_empty(), "recorded setup value must be named");
             }
             SetupStep::MissingReadyIssue => {
@@ -596,12 +564,10 @@ enum SetupStep {
     MalformedConfig,
     MalformedEventsLog,
     PendingRedo,
-    MalformedGateRegistry,
     MalformedServerPid,
     MalformedLeaseRecord,
     MalformedWorktreeIdentity,
     MalformedIssueRecord(String),
-    MalformedPreset(String),
     SelectedLinkedWorktree,
     GitRepositoryWithHead,
     GitRepositoryWithoutHead,
@@ -612,18 +578,13 @@ enum SetupStep {
     /// Seed the issue whose id the canonical-id fixture derives from this
     /// hexadecimal seed.
     SeedIssue(u128),
-    DuplicateGate(String),
-    DanglingInvariant(String),
     MissingFile(String),
     MissingIssue(String),
-    UnknownGate(String),
-    UnknownPreset(String),
     MissingReadyIssue,
     MissingProjection(String),
     MissingProfile(String),
     MissingTemplate(String),
     InvalidRegex(String),
-    BuiltinPreset(String),
     PrimaryWorktree,
 }
 
@@ -636,7 +597,6 @@ impl SetupStep {
             "malformed-config-toml" => Ok(Self::MalformedConfig),
             "malformed-events-log" => Ok(Self::MalformedEventsLog),
             "pending-redo" => Ok(Self::PendingRedo),
-            "malformed-gate-registry" => Ok(Self::MalformedGateRegistry),
             "malformed-server-pid-file" => Ok(Self::MalformedServerPid),
             "malformed-lease-record" => Ok(Self::MalformedLeaseRecord),
             "malformed-worktree-identity" => Ok(Self::MalformedWorktreeIdentity),
@@ -657,11 +617,6 @@ impl SetupStep {
                     })
                 })
                 .or_else(|| prefixed("malformed-issue-record:").map(Self::MalformedIssueRecord))
-                .or_else(|| prefixed("malformed-preset:").map(Self::MalformedPreset))
-                .or_else(|| prefixed("duplicate-gate:").map(Self::DuplicateGate))
-                .or_else(|| {
-                    prefixed("dangling-invariant-enforcement:").map(Self::DanglingInvariant)
-                })
                 .or_else(|| prefixed("file-absent:").map(Self::MissingFile))
                 .or_else(|| {
                     prefixed("seed-issue:")
@@ -669,13 +624,10 @@ impl SetupStep {
                         .map(Self::SeedIssue)
                 })
                 .or_else(|| prefixed("no-issue:").map(Self::MissingIssue))
-                .or_else(|| prefixed("unknown-gate:").map(Self::UnknownGate))
-                .or_else(|| prefixed("unknown-preset:").map(Self::UnknownPreset))
                 .or_else(|| prefixed("no-projection:").map(Self::MissingProjection))
                 .or_else(|| prefixed("no-profile:").map(Self::MissingProfile))
                 .or_else(|| prefixed("no-template:").map(Self::MissingTemplate))
                 .or_else(|| prefixed("regex:").map(Self::InvalidRegex))
-                .or_else(|| prefixed("builtin-preset:").map(Self::BuiltinPreset))
                 .ok_or_else(|| format!("unsupported recorded setup step `{value}`")),
         }
     }
@@ -687,27 +639,19 @@ impl SetupStep {
             | Self::MalformedConfig
             | Self::MalformedEventsLog
             | Self::PendingRedo
-            | Self::MalformedGateRegistry
             | Self::MalformedServerPid
             | Self::MalformedLeaseRecord
             | Self::MalformedWorktreeIdentity
-            | Self::MalformedIssueRecord(_)
-            | Self::MalformedPreset(_) => SetupClass::CorruptRepositoryFile,
+            | Self::MalformedIssueRecord(_) => SetupClass::CorruptRepositoryFile,
             Self::GitRepositoryWithHead | Self::GitRepositoryWithoutHead | Self::GitAbsent => {
                 SetupClass::GitTopology
             }
             Self::SetEnvironment(_, _) | Self::UnsetEnvironment(_) => SetupClass::Environment,
-            Self::ActiveLease
-            | Self::SeedIssue(_)
-            | Self::DuplicateGate(_)
-            | Self::DanglingInvariant(_)
-            | Self::BuiltinPreset(_) => SetupClass::SeededDomainState,
+            Self::ActiveLease | Self::SeedIssue(_) => SetupClass::SeededDomainState,
             Self::MissingFile(_) => SetupClass::FilesystemState,
             Self::PrimaryWorktree | Self::SelectedLinkedWorktree => SetupClass::WorktreeTopology,
             Self::InvalidRegex(_) => SetupClass::InvocationInput,
             Self::MissingIssue(_)
-            | Self::UnknownGate(_)
-            | Self::UnknownPreset(_)
             | Self::MissingReadyIssue
             | Self::MissingProjection(_)
             | Self::MissingProfile(_)

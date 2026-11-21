@@ -2,7 +2,7 @@
 //!
 //! A binary must refuse a repository in any format but its own at startup for
 //! EVERY non-init command, including ones that never load the index themselves
-//! (e.g. `gate list`, which reads `gates.toml` directly), with a single-line,
+//! (e.g. `config show`, which reads `config.toml` directly), with a single-line,
 //! nonzero error naming both versions.
 
 use jit::test_cli::JitCli;
@@ -55,14 +55,13 @@ fn test_status_refuses_too_new_repo_format() {
 }
 
 #[test]
-fn test_gate_list_refuses_too_new_repo_format_despite_bypassing_index() {
-    // `gate list` reads gates.toml directly and never loads index.json, so this
-    // is the exact bypass the reviewer flagged: the startup guard in validate()
-    // must still refuse it.
+fn test_config_show_refuses_too_new_repo_format_despite_bypassing_index() {
+    // `config show` reads config.toml and never loads index.json; the startup
+    // guard in validate() must still refuse it.
     let cli = JitCli::initialised().unwrap();
     make_repository_too_new(&cli);
-    let out = cli.command(["gate", "list"]).output().unwrap();
-    assert_too_new_refusal(&out, "gate list");
+    let out = cli.command(["config", "show"]).output().unwrap();
+    assert_too_new_refusal(&out, "config show");
 }
 
 #[test]

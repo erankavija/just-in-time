@@ -1644,19 +1644,15 @@ fn test_issue_claim_blocked_by_dependencies_json_names_blocker_and_remediation()
 #[test]
 fn test_issue_claim_blocked_by_precheck_gate_json_names_gate_and_remediation() {
     let cli = JitCli::initialised().unwrap();
-    cli.run([
-        "gate",
-        "define",
-        "tdd-reminder",
-        "--title",
-        "TDD Reminder",
-        "-d",
-        "Write tests first",
-        "--stage",
-        "precheck",
-        "--mode",
-        "manual",
-    ])
+    cli.declare_gates(
+        r#"[[gates]]
+key = "tdd-reminder"
+title = "TDD Reminder"
+description = "Write tests first"
+stage = "precheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
     let issue = cli
         .create_issue(["--title", "Precheck work", "--gate", "tdd-reminder"])
@@ -1685,19 +1681,15 @@ fn test_issue_claim_blocked_by_precheck_gate_json_names_gate_and_remediation() {
 #[test]
 fn test_issue_claim_next_blocked_by_precheck_gate_json_names_issue_and_gate() {
     let cli = JitCli::initialised().unwrap();
-    cli.run([
-        "gate",
-        "define",
-        "tdd-reminder",
-        "--title",
-        "TDD Reminder",
-        "-d",
-        "Write tests first",
-        "--stage",
-        "precheck",
-        "--mode",
-        "manual",
-    ])
+    cli.declare_gates(
+        r#"[[gates]]
+key = "tdd-reminder"
+title = "TDD Reminder"
+description = "Write tests first"
+stage = "precheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
     let issue = cli
         .create_issue([

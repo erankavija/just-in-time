@@ -4,7 +4,6 @@
 //! at the version selected for each document.
 
 use super::link_target::{classify_link_target, LinkTarget};
-use anyhow::Result;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -26,14 +25,6 @@ impl LinkValidator {
             locate,
             all_document_paths,
         }
-    }
-
-    /// Scan a document in the working tree for internal links to other documents
-    pub fn scan_document_links(&self, doc_path: &Path) -> Result<Vec<InternalLink>> {
-        let file = (self.locate)(doc_path)
-            .ok_or_else(|| anyhow::anyhow!("'{}' names no location", doc_path.display()))?;
-        let content = std::fs::read_to_string(file)?;
-        Ok(Self::scan_links(&content))
     }
 
     /// Scan document content for internal links to other documents
@@ -151,29 +142,8 @@ impl LinkValidator {
                     normalized.display()
                 ),
             }
-        } else if self.all_document_paths.contains(&normalized) {
-            // Check if it's risky
-            if self.is_risky_path(&link.target) {
-                LinkValidationResult::Risky {
-                    warning: format!(
-                        "Deep relative path '{}' may break if document is moved",
-                        link.target
-                    ),
-                }
-            } else {
-                LinkValidationResult::Valid
-            }
-        } else if link.link_type == LinkType::RootRelative && self.is_permanent_path(&normalized) {
-            // Root-relative links to permanent paths (docs/, README.md) are safe.
-            LinkValidationResult::Valid
         } else {
-            // The file exists at the named version but is not tracked as a document.
-            LinkValidationResult::Risky {
-                warning: format!(
-                    "Link to '{}' exists but is not tracked as a document",
-                    link.target
-                ),
-            }
+            LinkValidationResult::Valid
         }
     }
 
@@ -210,27 +180,6 @@ impl LinkValidator {
             }
         }
         components.iter().collect()
-    }
-
-    /// Check if a path is to permanent documentation
-    ///
-    /// These shared documentation paths are independent of document ownership.
-    fn is_permanent_path(&self, path: &Path) -> bool {
-        let path_str = path.to_string_lossy();
-
-        // Permanent documentation paths
-        path_str.starts_with("docs/")
-            || path_str.starts_with("README.md")
-            || path_str.starts_with("CONTRIBUTING.md")
-            || path_str.starts_with("LICENSE")
-            || path_str.starts_with("dev/architecture/") // Architecture docs are permanent
-    }
-
-    /// Check if a path is risky (deep relative traversal)
-    fn is_risky_path(&self, path: &str) -> bool {
-        // Count ../ occurrences
-        let parent_count = path.matches("../").count();
-        parent_count >= 2
     }
 }
 
@@ -280,7 +229,6 @@ pub enum LinkType {
 pub enum LinkValidationResult {
     Valid,
     Broken { reason: String },
-    Risky { warning: String },
 }
 
 #[cfg(test)]
@@ -294,12 +242,7 @@ mod tests {
 
     #[test]
     fn test_scan_simple_markdown_link() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc_path = temp_dir.path().join("test.md");
-        std::fs::write(&doc_path, "See [other doc](other.md) for details.").unwrap();
-
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
-        let links = validator.scan_document_links(Path::new("test.md")).unwrap();
+        let links = LinkValidator::scan_links("See [other doc](other.md) for details.");
 
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].target, "other.md");
@@ -308,16 +251,8 @@ mod tests {
 
     #[test]
     fn test_scan_ignores_external_urls() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc_path = temp_dir.path().join("test.md");
-        std::fs::write(
-            &doc_path,
-            "See [example](https://example.com) and [local](other.md).",
-        )
-        .unwrap();
-
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
-        let links = validator.scan_document_links(Path::new("test.md")).unwrap();
+        let links =
+            LinkValidator::scan_links("See [example](https://example.com) and [local](other.md).");
 
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].target, "other.md");
@@ -480,15 +415,6 @@ mod tests {
     }
 
     #[test]
-    fn test_risky_path_detection() {
-        let validator = rooted(PathBuf::from("/tmp"), vec![]);
-
-        assert!(validator.is_risky_path("../../other/doc.md"));
-        assert!(!validator.is_risky_path("../doc.md"));
-        assert!(!validator.is_risky_path("doc.md"));
-    }
-
-    #[test]
     fn test_scan_links_positions_each_link_where_its_destination_is_written() {
         let content = "# Title\n\nSee [ä](inline.md) and [b](<angle.md>).\n\nUse [the ref][r].\n\n[r]: ref.md\n";
 
@@ -530,10 +456,7 @@ mod tests {
 
     #[test]
     fn test_scan_skips_code_blocks() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc_path = temp_dir.path().join("test.md");
-        std::fs::write(
-            &doc_path,
+        let links = LinkValidator::scan_links(
             r#"# Document
 
 This is a real link: [real](real.md)
@@ -544,11 +467,7 @@ This is a fake link in a code block: [fake](fake.md)
 
 Another real link: [another](another.md)
 "#,
-        )
-        .unwrap();
-
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
-        let links = validator.scan_document_links(Path::new("test.md")).unwrap();
+        );
 
         // Should only find the two real links, not the one in the code block
         assert_eq!(links.len(), 2);
@@ -560,18 +479,12 @@ Another real link: [another](another.md)
 
     #[test]
     fn test_scan_handles_inline_code_correctly() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc_path = temp_dir.path().join("test.md");
         // Note: In Markdown, inline code cannot contain actual links
         // The backticks prevent link parsing, so `[text](url)` is literal text
-        std::fs::write(
-            &doc_path,
-            "Real link: [doc](doc.md). Inline code with literal brackets: `[not parsed as link](fake.md)`. Another: [other](other.md)",
-        )
-        .unwrap();
 
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![]);
-        let links = validator.scan_document_links(Path::new("test.md")).unwrap();
+        let links = LinkValidator::scan_links(
+            "Real link: [doc](doc.md). Inline code with literal brackets: `[not parsed as link](fake.md)`. Another: [other](other.md)",
+        );
 
         // Should find both real links; inline code content is not parsed as Markdown
         assert_eq!(links.len(), 2);

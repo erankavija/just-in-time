@@ -9,11 +9,9 @@ pub mod invariants;
 mod memo;
 pub mod rules;
 
-pub(crate) use gates::normalize_gate_registry_for_document;
 pub use gates::{
-    edit_gate_registry_document, parse_gate_registry, serialize_gate_registry, GateChecker,
-    GateDeclarationError, GateDefinition, GateMode, GateRegistry, GateStage,
-    REVIEW_PLACEHOLDER_WARNING,
+    parse_gate_registry, serialize_gate_registry, GateChecker, GateDeclarationError,
+    GateDefinition, GateMode, GateRegistry, GateStage, REVIEW_PLACEHOLDER_WARNING,
 };
 pub use memo::DeclarationMemo;
 pub(crate) use memo::{DefaultSchemas, ParsedConfiguration};

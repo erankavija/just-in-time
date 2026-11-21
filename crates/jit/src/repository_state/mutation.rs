@@ -21,7 +21,6 @@ use super::{
     RepositoryActionOwner, RepositoryDelta, RepositoryEntry, RepositoryImage, RepositoryLayout,
     RepositoryLayoutError, RepositoryRootClass, VirtualPath,
 };
-use crate::declarations::GateRegistry;
 use crate::domain::event_catalog::EventTag;
 use crate::domain::identity::{GateKey, GateRunId, IssueId};
 use crate::domain::{
@@ -389,19 +388,6 @@ pub enum MutationIntent {
         /// timestamps are reconciled against the preimage by the finalizer.
         issue: Box<Issue>,
     },
-    /// Apply a structured gate-registry proposal derived from the captured
-    /// document. The finalizer edits authored TOML; callers cannot submit bytes.
-    EditGateRegistry {
-        /// Complete proposed registry after one closed semantic edit.
-        registry: Box<GateRegistry>,
-    },
-    /// Create one project-defined gate preset at its canonical path. The target
-    /// must be absent in the captured image, so a preset never overwrites
-    /// another.
-    CreateGatePreset {
-        /// Validated semantic preset whose name determines the filename stem.
-        preset: Box<crate::gate_presets::GatePresetDefinition>,
-    },
     /// Delete an issue that ALREADY EXISTS in the captured image. The finalizer
     /// removes the issue record and records its tombstone in the same delta. Audit events remain explicit intents so the
     /// caller can compose deletion with dependent-edge repairs atomically.
@@ -478,9 +464,6 @@ pub enum MutationError {
     /// A record could not be serialized.
     #[error("failed to serialize repository record: {0}")]
     Serialize(#[from] serde_json::Error),
-    /// An authored gate registry could not be edited.
-    #[error("failed to edit authored gate registry: {0}")]
-    GateDeclaration(#[from] crate::declarations::GateDeclarationError),
     /// A captured record could not be parsed.
     #[error("captured record at {path:?} is malformed: {reason}")]
     MalformedRecord {
@@ -492,16 +475,6 @@ pub enum MutationError {
     /// A referenced issue was absent from the captured image.
     #[error("issue {0} is absent from the captured image")]
     MissingIssue(IssueId),
-    /// A custom preset failed structural validation; carries the underlying
-    /// validator's forwarded message.
-    #[error("invalid custom gate preset: {0}")]
-    InvalidGatePreset(String),
-    /// A custom-preset ancestor path is occupied by a non-directory.
-    #[error("invalid custom gate preset: custom preset parent '{0}' is not a directory")]
-    GatePresetParentNotDirectory(String),
-    /// The canonical custom-preset target was already occupied.
-    #[error("custom gate preset '{0}' already exists")]
-    GatePresetAlreadyExists(String),
 }
 
 /// The issue directories a captured gate-run root listing names that the image
@@ -967,86 +940,6 @@ pub(super) fn finalize_delta(
         }
     }
 
-    // Authored gate declarations are edited only by the neutral declaration
-    // owner. A registry edit remains typed; callers cannot supply repository
-    // bytes through this finalizer.
-    for intent in intents {
-        if let MutationIntent::EditGateRegistry { registry } = intent {
-            let path = VirtualPath::GATES;
-            let authored = image.file_bytes(&path)?;
-            let previous = authored
-                .map(|bytes| image.declaration_memo().gates(bytes).to_registry())
-                .transpose()?
-                .unwrap_or_default();
-            let bytes =
-                crate::declarations::edit_gate_registry_document(authored, &previous, registry)?;
-            let current = image.entry(&path)?;
-            if !matches!(
-                current,
-                crate::repository_state::RepositoryEntry::File {
-                    content,
-                    mode: FileMode::Regular,
-                } if content.bytes() == bytes.as_slice()
-            ) {
-                actions.push(RepositoryAction::WriteFile {
-                    path,
-                    owner: RepositoryActionOwner::RepositoryStateMutation,
-                    expected: ExpectedPreimage::of(current),
-                    bytes,
-                    mode: FileMode::Regular,
-                });
-            }
-        }
-    }
-
-    // Project-defined gate presets are repository-owned records too. Their name
-    // is both the semantic identity and canonical filename stem, so publication
-    // is create-only and path-safe rather than an ambient upsert.
-    for intent in intents {
-        if let MutationIntent::CreateGatePreset { preset } = intent {
-            preset
-                .validate()
-                .map_err(|error| MutationError::InvalidGatePreset(error.to_string()))?;
-            // Nearest-root-first, so each parent exists before its child.
-            for parent in [VirtualPath::CONFIG_DIR, VirtualPath::GATE_PRESETS] {
-                match image.entry(&parent)? {
-                    crate::repository_state::RepositoryEntry::Absent => {
-                        actions.push(RepositoryAction::CreateDirectory {
-                            path: parent,
-                            owner: RepositoryActionOwner::RepositoryStateMutation,
-                            expected: ExpectedPreimage::Absent,
-                        });
-                    }
-                    crate::repository_state::RepositoryEntry::Directory { .. } => {}
-                    _ => {
-                        return Err(MutationError::GatePresetParentNotDirectory(
-                            parent.relative().as_str().to_string(),
-                        ))
-                    }
-                }
-            }
-            let presets_dir = VirtualPath::GATE_PRESETS;
-            let path = VirtualPath::data(format!(
-                "{}/{}.json",
-                presets_dir.relative().as_str(),
-                preset.name
-            ))?;
-            if !matches!(
-                image.entry(&path)?,
-                crate::repository_state::RepositoryEntry::Absent
-            ) {
-                return Err(MutationError::GatePresetAlreadyExists(preset.name.clone()));
-            }
-            actions.push(RepositoryAction::WriteFile {
-                path,
-                owner: RepositoryActionOwner::RepositoryStateMutation,
-                expected: ExpectedPreimage::Absent,
-                bytes: canonical_json(&**preset, true)?,
-                mode: FileMode::Regular,
-            });
-        }
-    }
-
     // Pass 3: gate-run records are published.
     if !gate_runs.is_empty() {
         let parent = VirtualPath::GATE_RUNS;
@@ -1375,10 +1268,7 @@ fn event_identities(body: &EventBody) -> (Option<IssueId>, EventSecondaryIdentit
         EventBody::GatePassed { gate_key, .. }
         | EventBody::GateFailed { gate_key, .. }
         | EventBody::GateAdded { gate_key, .. }
-        | EventBody::GateRemoved { gate_key, .. }
-        | EventBody::GateDefinitionCreated { gate_key, .. }
-        | EventBody::GateDefinitionUpdated { gate_key, .. }
-        | EventBody::GateDefinitionRemoved { gate_key, .. } => {
+        | EventBody::GateRemoved { gate_key, .. } => {
             (issue_id, EventSecondaryIdentity::Gate(gate_key.clone()))
         }
         EventBody::IssueClaimed { assignee, .. } => {
@@ -1985,7 +1875,7 @@ mod tests {
         );
 
         let event = crate::test_utils::stamped_event(
-            EventBody::draft_gate_definition_created("cargo-ci".parse().unwrap()),
+            EventBody::draft_files_published(vec!["cargo-ci".into()]),
             "event-1",
             fixed_instant(),
         );
@@ -2266,9 +2156,7 @@ mod tests {
             .build();
         let intent = MutationIntent::RecordEvent {
             phase: 0,
-            event: Box::new(EventBody::draft_gate_definition_created(
-                "cargo-ci".parse().unwrap(),
-            )),
+            event: Box::new(EventBody::draft_files_published(vec!["cargo-ci".into()])),
         };
         let context = ctx();
         let first = finalize(
@@ -2287,7 +2175,7 @@ mod tests {
             "the same image and context produce byte-identical provenance plans"
         );
         let expected_event = crate::test_utils::stamped_event(
-            EventBody::draft_gate_definition_created("cargo-ci".parse().unwrap()),
+            EventBody::draft_files_published(vec!["cargo-ci".into()]),
             IdAuthority::from_seed([7u8; 32]).uuid_at(0),
             fixed_instant(),
         );
@@ -2325,9 +2213,7 @@ mod tests {
         };
         let provenance = MutationIntent::RecordEvent {
             phase: 5,
-            event: Box::new(EventBody::draft_gate_definition_created(
-                "cargo-ci".parse().unwrap(),
-            )),
+            event: Box::new(EventBody::draft_files_published(vec!["cargo-ci".into()])),
         };
         let intents = [intent, provenance];
         let first = finalize(&synthetic_layout(), &image, &context, &intents, None).unwrap();
@@ -2356,7 +2242,7 @@ mod tests {
         assert_eq!(bytes, &serialize_gate_run(&expected).unwrap());
 
         let expected_event = crate::test_utils::stamped_event(
-            EventBody::draft_gate_definition_created("cargo-ci".parse().unwrap()),
+            EventBody::draft_files_published(vec!["cargo-ci".into()]),
             IdAuthority::from_seed([7u8; 32]).uuid_at(1),
             fixed_instant(),
         );
@@ -2639,13 +2525,15 @@ mod tests {
             },
             MutationIntent::RecordEvent {
                 phase: 5,
-                event: Box::new(EventBody::draft_gate_definition_created(
+                event: Box::new(EventBody::draft_gate_added(
+                    created_id(),
                     "bbb".parse().unwrap(),
                 )),
             },
             MutationIntent::RecordEvent {
                 phase: 5,
-                event: Box::new(EventBody::draft_gate_definition_created(
+                event: Box::new(EventBody::draft_gate_added(
+                    created_id(),
                     "aaa".parse().unwrap(),
                 )),
             },
@@ -2665,8 +2553,8 @@ mod tests {
             events.iter().map(Event::body).collect::<Vec<_>>().as_slice(),
             [
                 EventBody::IssueCreated { .. },
-                EventBody::GateDefinitionCreated { gate_key: first_key, .. },
-                EventBody::GateDefinitionCreated { gate_key: second_key, .. },
+                EventBody::GateAdded { gate_key: first_key, .. },
+                EventBody::GateAdded { gate_key: second_key, .. },
             ] if events[0].id() == ids.uuid_at(1)
                 && events[0].timestamp() == fixed_instant()
                 && events[1].id() == ids.uuid_at(2)
@@ -3013,7 +2901,7 @@ mod tests {
     #[test]
     fn test_finalize_appends_at_the_committed_length_leaving_every_line_terminated() {
         let prior = serialize_event(&crate::test_utils::stamped_event(
-            EventBody::draft_gate_definition_created("prior".parse().unwrap()),
+            EventBody::draft_files_published(vec!["prior".into()]),
             "e0",
             fixed_instant(),
         ))
@@ -3022,11 +2910,9 @@ mod tests {
         let unterminated = [terminated.as_slice(), b"{\"parti"].concat();
         // Final lines longer than the tail window, read back to their start.
         let long = serialize_event(&crate::test_utils::stamped_event(
-            EventBody::draft_gate_definition_created(
+            EventBody::draft_files_published(vec![
                 "x".repeat(2 * crate::repository_state::EVENT_LOG_TAIL_WINDOW as usize)
-                    .parse()
-                    .unwrap(),
-            ),
+            ]),
             "e1",
             fixed_instant(),
         ))
@@ -3049,9 +2935,7 @@ mod tests {
         };
         let record = MutationIntent::RecordEvent {
             phase: 0,
-            event: Box::new(EventBody::draft_gate_definition_created(
-                "cargo-ci".parse().unwrap(),
-            )),
+            event: Box::new(EventBody::draft_files_published(vec!["cargo-ci".into()])),
         };
         let cases = [Vec::new(), terminated.clone(), prior.clone(), unterminated]
             .map(captured)
@@ -3120,18 +3004,13 @@ mod tests {
         let (_, appended) = event_append(
             &image,
             &[
-                record(EventBody::draft_gate_definition_created(
-                    "cargo-ci".parse().unwrap(),
-                )),
+                record(EventBody::draft_files_published(vec!["cargo-ci".into()])),
                 record(profile_lifecycle_event()),
             ],
         );
 
         let events = crate::domain::event_log::parse_known_events(&appended).unwrap();
-        assert!(matches!(
-            events[0].body(),
-            EventBody::GateDefinitionCreated { .. }
-        ));
+        assert!(matches!(events[0].body(), EventBody::FilesPublished { .. }));
         assert!(matches!(
             events[1].body(),
             EventBody::ProfileLifecycle { .. }
@@ -3140,9 +3019,8 @@ mod tests {
 
     #[test]
     fn test_event_identities_repository_scoped_event_sorts_before_issue_scoped() {
-        let (repository_scoped, _) = event_identities(&EventBody::draft_gate_definition_created(
-            "g".parse().unwrap(),
-        ));
+        let (repository_scoped, _) =
+            event_identities(&EventBody::draft_files_published(vec!["g".into()]));
         let (issue_scoped, _) = event_identities(&EventBody::draft_issue_deleted(
             crate::test_utils::issue_id(0x4000_8000_0000_0000_0001_0f0e_0d0c),
         ));

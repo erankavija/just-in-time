@@ -1,9 +1,7 @@
 //! Human rendering of the `jit doc` responses.
 
 use super::{DocumentDirectoryResponse, HumanRender, OutputMode};
-use crate::commands::{
-    DocumentAddResult, DocumentListResult, DocumentRemoveResult, LinkCheckResult,
-};
+use crate::commands::{DocumentAddResult, DocumentListResult, DocumentRemoveResult};
 use crate::domain::issue_documents::DocumentOrigin;
 use std::fmt::Write;
 
@@ -25,9 +23,6 @@ impl HumanRender for DocumentAddResult {
             if let Some(value) = value {
                 let _ = writeln!(rendered, "  {name}: {value}");
             }
-        }
-        if !document.assets.is_empty() {
-            let _ = writeln!(rendered, "  Assets: {} discovered", document.assets.len());
         }
         rendered
     }
@@ -76,43 +71,5 @@ impl HumanRender for DocumentRemoveResult {
 impl HumanRender for DocumentDirectoryResponse {
     fn render_human(&self, _: OutputMode) -> String {
         format!("{}\n", self.path.display())
-    }
-}
-
-impl HumanRender for LinkCheckResult {
-    fn render_human(&self, _: OutputMode) -> String {
-        let summary = &self.summary;
-        let mut rendered = format!(
-            "Checking {} document(s) in scope '{}'...\n\n",
-            summary.total_documents, self.scope
-        );
-        for (heading, findings) in [
-            ("Errors found", &self.errors),
-            ("Warnings", &self.link_warnings),
-        ] {
-            if findings.is_empty() {
-                continue;
-            }
-            let _ = writeln!(rendered, "{heading} ({}):", findings.len());
-            for finding in findings {
-                let _ = writeln!(
-                    rendered,
-                    "  {} ({}): {}",
-                    finding["document"].as_str().unwrap_or(""),
-                    finding["type"].as_str().unwrap_or(""),
-                    finding["message"].as_str().unwrap_or("")
-                );
-            }
-            rendered.push('\n');
-        }
-        if self.errors.is_empty() && self.link_warnings.is_empty() {
-            rendered.push_str("All documents valid\n");
-        }
-        let _ = writeln!(
-            rendered,
-            "Summary: {} document(s) checked, {} error(s), {} warning(s)",
-            summary.total_documents, summary.errors, summary.warnings
-        );
-        rendered
     }
 }

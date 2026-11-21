@@ -7,7 +7,8 @@
 # actual agent reviewer. THIS deterministic scenario asserts the bracket's
 # plan-review GATE machinery blocks when the plan-quality check fails, by standing
 # in a deterministic FAILING checker (`false`, which exits 1 => the gate's checker
-# FAILS, as a reviewer rejecting a deficient plan would).
+# FAILS, as a reviewer rejecting a deficient plan would), declared in this
+# scenario's gates.toml.
 ruleset = "sdd"
 
 # Planning node P — carries the plan-review gate in the bracket.
@@ -21,19 +22,6 @@ argv = [
 ]
 capture = "id"
 id_slot = "planning"
-
-# Stand-in plan-review gate: auto-mode, checker `false` (exit 1 => FAIL),
-# deterministically standing in for a reviewer rejecting a deficient plan.
-[[steps]]
-argv = [
-  "gate", "define", "plan-review",
-  "--title", "Plan Review",
-  "--description", "Adversarial plan-quality review (deterministic stand-in: false => FAIL).",
-  "--mode", "auto",
-  "--stage", "postcheck",
-  "--checker-command", "false",
-]
-capture = "none"
 
 # Attach the gate to the planning node P.
 [[steps]]

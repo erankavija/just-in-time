@@ -78,99 +78,6 @@ pub use package_tree::{
     finalize_package_tree_capture, CapturedTreeFile, PackageTreeCapture, PackageTreeCaptureError,
 };
 
-/// Finalize one typed gate-registry edit, its audit event, and every coupled
-/// declaration-derived materialization into one recoverable plan.
-///
-/// `declarations.gates` must be the proposed registry represented by the edit
-/// intent. The base image remains the expected preimage for every action; an
-/// overlay is used only while deriving projections so their contents reflect the
-/// proposed registry before anything is published.
-pub fn finalize_gate_registry_edit(
-    layout: &RepositoryLayout,
-    base: &RepositoryImage,
-    context: &MutationContext,
-    intents: &[MutationIntent],
-    declarations: RepositoryDeclarations<'_>,
-) -> Result<MaterializationPlan, RepositoryStateError> {
-    let registry = intents
-        .iter()
-        .find_map(|intent| match intent {
-            MutationIntent::EditGateRegistry { registry } => Some(&**registry),
-            _ => None,
-        })
-        .ok_or(GateRegistryEditError::MissingEdit)?;
-    if intents
-        .iter()
-        .filter(|intent| matches!(intent, MutationIntent::EditGateRegistry { .. }))
-        .count()
-        != 1
-    {
-        return Err(GateRegistryEditError::MultipleEdits.into());
-    }
-    if declarations.gates != registry {
-        return Err(GateRegistryEditError::DeclarationMismatch.into());
-    }
-
-    let record_plan =
-        finalize(layout, base, context, intents, None).map_err(GateRegistryEditError::Mutation)?;
-    let gate_path = VirtualPath::GATES;
-    let gate_bytes = match record_plan
-        .delta()
-        .actions()
-        .iter()
-        .find_map(|action| match action {
-            RepositoryAction::WriteFile { path, bytes, .. } if path == &gate_path => Some(bytes),
-            _ => None,
-        }) {
-        Some(bytes) => bytes.clone(),
-        None => base
-            .file_bytes(&gate_path)
-            .map_err(GateRegistryEditError::Capture)?
-            .map(|bytes| bytes.to_vec())
-            .ok_or(GateRegistryEditError::MissingDocument)?,
-    };
-    let overlaid = apply_overlay(base, std::iter::once((gate_path, Some(gate_bytes))))
-        .map_err(GateRegistryEditError::Overlay)?;
-    let mut actions = record_plan.delta().actions().to_vec();
-    actions.extend(compose_complete(&overlaid, &declarations)?);
-    let delta = RepositoryDelta::new(layout, actions)?;
-    MaterializationPlan::new(base, delta, context)
-        .map_err(|error| GateRegistryEditError::Mutation(error).into())
-}
-
-/// A typed failure raised while finalizing a gate-registry edit.
-///
-/// Composed into [`RepositoryStateError::GateRegistryEdit`]. The four
-/// invariant-shaped variants carry no message text of their own beyond their
-/// `Display` impl; every propagated leaf retains its concrete source so
-/// rendering stays in `Display` rather than at the call site.
-#[derive(Debug, thiserror::Error)]
-pub enum GateRegistryEditError {
-    /// No typed `EditGateRegistry` intent was present among the finalized intents.
-    #[error("gate registry finalization requires one typed edit")]
-    MissingEdit,
-    /// More than one typed `EditGateRegistry` intent was present.
-    #[error("gate registry finalization requires exactly one typed edit")]
-    MultipleEdits,
-    /// The captured registry bytes could not be read.
-    #[error(transparent)]
-    Capture(#[from] CaptureError),
-    /// The typed edit's registry disagreed with the projection declarations.
-    #[error("gate registry edit and projection declarations disagree")]
-    DeclarationMismatch,
-    /// The record finalizer failed.
-    #[error(transparent)]
-    Mutation(#[from] MutationError),
-    /// The edited registry document could not be materialized.
-    #[error(transparent)]
-    GateDeclaration(#[from] crate::declarations::GateDeclarationError),
-    /// The record plan and captured image both lacked the resulting document.
-    #[error("gate registry edit produced no document bytes")]
-    MissingDocument,
-    /// The proposed-state overlay could not be closed.
-    #[error(transparent)]
-    Overlay(#[from] OverlayError),
-}
 pub(crate) use overlay::overlaid_issue_ids;
 pub use overlay::{action_overrides, apply_overlay, OverlayError};
 pub use path::{
@@ -939,60 +846,6 @@ pub fn derive_materialization(
         .with_applied_profiles(applied_profiles))
 }
 
-/// Finalize an authored `config.toml` edit plus the complete coupled producer set
-/// as one plan — the single-declaration config-mutation session entry.
-///
-/// The command supplies the edited, preservation-safe `config.toml` bytes and
-/// `declarations`, the declarations of `base` with those bytes overlaid, so an
-/// edit that fails assembly is refused before planning and never published.
-/// This overlays the bytes onto the captured `base` and derives the complete
-/// owned-materialization set — default rules and their schemas, plus every
-/// configured projection — from the edited declarations, exactly as
-/// `derive_semantic_mutation` does. The
-/// authored `config.toml` write, emitted only when the edit changes its bytes,
-/// carries the captured base preimage, and every
-/// derived action its own base preimage, so `session.apply` revalidates against
-/// exactly what was captured.
-///
-/// This is a constrained, single-declaration entry invoking the closed complete
-/// producer set — `config.toml` only, never a generic authored-bytes seam. Other
-/// authored-declaration edits adopt this same pattern per caller.
-pub fn finalize_config_edit(
-    base: &RepositoryImage,
-    context: &MutationContext,
-    edited_config_bytes: &[u8],
-    declarations: RepositoryDeclarations<'_>,
-) -> Result<MaterializationPlan, RepositoryStateError> {
-    let config_path = VirtualPath::CONFIG;
-    let overlay = std::iter::once((config_path.clone(), Some(edited_config_bytes.to_vec())))
-        .collect::<std::collections::BTreeMap<_, _>>();
-    let overlaid = apply_overlay(base, overlay)?;
-
-    // The authored config write carries the base preimage; the complete producer
-    // set derives the coupled schemas/rule-membership/projections from the edited
-    // configuration over the overlaid image (their targets keep their base
-    // preimages, since only `config.toml` is overlaid).
-    // An unchanged edit writes nothing, so a no-op publishes no record.
-    let base_entry = base.entry(&config_path).map_err(ProducerError::from)?;
-    let unchanged = base
-        .file_bytes(&config_path)
-        .map_err(ProducerError::from)?
-        .is_some_and(|bytes| bytes == edited_config_bytes);
-    let mut actions = (!unchanged)
-        .then(|| RepositoryAction::WriteFile {
-            path: config_path.clone(),
-            owner: RepositoryActionOwner::AuthoredConfig,
-            expected: ExpectedPreimage::of(base_entry),
-            bytes: edited_config_bytes.to_vec(),
-            mode: FileMode::Regular,
-        })
-        .into_iter()
-        .collect::<Vec<_>>();
-    actions.extend(compose_complete(&overlaid, &declarations)?);
-    let delta = RepositoryDelta::new(base.layout(), actions)?;
-    Ok(MaterializationPlan::new(base, delta, context)?)
-}
-
 /// Pure derivation failure.
 #[derive(Debug, thiserror::Error)]
 pub enum RepositoryStateError {
@@ -1023,9 +876,6 @@ pub enum RepositoryStateError {
     /// Composing the plan's event append failed.
     #[error(transparent)]
     Mutation(#[from] MutationError),
-    /// A gate-registry edit finalization failed.
-    #[error(transparent)]
-    GateRegistryEdit(#[from] GateRegistryEditError),
     /// Ownership of a materialization boundary cannot be proven, so repair is
     /// refused before publication rather than risk rewriting or deleting authored
     /// content (ownership matrix: "never rewrites an authored boundary it cannot
@@ -1264,7 +1114,7 @@ pub fn compare_materializations(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_harness::image::{synthetic_layout, ImageBuilder};
+    use crate::test_harness::image::ImageBuilder;
 
     /// An image declaring `rules` and the schema `entry`, every other
     /// declaration absent.
@@ -1495,161 +1345,6 @@ mod tests {
                 },
             ]
         );
-    }
-
-    fn empty_declarations() -> (crate::config::JitConfig, GateRegistry, RuleSet) {
-        (
-            crate::declarations::assemble_configuration(None, None, None).unwrap(),
-            GateRegistry::default(),
-            RuleSet { rules: Vec::new() },
-        )
-    }
-
-    fn gate_definition(key: &str) -> crate::declarations::GateDefinition {
-        crate::declarations::GateDefinition {
-            version: 1,
-            key: key.parse().unwrap(),
-            title: key.to_string(),
-            description: String::new(),
-            stage: crate::declarations::GateStage::Postcheck,
-            mode: crate::declarations::GateMode::Manual,
-            checker: None,
-            priority: 100,
-            reserved: std::collections::HashMap::new(),
-            inputs: None,
-        }
-    }
-
-    #[test]
-    fn test_finalize_gate_registry_edit_missing_edit_intent_is_typed() {
-        let image = ImageBuilder::new().build();
-        let context = MutationContext::preview();
-        let (config, gates, rules) = empty_declarations();
-        let declarations = RepositoryDeclarations {
-            item_kinds: Ok(std::sync::Arc::from([])),
-            config: &config,
-            gates: &gates,
-            rules: &rules,
-        };
-        let error =
-            finalize_gate_registry_edit(&synthetic_layout(), &image, &context, &[], declarations)
-                .unwrap_err();
-        assert!(matches!(
-            error,
-            RepositoryStateError::GateRegistryEdit(GateRegistryEditError::MissingEdit)
-        ));
-    }
-
-    #[test]
-    fn test_finalize_gate_registry_edit_multiple_edit_intents_is_typed() {
-        let image = ImageBuilder::new().build();
-        let context = MutationContext::preview();
-        let (config, gates, rules) = empty_declarations();
-        let declarations = RepositoryDeclarations {
-            item_kinds: Ok(std::sync::Arc::from([])),
-            config: &config,
-            gates: &gates,
-            rules: &rules,
-        };
-        let intents = vec![
-            MutationIntent::EditGateRegistry {
-                registry: Box::new(GateRegistry::default()),
-            },
-            MutationIntent::EditGateRegistry {
-                registry: Box::new(GateRegistry::default()),
-            },
-        ];
-        let error = finalize_gate_registry_edit(
-            &synthetic_layout(),
-            &image,
-            &context,
-            &intents,
-            declarations,
-        )
-        .unwrap_err();
-        assert!(matches!(
-            error,
-            RepositoryStateError::GateRegistryEdit(GateRegistryEditError::MultipleEdits)
-        ));
-    }
-
-    #[test]
-    fn test_finalize_gate_registry_edit_declaration_mismatch_is_typed() {
-        let image = ImageBuilder::new().build();
-        let context = MutationContext::preview();
-        let (config, _default_gates, rules) = empty_declarations();
-        let mut mismatched = GateRegistry::default();
-        mismatched
-            .gates
-            .insert("distinct".parse().unwrap(), gate_definition("distinct"));
-        let declarations = RepositoryDeclarations {
-            item_kinds: Ok(std::sync::Arc::from([])),
-            config: &config,
-            gates: &mismatched,
-            rules: &rules,
-        };
-        let intents = vec![MutationIntent::EditGateRegistry {
-            registry: Box::new(GateRegistry::default()),
-        }];
-        let error = finalize_gate_registry_edit(
-            &synthetic_layout(),
-            &image,
-            &context,
-            &intents,
-            declarations,
-        )
-        .unwrap_err();
-        assert!(matches!(
-            error,
-            RepositoryStateError::GateRegistryEdit(GateRegistryEditError::DeclarationMismatch)
-        ));
-    }
-
-    #[test]
-    fn test_finalize_gate_registry_edit_propagates_typed_mutation_error() {
-        // A well-formed single edit intent alongside a claim of an issue absent
-        // from the captured image: the record finalizer's own typed
-        // `MutationError::MissingIssue` must surface through
-        // `GateRegistryEditError::Mutation`, short-circuiting before the
-        // declaration-derived producer set is ever composed.
-        let image = ImageBuilder::new()
-            .entry(VirtualPath::EVENTS, RepositoryEntry::Absent)
-            .entry(
-                VirtualPath::issue_record(&crate::test_utils::issue_id(75)),
-                RepositoryEntry::Absent,
-            )
-            .build();
-        let context = MutationContext::preview();
-        let (config, gates, rules) = empty_declarations();
-        let declarations = RepositoryDeclarations {
-            item_kinds: Ok(std::sync::Arc::from([])),
-            config: &config,
-            gates: &gates,
-            rules: &rules,
-        };
-        let intents = vec![
-            MutationIntent::EditGateRegistry {
-                registry: Box::new(GateRegistry::default()),
-            },
-            MutationIntent::ClaimIssue {
-                issue_id: crate::test_utils::issue_id(75),
-                agent: "agent:tester".parse().unwrap(),
-            },
-        ];
-        let error = finalize_gate_registry_edit(
-            &synthetic_layout(),
-            &image,
-            &context,
-            &intents,
-            declarations,
-        )
-        .unwrap_err();
-        match error {
-            RepositoryStateError::GateRegistryEdit(GateRegistryEditError::Mutation(
-                MutationError::MissingIssue(id),
-            )) => assert_eq!(id, crate::test_utils::issue_id(75)),
-            other => panic!("expected a typed missing-issue mutation error, got {other:?}"),
-        }
     }
 
     /// An image whose only present declaration is `gates`, when given.

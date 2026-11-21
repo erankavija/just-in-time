@@ -12,24 +12,20 @@ fn repository_snapshot(cli: &JitCli) -> serde_json::Value {
 fn test_every_list_flag_refuses_a_comma_joined_value_and_writes_nothing() {
     let cli = JitCli::initialised().unwrap();
     let id = cli.create_issue(["--title", "Target"]).unwrap();
-    cli.command([
-        "gate",
-        "define",
-        "tests",
-        "--title",
-        "Tests",
-        "--description",
-        "manual",
-    ])
-    .assert()
-    .success();
+    cli.declare_gates(
+        r#"[[gates]]
+key = "tests"
+title = "Tests"
+description = "manual"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
+    .unwrap();
     cli.command(["gate", "add", &id, "tests"])
         .assert()
         .success();
-    cli.command(["gate", "preset", "create", &id, "ci"])
-        .assert()
-        .success();
-    let invocations: [&[&str]; 8] = [
+    let invocations: [&[&str]; 7] = [
         &[
             "issue",
             "create",
@@ -44,15 +40,6 @@ fn test_every_list_flag_refuses_a_comma_joined_value_and_writes_nothing() {
         &["issue", "update", &id, "--remove-label", "a:b,c:d"],
         &["issue", "update", &id, "--add-gate", "tests,clippy"],
         &["issue", "update", &id, "--remove-gate", "tests,clippy"],
-        &[
-            "gate",
-            "preset",
-            "apply",
-            "ci",
-            &id,
-            "--except",
-            "tests,clippy",
-        ],
     ];
     let before = repository_snapshot(&cli);
 

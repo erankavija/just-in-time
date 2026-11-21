@@ -511,12 +511,12 @@ fn field_presence() -> Result<Vec<(GateRunField, Presence)>> {
 /// the terminating newline the finalizer appends — so the block is an encoding
 /// of real records rather than a transcription of one. The three tags span the
 /// scopes an adopter has to tell apart: two issue-scoped records that name their
-/// issue, and a registry-scoped record that carries no `issue_id`.
+/// issue, and a repository-scoped record that carries no `issue_id`.
 fn event_log_sample() -> Result<String> {
     [
         EventTag::IssueCreated,
         EventTag::IssueStateChanged,
-        EventTag::GateDefinitionCreated,
+        EventTag::FilesPublished,
     ]
     .iter()
     .map(|tag| {
@@ -888,7 +888,7 @@ mod tests {
         let sampled = [
             EventTag::IssueCreated,
             EventTag::IssueStateChanged,
-            EventTag::GateDefinitionCreated,
+            EventTag::FilesPublished,
         ];
         for tag in EventTag::ALL {
             if sampled.contains(&tag) {

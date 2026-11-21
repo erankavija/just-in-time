@@ -6,17 +6,30 @@ Quality gates enforce process requirements before issues can be completed. This 
 
 ## Create Your First Gate
 
+Gate definitions live in the gate registry, `.jit/gates.toml`, one `[[gates]]`
+entry per gate. `jit init` writes a registry holding only a comment; append
+each entry to it. An edit takes effect on the next command. Run
+`jit validate` after each edit: it reports a malformed file (naming the file and
+entry), a duplicate key, and a gate whose mode and checker disagree (`auto`
+without a checker, an `exec` checker with an empty command, `manual` with a
+checker) as `gate-definition` findings.
+
 ### Manual Gate (Simple)
 
-Manual gates are reminders that require human judgment:
+Manual gates are reminders that require human judgment. Declare one in
+`.jit/gates.toml`:
+
+```toml
+[[gates]]
+key = "code-review"
+title = "Code Review"
+description = "Code must be reviewed by another developer"
+stage = "postcheck"
+mode = "manual"
+```
 
 ```bash
-# Define a code review gate
-jit gate define code-review \
-  --title "Code Review" \
-  --description "Code must be reviewed by another developer" \
-  --stage postcheck \
-  --mode manual
+jit validate
 
 # Add to an issue
 jit gate add $ISSUE code-review
@@ -35,15 +48,22 @@ jit gate evaluate $ISSUE code-review --by "human:reviewer"
 
 Automated gates run scripts to verify conditions:
 
+```toml
+[[gates]]
+key = "tests"
+title = "All Tests Pass"
+description = "Full test suite must pass"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "cargo test --lib"
+timeout_seconds = 300
+```
+
 ```bash
-# Define a test gate with automated checker
-jit gate define tests \
-  --title "All Tests Pass" \
-  --description "Full test suite must pass" \
-  --stage postcheck \
-  --mode auto \
-  --checker-command "cargo test --lib" \
-  --timeout 300
+jit validate
 
 # Add to an issue
 jit gate add $ISSUE tests
@@ -52,8 +72,8 @@ jit gate add $ISSUE tests
 jit gate evaluate $ISSUE tests
 # Passed gate 'tests' for issue <issue-id>
 
-# Inspect the most recent recorded gate runs
-jit gate status-all $ISSUE
+# Inspect each required gate's recorded status; exits 4 until all have passed
+jit issue status $ISSUE
 ```
 
 **Use automated gates for:**
@@ -73,15 +93,17 @@ jit gate status-all $ISSUE
 - Process reminders (TDD: write tests first)
 
 **Example: TDD Reminder**
-```bash
-jit gate define tdd-reminder \
-  --title "TDD Reminder" \
-  --description "Write tests before implementation" \
-  --stage precheck \
-  --mode manual
 
-# Reminds developers to write tests first
-# No automation - relies on process discipline
+This precheck reminds developers to write tests first; it relies on process
+discipline, with no automation:
+
+```toml
+[[gates]]
+key = "tdd-reminder"
+title = "TDD Reminder"
+description = "Write tests before implementation"
+stage = "precheck"
+mode = "manual"
 ```
 
 ### When to Use Automated Gates
@@ -93,14 +115,18 @@ jit gate define tdd-reminder \
 - CI/CD integration
 
 **Example: Clippy Linter**
-```bash
-jit gate define clippy \
-  --title "Clippy Lints Pass" \
-  --description "No clippy warnings" \
-  --stage postcheck \
-  --mode auto \
-  --checker-command "cargo clippy --all-targets -- -D warnings" \
-  --timeout 120
+```toml
+[[gates]]
+key = "clippy"
+title = "Clippy Lints Pass"
+description = "No clippy warnings"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "cargo clippy --all-targets -- -D warnings"
+timeout_seconds = 120
 ```
 
 ### Combining Both
@@ -258,7 +284,7 @@ Every gate checker receives these environment variables:
 | `JIT_GATE_KEY` | Gate key (e.g., `tests`) |
 | `JIT_STAGE` | `precheck` or `postcheck` |
 | `JIT_ISSUE_DOCS` | JSON array of the issue's documents (see below) |
-| `JIT_CONTEXT_FILE` | Path to context JSON (only when `--pass-context` is set) |
+| `JIT_CONTEXT_FILE` | Path to context JSON (only when the checker sets `pass_context = true`) |
 
 ### `JIT_ISSUE_DOCS`
 
@@ -298,18 +324,26 @@ echo "$JIT_ISSUE_DOCS" | jq -r '.[].path'
 Doc selection or filtering (e.g. only `doc_type == "design"`) is checker
 policy — `JIT_ISSUE_DOCS` lists every linked document unfiltered.
 
-Custom environment variables can be set with `--env` when defining a gate:
+Custom environment variables are declared in the checker's `env` table:
 
-```bash
-jit gate define ai-review \
-  --title "AI Review" \
-  --description "AI-powered code review" \
-  --mode auto \
-  --checker-command "./contrib/gates/ai-review.sh" \
-  --env REVIEWER_AGENT="your-reviewer-command"
+```toml
+[[gates]]
+key = "ai-review"
+title = "AI Review"
+description = "AI-powered code review"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "./contrib/gates/ai-review.sh"
+timeout_seconds = 300
+
+[gates.checker.env]
+REVIEWER_AGENT = "your-reviewer-command"
 ```
 
-These are passed to the checker process alongside the built-in variables. Use `--env` multiple times to set several variables. Review wrappers only prompt the configured command; choose a tool that reads the prompt from standard input, writes its review to standard output, and supports an inspection-only mode.
+These are passed to the checker process alongside the built-in variables; add one key per variable. Review wrappers only prompt the configured command; choose a tool that reads the prompt from standard input, writes its review to standard output, and supports an inspection-only mode. Review wrappers only prompt the configured command; choose a tool that reads the prompt from standard input, writes its review to standard output, and supports an inspection-only mode.
 
 ```bash
 #!/bin/bash
@@ -392,7 +426,7 @@ By default a checker's stdout is stored and shown as one freetext blob. A
 checker can *additionally* emit its verdict and individual findings as
 structured data by appending a **findings block** to stdout. jit parses the
 block once, when it records the run, and surfaces it as data across the gate
-views (`gate status`, `gate status --all`, `gate status-all`, and the
+views (`gate status`, `gate status --all`, `gate status --findings`, and the
 gate-blocked transition error), while keeping the raw stdout available
 alongside.
 
@@ -522,24 +556,27 @@ echo "error: Clippy found 3 warnings in src/main.rs"
 echo "Failed"
 ```
 
-**3. Use working directory option for multi-crate repos**
-```bash
-jit gate define backend-tests \
-  --title "Backend Tests" \
-  --description "Backend test suite" \
-  --mode auto \
-  --checker-command "cargo test" \
-  --working-dir "crates/backend"
+**3. Use the checker's `working_dir` for multi-crate repos**
+```toml
+[[gates]]
+key = "backend-tests"
+title = "Backend Tests"
+description = "Backend test suite"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "cargo test"
+timeout_seconds = 300
+working_dir = "crates/backend"
 ```
 
-**4. Set appropriate timeouts**
-```bash
-# Fast checks: 60-120 seconds
---timeout 60   # Linters, formatters
-
-# Test suites: 300-600 seconds
---timeout 300  # Unit tests
---timeout 600  # Integration tests
+**4. Set appropriate timeouts** with the checker's `timeout_seconds`:
+```toml
+timeout_seconds = 60    # Linters, formatters: 60-120 seconds
+timeout_seconds = 300   # Unit tests: 300-600 seconds
+timeout_seconds = 600   # Integration tests
 ```
 
 ### Example: Multi-Step Checker
@@ -568,14 +605,19 @@ echo "ok: All quality checks passed"
 exit 0
 ```
 
-Register the script as a gate:
-```bash
-jit gate define quality \
-  --title "Quality Checks" \
-  --description "Format, lint, and test" \
-  --mode auto \
-  --checker-command "./scripts/quality-gate.sh" \
-  --timeout 300
+Register the script as a gate in `.jit/gates.toml`:
+```toml
+[[gates]]
+key = "quality"
+title = "Quality Checks"
+description = "Format, lint, and test"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "./scripts/quality-gate.sh"
+timeout_seconds = 300
 ```
 
 ## Context-Aware Gates
@@ -584,16 +626,22 @@ Standard checkers are stateless — they run a command and check the exit code. 
 
 ### Enabling Context
 
-Add `--pass-context` when defining a gate:
+Set `pass_context = true` in the gate's checker:
 
-```bash
-jit gate define review \
-  --title "Code Review" \
-  --description "AI-powered code review" \
-  --mode auto \
-  --pass-context \
-  --prompt "Review the implementation for correctness and style." \
-  --checker-command "./contrib/gates/ai-review.sh"
+```toml
+[[gates]]
+key = "review"
+title = "Code Review"
+description = "AI-powered code review"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "./contrib/gates/ai-review.sh"
+timeout_seconds = 300
+pass_context = true
+prompt = "Review the implementation for correctness and style."
 ```
 
 The checker receives a `JIT_CONTEXT_FILE` env var pointing to a JSON file:
@@ -623,19 +671,18 @@ The `dependencies` array contains enriched summaries of upstream issues — thei
 
 ### Prompt Files
 
-Use `--prompt-file` for version-controlled prompts:
+Use the checker's `prompt_file` for version-controlled prompts:
 
-```bash
-jit gate define review \
-  --title "Code Review" \
-  --description "AI review" \
-  --mode auto \
-  --pass-context \
-  --prompt-file "docs/review-prompt.md" \
-  --checker-command "./contrib/gates/ai-review.sh"
+```toml
+[gates.checker]
+type = "exec"
+command = "./contrib/gates/ai-review.sh"
+timeout_seconds = 300
+pass_context = true
+prompt_file = "docs/review-prompt.md"
 ```
 
-`--prompt-file` takes precedence over `--prompt`. The file is read at check time, so updates take effect without redefining the gate.
+`prompt_file` takes precedence over `prompt`. The file is read at check time, so updates take effect without editing the gate.
 
 ### Run History
 
@@ -661,17 +708,25 @@ Applying a profile that packages it installs it at that path, executable. From
 a source checkout, copy it to `contrib/gates/ai-review.sh` in your own
 repository and make it executable.
 
-```bash
-# Define the gate with --env to set the reviewer agent
-jit gate define ai-review \
-  --title "AI Code Review" \
-  --description "AI-powered code review" \
-  --mode auto --stage postcheck \
-  --pass-context \
-  --prompt-file "contrib/gates/prompts/code-review.md" \
-  --checker-command "./contrib/gates/ai-review.sh" \
-  --env REVIEWER_AGENT="your-reviewer-command" \
-  --timeout 120
+Declare the gate, with its `env` table naming the reviewer agent:
+
+```toml
+[[gates]]
+key = "ai-review"
+title = "AI Code Review"
+description = "AI-powered code review"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "./contrib/gates/ai-review.sh"
+timeout_seconds = 120
+pass_context = true
+prompt_file = "contrib/gates/prompts/code-review.md"
+
+[gates.checker.env]
+REVIEWER_AGENT = "your-reviewer-command"
 ```
 
 `REVIEWER_AGENT` is tool-agnostic: configure any prompt-consuming reviewer in its inspection-only mode. The wrapper supplies the prompt and context and determines the checker exit code from the terminal verdict; jit parses and persists the structured findings block from the checker output. Put repository policy discovery and judgment in the repository-specific prompt, not in this shared wrapper.
@@ -686,16 +741,25 @@ Ready-to-use prompt templates are provided in `contrib/gates/prompts/`:
 | `security-audit.md` | OWASP Top 10 checklist with severity ratings |
 | `test-adequacy.md` | Test coverage vs requirements, edge cases, naming conventions |
 
-Reference them with `--prompt-file`:
+Reference them with the checker's `prompt_file`:
 
-```bash
-jit gate define security-audit \
-  --title "Security Audit" \
-  --description "OWASP Top 10 security check" \
-  --mode auto --pass-context \
-  --prompt-file "contrib/gates/prompts/security-audit.md" \
-  --checker-command "./contrib/gates/ai-review.sh" \
-  --env REVIEWER_AGENT="your-reviewer-command"
+```toml
+[[gates]]
+key = "security-audit"
+title = "Security Audit"
+description = "OWASP Top 10 security check"
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "./contrib/gates/ai-review.sh"
+timeout_seconds = 300
+pass_context = true
+prompt_file = "contrib/gates/prompts/security-audit.md"
+
+[gates.checker.env]
+REVIEWER_AGENT = "your-reviewer-command"
 ```
 
 The prompts reference the context JSON structure (issue, gate, documents, dependencies, run_history) and end with the verdict format. Customize them or use them as starting points for your own.
@@ -716,13 +780,14 @@ Run when issue transitions **to** `in_progress` state.
 - Prerequisites verified (dependencies installed, environment configured)
 
 **Example: TDD Precheck**
-```bash
-jit gate define tdd-precheck \
-  --title "TDD: Tests Exist" \
-  --description "Verify test file exists before implementation" \
-  --stage precheck \
-  --mode auto \
-  --checker-command "test -f tests/feature_test.rs"
+```toml
+[[gates]]
+key = "tdd-precheck"
+title = "TDD: Tests Exist"
+description = "Verify test file exists before implementation"
+stage = "precheck"
+mode = "auto"
+checker = { type = "exec", command = "test -f tests/feature_test.rs", timeout_seconds = 30 }
 ```
 
 **Workflow:**
@@ -756,13 +821,14 @@ Must pass before an issue can complete as `done`.
 - Build succeeds
 
 **Example: Test Postcheck**
-```bash
-jit gate define tests \
-  --title "All Tests Pass" \
-  --description "Test suite must pass" \
-  --stage postcheck \
-  --mode auto \
-  --checker-command "cargo test --lib"
+```toml
+[[gates]]
+key = "tests"
+title = "All Tests Pass"
+description = "Test suite must pass"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo test --lib", timeout_seconds = 300 }
 ```
 
 **Workflow:**
@@ -788,9 +854,9 @@ jit gate evaluate $ISSUE tests
 ## Gate Presets and Templates
 
 A gate preset is a named list of gate keys from the project's gate registry
-(`.jit/gates.toml`). Applying it adds every listed gate to an issue in one
-command. The registry holds each gate's definition, so editing a definition
-there changes what every preset naming its key applies.
+(`.jit/gates.toml`). A graph template's `gates` entry naming a preset attaches
+each of its keys. The registry holds each gate's definition, so editing a
+definition there changes what every preset naming its key attaches.
 
 ### Where Presets Come From
 
@@ -809,251 +875,72 @@ not scaffold `templates.toml`. A project that wants the
 template in `.jit/templates.toml`, along with the gate keys that template names
 (this repository does so); see [Graph Template Registry](../reference/storage-format.md#graph-template-registry).
 
-**List available presets:**
-```bash
-jit gate preset list
-```
-
-Each line names one preset with its description and gate count. To inspect the
-gates a preset names, run `jit gate preset show <name>`.
-
 ### Declaring a Project Preset
 
 Capture a repeated gate set — a Rust CI bundle, a security review, your team's
-standard workflow — as a project-defined preset stored in
-`.jit/config/gate-presets/`. Configure one reference issue with the gates you
-want, then capture them:
+standard workflow — as a TOML file in `.jit/config/gate-presets/`. The file's
+`name` equals its filename stem, and `gates` lists registry keys. Save this as
+`rust-ci.toml`:
 
-**Step 1: Define the gates and add them to a reference issue**
-```bash
-jit gate define tests \
-  --title "All tests pass" --description "cargo test must pass" \
-  --stage postcheck --mode auto \
-  --checker-command "cargo test" --timeout 300
-
-jit gate define clippy \
-  --title "Clippy lints pass" --description "No clippy warnings" \
-  --stage postcheck --mode auto \
-  --checker-command "cargo clippy --all-targets -- -D warnings" --timeout 120
-
-jit gate define fmt \
-  --title "Code formatted" --description "cargo fmt --check must pass" \
-  --stage postcheck --mode auto \
-  --checker-command "cargo fmt --check" --timeout 30
-
-jit gate define code-review \
-  --title "Code review completed" --description "Another developer reviewed the code"
-
-jit issue create --title "Reference issue"
-jit gate add abc123 tests clippy fmt code-review
+```toml
+name = "rust-ci"
+description = "Rust CI bundle"
+gates = ["tests", "clippy", "fmt", "code-review"]
 ```
 
-**Step 2: Capture the issue's gates as a preset**
-```bash
-jit gate preset create abc123 rust-ci
+Each key names a gate declared in `.jit/gates.toml`:
+
+```toml
+[[gates]]
+key = "tests"
+title = "Tests"
+description = "Test suite passes"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo test", timeout_seconds = 300 }
+
+[[gates]]
+key = "clippy"
+title = "Clippy"
+description = "No clippy warnings"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo clippy --all-targets -- -D warnings", timeout_seconds = 120 }
+
+[[gates]]
+key = "fmt"
+title = "Formatting"
+description = "Code is formatted"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo fmt --check", timeout_seconds = 30 }
+
+[[gates]]
+key = "code-review"
+title = "Code Review"
+description = "Reviewed by another developer"
+stage = "postcheck"
+mode = "manual"
 ```
 
-This writes the issue's gate keys to `.jit/config/gate-presets/<name>.json`
-(here `rust-ci.json`). Each key must already be defined in the registry.
-Commit the JSON file, together with `.jit/gates.toml`, to share the preset with
-your team.
+Then run `jit validate`. It reports a malformed preset file and a preset naming
+a gate absent from the registry as `gate-preset` findings. Commit the preset file,
+together with `.jit/gates.toml`, to share the preset with everyone who clones
+the repository. Delete the file to remove the preset.
 
-**View preset details:**
-```bash
-jit gate preset show rust-ci
-```
+### Attaching a Preset's Gates
 
-The output names the preset and its description, then each gate's current
-registry definition: key, title, stage, mode, and — for automated gates — the
-checker command and timeout. A preset naming a key the registry lacks fails to
-show, naming the preset and every missing key.
-
-### Applying a Preset
-
-```bash
-# Create issue
-jit issue create --title "Implement user authentication"
-
-# Apply the rust-ci preset (adds its gates in one command)
-jit gate preset apply rust-ci def456
-```
-
-The issue now requires every gate the preset names, as `.jit/gates.toml`
-defines it. When any of the preset's keys is absent from the registry, `apply`
-fails before writing anything, naming the preset and every missing key; define
-the missing gates with `jit gate define`, then apply again.
-
-### Customizing Preset Application
-
-Filter which gates to apply using command options. Stage filters read each
-gate's stage from the registry:
-
-**Skip precheck gates:**
-```bash
-# Apply only the preset's postcheck gates
-jit gate preset apply rust-ci def456 --no-precheck
-```
-
-**Skip postcheck gates:**
-```bash
-# Apply only the preset's precheck gates
-jit gate preset apply rust-ci def456 --no-postcheck
-```
-
-**Exclude specific gates:**
-```bash
-# Skip clippy if not using the linter
-jit gate preset apply rust-ci def456 --except clippy
-
-# Skip multiple gates
-jit gate preset apply rust-ci def456 --except clippy --except fmt
-# Applies every other gate the preset bundles
-```
-
-**Override timeouts:**
-```bash
-# Increase timeout for slow CI
-jit gate preset apply rust-ci def456 --timeout 600
-# Sets the registry timeout of every exec-checker gate the preset applies to 600s
-```
-
-**Combine filters:**
-```bash
-# Hotfix workflow: no precheck, no linter, fast timeout
-jit gate preset apply rust-ci def456 --no-precheck --except clippy --timeout 60
-# Applies the preset's postcheck gates except clippy; exec checkers get a 60s timeout
-```
-
-### Batch Operations
-
-Apply presets to multiple issues at once:
-
-**Multiple issues directly:**
-```bash
-jit gate preset apply rust-ci abc123 def456 ghi789
-# Applies to all three issues
-```
-
-**From query results:**
-```bash
-# Apply to visible issues in an epic
-jit issue list --label "epic:auth" --json | jq -r '.issues[].id' | xargs jit gate preset apply rust-ci
-
-# Apply to all ready issues
-jit query available --json | jq -r '.issues[].id' | xargs jit gate preset apply rust-ci
-```
-
-### Evolving a Preset
-
-Refine a captured preset by reconfiguring a reference issue and re-capturing under
-a new name:
-
-**Step 1: Configure one issue perfectly**
-```bash
-# Apply an existing preset and customize
-jit gate preset apply rust-ci abc123 --except fmt
-jit gate add abc123 security-scan
-```
-
-**Step 2: Save as a new preset**
-```bash
-jit gate preset create abc123 team-standard
-```
-
-**Output:**
-```
-Created preset 'team-standard' at .jit/config/gate-presets/team-standard.json
-```
-
-**Step 3: Use everywhere**
-```bash
-# List shows the captured preset
-jit gate preset list
-# team-standard - Custom preset created from issue abc123 (5 gates)
-
-# Apply to any issue
-jit gate preset apply team-standard def456
-```
-
-### Custom Preset Storage
-
-Custom presets are stored as JSON files in `.jit/config/gate-presets/`:
+Outside a graph template, `jit gate add` and `jit issue update --add-gate` take
+the keys directly:
 
 ```bash
-# View custom preset file
-cat .jit/config/gate-presets/team-standard.json
-```
-
-```json
-{
-  "name": "team-standard",
-  "description": "Custom preset created from issue abc123",
-  "gates": ["tests", "clippy", "code-review", "security-scan"]
-}
-```
-
-Each entry is a gate key the registry defines. A file whose `gates` entries are
-gate definitions instead of keys fails to load.
-
-**Managing custom presets:**
-- Edit the key list directly; edit gate definitions in `.jit/gates.toml`
-- Delete files to remove presets
-- Share files with team via git
-
-### Practical Workflows
-
-**Quick Start New Issue:**
-```bash
-jit issue create --title "New feature"
-jit gate preset apply rust-ci $ISSUE_ID
-# Ready to work with full quality pipeline
-```
-
-**Team Onboarding:**
-```bash
-# Document team standards
-jit gate preset create reference-issue team-workflow
-
-# Team members apply to their issues
-jit gate preset apply team-workflow their-issue
-# Instant consistency across team
-```
-
-**Different Requirements by Type:**
-```bash
-# Full workflow for features
-jit gate preset apply rust-ci feature-issue
-
-# Lighter workflow for docs
-jit gate preset apply docs-ci doc-issue --except code-review
-jit gate add doc-issue spell-check
-
-# Custom for infrastructure
-jit gate preset apply team-infra infra-issue
-```
-
-### Comparing with Adding Gates Individually
-
-A preset replaces repeated `jit gate add` calls; the gates it names are defined
-once in the registry either way.
-
-**Individual approach:**
-```bash
-# Add each gate to each issue
+# One issue
 jit gate add $ISSUE tests clippy fmt code-review
-```
 
-**Preset approach:**
-```bash
-# One command
-jit gate preset apply rust-ci $ISSUE
+# Every issue in an epic
+jit issue update --filter "label:epic:auth" \
+  --add-gate tests --add-gate clippy --add-gate fmt --add-gate code-review
 ```
-
-**Benefits:**
-- **Consistent**: Same gate keys on every issue
-- **Current**: Each application uses the registry's present definitions
-- **Shareable**: Team uses identical workflows
-- **Customizable**: Filter options for special cases
 
 ## Common Workflows
 
@@ -1061,13 +948,13 @@ For complete workflow examples including TDD and CI/CD integration, see [Softwar
 
 ### Workflow 1: Code Quality Pipeline
 
-```bash
-# Define quality gates
-jit gate define fmt --mode auto --stage postcheck --checker-command "cargo fmt --check"
-jit gate define clippy --mode auto --stage postcheck --checker-command "cargo clippy -- -D warnings"
-jit gate define tests --mode auto --stage postcheck --checker-command "cargo test"
+Declare `fmt`, `clippy`, and `tests` in `.jit/gates.toml` as in
+[Declaring a Project Preset](#declaring-a-project-preset), then:
 
-# Apply to visible issues in epic (batch mode still uses --add-gate)
+```bash
+jit validate
+
+# Apply to visible issues in epic
 jit issue update --filter "label:epic:auth" --add-gate fmt --add-gate clippy --add-gate tests
 
 # Developer evaluates the required automated gates
@@ -1075,9 +962,8 @@ jit gate evaluate $ISSUE fmt
 jit gate evaluate $ISSUE clippy
 jit gate evaluate $ISSUE tests
 
-# Inspect gate status, then complete only after every required status passes
-jit gate status-all $ISSUE
-jit issue update $ISSUE --state done
+# Inspect gate status; exits 0 only when every required gate has passed
+jit issue status $ISSUE && jit issue update $ISSUE --state done
 ```
 
 ### Workflow 3: Manual + Automated Review
@@ -1162,7 +1048,7 @@ jit validate --fix --dry-run
 # Command-specific help
 jit issue create --help
 jit dep add --help
-jit gate define --help
+jit gate evaluate --help
 
 # List available commands
 jit --help

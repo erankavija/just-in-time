@@ -317,12 +317,12 @@ impl IssueStatusResponse {
     }
 }
 
-/// Per-required-gate readiness entry in `gate status-all`.
+/// Per-required-gate readiness entry in `issue status`.
 ///
 /// Reports one required gate's authoritative per-issue [`GateStatus`] so a
 /// `--json` consumer can distinguish a gate that
 /// ran and failed from one that has never run/attested, both of which map to
-/// the single nonzero exit code of `gate status-all`.
+/// the single nonzero exit code of `issue status`.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct GateStatusEntry {
     pub key: GateKey,

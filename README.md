@@ -134,12 +134,20 @@ Cycles are rejected up front, redundant edges are refused (or reduced with `--re
 
 ### Quality Gates Enforce Standards
 
-Gates are checkpoints that govern issue work and completion.
+Gates are checkpoints that govern issue work and completion. They are declared in the repository's gate registry, `.jit/gates.toml`:
+
+```toml
+[[gates]]
+key = "unit-tests"
+title = "Unit tests"
+description = "Test suite passes"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo test", timeout_seconds = 300 }
+```
 
 ```bash
-# Register an automated gate in this repository's gate registry
-jit gate define unit-tests --title "Unit tests" --description "Test suite passes" \
-  --mode auto --checker-command "cargo test"
+jit validate                              # reports a malformed or inconsistent definition
 
 # Require it at creation
 jit issue create --title "Add feature" --gate unit-tests
@@ -183,7 +191,7 @@ Preserve context and decisions alongside issues.
 ```bash
 jit doc add <issue> design.md --label "Design Document"
 jit doc list <issue>                          # discover linked context
-jit doc check-links --scope issue:<issue>     # validate references
+jit validate <issue>                          # check its document links and assets
 ```
 
 Agents discover context from previous work, understand design decisions, and maintain institutional knowledge without external systems. See the [Document Commands Reference](docs/reference/cli-commands.md#document-commands).

@@ -265,24 +265,16 @@ fn test_gates() {
     let cli = JitCli::initialised().unwrap();
 
     // Add gate definition
-    cli.command([
-        "gate",
-        "define",
-        "tests",
-        "-t",
-        "Unit Tests",
-        "-d",
-        "Run tests",
-    ])
-    .output()
+    cli.declare_gates(
+        r#"[[gates]]
+key = "tests"
+title = "Unit Tests"
+description = "Run tests"
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
     .unwrap();
-
-    // List gates
-    let output = cli.command(["gate", "list"]).output().unwrap();
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("tests"));
-    assert!(stdout.contains("Unit Tests"));
 
     // Create issue with gate
     let id = cli

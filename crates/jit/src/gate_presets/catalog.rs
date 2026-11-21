@@ -1,7 +1,6 @@
-use super::{load_presets_from_custom_files, GatePresetDefinition, PresetInfo};
+use super::{load_presets_from_custom_files, GatePresetDefinition};
 use crate::domain::identity::GateKey;
 use crate::repository_state::{CaptureError, RepositoryEntry, RepositoryImage, VirtualPath};
-use crate::storage::PresetNotFoundError;
 use anyhow::Result;
 use std::collections::HashMap;
 
@@ -12,15 +11,15 @@ pub struct GatePresetCatalog {
 }
 
 impl GatePresetCatalog {
-    /// JSON paths named by the captured preset-directory listing, for capture discovery.
+    /// TOML paths named by the captured preset-directory listing, for capture discovery.
     pub fn paths(image: &RepositoryImage) -> Result<Vec<VirtualPath>> {
         image
-            .listed_json_files(&VirtualPath::GATE_PRESETS)
+            .listed_toml_files(&VirtualPath::GATE_PRESETS)
             .map_err(|error| match error {
                 CaptureError::NotADirectory(directory) => {
                     crate::errors::InvalidArgumentError::new(format!(
                         "Custom preset root '{}' must be an ordinary directory",
-                        directory.relative().as_str()
+                        directory.repository_relative()
                     ))
                     .into()
                 }
@@ -28,18 +27,17 @@ impl GatePresetCatalog {
             })
     }
 
-    /// Parse every listed JSON file; refuse absent files and non-file occupants.
+    /// Parse every listed TOML file; refuse absent files and non-file occupants.
     pub fn from_image(image: &RepositoryImage) -> Result<Self> {
         let files = Self::paths(image)?
             .into_iter()
             .map(|path| match image.entry(&path)? {
-                RepositoryEntry::File { content, .. } => Ok((
-                    path.relative().as_str().to_string(),
-                    content.bytes().to_vec(),
-                )),
+                RepositoryEntry::File { content, .. } => {
+                    Ok((path.repository_relative(), content.bytes().to_vec()))
+                }
                 _ => Err(crate::errors::InvalidArgumentError::new(format!(
                     "Custom preset file '{}' must be an ordinary file",
-                    path.relative().as_str()
+                    path.repository_relative()
                 ))
                 .into()),
             })
@@ -51,27 +49,11 @@ impl GatePresetCatalog {
         Ok(Self { presets })
     }
 
-    /// Preset metadata in name order.
-    pub fn list(&self) -> Vec<PresetInfo> {
-        let mut listed = self
-            .presets
-            .values()
-            .map(|preset| PresetInfo {
-                name: preset.name.clone(),
-                description: preset.description.clone(),
-                gate_count: preset.gates.len(),
-            })
-            .collect::<Vec<_>>();
-        listed.sort_by(|left, right| left.name.cmp(&right.name));
-        listed
-    }
-
-    /// Look up a preset, returning [`PresetNotFoundError`] when absent.
-    pub fn get(&self, name: &str) -> Result<&GatePresetDefinition, PresetNotFoundError> {
+    /// The preset named `name`, if the catalog holds one.
+    pub fn get(&self, name: &str) -> Option<&GatePresetDefinition> {
         name.parse::<GateKey>()
             .ok()
             .and_then(|key| self.presets.get(&key))
-            .ok_or_else(|| PresetNotFoundError::new(name))
     }
 
     pub(crate) fn definitions(&self) -> &HashMap<GateKey, GatePresetDefinition> {
@@ -111,6 +93,10 @@ mod tests {
                 .map(|index| format!("check-{index}").parse().unwrap())
                 .collect(),
         }
+    }
+
+    fn toml_bytes(preset: &GatePresetDefinition) -> Vec<u8> {
+        toml::to_string(preset).unwrap().into_bytes()
     }
 
     fn image(root: RepositoryEntry, files: Vec<(&str, RepositoryEntry)>) -> RepositoryImage {
@@ -155,46 +141,34 @@ mod tests {
     fn test_catalog_missing_directory_lists_no_presets() {
         let catalog =
             GatePresetCatalog::from_image(&image(RepositoryEntry::Absent, vec![])).unwrap();
-        assert!(catalog.list().is_empty());
+        assert!(catalog.definitions().is_empty());
     }
 
     #[test]
-    fn test_catalog_lists_presets_sorted_with_their_gate_counts() {
+    fn test_catalog_loads_every_listed_preset_by_name() {
         let presets = [preset("zeta", 2), preset("alpha", 1)];
         let captured = image(
             directory(),
             vec![
-                ("zeta.json", file(serde_json::to_vec(&presets[0]).unwrap())),
-                ("alpha.json", file(serde_json::to_vec(&presets[1]).unwrap())),
+                ("zeta.toml", file(toml_bytes(&presets[0]))),
+                ("alpha.toml", file(toml_bytes(&presets[1]))),
+                ("legacy.json", file(b"{}".to_vec())),
                 ("notes.txt", file(b"not a preset".to_vec())),
             ],
         );
         let catalog = GatePresetCatalog::from_image(&captured).unwrap();
-        let mut expected = presets.iter().collect::<Vec<_>>();
-        expected.sort_by_key(|preset| &preset.name);
-        let listed = catalog.list();
-        assert_eq!(listed.len(), expected.len());
-        for (info, preset) in listed.iter().zip(expected) {
-            assert_eq!(info.name, preset.name);
-            assert_eq!(info.description, preset.description);
-            assert_eq!(info.gate_count, preset.gates.len());
-            assert_eq!(catalog.get(&info.name).unwrap(), preset);
+        assert_eq!(catalog.definitions().len(), presets.len());
+        for preset in &presets {
+            assert_eq!(catalog.get(&preset.name), Some(preset));
         }
     }
 
     #[test]
-    fn test_catalog_lookup_absent_preset_returns_preset_not_found() {
-        let catalog = GatePresetCatalog::from_image(&image(directory(), vec![])).unwrap();
-        let error: crate::storage::PresetNotFoundError = catalog.get("absent").unwrap_err();
-        assert!(error.to_string().contains("absent"));
-    }
-
-    #[test]
-    fn test_catalog_rejects_non_file_json_occupants() {
+    fn test_catalog_rejects_non_file_toml_occupants() {
         let occupants = [
             directory(),
             RepositoryEntry::Symlink {
-                target: CapturedBytes::new("link", b"elsewhere.json".to_vec()).unwrap(),
+                target: CapturedBytes::new("link", b"elsewhere.toml".to_vec()).unwrap(),
                 mode: FileMode::Regular,
             },
             RepositoryEntry::Unsupported {
@@ -204,7 +178,7 @@ mod tests {
             },
         ];
         for occupant in occupants {
-            let captured = image(directory(), vec![("unsafe.json", occupant)]);
+            let captured = image(directory(), vec![("unsafe.toml", occupant)]);
             let error = GatePresetCatalog::from_image(&captured).unwrap_err();
             assert!(error.to_string().contains("must be an ordinary file"));
         }
@@ -218,29 +192,26 @@ mod tests {
     }
 
     #[test]
-    fn test_catalog_reports_invalid_json_in_filename_order() {
+    fn test_catalog_reports_invalid_toml_in_filename_order() {
         let captured = image(
             directory(),
             vec![
-                ("zeta.json", file(b"invalid".to_vec())),
-                ("alpha.json", file(b"invalid".to_vec())),
+                ("zeta.toml", file(b"invalid".to_vec())),
+                ("alpha.toml", file(b"invalid".to_vec())),
             ],
         );
         let error = GatePresetCatalog::from_image(&captured).unwrap_err();
         assert!(error
             .to_string()
             .contains("Failed to parse custom gate preset file"));
-        assert!(error.to_string().contains("alpha.json"));
+        assert!(error.to_string().contains("alpha.toml"));
     }
 
     #[test]
     fn test_catalog_rejects_filename_stem_different_from_embedded_name() {
         let captured = image(
             directory(),
-            vec![(
-                "different.json",
-                file(serde_json::to_vec(&preset("embedded", 1)).unwrap()),
-            )],
+            vec![("different.toml", file(toml_bytes(&preset("embedded", 1))))],
         );
         let error = GatePresetCatalog::from_image(&captured).unwrap_err();
         assert!(error.to_string().contains("must match embedded name"));

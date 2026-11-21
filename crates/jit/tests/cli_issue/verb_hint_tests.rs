@@ -1,7 +1,7 @@
 //! Wrong-verb guess hints (jit:d0f88ee2).
 //!
 //! Session mining caught agents guessing spellings that don't exist in a
-//! command group (`dep remove`, `issue rm`, `gate delete`, ...) and paying for
+//! command group (`dep remove`, `issue rm`, `doc delete`, ...) and paying for
 //! a failed command plus a retry. Policy: hints only, no new aliases — every
 //! wrong guess still fails, but with a message naming the canonical spelling
 //! instead of clap's generic "unrecognized subcommand" error. These tests
@@ -64,16 +64,6 @@ fn test_issue_rm_hints_issue_delete() {
 #[test]
 fn test_issue_remove_hints_issue_delete() {
     assert_wrong_verb_hint(&["issue", "remove", "abc123"], "jit issue delete");
-}
-
-#[test]
-fn test_gate_rm_hints_gate_remove() {
-    assert_wrong_verb_hint(&["gate", "rm", "some-gate"], "jit gate remove");
-}
-
-#[test]
-fn test_gate_delete_hints_gate_remove() {
-    assert_wrong_verb_hint(&["gate", "delete", "some-gate"], "jit gate remove");
 }
 
 #[test]
@@ -149,33 +139,6 @@ fn test_issue_update_canonical_still_works() {
     assert!(
         output.status.success(),
         "canonical `issue update` should still work: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-#[test]
-fn test_gate_remove_canonical_still_works() {
-    let cli = JitCli::initialised().unwrap();
-    assert!(cli
-        .command([
-            "gate",
-            "define",
-            "some-gate",
-            "--title",
-            "Some gate",
-            "--description",
-            "desc",
-        ])
-        .status()
-        .unwrap()
-        .success());
-    let output = cli
-        .command(["gate", "remove", "some-gate"])
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "canonical `gate remove` should still work: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 }

@@ -6,26 +6,21 @@
 
 A gate preset is a named list of gate keys a project declares for itself. Each
 key names a gate in the project's gate registry (`.jit/gates.toml`), the sole
-source of that gate's definition. `jit gate preset create <issue> <name>` writes
-the keys of an issue's required gates to `.jit/config/gate-presets/<name>.json`,
-and every JSON file in that directory loads as a preset whose name must equal
-its filename stem:
+source of that gate's definition. A preset is a hand-edited file: every TOML file
+in `.jit/config/gate-presets/` loads as a preset whose name must equal its
+filename stem, so `ci.toml` declares the `ci` preset:
 
-```json
-{"name": "ci", "description": "CI bundle", "gates": ["tests", "code-review"]}
+```toml
+name = "ci"
+description = "CI bundle"
+gates = ["tests", "code-review"]
 ```
 
 A file whose `gates` entries are gate definitions instead of keys fails to load.
-`jit gate preset list` reports the presets, `jit gate preset show <preset>`
-prints each key's current registry definition, and
-`jit gate preset apply <preset> <id>...` adds the keys to each issue's required
-gates. Every key must be in the registry: showing or applying a preset that names
-an absent key fails with an error naming the preset and every absent key, and the
-application writes nothing. A graph template naming such a preset reports each
-absent key as an unmet prerequisite. `--no-precheck`, `--no-postcheck`, and
-`--except <key>` narrow which of the preset's gates are applied, reading each
-gate's stage from the registry; `--timeout <seconds>` sets the registry timeout
-of each applied gate's `exec` checker.
+A graph template's `gates` entry may name a preset, which attaches each of its
+keys; a template naming a preset with a key absent from the registry reports
+that key as an unmet prerequisite. An edit to a preset file takes effect on the
+next command; run `jit validate` after editing to catch a malformed file.
 
 The gates a project enforces live in its own `.jit/gates.toml`, its settings in
 `.jit/config.toml`; render those with `jit project render` (see
@@ -53,9 +48,8 @@ disabled, or non-matching rule is a fault.
 - `review_placeholder` passes so a workflow can be installed before an external
 reviewer is selected, but records an advisory structured finding and prints
 `WARNING: EXTERNAL REVIEW PLACEHOLDER`. Whole-repository validation also warns
-while any gate uses it. Replace it with an `exec` checker (for example, `jit gate
-update <key> --checker-command <command>`) before treating the gate as review
-evidence.
+while any gate uses it. Replace it with an `exec` checker in `.jit/gates.toml`
+before treating the gate as review evidence.
 
 Each validation checker reports what `jit validate` reports for its selection
 of the one whole-repository report: `repository_validation` the whole report,
@@ -71,8 +65,8 @@ A finding about repository content records `failed`. `jit gate evaluate` reports
 `error` run with exit code 10 and JSON verdict `error`, and the next evaluation
 retries it.
 
-Native checker types are selected in the gate registry; `jit gate define` does not
-have a checker-type option. These five independent definitions show the canonical
+Native checker types are selected in the gate registry. These five independent
+definitions show the canonical
 `.jit/gates.toml` syntax. The keys are examples and can be replaced with any
 configured gate keys:
 

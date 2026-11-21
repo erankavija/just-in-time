@@ -29,9 +29,16 @@ Declare the allowing stance in your main worktree and commit it before
 creating any secondary worktree, so every worktree you create afterward
 inherits permission to write:
 
+From your main worktree, set `write_policy` in `.jit/config.toml`, adding the
+`[worktree]` table if the file has none:
+
+```toml
+[worktree]
+write_policy = "allow"
+```
+
 ```bash
-# From your main worktree
-jit config set worktree.write_policy allow
+jit validate
 git add .jit/config.toml
 git commit -m "Allow linked-checkout writes for parallel work"
 ```
@@ -156,8 +163,8 @@ jit issue update <issue-id> --state in_progress
 # Do your work...
 # (edit code, run tests, etc.)
 
-# Inspect recorded gate runs when ready
-jit gate status-all <issue-id>
+# Inspect recorded gate statuses when ready; exits 4 until every gate passed
+jit issue status <issue-id>
 
 # Complete the issue
 jit issue update <issue-id> --state done

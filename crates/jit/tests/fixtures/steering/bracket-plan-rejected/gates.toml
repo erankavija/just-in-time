@@ -1,0 +1,13 @@
+# Stand-in plan-review gate: auto-mode, checker `false` (exit 1 => FAIL),
+# deterministically standing in for a reviewer rejecting a deficient plan.
+[[gates]]
+key = "plan-review"
+title = "Plan Review"
+description = "Adversarial plan-quality review (deterministic stand-in: false => FAIL)."
+stage = "postcheck"
+mode = "auto"
+
+[gates.checker]
+type = "exec"
+command = "false"
+timeout_seconds = 300

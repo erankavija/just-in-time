@@ -19,16 +19,36 @@ JIT is a domain-agnostic issue tracker. While examples often use software develo
 
 **Example setup:**
 
-```bash
+```toml
+# .jit/gates.toml
 # Define quality gates
-jit gate define tests --title "Unit Tests" --mode auto \
-  --checker-command "cargo test" --stage postcheck
 
-jit gate define clippy --title "Lint Check" --mode auto \
-  --checker-command "cargo clippy -- -D warnings" --stage postcheck
+[[gates]]
+key = "tests"
+title = "Unit Tests"
+description = "Unit Tests"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo test", timeout_seconds = 300 }
 
-jit gate define code-review --title "Code Review" --mode manual \
-  --stage postcheck
+[[gates]]
+key = "clippy"
+title = "Lint Check"
+description = "Lint Check"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "cargo clippy -- -D warnings", timeout_seconds = 300 }
+
+[[gates]]
+key = "code-review"
+title = "Code Review"
+description = "Code Review"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 # Create feature with dependencies
 jit issue create --title "Add user authentication" \
@@ -54,16 +74,34 @@ jit gate add <auth-issue> tests clippy code-review
 
 **Example setup:**
 
-```bash
+```toml
+# .jit/gates.toml
 # Research-specific gates
-jit gate define lit-review --title "Literature Review" --mode manual \
-  --description "Verify relevant prior work is cited"
 
-jit gate define data-validation --title "Data Validation" --mode manual \
-  --description "Confirm data quality and methodology"
+[[gates]]
+key = "lit-review"
+title = "Literature Review"
+description = "Verify relevant prior work is cited"
+stage = "postcheck"
+mode = "manual"
 
-jit gate define peer-review --title "Peer Review" --mode manual \
-  --description "Internal review before submission"
+[[gates]]
+key = "data-validation"
+title = "Data Validation"
+description = "Confirm data quality and methodology"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "peer-review"
+title = "Peer Review"
+description = "Internal review before submission"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 # Create experiment pipeline
 jit issue create --title "Literature review: ML in genomics" \
@@ -93,16 +131,34 @@ jit dep add <analysis> <experiment>
 
 **Example setup:**
 
-```bash
+```toml
+# .jit/gates.toml
 # Knowledge work gates
-jit gate define fact-check --title "Fact Check" --mode manual \
-  --description "Verify all claims and citations"
 
-jit gate define editing --title "Editorial Review" --mode manual \
-  --description "Grammar, style, and clarity review"
+[[gates]]
+key = "fact-check"
+title = "Fact Check"
+description = "Verify all claims and citations"
+stage = "postcheck"
+mode = "manual"
 
-jit gate define stakeholder --title "Stakeholder Approval" --mode manual \
-  --description "Sign-off from relevant stakeholders"
+[[gates]]
+key = "editing"
+title = "Editorial Review"
+description = "Grammar, style, and clarity review"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "stakeholder"
+title = "Stakeholder Approval"
+description = "Sign-off from relevant stakeholders"
+stage = "postcheck"
+mode = "manual"
+```
+
+```bash
+jit validate
 
 # Create document structure
 jit issue create --title "Chapter 1: Introduction" \
@@ -132,16 +188,35 @@ jit dep add <chapter-3> <chapter-2>
 
 **Example setup:**
 
-```bash
+```toml
+# .jit/gates.toml
 # Operations gates
-jit gate define change-approval --title "Change Approval" --mode manual \
-  --description "CAB approval for production changes"
 
-jit gate define rollback-plan --title "Rollback Plan" --mode manual \
-  --description "Documented rollback procedure"
+[[gates]]
+key = "change-approval"
+title = "Change Approval"
+description = "CAB approval for production changes"
+stage = "postcheck"
+mode = "manual"
 
-jit gate define staging-test --title "Staging Test" --mode auto \
-  --checker-command "./scripts/test-staging.sh"
+[[gates]]
+key = "rollback-plan"
+title = "Rollback Plan"
+description = "Documented rollback procedure"
+stage = "postcheck"
+mode = "manual"
+
+[[gates]]
+key = "staging-test"
+title = "Staging Test"
+description = "Staging Test"
+stage = "postcheck"
+mode = "auto"
+checker = { type = "exec", command = "./scripts/test-staging.sh", timeout_seconds = 300 }
+```
+
+```bash
+jit validate
 
 # Create migration with prerequisites
 jit issue create --title "Backup production database" \

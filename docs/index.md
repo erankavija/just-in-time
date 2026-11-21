@@ -65,7 +65,7 @@ This documentation follows the [Diátaxis](https://diataxis.fr/) framework:
 - [Example Config](reference/example-config.toml) - Sample configuration
 - [Labels](reference/labels.md) - Label system reference
 - [Rules and Gates](reference/rules-and-gates.md) - Projected reference for a project's validation rules and gate registry
-- [Gate Presets](reference/gate-presets.md) - Declaring, listing, and applying a project's own gate bundles, with the portable checker syntax
+- [Gate Presets](reference/gate-presets.md) - Declaring a project's own gate bundles as TOML files, with the portable checker syntax
 - [Worktree and Validate Commands](reference/worktree-validate.md) - `jit worktree` and `jit validate` command reference
 
 ### 🧪 [Examples](examples/) - Sample Configurations and Rulesets

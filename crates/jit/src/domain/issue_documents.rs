@@ -141,7 +141,6 @@ pub fn list_issue_documents(
             label: None,
             doc_type: None,
             format: None,
-            assets: Vec::new(),
         })
         .chain(issue.documents.iter().cloned())
         .map(|document| ListedDocument {

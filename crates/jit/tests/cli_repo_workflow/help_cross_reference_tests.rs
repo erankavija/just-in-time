@@ -2,7 +2,7 @@
 //!
 //! Session mining caught agents hand-rolling projections that existing
 //! commands already provide, because those commands were never surfaced at
-//! the point of need: `issue status`/`gate status`/`gate status-all` went
+//! the point of need: `issue status`/`gate status` went
 //! unused in favor of piping `issue show --json` through `jq`, and agents
 //! could not tell where the event log lives.
 //! These tests pin the `--help`/`--schema` cross-references that point agents
@@ -16,7 +16,7 @@ fn help_text(cli: &JitCli, args: &[&str]) -> String {
 
 // ============================================================================
 // REQ-01 + REQ-03: `issue show --help` points at `issue status` (compact
-// view), `gate status`/`gate status-all` (per-issue gates), and summarizes
+// view), `gate status` (per-issue gates), and summarizes
 // the JSON top-level field names, including the dependency and gate
 // collections.
 // ============================================================================
@@ -95,16 +95,6 @@ fn test_doc_remove_help_names_the_event_log() {
     assert!(
         help.contains(".jit/events.jsonl"),
         "doc remove --help should name the event log, got: {help}"
-    );
-}
-
-#[test]
-fn test_invariant_help_mentions_item_list_route() {
-    let cli = JitCli::uninitialised().unwrap();
-    let help = help_text(&cli, &["invariant", "--help"]);
-    assert!(
-        help.contains("jit item list --kind invariant"),
-        "invariant --help should point at the generic invariant listing route, got: {help}"
     );
 }
 

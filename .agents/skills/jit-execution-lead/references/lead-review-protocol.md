@@ -4,7 +4,7 @@ Review every worker's output before accepting it. Run the five checks in order; 
 
 ## 1. Gates
 
-`jit gate status-all <issue-id>` reports readiness from recorded runs and runs no checker. Every gate on the issue must be `passed`. Trust a recorded pass; do not re-run the underlying checks. Evaluating a gate (`jit gate evaluate <issue-id> <gate-key>`) is the lead's job.
+`jit issue status <issue-id>` reports each gate's recorded status, runs no checker, and exits 4 while any required gate is pending or failed. Every gate on the issue must be `passed`. Trust a recorded pass; do not re-run the underlying checks. Evaluating a gate (`jit gate evaluate <issue-id> <gate-key>`) is the lead's job.
 
 ## 2. Prior findings
 

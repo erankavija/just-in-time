@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use jit::commands::test_helpers::{memory_executor_wrapping, MemoryDeclarations};
-use jit::declarations::{GateChecker, GateMode, GateStage};
+use jit::declarations::{GateChecker, GateMode};
 use jit::domain::identity::IssueId;
 use jit::domain::{Event, Issue, Priority};
 use jit::repository_state::{CaptureBudget, CaptureSpec, RepositoryImage, VirtualPath};
@@ -304,6 +304,14 @@ impl jit::storage::RepositoryMutationSession for PublicationProbeSession {
     }
 }
 
+impl<S: IssueStore + jit::test_harness::SeedAuthoredFile> jit::test_harness::SeedAuthoredFile
+    for PublicationProbeStore<S>
+{
+    fn seed_authored_file(&self, path: &jit::repository_state::VirtualPath, bytes: &[u8]) {
+        self.inner.seed_authored_file(path, bytes);
+    }
+}
+
 impl<S: IssueStore + RepositoryStateStore> RepositoryStateStore for PublicationProbeStore<S> {
     fn open_mutation_session(
         &self,
@@ -411,7 +419,7 @@ fn bindings(container: &IssueId) -> BTreeMap<String, IssueId> {
     BTreeMap::from([("container".to_string(), container.clone())])
 }
 
-fn fixture<S: IssueStore + RepositoryStateStore>(
+fn fixture<S: IssueStore + RepositoryStateStore + jit::test_harness::SeedAuthoredFile>(
     executor: CommandExecutor<PublicationProbeStore<S>>,
     taxonomy: &TestTaxonomy,
 ) -> (CommandExecutor<PublicationProbeStore<S>>, IssueId, IssueId) {
@@ -420,18 +428,13 @@ fn fixture<S: IssueStore + RepositoryStateStore>(
         .read_repo_file(".jit/config.toml")
         .unwrap()
         .is_some());
-    executor
-        .gates()
-        .define_gate(
-            &"repo-validate".parse().unwrap(),
-            "Repo Validate".to_string(),
-            "Whole-repository validation must pass".to_string(),
-            GateStage::Postcheck,
-            GateMode::Auto,
-            Some(GateChecker::RepositoryValidation),
-            100,
-        )
-        .unwrap();
+    jit::test_harness::declare_gate(
+        &executor,
+        &"repo-validate".parse().unwrap(),
+        "Repo Validate",
+        GateMode::Auto,
+        Some(GateChecker::RepositoryValidation),
+    );
     let upstream = executor
         .issues()
         .create_issue(
@@ -501,7 +504,9 @@ fn repository_image<S: IssueStore + RepositoryStateStore>(store: &S) -> Reposito
     session.capture(spec).unwrap()
 }
 
-fn assert_publication_failure_is_atomic<S: IssueStore + RepositoryStateStore>(
+fn assert_publication_failure_is_atomic<
+    S: IssueStore + RepositoryStateStore + jit::test_harness::SeedAuthoredFile,
+>(
     executor: CommandExecutor<PublicationProbeStore<S>>,
     taxonomy: &TestTaxonomy,
 ) {

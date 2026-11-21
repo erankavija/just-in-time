@@ -56,7 +56,6 @@ fn status_of(code: ErrorCode) -> StatusCode {
         | ErrorCode::ParseError
         | ErrorCode::RequiresGit
         | ErrorCode::RepositoryFormatUnsupported
-        | ErrorCode::PresetError
         | ErrorCode::ProfileError
         | ErrorCode::SearchFailed
         | ErrorCode::RipgrepNotFound
@@ -1293,18 +1292,13 @@ mod tests {
         let (temp, executor) =
             setup_test_repo_with_config("[worktree]\nenforce_leases = \"off\"\n").unwrap();
         let gate_key: jit::domain::identity::GateKey = "review".parse().unwrap();
-        executor
-            .gates()
-            .define_gate(
-                &gate_key,
-                "Review".to_string(),
-                "Manual review".to_string(),
-                jit::declarations::GateStage::Postcheck,
-                jit::declarations::GateMode::Manual,
-                None,
-                100,
-            )
-            .unwrap();
+        jit::test_harness::declare_gate(
+            &executor,
+            &gate_key,
+            "Review",
+            jit::declarations::GateMode::Manual,
+            None,
+        );
         let id = executor
             .issues()
             .create_issue(
@@ -2499,10 +2493,9 @@ unique = false
             .issue
             .id;
         std::fs::write(worktree.join(HTML_DOC), "<html><body>hello</body></html>").unwrap();
-        // skip_scan avoids the git dependency.
         executor
             .documents()
-            .add_document_reference(&id, HTML_DOC, None, None, None, true)
+            .add_document_reference(&id, HTML_DOC, None, None, None)
             .unwrap();
         id
     }
@@ -2526,7 +2519,7 @@ unique = false
         let issue_path = format!(".jit/issues/{id}.json");
         executor
             .documents()
-            .add_document_reference(&id, &issue_path, None, None, None, true)
+            .add_document_reference(&id, &issue_path, None, None, None)
             .unwrap();
         let server = test_app(executor);
         let response = server
@@ -2574,7 +2567,7 @@ unique = false
         std::fs::write(temp.path().join(doc_rel), doc_content).unwrap();
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
         let server = test_app(executor);
         let hits = search_hits(&server, "linked-needle").await;
@@ -2736,7 +2729,7 @@ unique = false
 
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         // Keep tempdir alive.
@@ -2989,11 +2982,10 @@ unique = false
             .issue
             .id;
 
-        // Link the directory path as a document (skip_scan=true avoids the read
-        // during registration so we can store the bad reference).
+        // Link the directory path as a document, storing the bad reference.
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         Box::leak(Box::new(temp));
@@ -3022,7 +3014,7 @@ unique = false
     /// files in the issue's document directory, then its external references.
     #[tokio::test]
     async fn test_every_issue_surface_reports_the_same_documents() {
-        use jit::declarations::{GateChecker, GateMode, GateStage};
+        use jit::declarations::{GateChecker, GateMode};
         use jit::domain::Priority;
         use std::collections::HashMap;
 
@@ -3053,30 +3045,25 @@ unique = false
         std::fs::write(temp.path().join(&derived), "plan\n").unwrap();
         executor
             .documents()
-            .add_document_reference(&id, "linked.md", None, Some("Linked"), Some("design"), true)
+            .add_document_reference(&id, "linked.md", None, Some("Linked"), Some("design"))
             .unwrap();
         let observed = temp.path().join("observed-issue-docs.json");
         let gate_key = "docs-gate".parse().unwrap();
-        executor
-            .gates()
-            .define_gate(
-                &gate_key,
-                "Docs".to_string(),
-                "Records JIT_ISSUE_DOCS".to_string(),
-                GateStage::Postcheck,
-                GateMode::Auto,
-                Some(GateChecker::Exec {
-                    command: format!("printf '%s' \"$JIT_ISSUE_DOCS\" > {}", observed.display()),
-                    timeout_seconds: 10,
-                    working_dir: None,
-                    env: HashMap::new(),
-                    pass_context: false,
-                    prompt: None,
-                    prompt_file: None,
-                }),
-                100,
-            )
-            .unwrap();
+        jit::test_harness::declare_gate(
+            &executor,
+            &gate_key,
+            "Docs",
+            GateMode::Auto,
+            Some(GateChecker::Exec {
+                command: format!("printf '%s' \"$JIT_ISSUE_DOCS\" > {}", observed.display()),
+                timeout_seconds: 10,
+                working_dir: None,
+                env: HashMap::new(),
+                pass_context: false,
+                prompt: None,
+                prompt_file: None,
+            }),
+        );
         executor.gates().add_gate(&id, &gate_key).unwrap();
         executor.gates().check_gate(&id, &gate_key).unwrap();
 
@@ -3318,7 +3305,7 @@ unique = false
             .id;
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, false)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         Box::leak(Box::new(temp));
@@ -3376,7 +3363,7 @@ unique = false
 
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         Box::leak(Box::new(temp));
@@ -3751,7 +3738,7 @@ unique = false
         fs::write(temp.path().join(doc_rel), original).unwrap();
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         Box::leak(Box::new(temp));
@@ -3911,7 +3898,7 @@ unique = false
             .id;
         executor
             .documents()
-            .add_document_reference(&id, doc_rel, None, None, None, true)
+            .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
         let tracker = Arc::new(ChangeTracker::new(16));

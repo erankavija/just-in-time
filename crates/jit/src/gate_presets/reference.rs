@@ -18,8 +18,9 @@ pub(crate) mod test_support {
 }
 
 /// A preset file in its canonical shape: a name, a description, and gate keys.
-const PRESET_FILE_EXAMPLE: &str =
-    r#"{"name": "ci", "description": "CI bundle", "gates": ["tests", "code-review"]}"#;
+const PRESET_FILE_EXAMPLE: &str = r#"name = "ci"
+description = "CI bundle"
+gates = ["tests", "code-review"]"#;
 
 /// Canonical `.jit/gates.toml` syntax for every native checker type.
 const PORTABLE_CHECKER_REGISTRY_EXAMPLES: &str = r#"[[gates]]
@@ -101,26 +102,19 @@ pub fn render_reference_markdown() -> String {
          \n\
          A gate preset is a named list of gate keys a project declares for itself. Each\n\
          key names a gate in the project's gate registry (`.jit/gates.toml`), the sole\n\
-         source of that gate's definition. `jit gate preset create <issue> <name>` writes\n\
-         the keys of an issue's required gates to `.jit/config/gate-presets/<name>.json`,\n\
-         and every JSON file in that directory loads as a preset whose name must equal\n\
-         its filename stem:\n\
+         source of that gate's definition. A preset is a hand-edited file: every TOML file\n\
+         in `.jit/config/gate-presets/` loads as a preset whose name must equal its\n\
+         filename stem, so `ci.toml` declares the `ci` preset:\n\
          \n\
-         ```json\n\
+         ```toml\n\
          {preset_file_example}\n\
          ```\n\
          \n\
          A file whose `gates` entries are gate definitions instead of keys fails to load.\n\
-         `jit gate preset list` reports the presets, `jit gate preset show <preset>`\n\
-         prints each key's current registry definition, and\n\
-         `jit gate preset apply <preset> <id>...` adds the keys to each issue's required\n\
-         gates. Every key must be in the registry: showing or applying a preset that names\n\
-         an absent key fails with an error naming the preset and every absent key, and the\n\
-         application writes nothing. A graph template naming such a preset reports each\n\
-         absent key as an unmet prerequisite. `--no-precheck`, `--no-postcheck`, and\n\
-         `--except <key>` narrow which of the preset's gates are applied, reading each\n\
-         gate's stage from the registry; `--timeout <seconds>` sets the registry timeout\n\
-         of each applied gate's `exec` checker.\n\
+         A graph template's `gates` entry may name a preset, which attaches each of its\n\
+         keys; a template naming a preset with a key absent from the registry reports\n\
+         that key as an unmet prerequisite. An edit to a preset file takes effect on the\n\
+         next command; run `jit validate` after editing to catch a malformed file.\n\
          \n\
          The gates a project enforces live in its own `.jit/gates.toml`, its settings in\n\
          `.jit/config.toml`; render those with `jit project render` (see\n\
@@ -148,9 +142,8 @@ pub fn render_reference_markdown() -> String {
          - `review_placeholder` passes so a workflow can be installed before an external\n\
            reviewer is selected, but records an advisory structured finding and prints\n\
            `WARNING: EXTERNAL REVIEW PLACEHOLDER`. Whole-repository validation also warns\n\
-           while any gate uses it. Replace it with an `exec` checker (for example, `jit gate\n\
-           update <key> --checker-command <command>`) before treating the gate as review\n\
-           evidence.\n\
+           while any gate uses it. Replace it with an `exec` checker in `.jit/gates.toml`\n\
+           before treating the gate as review evidence.\n\
          \n\
          Each validation checker reports what `jit validate` reports for its selection\n\
          of the one whole-repository report: `repository_validation` the whole report,\n\
@@ -166,8 +159,8 @@ pub fn render_reference_markdown() -> String {
          `error` run with exit code 10 and JSON verdict `error`, and the next evaluation\n\
          retries it.\n\
          \n\
-         Native checker types are selected in the gate registry; `jit gate define` does not\n\
-         have a checker-type option. These five independent definitions show the canonical\n\
+         Native checker types are selected in the gate registry. These five independent\n\
+         definitions show the canonical\n\
          `.jit/gates.toml` syntax. The keys are examples and can be replaced with any\n\
          configured gate keys:\n\
          \n\
@@ -212,8 +205,7 @@ mod tests {
     /// The page's preset file is one the preset loader accepts as a key list.
     #[test]
     fn test_preset_file_example_parses_as_a_key_list() {
-        let preset: crate::gate_presets::GatePresetDefinition =
-            serde_json::from_str(PRESET_FILE_EXAMPLE).unwrap();
+        let preset = crate::gate_presets::parse_preset(PRESET_FILE_EXAMPLE.as_bytes()).unwrap();
         preset.validate().unwrap();
         assert!(render_reference_markdown().contains(PRESET_FILE_EXAMPLE));
     }

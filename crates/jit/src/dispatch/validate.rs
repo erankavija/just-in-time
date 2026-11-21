@@ -237,6 +237,47 @@ fn validate<S: HandlerStore>(
     })
 }
 
+/// Render the configuration assembly failure that refused the repository open
+/// as `jit validate`'s one finding, in every validation mode.
+pub(super) fn dispatch_configuration_finding(
+    error: &crate::declarations::ConfigurationAssemblyError,
+    mode: crate::output::OutputMode,
+    out: &mut dyn std::io::Write,
+    err: &mut dyn std::io::Write,
+) -> anyhow::Result<crate::output::RunStatus> {
+    let finding = crate::validation::report::ReportedFinding {
+        issue_id: None,
+        rule: crate::validation::report::BuiltInPass::Configuration
+            .as_str()
+            .to_owned(),
+        severity: crate::declarations::rules::Severity::Error,
+        message: error.to_string(),
+    };
+    let response = RepositoryValidationResponse {
+        valid: false,
+        integrity_error: None,
+        validation_warnings: Vec::new(),
+        warning_count: 0,
+        membership_divergences: Vec::new(),
+        divergence_count: 0,
+        rule_findings: vec![finding],
+        error_count: 1,
+        message: RepositoryValidationResponse::summary(1, false),
+        fix: None,
+    };
+    let leaf = GROUP
+        .leaves
+        .iter()
+        .find(|leaf| leaf.path == "validate")
+        .ok_or_else(|| anyhow::anyhow!("validate leaf is not registered"))?;
+    let outcome: Outcome<ValidateResponse> = leaf.admit(Outcome::findings(
+        ErrorCode::ValidationFailed,
+        SummaryLine::new(&response.message),
+        response,
+    ))?;
+    crate::output::emit_outcome(&outcome, mode, out, err)
+}
+
 fn validation_findings(report: RuleReport, mode: ValidationMode) -> Outcome<ValidateResponse> {
     if report.has_errors() {
         Outcome::findings(

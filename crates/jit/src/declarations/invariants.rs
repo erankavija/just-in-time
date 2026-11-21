@@ -49,6 +49,7 @@ pub enum InvariantKind {
 /// `@/invariant/<id>`. `statement` and `kind` are required; `enforced_by` (authored as
 /// `enforced-by`) is an optional binding to a rule name or gate key.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Invariant {
     /// The entry's self-id; `@/invariant/<id>` is its project-scoped qualified id.
     pub id: String,
@@ -78,6 +79,7 @@ pub struct InvariantRegistry {
 
 /// Top-level `invariants.toml` document.
 #[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 struct RawInvariantsFile {
     #[serde(default, rename = "invariants")]
     invariants: Vec<Invariant>,
@@ -87,9 +89,7 @@ struct RawInvariantsFile {
 ///
 /// Entries keep their authored order, so a round trip through
 /// [`InvariantRegistry::from_toml_str`] returns the same registry. An empty
-/// registry renders as the empty array rather than as nothing, which is what
-/// initialization writes: the file is present and declares no invariant, so the
-/// `invariant` kind resolves against a registry that exists.
+/// registry renders as the empty array rather than as nothing.
 pub fn serialize_invariant_registry(
     registry: &InvariantRegistry,
 ) -> Result<Vec<u8>, InvariantConfigError> {
@@ -133,6 +133,30 @@ impl InvariantRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A misspelled registry table and a misspelled entry field each fail the
+    /// load, naming what was misspelled.
+    #[test]
+    fn test_from_toml_str_rejects_a_misspelled_table_and_field() {
+        for (toml, misspelled) in [
+            (
+                "[[invariant]]\nid = \"a\"\nstatement = \"S\"\nkind = \"advisory\"\n",
+                "invariant",
+            ),
+            (
+                "[[invariants]]\nid = \"a\"\nstatement = \"S\"\nkind = \"advisory\"\nenforced_by = \"r\"\n",
+                "enforced_by",
+            ),
+        ] {
+            let error = InvariantRegistry::from_toml_str(toml).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains(&format!("unknown field `{misspelled}`")),
+                "{error}"
+            );
+        }
+    }
 
     #[test]
     fn test_from_toml_str_loads_full_entry() {

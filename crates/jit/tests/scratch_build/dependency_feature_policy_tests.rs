@@ -6,22 +6,14 @@
 //! infrastructure. Default features pull that infrastructure in anyway
 //! (`resolve-http`/`resolve-file`/`tls-aws-lc-rs`, and transitively reqwest,
 //! hyper, and aws-lc-rs), so the manifest disables default features.
-//! REQ-02: `ureq` (the remote-document-access client) must compile exactly one
-//! TLS implementation. The manifest disables default features and enables
-//! exactly Rustls plus the `gzip` content-decoding feature explicitly; a
-//! second backend (e.g. native-tls alongside the default Rustls stack) is the
-//! regression these tests exist to catch.
 //! REQ-03/REQ-06: the manifest intent above is necessary but not sufficient —
 //! a stray feature edge elsewhere in the workspace could reintroduce the
-//! banned packages without changing either dependency line. These tests
+//! banned packages without changing the dependency line. These tests
 //! additionally interrogate the *resolved* dependency graph (`cargo tree`),
-//! scoped to the `jsonschema` and `ureq` subtrees specifically: `jit-server`
-//! (a separate binary in this workspace) legitimately depends on `hyper` via
-//! `axum` for its own web server, so a whole-workspace "no hyper anywhere"
-//! check would false-positive on that unrelated, pre-existing dependency.
-//! Scoping to each crate's own subtree instead asserts the property that
-//! actually matters: neither package pulls the banned crates in *for its own
-//! purpose*.
+//! scoped to the `jsonschema` subtree: `jit-server` (a separate binary in
+//! this workspace) legitimately depends on `hyper` via `axum` for its own web
+//! server, so a whole-workspace "no hyper anywhere" check would false-positive
+//! on that unrelated dependency.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -123,42 +115,6 @@ fn test_jsonschema_manifest_disables_default_features() {
     }
 }
 
-#[test]
-fn test_ureq_manifest_selects_exactly_one_tls_backend_explicitly() {
-    let manifest = jit_crate_manifest();
-    let dep = dependency_table(&manifest, "ureq");
-    assert_eq!(
-        dep.get("default-features").and_then(|v| v.as_bool()),
-        Some(false),
-        "ureq must set default-features = false so its TLS backend is chosen \
-         deliberately rather than combined with an explicitly-added second one"
-    );
-
-    let features: Vec<&str> = dep
-        .get("features")
-        .and_then(|v| v.as_array())
-        .unwrap_or_else(|| panic!("ureq dependency must declare an explicit features list"))
-        .iter()
-        .map(|v| v.as_str().expect("ureq feature entries must be strings"))
-        .collect();
-
-    assert!(
-        features.contains(&"rustls"),
-        "ureq must explicitly enable the rustls TLS backend, got {features:?}"
-    );
-    assert!(
-        !features.contains(&"native-tls"),
-        "ureq must not enable native-tls alongside rustls: exactly one TLS \
-         backend, got {features:?}"
-    );
-    assert!(
-        features.contains(&"gzip"),
-        "ureq must explicitly enable gzip: it is the content-decoding feature \
-         the remote-document path relies on, and must not depend on an \
-         implicit default, got {features:?}"
-    );
-}
-
 /// Query one package's normal/build dependency subtree with the suite's Cargo.
 /// Dev-dependencies do not describe the crate's shipped dependency graph.
 fn cargo_tree_subtree(package: &str) -> String {
@@ -205,27 +161,6 @@ fn test_jsonschema_resolved_subtree_excludes_remote_resolution_infrastructure() 
              (default-features = false). Full subtree:\n{tree}"
         );
     }
-}
-
-#[test]
-fn test_ureq_resolved_subtree_selects_exactly_one_tls_backend_with_explicit_gzip() {
-    let tree = cargo_tree_subtree("ureq");
-
-    assert!(
-        tree_contains_package(&tree, "rustls"),
-        "ureq's resolved subtree must contain rustls (the selected TLS \
-         backend). Full subtree:\n{tree}"
-    );
-    assert!(
-        !tree_contains_package(&tree, "native-tls"),
-        "ureq's resolved subtree must not also contain native-tls — exactly \
-         one TLS backend may compile. Full subtree:\n{tree}"
-    );
-    assert!(
-        tree_contains_package(&tree, "flate2"),
-        "ureq's resolved subtree must contain flate2 (the crate backing the \
-         explicit gzip content-decoding feature). Full subtree:\n{tree}"
-    );
 }
 
 #[test]

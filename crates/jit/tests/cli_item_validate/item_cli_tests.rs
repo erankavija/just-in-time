@@ -825,25 +825,18 @@ fn test_validate_passes_with_enforces_rule_and_gate_links_through_real_cli() {
     );
 
     // Bare init writes `.jit/rules.toml` with the default `label-format` rule
-    // and leaves `.jit/gates.toml` empty; define a gate so `@/gate/cargo-ci`
+    // and leaves `.jit/gates.toml` empty; declare a gate so `@/gate/cargo-ci`
     // resolves.
-    let define_output = cli
-        .command([
-            "gate",
-            "define",
-            "cargo-ci",
-            "--title",
-            "Cargo CI",
-            "--description",
-            "Full Rust CI pipeline must pass.",
-        ])
-        .output()
-        .unwrap();
-    assert!(
-        define_output.status.success(),
-        "gate define failed: {}",
-        String::from_utf8_lossy(&define_output.stderr)
-    );
+    cli.declare_gates(
+        r#"[[gates]]
+key = "cargo-ci"
+title = "Cargo CI"
+description = "Full Rust CI pipeline must pass."
+stage = "postcheck"
+mode = "manual"
+"#,
+    )
+    .unwrap();
 
     let target = cli
         .create_issue([
@@ -1065,7 +1058,7 @@ fn test_namespace_unique_rule_addressable_after_config_driven_write() {
     // REQ-02 (jit:d74a9ed1): a namespace hand-declared unique in config.toml —
     // with no intervening jit write to regenerate rules.toml — becomes
     // resolvable at `@/rule/<name>` (here, its `namespace-unique-<ns>` row)
-    // once the NEXT jit-driven write (here, `jit config set`) runs. The
+    // once the NEXT jit-driven write (here, `jit validate --fix`) runs. The
     // registry-first `rule` item kind reads `.jit/rules.toml` straight off
     // disk, not the in-memory-reconciled ruleset, so this only holds because
     // the write-through actually persists
@@ -1088,15 +1081,11 @@ fn test_namespace_unique_rule_addressable_after_config_driven_write() {
         "precondition: rules.toml has not been synced yet"
     );
 
-    // Any jit-driven config write triggers the sync, regardless of the key set.
-    let set = cli
-        .command(["config", "set", "project.name", "demo-project"])
-        .output()
-        .unwrap();
+    let fix = cli.command(["validate", "--fix"]).output().unwrap();
     assert!(
-        set.status.success(),
-        "config set failed: {}",
-        String::from_utf8_lossy(&set.stderr)
+        fix.status.success(),
+        "validate --fix failed: {}",
+        String::from_utf8_lossy(&fix.stderr)
     );
 
     let shown = cli

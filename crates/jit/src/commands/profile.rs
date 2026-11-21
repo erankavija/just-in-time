@@ -1148,6 +1148,8 @@ fn final_validation_refusal(plan: &MaterializationPlan) -> Result<Option<Profile
         &crate::validation::ReportInputs {
             document_references: Vec::new(),
             gate_run_references: Vec::new(),
+            gate_presets: Vec::new(),
+            document_links: Vec::new(),
             now: chrono::Utc::now(),
             history: None,
         },
@@ -3105,7 +3107,7 @@ template = true
     #[test]
     fn test_profile_application_overwrites_an_unterminated_event_tail_end_to_end() {
         let complete_record = serde_json::to_vec(&crate::test_utils::stamped_event(
-            EventBody::draft_gate_definition_created("prior".parse().unwrap()),
+            EventBody::draft_files_published(vec!["prior".into()]),
             String::new(),
             chrono::DateTime::UNIX_EPOCH,
         ))

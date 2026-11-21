@@ -8,28 +8,6 @@ use jit::domain::EventBody;
 use jit::storage::IssueStore;
 use jit::test_harness::TestHarness;
 
-fn create_issue<S>(executor: &jit::commands::CommandExecutor<S>, title: &str) -> IssueId
-where
-    S: IssueStore + jit::storage::RepositoryStateStore,
-{
-    executor
-        .issues()
-        .create_issue(
-            title.into(),
-            String::new(),
-            jit::domain::Priority::Normal,
-            vec![],
-            vec![],
-            None,
-            None,
-            None,
-            false,
-        )
-        .unwrap()
-        .issue
-        .id
-}
-
 /// Assert the last event is `issue_updated` for `issue_id` with the expected
 /// actor and `fields` containing `documents`.
 fn assert_last_event_is_documents_update(
@@ -68,7 +46,7 @@ fn test_add_document_reference_logs_issue_updated_event() {
 
     h.executor
         .documents()
-        .add_document_reference(&id, "docs/spec.md", None, None, None, true)
+        .add_document_reference(&id, "docs/spec.md", None, None, None)
         .unwrap();
 
     assert_last_event_is_documents_update(&h, &id, "doc-add");
@@ -81,7 +59,7 @@ fn test_remove_document_reference_logs_issue_updated_event() {
 
     h.executor
         .documents()
-        .add_document_reference(&id, "docs/spec.md", None, None, None, true)
+        .add_document_reference(&id, "docs/spec.md", None, None, None)
         .unwrap();
 
     h.executor
@@ -111,7 +89,7 @@ fn test_add_document_reference_same_path_updates_in_place() {
     let (first, _) = h
         .executor
         .documents()
-        .add_document_reference(&id, "docs/spec.md", None, None, None, true)
+        .add_document_reference(&id, "docs/spec.md", None, None, None)
         .unwrap();
     assert!(
         !first.updated,
@@ -121,7 +99,7 @@ fn test_add_document_reference_same_path_updates_in_place() {
     let (second, _) = h
         .executor
         .documents()
-        .add_document_reference(&id, "docs/spec.md", None, None, None, true)
+        .add_document_reference(&id, "docs/spec.md", None, None, None)
         .unwrap();
     assert!(
         second.updated,
@@ -148,7 +126,7 @@ fn test_add_document_reference_same_path_identical_is_noop() {
 
     h.executor
         .documents()
-        .add_document_reference(&id, "docs/spec.md", None, None, None, true)
+        .add_document_reference(&id, "docs/spec.md", None, None, None)
         .unwrap();
     assert_last_event_is_documents_update(&h, &id, "doc-add");
 
@@ -156,7 +134,7 @@ fn test_add_document_reference_same_path_identical_is_noop() {
     let events_before = h.storage.read_events().unwrap();
     h.executor
         .documents()
-        .add_document_reference(&id, "docs/spec.md", None, None, None, true)
+        .add_document_reference(&id, "docs/spec.md", None, None, None)
         .unwrap();
     let issue_after = h.storage.load_issue(&id).unwrap();
     assert_eq!(issue_after.updated_at, issue_before.updated_at);
@@ -171,14 +149,7 @@ fn test_add_document_reference_same_path_refreshes_given_metadata() {
 
     h.executor
         .documents()
-        .add_document_reference(
-            &id,
-            "docs/spec.md",
-            None,
-            Some("Draft"),
-            Some("design"),
-            true,
-        )
+        .add_document_reference(&id, "docs/spec.md", None, Some("Draft"), Some("design"))
         .unwrap();
 
     let (result, _) = h
@@ -190,7 +161,6 @@ fn test_add_document_reference_same_path_refreshes_given_metadata() {
             Some("abc1234"),
             Some("Final"),
             Some("spec"),
-            true,
         )
         .unwrap();
 
@@ -221,7 +191,6 @@ fn test_add_document_reference_same_path_refreshes_pin_preserves_metadata() {
             Some("abc1234"),
             Some("Draft"),
             Some("design"),
-            true,
         )
         .unwrap();
 
@@ -233,7 +202,7 @@ fn test_add_document_reference_same_path_refreshes_pin_preserves_metadata() {
     let (result, _) = h
         .executor
         .documents()
-        .add_document_reference(&id, "docs/spec.md", None, None, None, true)
+        .add_document_reference(&id, "docs/spec.md", None, None, None)
         .unwrap();
 
     assert_eq!(
@@ -251,11 +220,11 @@ fn test_add_document_reference_new_path_appends() {
 
     h.executor
         .documents()
-        .add_document_reference(&id, "docs/spec.md", None, None, None, true)
+        .add_document_reference(&id, "docs/spec.md", None, None, None)
         .unwrap();
     h.executor
         .documents()
-        .add_document_reference(&id, "docs/other.md", None, None, None, true)
+        .add_document_reference(&id, "docs/other.md", None, None, None)
         .unwrap();
 
     let listed = h
@@ -283,119 +252,4 @@ fn test_add_document_reference_new_path_appends() {
         })
         .collect();
     assert_eq!(add_tags, vec!["doc-add", "doc-add"]);
-}
-
-#[test]
-fn test_add_pinned_document_uses_pinned_document_and_asset_bytes() {
-    use jit::commands::CommandExecutor;
-    use jit::storage::{discover_repository_layout, JsonFileStorage};
-    use jit::test_harness::git::GitRepository;
-    use sha2::{Digest, Sha256};
-
-    let temp = tempfile::tempdir().unwrap();
-    let repository = GitRepository::init(temp.path());
-    let revision = repository
-        .write("docs/guide.md", "![pinned](./logo.png)\n")
-        .write("docs/logo.png", b"pinned asset")
-        .commit("pinned document");
-
-    let storage = JsonFileStorage::new(temp.path().join(".jit"));
-    let layout = discover_repository_layout(temp.path(), storage.root()).unwrap();
-    CommandExecutor::new(storage.clone())
-        .with_layout(layout)
-        .unwrap()
-        .profiles()
-        .initialize_fresh_repository(temp.path(), None)
-        .unwrap();
-    let layout = discover_repository_layout(temp.path(), storage.root()).unwrap();
-    let executor = CommandExecutor::new(storage.clone())
-        .with_layout(layout)
-        .unwrap();
-    let id = create_issue(&executor, "Pinned docs");
-
-    std::fs::write(
-        temp.path().join("docs/guide.md"),
-        "![working](./working.png)\n",
-    )
-    .unwrap();
-    std::fs::write(temp.path().join("docs/logo.png"), b"working asset").unwrap();
-    std::fs::write(temp.path().join("docs/working.png"), b"working only").unwrap();
-
-    let (result, warnings) = executor
-        .documents()
-        .add_document_reference(&id, "docs/guide.md", Some(&revision), None, None, false)
-        .unwrap();
-
-    assert!(warnings.is_empty());
-    assert_eq!(result.document.assets.len(), 1);
-    let asset = &result.document.assets[0];
-    let pinned_hash = format!("{:x}", Sha256::digest(b"pinned asset"));
-    assert_eq!(asset.original_path, "./logo.png");
-    assert_eq!(asset.asset_type, jit::document::AssetType::Local);
-    assert_eq!(asset.content_hash.as_deref(), Some(pinned_hash.as_str()));
-}
-
-/// A document's asset closure costs what the scan reads, so a document naming
-/// far more assets than any registry scan reads paths is captured whole rather
-/// than refused for how many it named.
-#[test]
-fn test_add_document_captures_an_asset_closure_of_many_named_assets() {
-    let h = TestHarness::new();
-    let id = h.create_issue("Bounded document scan");
-    let assets = 300;
-    let content = (0..assets)
-        .map(|index| format!("![asset](./asset-{index}.png)"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    h.storage.add_worktree_file("docs/guide.md", &content);
-    for index in 0..assets {
-        h.storage
-            .add_worktree_file(format!("docs/asset-{index}.png"), "asset");
-    }
-
-    let (result, _warnings) = h
-        .executor
-        .documents()
-        .add_document_reference(&id, "docs/guide.md", None, None, None, false)
-        .unwrap();
-
-    assert_eq!(
-        result.document.assets.len(),
-        assets,
-        "the scan dropped assets the document declares"
-    );
-}
-
-#[test]
-fn test_add_document_rejects_malformed_utf8_without_writes() {
-    use jit::commands::CommandExecutor;
-    use jit::storage::{discover_repository_layout, JsonFileStorage};
-
-    let temp = tempfile::tempdir().unwrap();
-    let storage = JsonFileStorage::new(temp.path().join(".jit"));
-    let layout = discover_repository_layout(temp.path(), storage.root()).unwrap();
-    CommandExecutor::new(storage.clone())
-        .with_layout(layout)
-        .unwrap()
-        .profiles()
-        .initialize_fresh_repository(temp.path(), None)
-        .unwrap();
-    let layout = discover_repository_layout(temp.path(), storage.root()).unwrap();
-    let executor = CommandExecutor::new(storage.clone())
-        .with_layout(layout)
-        .unwrap();
-    let id = create_issue(&executor, "Malformed document");
-    std::fs::create_dir_all(temp.path().join("docs")).unwrap();
-    std::fs::write(temp.path().join("docs/guide.md"), [0xff, 0xfe]).unwrap();
-    let issue_before = storage.load_issue(&id).unwrap();
-    let events_before = storage.read_events().unwrap();
-
-    let error = executor
-        .documents()
-        .add_document_reference(&id, "docs/guide.md", None, None, None, false)
-        .unwrap_err();
-
-    assert!(error.to_string().contains("is not UTF-8"));
-    assert_eq!(storage.load_issue(&id).unwrap(), issue_before);
-    assert_eq!(storage.read_events().unwrap(), events_before);
 }

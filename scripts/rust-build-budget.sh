@@ -79,7 +79,6 @@ EOF
     cat >"$fixture/crates/jit/Cargo.toml" <<'EOF'
 [dependencies]
 jsonschema = { version = "0.46", default-features = false }
-ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
 EOF
     printf 'jit\tlibc.so.6\njit-server\tlibm.so.6\n' >"$fixture/dynamic-dependencies.txt"
     write_metadata "$((MAX_INTEGRATION_TARGETS - 1))"
@@ -191,11 +190,6 @@ EOF
   run_checker 1
   assert_report stderr "resolver reintroduction" jsonschema default-features
 
-  seed_fixture duplicate-tls
-  sed -i 's/"rustls",/"rustls", "native-tls",/' "$fixture/crates/jit/Cargo.toml"
-  run_checker 1
-  assert_report stderr "duplicate TLS backend" native-tls ureq
-
   # Only dirname is needed before tool preflight; this PATH deliberately lacks jq.
   mkdir "$work/no-jq"
   ln -s "$(command -v dirname)" "$work/no-jq/dirname"
@@ -302,7 +296,7 @@ toml_scalar() {
 }
 
 # The single-line inline-table dependency declaration for `dep` in `file`
-# (e.g. `ureq = { version = "3", default-features = false, ... }`), or empty.
+# (e.g. `jsonschema = { version = "0.46", default-features = false }`), or empty.
 dep_line() {
   local file="$1" dep="$2"
   [ -r "$file" ] || {
@@ -439,7 +433,7 @@ for profile in dev test; do
   fi
 done
 
-# Dependency-feature policy: no remote JSON Schema resolution, one TLS backend.
+# Dependency-feature policy: no remote JSON Schema resolution.
 # Mirrors crates/jit/tests/scratch_build/dependency_feature_policy_tests.rs.
 dep_feature_policy="pruned"
 jsonschema_line=$(dep_line "$jit_manifest" "jsonschema")
@@ -451,17 +445,6 @@ else
   fi
   if printf '%s' "$jsonschema_line" | grep -Eq '(resolve-|tls-)'; then
     errors+=("remote resolver reintroduction: jsonschema explicitly enables a resolve-*/tls-* feature. Corrective area: drop remote-resolution features from jsonschema (see dependency_feature_policy_tests.rs).")
-  fi
-fi
-ureq_line=$(dep_line "$jit_manifest" "ureq")
-if [ -z "$ureq_line" ]; then
-  errors+=("dependency policy: no ureq dependency line found in ${jit_manifest#"$ROOT"/}. Corrective area: the TLS-backend check cannot run.")
-else
-  if printf '%s' "$ureq_line" | grep -Eq '\bnative-tls\b'; then
-    errors+=("duplicate TLS backend: ureq enables native-tls alongside rustls. Corrective area: select exactly one TLS backend for ureq (see dependency_feature_policy_tests.rs).")
-  fi
-  if ! printf '%s' "$ureq_line" | grep -Eq '\brustls\b'; then
-    errors+=("TLS backend drift: ureq no longer enables rustls, the selected backend. Corrective area: keep exactly the rustls TLS backend for ureq (see dependency_feature_policy_tests.rs).")
   fi
 fi
 

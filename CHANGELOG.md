@@ -23,6 +23,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gate evaluate-all` and `gate evaluate-many` → shell loops over `gate evaluate`.
   Flag aliases are removed: use `issue update --label` and `doc add --label`.
 
+- Removed `doc add --skip-scan` and the `assets` array stored on each document
+  reference; `jit validate` discovers a document's assets from its content.
+  Existing issue records must drop their documents' `assets` arrays
+  (`documents[].assets` in `.jit/issues/<id>.json`), for example with
+  `jq 'del(.documents[]?.assets)'`.
+
 - The `issue_released` event is no longer emitted. Existing logs carrying it
   must drop those lines with `grep -v '"type":"issue_released"'`, the
   same repair as for `artifact_archive_executed`.
@@ -42,6 +48,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `jit item search`). Use
   `jit issue list --include-archived --full --json` to cover every issue. The
   `snapshot`, `events` and `label` groups and `doc assets` no longer exist.
+- Removed the commands that edit or check repository declarations; edit the
+  file, then run `jit validate`, which reports what the commands checked:
+  `gate define`, `gate update` and `gate remove` (edit the `[[gates]]` entries
+  of `.jit/gates.toml`; a malformed entry, duplicate key or mode/checker
+  mismatch is a `gate-definition` finding), `gate show` and `gate list` (read
+  `.jit/gates.toml`), the `gate preset` group — `list`, `show`, `apply`,
+  `create` — (hand-edit `.jit/config/gate-presets/<name>.toml`; a graph
+  template's `gates` entry naming a preset attaches its keys, `jit gate add`
+  attaches keys directly; a malformed preset or one naming an undeclared gate is
+  a `gate-preset` finding), `config set` (edit `.jit/config.toml`; read with
+  `jit config show` or `jit config get <key>`), `config show-hierarchy`
+  (`jit config get type_hierarchy`), `config validate` (a configuration that
+  fails to load is a `config` finding, exit 4), the `invariant` group and
+  `invariant check` (`enforcement-drift` findings), and `doc check-links`
+  (`document-link` findings for every document an issue owns or references;
+  `jit validate <id>` checks one issue's documents; external URLs and deep
+  relative paths are no longer checked). `gate status-all` is replaced by
+  `jit issue status <id>...`, which now exits 4 (`GATE_FAILED`) while a named
+  issue has a required gate pending or failed; its output is unchanged. The `PRESET_ERROR` error code is
+  removed. `jit init` writes `.jit/gates.toml` and `.jit/invariants.toml` as
+  comment-only files, so an appended `[[gates]]` or `[[invariants]]` table
+  extends them.
+- The `gate_definition_created`, `gate_definition_updated` and
+  `gate_definition_removed` events are no longer emitted or accepted. An
+  existing `.jit/events.jsonl` carrying them must drop those lines, the same
+  repair as for `artifact_archive_executed`.
 - Removed document relocation: archive previews, candidates, execution, artifact conformance,
   artifact classification and bundle discovery, destination planning, citation scanning,
   archival path configuration, evidence records and the archival execution event.
@@ -56,6 +88,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   See [Keep the Tracker Store in Its Own Git Repository](docs/how-to/separate-store-repository.md).
 
 ### Changed
+
+- **Gate presets are TOML files.** Each preset is
+  `.jit/config/gate-presets/<name>.toml` with `name`, `description` and `gates`
+  keys; a `.json` file in that directory no longer loads. Rewrite an existing
+  JSON preset as TOML, then run `jit validate`.
 
 - **Reverse-dependency depth counts breadth-first distance.** `graph rdeps --depth N`
   now includes every dependent within distance `N`, so it can list more dependents

@@ -88,12 +88,8 @@ fn test_validate_custom_only_rules_reject_malformed_labels() {
 }
 
 #[test]
-fn test_config_writes_and_validate_fix_restore_defaults_in_custom_only_file() {
-    for args in [
-        &["config", "set", "validation.strictness", "loose"][..],
-        &["validate", "--fix"][..],
-        &["init"][..],
-    ] {
+fn test_validate_fix_and_init_restore_defaults_in_custom_only_file() {
+    for args in [&["validate", "--fix"][..], &["init"][..]] {
         let cli = JitCli::initialised().unwrap();
         let rules_path = cli.root().join(".jit/rules.toml");
         fs::write(&rules_path, EPIC_NEEDS_COMPONENT).unwrap();
@@ -332,23 +328,13 @@ fn test_gate_checker_via_jit_issue_id_env_var() {
         jit::test_cli::jit_binary().display()
     );
 
-    cli.command([
-        "gate",
-        "define",
-        "rules-gate",
-        "--title",
-        "Rules Gate",
-        "--description",
-        "Runs jit validate for the issue",
-        "--mode",
-        "auto",
-        "--checker-command",
-        &checker,
-        "--timeout",
-        "30",
-    ])
-    .assert()
-    .success();
+    cli.declare_gates(&format!(
+        "[[gates]]\nkey = \"rules-gate\"\ntitle = \"Rules Gate\"\n\
+         description = \"Runs jit validate for the issue\"\nstage = \"postcheck\"\n\
+         mode = \"auto\"\n\n[gates.checker]\ntype = \"exec\"\ncommand = '{checker}'\n\
+         timeout_seconds = 30\n"
+    ))
+    .unwrap();
 
     // Compliant epic with the gate -> gate passes.
     let good_id = cli
@@ -382,23 +368,13 @@ fn test_gate_checker_via_jit_issue_id_fails_for_noncompliant() {
         jit::test_cli::jit_binary().display()
     );
 
-    cli.command([
-        "gate",
-        "define",
-        "rules-gate",
-        "--title",
-        "Rules Gate",
-        "--description",
-        "Runs jit validate for the issue",
-        "--mode",
-        "auto",
-        "--checker-command",
-        &checker,
-        "--timeout",
-        "30",
-    ])
-    .assert()
-    .success();
+    cli.declare_gates(&format!(
+        "[[gates]]\nkey = \"rules-gate\"\ntitle = \"Rules Gate\"\n\
+         description = \"Runs jit validate for the issue\"\nstage = \"postcheck\"\n\
+         mode = \"auto\"\n\n[gates.checker]\ntype = \"exec\"\ncommand = '{checker}'\n\
+         timeout_seconds = 30\n"
+    ))
+    .unwrap();
 
     // Non-compliant epic (no component:* label) with the gate -> gate fails.
     let bad_id = cli

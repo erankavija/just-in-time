@@ -13,24 +13,14 @@ use std::fs;
 use std::io::Read;
 use std::process::{Output, Stdio};
 
-/// Define the auto gate `projection-gate` over `checker_command` and create an
+/// Declare the auto gate `projection-gate` over `checker_command` and create an
 /// issue requiring it.
 fn setup_auto_gate_issue(cli: &JitCli, checker_command: &str) -> String {
-    cli.run([
-        "gate",
-        "define",
-        "projection-gate",
-        "--title",
-        "Projection gate",
-        "--description",
-        "Projection gate",
-        "--mode",
-        "auto",
-        "--checker-command",
-        checker_command,
-        "--timeout",
-        "10",
-    ])
+    cli.declare_gates(&format!(
+        "[[gates]]\nkey = \"projection-gate\"\ntitle = \"Projection gate\"\n\
+         description = \"Projection gate\"\nstage = \"postcheck\"\nmode = \"auto\"\n\n\
+         [gates.checker]\ntype = \"exec\"\ncommand = {checker_command:?}\ntimeout_seconds = 10\n"
+    ))
     .unwrap();
     cli.create_issue(["--title", "Gated projection", "--gate", "projection-gate"])
         .unwrap()
@@ -171,26 +161,10 @@ macro_rules! row_bindings {
     };
 }
 
-/// `*`/0: a healthy `issue list`, and a risky (deep relative) but valid link that
-/// `doc check-links` reports as a warning only.
+/// `*`/0: a healthy `issue list`.
 fn invoke_success(json: bool) -> Vec<Output> {
     let cli = JitCli::initialised().unwrap();
-    let listed = output_in_form(&cli, &["issue", "list"], json);
-
-    let cli = JitCli::initialised().unwrap();
-    let id = cli.create_issue(["--title", "Doc host"]).unwrap();
-    fs::create_dir_all(cli.root().join("docs/subdir")).unwrap();
-    fs::create_dir_all(cli.root().join("assets")).unwrap();
-    fs::write(
-        cli.root().join("docs/subdir/risky.md"),
-        "# Risky\n\n![Asset](../../assets/image.png)\n",
-    )
-    .unwrap();
-    fs::write(cli.root().join("assets/image.png"), b"data").unwrap();
-    cli.run(["doc", "add", &id, "docs/subdir/risky.md", "--label", "Test"])
-        .unwrap();
-    let warned = output_in_form(&cli, &["doc", "check-links", "--scope", "all"], json);
-    vec![listed, warned]
+    vec![output_in_form(&cli, &["issue", "list"], json)]
 }
 
 /// `*`/1: a malformed stored record is a parse failure no typed classifier maps
@@ -458,79 +432,18 @@ fn invoke_validate_leases(json: bool) -> Vec<Output> {
     vec![output_in_form(&cli, &["validate", "--leases"], json)]
 }
 
-/// `jit gate status-all` while a required gate is unpassed.
-fn invoke_gate_status_all(json: bool) -> Vec<Output> {
+/// `jit issue status` while a required gate is unpassed.
+fn invoke_issue_status_pending_gate(json: bool) -> Vec<Output> {
     let cli = JitCli::initialised().unwrap();
-    cli.run([
-        "gate",
-        "define",
-        "--title",
-        "Tests",
-        "--description",
-        "Tests",
-        "tests",
-    ])
+    cli.declare_gates(
+        "[[gates]]\nkey = \"tests\"\ntitle = \"Tests\"\ndescription = \"Tests\"\n\
+         stage = \"postcheck\"\nmode = \"manual\"\n",
+    )
     .unwrap();
     let id = cli
         .create_issue(["--title", "Gated", "--gate", "tests"])
         .unwrap();
-    vec![output_in_form(&cli, &["gate", "status-all", &id], json)]
-}
-
-/// `jit invariant check` on enforcement drift (an `enforced-by` naming a missing
-/// rule).
-fn invoke_invariant_check(json: bool) -> Vec<Output> {
-    let cli = JitCli::initialised().unwrap();
-    fs::write(
-        cli.root().join(".jit/rules.toml"),
-        "[[rules]]\nname = \"real-rule\"\nseverity = \"warn\"\n\
-         assert = { require-section = { heading = \"Goal\" } }\n",
-    )
-    .unwrap();
-    fs::write(
-        cli.root().join(".jit/invariants.toml"),
-        "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\nkind = \"enforced\"\n\
-         enforced-by = \"@/rule/ghost-rule\"\n",
-    )
-    .unwrap();
-    vec![output_in_form(&cli, &["invariant", "check"], json)]
-}
-
-/// `jit config validate` on an invalid configuration.
-fn invoke_config_validate(json: bool) -> Vec<Output> {
-    let cli = JitCli::initialised().unwrap();
-    fs::write(cli.root().join(".jit/config.toml"), "not = valid = toml").unwrap();
-    vec![output_in_form(&cli, &["config", "validate"], json)]
-}
-
-/// `jit doc check-links` on a broken link.
-fn invoke_doc_check_links(json: bool) -> Vec<Output> {
-    let cli = JitCli::initialised().unwrap();
-    let id = cli.create_issue(["--title", "Doc host"]).unwrap();
-    fs::create_dir_all(cli.root().join("docs")).unwrap();
-    fs::write(
-        cli.root().join("docs/broken.md"),
-        "# Doc\n\nSee [missing](nonexistent.md).\n",
-    )
-    .unwrap();
-    cli.run(["doc", "add", &id, "docs/broken.md", "--label", "Test"])
-        .unwrap();
-    vec![output_in_form(
-        &cli,
-        &["doc", "check-links", "--scope", "all"],
-        json,
-    )]
-}
-
-/// `jit gate preset apply` on a well-formed but nonexistent id, which fails
-/// as a preset findings outcome.
-fn invoke_gate_preset_apply_missing_target(json: bool) -> Vec<Output> {
-    let cli = JitCli::initialised().unwrap();
-    vec![output_in_form(
-        &cli,
-        &["gate", "preset", "apply", "plan-review", "0000000000000000"],
-        json,
-    )]
+    vec![output_in_form(&cli, &["issue", "status", &id], json)]
 }
 
 /// Copy the real CLI beside a deterministic fake `jit-server` child.
@@ -628,50 +541,15 @@ fn invoke_blocked_transition(json: bool) -> Vec<Output> {
     let claim = output_in_form(&cli, &["issue", "claim", &dependent, "agent:test"], json);
 
     let cli = JitCli::initialised().unwrap();
-    cli.run([
-        "gate",
-        "define",
-        "precheck-gate",
-        "--title",
-        "Precheck",
-        "-d",
-        "Precheck",
-        "--stage",
-        "precheck",
-        "--mode",
-        "manual",
-    ])
+    cli.declare_gates(
+        "[[gates]]\nkey = \"precheck-gate\"\ntitle = \"Precheck\"\ndescription = \"Precheck\"\n\
+         stage = \"precheck\"\nmode = \"manual\"\n",
+    )
     .unwrap();
     cli.create_issue(["--title", "Precheck work", "--gate", "precheck-gate"])
         .unwrap();
     let claim_next = output_in_form(&cli, &["issue", "claim-next", "agent:test"], json);
     vec![update, claim, claim_next]
-}
-
-/// A gate key and a pack archive that already exist.
-fn invoke_occupied_target(json: bool) -> Vec<Output> {
-    [
-        invoke_gate_define_duplicate,
-        invoke_profile_pack_occupied_output,
-    ]
-    .iter()
-    .flat_map(|invoke| invoke(json))
-    .collect()
-}
-
-fn invoke_gate_define_duplicate(json: bool) -> Vec<Output> {
-    let cli = JitCli::initialised().unwrap();
-    let define = [
-        "gate",
-        "define",
-        "--title",
-        "Tests",
-        "--description",
-        "Tests",
-        "tests",
-    ];
-    assert!(output_in_form(&cli, &define, false).status.success());
-    vec![output_in_form(&cli, &define, json)]
 }
 
 /// `jit issue delete` refused for missing operator confirmation
@@ -804,8 +682,6 @@ fn invoke_retryable_reads(json: bool) -> Vec<Output> {
     let manifest = cli.root().join("batch.json");
     fs::write(&manifest, "[]").unwrap();
     vec![
-        output_in_form(&cli, &["doc", "check-links", "--scope", "all"], json),
-        output_in_form(&cli, &["invariant", "check"], json),
         output_in_form(
             &cli,
             &["profile", "diff", "--profile", "packages/profile"],
@@ -824,14 +700,13 @@ fn invoke_retryable_reads(json: bool) -> Vec<Output> {
             json,
         ),
         output_in_form(&cli, &["item", "list"], json),
-        output_in_form(&cli, &["config", "show-hierarchy"], json),
         output_in_form(&cli, &["validate"], json),
     ]
 }
 
 row_bindings! {
     test_command_exit_codes_success_emits_0: ("*", 0, false) => invoke_success;
-    test_command_exit_codes_retryable_reads_emit_12: ("config show-hierarchy, doc list, doc dir, doc check-links, gate evaluate, graph deps, graph rdeps, graph tree, invariant check, profile diff, profile apply, profile pack, profile add, query available, query blocked, query count, query divergence, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, validate", 12, false) => invoke_retryable_reads;
+    test_command_exit_codes_retryable_reads_emit_12: ("doc list, doc dir, gate evaluate, graph deps, graph rdeps, graph tree, profile diff, profile apply, profile pack, profile add, query available, query blocked, query count, query divergence, status, issue show, issue list, issue search, issue batch-create, issue update, issue claim, issue claim-next, item list, item search, item show, validate", 12, false) => invoke_retryable_reads;
     test_command_exit_codes_malformed_stored_record_emits_1: ("*", 1, false) => invoke_malformed_stored_record;
     test_command_exit_codes_invalid_argument_emits_2: ("*", 2, false) => invoke_invalid_argument;
     test_command_exit_codes_not_found_emits_3: ("*", 3, false) => invoke_not_found;
@@ -841,14 +716,10 @@ row_bindings! {
     test_command_exit_codes_expired_lock_wait_emits_11: ("*", 11, false) => invoke_expired_lock_wait;
     test_command_exit_codes_broken_pipe_emits_141: ("*", 141, true) => invoke_broken_pipe;
     test_command_exit_codes_commands_without_git_emit_10: ("claim acquire, claim release, claim renew, claim heartbeat, claim status, claim list, claim force-evict, hooks install", 10, false) => invoke_commands_without_git;
-    test_command_exit_codes_config_validate_invalid_value_emits_4: ("config validate", 4, true) => invoke_config_validate;
     test_command_exit_codes_apply_and_dep_add_cycle_emit_4: ("apply, dep add", 4, false) => invoke_apply_and_dep_add_cycle;
-    test_command_exit_codes_doc_check_links_emits_4: ("doc check-links", 4, true) => invoke_doc_check_links;
-    test_command_exit_codes_occupied_target_emits_6: ("gate define, profile pack", 6, false) => invoke_occupied_target;
-    test_command_exit_codes_gate_preset_apply_missing_target_emits_3: ("gate preset apply", 3, true) => invoke_gate_preset_apply_missing_target;
-    test_command_exit_codes_gate_status_all_emits_4: ("gate status-all", 4, true) => invoke_gate_status_all;
+    test_command_exit_codes_profile_pack_occupied_output_emits_6: ("profile pack", 6, false) => invoke_profile_pack_occupied_output;
+    test_command_exit_codes_issue_status_pending_gate_emits_4: ("issue status", 4, true) => invoke_issue_status_pending_gate;
     test_command_exit_codes_gate_evaluate_failure_emits_4: ("gate evaluate", 4, false) => invoke_gate_evaluate_failure;
-    test_command_exit_codes_invariant_check_emits_4: ("invariant check", 4, true) => invoke_invariant_check;
     test_command_exit_codes_profile_diff_conflicting_findings_emit_4: ("profile diff", 4, true) => invoke_profile_diff_conflict;
     test_command_exit_codes_profile_apply_conflict_emits_4: ("profile apply", 4, false) => invoke_profile_apply_conflict;
     test_command_exit_codes_profile_add_occupied_destination_emits_4: ("profile add", 4, false) => invoke_profile_add_occupied_destination;

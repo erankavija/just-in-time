@@ -2,29 +2,8 @@
 //!
 //! Tests the `--add-gate` and `--remove-gate` flags for `jit issue update`
 
-use super::create_titled_issue;
+use super::{create_titled_issue, define_manual_gate};
 use jit::test_cli::JitCli;
-
-fn define_titled_gate(temp: &JitCli, key: &str, title: &str) {
-    let output = temp
-        .command([
-            "gate",
-            "define",
-            key,
-            "--title",
-            title,
-            "--description",
-            "Test gate",
-        ])
-        .output()
-        .unwrap();
-
-    assert!(
-        output.status.success(),
-        "Failed to define gate: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
 
 fn get_issue_json(temp: &JitCli, id: &str) -> serde_json::Value {
     let output = temp
@@ -53,7 +32,7 @@ fn gate_keys(issue: &serde_json::Value) -> Vec<String> {
 #[test]
 fn test_add_single_gate() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
+    define_manual_gate(&temp, "tests");
     let id = create_titled_issue(&temp, "Test issue");
 
     let output = temp
@@ -75,8 +54,8 @@ fn test_add_single_gate() {
 #[test]
 fn test_add_multiple_gates_multiple_flags() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
-    define_titled_gate(&temp, "clippy", "Run clippy");
+    define_manual_gate(&temp, "tests");
+    define_manual_gate(&temp, "clippy");
     let id = create_titled_issue(&temp, "Test issue");
 
     let output = temp
@@ -107,8 +86,8 @@ fn test_add_multiple_gates_multiple_flags() {
 #[test]
 fn test_add_multiple_gates_repeated_flags() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
-    define_titled_gate(&temp, "clippy", "Run clippy");
+    define_manual_gate(&temp, "tests");
+    define_manual_gate(&temp, "clippy");
     let id = create_titled_issue(&temp, "Test issue");
 
     let output = temp
@@ -139,8 +118,8 @@ fn test_add_multiple_gates_repeated_flags() {
 #[test]
 fn test_remove_gate() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
-    define_titled_gate(&temp, "clippy", "Run clippy");
+    define_manual_gate(&temp, "tests");
+    define_manual_gate(&temp, "clippy");
     // Create issue with gates
     let id = temp
         .create_issue(["-t", "Test issue", "--gate", "tests", "--gate", "clippy"])
@@ -167,9 +146,9 @@ fn test_remove_gate() {
 #[test]
 fn test_add_and_remove_gates_combined() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
-    define_titled_gate(&temp, "clippy", "Run clippy");
-    define_titled_gate(&temp, "fmt", "Run fmt");
+    define_manual_gate(&temp, "tests");
+    define_manual_gate(&temp, "clippy");
+    define_manual_gate(&temp, "fmt");
     // Create issue with one gate
     let id = temp
         .create_issue(["-t", "Test issue", "--gate", "tests"])
@@ -226,7 +205,7 @@ fn test_add_gate_invalid_key_error() {
 #[test]
 fn test_add_gate_idempotent() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
+    define_manual_gate(&temp, "tests");
     let id = create_titled_issue(&temp, "Test issue");
 
     // Add gate first time
@@ -253,7 +232,7 @@ fn test_add_gate_idempotent() {
 #[test]
 fn test_batch_add_gates() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "code-review", "Code review");
+    define_manual_gate(&temp, "code-review");
 
     // Create multiple issues with same label
     let _id1 = create_titled_issue(&temp, "Task 1");
@@ -309,7 +288,7 @@ fn test_batch_add_gates() {
 #[test]
 fn test_gates_in_json_output() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
+    define_manual_gate(&temp, "tests");
     let id = create_titled_issue(&temp, "Test issue");
 
     let update = temp
@@ -335,7 +314,7 @@ fn test_gates_in_json_output() {
 #[test]
 fn test_combine_with_other_updates() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
+    define_manual_gate(&temp, "tests");
     let id = create_titled_issue(&temp, "Test issue");
 
     let output = temp
@@ -371,7 +350,7 @@ fn test_combine_with_other_updates() {
 #[test]
 fn test_remove_nonexistent_gate_is_noop() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
+    define_manual_gate(&temp, "tests");
     let id = create_titled_issue(&temp, "Test issue");
 
     let output = temp
@@ -392,7 +371,7 @@ fn test_remove_nonexistent_gate_is_noop() {
 #[test]
 fn test_batch_remove_gates() {
     let temp = JitCli::initialised().unwrap();
-    define_titled_gate(&temp, "tests", "Run tests");
+    define_manual_gate(&temp, "tests");
     // Create issues with gates
     temp.command([
         "issue",
@@ -469,24 +448,11 @@ fn test_gate_key_arguments_reject_malformed_tokens_at_dispatch() {
         ],
         vec!["issue", "update", &id, "--add-gate", "Bad_Key"],
         vec!["issue", "update", &id, "--remove-gate", "Bad_Key"],
-        vec![
-            "gate",
-            "define",
-            "Bad_Key",
-            "--title",
-            "Invalid gate",
-            "--description",
-            "Invalid gate",
-        ],
-        vec!["gate", "update", "Bad_Key", "--title", "Invalid gate"],
-        vec!["gate", "show", "Bad_Key"],
-        vec!["gate", "remove", "Bad_Key"],
         vec!["gate", "add", &id, "Bad_Key"],
         vec!["gate", "evaluate", &id, "Bad_Key"],
         vec!["gate", "fail", &id, "Bad_Key"],
         vec!["gate", "status", &id, "Bad_Key"],
         vec!["gate", "status", &id, "--all", "--gate", "Bad_Key"],
-        vec!["gate", "preset", "apply", "ci", &id, "--except", "Bad_Key"],
     ] {
         let output = cli
             .command(arguments.iter().copied().chain(["--json"]))

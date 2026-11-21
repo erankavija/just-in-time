@@ -28,7 +28,6 @@ pub mod gate;
 mod graph;
 pub mod hooks;
 mod init;
-mod invariant;
 mod issue;
 mod item;
 mod profile;
@@ -57,7 +56,7 @@ pub use issue::{
 pub use projection::FieldProjection;
 pub use serve::{ServeResponse, WebUiSource};
 
-use crate::declarations::{GateMode, GateStage};
+use crate::declarations::GateStage;
 use crate::domain::gate_findings::GateFindings;
 use crate::domain::identity::IssueId;
 use crate::domain::list_envelope::{collection_keys, ListEnvelope};
@@ -645,14 +644,11 @@ wire_vocabulary! {
         /// A state-mutating command was refused because it ran inside a linked
         /// non-primary checkout whose write stance refuses one.
         LinkedCheckoutWriteRefused = "LINKED_CHECKOUT_WRITE_REFUSED",
-        /// No resolution route found the requested profile.
         /// Profile planning or final-state validation rejected the operation.
         ProfileConflict = "PROFILE_CONFLICT",
         /// A profile application was refused because a path it writes differs
         /// from `HEAD`.
         ProfileUncommittedTargets = "PROFILE_UNCOMMITTED_TARGETS",
-        /// A gate-preset command failed.
-        PresetError = "PRESET_ERROR",
         /// An issue item-address lookup failed before resolving an item.
         ItemNotFound = "ITEM_NOT_FOUND",
         /// A profile command failed without a more specific public classification.
@@ -683,8 +679,7 @@ impl ErrorCode {
             ErrorCode::IssueNotFound
             | ErrorCode::GateNotFound
             | ErrorCode::RepositoryNotFound
-            | ErrorCode::DocumentNotFound
-            | ErrorCode::PresetError => ExitCode::NotFound,
+            | ErrorCode::DocumentNotFound => ExitCode::NotFound,
             ErrorCode::CycleDetected
             | ErrorCode::ValidationFailed
             | ErrorCode::Blocked
@@ -760,7 +755,6 @@ impl ErrorCode {
                 "A profile application would overwrite paths that differ from HEAD; committing \
                  or discarding those changes lets it proceed."
             }
-            ErrorCode::PresetError => "A gate-preset command failed.",
             ErrorCode::ItemNotFound => "An issue item-address lookup did not resolve an item.",
             ErrorCode::ProfileError => {
                 "A profile command failed without a more specific classification."
@@ -1006,12 +1000,7 @@ collection_keys! {
     /// Collection key of [`IssueSearchResponse`].
     SearchedIssuesKey = "issues" as "IssueSearchResponse";
     DivergencesKey = "divergences";
-    GatesKey = "gates";
-    /// Collection key of [`GateCheckAllResponse`].
-    GateReadinessKey = "gates" as "GateCheckAllResponse";
     ResultsKey = "results";
-    /// Collection key of [`GatePresetListResponse`].
-    PresetsKey = "presets" as "GatePresetListResponse";
 }
 
 /// Generic response for issue list queries (available, all, ready, etc.)
@@ -1503,30 +1492,6 @@ impl GateRunSummary {
     }
 }
 
-/// JSON payload of `jit gate status-all --json`.
-///
-/// `results` contains one [`GateRunSummary`] per recorded AUTOMATED run;
-/// `gates` covers EVERY required gate (automated and manual) with its
-/// readiness status, so manual gates are represented too. `total`, `passed`,
-/// and `not_run` are computed over all required gates: `total` is their count,
-/// `passed` how many are green, and `not_run` the keys still pending.
-/// `all_passed` mirrors the strict exit contract (0 iff true, else 4).
-///
-/// `count` is the length of the `gates` collection (one entry per required
-/// gate). It equals `total` whenever every required gate has a status entry;
-/// `total`/`passed` remain the readiness tallies.
-pub type GateCheckAllResponse = ListEnvelope<GateReadinessKey, GateStatusEntry, GateCheckSummary>;
-
-/// Fields of [`GateCheckAllResponse`] beside its `gates`.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct GateCheckSummary {
-    pub results: Vec<GateRunSummary>,
-    pub passed: usize,
-    pub total: usize,
-    pub not_run: Vec<GateKey>,
-    pub all_passed: bool,
-}
-
 /// JSON payload of `jit gate status --all` / `--limit` (the history view).
 ///
 /// `results` holds one [`GateRunSummary`] per matching run, newest-first, after
@@ -1595,56 +1560,8 @@ impl GateFindingsResponse {
 }
 
 // ============================================================================
-// Gate Registry Response Types
-// ============================================================================
-
-/// Response for `gate list` command
-pub type GateListResponse = ListEnvelope<GatesKey, GateDefinition>;
-
-/// Gate definition structure (for registry responses)
-///
-/// Serialized as snake_case JSON; `stage` and `mode` are typed enums so the
-/// serialized form is always well-formed and identical to the registry storage
-/// format.
-#[derive(Debug, Serialize, JsonSchema)]
-pub struct GateDefinition {
-    pub key: GateKey,
-    pub title: String,
-    pub description: String,
-    /// Execution stage; serializes as its [`GateStage`] token.
-    pub stage: GateStage,
-    /// Execution mode; serializes as its [`GateMode`] token.
-    pub mode: GateMode,
-    /// Checker configuration for automated gates.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub checker: Option<crate::declarations::GateChecker>,
-    /// Repository files this gate's checker reads. Omitted when the gate
-    /// declares none, which is what keeps its checker executing on every
-    /// evaluation.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub inputs: Option<crate::domain::repository_inputs::RepositoryInputs>,
-}
-
-impl From<crate::declarations::GateDefinition> for GateDefinition {
-    fn from(gate: crate::declarations::GateDefinition) -> Self {
-        Self {
-            key: gate.key,
-            title: gate.title,
-            description: gate.description,
-            stage: gate.stage,
-            mode: gate.mode,
-            checker: gate.checker,
-            inputs: gate.inputs,
-        }
-    }
-}
-
-// ============================================================================
 // Document Response Types
 // ============================================================================
-
-/// Response for `gate preset list` command
-pub type GatePresetListResponse = ListEnvelope<PresetsKey, crate::gate_presets::PresetInfo>;
 
 /// `worktree exec` writes no response: its child owns stdout and stderr, and
 /// the child's exit status is the run's.
@@ -1996,37 +1913,6 @@ mod tests {
         // process terminated by SIGPIPE, adopted here without altering this
         // process's own signal disposition.
         assert_eq!(ExitCode::BrokenPipe.code(), 141);
-    }
-
-    #[test]
-    fn test_gate_definition_json_includes_builtin_checker_configuration() {
-        let gate = crate::declarations::GateDefinition {
-            version: 1,
-            key: "anything".parse().unwrap(),
-            title: "Coverage".to_string(),
-            description: "Configured indirection".to_string(),
-            stage: GateStage::Postcheck,
-            mode: GateMode::Auto,
-            checker: Some(crate::declarations::GateChecker::LabelTargetValidation {
-                label_namespace: "owner".to_string(),
-            }),
-            priority: 100,
-            reserved: Default::default(),
-            inputs: None,
-        };
-
-        let encoded = serde_json::to_value(GateDefinition::from(gate.clone())).unwrap();
-        assert_eq!(encoded["key"], "anything");
-        assert_eq!(encoded["checker"]["type"], "label_target_validation");
-        assert_eq!(encoded["checker"]["label_namespace"], "owner");
-
-        let mut selected_rule = gate;
-        selected_rule.checker = Some(crate::declarations::GateChecker::RuleValidation {
-            rule: "coverage-preview".to_string(),
-        });
-        let encoded = serde_json::to_value(GateDefinition::from(selected_rule)).unwrap();
-        assert_eq!(encoded["checker"]["type"], "rule_validation");
-        assert_eq!(encoded["checker"]["rule"], "coverage-preview");
     }
 
     #[test]
@@ -2476,7 +2362,6 @@ mod tests {
                 ErrorCode::ProfileUncommittedTargets,
                 ExitCode::ValidationFailed,
             ),
-            (ErrorCode::PresetError, ExitCode::NotFound),
             (ErrorCode::ItemNotFound, ExitCode::GenericError),
             (ErrorCode::ProfileError, ExitCode::GenericError),
             (ErrorCode::SearchFailed, ExitCode::GenericError),
@@ -2645,76 +2530,10 @@ mod tests {
         assert_eq!(gate_json["type"], "gate");
     }
 
-    #[test]
-    fn test_gate_definition_serializes_stage_and_mode_as_snake_case() {
-        use crate::declarations::{GateMode, GateStage};
-        // --json gate output must remain snake_case regardless of enum Debug repr.
-        let def = GateDefinition {
-            key: "ci".parse().unwrap(),
-            title: "CI".to_string(),
-            description: "Continuous integration".to_string(),
-            stage: GateStage::Postcheck,
-            mode: GateMode::Auto,
-            checker: None,
-            inputs: None,
-        };
-        let v = serde_json::to_value(&def).unwrap();
-        assert_eq!(v["stage"], "postcheck", "stage must be snake_case");
-        assert_eq!(v["mode"], "auto", "mode must be snake_case");
-
-        let def_pre = GateDefinition {
-            key: "lint".parse().unwrap(),
-            title: "Lint".to_string(),
-            description: "Linting".to_string(),
-            stage: GateStage::Precheck,
-            mode: GateMode::Manual,
-            checker: None,
-            inputs: None,
-        };
-        let v2 = serde_json::to_value(&def_pre).unwrap();
-        assert_eq!(v2["stage"], "precheck");
-        assert_eq!(v2["mode"], "manual");
-    }
-
-    #[test]
-    fn test_gate_definition_from_gate_round_trips_stage_mode() {
-        use crate::declarations::{GateMode, GateStage};
-        let gate = crate::declarations::GateDefinition {
-            version: 1,
-            key: "tests".parse().unwrap(),
-            title: "Tests".to_string(),
-            description: "Run tests".to_string(),
-            stage: GateStage::Postcheck,
-            mode: GateMode::Auto,
-            checker: None,
-            priority: 100,
-            reserved: std::collections::HashMap::new(),
-            inputs: None,
-        };
-        let def = GateDefinition::from(gate);
-        assert_eq!(def.stage, GateStage::Postcheck);
-        assert_eq!(def.mode, GateMode::Auto);
-        let v = serde_json::to_value(&def).unwrap();
-        assert_eq!(v["stage"], "postcheck");
-        assert_eq!(v["mode"], "auto");
-    }
-
     /// `count` is owned by `ListEnvelope`; each distinct response shape owns
     /// only its collection key and the extras beside it.
     fn assert_envelope_value(value: &serde_json::Value, key: &str, len: usize) {
         assert_eq!(value[key].as_array().map(Vec::len), Some(len));
-    }
-
-    #[test]
-    fn test_gate_preset_list_response_serializes_presets_under_collection_key() {
-        let info = crate::gate_presets::PresetInfo {
-            name: "rust-tdd".into(),
-            description: "TDD gates".into(),
-            gate_count: 3,
-        };
-        let value = serde_json::to_value(GatePresetListResponse::new(vec![info])).unwrap();
-        assert_envelope_value(&value, "presets", 1);
-        assert_eq!(value["presets"][0]["gate_count"], 3);
     }
 
     #[test]
