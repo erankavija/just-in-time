@@ -8,6 +8,7 @@
   ],
   "description": "Replace per-pair reachability in transitive reduction with one per-node walk that shares a visited set across the node's dependencies and skips nodes that cannot reach them, and derive whole-graph redundancy detection, repository integrity, hierarchy reduction and `jit validate --fix` from it.\n\n## Background\n\n- `compute_transitive_reduction` (`crates/jit/src/graph/mod.rs:498-518`) runs `is_reachable(other, dep)` for every ordered pair of a node's dependencies, and each call can explore the other dependency's whole descendant set. `find_redundant_edges` (`:577-598`) repeats this for every node.\n- Parallel whole-graph loops repeat the same computation: `validate_integrity` (`validation/repository.rs:619-641`), which explains the first violation through `find_shortest_path` (`:624`); `derive_reduced_graph_intents` (`commands/dependency.rs:684-700`, also behind `jit validate --fix` at `commands/validate.rs:327`), which runs a second whole-graph reduction; and `transitively_reduced_edges` (`graph/hierarchy.rs:481-489`) on every hierarchy resolution.\n- Measured in epic ea7c70e5 on a layered DAG (width 50, two dependencies per issue, no redundant edge): from 1,000 to 10,000 issues `jit validate` grows by $r = 287$ and `jit validate <id>` by $r = 323$, where linear is about 10 (`dev/active/ea7c70e5-cost-gate/investigation.md` §1b, §4c). Without pruning, a whole-graph pass is $O(V(V+E))$ on that fixture even at $O(V+E)$ per node, because each node reaches about half the graph.\n- Rank is the length of a node's longest path to a sink, which the graph module computes from the cycle detector's topological order. A node $x$ reaches $w$ only if $\\text{rank}(x) > \\text{rank}(w)$. A walk testing node $n$'s direct dependencies therefore stops at a node whose rank is below the lowest rank $m$ among them, or equal to $m$ without being one of them, and the result stays exact. On the layered fixture this stops each walk after one step. The total is exact and linear in the graph on layered or rank-local graphs of bounded degree, plus a seeding term $O(\\sum_w \\deg^-(w)\\deg^+(w))$, and superlinear in the worst case on graphs with long-range edges: seeding from each node's dependencies' dependencies costs $\\deg^-(w)\\deg^+(w)$ per intermediate node $w$.\n- `docs/concepts/guarantees.md` (\"Transitive reduction\", `:56-58`) states the reduced-graph guarantee and no cost.\n- The graph module computes rank once per graph and returns the detector's `CycleDetected { path }` on cyclic input. `jit validate --fix` plans reduction fixes through `plan_reduction_fixes` (`commands/validate.rs:189-193,217`, body `:325`) without a prior acyclicity check.\n- Tests: `test_compute_transitive_reduction_*` (`mod.rs:968-1009`) and `test_graph_queries_borrow_nodes_from_the_input_set` (`:1351`). Outside the graph module, `crates/jit/tests/fast_issue/transitive_reduction_validation_tests.rs:60,88,121,157,178,225,255` repeat the reduction matrix, while its dependency-add cases (`:312-465`) are wiring.\n\n## Success Criteria\n\n- [hard] REQ-01: One graph-module function returns a node's redundant direct dependencies by running the breadth-first walk once, seeded from the node's direct dependencies' own dependencies, with one visited set shared across them, and records each direct dependency it reaches as redundant.\n- [hard] REQ-02: That walk stops at nodes whose rank is below the lowest rank among the node's direct dependencies, or equal to that rank without being one of them, and the result equals the unpruned walk's.\n- [hard] REQ-03: `compute_transitive_reduction`, `find_redundant_edges`, the reduction check in `validate_integrity`, `derive_reduced_graph_intents` and `transitively_reduced_edges` derive from that function. `validate_integrity` runs no per-node loop of its own and calls `find_shortest_path` only to explain a reported violation.\n- [hard] REQ-04: A property test over generated graphs, including graphs with long-range edges, shows that the reduction preserves reachability, leaves no redundant edge, and that the rank-bounded result equals an unbounded reference reduction computed from pairwise reachability.\n- [hard] REQ-05: `transitive_reduction_validation_tests.rs` keeps only its dependency-add wiring cases and one wiring case per remaining consumer, and graph-module unit tests that repeat the property's cases are removed (@/inv/orthogonal-tests).\n- [hard] REQ-06: `jit validate` and `jit validate --fix` report and remove the same violations as before on their existing tests.\n- [hard] REQ-07: Each whole-graph reduction computes rank once per graph, not once per node. On cyclic input the reduction returns the detector's `CycleDetected { path }`; `jit validate --fix` reports that cycle and skips reduction fixes, and one wiring test shows it on a repository with a cycle.\n- [hard] REQ-08: The guarantees page states the reduction's bound: the check is exact, and its total work is linear in the graph on layered or rank-local graphs of bounded degree, plus a seeding term $O(\\sum_w \\deg^-(w)\\deg^+(w))$, and superlinear in the worst case on graphs with long-range edges.\n- [hard] REQ-09: New graph-module tests of this change live in a `#[cfg(test)]` submodule of their own.\n\n## Notes\n\n- Serves @/charter/D-18 and @/charter/D-20 (@/inv/one-computation).\n- Scoping single-issue validation to its own computation is out of scope here.\n- Line citations refer to commit `f172988ca`.",
   "documents": [],
+  "done_at": "2026-11-21T05:18:17.877440357Z",
   "first_ready_at": "2026-11-21T01:51:55.327326942Z",
   "gates_required": [
     "cargo-ci",
@@ -19,6 +20,18 @@
       "run_id": "f5f6126a-d899-4cb5-a0cf-583a65eea1e8",
       "status": "passed",
       "updated_at": "2026-11-21T05:15:51.800532571Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "09f08a50-038d-4cbd-846e-7e894109b4d3",
+      "status": "passed",
+      "updated_at": "2026-11-21T05:18:02.316605393Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "248e6604-7f84-454a-bd0f-f254e821c422",
+      "status": "passed",
+      "updated_at": "2026-11-21T05:15:53.342598681Z",
       "updated_by": "auto:executor"
     }
   },
@@ -37,7 +50,7 @@
     "satisfies:16c53cc2/REQ-11"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Transitive reduction from one per-node walk with a shared visited set",
-  "updated_at": "2026-11-21T05:15:51.800532571Z"
+  "updated_at": "2026-11-21T05:18:17.877440357Z"
 }
