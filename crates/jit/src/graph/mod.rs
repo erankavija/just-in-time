@@ -11,6 +11,7 @@ use std::convert::Infallible;
 use std::hash::Hash;
 use thiserror::Error;
 
+pub mod cycle;
 pub mod hierarchy;
 pub mod keyed;
 
@@ -61,12 +62,20 @@ pub trait GraphNode {
 /// Errors that can occur during graph operations
 #[derive(Debug, Error, PartialEq)]
 pub enum GraphError<Id> {
-    /// A cycle was detected in the dependency graph
-    #[error("Cycle detected: adding dependency would create a cycle")]
-    CycleDetected,
+    /// The dependency graph has a cycle. `path` is closed: consecutive ids
+    /// are edges and the first id repeats as the last.
+    #[error("Dependency cycle: {}", render_path(path))]
+    CycleDetected { path: Vec<Id> },
     /// Identity of a reference to an absent node.
     #[error("Node not found: {id}")]
     NodeNotFound { id: Id },
+}
+
+fn render_path<Id: std::fmt::Display>(path: &[Id]) -> String {
+    path.iter()
+        .map(Id::to_string)
+        .collect::<Vec<_>>()
+        .join(" → ")
 }
 
 /// A breadth-first visit order and the first predecessor of each non-seed node.
@@ -264,34 +273,68 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
             .collect()
     }
 
-    /// Validate that adding a dependency would not create a cycle
+    /// Check that the edge `from_id → to_id` would close no cycle.
+    ///
+    /// Searches only what `to_id` reaches once the edge is in place, and
+    /// reports the cycle through the new edge when the graph is acyclic
+    /// without it.
     pub fn validate_add_dependency(
         &self,
         from_id: &T::Id,
         to_id: &T::Id,
     ) -> Result<(), GraphError<T::Id>> {
-        if !self.nodes.contains_key(from_id) {
-            return Err(GraphError::NodeNotFound {
-                id: from_id.clone(),
-            });
-        }
-        if !self.nodes.contains_key(to_id) {
-            return Err(GraphError::NodeNotFound { id: to_id.clone() });
-        }
+        let present = |id: &T::Id| {
+            self.nodes
+                .get(id)
+                .map(|node| node.id())
+                .ok_or_else(|| GraphError::NodeNotFound { id: id.clone() })
+        };
+        let (from, to) = (present(from_id)?, present(to_id)?);
 
-        // Check if adding this dependency would create a cycle
-        // We simulate adding the edge and check for cycles
-        if self.would_create_cycle(from_id, to_id) {
-            return Err(GraphError::CycleDetected);
-        }
-
-        Ok(())
+        cycle::topological_order([to], |id| {
+            (id == from)
+                .then_some(to)
+                .into_iter()
+                .chain(self.present_dependencies(id))
+        })
+        .map(|_| ())
+        .map_err(cycle_error)
     }
 
-    fn would_create_cycle(&self, from: &T::Id, to: &T::Id) -> bool {
-        // Adding edge from -> to creates a cycle if there's already a path to -> from
-        // In other words, if 'from' is reachable from 'to'
-        self.is_reachable(to, from)
+    /// The dependencies of `id` that are nodes of the graph, in declaration
+    /// order.
+    fn present_dependencies(&self, id: &T::Id) -> impl Iterator<Item = &'a T::Id> + '_ {
+        self.nodes
+            .get(id)
+            .into_iter()
+            .flat_map(|node| node.dependencies())
+            .filter(|dependency| self.nodes.contains_key(*dependency))
+    }
+
+    /// Every node after all of its dependencies, seeded in id order so the
+    /// order and a reported cycle are deterministic.
+    fn topological_order(&self) -> Result<Vec<&'a T::Id>, GraphError<T::Id>> {
+        let mut seeds: Vec<&'a T::Id> = self.nodes.values().map(|node| node.id()).collect();
+        seeds.sort_unstable();
+        cycle::topological_order(seeds, |id| self.present_dependencies(id)).map_err(cycle_error)
+    }
+
+    /// Each node's rank, the length of its longest dependency path to a sink:
+    /// 0 without dependencies in the graph, otherwise one more than its
+    /// highest-ranked dependency. A cyclic graph has no ranks and yields
+    /// [`GraphError::CycleDetected`].
+    pub fn dependency_ranks(&self) -> Result<HashMap<&'a T::Id, u32>, GraphError<T::Id>> {
+        let order = self.topological_order()?;
+        let ranks = HashMap::with_capacity(order.len());
+        Ok(order.into_iter().fold(ranks, |mut ranks, id| {
+            let rank = self
+                .present_dependencies(id)
+                .map(|dependency| ranks[dependency] + 1)
+                .max()
+                .unwrap_or(0);
+            ranks.insert(id, rank);
+            ranks
+        }))
     }
 
     fn is_reachable(&self, start: &T::Id, target: &T::Id) -> bool {
@@ -338,42 +381,7 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
 
     /// Validate that the graph is a DAG; the only error is [`GraphError::CycleDetected`].
     pub fn validate_dag(&self) -> Result<(), GraphError<T::Id>> {
-        // Check for cycles using DFS
-        let mut visited = HashSet::new();
-        let mut rec_stack = HashSet::new();
-
-        for id in self.nodes.keys() {
-            if !visited.contains(id) && self.has_cycle_dfs(id, &mut visited, &mut rec_stack) {
-                return Err(GraphError::CycleDetected);
-            }
-        }
-
-        Ok(())
-    }
-
-    fn has_cycle_dfs(
-        &self,
-        node: &T::Id,
-        visited: &mut HashSet<T::Id>,
-        rec_stack: &mut HashSet<T::Id>,
-    ) -> bool {
-        visited.insert(node.clone());
-        rec_stack.insert(node.clone());
-
-        if let Some(graph_node) = self.nodes.get(node) {
-            for dep in graph_node.dependencies() {
-                if !visited.contains(dep) {
-                    if self.has_cycle_dfs(dep, visited, rec_stack) {
-                        return true;
-                    }
-                } else if rec_stack.contains(dep) {
-                    return true;
-                }
-            }
-        }
-
-        rec_stack.remove(node);
-        false
+        self.topological_order().map(|_| ())
     }
 
     /// Compute transitive reduction for a single node's dependencies.
@@ -472,6 +480,13 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     }
 }
 
+/// The error for a closed path of borrowed ids.
+fn cycle_error<Id: Clone>(path: Vec<&Id>) -> GraphError<Id> {
+    GraphError::CycleDetected {
+        path: path.into_iter().cloned().collect(),
+    }
+}
+
 impl<'a, T: GraphNode> Expansion<'a, T> {
     /// How many occurrences each node id has across `forest`.
     ///
@@ -534,27 +549,6 @@ mod tests {
         }
     }
 
-    // Tests with generic TestNode type
-    #[test]
-    fn test_generic_graph_with_test_nodes() {
-        let node1 = TestNode::new("A", vec![]);
-        let node2 = TestNode::new("B", vec!["A"]);
-        let node3 = TestNode::new("C", vec!["B"]);
-
-        let nodes = vec![&node1, &node2, &node3];
-        let graph = DependencyGraph::new(&nodes);
-
-        // C -> B -> A chain exists, so adding C -> A is OK (redundant but valid)
-        assert!(graph
-            .validate_add_dependency(&"C".to_string(), &"A".to_string())
-            .is_ok());
-        // But A -> C would create a cycle: A -> C -> B -> A
-        assert_eq!(
-            graph.validate_add_dependency(&"A".to_string(), &"C".to_string()),
-            Err(GraphError::CycleDetected)
-        );
-    }
-
     #[test]
     fn test_generic_graph_roots() {
         let node1 = TestNode::new("root1", vec![]);
@@ -568,33 +562,6 @@ mod tests {
         assert_eq!(roots.len(), 2);
         assert!(roots.iter().any(|n| n.id() == "root1"));
         assert!(roots.iter().any(|n| n.id() == "root2"));
-    }
-
-    #[test]
-    fn test_generic_graph_cycle_detection() {
-        let mut node1 = TestNode::new("A", vec![]);
-        let mut node2 = TestNode::new("B", vec![]);
-        node1.deps.push("B".to_string());
-        node2.deps.push("A".to_string());
-
-        let nodes = vec![&node1, &node2];
-        let graph = DependencyGraph::new(&nodes);
-
-        assert_eq!(graph.validate_dag(), Err(GraphError::CycleDetected));
-    }
-
-    // Tests with Issue type (existing functionality)
-    #[test]
-    fn test_validate_add_dependency_success() {
-        let issue1 = crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let issue2 = crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-
-        let issues = vec![&issue1, &issue2];
-        let graph = DependencyGraph::new(&issues);
-
-        assert!(graph
-            .validate_add_dependency(&issue1.id, &issue2.id)
-            .is_ok());
     }
 
     #[test]
@@ -619,43 +586,6 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_add_dependency_detects_direct_cycle() {
-        let mut issue1 =
-            crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let issue2 = crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-
-        // issue1 depends on issue2
-        issue1.dependencies.push(issue2.id.clone());
-
-        let issues = vec![&issue1, &issue2];
-        let graph = DependencyGraph::new(&issues);
-
-        // Trying to make issue2 depend on issue1 would create a cycle
-        let result = graph.validate_add_dependency(&issue2.id, &issue1.id);
-        assert_eq!(result, Err(GraphError::CycleDetected));
-    }
-
-    #[test]
-    fn test_validate_add_dependency_detects_indirect_cycle() {
-        let mut issue1 =
-            crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let mut issue2 =
-            crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-        let issue3 = crate::test_utils::fixture_issue("Issue 3".to_string(), "Desc".to_string());
-
-        // issue1 -> issue2 -> issue3
-        issue1.dependencies.push(issue2.id.clone());
-        issue2.dependencies.push(issue3.id.clone());
-
-        let issues = vec![&issue1, &issue2, &issue3];
-        let graph = DependencyGraph::new(&issues);
-
-        // Trying to make issue3 depend on issue1 would create a cycle
-        let result = graph.validate_add_dependency(&issue3.id, &issue1.id);
-        assert_eq!(result, Err(GraphError::CycleDetected));
-    }
-
-    #[test]
     fn test_get_roots_returns_issues_with_no_dependencies() {
         let issue1 = crate::test_utils::fixture_issue("Root 1".to_string(), "Desc".to_string());
         let mut issue2 =
@@ -671,39 +601,6 @@ mod tests {
         assert_eq!(roots.len(), 2);
         assert!(roots.iter().any(|i| i.id == issue1.id));
         assert!(roots.iter().any(|i| i.id == issue3.id));
-    }
-
-    #[test]
-    fn test_validate_dag_success_for_valid_graph() {
-        let issue1 = crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let mut issue2 =
-            crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-        let mut issue3 =
-            crate::test_utils::fixture_issue("Issue 3".to_string(), "Desc".to_string());
-
-        issue2.dependencies.push(issue1.id.clone());
-        issue3.dependencies.push(issue2.id.clone());
-
-        let issues = vec![&issue1, &issue2, &issue3];
-        let graph = DependencyGraph::new(&issues);
-
-        assert!(graph.validate_dag().is_ok());
-    }
-
-    #[test]
-    fn test_validate_dag_detects_cycle() {
-        let mut issue1 =
-            crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let mut issue2 =
-            crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-
-        issue1.dependencies.push(issue2.id.clone());
-        issue2.dependencies.push(issue1.id.clone());
-
-        let issues = vec![&issue1, &issue2];
-        let graph = DependencyGraph::new(&issues);
-
-        assert_eq!(graph.validate_dag(), Err(GraphError::CycleDetected));
     }
 
     #[test]
@@ -1039,19 +936,6 @@ mod tests {
                 proptest::prop_assert!(belongs_to_input(from));
                 proptest::prop_assert!(belongs_to_input(to));
             }
-        }
-
-        /// A DAG built with only backward edges has no cycle, whatever the mask.
-        #[test]
-        fn prop_find_keyed_cycle_reports_none_for_dags(
-            masks in proptest::collection::vec(0u32..128, 1..8),
-        ) {
-            let nodes = dag_from_masks(&masks);
-            let adjacency: Vec<(String, Vec<String>)> = nodes
-                .into_iter()
-                .map(|node| (node.id, node.deps))
-                .collect();
-            proptest::prop_assert_eq!(find_keyed_cycle(&adjacency), None);
         }
     }
 

@@ -184,6 +184,17 @@ fn derive_guidance(error: &anyhow::Error) -> Guidance {
     if let Some(batch) = error.downcast_ref::<DependencyBatchRejectedError>() {
         return Guidance::of(dependency_batch_json_error(batch));
     }
+    if let Some(cycle) = cycle_ids::<crate::domain::identity::IssueId>(error)
+        .or_else(|| cycle_ids::<crate::commands::DeltaEndpoint>(error))
+    {
+        return Guidance {
+            details: Some(serde_json::json!({ "cycle": cycle })),
+            suggestions: vec![
+                "Remove existing dependencies that create the cycle".to_owned(),
+                "Inspect an issue's dependencies with 'jit graph deps <id>'".to_owned(),
+            ],
+        };
+    }
     if let Some(unmet) = error.downcast_ref::<crate::templates::TemplatePrerequisitesUnmetError>() {
         return Guidance {
             details: Some(serde_json::json!({
@@ -526,13 +537,10 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
 
     // Graph errors are typed: a cycle is a validation failure, a missing node is
     // a not-found condition. Classified by downcast, not by message text.
-    if let Some(graph_error) =
-        error.downcast_ref::<crate::graph::GraphError<crate::domain::identity::IssueId>>()
+    if let Some(code) = graph_error_code::<crate::domain::identity::IssueId>(error)
+        .or_else(|| graph_error_code::<crate::commands::DeltaEndpoint>(error))
     {
-        return match graph_error {
-            crate::graph::GraphError::CycleDetected => ErrorCode::CycleDetected,
-            crate::graph::GraphError::NodeNotFound { .. } => ErrorCode::IssueNotFound,
-        };
+        return code;
     }
 
     // A missing storage-backed resource is a typed not-found condition (exit 3):
@@ -706,6 +714,34 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
     ErrorCode::GenericError
 }
 
+/// The code of a [`GraphError`](crate::graph::GraphError) over `Id`.
+fn graph_error_code<Id>(error: &anyhow::Error) -> Option<ErrorCode>
+where
+    Id: std::fmt::Debug + std::fmt::Display + Send + Sync + 'static,
+{
+    use crate::graph::GraphError;
+    error
+        .downcast_ref::<GraphError<Id>>()
+        .map(|graph_error| match graph_error {
+            GraphError::CycleDetected { .. } => ErrorCode::CycleDetected,
+            GraphError::NodeNotFound { .. } => ErrorCode::IssueNotFound,
+        })
+}
+
+/// The ids of the cycle a [`GraphError`](crate::graph::GraphError) over `Id`
+/// names, in order.
+fn cycle_ids<Id>(error: &anyhow::Error) -> Option<Vec<String>>
+where
+    Id: std::fmt::Debug + std::fmt::Display + Send + Sync + 'static,
+{
+    match error.downcast_ref::<crate::graph::GraphError<Id>>()? {
+        crate::graph::GraphError::CycleDetected { path } => {
+            Some(path.iter().map(Id::to_string).collect())
+        }
+        crate::graph::GraphError::NodeNotFound { .. } => None,
+    }
+}
+
 /// Pick the dominant exit code across every rejected edge of a `jit dep add`
 /// batch (jit:c8518f2a). Resolution failures (bad/ambiguous id prefix, not
 /// found — exit 2/3) always win over graph-validation failures (cycle, or a
@@ -746,17 +782,11 @@ pub fn dependency_batch_json_error(
         .rejected()
         .iter()
         .map(|(to, err)| {
-            let code = classify_code(err);
-            let message = if code == ErrorCode::CycleDetected {
-                format!("Adding dependency would create a cycle: {from_id} -> {to}")
-            } else {
-                err.to_string()
-            };
             serde_json::json!({
                 "from": from_id,
                 "to": to,
-                "code": code.as_str(),
-                "message": message,
+                "code": classify_code(err).as_str(),
+                "message": err.to_string(),
             })
         })
         .collect::<Vec<_>>();
@@ -766,8 +796,8 @@ pub fn dependency_batch_json_error(
         .iter()
         .position(|(_, err)| classify_code(err).exit_code() != ExitCode::ValidationFailed)
         .unwrap_or(0)];
-    let mut json_error = match classify_code(err) {
-        ErrorCode::CycleDetected => JsonError::cycle_detected(from_id, to),
+    let code = classify_code(err);
+    let mut json_error = match code {
         ErrorCode::IssueNotFound => JsonError::issue_not_found(to),
         _ => classify(err),
     };
@@ -778,6 +808,10 @@ pub fn dependency_batch_json_error(
         .take()
         .unwrap_or_else(|| serde_json::json!({}));
     if let serde_json::Value::Object(map) = &mut details {
+        if code == ErrorCode::CycleDetected {
+            map.insert("from".to_string(), serde_json::json!(from_id));
+            map.insert("to".to_string(), serde_json::json!(to));
+        }
         map.insert("from_id".to_string(), serde_json::json!(from_id));
         map.insert("rejected".to_string(), serde_json::Value::Array(rejected));
     }
@@ -914,7 +948,14 @@ mod exit_code_projection_tests {
                 10,
             ),
             (
-                crate::graph::GraphError::<crate::domain::identity::IssueId>::CycleDetected.into(),
+                crate::graph::GraphError::CycleDetected {
+                    path: vec![
+                        crate::test_utils::issue_id(1),
+                        crate::test_utils::issue_id(2),
+                        crate::test_utils::issue_id(1),
+                    ],
+                }
+                .into(),
                 4,
             ),
             (
@@ -1655,7 +1696,10 @@ mod derived_guidance_tests {
         let error = batch(vec![
             (
                 "cycle-target",
-                crate::graph::GraphError::<crate::domain::identity::IssueId>::CycleDetected.into(),
+                crate::graph::GraphError::CycleDetected {
+                    path: vec![issue_id(1), issue_id(2), issue_id(1)],
+                }
+                .into(),
             ),
             ("ghost", IssueNotFoundError::new(issue_id(9)).into()),
         ]);
@@ -1721,7 +1765,10 @@ mod derived_guidance_tests {
     fn test_classify_dependency_batch_agrees_with_its_dedicated_envelope() {
         let error = batch(vec![(
             "loop",
-            crate::graph::GraphError::<crate::domain::identity::IssueId>::CycleDetected.into(),
+            crate::graph::GraphError::CycleDetected {
+                path: vec![issue_id(1), issue_id(2), issue_id(1)],
+            }
+            .into(),
         )]);
         let batch_error = error
             .downcast_ref::<DependencyBatchRejectedError>()
@@ -1734,7 +1781,7 @@ mod derived_guidance_tests {
         assert_eq!(classified.exit_code(), dedicated.exit_code());
         assert_eq!(classified.error.details, dedicated.error.details);
         assert_eq!(classified.error.suggestions, dedicated.error.suggestions);
-        assert_suggestions(&classified, &[&["Remove", "cycle"], &["graph show"]]);
+        assert_suggestions(&classified, &[&["Remove", "cycle"], &["graph deps"]]);
         assert_eq!(details_of(&classified)["from"], issue_id(1).to_string());
         assert_eq!(details_of(&classified)["to"], "loop");
     }
