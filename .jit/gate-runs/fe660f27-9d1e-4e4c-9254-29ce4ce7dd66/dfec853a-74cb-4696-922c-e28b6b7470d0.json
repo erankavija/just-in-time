@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "71664fc1f54fa96459562e808a184df543a5d6d2",
+  "completed_at": "2026-11-21T07:11:21.255740051Z",
+  "duration_ms": 170984,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All five hard success criteria are satisfied, and the prior blocking regression-seed documentation finding is resolved.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "fe660f27-9d1e-4e4c-9254-29ce4ce7dd66",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "dfec853a-74cb-4696-922c-e28b6b7470d0",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T07:08:30.271035543Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:fe660f27 — 79cd8de55, f11622963, 6b6eb7d51, 25a48d52f, 95b3ca9f6, c541c52fa, 71664fc1f\nPolicy sources: AGENTS.md\nResolved items: @/charter/D-17, @/charter/D-20 → dev/vision/9db27a3a-charter.md; @/issue/16c53cc2/requirement/REQ-10 → issue description; @/invariant/single-source-prose, @/invariant/one-computation, @/invariant/history-independent-cost, @/invariant/orthogonal-tests, @/invariant/essential-code-prose → .jit/invariants.toml; @/gate/docs-mechanical, @/gate/jit-validate → .jit/gates.toml\nGate evidence: docs-mechanical passed, exit 0, 2026-11-21T07:08:29.268421963Z; supplied ancestry covers all seven commits. Prior code-review failed, exit 1; its blocking F1 is resolved.\nTruncation recovery: benchmark README and tool patches recovered through bounded path and line-range reads; historical review stderr excluded in favor of structured findings.\n\nNo findings. REQ-01–05 are satisfied. Saved summaries reproduce from the raw outputs, documentation matches current behavior, and the regression-seed correction resolves prior F1.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All five hard success criteria are satisfied, and the prior blocking regression-seed documentation finding is resolved.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
