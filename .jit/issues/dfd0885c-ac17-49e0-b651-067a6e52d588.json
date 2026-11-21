@@ -6,12 +6,26 @@
   "dependencies": [],
   "description": "`jit --schema` emits its JSON with a different key order on each run, so two runs of the same binary produce different bytes. Deterministic output lets the machine contract be diffed, checksummed and committed as evidence.\n\n## Background\n\nThree consecutive runs of `jit --schema` on commit `b80e25ff2` produced three different SHA-256 digests while parsing to equal JSON values. The schema is assembled from hash-map-backed collections, so iteration order varies per process.\n\n## Success Criteria\n\n- [hard] REQ-01: Repeated `jit --schema` runs of one binary produce byte-identical output.\n- [hard] REQ-02: The ordering comes from the schema's own data structures (ordered maps or sorted keys at assembly), not from a post-serialization rewrite.\n- [hard] REQ-03: One test owns the property by comparing two independently assembled schemas byte for byte.\n\n## Notes\n\nSurfaced at the close of the dispatch-layering epic and recorded there as a post-release follow-up; this issue is its tracked home.\n",
   "documents": [],
+  "done_at": "2026-11-21T22:27:21.292887122Z",
   "first_ready_at": "2026-11-08T08:22:04.918638207Z",
   "gates_required": [
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "e04f8102-f2f3-465b-9fb6-a5590fcf7d7d",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:25:21.706520237Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "c545cb92-a6c5-4d6c-9677-5aabf6770152",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:27:13.641990251Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "dfd0885c-ac17-49e0-b651-067a6e52d588",
   "labels": [
     "type:task",
@@ -19,7 +33,7 @@
     "milestone:v1.1"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Make jit --schema output byte-deterministic",
-  "updated_at": "2026-11-21T22:09:31.979761092Z"
+  "updated_at": "2026-11-21T22:27:21.292887122Z"
 }
