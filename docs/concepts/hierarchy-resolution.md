@@ -81,10 +81,13 @@ free to draw a shallower grouping, choosing which level it visually clusters at.
 That choice is a presentation concern layered on top of the resolved hierarchy;
 the DAG-authoritative rule decides containment either way.
 
-The web UI takes that choice: it clusters at the epic level, reading each node's
-`parent`, `cluster`, and `rank` from `GET /graph`. The core resolver is the only
-implementation of the rule; the fixture `test-vectors/hierarchy_resolution.json`
-pins its output.
+The web UI takes that choice: it clusters on the strategic type, declared in
+`GET /config/hierarchy`, with the greatest level among the types present in the
+graph, and sub-clusters on the next greater declared level. With no declared
+strategic type present, it draws the graph unclustered. Cluster membership
+follows each node's `parent` from `GET /graph`; layout reads its `cluster` and
+`rank`. The core resolver is the only implementation of the rule; the fixture
+`test-vectors/hierarchy_resolution.json` pins its output.
 
 ## Where it surfaces
 

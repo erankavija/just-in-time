@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   getNodeLevel,
-  assignNodesToSubgraphs,
   aggregateEdgesForCollapsed,
-  assignNodesToClusters
+  assignNodesToClusters,
+  selectClusterContainerType
 } from './subgraphClustering';
 import { graphNode } from '../test/graphNode';
 import type { GraphNode, GraphEdge } from '../types/models';
@@ -58,7 +58,40 @@ describe('subgraphClustering', () => {
     });
   });
 
-  describe('assignNodesToSubgraphs', () => {
+  describe('selectClusterContainerType', () => {
+    const levels: HierarchyLevelMap = { milestone: 1, epic: 2, story: 3, task: 4 };
+    const strategicTypes = ['milestone', 'epic'];
+
+    it('test_select_cluster_container_type_picks_the_present_strategic_type_with_the_greatest_level', () => {
+      const nodes = [
+        graphNode('m', { type: 'milestone' }),
+        graphNode('e', { type: 'epic', parent: 'm' }),
+        graphNode('t', { type: 'task', parent: 'e' }),
+      ];
+
+      expect(selectClusterContainerType(nodes, { levels, strategicTypes })).toBe('epic');
+    });
+
+    it('test_select_cluster_container_type_skips_strategic_types_absent_from_the_graph', () => {
+      const nodes = [
+        graphNode('m', { type: 'milestone' }),
+        graphNode('t', { type: 'task', parent: 'm' }),
+      ];
+
+      expect(selectClusterContainerType(nodes, { levels, strategicTypes })).toBe('milestone');
+    });
+
+    it('test_select_cluster_container_type_ignores_non_strategic_types_at_greater_levels', () => {
+      const nodes = [
+        graphNode('m', { type: 'milestone' }),
+        graphNode('s', { type: 'story', parent: 'm' }),
+      ];
+
+      expect(selectClusterContainerType(nodes, { levels, strategicTypes: ['milestone'] })).toBe('milestone');
+    });
+  });
+
+  describe('assignNodesToClusters at the strategic container level', () => {
     const hierarchy: HierarchyLevelMap = {
       milestone: 1,
       epic: 2,
@@ -78,9 +111,8 @@ describe('subgraphClustering', () => {
         { from: 'epic-1', to: 'task-2' },
       ];
 
-      const result = assignNodesToSubgraphs(nodes, edges, hierarchy);
+      const result = assignNodesToClusters(nodes, edges, hierarchy, hierarchy.epic);
 
-      // Uses level 2 (epic) as container level
       expect(result.clusters.size).toBe(1);
       expect(result.clusters.has('epic-1')).toBe(true);
 
@@ -104,7 +136,7 @@ describe('subgraphClustering', () => {
         { from: 'epic-2', to: 'task-2' },
       ];
 
-      const result = assignNodesToSubgraphs(nodes, edges, hierarchy);
+      const result = assignNodesToClusters(nodes, edges, hierarchy, hierarchy.epic);
 
       expect(result.clusters.size).toBe(2);
       expect(result.clusters.has('epic-1')).toBe(true);
@@ -131,7 +163,7 @@ describe('subgraphClustering', () => {
         { from: 'task-2', to: 'task-1' }, // Cross-cluster edge
       ];
 
-      const result = assignNodesToSubgraphs(nodes, edges, hierarchy);
+      const result = assignNodesToClusters(nodes, edges, hierarchy, hierarchy.epic);
 
       expect(result.crossClusterEdges).toHaveLength(1);
       expect(result.crossClusterEdges[0]).toEqual({ from: 'task-2', to: 'task-1' });
@@ -151,7 +183,7 @@ describe('subgraphClustering', () => {
         { from: 'epic-1', to: 'task-1' }, // Lower level - should cluster
       ];
 
-      const result = assignNodesToSubgraphs(nodes, edges, hierarchy);
+      const result = assignNodesToClusters(nodes, edges, hierarchy, hierarchy.epic);
 
       const cluster1 = result.clusters.get('epic-1')!;
       expect(cluster1.nodes.map(n => n.id).sort()).toEqual(['epic-1', 'task-1']);
@@ -176,7 +208,7 @@ describe('subgraphClustering', () => {
         { from: 'story-1', to: 'task-2' },
       ];
 
-      const result = assignNodesToSubgraphs(nodes, edges, hierarchy);
+      const result = assignNodesToClusters(nodes, edges, hierarchy, hierarchy.epic);
 
       const cluster = result.clusters.get('epic-1')!;
       expect(cluster.nodes).toHaveLength(4); // epic + story + 2 tasks
@@ -199,7 +231,7 @@ describe('subgraphClustering', () => {
         { from: 'ty', to: 'tx' },
       ];
 
-      const result = assignNodesToSubgraphs(nodes, edges, hierarchy);
+      const result = assignNodesToClusters(nodes, edges, hierarchy, hierarchy.epic);
 
       expect(result.clusters.size).toBe(1);
       expect(result.clusters.get('cx')!.nodes.map(n => n.id).sort()).toEqual(['cx', 'tx']);

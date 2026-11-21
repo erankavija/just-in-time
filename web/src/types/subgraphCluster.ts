@@ -1,8 +1,8 @@
 import type { GraphNode, GraphEdge } from './models';
 
 /**
- * Maps issue type names to their hierarchy level numbers.
- * Lower numbers = more strategic (e.g., milestone=1, epic=2, story=3, task=4)
+ * Maps issue type names to their served hierarchy levels.
+ * Lower numbers = more strategic.
  */
 export interface HierarchyLevelMap {
   [typeName: string]: number;
@@ -17,22 +17,24 @@ export interface HierarchyIconMap {
 }
 
 /**
- * Complete hierarchy configuration including levels and icons.
+ * Served hierarchy configuration (`GET /config/hierarchy`).
  */
 export interface HierarchyConfig {
   levels: HierarchyLevelMap;
+  /** Declared strategic types; candidates for the cluster container type */
+  strategicTypes: string[];
   icons?: HierarchyIconMap;
 }
 
 /**
- * A cluster of nodes organized around a container node (e.g., epic).
- * Contains all lower-level nodes that depend on or are depended by the container.
+ * A cluster of nodes organized around a container node.
+ * Contains the nodes whose served parent chain reaches the container.
  */
 export interface SubgraphCluster {
-  /** The container node (e.g., epic) that defines this cluster */
+  /** The container node that defines this cluster */
   containerId: string;
   
-  /** Hierarchy level of the container (e.g., 2 for epic) */
+  /** Hierarchy level of the container */
   containerLevel: number;
   
   /** Parent cluster ID if this is a nested sub-cluster, null for top-level */

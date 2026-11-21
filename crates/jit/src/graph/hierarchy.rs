@@ -92,12 +92,12 @@
 //!
 //! ## Deliberate divergence from the web UI's clustering
 //!
-//! The web UI, for display, picks the epic level (level 2) as its top render
-//! cluster and treats milestones as visible nodes rather than containers.
-//! The canonical core instead treats **every** non-leaf level as a container, so
-//! a task under an epic under a milestone clusters to the *milestone* (the
-//! strategic root). The DAG-authoritative rule wins; the UI's level choice is a
-//! presentation concern layered on top.
+//! The web UI, for display, clusters on the declared strategic type with the
+//! greatest level among the types present in the graph, so more strategic types
+//! stay visible nodes rather than containers. The canonical core instead treats
+//! **every** non-leaf level as a container, so a node clusters to the strategic
+//! root of its parent chain. The DAG-authoritative rule wins; the UI's choice is
+//! a presentation concern layered on top.
 //!
 //! # Examples
 //!

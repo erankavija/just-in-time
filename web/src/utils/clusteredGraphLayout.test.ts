@@ -2,14 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { prepareClusteredGraphForReactFlow } from './clusteredGraphLayout';
 import { graphNode } from '../test/graphNode';
 import type { GraphNode, GraphEdge } from '../types/models';
-import type { HierarchyLevelMap, ExpansionState } from '../types/subgraphCluster';
+import type { HierarchyConfig, ExpansionState } from '../types/subgraphCluster';
 
 describe('clusteredGraphLayout', () => {
   describe('prepareClusteredGraphForReactFlow', () => {
-    const hierarchy: HierarchyLevelMap = {
-      epic: 2,
-      story: 3,
-      task: 4,
+    const hierarchy: HierarchyConfig = {
+      levels: { epic: 2, story: 3, task: 4 },
+      strategicTypes: ['epic'],
     };
 
     it('should convert simple graph to clustered format', () => {
@@ -169,6 +168,80 @@ describe('clusteredGraphLayout', () => {
       // Only epic-1 visible, task-1 hidden
       expect(result.visibleNodes).toHaveLength(1);
       expect(result.visibleNodes[0].id).toBe('epic-1');
+    });
+
+    describe('cluster selection from the served hierarchy', () => {
+      // A hierarchy sharing no type name, strategic type or level with this repository.
+      const foreign: HierarchyConfig = {
+        levels: { program: 10, workstream: 20, deliverable: 35, step: 50 },
+        strategicTypes: ['program', 'workstream'],
+      };
+      const nodes: GraphNode[] = [
+        graphNode('p', { type: 'program', children: ['w'], cluster: 'p', rank: 3 }),
+        graphNode('w', { type: 'workstream', parent: 'p', children: ['d'], cluster: 'p', rank: 2 }),
+        graphNode('d', { type: 'deliverable', parent: 'w', children: ['s'], cluster: 'p', rank: 1 }),
+        graphNode('s', { type: 'step', parent: 'd', cluster: 'p', rank: 0 }),
+      ];
+      const edges: GraphEdge[] = [
+        { from: 'p', to: 'w' },
+        { from: 'w', to: 'd' },
+        { from: 'd', to: 's' },
+      ];
+      const allExpanded: ExpansionState = { p: true, w: true, d: true };
+
+      it('test_prepare_clustered_graph_clusters_on_the_selected_strategic_type_of_a_foreign_hierarchy', () => {
+        const result = prepareClusteredGraphForReactFlow(nodes, edges, foreign, allExpanded);
+
+        const primary = result.clusters.filter(c => c.parentClusterId === null);
+        expect(primary.map(c => c.containerId)).toEqual(['w']);
+        expect(result.orphanNodes.map(n => n.id)).toEqual(['p']);
+      });
+
+      it('test_prepare_clustered_graph_sub_clusters_at_the_next_served_level_when_levels_are_not_contiguous', () => {
+        const result = prepareClusteredGraphForReactFlow(nodes, edges, foreign, allExpanded);
+
+        const sub = result.clusters.filter(c => c.parentClusterId !== null);
+        expect(sub.map(c => [c.containerId, c.parentClusterId])).toEqual([['d', 'w']]);
+        expect(sub[0].nodes.map(n => n.id).sort()).toEqual(['d', 's']);
+      });
+
+      it('test_prepare_clustered_graph_keeps_a_non_strategic_type_at_the_container_level_out_of_containers', () => {
+        const sharedLevel: HierarchyConfig = {
+          ...foreign,
+          levels: { ...foreign.levels, initiative: foreign.levels.workstream },
+        };
+        const withPeer = [
+          ...nodes,
+          graphNode('i', { type: 'initiative', parent: 'p', children: [], cluster: 'p', rank: 2 }),
+        ];
+
+        const result = prepareClusteredGraphForReactFlow(withPeer, edges, sharedLevel, allExpanded);
+
+        const primary = result.clusters.filter(c => c.parentClusterId === null);
+        expect(primary.map(c => c.containerId)).toEqual(['w']);
+        expect(result.orphanNodes.map(n => n.id).sort()).toEqual(['i', 'p']);
+      });
+
+      it('test_prepare_clustered_graph_renders_unclustered_when_no_strategic_type_is_served', () => {
+        const result = prepareClusteredGraphForReactFlow(
+          nodes, edges, { ...foreign, strategicTypes: [] }, {}
+        );
+
+        expect(result.clusters).toEqual([]);
+        expect(result.visibleNodes).toEqual(nodes);
+        expect(result.visibleEdges).toEqual(edges);
+      });
+
+      it('test_prepare_clustered_graph_renders_unclustered_when_no_served_strategic_type_is_present', () => {
+        const present = nodes.filter(n => n.type === 'deliverable' || n.type === 'step');
+        const presentEdges = edges.filter(e => e.from === 'd');
+
+        const result = prepareClusteredGraphForReactFlow(present, presentEdges, foreign, {});
+
+        expect(result.clusters).toEqual([]);
+        expect(result.visibleNodes).toEqual(present);
+        expect(result.visibleEdges).toEqual(presentEdges);
+      });
     });
   });
 });
