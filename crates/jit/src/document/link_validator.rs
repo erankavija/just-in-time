@@ -4,7 +4,6 @@
 //! at the version selected for each document.
 
 use super::link_target::{classify_link_target, LinkTarget};
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Where a repository-relative path lies on disk, `None` when it names no
@@ -14,17 +13,12 @@ pub type LocateFile = Box<dyn Fn(&Path) -> Option<PathBuf> + Send + Sync>;
 /// Validates internal document links
 pub struct LinkValidator {
     locate: LocateFile,
-    all_document_paths: HashSet<PathBuf>,
 }
 
 impl LinkValidator {
     /// A validator reading working-tree paths where `locate` places them.
-    pub fn new(locate: LocateFile, document_paths: Vec<PathBuf>) -> Self {
-        let all_document_paths = document_paths.into_iter().collect();
-        Self {
-            locate,
-            all_document_paths,
-        }
+    pub fn new(locate: LocateFile) -> Self {
+        Self { locate }
     }
 
     /// Scan document content for internal links to other documents
@@ -92,40 +86,32 @@ impl LinkValidator {
     /// Validate a single link from a document against the working tree
     pub fn validate_link(&self, from_doc: &Path, link: &InternalLink) -> LinkValidationResult {
         self.validate_link_at(from_doc, link, |target| {
-            if self.all_document_paths.contains(target) {
-                crate::document::DocumentTargetKind::File
-            } else {
-                (self.locate)(target).map_or(crate::document::DocumentTargetKind::Missing, |file| {
-                    crate::document::classify_filesystem_target(&file)
-                })
-            }
+            (self.locate)(target).map_or(crate::document::DocumentTargetKind::Missing, |file| {
+                crate::document::classify_filesystem_target(&file)
+            })
         })
     }
 
-    /// Validate a single link from a document, asking `holds_target` whether the
-    /// resolved repository-relative path's semantic kind.
+    /// Validate a single link using the resolved target's kind at the document's version.
     ///
-    /// The predicate names the version the link is read at, so a commit-pinned
+    /// The classifier names the version the link is read at, so a commit-pinned
     /// document's links resolve at its commit rather than in the working tree.
     pub fn validate_link_at(
         &self,
         from_doc: &Path,
         link: &InternalLink,
-        holds_target: impl Fn(&Path) -> crate::document::DocumentTargetKind,
+        target_kind_at_version: impl Fn(&Path) -> crate::document::DocumentTargetKind,
     ) -> LinkValidationResult {
         // A same-document anchor names no path, and is always valid
         let Some(normalized) = self.resolve_target(from_doc, link) else {
             return LinkValidationResult::Valid;
         };
 
-        let target_kind = holds_target(&normalized);
+        let target_kind = target_kind_at_version(&normalized);
         if target_kind == crate::document::DocumentTargetKind::Directory {
             return LinkValidationResult::Valid;
         }
 
-        // A link must hold a file in the version being checked. In particular,
-        // a target currently registered by another document may not have
-        // existed at a pinned document's commit.
         if target_kind == crate::document::DocumentTargetKind::Missing {
             LinkValidationResult::Broken {
                 reason: format!(
@@ -236,8 +222,8 @@ mod tests {
     use super::*;
 
     /// A validator over paths under `root`.
-    fn rooted(root: PathBuf, document_paths: Vec<PathBuf>) -> LinkValidator {
-        LinkValidator::new(Box::new(move |path| Some(root.join(path))), document_paths)
+    fn rooted(root: PathBuf) -> LinkValidator {
+        LinkValidator::new(Box::new(move |path| Some(root.join(path))))
     }
 
     #[test]
@@ -259,82 +245,11 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_link_exists() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc1 = PathBuf::from("docs/doc1.md");
-        let doc2 = PathBuf::from("docs/doc2.md");
+    fn test_validate_link_at_uses_the_resolved_targets_kind_at_the_selected_version() {
+        use crate::document::DocumentTargetKind;
 
-        let validator = rooted(
-            temp_dir.path().to_path_buf(),
-            vec![doc1.clone(), doc2.clone()],
-        );
-
-        let link = InternalLink {
-            target: "doc2.md".to_string(),
-            line_number: 1,
-            column: 1,
-            span: 0..0,
-            link_type: LinkType::Relative,
-        };
-
-        let result = validator.validate_link(&doc1, &link);
-        match result {
-            LinkValidationResult::Valid => {}
-            _ => panic!("Expected valid link"),
-        }
-    }
-
-    #[test]
-    fn test_validate_link_broken() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc1 = PathBuf::from("docs/doc1.md");
-
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![doc1.clone()]);
-
-        let link = InternalLink {
-            target: "nonexistent.md".to_string(),
-            line_number: 1,
-            column: 1,
-            span: 0..0,
-            link_type: LinkType::Relative,
-        };
-
-        let result = validator.validate_link(&doc1, &link);
-        match result {
-            LinkValidationResult::Broken { .. } => {}
-            _ => panic!("Expected broken link"),
-        }
-    }
-
-    #[test]
-    fn test_validate_link_to_existing_directory_is_navigation() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let doc = PathBuf::from("docs/guide.md");
-        std::fs::create_dir_all(temp_dir.path().join("docs/studies")).unwrap();
-        let validator = rooted(temp_dir.path().to_path_buf(), vec![doc.clone()]);
-        let link = InternalLink {
-            target: "studies".to_string(),
-            line_number: 1,
-            column: 1,
-            span: 0..0,
-            link_type: LinkType::Relative,
-        };
-
-        assert!(matches!(
-            validator.validate_link(&doc, &link),
-            LinkValidationResult::Valid
-        ));
-    }
-
-    #[test]
-    fn test_validate_link_at_requires_registered_target_at_named_version() {
-        let temp_dir = tempfile::tempdir().unwrap();
+        let validator = rooted(PathBuf::new());
         let from = PathBuf::from("docs/report.md");
-        let target = PathBuf::from("docs/appendix.md");
-        let validator = rooted(
-            temp_dir.path().to_path_buf(),
-            vec![from.clone(), target.clone()],
-        );
         let link = InternalLink {
             target: "appendix.md".to_string(),
             line_number: 1,
@@ -343,34 +258,27 @@ mod tests {
             link_type: LinkType::Relative,
         };
 
-        // A target registered in the working tree may have been introduced
-        // after the pinned document's commit, so registration alone cannot
-        // satisfy a versioned link check.
-        assert!(matches!(
-            validator.validate_link(&from, &link),
-            LinkValidationResult::Valid
-        ));
-        assert!(matches!(
-            validator.validate_link_at(&from, &link, |path| {
-                if path == target {
-                    crate::document::DocumentTargetKind::File
-                } else {
-                    crate::document::DocumentTargetKind::Missing
-                }
-            }),
-            LinkValidationResult::Valid
-        ));
-        assert!(matches!(
-            validator.validate_link_at(&from, &link, |_| {
-                crate::document::DocumentTargetKind::Missing
-            }),
-            LinkValidationResult::Broken { .. }
-        ));
+        for (kind, is_valid) in [
+            (DocumentTargetKind::File, true),
+            (DocumentTargetKind::Directory, true),
+            (DocumentTargetKind::Missing, false),
+            (DocumentTargetKind::Unsupported, false),
+        ] {
+            let result = validator.validate_link_at(&from, &link, |path| {
+                assert_eq!(path, Path::new("docs/appendix.md"));
+                kind
+            });
+            assert_eq!(
+                matches!(result, LinkValidationResult::Valid),
+                is_valid,
+                "{kind:?}: {result:?}"
+            );
+        }
     }
 
     #[test]
     fn test_resolve_target_normalizes_relative_targets_and_skips_anchors() {
-        let validator = rooted(PathBuf::from("/tmp"), vec![]);
+        let validator = rooted(PathBuf::from("/tmp"));
         let from = PathBuf::from("docs/guide/report.md");
 
         assert_eq!(

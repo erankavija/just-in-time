@@ -532,22 +532,16 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                     .map(move |listed| (issue, &listed.document))
             })
             .collect::<Vec<_>>();
-        let link_validator = LinkValidator::new(
-            {
-                let paths = self.exec.require_worktree_paths()?.clone();
-                let layout = layout.clone();
-                Box::new(move |path| {
-                    let path = path.to_str()?;
-                    crate::storage::document_location::locate_document(&layout, &paths, path)
-                        .ok()
-                        .map(|location| location.file)
-                })
-            },
-            all_documents
-                .iter()
-                .map(|(_, document)| PathBuf::from(&document.path))
-                .collect(),
-        );
+        let link_validator = LinkValidator::new({
+            let paths = self.exec.require_worktree_paths()?.clone();
+            let layout = layout.clone();
+            Box::new(move |path| {
+                let path = path.to_str()?;
+                crate::storage::document_location::locate_document(&layout, &paths, path)
+                    .ok()
+                    .map(|location| location.file)
+            })
+        });
         let registry = crate::document::AdapterRegistry::with_builtins();
         let all_documents = all_documents
             .into_iter()
@@ -1581,10 +1575,8 @@ mod tests {
             .map(|document| (issue.id.clone(), document))
             .collect::<Vec<_>>();
         let root = layout.worktree_root().to_path_buf();
-        let link_validator = crate::document::LinkValidator::new(
-            Box::new(move |path| Some(root.join(path))),
-            vec!["receipts/large.log".into()],
-        );
+        let link_validator =
+            crate::document::LinkValidator::new(Box::new(move |path| Some(root.join(path))));
         let mut session = crate::commands::test_helpers::LimitedCaptureSession {
             inner: storage.open_mutation_session(layout).unwrap(),
             max_bytes: max_bytes as u64,
