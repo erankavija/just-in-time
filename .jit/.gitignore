@@ -1,4 +1,10 @@
 # jit:data-root-ignore:begin
+/.repo-write.lock
+/.index.lock
+/.events.lock
+/worktree.json
+/server.pid.json
+/server.log
 /tmp/
 /control/
 # jit:data-root-ignore:end
