@@ -14,7 +14,26 @@
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "fee060f5-eef4-4ac0-8228-9524bb909b76",
+      "status": "passed",
+      "updated_at": "2026-11-21T00:59:43.792122529Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "d4353909-5184-4b1a-b99f-5b46bb3b6d9a",
+      "status": "failed",
+      "updated_at": "2026-11-21T01:08:05.363034809Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "da71785b-dce3-4fde-b246-5f30a3cb6512",
+      "status": "passed",
+      "updated_at": "2026-11-21T00:59:44.881091103Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
   "labels": [
     "type:task",
@@ -37,5 +56,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "One iterative cycle detector that reports the cycle",
-  "updated_at": "2026-11-21T00:12:27.579632467Z"
+  "updated_at": "2026-11-21T01:08:05.363034809Z"
 }
