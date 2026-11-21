@@ -5,14 +5,10 @@ use crate::repository_state::{
     serialize_gate_run, CaptureBudget, MutationContext, RepositoryAction, RepositoryActionOwner,
     EVENT_LOG_TAIL_WINDOW,
 };
-#[cfg(windows)]
-use crate::storage::capability_fs::capability_metadata_identity;
 use crate::storage::capability_fs::CapabilityRoots;
 use crate::storage::redo_apply::test_fixtures::snapshot;
 use crate::storage::{EventAppend, RedoPoint, RECORD_FILE_NAME, RECORD_SCRATCH_DIR};
 use crate::test_harness::git::GitStandIn;
-#[cfg(windows)]
-use cap_std::ambient_authority;
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 use std::sync::Mutex;
@@ -142,31 +138,6 @@ fn test_json_apply_admits_a_listing_that_changed_since_capture() {
     );
 }
 
-#[cfg(windows)]
-#[test]
-fn test_windows_metadata_identity_distinguishes_equal_size_files_and_directories() {
-    let temp = TempDir::new().unwrap();
-    let first = temp.path().join("first");
-    let second = temp.path().join("second");
-    std::fs::write(&first, b"same").unwrap();
-    std::fs::write(&second, b"same").unwrap();
-    assert_ne!(
-        std_metadata_identity(&std::fs::metadata(&first).unwrap()).unwrap(),
-        std_metadata_identity(&std::fs::metadata(&second).unwrap()).unwrap()
-    );
-
-    let first_dir = temp.path().join("first-dir");
-    let second_dir = temp.path().join("second-dir");
-    std::fs::create_dir(&first_dir).unwrap();
-    std::fs::create_dir(&second_dir).unwrap();
-    let first_cap = Dir::open_ambient_dir(&first_dir, ambient_authority()).unwrap();
-    let second_cap = Dir::open_ambient_dir(&second_dir, ambient_authority()).unwrap();
-    assert_ne!(
-        capability_metadata_identity(&first_cap.dir_metadata().unwrap()).unwrap(),
-        capability_metadata_identity(&second_cap.dir_metadata().unwrap()).unwrap()
-    );
-}
-
 fn budget() -> CaptureBudget {
     CaptureBudget {
         max_listings: 8,
@@ -232,7 +203,6 @@ fn test_plan(image: &RepositoryImage, delta: &RepositoryDelta) -> Materializatio
     MaterializationPlan::new(image, delta.clone(), &MutationContext::preview()).unwrap()
 }
 
-#[cfg(unix)]
 #[test]
 fn test_set_mode_replaces_inode_without_chmodding_external_hard_link() {
     use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
@@ -315,7 +285,6 @@ fn test_same_storage_reuses_its_own_absent_root_publication_evidence() {
     ));
 }
 
-#[cfg(unix)]
 #[test]
 fn test_control_path_symlink_is_never_followed() {
     use std::os::unix::fs::symlink;
@@ -464,7 +433,6 @@ fn test_conformance_absent_root_publishes_identically_across_topologies() {
     }
 }
 
-#[cfg(unix)]
 fn existing_conformance_spec() -> CaptureSpec {
     publishing_spec([
         VirtualPath::data("keep.txt").unwrap(),
@@ -498,7 +466,6 @@ fn seed_memory_existing(memory: &InMemoryStorage, files: &[(VirtualPath, &[u8])]
     }
 }
 
-#[cfg(unix)]
 fn apply_all_action_kinds<S: RepositoryStateStore>(
     store: &S,
     layout: &RepositoryLayout,
@@ -558,7 +525,6 @@ fn apply_all_action_kinds<S: RepositoryStateStore>(
     (outcome, semantic_view(&post))
 }
 
-#[cfg(unix)]
 #[test]
 fn test_conformance_existing_root_all_action_kinds_match_across_backends() {
     for disjoint in [false, true] {
@@ -830,7 +796,6 @@ fn test_conformance_worktree_root_listing_canonicalizes_nested_data_child() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn test_json_session_opens_beneath_non_utf8_ancestor() {
     use std::os::unix::ffi::OsStringExt as _;
@@ -988,7 +953,6 @@ fn test_conformance_read_history_log_returns_the_whole_log_on_both_backends() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn test_read_history_log_refuses_a_symbolic_link() {
     let worktree = TempDir::new().unwrap();
@@ -1298,7 +1262,6 @@ fn test_session_disjoint_sessions_serialize_on_worktree_bootstrap() {
     waiter.join().unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn test_json_apply_rejects_data_root_replaced_since_capture_as_retryable_conflict() {
     let worktree = TempDir::new().unwrap();
@@ -1346,7 +1309,6 @@ fn test_json_apply_rejects_data_root_replaced_since_capture_as_retryable_conflic
 /// A whole worktree swapped between capture and the commit check is what the
 /// held capabilities cannot see by themselves, so the apply's revalidation is
 /// what refuses to publish a new data root beneath the replacement.
-#[cfg(unix)]
 #[test]
 fn test_absent_data_parent_replacement_before_publication_never_succeeds() {
     let outer = TempDir::new().unwrap();
@@ -1389,7 +1351,6 @@ fn test_absent_data_parent_replacement_before_publication_never_succeeds() {
     assert!(!data.exists());
 }
 
-#[cfg(unix)]
 #[test]
 fn test_delta_rejects_captured_cross_root_hard_link_alias() {
     let worktree = TempDir::new().unwrap();
@@ -1630,7 +1591,6 @@ fn test_backends_publish_prebuilt_gate_run_and_event_bytes() {
     );
 }
 
-#[cfg(unix)]
 fn pinned_capture_spec(paths: impl IntoIterator<Item = &'static str>) -> CaptureSpec {
     let mut spec = CaptureSpec::new([], budget()).unwrap();
     paths
@@ -1642,7 +1602,6 @@ fn pinned_capture_spec(paths: impl IntoIterator<Item = &'static str>) -> Capture
 
 /// A kind-only pinned request classifies its file from the commit tree without
 /// reading the blob, and its bytes-free answer never serves a later whole read.
-#[cfg(unix)]
 #[test]
 fn test_json_capture_reads_no_blob_for_a_kind_only_pinned_request() {
     let worktree = TempDir::new().unwrap();
@@ -1693,7 +1652,6 @@ fn test_json_capture_reads_no_blob_for_a_kind_only_pinned_request() {
     assert_eq!(blob_reads(), 1);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_json_capture_reuses_pinned_target_cache_for_unchanged_commit() {
     let worktree = TempDir::new().unwrap();
@@ -1767,7 +1725,6 @@ fn test_json_capture_reuses_pinned_target_cache_for_unchanged_commit() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn test_json_capture_re_resolves_moved_head_and_rekeys_pinned_cache() {
     let worktree = TempDir::new().unwrap();
@@ -1849,7 +1806,6 @@ fn test_json_capture_re_resolves_moved_head_and_rekeys_pinned_cache() {
     assert_ne!(first, storage.pinned_target_cache_keys()[0].0);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_json_capture_keeps_pinned_target_cache_across_captures_that_pin_nothing() {
     let worktree = TempDir::new().unwrap();
@@ -2696,7 +2652,6 @@ fn test_open_mutation_session_refuses_a_malformed_leftover_record_naming_it() {
 /// one that wrote there shows up too. A permission trap on the directory
 /// itself cannot serve: cap-std needs a read handle on it even to open the
 /// record by name.
-#[cfg(unix)]
 #[test]
 fn test_open_mutation_session_reads_nothing_in_the_scratch_directory_but_the_record() {
     use std::os::unix::fs::PermissionsExt as _;
@@ -2728,7 +2683,6 @@ fn test_open_mutation_session_reads_nothing_in_the_scratch_directory_but_the_rec
     );
 }
 
-#[cfg(unix)]
 fn scratch_entries(scratch: &Path) -> BTreeSet<std::ffi::OsString> {
     std::fs::read_dir(scratch)
         .unwrap()
@@ -3454,7 +3408,6 @@ fn test_hold_initialized_data_root_refuses_root_replaced_while_chain_held() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn test_recovery_original_root_preflight_refuses_all_writes_until_identity_returns() {
     use std::os::unix::fs::{symlink, PermissionsExt};

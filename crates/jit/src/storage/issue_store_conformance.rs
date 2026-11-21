@@ -88,23 +88,13 @@ impl Backend for JsonFileStorage {
             physical_path(worktree, target),
         );
         std::fs::create_dir_all(link.parent().unwrap()).unwrap();
-        #[cfg(unix)]
         std::os::unix::fs::symlink(target, link).unwrap();
-        #[cfg(windows)]
-        if target.is_dir() {
-            std::os::windows::fs::symlink_dir(target, link).unwrap();
-        } else {
-            std::os::windows::fs::symlink_file(target, link).unwrap();
-        }
     }
 
     fn plant_special(&self, worktree: &Path, path: &VirtualPath) {
         let special = physical_path(worktree, path);
         std::fs::create_dir_all(special.parent().unwrap()).unwrap();
-        #[cfg(unix)]
         nix::unistd::mkfifo(&special, nix::sys::stat::Mode::S_IRWXU).unwrap();
-        #[cfg(not(unix))]
-        unimplemented!("no special object to plant at {}", special.display());
     }
 }
 

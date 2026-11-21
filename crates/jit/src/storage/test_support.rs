@@ -11,7 +11,6 @@ use crate::repository_state::{
 use anyhow::{bail, Context, Result};
 use std::collections::BTreeMap;
 use std::fs;
-#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
@@ -63,18 +62,10 @@ impl InMemoryStorage {
         }
 
         fn normalized_mode(metadata: &fs::Metadata) -> FileMode {
-            #[cfg(unix)]
-            {
-                if metadata.permissions().mode() & 0o111 == 0 {
-                    FileMode::Regular
-                } else {
-                    FileMode::Executable
-                }
-            }
-            #[cfg(not(unix))]
-            {
-                let _ = metadata;
+            if metadata.permissions().mode() & 0o111 == 0 {
                 FileMode::Regular
+            } else {
+                FileMode::Executable
             }
         }
 

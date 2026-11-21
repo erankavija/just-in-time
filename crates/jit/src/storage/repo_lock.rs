@@ -500,7 +500,6 @@ mod tests {
 
     /// The waiter's contention is established, not timed: it sleeps only in
     /// the owner wait, so the holder releases once `/proc` reports it asleep.
-    #[cfg(target_os = "linux")]
     #[test]
     fn test_acquire_unrepresentable_timeout_waits_for_the_holder_without_a_deadline() {
         use crate::storage::contention_probe::ProgressWatch;

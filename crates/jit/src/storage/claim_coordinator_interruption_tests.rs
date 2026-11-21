@@ -256,9 +256,7 @@ fn test_lease_lock_apply_interrupted_at_any_step_leaves_the_prior_or_the_next_le
                 .unwrap_or_else(|error| panic!("{label}: the next operation failed: {error:#}"));
             assert_eq!(stored_lease(&run.temp), Some(followed), "{label}");
             assert!(
-                logged_seqs(&run.temp)
-                    .windows(2)
-                    .all(|pair| pair[0] < pair[1]),
+                logged_seqs(&run.temp).is_sorted_by(|previous, next| previous < next),
                 "{label}: history sequence numbers stay increasing"
             );
         }

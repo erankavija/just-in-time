@@ -1,6 +1,6 @@
 //! File locking for multi-agent safety
 //!
-//! This module provides cross-platform file locking using advisory locks
+//! This module provides advisory file locking
 //! to prevent race conditions when multiple processes access `.jit/` concurrently.
 
 use super::capability_fs::capability_metadata_identity;
@@ -286,11 +286,11 @@ fn run_open_hook() {
     }
 }
 
-/// File locking abstraction for cross-platform safety
+/// File locking abstraction
 ///
-/// Uses advisory file locks (flock on Unix, LockFileEx on Windows) to coordinate
-/// access between multiple processes. Locks are automatically released when the
-/// `LockGuard` is dropped, ensuring cleanup even on panic.
+/// Uses advisory `flock` locks to coordinate access between multiple
+/// processes. Locks are automatically released when the `LockGuard` is
+/// dropped, ensuring cleanup even on panic.
 #[derive(Debug, Clone)]
 pub struct FileLocker {
     timeout: Duration,
@@ -589,7 +589,7 @@ impl FileLocker {
         // A read-only open is enough for a shared `flock`, so a lock file this
         // caller may read but not write still yields real exclusion against a
         // writer. The descriptor has to name a regular file to mean that: a
-        // directory opens for reading on Unix and accepts a lock that excludes
+        // directory opens for reading and accepts a lock that excludes
         // nobody, since a writer cannot open it at all.
         if let Ok(file) = OpenOptions::new().read(true).open(path) {
             if file.metadata().is_ok_and(|meta| meta.is_file()) {
@@ -649,6 +649,7 @@ mod tests {
     use super::*;
     use crate::storage::contention_probe::{admitted_when_reached, Contenders};
     use crate::storage::StorageWarning;
+    use std::os::unix::fs::PermissionsExt;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
     use std::thread;
@@ -928,11 +929,7 @@ mod tests {
         let file_path = temp_dir.path().join("read-only.lock");
         std::fs::write(&file_path, b"").unwrap();
 
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&file_path, std::fs::Permissions::from_mode(0o444)).unwrap();
-        }
+        std::fs::set_permissions(&file_path, std::fs::Permissions::from_mode(0o444)).unwrap();
 
         assert_write_is_denied(&file_path);
 
@@ -945,7 +942,7 @@ mod tests {
 
     /// A lock path occupied by a directory holds no lock, and says so.
     ///
-    /// A directory opens for reading on Unix, so the read-only fallback would
+    /// A directory opens for reading, so the read-only fallback would
     /// otherwise report a guard that excludes nobody: a writer cannot open that
     /// path at all, so there is no holder for the shared side to be excluded
     /// by. The reader proceeds — publication is atomic either way — and the
@@ -975,11 +972,7 @@ mod tests {
         let denied_dir = temp_dir.path().join("denied");
         std::fs::create_dir(&denied_dir).unwrap();
 
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&denied_dir, std::fs::Permissions::from_mode(0o500)).unwrap();
-        }
+        std::fs::set_permissions(&denied_dir, std::fs::Permissions::from_mode(0o500)).unwrap();
 
         let file_path = denied_dir.join("missing.lock");
         assert_write_is_denied(&file_path);
@@ -996,11 +989,7 @@ mod tests {
             "a shared read with no lock file must record its advisory warning"
         );
 
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&denied_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
-        }
+        std::fs::set_permissions(&denied_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
 
         assert!(
             locker.try_lock_exclusive(&file_path).unwrap().is_some(),
@@ -1014,11 +1003,7 @@ mod tests {
         let denied_dir = temp_dir.path().join("denied");
         std::fs::create_dir(&denied_dir).unwrap();
 
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&denied_dir, std::fs::Permissions::from_mode(0o500)).unwrap();
-        }
+        std::fs::set_permissions(&denied_dir, std::fs::Permissions::from_mode(0o500)).unwrap();
 
         let file_path = denied_dir.join("missing.lock");
         assert_write_is_denied(&file_path);
@@ -1042,11 +1027,7 @@ mod tests {
             .unwrap()
             .expect("the exclusive lock must report that it was acquired");
 
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&file_path, std::fs::Permissions::from_mode(0o444)).unwrap();
-        }
+        std::fs::set_permissions(&file_path, std::fs::Permissions::from_mode(0o444)).unwrap();
 
         assert_write_is_denied(&file_path);
 
@@ -1394,8 +1375,6 @@ mod tests {
     /// no write access to it.
     #[test]
     fn test_lock_directory_creates_nothing_in_a_directory_it_cannot_write() {
-        use std::os::unix::fs::PermissionsExt;
-
         let temp_dir = TempDir::new().unwrap();
         let locked = temp_dir.path().join("read-only");
         std::fs::create_dir(&locked).unwrap();

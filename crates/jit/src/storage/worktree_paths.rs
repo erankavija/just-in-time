@@ -623,7 +623,6 @@ mod tests {
     use super::*;
     use crate::test_utils::{external_store_layout, store_repository_layout};
 
-    #[cfg(unix)]
     fn counted_external_paths(
         store: &Path,
         selected: &Path,
@@ -641,7 +640,6 @@ mod tests {
         .unwrap()
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_layout_context_reuses_exact_physical_and_git_reported_top_level_aliases() {
         use crate::test_harness::git::GitStandIn;
@@ -673,7 +671,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_layout_context_does_not_alias_nested_checkouts_or_git_administrative_directories() {
         use crate::test_harness::git::{GitRepository, GitStandIn};
@@ -708,7 +705,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_layout_context_negative_observation_does_not_classify_descendants() {
         use crate::test_harness::git::{GitRepository, GitStandIn};
@@ -728,7 +724,6 @@ mod tests {
         assert_eq!(stand_in.invocations().len(), 2);
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_layout_context_reuses_typed_errors_through_canonical_aliases() {
         let dir = tempfile::tempdir().unwrap();
@@ -758,7 +753,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_layout_context_keeps_an_unavailable_executable_observation() {
         let dir = tempfile::tempdir().unwrap();
@@ -778,7 +772,6 @@ mod tests {
         assert!(!program.with_extension("calls").exists());
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_layout_context_concurrent_clones_publish_one_sibling_observation() {
         use crate::test_harness::git::GitStandIn;
@@ -805,7 +798,7 @@ mod tests {
                 .collect::<Vec<_>>()
         });
 
-        assert!(projected.windows(2).all(|pair| pair[0] == pair[1]));
+        assert!(projected.iter().all(|context| context == &projected[0]));
         assert!(projected[0]
             .for_worktree_root(repository.root().to_path_buf())
             .unwrap()
@@ -843,7 +836,6 @@ mod tests {
         assert!(fresh.for_worktree_root(missing).unwrap().is_some());
     }
 
-    #[cfg(unix)]
     #[test]
     fn test_selected_code_root_probes_each_distinct_context_once() {
         use crate::test_harness::git::{GitRepository, GitStandIn};

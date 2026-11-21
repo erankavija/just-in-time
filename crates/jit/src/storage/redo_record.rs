@@ -212,8 +212,9 @@ impl RedoRecord {
             (a.root_class(), a.relative().as_path()).cmp(&(b.root_class(), b.relative().as_path()))
         });
         paths
-            .windows(2)
-            .find_map(|pair| neighbour_overlap(pair[0], pair[1]))
+            .iter()
+            .zip(paths.iter().skip(1))
+            .find_map(|(first, next)| neighbour_overlap(first, next))
             .map_or(Ok(()), Err)
     }
 
