@@ -300,7 +300,7 @@ Each element has three fields, all string or `null`:
 
 ```json
 [
-  { "path": "dev/active/my-plan.md", "doc_type": "design", "label": "Implementation Plan" },
+  { "path": "design/my-plan.md", "doc_type": "design", "label": "Implementation Plan" },
   { "path": "NOTES.md", "doc_type": null, "label": null }
 ]
 ```

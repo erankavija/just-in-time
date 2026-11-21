@@ -13,14 +13,14 @@
       "doc_type": "documentation",
       "format": "markdown",
       "label": "Gap-fill notes",
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/active/8682e95a-gapfill-notes.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/8682e95a-gapfill-notes.md"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/2d109173-docs-exhaustive-audit/2d109173-plan.md"
+      "path": ".jit/docs/2d109173-docs-exhaustive-audit/2d109173-plan.md"
     }
   ],
   "done_at": "2026-07-11T09:27:21.428208859Z",

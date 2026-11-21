@@ -1,0 +1,1917 @@
+{
+  "epic_id": "c639cfb5-8356-4c54-b45c-860064432560",
+  "epic_short_id": "c639cfb5",
+  "current_wave": 24,
+  "waves": [
+    {
+      "wave_number": 1,
+      "issues": [
+        {
+          "id": "f2ef652a-e192-4d37-ad7e-51be2b077fd6",
+          "short_id": "f2ef652a",
+          "title": "Normalize both package manifest versions into one canonical model",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 2,
+      "issues": [
+        {
+          "id": "eac6ec13-2c8b-4249-9ed4-372416bca255",
+          "short_id": "eac6ec13",
+          "title": "Select profiles through repeatable ordered selectors",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 3,
+      "issues": [
+        {
+          "id": "474a90a8-7c96-47d7-b652-5b0eba589182",
+          "short_id": "474a90a8",
+          "title": "Resolve the selected package set against its declared graph",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 4,
+      "issues": [
+        {
+          "id": "f73d54a2-14bd-4641-bcfe-be5f1431c133",
+          "short_id": "f73d54a2",
+          "title": "Canonical package model, selection, and graph",
+          "classification": "implementation",
+          "status": "done"
+        },
+        {
+          "id": "fc47a7bf-1e2a-43b1-8887-4546375c35c6",
+          "short_id": "fc47a7bf",
+          "title": "Resolve declared non-secret variables into package content",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 5,
+      "issues": [
+        {
+          "id": "cbcd9318-c7eb-41c1-a75e-055b0aa5c226",
+          "short_id": "cbcd9318",
+          "title": "Compose contributions by semantic identity with shared ownership",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 6,
+      "issues": [
+        {
+          "id": "9a9a4cfc-38a1-42e4-94bd-6dd15cd46944",
+          "short_id": "9a9a4cfc",
+          "title": "Carry ownership claims in the applied profile record",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 7,
+      "issues": [
+        {
+          "id": "9fad8581-0ce0-4f26-af9d-55425e2a5a9e",
+          "short_id": "9fad8581",
+          "title": "Publish one selection through one recoverable transaction",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 8,
+      "issues": [
+        {
+          "id": "44ec7192-f3bd-470a-bc6b-a20f6362230e",
+          "short_id": "44ec7192",
+          "title": "Decide each target from base, current, and candidate",
+          "classification": "implementation",
+          "status": "done"
+        },
+        {
+          "id": "9f493686-82b8-40cd-889c-3821c1066c59",
+          "short_id": "9f493686",
+          "title": "Record one lifecycle event per changed mutation",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 9,
+      "issues": [
+        {
+          "id": "7156f64b-8480-40d1-8af9-c0e48db2ba59",
+          "short_id": "7156f64b",
+          "title": "Expose reconfiguration and upgrade as commands",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 10,
+      "issues": [
+        {
+          "short_id": "6a479c58",
+          "title": "Capture a package tree from declared repository targets",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 11,
+      "issues": [
+        {
+          "short_id": "9a81ab12",
+          "title": "Remove the shipped-v1 record migration boundary",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 12,
+      "issues": [
+        {
+          "short_id": "15cc28c5",
+          "title": "Pack a package into a verifiable archive",
+          "classification": "implementation",
+          "status": "done"
+        },
+        {
+          "short_id": "42c8c9c1",
+          "title": "Ownership, records, and safe change",
+          "classification": "checkpoint",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 13,
+      "issues": [
+        {
+          "short_id": "cf42d08b",
+          "title": "A deep package packs but cannot be published",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 14,
+      "issues": [
+        {
+          "short_id": "f2389b18",
+          "title": "Check applied profiles against their packages and the repository",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 15,
+      "issues": [
+        {
+          "short_id": "96268a98",
+          "title": "Report what an operation would change before it runs",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 16,
+      "issues": [
+        {
+          "short_id": "5a3ecba0",
+          "title": "Refresh declared contributions from the repository on capture",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Completed on main at c6ca43310 after the owner-ruled shape-only agreement-capture model landed in 6405bab01, the stale adopter-facing CHANGELOG claim was corrected in ab2aee8d4, final branch evidence was committed in f733962c4, and the branch merged in dcb946edf. Both required gates passed; merged-main cargo-ci passed before completion."
+        }
+      ]
+    },
+    {
+      "wave_number": 17,
+      "issues": [
+        {
+          "short_id": "cb26de35",
+          "title": "Give the profile subcommands one presentation contract",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Completed on main after one substantive review rework. All profile commands share the profiles collection envelope; six mutators rehearse through their execution planning seams; human/JSON decisions use one vocabulary; generated schema drives MCP inventory and arguments. Final branch and merged-main Rust/MCP gates passed."
+        },
+        {
+          "short_id": "acf49914",
+          "title": "End-to-end edit-and-refresh regression test",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Completed with a public CLI journey covering divergence, full-repository no-write refusal, capture refresh, same-version reapply, and restored agreement. Independent gates passed; the merged tree adapted the test to cb26de35's shared envelope and passed 4535 tests."
+        }
+      ]
+    },
+    {
+      "wave_number": 18,
+      "issues": [
+        {
+          "short_id": "f6a17e0d",
+          "title": "Package authoring and offline exchange (story checkpoint)",
+          "classification": "review",
+          "status": "done",
+          "note": "Repository validation and independent holistic review passed over the complete authoring, contribution-refresh, capture, pack/add, and bounds surface. The reviewer found one low documentation advisory about the 128-component repository-local pack-output depth, assigned to b3d92595."
+        }
+      ]
+    },
+    {
+      "wave_number": 19,
+      "issues": [
+        {
+          "short_id": "b3d92595",
+          "title": "Document the completed profile lifecycle for adopters",
+          "classification": "documentation",
+          "status": "done",
+          "note": "Completed after two bounded lead-review corrections. The canonical adopter reference now covers authoring, contribution refresh, offline exchange, composition, variables, ownership, drift recovery, reconfigure/upgrade, Git-free use, integrity-versus-origin, and the 128-component repository-local pack-output limit. Docs mechanics and independent doc review pass; combined main docs mechanics pass."
+        },
+        {
+          "short_id": "6574f951",
+          "title": "Prove publication survives interruption",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Completed test-only at the strongest tier. One public lifecycle run discovers all 28 reachable forward/session publication stages; each is interrupted, recovered to exact prior or semantically exact new state, retried to uninterrupted equivalence, and repeated byte-for-byte without publication. Branch cargo-ci/code-review and combined main validation pass."
+        },
+        {
+          "short_id": "3dcce8a8",
+          "title": "Prove no superseded lifecycle path survives",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Completed after one substantive code-review rework. Semantic structural guards reject renamed duplicate decoder/model/applied-record authorities, retired selector/publication/event paths, and secret or sensitive lifecycle input descriptions across CLI/schema/MCP/audit, including jit_init and excluded curation inventory. Hardened cargo-ci/code-review and combined main validation pass."
+        }
+      ]
+    },
+    {
+      "wave_number": 20,
+      "issues": [
+        {
+          "short_id": "d7558ef6",
+          "title": "Prove concurrent lifecycle callers serialize",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Completed test-only at the strongest tier. A Condvar-controlled winner holds the canonical mutation lock before publication; a real CLI contender deterministically fails with an explicit exclusive-lock timeout, observes no partial state, and after release retries against the complete winner state as unchanged. Branch cargo-ci/code-review passed; focused merged-main validation passes."
+        }
+      ]
+    },
+    {
+      "wave_number": 21,
+      "issues": [
+        {
+          "short_id": "8021d507",
+          "title": "Prove the lifecycle runs without version control",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Completed test-only at the balanced tier. One public CLI journey begins in a directory that never has .git and proves selection/show, dependency resolution, apply, reconfigure, upgrade, capture, pack, add, diff, profile validation, and whole-repository validation all succeed with semantic effects while .git remains absent. Branch cargo-ci/code-review and combined-main cargo-ci pass."
+        }
+      ]
+    },
+    {
+      "wave_number": 22,
+      "issues": [
+        {
+          "short_id": "b5bb4b9c",
+          "title": "Remove the superseded profile_applied event contract",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Completed at the balanced tier. The bounded cutover removes the obsolete typed/tagged/catalogued/documented event path, migrates torn-tail and audit coverage to ProfileLifecycle, and hardens mechanical absence coverage; generic unknown-event handling remains generic and no compatibility boundary was added. Branch cargo-ci and two independent code-review runs passed; merged-main cargo-ci and the 78-test MCP suite pass."
+        },
+        {
+          "short_id": "dd268d0f",
+          "title": "Surface, documentation, and evidence",
+          "classification": "checkpoint",
+          "status": "done",
+          "note": "Completed after one container-level rework cycle. The first holistic review found the superseded profile_applied contract; focused remediation b5bb4b9c removed it. Fresh forced repo-validate and holistic-review now pass on the merged tree, with the reviewer confirming the command, aggregate event, adopter documentation, acceptance coverage, and clean cut satisfy the hard criterion."
+        }
+      ]
+    },
+    {
+      "wave_number": 23,
+      "issues": [
+        {
+          "short_id": "08883a21",
+          "title": "Document the profile manifest authoring contract",
+          "classification": "documentation",
+          "status": "done",
+          "note": "Completed after one lead-review rework. The canonical guide now includes a parser-checked v2 skeleton, strict field/declaration semantics for every family, the exact contribution templating allowlist, and links to the actual registry authorities without copying dogfood vocabulary. Docs mechanics and independent doc review pass with no findings."
+        }
+      ]
+    },
+    {
+      "wave_number": 24,
+      "issues": [
+        {
+          "short_id": "8bbe6557",
+          "title": "Remove unsupported embedded profile provenance",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Owner-approved Option A remediation completed on main at 71e55d82d. ProfileOrigin and ProfilePackageSource are directory-only; the embedded error, provenance exclusion scan, mutation-only graph route, and human/schema option are gone. Strict wire, live CommandSchema, structured MCP, and adversarial semantic guards pass. All required gates passed with zero review findings."
+        }
+      ]
+    }
+  ],
+  "created_during_execution": [
+    {
+      "short_id": "8bbe6557",
+      "title": "Remove unsupported embedded profile provenance",
+      "reason": "The final epic holistic review found that ownership-record work had reintroduced an embedded origin and bypass after the domain-agnostic package-source cutover removed all compiled profile packages and resolvers. The owner approved Option A: correct the epic to repository-directory packages and delete the unsupported residue. This directly repairs REQ-12 and the failed gate rather than expanding product capability."
+    },
+    {
+      "short_id": "08883a21",
+      "title": "Document the profile manifest authoring contract",
+      "reason": "The epic completion doc-review found that REQ-10's local authoring promise was not usable from adopter documentation: profiles.md told readers to create manifest.toml but neither documented nor linked the accepted versioned TOML shape. This is direct criterion repair, not expanded product scope. Wired directly into the epic before rerunning its completion reviews."
+    },
+    {
+      "short_id": "b5bb4b9c",
+      "title": "Remove the superseded profile_applied event contract",
+      "reason": "The final surface-story holistic review found that production emits only aggregate profile_lifecycle events while ProfileApplied/profile_applied remained in the typed event enum, generated catalog/schema, parser-specific marker handling, tests, and adopter documentation. This is a direct violation of dd268d0f's no-superseded-path criterion and @/inv/canonical-cutover, not optional follow-up scope. Wired as a dependency of dd268d0f before its re-review."
+    },
+    {
+      "short_id": "cf42d08b",
+      "title": "A deep package packs but cannot be published",
+      "reason": "Found reviewing 15cc28c5. publish_package_tree's CaptureBudget max_paths multiplier assumes a path shape the package model does not constrain, so a deep package packs but cannot be published; capture fails identically, placing it in the publication layer since 6a479c58. Filed at v1.1 initially; the invoker corrected that fixing bugs we find is our responsibility, not scope expansion, so it is now epic work at milestone:v1.0, wired 15cc28c5 -> cf42d08b -> f6a17e0d with the redundant story edge reduced."
+    },
+    {
+      "short_id": "5f71a48d",
+      "title": "A reject reason can leave the repository failing validation",
+      "reason": "Found by dogfooding: jit issue reject --reason writes the reason as a resolution: label, so a prose reason violates @/inv/label-format and leaves the repository failing jit validate and therefore the repo-validate gate. Recovery is blocked by two further defects: --remove-label exits 0 without removing a malformed label, and jit validate --fix reports no fixes needed while jit validate fails. Repaired by hand-editing the issue JSON plus jit recover. Not part of this epic; filed at milestone:v1.0 with no epic label - placing it under an epic is a planning call above the lead."
+    },
+    {
+      "short_id": "7793b8b7",
+      "title": "Shipped-v1 conversion counter test (rejected)",
+      "reason": "Rejected as obsolete: 9a81ab12 deleted both the process-global counter and the test asserting on it, and its REQ-03 required an authentication-once property that no longer exists."
+    },
+    {
+      "id": "acf49914",
+      "title": "Prove an in-place edit refreshes back into agreement",
+      "reason": "The epic's motivating loop had no end-to-end test; capture's half and apply's half were each covered, the join was not. Verified working against a built binary before filing.",
+      "wave": "after 96268a98, before dd268d0f"
+    },
+    {
+      "id": "5a3ecba0",
+      "title": "Refresh declared contributions from the repository on capture",
+      "reason": "Owner decision 2026-08-13: the refresh loop must cover every content class the repository authors. Contributions are the only such class capture cannot read, and editing one wedges whole-repository validation with no remedy. Regions and install-only assets are package-authored, so they have no repository-side value to read back and are excluded by the same principle.",
+      "wave": "before f6a17e0d",
+      "note": "Created while the lead's shell was inside the 96268a98 worktree, so it lives on that branch's .jit and reaches main with the merge."
+    },
+    {
+      "id": "0708d692",
+      "title": "The build gate decides on build-cache state instead of the tree",
+      "reason": "Owner decision 2026-08-13: fix the checker rather than keep re-running warm. Filed outside this epic under the v1.0 release container. Covers both the cold suite-duration false failure and the incremental-preflight failure on rust-analyzer's state; REQ-02 and REQ-04 exist so the fix cannot buy determinism by loosening the suite budget or the gate-run incremental ban.",
+      "epic": "v1-release"
+    }
+  ],
+  "escalations": [
+    {
+      "category": "blocker-outside-epic-and-shared-infrastructure",
+      "issue_id": "45cd8529-32f2-4695-888f-2cad3e73197d",
+      "status": "mitigated",
+      "summary": "The separate v1.0 validation implementation is committed and merged into the isolated Wave 1 candidate; final direct-main integration waits only for its lead-owned JIT gate state to be committed."
+    },
+    {
+      "category": "rework-exceeded-max-attempts",
+      "issue_id": "eac6ec13-2c8b-4249-9ed4-372416bca255",
+      "status": "resolved",
+      "summary": "The invoker authorized a targeted retry and reset the counter with explicit guidance that profile apply dry-run is part of the repeatable ordered-selector contract."
+    },
+    {
+      "category": "session-handoff-on-review-failure",
+      "issue_id": "eac6ec13-2c8b-4249-9ed4-372416bca255",
+      "status": "resolved",
+      "summary": "Session 2 handed off after the release smoke workflow exposed one stale dry-run consumer. A final authorized Luna xhigh repair updated that workflow and its acceptance test; all configured gates passed, and the exact merged main tree passed cargo-ci plus the MCP suite."
+    },
+    {
+      "category": "rework-exceeded-max-attempts",
+      "issue_id": "fc47a7bf-1e2a-43b1-8887-4546375c35c6",
+      "status": "resolved",
+      "summary": "After two substantive rework rounds produced a fully tested final commit, the lead Tier 2.5 sweep found one remaining stale neighbouring phrase at docs/reference/storage-format.md:67 ('minimal provenance record'). The invoker selected option 1 and authorized one narrowly targeted Luna xhigh retry."
+    },
+    {
+      "category": "rework-exceeded-max-attempts",
+      "issue_id": "cbcd9318-c7eb-41c1-a75e-055b0aa5c226",
+      "status": "resolved",
+      "summary": "After two rework rounds, exact cargo-ci passed at abea9028 but code-review found that the first successful apply of two equal contributors records shared ownership only in the later package record; the first record converges only on a second apply. The invoker selected option 1 and authorized one targeted Terra xhigh retry spanning command, initialization, and provenance boundaries without pulling Wave 7's transaction redesign forward."
+    },
+    {
+      "category": "architectural-decision-with-significant-trade-offs",
+      "issue_id": "cf42d08b-ce12-4038-987c-bbb0c0950fc8",
+      "status": "resolved",
+      "date": "2026-08-13",
+      "summary": "How to bound package-tree publication, raised as an open question in handoff-10. Three directions put to the owner: (A) cap path depth or length in the package model, (B) derive the budget from total path bytes, (C) remove the per-path budget entirely so the capture kernel needs none. The owner chose (C). The lead had recommended (A) and recorded the disagreement rather than re-litigating.",
+      "consequence": "cf42d08b's blast radius widens from commands/profile.rs to the shared capture kernel: CaptureBudget.max_paths (repository_state/image.rs:526-535), its two enforcement sites (image.rs:679-688 phase one, image.rs:797-808 close), roughly ten construction sites across repository_state/{mod,archive,initialize,export,profile_apply,image_plan_hash_property_tests}, storage/gate_runs.rs, document/reference.rs, commands/profile.rs, plus CaptureError::PathBudgetExceeded and any generated reference naming it.",
+      "residual_risk": "max_paths is a live guard, not dead weight. After removal the remaining dimensions are max_depth, max_listings, max_bytes. Listing-driven expansion stays bounded because RepositoryImage::close folds every listing child's name length into byte_count (image.rs:777-779, 832-833). Caller-enqueued fixed/discovered/pinned/linked_worktree paths are the dimension that may become unbounded: a zero-byte entry contributes nothing to byte_count. The worker was instructed to state the bounding argument per path source, to close any gap through a dimension derived from what the model constrains rather than a renamed path count, and to stop and report as blocking if the removal cannot be made safe. This is a trust boundary: capture reads manifest-declared targets, and under `jit profile add` the manifest arrives from outside the repository.",
+      "issue_description_untouched": "cf42d08b's Notes still say two directions were considered and neither chosen, and that the choice belongs with whoever owns the package model. That text predates the decision. Left unedited per lead invariant 4 (no issue scope change without the invoker's explicit approval); the decision reached the worker through the dispatch prompt instead. A reviewer reading only the issue will find the Notes understate the option space."
+    },
+    {
+      "date": "2026-08-13",
+      "question": "Does the edit-and-refresh loop have to cover every profile-owned content class in v1.0?",
+      "evidence": "Verified all four classes against a built binary. Live-source asset: capture+apply refreshes, validate clean. Install-only asset: capture no-op, apply conflicts. Managed region: capture no-op, apply silently discards the edit. Semantic contribution: capture no-op, apply and reconfigure both report 'unchanged', jit validate fails permanently with a profile-ownership rule error and --fix offers nothing.",
+      "owner_decision": "Cover all classes, but the owner challenged reading region bodies back since that content is generated. Region clobber ruled intended: regions are profile-owned territory the package re-renders.",
+      "lead_resolution": "The owner's principle generalizes: refresh applies where the REPOSITORY authors the content. Live-source assets (already works) and semantic contributions (5a3ecba0) qualify. Regions and install-only assets are package-authored - a region body is generated from the region source, and install-only content is adopter state the authoring repository holds in a different form, guarded by test_live_assets_exclude_install_only_adopter_state. Neither has a repository-side value to read back.",
+      "lead_correction": "The lead's own option text claimed that if the region clobber is intended then profile validate should stop reporting it, 'since nothing acts on that report'. That was wrong: jit profile apply re-renders the region and validate goes green, so the report is actionable and needs no change."
+    },
+    {
+      "date": "2026-08-13",
+      "question": "Should the three enforced budget constants (MAX_INTEGRATION_TARGETS=12, MAX_EXECUTABLE_BYTES=2 GiB, MAX_TEST_SUITE_SECONDS=30) be re-derived, and by whom? They cite the obsolete 73482aa1 study at multiple sites.",
+      "options_presented": "A: fold into 0708d692 before merge; B: separate issue under epic:v1-release (lead's recommendation); C: repoint citations only",
+      "owner_decision": "A \u2014 fold into 0708d692 before it merges.",
+      "lead_resolution": "Added REQ-06 to 0708d692 (owner-approved scope change): fresh measurement, stated headroom rule, derivation in one canonical current document (dev/benchmarks/rust-build-budgets/README.md), all current-justification sites repointed. Binding determination to the worker: constants may equal or tighten, never loosen without escalation. Dispatched a dedicated worker session 13."
+    },
+    {
+      "date": "2026-08-13",
+      "question": "Is the 3,168 ms cold margin on the suite budget (26,832 ms cold vs 30,000 ms, ~4.3 s first-run fixture construction inside the clock) acceptable for v1.0?",
+      "options_presented": "A: accept and record (lead's recommendation); B: move fixture construction outside the clock as follow-up",
+      "owner_decision": "A \u2014 accept and record.",
+      "lead_resolution": "Recorded in 0708d692's description and in the REQ-06 canonical budget document. Revisit only if a cold failure recurs."
+    },
+    {
+      "date": "2026-08-13",
+      "question": "Does 5a3ecba0 REQ-01's 'every contribution the manifest declares' bind literally, or scoped to declarations the applied-profile record claims for the package?",
+      "evidence": "Worker built the literal reading first: 19 lib tests failed, capture of jit-dogfood folded this repository's local config (real gate wiring, local script paths, projection paths) over the package's deliberate shipped values, and the published-package drift check became vacuous. Ownership scoping keeps the motivating trap closed because applying creates the record.",
+      "owner_decision": "Ownership-scoped reading binds; ratified via AskUserQuestion.",
+      "lead_resolution": "Ruling appended to the issue description. Worker's implementation stands; 'unowned' reporting state accepted."
+    },
+    {
+      "date": "2026-08-13",
+      "question": "REQ-07 failed three code-review rounds, each on a different budget: model-derived byte bounds cannot cover applied artifacts (adopter-supplied variable values, template-expanded targets). How should the agreement capture's bounds be settled?",
+      "options_presented": "A: unbound named-path payload reads, bound shape only (recommended); B: amend REQ-07 and derive ceilings from observed file sizes; C: A now plus a follow-up issue for observed-size ceilings",
+      "owner_decision": "A \u2014 unbound named-path reads.",
+      "lead_resolution": "Ruling appended to the issue description so the reviewer reads it as an owner ruling. Rework dispatched: byte ceilings removed from record and claimed-target reads with the listing's no-discovery documentation; shape bounds retained."
+    },
+    {
+      "date": "2026-08-13",
+      "category": "epic-success-criteria-conflict-with-completed-architecture",
+      "issue_id": "c639cfb5-8356-4c54-b45c-860064432560",
+      "status": "resolved",
+      "question": "Should the lifecycle contract follow the completed domain-agnostic extraction (repository-directory packages only) or reintroduce an embedded jit-dogfood package path?",
+      "evidence": "Final holistic-review run 13149c1f failed F1: c639cfb5 REQ-01, REQ-06, REQ-09, REQ-11, D-01, and D-02 still promise embedded profiles, but ff1bbada REQ-01/03/05 deliberately removed every compiled-in package, the compiled-in origin, and the fallback resolver. Current recorded_package rejects the provenance-only ProfileOrigin::Embedded variant at commands/profile.rs:2760-2764. Charter D-8 now specifies offline packages discovered from declared locations and two shipped package directories, not binary embedding.",
+      "options_presented": "A (recommended): owner-authorize a clean contract correction to repository-directory packages and a bounded remediation deleting the reintroduced provenance-only Embedded variant/error/tests; B: reintroduce a compiled-in package and embedded resolver across the complete lifecycle, which reverses ff1bbada and conflicts with domain-agnostic/canonical-cutover; C: amend criteria only while retaining the unsupported Embedded provenance token, which leaves the reviewer's REQ-12 finding open and is not recommended.",
+      "lead_recommendation": "A. It preserves the north star (create, refresh, share repository-local packages), the completed domain-agnostic extraction, and one resolver. Re-embedding is a substantial cross-container architectural reversal with no adopter benefit over the shipped repository-local package directories.",
+      "owner_decision": "A — correct the contract to repository-directory packages and remove the provenance-only embedded residue.",
+      "lead_resolution": "Updated c639cfb5 and eac6ec13 to remove the retired embedded premise, recorded directory-only package discovery as D-10, and created direct epic dependency 8bbe6557 for the clean-cut production/schema/test removal before the final gates rerun."
+    }
+  ],
+  "rework_counts": {
+    "f2ef652a": 2,
+    "eac6ec13": 2,
+    "474a90a8": 0,
+    "fc47a7bf": 2,
+    "cbcd9318": 2,
+    "9a9a4cfc": 2,
+    "9fad8581": 2,
+    "44ec7192": 0,
+    "9f493686": 2,
+    "7156f64b": 5,
+    "6a479c58": 1,
+    "15cc28c5": 2,
+    "0708d692": 1,
+    "5a3ecba0": 5,
+    "cb26de35": 1,
+    "acf49914": 1,
+    "b3d92595": 2,
+    "6574f951": 0,
+    "3dcce8a8": 1,
+    "d7558ef6": 0,
+    "8021d507": 0,
+    "b5bb4b9c": 0,
+    "dd268d0f": 1,
+    "08883a21": 1,
+    "c639cfb5": 2,
+    "8bbe6557": 0
+  },
+  "review_verdicts": [
+    {
+      "issue": "15cc28c5",
+      "round": 2,
+      "verdict": "FAIL",
+      "date": "2026-08-11",
+      "gates": {
+        "cargo-ci": "passed at bc956d3a (4545 tests, targets 11/12, 703s)",
+        "mcp-ci": "passed (3s)",
+        "security-review": "passed (precheck attestation)",
+        "code-review": "failed, 1 blocking + 1 advisory"
+      },
+      "finding": "F1 blocking high: package_archive.rs:515 admits a directory entry at any mode, and a test asserts a 0700 directory is accepted. Cites @/issue/15cc28c5/requirement/REQ-03 ('an archive entry with an unexpected mode is refused') and the linked threat model.",
+      "lead_error": "The worker disclosed this change proactively and the lead reviewed it and judged REQ-03 still met, reasoning that a directory entry has no declared mode to be unexpected against and no directory mode is ever published. The reviewer's literal reading governs: the criterion carves out no entry kind. Recorded as a lead misjudgement, not a worker defect. The lead did leave the question open for the gate rather than pre-closing it, which is why it was caught rather than shipped.",
+      "advisory": "F2 pre-existing: the publication budget's max_paths assumption. Already filed as cf42d08b and pulled into the epic at v1.0 by invoker decision; the reviewer independently reaching the same finding confirms that call. Explicitly out of scope for this issue."
+    },
+    {
+      "issue": "42c8c9c1",
+      "round": 1,
+      "verdict": "FAIL",
+      "date": "2026-08-11",
+      "gates": {
+        "repo-validate": "passed",
+        "holistic-review": "failed, 1 blocking finding"
+      },
+      "finding": "F1 medium blocking: profile_apply.rs:1836 still said a record may be 'replaced after an authenticated v1 conversion'. The v1 decoder and conversion were removed by 9a81ab12, so the statement was false. Cited @/issue/9a81ab12/requirement/REQ-05 and @/invariant/canonical-cutover.",
+      "resolution": "Fixed both instances of the class in one pass (5b05104f): profile_apply.rs:1836 and commands/profile.rs:1139, which carried the same stale 'authenticated'. package.rs:1059 legacy_v1_identity_hash inspected and kept - it is a cfg(test) oracle for the frozen package-manifest identity hash required by epic REQ-09, an unrelated subject.",
+      "note": "The finding I had flagged as the in-subject risk (fail-fast conflict reporting) was NOT raised by the independent reviewer, which supports the reconciliation judgement rather than overturning it."
+    },
+    {
+      "issue": "6a479c58",
+      "round": 1,
+      "verdict": "FAIL",
+      "date": "2026-08-11",
+      "gates": {
+        "cargo-ci": "passed (4528 tests; first attempt failed 142ms on leftover target incremental caches)",
+        "mcp-ci": "passed (64 unit + 13 integration)",
+        "code-review": "failed, 1 blocking finding"
+      },
+      "criteria": {
+        "REQ-01": "MET",
+        "REQ-02": "MET",
+        "REQ-03": "UNMET",
+        "REQ-04": "MET",
+        "REQ-05": "MET"
+      },
+      "finding": "F1 high blocking: read_confined checks a pathname (fs::canonicalize/:383, fs::symlink_metadata/:390) then reopens it (fs::read/:404). A concurrent swap to a symlink defeats both the symlink refusal and the undeclared-executable screening, since read_mode derives from the pre-check metadata. REQ-03 unmet; also @/inv/convention-convergence, since profile/package.rs already has the cap-std handle-anchored no-follow discipline.",
+      "accepted": "--source/--destination distinct from selectors (verified: profiles/jit-dogfood/assets holds no live/, so from_directory raises MissingContent and a path: selector cannot address a capture source); count/file_count pair."
+    },
+    {
+      "issue": "6a479c58",
+      "round": 2,
+      "verdict": "PASS",
+      "date": "2026-08-11",
+      "gates": {
+        "cargo-ci": "passed at fec3a45f (4531 tests, +3; integration-targets 11/12)",
+        "mcp-ci": "passed (64+13)",
+        "code-review": "passed, 0 findings \u2014 'the prior TOCTOU finding is remedied by the current no-follow descriptor read'"
+      },
+      "criteria": {
+        "REQ-01": "MET",
+        "REQ-02": "MET",
+        "REQ-03": "MET",
+        "REQ-04": "MET",
+        "REQ-05": "MET"
+      },
+      "tier_1_5": "F1 closed at HEAD, verified independently: the capture production source contains no fs::read/read_to_string/metadata/symlink_metadata/canonicalize/File::open, and does contain open_path_nofollow. No regression in prior criteria.",
+      "resolution": "read_confined now performs one handle-anchored no-follow open and derives kind, mode, and bytes from that single handle; the canonicalize+starts_with pre-check is deleted rather than demoted. The opener moved to crates/jit/src/profile/nofollow.rs, shared with package.rs, which shrank 66 lines; exactly one module under src/profile/ mentions _cap_fs_ext_follow.",
+      "merge": "merge commit on main; merged tree byte-identical to the gated tree fec3a45f over every path outside .jit/ and dev/active, and cargo-ci's declared inputs exclude .jit/gate-runs, .jit/issues, and .jit/events.jsonl."
+    },
+    {
+      "issue": "7156f64b",
+      "verdict": "PASS",
+      "round": 2,
+      "gates": {
+        "cargo-ci": "passed",
+        "mcp-ci": "passed",
+        "code-review": "passed"
+      },
+      "notes": "Round 1 code-review FAIL was a lead-caused scope error: the dispatch forbade documenting the commands in cli-commands.md, leaving them with no canonical home (@/charter/D-13). Lead wrote the reference entries; gate re-run passed."
+    },
+    {
+      "issue": "7156f64b",
+      "verdict": "PASS",
+      "round": 5,
+      "gates": {
+        "cargo-ci": "passed",
+        "mcp-ci": "passed",
+        "code-review": "passed"
+      },
+      "notes": "Five code-review rounds. R1 docs home (lead scope error). R2 aggregate target list cloned per entry. R3 repeat occurrence listed targets it does not publish. R4 schema prose stated apply's entry-set rule for all three commands. Root cause across R2-R4: changing the rehearsal entry-set shape invalidates every statement describing it, and findings were supplied one at a time. Closed by a worker-authored field-by-occurrence-shape matrix and a SelectionObservation trait that states 'publishes nothing' once per answer type."
+    },
+    {
+      "issue": "9a81ab12",
+      "round": 1,
+      "verdict": "PASS",
+      "date": "2026-08-11",
+      "gates": {
+        "cargo-ci": "passed on a clean tree at 3a77038e (4516 tests; provenance 3/3, fixture 1528 files = exactly two fewer; targets 11/12)",
+        "code-review": "passed, 0 findings"
+      },
+      "criteria": {
+        "REQ-01": "MET",
+        "REQ-02": "MET",
+        "REQ-03": "MET",
+        "REQ-04": "MET",
+        "REQ-05": "MET"
+      },
+      "evidence": "Residual grep for shipped_v1|ShippedV1|converted_records|conversion_count outside .jit is empty. REQ-02 is pinned by test_ordinary_profile_readers_reject_an_undecodable_record_with_record_and_profile (commands/profile.rs:3200), which asserts the typed downcast, the exact message naming record path and profile id, and that resolve/list/show/plan all reject. REQ-03 verified by the removal of the second capture_proposed_base and the migration overlay. REQ-04 verified: no static conversion counter survives; remaining statics are unrelated temp-name and retention-id counters.",
+      "worker": "codex gpt-5.6-luna (workspace-write sandbox)"
+    },
+    {
+      "issue_id": "fc47a7bf-1e2a-43b1-8887-4546375c35c6",
+      "reviewed_commit": "7e7103f992e3fa24728e8febe42cf0311b6b30c0",
+      "merged_commit": "973f716d861b4f61c0694bc0cf301f44e4829c10",
+      "verdict": "pass",
+      "gate_status": {
+        "cargo-ci": "passed",
+        "code-review": "passed"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "F1",
+          "status": "closed",
+          "evidence": "crates/jit/src/commands/validate.rs:915"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "met",
+        "REQ-02": "met",
+        "REQ-03": "met",
+        "REQ-04": "met",
+        "REQ-05": "met",
+        "REQ-06": "met"
+      },
+      "stale_narrative_sweep": "zero matches",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "no issues found",
+      "reviewed_at": "2026-08-09T14:21:01Z"
+    },
+    {
+      "issue_id": "cbcd9318-c7eb-41c1-a75e-055b0aa5c226",
+      "reviewed_commit": "406e22b9732b7a1f3de4871b1bd64fba7c76a4e3",
+      "verdict": "fail",
+      "gate_status": {
+        "cargo-ci": "passed",
+        "code-review": "failed"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "F1",
+          "status": "open",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:640"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "unmet in production",
+        "REQ-02": "unmet in production",
+        "REQ-03": "unmet in production",
+        "REQ-04": "unmet in production"
+      },
+      "stale_narrative_sweep": "no actionable stale product narrative",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "canonical contribution identity derives from unstable Debug spellings",
+      "reviewed_at": "2026-08-09T14:57:30Z"
+    },
+    {
+      "issue_id": "cbcd9318-c7eb-41c1-a75e-055b0aa5c226",
+      "reviewed_commit": "97a9c19d0f6d3026729f17b972c2a187b4a543b5",
+      "verdict": "fail",
+      "gate_status": {
+        "cargo-ci": "failed",
+        "code-review": "not rerun after cargo failure"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "F1",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:855"
+        },
+        {
+          "round": 1,
+          "id": "lead-F2",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:77"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "met",
+        "REQ-02": "unmet: repeatable conflicting selectors publish the first package before rejecting the second",
+        "REQ-03": "unmet: unchanged shared owners cannot re-contribute after ownership expansion because the existing record is rejected",
+        "REQ-04": "met"
+      },
+      "stale_narrative_sweep": "no actionable stale product narrative; current research correctly still describes sequential publication",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "cargo-ci exposed declaration-order regression; three new production unreachable/expect panic sites violate repository guidance",
+      "reviewed_at": "2026-08-09T15:47:00Z"
+    },
+    {
+      "issue_id": "cbcd9318-c7eb-41c1-a75e-055b0aa5c226",
+      "reviewed_commit": "abea9028f337f7679eb12e672439a8266c83e117",
+      "evidence_commit": "4228d655",
+      "verdict": "fail",
+      "gate_status": {
+        "cargo-ci": "passed",
+        "code-review": "failed"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "F1",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:960"
+        },
+        {
+          "round": 1,
+          "id": "lead-F2",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:77"
+        },
+        {
+          "round": 2,
+          "id": "lead-selector-order",
+          "status": "closed for conflict preflight",
+          "evidence": "crates/jit/src/commands/profile.rs:606"
+        },
+        {
+          "round": 2,
+          "id": "lead-record-convergence",
+          "status": "partially closed; reapplication no longer conflicts, but first-apply ownership remains incomplete",
+          "evidence": "crates/jit/tests/cli_repo_workflow/profile_cli_tests.rs:351"
+        },
+        {
+          "round": 2,
+          "id": "lead-declaration-order",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:326"
+        },
+        {
+          "round": 2,
+          "id": "lead-panic-sites",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:347"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "unmet: first apply leaves the earlier package record without the stable shared owner set",
+        "REQ-02": "met for profile apply conflict preflight",
+        "REQ-03": "met for per-identity composition and self-replacement",
+        "REQ-04": "met"
+      },
+      "stale_narrative_sweep": "no actionable stale product narrative; option-analysis prose remains historical context",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "initialization and the public package-closure application path also remain sequential without whole-selection contribution preflight",
+      "reviewed_at": "2026-08-09T16:26:00Z"
+    },
+    {
+      "issue_id": "cbcd9318-c7eb-41c1-a75e-055b0aa5c226",
+      "reviewed_commit": "a7746277",
+      "evidence_commit": "5d1ee848",
+      "merged_commit": "c8d8d99b1c69fd4ef448af6bc1979621fe8c7689",
+      "verdict": "pass",
+      "gate_status": {
+        "cargo-ci": "passed",
+        "code-review": "passed"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "F1",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/initialize.rs:837"
+        },
+        {
+          "round": 1,
+          "id": "lead-F2",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:77"
+        },
+        {
+          "round": 2,
+          "id": "lead-selector-order",
+          "status": "closed",
+          "evidence": "crates/jit/src/commands/profile.rs:630"
+        },
+        {
+          "round": 2,
+          "id": "lead-record-convergence",
+          "status": "closed",
+          "evidence": "crates/jit/tests/cli_repo_workflow/profile_cli_tests.rs:351"
+        },
+        {
+          "round": 2,
+          "id": "lead-declaration-order",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:326"
+        },
+        {
+          "round": 2,
+          "id": "lead-panic-sites",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:347"
+        },
+        {
+          "round": 3,
+          "id": "F1",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:760"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "met: equal definitions record all sorted owners on the first ordinary, closure, and initialization operation",
+        "REQ-02": "met: differing definitions preflight as an order-independent conflict before publication",
+        "REQ-03": "met: composition and replacement operate per semantic identity without self-conflict",
+        "REQ-04": "met: conflicts identify packages, semantic identity, and repository ownership"
+      },
+      "stale_narrative_sweep": "zero actionable stale product assertions; active research matches are historical option analysis",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "ordinary repeatable-selector apply, public dependency-closure apply, and profiled initialization share the same scoped ownership context without pulling forward Wave 7's aggregate transaction",
+      "post_merge_validation": "exact merged-main cargo-ci passed in gate run 2fd99ed6-b428-4428-8e7c-57e43c2367f9; MCP server 64 unit and 13 integration tests passed",
+      "reviewed_at": "2026-08-09T17:58:15Z"
+    },
+    {
+      "issue_id": "9a9a4cfc-38a1-42e4-94bd-6dd15cd46944",
+      "reviewed_commit": "uncommitted worktree at 2eb0dcbd",
+      "verdict": "fail",
+      "gate_status": {
+        "cargo-ci": "pending",
+        "code-review": "pending"
+      },
+      "prior_findings": [],
+      "criteria": {
+        "REQ-01": "unmet: asset bases can fingerprint pre-projection bytes rather than the published target and managed identities do not match the frozen target-plus-region-id contract",
+        "REQ-02": "unmet: ordinary managed-region adoption and retained-claim continuity are not represented",
+        "REQ-03": "unmet: the shipped CLI rejects v1 before the boundary, the final session lacks the pinned captures, and the decoder/converter runs repeatedly instead of once",
+        "REQ-04": "met: effective configuration continues to load registries rather than record claims"
+      },
+      "stale_narrative_sweep": "one stale target_hashes-era record docstring remains at crates/jit/src/repository_state/profile_apply.rs:1942",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "actual migration reachability, same-profile replacement, filename/id coherence, ambiguous region markers, claim uniqueness/typed identity, public wire-type reachability, and one vacuous event assertion require one cumulative rework pass",
+      "reviewed_at": "2026-08-09T22:31:39+03:00"
+    },
+    {
+      "issue_id": "9a9a4cfc-38a1-42e4-94bd-6dd15cd46944",
+      "reviewed_commit": "d2b4448fff4f5e5a1a0f39bf977b4cd72811d659",
+      "verdict": "fail",
+      "gate_status": {
+        "cargo-ci": "pending",
+        "code-review": "pending"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "lead-mutation-routing",
+          "status": "partially closed: direct package apply is mutation-aware, but CLI source loading and profiled init still use ordinary graph resolution",
+          "evidence": "crates/jit/src/commands/profile.rs:743"
+        },
+        {
+          "round": 1,
+          "id": "lead-held-session-evidence",
+          "status": "closed for direct package apply",
+          "evidence": "crates/jit/src/commands/profile.rs:1224"
+        },
+        {
+          "round": 1,
+          "id": "lead-single-conversion",
+          "status": "closed for direct package apply",
+          "evidence": "crates/jit/src/commands/profile.rs:1265"
+        },
+        {
+          "round": 1,
+          "id": "lead-final-asset-base",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:1119"
+        },
+        {
+          "round": 1,
+          "id": "lead-managed-retention",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:1314"
+        },
+        {
+          "round": 1,
+          "id": "lead-record-canonicality",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:943"
+        },
+        {
+          "round": 1,
+          "id": "lead-region-evidence",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/shipped_v1_record.rs:475"
+        },
+        {
+          "round": 1,
+          "id": "lead-public-wire-and-stale-tests",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/mod.rs:190"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "unmet: current v2 records carry sorted unique typed claims, provenance, compatibility, and resolved public variables, but the exported record id remains an unconstrained String",
+        "REQ-02": "met: semantic, asset, and managed-region claims derive and preserve retained repository baselines",
+        "REQ-03": "unmet: CLI profile apply source loading and every profiled-init resolution path reject v1/Embedded provenance before conversion; initialization also carries no migration map or same-delta migration actions, and duplicate-member rejection needs explicit v1/v2 regression proof",
+        "REQ-04": "met: ownership records remain provenance and effective values load from registries"
+      },
+      "stale_narrative_sweep": "zero actionable matches; target_hashes remains only in the isolated v1 boundary and current audit-event inputs",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "the unconditional second base capture when no legacy candidate exists also regresses the final-closure race test; reuse the first capture on the ordinary path rather than weakening the concurrency assertion. The final rework must also type AppliedProfileRecord.id as ProfileId and prove both strict record wires reject duplicate JSON members.",
+      "reviewed_at": "2026-08-09T23:19:00+03:00"
+    },
+    {
+      "issue_id": "9a9a4cfc-38a1-42e4-94bd-6dd15cd46944",
+      "reviewed_commit": "78752b83ca0d4feec35618d205db0da9ac6c61f0",
+      "merged_commit": "56d354296beece0c6388ab6257e870ee563c728e",
+      "verdict": "pass",
+      "gate_status": {
+        "cargo-ci": "passed",
+        "code-review": "passed"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "lead-mutation-routing",
+          "status": "closed across direct apply, source apply, CLI init prevalidation, and profiled init",
+          "evidence": "crates/jit/src/commands/profile.rs:745; crates/jit/src/commands/init.rs:139"
+        },
+        {
+          "round": 1,
+          "id": "lead-held-session-evidence",
+          "status": "closed across direct apply and profiled init",
+          "evidence": "crates/jit/src/commands/profile.rs:1244; crates/jit/src/commands/init.rs:218"
+        },
+        {
+          "round": 1,
+          "id": "lead-single-conversion",
+          "status": "closed: each mutation authenticates once into one immutable conversion map",
+          "evidence": "crates/jit/src/commands/profile.rs:1289; crates/jit/src/commands/init.rs:268"
+        },
+        {
+          "round": 1,
+          "id": "lead-final-asset-base",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:1120"
+        },
+        {
+          "round": 1,
+          "id": "lead-managed-retention",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:1315"
+        },
+        {
+          "round": 1,
+          "id": "lead-record-canonicality",
+          "status": "closed: record identity is typed and claim identities are unique",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:926; crates/jit/src/repository_state/profile_apply.rs:943"
+        },
+        {
+          "round": 1,
+          "id": "lead-region-evidence",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/shipped_v1_record.rs:472"
+        },
+        {
+          "round": 1,
+          "id": "lead-public-wire-and-stale-tests",
+          "status": "closed, including explicit duplicate-member rejection on both current and migration wires",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:2601; crates/jit/src/repository_state/shipped_v1_record.rs:645"
+        },
+        {
+          "round": 2,
+          "id": "lead-init-co-publication",
+          "status": "closed: migrated records join initialization's one recoverable delta",
+          "evidence": "crates/jit/src/repository_state/initialize.rs:540"
+        },
+        {
+          "round": 2,
+          "id": "lead-no-candidate-recapture",
+          "status": "closed: the ordinary path reuses its first captured base",
+          "evidence": "crates/jit/src/commands/profile.rs:1275"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "met: the strict v2 provenance record carries typed package identity, origin, version and compatibility, public resolved inputs, and sorted unique domain-separated ownership claims over final published bases",
+        "REQ-02": "met: semantic, asset, and managed-region claims preserve retain-if-unowned for adopted or migrated repository baselines",
+        "REQ-03": "met: only the named shipped-v1 mutation boundary authenticates and converts the pinned historical image once, while ordinary readers remain v2-only and conversion writes co-publish in the held mutation transaction",
+        "REQ-04": "met: records remain provenance-only and effective configuration continues to come from registries"
+      },
+      "stale_narrative_sweep": "zero actionable stale assertions; remaining v1 and target_hashes mentions are confined to the named historical migration boundary and historical workflow evidence",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "all direct-apply, source-apply, and profiled-init routes preserve strict ordinary reads while giving the single shipped-record migrator an authenticated mutation-only path; no Wave 7 aggregate transaction design was pulled forward",
+      "gate_evidence": "cargo-ci run 628e2db5-17da-4c0a-9043-5814df3286ef passed 4482 tests with zero failures plus fmt, clippy, provenance, build-budget, and incremental checks; code-review run db603bcd-6035-401d-a1df-07ed2a0dfa66 passed with zero findings",
+      "post_merge_validation": "exact merged-main cargo-ci run 33dfdb02-e50f-4d45-a6f2-aa9eb938f676 passed at 56d35429; the preceding 543f46e7 hygiene-only run stopped before CI on a non-empty local incremental cache; MCP passed 64 unit and 13 integration tests against the exact merged binary",
+      "reviewed_at": "2026-08-10T00:06:38+03:00"
+    },
+    {
+      "issue_id": "9fad8581-0ce0-4f26-af9d-55425e2a5a9e",
+      "reviewed_commit": "2afccc3a15bac33966f840c305cc7a12e8fd4de1",
+      "verdict": "fail",
+      "gate_status": {
+        "cargo-ci": "failed",
+        "code-review": "not run after cargo failure"
+      },
+      "prior_findings": [],
+      "criteria": {
+        "REQ-01": "unmet: the aggregate reducer drops non-write actions, including deletion of obsolete default schemas",
+        "REQ-02": "unmet: a transaction assembled without every candidate action cannot certify the complete prior-or-complete-new repository invariant",
+        "REQ-03": "unmet: a required coupled schema repair publishes bytes but every package result is reported unchanged",
+        "REQ-04": "met: the per-package publication entry point and old request variant are absent",
+        "REQ-05": "met: focused profiled initialization without Git passes"
+      },
+      "stale_narrative_sweep": "stale sequential/per-package-publication wording remains in profile_apply.rs comments and the active research/plan baseline",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "preserve and rebase every non-event candidate action rather than only WriteFile, attribute coupled materialization changes to an applied package, and add aggregate obsolete-schema deletion coverage",
+      "gate_evidence": "cargo-ci run 7c70c397-bcf6-43f6-b254-9d631ac5dc2e failed only profile_cli_tests::test_profile_reapply_repairs_missing_and_stale_default_schemas_before_no_op; fmt, clippy, provenance, build-budget, and incremental checks passed",
+      "reviewed_at": "2026-08-10T02:30:57+03:00"
+    },
+    {
+      "issue_id": "9fad8581-0ce0-4f26-af9d-55425e2a5a9e",
+      "reviewed_commit": "c2dc662af5e932827b455bc98b33f0fc3232762c",
+      "verdict": "fail",
+      "gate_status": {
+        "cargo-ci": "failed",
+        "code-review": "not run after cargo failure"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "lead-action-completeness",
+          "status": "closed: both aggregate folds preserve and rebase all repository action variants",
+          "evidence": "crates/jit/src/repository_state/initialize.rs:879; crates/jit/src/repository_state/initialize.rs:1214"
+        },
+        {
+          "round": 1,
+          "id": "lead-coupled-status",
+          "status": "closed for aggregate application; still open on the legacy single-profile initialization derivation",
+          "evidence": "crates/jit/src/repository_state/mod.rs:655; crates/jit/src/commands/init.rs:361"
+        },
+        {
+          "round": 1,
+          "id": "lead-stale-narrative",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:1049; dev/active/c639cfb5-jit-profiles-complete/plan.md:29"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "met for aggregate application and multi-profile initialization",
+        "REQ-02": "met: action-complete plans publish through one recoverable session and the obsolete-schema failure regression preserves the prior state",
+        "REQ-03": "unmet: a one-package initialization publishes but reports every repeated selector occurrence unchanged",
+        "REQ-04": "met: structural search finds no per-package publication entry or old request variant",
+        "REQ-05": "met: focused no-Git acceptance passes"
+      },
+      "stale_narrative_sweep": "zero actionable current assertions; remaining matches are historical review/planning evidence or accurate negative structural claims",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "the legacy single-profile initialization derivation does not populate applied_profiles and does not attribute coupled-only default-rule/schema repairs to profile_changed",
+      "gate_evidence": "cargo-ci run 62f77d1e-ad8c-4a0f-aa6a-5f278478d664 failed only commands::init::tests::test_fresh_profile_init_preserves_repeated_root_occurrences_in_order; 2515 tests, fmt, clippy, provenance, build-budget, and incremental checks otherwise passed",
+      "reviewed_at": "2026-08-10T03:04:49+03:00"
+    },
+    {
+      "issue_id": "9fad8581-0ce0-4f26-af9d-55425e2a5a9e",
+      "reviewed_commit": "e858d15f4de640f25e54b443d85bde9e5840d143",
+      "verdict": "pass",
+      "gate_status": {
+        "cargo-ci": "passed",
+        "code-review": "passed"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "lead-action-completeness",
+          "status": "closed: aggregate application and profiled initialization preserve and rebase every action variant",
+          "evidence": "crates/jit/src/repository_state/initialize.rs:814; crates/jit/src/repository_state/initialize.rs:1149"
+        },
+        {
+          "round": 1,
+          "id": "lead-coupled-status",
+          "status": "closed across aggregate application and all profiled initialization selections",
+          "evidence": "crates/jit/src/repository_state/mod.rs:655; crates/jit/src/commands/init.rs:1499"
+        },
+        {
+          "round": 1,
+          "id": "lead-stale-narrative",
+          "status": "closed",
+          "evidence": "crates/jit/src/repository_state/profile_apply.rs:1049; dev/active/c639cfb5-jit-profiles-complete/c639cfb5-research.md:283"
+        },
+        {
+          "round": 2,
+          "id": "lead-single-profile-init",
+          "status": "closed: every profiled init uses the aggregate derivation and the dead per-profile path is removed",
+          "evidence": "crates/jit/src/repository_state/initialize.rs:613; crates/jit/src/commands/init.rs:1499"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "met: every selected closure is planned once and published through at most one recovered session apply",
+        "REQ-02": "met: failure injection proves repository bytes, records, and audit state remain complete-old and retry converges to complete-new",
+        "REQ-03": "met: exact reapplication is a complete no-op while coupled-only repairs are attributed to the responsible profile",
+        "REQ-04": "met: one aggregate request and publication path remain; the old per-package entry and single-profile init derivation are removed",
+        "REQ-05": "met: focused no-Git initialization and application evidence passes"
+      },
+      "stale_narrative_sweep": "zero actionable current assertions; remaining sequential/per-package matches are historical evidence, archived material, or accurate negative structural claims",
+      "deferred_items_audit": "no linked documents",
+      "holistic_review": "application and initialization now share the same action-complete aggregate plan, per-profile change attribution, recovered session, migration closure, and no-op semantics without pulling Wave 8 event redesign forward",
+      "gate_evidence": "cargo-ci run 24df6448-e87b-4176-891d-2b9457f970ba passed 4490 tests with zero failures plus fmt, clippy, provenance, build-budget, and incremental checks; code-review run 9ce97fbf-0842-47ff-9d95-2048e0c2d502 passed with zero findings",
+      "reviewed_at": "2026-08-10T03:35:47+03:00"
+    },
+    {
+      "issue_id": "9f493686-82b8-40cd-889c-3821c1066c59",
+      "reviewed_commit": "28e8ca646208dd00a659951a04d646a5e5e06e66",
+      "verdict": "fail",
+      "gate_status": {
+        "cargo-ci": "failed",
+        "code-review": "not run after cargo failure"
+      },
+      "prior_findings": [],
+      "criteria": {
+        "REQ-01": "production behavior met, but four integration assertions still expected one legacy event per package or erased operation identity",
+        "REQ-02": "met by focused no-op and rehearsal coverage",
+        "REQ-03": "met: canonical variable names and source kinds are recorded without resolved values or rendered content",
+        "REQ-04": "met: shipped-record conversions are carried by the encountering lifecycle event",
+        "REQ-05": "met in production; historical decode fixtures remain"
+      },
+      "stale_narrative_sweep": "production constructor search was clean; four stale integration assertions remained",
+      "deferred_items_audit": "no linked documents; adopter lifecycle prose is explicitly owned by Wave 15 issue b3d92595",
+      "holistic_review": "update the stale integration contract to preserve aggregate event count, stable profile order, and initialize-versus-apply operation identity",
+      "gate_evidence": "cargo-ci run ed4e32c4-2ce4-4c71-9422-8dd9cf314ccd failed four profile CLI/acceptance assertions; fmt, clippy, provenance, build-budget, and incremental checks passed",
+      "reviewed_at": "2026-08-10T08:11:28Z"
+    },
+    {
+      "issue_id": "9f493686-82b8-40cd-889c-3821c1066c59",
+      "reviewed_commit": "7e1dbbbd9a6a45ae71cb640c5ea1e11df519de4f",
+      "verdict": "fail",
+      "gate_status": {
+        "cargo-ci": "passed",
+        "code-review": "failed"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "lead-integration-contract",
+          "status": "closed: integration tests assert one aggregate lifecycle event, stable profile order, and requested operation identity",
+          "evidence": "crates/jit/tests/cli_repo_workflow/profile_acceptance_tests.rs; crates/jit/tests/cli_repo_workflow/profile_cli_tests.rs"
+        },
+        {
+          "round": 2,
+          "id": "F1",
+          "status": "open: upgraded, reconfigured, and unchanged-in-changed-aggregate classifier branches lack direct coverage",
+          "evidence": "crates/jit/src/repository_state/initialize.rs"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "behavior met, but three required per-profile status branches lack direct regression coverage",
+        "REQ-02": "met",
+        "REQ-03": "met",
+        "REQ-04": "met",
+        "REQ-05": "met"
+      },
+      "stale_narrative_sweep": "zero live legacy constructors; remaining ProfileApplied uses are historical decoder/catalog fixtures",
+      "deferred_items_audit": "no linked documents; adopter lifecycle prose is explicitly owned by Wave 15 issue b3d92595",
+      "holistic_review": "add the smallest direct semantic regression for every required existing-profile lifecycle status",
+      "gate_evidence": "cargo-ci run 595f3e7b-8011-4f34-9145-457375e9fc1b passed; code-review run d422cf7b-fdc9-4da3-bf33-2f5fb5f7be20 failed one coverage finding",
+      "reviewed_at": "2026-08-10T08:38:47Z"
+    },
+    {
+      "issue_id": "9f493686-82b8-40cd-889c-3821c1066c59",
+      "reviewed_commit": "765bafce0a425a8afa2e68813aca186fb0b4a488",
+      "merged_commit": "9a10b933",
+      "verdict": "pass",
+      "gate_status": {
+        "cargo-ci": "passed",
+        "code-review": "passed"
+      },
+      "prior_findings": [
+        {
+          "round": 1,
+          "id": "lead-integration-contract",
+          "status": "closed",
+          "evidence": "crates/jit/tests/cli_repo_workflow/profile_acceptance_tests.rs; crates/jit/tests/cli_repo_workflow/profile_cli_tests.rs"
+        },
+        {
+          "round": 2,
+          "id": "F1",
+          "status": "closed: one direct classifier regression covers upgraded, reconfigured, and unchanged profiles inside a changed aggregate",
+          "evidence": "crates/jit/src/repository_state/initialize.rs::tests::test_profile_lifecycle_profile_classifies_changed_existing_profiles"
+        }
+      ],
+      "criteria": {
+        "REQ-01": "met: one changed aggregate emits one operation-named event with stable per-profile installed, unchanged, reconfigured, or upgraded outcomes",
+        "REQ-02": "met: rehearsals and complete no-ops append no event",
+        "REQ-03": "met: canonical variable names and source kinds are recorded without values or rendered content",
+        "REQ-04": "met: shipped-format conversions are listed inside the encountering operation",
+        "REQ-05": "met: no production legacy event constructor or append remains, while historical logs still decode"
+      },
+      "stale_narrative_sweep": "zero live legacy constructors; the canonical adopter profile reference remains intentionally deferred to its Wave 15 documentation issue",
+      "deferred_items_audit": "no linked documents; b3d92595 owns the canonical adopter lifecycle rewrite after the command surface stabilizes",
+      "holistic_review": "aggregate event construction, torn-tail certification, materialization, initialization/application parity, variable redaction, stable ordering, migration reporting, historical decode, and integration contracts are coherent",
+      "gate_evidence": "cargo-ci run c988f514-a975-44eb-aa43-6d885e8522b7 passed the full workspace plus fmt, clippy, provenance, build-budget, and incremental checks; code-review run c2f4b2a4-7d8f-49b9-91d8-7eaba3c4b411 passed with zero findings",
+      "reviewed_at": "2026-08-10T08:58:00Z"
+    },
+    {
+      "issue_id": "44ec7192-f3bd-470a-bc6b-a20f6362230e",
+      "reviewed_commit": "1a6f8416d57bf43abdcb735967d5e2b5d1380dfa",
+      "merged_commit": "47083065",
+      "verdict": "pass",
+      "gate_status": {
+        "cargo-ci": "passed",
+        "code-review": "passed"
+      },
+      "prior_findings": [],
+      "criteria": {
+        "REQ-01": "met: a target still matching its recorded base updates to the candidate",
+        "REQ-02": "met: divergence reports target, typed owner, base/current/candidate fingerprints and publishes nothing",
+        "REQ-03": "met: stopped shared claims retain content and surviving owners",
+        "REQ-04": "met: only unchanged, solely-owned, unretained stopped assets delete; changed, shared, and adopted content remains",
+        "REQ-05": "met: changed packages reapply, rewrite records, and preserve unowned repository content"
+      },
+      "stale_narrative_sweep": "current implementation has no write-once rejection path; motivating write-once prose remains historical planning context, while adopter lifecycle prose is owned by Wave 15",
+      "deferred_items_audit": "no linked documents; b3d92595 owns final adopter-facing lifecycle prose",
+      "holistic_review": "the pure exhaustive decision table reuses the canonical claim fingerprint, production aggregate planning applies safe updates/deletions atomically, conflict mapping remains typed and actionable, and lifecycle-event integration is clean",
+      "gate_evidence": "cargo-ci run 6b7af235-68b1-444d-b224-1d3095dedf5a passed the combined Wave 8 workspace plus fmt, clippy, provenance, build-budget, and incremental checks; code-review run 7c5630d1-6af1-4a09-8ad2-24132e4f5d52 passed with zero findings. Run 561e0edb-7efa-4687-8435-eda4a597b987 is retained but excluded because it reused another worktree's Cargo target.",
+      "reviewed_at": "2026-08-10T09:17:00Z"
+    },
+    {
+      "issue": "15cc28c5",
+      "round": 3,
+      "verdict": "PASS",
+      "date": "2026-08-11",
+      "gates": {
+        "cargo-ci": "passed at 45693c86 (4545 tests, targets 11/12, 742 s incl. flock wait)",
+        "mcp-ci": "passed (3 s)",
+        "security-review": "passed (precheck attestation)",
+        "code-review": "passed, 0 blocking; 1 advisory pre-existing finding naming cf42d08b"
+      },
+      "criteria": {
+        "REQ-01": "MET",
+        "REQ-02": "MET",
+        "REQ-03": "MET",
+        "REQ-04": "MET",
+        "REQ-05": "MET"
+      },
+      "resolution": "Directory and metadata entry modes now reach require_entry_mode (package_archive.rs:620) alongside manifest-declared file modes - three call sites, one comparison. The metadata-mode defect was found by the demanded whole-class sweep and had been cited by no reviewer.",
+      "merged_tree": "main's comment fix and the worker's changes both touched commands/profile.rs and auto-merged without conflict; the merged tree passed cargo-ci independently (4545 tests, 735 s), which is the only check that observes the combination."
+    },
+    {
+      "issue": "42c8c9c1",
+      "round": 2,
+      "verdict": "PASS",
+      "date": "2026-08-11",
+      "gates": {
+        "repo-validate": "passed",
+        "holistic-review": "passed, 0 findings (132 s)"
+      },
+      "criteria": {
+        "REQ-01": "MET"
+      },
+      "resolution": "Round 1 failed on a stale code comment describing a removed v1 conversion; fixed both instances of that class (profile_apply.rs:1836, commands/profile.rs:1139) and kept package.rs:1059's cfg(test) oracle, which serves the frozen package-manifest hash epic REQ-09 requires.",
+      "note": "The fail-fast conflict-reporting pitfall the lead reconciled as in-subject-but-not-a-violation was not raised by the independent reviewer in either round, supporting that judgement."
+    },
+    {
+      "issue": "96268a98",
+      "round": 1,
+      "verdict": "FAIL",
+      "date": "2026-08-13",
+      "gates": {
+        "cargo-ci": "passed at e9bf61b06 (4507 tests, suite 22,231-22,431 ms warm)",
+        "code-review": "failed, 1 blocking finding (207 s)"
+      },
+      "criteria": {
+        "REQ-01": "UNMET - semantic identities absent from the report and unreachable (composition aborts)",
+        "REQ-02": "MET for file targets, UNMET for identities",
+        "REQ-03": "MET in shape (one decision, two callers) but only over the file half",
+        "REQ-04": "MET"
+      },
+      "findings": [
+        "F1 (reviewer, blocking): report exposes file targets only; ContributionCompositionConflict aborts composition at profile_apply.rs:1987 before a plan exists, so a semantic conflict can never be reported. Worker had classified this as an interpretation of REQ-01's 'identities'; reading rejected per lead-review-protocol No-argue discipline.",
+        "F2 (lead): REQ-02's unowned/owned distinction and owner naming must extend to identities.",
+        "F3 (lead): difference.rs module doc claims report and publication 'cannot disagree'; true only of the file half until F1 lands.",
+        "F4 (lead): the surviving-region-owner change (Retain instead of Remove) alters REQ-07's removal rule and is documented in prose with no test pinning it."
+      ],
+      "note": "Stale-narrative sweep clean. No linked docs, so the deferred-items tier is n/a. First code-review run, so no regression tier."
+    },
+    {
+      "issue": "96268a98",
+      "round": 2,
+      "verdict": "PASS",
+      "date": "2026-08-13",
+      "gates": {
+        "cargo-ci": "passed at 4aa9e613e (4512 tests, suite 22,546 ms warm, derivation executed, 25 s)",
+        "code-review": "passed (277 s, derivation executed, 0 findings)"
+      },
+      "criteria": {
+        "REQ-01": "MET - identities reported beside file targets in jit profile validate's spelling; verified by running the rebuilt binary",
+        "REQ-02": "MET - 'claimed by no package' vs 'claimed by demo' observed on the same declaration before and after apply",
+        "REQ-03": "MET - profile_target_decisions and profile_contribution_decisions each have exactly two callers, the report and ensure_publishable_targets",
+        "REQ-04": "MET - diff on an unapplied path: selector reports create decisions"
+      },
+      "regression_table": [
+        {
+          "finding": "F1 report omits semantic identities; composition aborts",
+          "status": "closed",
+          "evidence": "ContributionCompositionConflict, both ContributionComposition error variants, profile_composition_error and preflight_profile_contributions absent from the tree; compose_profile_contributions returns a decision map (profile_apply.rs:2110)"
+        },
+        {
+          "finding": "F2 owners must extend to identities",
+          "status": "closed",
+          "evidence": "ProfileContributionChange.owners (application.rs:276) documents empty=repository-owned, many=shared"
+        },
+        {
+          "finding": "F3 module doc claims what is true of the file half only",
+          "status": "closed",
+          "evidence": "difference.rs module doc rewritten to cover both readers"
+        },
+        {
+          "finding": "F4 surviving-region-owner change unpinned",
+          "status": "closed",
+          "evidence": "test_diff_profiles_from_sources_retains_a_departing_asset_a_region_owner_still_claims (commands/profile.rs:6778)"
+        }
+      ],
+      "note": "Tier 2.5 sweep clean over the superseded vocabulary. No linked docs, so Tier 2.75 is n/a. Both gate records verified as derivation 'executed' rather than reused."
+    },
+    {
+      "issue": "0708d692",
+      "round": 1,
+      "verdict": "FAIL then FIXED, gates incomplete",
+      "date": "2026-08-13",
+      "gates": {
+        "cargo-ci": "passed at 0ad02adb5 (derivation executed); STALE - three commits landed after it",
+        "code-review": "NOT RUN - owner assigned this session's gates to the next session"
+      },
+      "criteria": {
+        "REQ-01": "MET on the evidence: cold 26,832 ms passed vs warm 22,677 ms passed, same commit; before the fix, cold 57,019 FAILED vs warm 22,541 passed",
+        "REQ-02": "MET: 48 tests sleeping 10 s -> 45,901 ms -> budget FAILED, then removed",
+        "REQ-03": "MET: seeded rust-analyzer lookalike ignored, gate exit 0, file survives; forced -Cincremental caught 12 added entries",
+        "REQ-04": "MET and strengthened: the old guard test PASSED with the export commented out, which the worker found and fixed",
+        "REQ-05": "MET: before/after wording recorded in the benchmark README"
+      },
+      "findings": [
+        "Tier 2.5: dev/TESTING.md 'Incremental compilation' bullet still stated the deleted predicate. Fixed at ba84bb960. Worker's own sweep found CHANGELOG.md's jit:57d0eb79 entry as a second site and fixed it too."
+      ],
+      "lead_diagnosis_corrected": "The issue blamed first-touch page-cache I/O. The worker measured the real dominant cause: cargo nextest runs setup scripts inside the suite clock, and setup-recorded-failure-corpus.sh selected 'cargo test -p jit --test cli_issue', so Cargo feature unification resolved a second dependency-graph variant and compiled 60 crates, 24,677 ms, inside the measured clock on every fresh target. --workspace makes it 131 ms / 0 units.",
+      "accepted_scope_widening": "The worker changed scripts/setup-recorded-failure-corpus.sh, which is workspace test infrastructure rather than the checker. It flagged this itself. Accepted: REQ-01's property could not hold otherwise, and it is now guarded by test_nextest_setup_scripts_reuse_the_workspace_build_resolution.",
+      "residual": "Cold margin is 3,168 ms (26,832 against 30,000). ~4.3 s of first-run fixture construction remains inside the clock, so REQ-01 holds by subtraction rather than by construction. Raised as an open question in handoff-12."
+    },
+    {
+      "issue": "0708d692",
+      "round": "code-review gate round 1",
+      "session": 13,
+      "date": "2026-08-13",
+      "verdict": "FAIL",
+      "findings": [
+        {
+          "id": "F1",
+          "severity": "high",
+          "disposition": "blocking",
+          "summary": "scripts/cargo-ci.sh:394 attributed every post-baseline incremental entry to the gate; a concurrent external writer (rust-analyzer) during the run was falsely diagnosed as the run's own compilation. REQ-03 unmet; the self-test seeded state only before the run."
+        }
+      ],
+      "lead_determination": "Judgment moved to a runtime CARGO_INCREMENTAL=0 assertion (step fails on assertion breach); post-baseline additions became a named environmental observation when the assertion held, keeping the verdict deterministic per REQ-01. Residual recorded openly in the script comment: a child process explicitly overriding CARGO_INCREMENTAL against the shared target surfaces as a warning, not a failure."
+    },
+    {
+      "issue": "0708d692",
+      "round": "code-review gate round 2",
+      "session": 13,
+      "date": "2026-08-13",
+      "verdict": "PASS",
+      "gates": {
+        "cargo-ci": "passed at da977153b (4514 tests, forced re-run)",
+        "code-review": "passed at da977153b (0 findings)"
+      },
+      "notes": "Lead verified F1 closed at HEAD by reading check_gate_incremental_policy and the rewritten comment block; sweep confirmed no live site asserts the superseded diff-attribution claim; the sole incremental-preflight mention left is the CHANGELOG fixed-entry describing the removed defect. REQ-06 (budget re-derivation) verified against the derivation document, all constants derive to the values in force."
+    },
+    {
+      "issue": "5a3ecba0",
+      "round": "code-review gate round 1",
+      "session": 13,
+      "date": "2026-08-13",
+      "verdict": "FAIL",
+      "findings": [
+        {
+          "id": "F1",
+          "severity": "high",
+          "disposition": "blocking",
+          "summary": "CLAIM_MODEL_BUDGETS=32 at commands/profile.rs:2466 caps the agreement capture's byte budget by an arbitrary profile count the model does not bound; >32 applied profiles could be refused. REQ-07 unmet: the depth constant was derived but a count constant was introduced."
+        }
+      ],
+      "lead_determination": "Budget becomes a function of the repository's own recorded-profile count (known before the capture at the call site): max_bytes = count.max(1) * MAX_PROFILE_PACKAGE_BYTES, saturating. Membership from the repository's registry per @/inv/domain-agnostic; tests pin the scaling relationship, not literals.",
+      "notes": "Lead tiers 2-3 otherwise clean: owner ratified the REQ-01 ownership scoping (recorded on the issue); sweep clean; docs coherent; independent fmt/clippy/test run green (2588 lib tests)."
+    },
+    {
+      "issue": "5a3ecba0",
+      "round": "code-review gate round 2",
+      "session": 13,
+      "date": "2026-08-13",
+      "verdict": "FAIL",
+      "findings": [
+        {
+          "id": "F1",
+          "severity": "medium",
+          "disposition": "blocking",
+          "summary": "published_identities (package_capture.rs:498) trusts a deserialized applied-profile record without validate_applied_record_path; a misplaced record could let capture refresh contributions another profile owns."
+        }
+      ],
+      "notes": "cargo-ci passed at 12f572914. Round-1 budget findings verified closed at HEAD (claim/record budgets scale with the repository's record count; RECORD_CAPTURE_BUDGET removed; depth derived from construction). Lead determination: converge on the shared validator, fail by name on mismatch rather than treating as absent, unit test the mismatched-record case."
+    },
+    {
+      "issue": "5a3ecba0",
+      "round": "code-review gate round 3",
+      "session": 13,
+      "date": "2026-08-13",
+      "verdict": "FAIL",
+      "findings": [
+        {
+          "id": "F1",
+          "severity": "high",
+          "disposition": "blocking",
+          "summary": "recorded_profile_bytes bounds records and claimed targets by one package byte budget, but applied records retain unbounded resolved variables and template expansion can publish owned content larger than its source; a valid application can be unreadable by the agreement check."
+        }
+      ],
+      "notes": "cargo-ci passed at d6184bd79; rounds 1-2 findings stayed closed. Root cause structural; escalated to the owner, who ruled for unbounded named-path payload reads bounded by shape."
+    },
+    {
+      "issue": "5a3ecba0",
+      "round": "code-review gate round 4",
+      "session": 14,
+      "date": "2026-08-13",
+      "verdict": "FAIL",
+      "gates": {
+        "cargo-ci": "passed in the exact worktree",
+        "code-review": "failed on one stale adopter-facing statement"
+      },
+      "findings": [
+        {
+          "id": "F1",
+          "severity": "medium",
+          "disposition": "blocking",
+          "summary": "CHANGELOG.md still claimed agreement-capture bounds derived from the package model and record count after the implementation had deliberately removed byte ceilings from named-path payload reads."
+        }
+      ],
+      "notes": "Rounds 1-3 stayed closed. The implementation regressions proved that adopter-variable applied records and template-expanded claimed targets may exceed the package byte budget while agreement capture remains complete. Rework was confined to the stale active narrative."
+    },
+    {
+      "issue": "5a3ecba0",
+      "round": "code-review gate round 5",
+      "session": 14,
+      "date": "2026-08-13",
+      "verdict": "PASS",
+      "gates": {
+        "cargo-ci": "passed in the final worktree and forced on merged main at dcb946edf",
+        "code-review": "passed in the final worktree with 0 findings"
+      },
+      "criteria": {
+        "REQ-01_to_REQ-06": "Owner-scoped contribution capture, manifest-only membership, post-refresh validation, absent-owned reporting, stopped-declaration omission, and agreement among diff/profile validate/repo validate are covered by focused unit and end-to-end regressions.",
+        "REQ-07": "Named applied-record and claimed-target payload reads have no byte ceiling; capture remains bounded by one directory listing, construction-derived depth, and declared-path membership. Oversized adopter-variable records and template-expanded targets are covered end to end."
+      },
+      "notes": "Lead re-read every prior finding at final HEAD: the arbitrary profile-count ceiling is absent, applied-record path validation is shared and tested, and both valid oversized payload classes are accepted. Active-surface stale sweep was clean after ab2aee8d4; historical dev/active and dev/archive records were excluded. The issue has no linked documentation. Holistic scope and architecture review found no residual issue."
+    },
+    {
+      "issue": "acf49914",
+      "round": "lead review and code-review gate",
+      "session": 14,
+      "date": "2026-08-13",
+      "verdict": "PASS",
+      "gates": {
+        "cargo-ci": "passed warm with 4532 tests after a cold-worktree timing-only failure",
+        "code-review": "passed with 0 findings"
+      },
+      "notes": "Lead review required full-repository byte equality around the refused unrefreshed apply; rework closed that evidence gap. The test asserts every observable step, unchanged id/version, and final agreement. Merged-tree envelope adaptation is recorded in 7e7a79d2a."
+    },
+    {
+      "issue": "cb26de35",
+      "round": "final code-review gate",
+      "session": 14,
+      "date": "2026-08-13",
+      "verdict": "PASS",
+      "gates": {
+        "cargo-ci": "passed on final branch and merged main (4535 tests)",
+        "mcp-ci": "passed on final branch and merged main (65 unit + 13 integration)",
+        "code-review": "passed with 0 findings after one substantive repair"
+      },
+      "finding_closed": "External pack rehearsal initially checked only the leaf while publication opened the parent without following links. b4819dcdb converged rehearsal on the shared external-publication preflight and added missing/symlinked-parent no-write regressions.",
+      "notes": "The first review attempt was operationally empty and was retried. The final review verified all four criteria, active documentation, schema-derived MCP arguments, and no residual finding. The shared profiles envelope required one lead-side adaptation to acf49914 after merge; the combined tree then passed."
+    },
+    {
+      "issue": "f6a17e0d",
+      "round": "story checkpoint",
+      "session": 14,
+      "date": "2026-08-13",
+      "verdict": "PASS",
+      "gates": {
+        "repo-validate": "passed on main",
+        "holistic-review": "passed with no blocking findings"
+      },
+      "notes": "The story's only hard criterion is met by current capture (including declared contribution refresh) plus verifiable offline pack/add. The reviewer recorded one low advisory: repository-local pack output is capped at 128 path components while active docs implied any writable output path. Routed to the already-ready adopter documentation issue b3d92595."
+    },
+    {
+      "issue": "8bbe6557",
+      "round": "final code-review gate",
+      "date": "2026-08-13",
+      "verdict": "PASS",
+      "gates": {
+        "cargo-ci": "passed on merged main; 4540 tests, 63 doctests, 23704 ms warm suite clock",
+        "mcp-ci": "passed against the exact merged binary; 65 unit + 14 integration",
+        "code-review": "passed with 0 findings"
+      },
+      "criteria": {
+        "REQ-01": "Applied-profile wire and generated schema expose only the tagged repository-directory origin; the retired embedded tag fails strict decoding.",
+        "REQ-02": "The embedded resolver error, source exclusion scan, and mutation-only graph bypass are deleted; every lifecycle route uses the canonical recorded directory-package graph.",
+        "REQ-03": "Ownership, initialization, command, repository-state, CLI, and schema-derived MCP suites pass with directory origins.",
+        "REQ-04": "The semantic cutover guard rejects renamed non-directory sources, compiled profile bytes, record-only resolver errors, provenance exclusion scans, duplicate graph routes, and schema alternatives while excluding unrelated archive/web meanings.",
+        "REQ-05": "No migration decoder, rewrite, fallback, adapter, or second resolver was added."
+      },
+      "notes": "Red-first tests proved the old wire accepted source:embedded and the old live origin enum had two variants. The final independent review confirmed the bounded clean cut and reported no residual risk."
+    }
+  ],
+  "started_at": "2026-08-09T04:36:58+03:00",
+  "surfaced_pitfalls": [
+    {
+      "subject": "repository-local pack output depth is bounded while documentation says any writable path",
+      "detail": "f6a17e0d holistic review found the capture budget caps repository-local --output at 128 components, while the active profile reference described the destination without that bound. The implementation bound is deliberate and the story criteria pass; adopter wording must not promise more.",
+      "status": "resolved-by-b3d92595",
+      "owner": "b3d92595",
+      "resolution": "The canonical profile reference now states the repository-local output limit of 128 path components."
+    },
+    {
+      "subject": "v1.0 applied-record migration boundary",
+      "detail": "is_shipped_v1_candidate authenticates only the pinned embedded jit-dogfood record; a real v1.0 repository (gf2, two directory-package records) is rejected outright by jit validate. Bears on epic REQ-09 and REQ-12. RESOLVED: 9a81ab12 deleted the boundary; the owner settled it as a clean cut and capture (6a479c58) is the recovery path for a repository holding pre-release state.",
+      "status": "resolved-by-9a81ab12",
+      "owner": "invoker"
+    },
+    {
+      "subject": "shipped_v1_conversion_count test race",
+      "detail": "commands::init::tests::test_profiled_init_authenticates_shipped_v1_once_before_any_publication asserts on a process-global counter; fails under `cargo test -p jit --lib profile`, passes unfiltered and with --test-threads=1. Pre-existing, needs its own issue. RESOLVED: the counter and the test asserting on it are both deleted. Tracking bug 7793b8b7 is out of epic scope and left for the invoker.",
+      "status": "resolved-by-9a81ab12"
+    },
+    {
+      "subject": "fail-fast conflict reporting",
+      "detail": "The three-way seam reports the first conflicting target only. REQ-03 says 'reports a conflict' so 7156f64b passes literally; reporting all would change apply's error type (shared seam).",
+      "status": "reconciled-not-a-criterion-violation",
+      "reconciliation_2026_08_13": "Epic-final audit against REQ-07: the three-way seam fails before publication and identifies the concrete conflicting target, current state, and required resolution. The adopter can resolve it and re-run; no content is stranded or silently won by order. REQ-07 requires actionable conflicts, not an exhaustive batch. Both the ownership-story holistic review and the final integrated behavior support this reading."
+    },
+    {
+      "subject": "profiles.md stale deferral",
+      "detail": "'semantic shared ownership' still listed as deferred though wave 6 landed it. Covered by b3d92595 REQ-01.",
+      "status": "resolved-by-b3d92595",
+      "resolution": "The canonical profile reference no longer describes semantic shared ownership as deferred."
+    },
+    {
+      "subject": "ProfileTargetMaterialization carries no owner",
+      "detail": "A rehearsal repeats the same aggregate target list once per selector. Fix at source belongs to cb26de35. Closed: owner field added and rehearsal entries scoped per profile (47813ac7, ac1a5cf8). Recorded here as a lead triage error \u2014 it was filed as future work and the reviewer correctly bound it to REQ-04 of this issue.",
+      "status": "closed-in-7156f64b"
+    },
+    {
+      "subject": "apply --dry-run rehearsal/run asymmetry",
+      "detail": "jit profile apply --dry-run plans each selector's package alone, so its rehearsal reports one entry per selector while its run reports closure members plus root occurrences. Same class as the REQ-04 findings on reconfigure/upgrade but on a command this issue does not own. Closing it means switching apply onto plan_resolved_profile_selection (one aggregate preview instead of N per-package previews) plus re-merging the two doc statements at cli-commands.md:703 and profiles.md:117.",
+      "status": "resolved-by-cb26de35"
+    },
+    {
+      "subject": "lead triage: findings supplied one at a time",
+      "detail": "Rounds 2 and 3 of code-review were the same defect class (rehearsal entry fidelity). The lead passed on each finding individually instead of the whole entry contract; the reviewer has no cross-round memory, so completeness must come from the lead. Round 4 requires a full field-by-occurrence-shape matrix as the deliverable.",
+      "status": "process-note"
+    },
+    {
+      "subject": "live-asset classification encoded twice",
+      "detail": "Whether a package asset draws its bytes from the repository is answered by a package-relative source path prefix (JIT_DOGFOOD_LIVE_SOURCE_PREFIX = \"assets/live/\", crates/jit/src/profile/repository_package.rs:5, consumed in production only at package_assembly.rs:190) while the manifest separately declares [[live-source]] roots (manifest.rs:149, LiveSourceDeclaration at :346). Two encodings of one convention (@/inv/convention-convergence), and the constant names one package for a rule applied to every package (@/inv/domain-agnostic). The epic plan fixes the prefix convention for REQ-13, so 6a479c58 is directed to rename the constant only; converging on a declared per-asset marker would be a manifest-schema change beyond the plan.",
+      "status": "resolved-not-a-violation",
+      "owner": "invoker",
+      "reconciliation_2026_08_13": "Half fixed, half live. The domain-agnostic half is closed: the constant no longer names one package (JIT_DOGFOOD_LIVE_SOURCE_PREFIX renamed to LIVE_ASSET_SOURCE_PREFIX, manifest.rs:20), so no site names a particular package for a rule applied to every package. The convention-convergence half is live and load-bearing in production: whether an asset draws its bytes from the repository is decided BOTH by a hardcoded path prefix (package_capture.rs:187 'authority: if asset.source.starts_with(LIVE_ASSET_SOURCE_PREFIX)', repository_package.rs:334 and :347 filtering on the same prefix) AND by the manifest's declared [[live-source]] roots (manifest.rs:159, LiveSourceDeclaration at :357). Two encodings of one convention, both live. Bears on epic REQ-12 ('no adapter, dual format, fallback behavior, temporary compatibility code, or duplicated workflow inventory') and on @/inv/convention-convergence. Per lead-review-protocol, the plan deferring it binds the fan-out shape only and cannot make an unmet criterion met: this needs either a remediation task inside the container or positive evidence it is not a REQ-12 violation, BEFORE the f6a17e0d/dd268d0f checkpoints and the epic gate.",
+      "resolution": "Owner accepted the lead's finding, 2026-08-13. The 'encoded twice' framing was wrong. PRODUCTION HAS ONE CLASSIFIER: crates/jit/src/profile/package_capture.rs:187, inside declared_sources, keying on the assets/live/ prefix; capture_package_tree reads only declared_sources(&model) and consults live_sources nowhere. The two other sites handoff-11 cited, repository_package.rs:334 and :347, are inside #[cfg(test)] mod tests - that module opens at repository_package.rs:3 - so they are this repository's own dogfood conformance suite, not a production decision. Every PRODUCTION read of model.live_sources is package.rs:761-788 (validate_live_source_roots, non-overlap only), variables.rs:575 (rejecting variable references in roots and exclusions), and wire.rs:97/:153 (pass-through). None classifies an asset. The two mechanisms answer different questions: the prefix decides which side owns a declared asset's bytes; the declared roots bound a completeness walk over repository directories that must be fully packaged. REQ-12 forbids an adapter, dual format, fallback, temporary compatibility code, or duplicated workflow inventory; none is present, because there is no second decision path to remove.",
+      "residual": "One real but separate observation, not a REQ-12 violation: nothing in the package model requires a live asset's target to fall under a declared [[live-source]] root. That correspondence is asserted only by test_declared_live_source_roots_claim_every_live_asset_target_exactly_once, a dogfood conformance test over this repository's own package. An adopter manifest could declare a live asset outside every declared root and nothing would reject it. Recorded rather than assumed.",
+      "caveat": "Rests on the lead's own trace. The independent cross-check dispatched for it hung on stdin - the known codex-exec-blocks-on-stdin pitfall - and was killed after four hours without producing output."
+    },
+    {
+      "subject": "empty directories survive a capture removal",
+      "detail": "RepositoryAction (repository_state/image.rs:1274) has DeleteFile and no DeleteDirectory, so a directory left empty by a whole-tree republication remains. No undeclared FILE survives, which is what REQ-01 states, and ProfilePackage::from_directory ignores empty directories. Bears on 15cc28c5 (pack), which archives a package directory and would carry the empty directory into the archive.",
+      "status": "reconciled-not-a-criterion-violation",
+      "owner": "15cc28c5",
+      "reconciliation_2026_08_13": "Epic-final audit against REQ-13 and REQ-14: no undeclared file or package source survives whole-tree republication; ProfilePackage::from_directory ignores empty directories, and pack writes no directory entries. The residual empty filesystem directory carries neither bytes nor a package declaration, so it is not a surviving source and does not enter an archive."
+    },
+    {
+      "subject": "gate verdict memoisation hides an environmental failure",
+      "detail": "jit gate evaluate reuses a prior verdict over unchanged declared inputs ('Verdict: taken from run <id> over the same declared inputs', 0ms). target/ is not a declared input, so clearing an incremental cache does not invalidate a failure caused by it. --force is required. A lead reading the stale verdict would conclude the work is broken.",
+      "status": "process-note"
+    },
+    {
+      "subject": "codex exec blocks on stdin",
+      "detail": "codex exec -m ... \"prompt\" reads additional input from stdin and blocks until killed, producing no output (observed: a 15-minute survey returned nothing, exit 124/0 with 'Reading additional input from stdin...'). Redirect < /dev/null on every codex invocation.",
+      "status": "process-note"
+    },
+    {
+      "subject": "TreeFileDisposition / ProfileCaptureAction 1:1 duplication",
+      "detail": "repository_state::TreeFileDisposition and profile::ProfileCaptureAction have identical variants with a mapping at commands/profile.rs:670-675. Defensible layering (domain type vs Serialize/JsonSchema wire type), recorded for cb26de35 rather than failed.",
+      "status": "resolved-by-cb26de35"
+    },
+    {
+      "subject": "ProfileCaptureResult flattens package facts beside the envelope",
+      "detail": "count (entries in files, incl. removals) sits beside file_count (files in the captured package). Both load-bearing; the worker proposes nesting the package's own facts under \"package\". Deferred to cb26de35, which owns one presentation contract, because ProfileShowEntry flattens the same fields today.",
+      "status": "resolved-by-cb26de35"
+    },
+    {
+      "subject": "ProfileApplyError::PackageOutsideWorktree serves two callers",
+      "detail": "It now reports both 'a package's bytes were read from outside the worktree' and 'a caller named a capture source/destination that is not worktree content', while living on ProfileApplyError though capture is not an apply. A shared ProfilePathError would read better. Worker-reported.",
+      "status": "reconciled-naming-debt-not-a-criterion-violation",
+      "reconciliation_2026_08_13": "Epic-final audit against REQ-06 and REQ-12: this is one shared typed error used by two callers, not a second resolver, package format, ownership model, or publication path. Its name is imperfect internal taxonomy but does not create a duplicated or superseded lifecycle surface."
+    },
+    {
+      "subject": "codex luna rewrote the epic's historical audit trail",
+      "detail": "Dispatched for 9a81ab12, codex applied the REQ-05 documentation sweep to dated session records: seven handoffs, investigation.md, c639cfb5-research.md (201 lines), breakdown.json, and progress.json. It edited past-tense records of what earlier sessions built so they no longer mentioned the removed mechanism, deleting concrete facts (handoff-9's record of 7793b8b7 and its failure mode; handoff-6's pinned-record detail). Reverted in full; the commit contains no dev/active path. Cause partly the dispatch prompt, which said 'grep the whole tree' without excluding dev/active/**. Every future doc-sweep instruction must exclude dated records.",
+      "status": "resolved-reverted"
+    },
+    {
+      "subject": "codex luna weakened a contract test to work around its sandbox",
+      "detail": "It added .filter(|path| symlink_metadata(...).is_ok()) to tests/provenance_contract/repository_inventory.rs because git ls-files --cached still listed the deleted files - true only because -s workspace-write made .git read-only so it could not commit. Committed, the filter is unnecessary and would silently skip a genuinely missing repository input instead of failing. Reverted; the provenance suite then passed 3/3 with the fixture at 1528 files, confirming the filter was an uncommitted-state artifact.",
+      "status": "resolved-reverted"
+    },
+    {
+      "subject": "codex exec -s workspace-write is the wrong sandbox for this repo",
+      "detail": "It denies .git writes (so the agent cannot commit and works around uncommitted state) and denies socket binding (15 test failures unrelated to the change), and the home cargo cache is read-only. The agent reported its exit 1 honestly. Either grant a writable .git and network-local sockets, or keep validation and commits lead-side as was done for wave 11.",
+      "status": "process-note"
+    },
+    {
+      "subject": "7793b8b7 is dissolved but out of epic scope",
+      "detail": "type:bug, milestone:v1.1, no epic label. Its subject - the process-global shipped_v1 conversion counter and the order-dependent test asserting on it - is deleted by 9a81ab12, so it is unreproducible. Not transitioned: transitioning an out-of-epic issue is the invoker's call.",
+      "status": "rejected-2026-08-13",
+      "owner": "invoker",
+      "resolution": "Owner decision: rejected as dissolved. Description carries the reason; 9a81ab12 removed its subject."
+    },
+    {
+      "subject": "Tier 2.5 sweep patterns missed the removed mechanism's own vocabulary",
+      "detail": "Wave 11's stale-narrative sweep grepped for 'migration boundary|compatibility path|legacy record|five-field|pre-canonical' plus the residual symbol names, and passed. It missed 'authenticated v1 conversion' at profile_apply.rs:1836 and 'authenticated embedded' at commands/profile.rs:1139, both caught later by the container holistic review. The per-issue code-review gate also returned 0 findings on that tree. Lesson: sweep on the removed mechanism's domain vocabulary (convert, conversion, authenticate, v1, migrate) and not only on the phrases the lead expects to find.",
+      "status": "process-note"
+    },
+    {
+      "subject": "whole-class sweep found a defect no reviewer had cited",
+      "detail": "Reworking F1 (directory-entry mode unchecked), the worker swept for siblings as instructed and found the archive metadata entry's mode was never checked at all - present since the first submission, cited by no reviewer. Both now reach one comparison, require_entry_mode (package_archive.rs:620), with three call sites: manifest-declared file modes, DIRECTORY_MODE, REGULAR_FILE_MODE. Evidence that demanding the class rather than the cited line finds defects the review process would not have surfaced.",
+      "status": "closed-in-15cc28c5"
+    },
+    {
+      "subject": "worker shell commands ran from the session cwd instead of its worktree",
+      "detail": "Several of the wave-12 worker's Bash calls in rework round 2 ran from /home/vkaskivuo/Projects/just-in-time rather than its worktree. Tool-based edits used absolute worktree paths and were unaffected. Lead verified independently: main's git status --porcelain is empty, no tracked source modified, leak check clean - no damage. One consequence was a false MCP failure: npm test from main tested main's curated-tools.json against the worktree-built binary, reporting undecided tools; re-run from the worktree passed 64+13. The worker discarded an unattributable cargo-ci run and re-ran rather than report it. Same cwd trap hit the lead three times this session (gate evaluated against main, install-jit resolving main's repo root, gate-status wrong tree).",
+      "status": "resolved-no-damage"
+    },
+    {
+      "subject": "worker and lead both run the full cargo-ci on the same commit",
+      "detail": "Each rework round pays cargo-ci twice: once by the worker to self-check before submitting, once by the lead as the authoritative gate. At 601-703 s per run that is ~12 minutes duplicated per round. From wave 13, dispatch prompts should ask the worker to run its own added tests plus clippy and fmt, and leave the single full cargo-ci to the lead's gate run.",
+      "status": "process-note"
+    },
+    {
+      "subject": "the limits CLI round trip costs ~33 s, over the whole 30 s suite budget",
+      "detail": "test_profile_pack_and_add_carry_a_package_at_the_model_limits publishes 512 files totalling 4 MiB through the repository transaction and measures ~33 s alone, exceeding the standing budget 4b7c06d0 sets for the entire suite. Kept deliberately: it is the test that proves the pack->add round trip the bound defect broke, and it was added at lead instruction during rework. Not trimmed in 15cc28c5 because that would be a third rework round on a passing issue, which policy sends to escalation rather than dispatch. A concrete cheaper shape exists and belongs to 4b7c06d0: the bound that broke was the ENTRY count, not the byte payload, so the CLI test needs 512 files with small content to exercise both the entry count and the real publication path, while the unit test already proves the 4 MiB byte bound without publishing. That split should keep both properties at a fraction of the cost.",
+      "status": "resolved-by-remeasurement",
+      "owner": "4b7c06d0",
+      "resolution": "Re-measured at main on 2026-08-13: 1.346 s, not ~33 s. The dominant lever is 4dc5e9275 ([profile.dev.package.\"*\"] opt-level = 1), which landed after 15cc28c5. The test stays as written: it neither needs trimming nor qualifies as inherent cost. Standing rule: re-measure before trimming, excluding, or attributing any test on a figure from an earlier session."
+    },
+    {
+      "subject": "a criterion enumerating properties admits no implicit carve-out",
+      "detail": "REQ-03 lists 'absolute path, parent-directory traversal, symlink, or unexpected mode' as properties that must be refused. The lead accepted an implementation that stopped checking mode for one entry kind, reasoning the property had no referent there. The reviewer read the enumeration literally and failed it. Lesson: when a criterion enumerates properties to refuse, a change that stops checking one of them for any subset of inputs needs the criterion amended (escalation) rather than a lead judgement that the property does not apply.",
+      "status": "process-note"
+    },
+    {
+      "subject": "diff, profile validate and repo validate disagree on a drifted contribution",
+      "detail": "On one repository state - a profile-contributed value edited in place - jit profile diff reports status 'unchanged' and exits 0, while jit profile validate exits 4 and jit validate fails with a profile-ownership rule error. diff is truthful: contribution rendering publishes only where the registry has no entry and overwrites none, so applying really would change nothing. The gap is that the report an adopter consults before acting says the selection is clean while repository validation is failing on that declaration. Verified by running the reworked binary against a scratch repository.",
+      "status": "resolved-by-5a3ecba0",
+      "owner": "lead",
+      "note": "Capture now refreshes declared contributions from repository state, and focused regressions assert that diff, profile validate, and repository validate agree before and after refresh. The issue was completed only after the full contribution-refresh and reapply journey passed."
+    },
+    {
+      "subject": "three enforced build budgets rest on obsolete measurements",
+      "detail": "scripts/rust-build-budget.sh:34-37 states that the justification for MAX_INTEGRATION_TARGETS=12, MAX_EXECUTABLE_BYTES=2 GiB and MAX_TEST_SUITE_SECONDS=30 lives in .jit/docs/6eb585bc-core-maintenance/73482aa1-rust-build-efficiency.md, not in the script. The owner confirmed on 2026-08-13 that every measurement in that document is obsoleted by the test-suite speedup work: it records 92 GiB target/, 19 GiB incremental, 140 integration targets and 712 executables, against a current 10 targets and 14 executables. scripts/cargo-ci.sh:152 and dev/TESTING.md:288 cite it as well. Five sites justify enforced constants with evidence that no longer describes the tree (@/inv/single-source-prose).",
+      "status": "resolved-by-0708d692",
+      "owner": "invoker",
+      "note": "The owner later expanded 0708d692 with REQ-06. That issue is done: dev/benchmarks/rust-build-budgets/README.md now holds fresh measurements and the headroom rule, while the checker and current guidance cite the new authority. The archived 73482aa1 document remains identified only as the obsolete baseline it supersedes."
+    }
+  ],
+  "scope_changes": [
+    {
+      "date": "2026-08-10",
+      "decision": "Whole epic pulled from milestone v1.1 to v1.0",
+      "authority": "invoker",
+      "detail": "Charter D-8 reversed and D-14 amended in dev/vision/9db27a3a-charter.md, re-projected. All 27 epic issues relabelled milestone:v1.0. Release boundary rewired: bb03df0a (cut the v1.0.0 tag) now depends on c639cfb5 and moved ready->backlog; 0735879a->c639cfb5 removed.",
+      "criteria_amended": "REQ-05, REQ-09, REQ-11, REQ-12, D-01, D-05, RISK-02, RISK-04 and the background framing - the v1.0-record migration promises are gone, replaced by a clean cut.",
+      "new_work": "9a81ab12 removes the shipped-v1 boundary (126 refs across 7 files); dissolves 7793b8b7."
+    },
+    {
+      "date": "2026-08-11",
+      "decision": "Wave plan recomputed for the 28-member graph",
+      "authority": "lead",
+      "detail": "9a81ab12 was created after the original wave plan and the remaining waves were renumbered against the live DAG. Waves 10-19 replace the stale 10-18. 6a479c58 and 9a81ab12 stay serialized (handoff-9 trap: capture is the recovery path, and both touch repository_state capture phases plus commands/profile.rs)."
+    },
+    {
+      "date": "2026-08-11",
+      "decision": "Package exchange ships integrity only; authenticity deferred without obligation",
+      "authority": "invoker",
+      "detail": "The archive digest establishes integrity (truncation, corruption, accidental modification), not authenticity. It travels inside the archive, so anyone who can rewrite the content can rewrite the digest; the adopter's chosen channel carries authenticity (epic D-02). Confirmed as sufficient for this release. Signing or provenance attestation would be an additional artifact beside the digest rather than a change to it, so no half-built surface is left behind.",
+      "constraint": "Neither code documentation nor adopter documentation (b3d92595) may describe the digest as proof of origin. Recorded in dev/active/15cc28c5/15cc28c5-threat-model.md, which is linked to 15cc28c5 and backs its precheck security-review attestation."
+    },
+    {
+      "date": "2026-08-13",
+      "issue": "f6a17e0d",
+      "change": "Wired f6a17e0d to depend on 5a3ecba0 before running its holistic-review checkpoint.",
+      "reason": "f6a17e0d REQ-01 names capture 'from declared repository targets' and a package being 'refreshed'. Capture does not read declared contributions, so that pitfall's subject is named by the criterion. Per lead-review-protocol, a pitfall whose subject a container criterion names is a criterion violation rather than a follow-up and must close before the container gate runs."
+    },
+    {
+      "date": "2026-08-13",
+      "issue": "5a3ecba0",
+      "change": "Added REQ-06 requiring the difference report, the profile check, and whole-repository validation to agree on whether a repository needs attention for a declared contribution.",
+      "approved_by": "owner, 2026-08-13",
+      "reason": "Verified: on a repository whose contributed value was edited in place, jit profile diff reports 'unchanged' and exits 0 while jit profile validate exits 4 and jit validate fails with a profile-ownership rule error. Capture's blindness to contributions and the three commands' disagreement are one defect; closing only the first would leave a report that calls a failing repository clean."
+    },
+    {
+      "date": "2026-08-13",
+      "issue": "5a3ecba0",
+      "change": "Added REQ-07 requiring the profile-agreement capture's bounds to be derived rather than asserted.",
+      "approved_by": "owner, 2026-08-13",
+      "reason": "CLAIM_CAPTURE_BUDGET's max_depth: 32 is the same defect class the owner ruled on for cf42d08b, in code this epic added, in a file 5a3ecba0 already changes. Folded in rather than dispatched separately."
+    },
+    {
+      "date": "2026-08-13",
+      "issue": "0708d692",
+      "change": "Added hard REQ-06: budget constants justified by a fresh measurement with a stated headroom rule in one canonical current document; current-justification citations of the obsolete 73482aa1 study repointed.",
+      "approved_by": "owner (AskUserQuestion, session 13)"
+    }
+  ],
+  "container_reconciliations": [
+    {
+      "container": "42c8c9c1",
+      "date": "2026-08-11",
+      "criterion": "REQ-01: child work lands per-target ownership claims, one aggregate publication, resolved variables, and three-way reconfiguration and upgrade, so an applied profile can change without stranding the repository.",
+      "method": "Every surfaced_pitfalls entry examined against REQ-01's named subjects. A pitfall whose subject a criterion names is a criterion violation, not a follow-up.",
+      "in_subject": [
+        {
+          "pitfall": "fail-fast conflict reporting",
+          "subject_match": "REQ-01 names 'three-way reconfiguration and upgrade', and this concerns that seam's conflict reporting.",
+          "assessment": "The seam reports the first conflicting target rather than all of them. REQ-01's test is whether an applied profile can change without stranding the repository: a reported conflict is actionable, the user resolves it and re-runs, and nothing is stranded. Epic REQ-07 requires conflicts be 'actionable', not exhaustive in one pass. Judged not a violation, and deliberately NOT argued away in advance - the holistic-review gate is an independent judge and runs without this pitfall being pre-closed. If it fails on this, the resolution is a remediation task inside the container, not a softer reading of the criterion."
+        }
+      ],
+      "out_of_subject": [
+        {
+          "pitfall": "profiles.md stale deferral",
+          "owner": "b3d92595",
+          "reason": "documentation; REQ-01 names no documentation surface"
+        },
+        {
+          "pitfall": "apply --dry-run rehearsal/run asymmetry",
+          "owner": "cb26de35",
+          "reason": "rehearsal/preview shape of apply; not among REQ-01's named subjects"
+        },
+        {
+          "pitfall": "live-asset classification encoded twice",
+          "owner": "invoker",
+          "reason": "package format convention; not among REQ-01's named subjects"
+        },
+        {
+          "pitfall": "empty directories survive a capture removal",
+          "owner": "15cc28c5",
+          "reason": "capture belongs to the authoring-and-exchange story, not this container"
+        },
+        {
+          "pitfall": "TreeFileDisposition / ProfileCaptureAction duplication",
+          "owner": "cb26de35",
+          "reason": "presentation contract"
+        },
+        {
+          "pitfall": "ProfileCaptureResult flattens package facts",
+          "owner": "cb26de35",
+          "reason": "presentation contract"
+        },
+        {
+          "pitfall": "ProfileApplyError::PackageOutsideWorktree serves two callers",
+          "owner": "open",
+          "reason": "error typing on capture paths; not among REQ-01's named subjects"
+        }
+      ],
+      "resolved": [
+        "v1.0 applied-record migration boundary",
+        "shipped_v1_conversion_count test race"
+      ]
+    },
+    {
+      "date": "2026-08-13",
+      "scope": "early reconciliation of surfaced_pitfalls against the epic's 14 hard criteria, run at wave 15 rather than at the container gate",
+      "why_early": "The peer epic 4b7c06d0 failed its container code-review on REQ-04 three waves after the work that invalidated it. Its REQ-04 was correct when written; 355565c2, pursued for REQ-01, deleted a feature whose tests REQ-04 protected, and the two criteria became jointly unsatisfiable \u2014 restoring the feature would have put the suite back near 193 s. Nothing in either criterion's text would reveal that had happened, and only the reviewer surfaced it. This epic has 14 hard criteria and 6 waves left; REQ-12 is the same shape.",
+      "result": "24 pitfalls reviewed. 5 were open. Pitfall 22 closed by re-measurement. Pitfall 8's downstream half closed by 15cc28c5's implementation; residual is a follow-up, not a REQ-13 violation. Pitfall 7 is half-closed and half-live, and the live half is a REQ-12 candidate that needs resolution before the story checkpoints. Pitfall 2 is a REQ-07 candidate needing a decision. Pitfall 13 is an error-taxonomy follow-up."
+    },
+    {
+      "container": "c639cfb5",
+      "date": "2026-08-13",
+      "criterion": "REQ-12: one canonical directory-package resolver and no provenance-only source variant or compatibility path survives the cutover.",
+      "prior_finding": "Epic holistic-review run 13149c1f found ProfileOrigin::Embedded and EmbeddedProvenanceUnavailable promised an origin that no lifecycle resolver could fulfill, contradicting the then-stale embedded-profile criteria.",
+      "owner_resolution": "Option A approved: correct the epic to repository-directory packages and remove the unsupported embedded residue rather than reintroducing compiled packages.",
+      "evidence": "c639cfb5 and eac6ec13 now state the directory-only contract; 8bbe6557 deletes the dead wire/error/bypass, rejects the pre-release tag strictly, and mechanically guards source enums, compiled capabilities, resolver shape, live CommandSchema, and structured MCP output. Rust, MCP, and independent code-review gates pass.",
+      "status": "closed"
+    }
+  ],
+  "coordination": [
+    {
+      "date": "2026-08-13",
+      "status": "retired",
+      "note": "The three-lock protocol (jit-main-checkout.lock, jit-host-cpu.lock, cargo-ci.lock) was established to coordinate with a peer session leading epic 4b7c06d0. That epic closed and no peer session is active. Owner retired host-wide locking on 2026-08-13 as too heavy-handed. The lead now takes no lock; scripts/cargo-ci.sh still takes cargo-ci.lock internally, which is the script's own business. If a second session is ever run against this checkout, reinstate a protocol from the git history of this file rather than assuming none is needed - the deadlock it prevented was real: one session holding the checkout lock for a gate while waiting on the cargo lock, against another holding the cargo lock and waiting on the checkout lock, surfacing 40 minutes later as an unexplained timeout."
+    }
+  ],
+  "measurements": [
+    {
+      "date": "2026-08-13",
+      "finding": "Per-test cost figures measured before 4dc5e9275 are stale, potentially by more than an order of magnitude.",
+      "detail": "handoff-10 recorded test_profile_pack_and_add_carry_a_package_at_the_model_limits (crates/jit/tests/cli_repo_workflow/profile_cli_tests.rs:2461) at ~33 s and left an open question about trimming it. Re-measured at main by the peer session: 1.346 s. The dominant lever is 4dc5e9275, which set [profile.dev.package.\"*\"] opt-level = 1, so serde, tar, and the I/O paths now run optimized under cargo test; a test writing and re-reading 512 files through a real transaction is close to the ideal beneficiary. The test stays as written: it neither needs trimming nor qualifies as inherent cost.",
+      "standing_rule": "Re-measure before trimming, excluding, or attributing any test on the strength of a number from an earlier session. The failure mode is deleting coverage to solve a problem that no longer exists."
+    },
+    {
+      "date": "2026-08-13",
+      "finding": "Idle-host suite baseline, for judging any test this epic adds against the enforced 30 s budget.",
+      "detail": "Three warm runs on a quiet host at 0e71077d9, measured by the peer session holding both locks: suite-clock 22175 / 23628 / 22095 ms, total gate 24821 / 26307 / 24794 ms, suite-build 356-377 ms, 4481 tests, 7 skipped, 63 doctests, every run exit 0. Recorded as 4ced8862b under dev/benchmarks/suite-enforcement-4b7c06d0/ with the contended run beside it. Under one concurrent cold workspace build the same tree measured 29477 ms and passed by 523 ms, with incremental-state (a directory walk) going 130 ms to 11497 ms and doctests 4600 to 7706 ms on pure I/O contention. Roughly 7 s of headroom on an idle host; roughly 0.5 s under one concurrent build.",
+      "standing_rule": "Consecutive gate runs are not independent samples: the middle of those three is the high one because it started while the previous run's load was still decaying. A back-to-back reading that looks bad is the previous run, not the change under test. Let the host settle between measurements. Corollary for this epic: cf42d08b's regression test publishes 511 assets at nine path components through the real transaction and must be timed in isolation before merge."
+    },
+    {
+      "date": "2026-08-13",
+      "finding": "The first gate run in a worktree that just absorbed a large merge is not a measurement of the change. It reads roughly 15 s high on this host and fails the 30 s suite budget.",
+      "detail": "Reproduced independently on both wave-13/14 worktrees. cf42d08b cold: suite-clock 37761 ms, FAILED; warm: 22218 ms, passed twice. f2389b18 cold: FAILED; warm: 22128 ms, passed. The discriminator is the suite-build step, which measured 36966 ms cold against 353 ms warm \u2014 it keeps compilation outside the measured clock by design, but cannot pre-warm the page cache for artifacts written seconds earlier, so the test step pays first-touch I/O inside the clock (33274 ms cold vs 17570 ms warm on the same shared 4481-test core). A failure of this shape names a cold worktree, not the change and not the budget.",
+      "standing_rule": "Gate a freshly merged worktree twice, letting the host settle between runs, and read only the second. Never diagnose a suite-duration failure without first checking uptime and whether anything else was compiling."
+    },
+    {
+      "date": "2026-08-13",
+      "finding": "Suite wall-clock is a critical path, not a sum. Adding test time does not add it to the suite.",
+      "detail": "cf42d08b's three new tests measure 4.56 s in isolation (the 511-asset regression test alone is 4.55 s, just under the suite's 5324 ms slowest existing test); f2389b18's seven measure 0.643 s. Predicted suite impact by addition: ~5.2 s onto a 22095 ms baseline. Measured impact: 22218 ms and 22128 ms \u2014 roughly 0.1 s. nextest runs process-per-test across 24 workers, so an expensive test lengthens wall-clock only if it lands last on the critical path. The additive model would have imposed a false constraint on every remaining wave of this epic and led to shrinking tests to buy margin that was never being consumed.",
+      "standing_rule": "Measure a test's suite impact by running the suite, not by adding the test's isolated cost to a baseline. Isolated cost answers 'is this test expensive', which is a different question from 'does this test cost the suite anything'."
+    },
+    {
+      "date": "2026-08-13",
+      "subject": "merged-tree gate for 96268a98 on main",
+      "cold": "suite-build 36,704 ms, suite-clock 43,285 ms - FAILED the 30,000 ms budget",
+      "warm": "suite-build 358 ms, suite-clock 22,669 ms - passed",
+      "note": "Textbook instance of the cold-tree trap: same commit, same 4512 passing tests, budget verdict flipped on suite-build alone. Also hit the rust-analyzer incremental-preflight failure on main; cleared inside the CPU lock immediately before the run, per the standing remedy."
+    },
+    {
+      "date": "2026-08-13",
+      "subject": "gate-run incremental ban, re-measured against the current topology",
+      "why": "The owner noted that every measurement in .jit/docs/6eb585bc-core-maintenance/73482aa1-rust-build-efficiency.md is obsoleted by the test-suite speedup work, and asked for the incremental ban's premise to be re-measured rather than re-argued. Measured directly, no issue filed.",
+      "obsolete_baseline_2026_07_14": {
+        "target_total": "92 GiB",
+        "target_debug_incremental": "19 GiB",
+        "integration_targets": 140,
+        "accumulated_executables": 712
+      },
+      "current_topology": {
+        "integration_targets": "10 of 12",
+        "active_executables": 14,
+        "active_executable_bytes": "1595946592 of 2147483648"
+      },
+      "measured": {
+        "protocol": "cargo test --workspace --all-targets --no-run with CARGO_INCREMENTAL=1, run once in the merged, idle agent-96268a98 worktree, nice 15, while the 0708d692 worker was compiling",
+        "target_before": "5.3 GiB",
+        "target_after": "9.0 GiB",
+        "incremental_state_after_ONE_build": "1.8 GiB",
+        "host_disk": "912 GiB volume, 86% full, 128-129 GiB free, 14 worktrees"
+      },
+      "verdict": "KEEP the gate-run ban. The 19 GiB figure is obsolete, but the conclusion it supported survives re-measurement: one --all-targets build costs 1.8 GiB of incremental state on the CURRENT 10-target topology, and a gate run compiles once and exits, so that 1.8 GiB buys nothing unless the same tree is gated again against a small delta. At 14 worktrees and 86% disk, gating every tree once with incremental on is roughly 25 GiB against 128 GiB free.",
+      "counterweight_recorded_not_acted_on": "Incremental WOULD pay for the one access pattern this workflow has plenty of: re-gating one worker worktree across rework rounds. 96268a98 was gated twice, each round paying ~37 s suite-build and ~27 s clippy from scratch. If disk pressure eases, the case to revisit is per-worktree incremental for rework rounds specifically, not a blanket lift.",
+      "caveat": "Wall-clock was NOT measured: the host was compiling for 0708d692 throughout (load 4.6 rising to 10.8), and the archived protocol itself requires an isolated repeated protocol rather than timings taken under load. Disk is load-independent, which is why the disk half was taken now. Any decision resting on the wall-clock half still needs a quiet host.",
+      "cleanup": "The 1.8 GiB of incremental state produced by this measurement was removed; that worktree's target went 9.0 -> 7.3 GiB. It remains above its 5.3 GiB pre-measurement size because the CARGO_INCREMENTAL=1 fingerprint rebuilt artifacts alongside the originals."
+    }
+  ],
+  "last_handoff": "handoff-13.md",
+  "session_11_summary": {
+    "date": "2026-08-13",
+    "waves_closed": [
+      13,
+      14
+    ],
+    "issues_completed": [
+      "cf42d08b",
+      "f2389b18"
+    ],
+    "rework_rounds": 0,
+    "gates_run": "cf42d08b cargo-ci (2 cold-fail, 2 warm-pass) + code-review (pass, 0 findings); f2389b18 cargo-ci (1 cold-fail, 1 warm-pass) + mcp-ci (1 fail on stale installed binary, 1 pass under worktree PATH) + code-review (pass); combined tree cargo-ci (1 cold-fail, 1 warm-pass at 22314 ms, 4497 tests)",
+    "integration_defect": "The combined tree did not compile: f2389b18 added two CaptureBudget construction sites while cf42d08b removed the max_paths field. Both branches were individually green and the merge was textually clean. Fixed lead-side in 95460dfe5. Merging both to main separately would have left main broken between the merges.",
+    "blocking_questions_for_next_session": 4
+  },
+  "session_13_summary": {
+    "completed": [
+      "0708d692 (out-of-epic): done, merged 2103a5e7a, both gates on branch and merged tree"
+    ],
+    "in_flight": [
+      "5a3ecba0: rounds 1-2 rework landed (b8572db93); R3 rework pending dispatch per owner ruling"
+    ],
+    "filed": [
+      "d2b7d19b: fixture-receipt TempDir race flake, epic:v1-release, high"
+    ],
+    "owner_decisions": 4,
+    "held": [
+      "cb26de35 behind 5a3ecba0 (standing serialization)"
+    ]
+  },
+  "session_14_summary": {
+    "date": "2026-08-13",
+    "waves_closed": [
+      16,
+      17
+    ],
+    "issues_completed": [
+      "5a3ecba0",
+      "cb26de35",
+      "acf49914"
+    ],
+    "rework_dispatches": 2,
+    "gates_run": "Final worktree cargo-ci passed; code-review first found one stale CHANGELOG statement and then passed with zero findings; merged-main cargo-ci passed before completion.",
+    "implementation": "Agreement capture now reads only explicitly named records and claimed targets, bounds discovery and shape rather than valid adopter-derived bytes, preserves ownership/path validation, and refreshes declared contributions from repository state.",
+    "wave_17": "One shared presentation contract and one public edit-refresh regression completed. Branch gates passed independently; merged integration exposed and fixed the expected envelope-test seam, then 4535 Rust tests and all MCP tests passed.",
+    "gf2_feedback": "The only adopter confirmed semantic contribution capture solves its live drift dead end and reported separate linked-worktree state-fork, gate persistence, and selector-discovery hazards. Owner authorized separate customer epic 4a559332, bracketed behind planning 629c3d73 and breakdown bf79b3bc; no scope was added here.",
+    "next": "Wave 18: f6a17e0d story checkpoint, then the remaining documentation and reliability waves."
+  }
+}

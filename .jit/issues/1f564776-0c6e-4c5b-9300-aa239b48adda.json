@@ -15,15 +15,7 @@
     "de06e685-05ff-4ce9-80df-3390e1c29f1e"
   ],
   "description": "Umbrella for standalone maintenance and defect-fix work on the jit skill suite (jit-planning-lead, jit-breakdown, jit-execution-lead, jit-manage, and their reference prompts) that is not part of a feature epic.\n\n## Success Criteria\n\n- Every child maintenance item is resolved (done or rejected) with its own verifiable criteria.",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "session",
-      "format": "markdown",
-      "label": "Completion report",
-      "path": "dev/archive/1f564776-skill-suite-maintenance/1f564776-completion-report.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-07-07T07:53:17.975103871Z",
   "first_ready_at": "2026-07-07T07:51:42.290686442Z",
   "gates_required": [],
@@ -35,7 +27,8 @@
     "milestone:v1.0"
   ],
   "priority": "normal",
+  "slug": "skill-suite-maintenance",
   "state": "archived",
   "title": "Skill-suite maintenance",
-  "updated_at": "2026-07-29T09:08:26.987728671Z"
+  "updated_at": "2026-11-21T01:49:01.705390080Z"
 }

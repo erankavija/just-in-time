@@ -11,43 +11,7 @@
     "c6d2f4ca-950c-4c2a-9d31-d01eaf7fbff7"
   ],
   "description": "Make planning a first-class, reviewable, gated node in the DAG, sequenced before the implementation fan-out. A breakable container C is bracketed by a planning node P (agent plan-quality gate) and a breakdown node B (deterministic coverage-preview gate via validate --scope), with the impl subgraph spliced into the C->B link as a spine (P > B > impl > C). Front-end counterpart to epic 94d26c42's done-transition coverage enforcement.\n\n## Success Criteria\n- [hard] Breakable container scaffolds to C->P (plan-quality gate on P); the breakdown step splices the impl subgraph and B into a reduced C->impl->B->P spine, correctly typed.\n- [hard] Breakdown gate blocks when drafted children leave a [hard] criterion uncovered, evaluated transitively over the impl interior (exit 4).\n- [hard] Coverage traversal is transitive by default; child-type-exclude excludes bracket nodes and halts descent at them.\n- [hard] jit plan <existing> retrofits a container, moving upstream deps onto P.\n- [hard] Demonstrated on SDD (epic) and research (goal, no epic) with no methodology strings in Rust.\n- jit-breakdown and project-lead drive plan->review->breakdown->coverage->implement; steering suite regression-tests it.\n\nDesign: dev/active/planning-bracket-design.md",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "design",
-      "format": "markdown",
-      "label": "Design: planning bracket",
-      "path": "dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-design.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "slides",
-      "format": "html",
-      "label": "Showcase slides",
-      "path": "dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-showcase/talk.html"
-    },
-    {
-      "commit": null,
-      "doc_type": "documentation",
-      "format": "markdown",
-      "label": "Showcase alternate theme",
-      "path": "dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-showcase/themes/gruvbox.css"
-    },
-    {
-      "commit": null,
-      "doc_type": "completion-report",
-      "format": "markdown",
-      "label": "Completion Report",
-      "path": "dev/archive/2fbd2a82-planning-bracket/features/2fbd2a82-completion-report.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "design",
-      "format": "markdown",
-      "label": "Implementation plan",
-      "path": "dev/archive/2fbd2a82-planning-bracket/active/2fbd2a82-14ba-4e6e-90f6-e0c34f0f912c-plan.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-06-18T20:10:25.277031526Z",
   "first_ready_at": "2026-06-15T18:21:22.476046562Z",
   "gates_required": [],
@@ -58,7 +22,8 @@
     "epic:planning-bracket"
   ],
   "priority": "high",
+  "slug": "planning-bracket",
   "state": "archived",
   "title": "Plan-before-fan-out bracket: gated planning node before breakdown",
-  "updated_at": "2026-07-29T09:49:51.669546486Z"
+  "updated_at": "2026-11-21T01:49:03.008226246Z"
 }

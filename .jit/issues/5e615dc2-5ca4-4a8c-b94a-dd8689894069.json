@@ -11,28 +11,28 @@
       "doc_type": "investigation",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/f8a6b298-history-independent-reads/active/f8a6b298-history-independent-reads/investigation.md"
+      "path": ".jit/docs/f8a6b298-history-independent-reads/f8a6b298-history-independent-reads/investigation.md"
     },
     {
       "commit": null,
       "doc_type": "plan",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/f8a6b298-history-independent-reads/active/f8a6b298-history-independent-reads/plan.md"
+      "path": ".jit/docs/f8a6b298-history-independent-reads/f8a6b298-history-independent-reads/plan.md"
     },
     {
       "commit": null,
       "doc_type": "breakdown-manifest",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/f8a6b298-history-independent-reads/active/f8a6b298-history-independent-reads/breakdown.json"
+      "path": ".jit/docs/f8a6b298-history-independent-reads/f8a6b298-history-independent-reads/breakdown.json"
     },
     {
       "commit": null,
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/f8a6b298-history-independent-reads/active/f8a6b298-history-independent-reads/drift-audit.md"
+      "path": ".jit/docs/f8a6b298-history-independent-reads/f8a6b298-history-independent-reads/drift-audit.md"
     }
   ],
   "done_at": "2026-10-21T10:39:42.241423648Z",

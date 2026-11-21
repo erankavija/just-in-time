@@ -2234,8 +2234,7 @@ that `preset`:
         { "kind": "type", "name": "planning" },
         { "kind": "label-namespace", "name": "brackets" },
         { "kind": "gate", "name": "plan-review" },
-        { "kind": "gate", "name": "tests", "preset": "rust-ci" },
-        { "kind": "documentation-area", "name": "dev/active" }
+        { "kind": "gate", "name": "tests", "preset": "rust-ci" }
       ]
     }
   }

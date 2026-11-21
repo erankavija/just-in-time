@@ -17,15 +17,7 @@
     "6ad894cb-4c9c-4db4-b3de-0e76ff8c8c45"
   ],
   "description": "Own the implementation work filed by the exhaustive documentation audit where a volatile fact lacks an authoritative projection or the documented contract conflicts with the product. This is follow-up delivery, deliberately separate from the completed documentation-audit epic.\n\n## Success Criteria\n\n- [hard] REQ-01: Each of the ten filed follow-up issues is a direct dependency of this epic and retains an independently verifiable completion gate.\n- [hard] REQ-02: The work resolves the audit-recorded documentation contract gaps across CLI schema, event and storage semantics, validation, toolchain policy, gates, and runtime defaults.\n- [hard] REQ-03: This epic is a direct dependency of the v1.0 milestone, so release readiness reflects the outstanding follow-up work.\n\n## Scope\n\nThe child issues are authoritative for implementation detail. The original audit filing record is 6d82de03; the completed audit epic is 2d109173.",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": null,
-      "format": "markdown",
-      "label": "Completion Report",
-      "path": "dev/archive/004d10b7-documentation-contract-followups/sessions/004d10b7-completion-report.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-07-12T13:00:56.749316963Z",
   "first_ready_at": "2026-07-11T13:38:53.076398555Z",
   "gates_required": [
@@ -60,7 +52,8 @@
     "type:epic"
   ],
   "priority": "high",
+  "slug": "documentation-contract-followups",
   "state": "archived",
   "title": "Documentation contract follow-ups",
-  "updated_at": "2026-07-29T09:19:12.037932995Z"
+  "updated_at": "2026-11-21T01:49:00.740499195Z"
 }

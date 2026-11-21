@@ -108,8 +108,10 @@ assert_logged_footprint "docs-check-citations.sh" "fixture-explicit" "$fixture_l
 echo
 
 echo "== M2 docs-check-links.sh =="
-# Defect: an intra-repo link whose target does not exist.
-printf '# Broken\n[gone](./no-such-file-zzz.md)\n' >"$scratch/links_bad.md"
+# Defect: an intra-repo link whose target does not exist. Fixture link targets
+# go through %s so `jit validate`, which scans this referenced script as
+# markdown, finds no link in it.
+printf '# Broken\n[gone]%s\n' '(./no-such-file-zzz.md)' >"$scratch/links_bad.md"
 "$links" "$scratch/links_bad.md" >/dev/null 2>&1
 assert_rc 1 $? "links: seeded missing-target link is a finding"
 # Clean: heading + a resolving intra-document anchor.
@@ -214,9 +216,9 @@ mkdir -p "$canon/pages"
 write_canonical_fixture() {
   # shellcheck disable=SC2016  # Markdown backticks are literal fixture content.
   printf '# Home\n\n## Section\n\nRun `deploy --now` to publish.\n' >"$canon/pages/home.md"
-  printf '# Other\n\nThis page links [Home](home.md) rather than restating it.\n' \
+  printf '# Other\n\nThis page links [Home]%s rather than restating it.\n' '(home.md)' \
     >"$canon/pages/other.md"
-  printf '# Navigation\n\n- [Home](pages/home.md)\n' >"$canon/index.md"
+  printf '# Navigation\n\n- [Home]%s\n' '(pages/home.md)' >"$canon/index.md"
   printf 'steps:\n  - run: deploy --now\n' >"$canon/automation.yml"
   cat >"$canon/manifest.toml" <<'TOML'
 scan_roots = ["pages"]

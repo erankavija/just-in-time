@@ -14,29 +14,9 @@
     {
       "commit": null,
       "doc_type": null,
-      "label": "Execution progress",
-      "path": "dev/active/0f8efc37-frontends-share-core/progress.json"
-    },
-    {
-      "commit": null,
-      "doc_type": null,
       "format": "markdown",
       "label": "Vision charter",
       "path": "dev/vision/9db27a3a-charter.md"
-    },
-    {
-      "commit": null,
-      "doc_type": null,
-      "format": "markdown",
-      "label": "Execution handoff",
-      "path": "dev/active/0f8efc37-frontends-share-core/handoff.md"
-    },
-    {
-      "commit": null,
-      "doc_type": null,
-      "format": "markdown",
-      "label": null,
-      "path": "dev/active/0f8efc37-frontends-share-core/completion-report.md"
     }
   ],
   "done_at": "2026-11-08T00:02:02.567043500Z",
@@ -72,7 +52,8 @@
     "type:epic"
   ],
   "priority": "high",
+  "slug": "frontends-share-core",
   "state": "done",
   "title": "Run the server and web UI on the core's shared mechanisms",
-  "updated_at": "2026-11-08T00:02:02.606171661Z"
+  "updated_at": "2026-11-21T01:49:01.101045789Z"
 }

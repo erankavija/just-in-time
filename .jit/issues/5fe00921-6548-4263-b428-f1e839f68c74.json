@@ -18,21 +18,7 @@
     "bac2a42b-160b-45bc-8ba0-357822d0a1ae"
   ],
   "description": "Ensure production-grade reliability and performance for v1.0 release through bulk operations support, comprehensive error recovery mechanisms, and performance benchmarking. This epic addresses critical requirements for handling real-world workloads at scale (1000+ issues) and ensuring graceful recovery from all common failure modes without data loss or corruption. These capabilities are essential for stable production deployments.",
-  "documents": [
-    {
-      "commit": null,
-      "doc_type": "design",
-      "label": "Design Document",
-      "path": "dev/archive/5fe00921-production-stability/active/production-stability-design.md"
-    },
-    {
-      "commit": null,
-      "doc_type": "design",
-      "format": "markdown",
-      "label": "Implementation plan",
-      "path": "dev/archive/5fe00921-production-stability/active/5fe00921-6548-4263-b428-f1e839f68c74-plan.md"
-    }
-  ],
+  "documents": [],
   "done_at": "2026-06-01T23:00:20.819367502Z",
   "first_ready_at": "2026-06-01T23:00:12.001001930Z",
   "gates_required": [],
@@ -44,7 +30,8 @@
     "milestone:v1.0"
   ],
   "priority": "high",
+  "slug": "production-stability",
   "state": "archived",
   "title": "Epic: Production Stability",
-  "updated_at": "2026-07-29T09:49:58.841432588Z"
+  "updated_at": "2026-11-21T01:49:04.878408819Z"
 }

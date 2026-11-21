@@ -1,0 +1,184 @@
+{
+  "epic_id": "dbe1e821-f4cb-4ef9-9b61-73c9495ee039",
+  "epic_short_id": "dbe1e821",
+  "current_wave": 5,
+  "waves": [
+    {
+      "wave_number": 1,
+      "rationale": "Dependency-free issues with disjoint file footprints. 69ffdcf8 owns domain/{types,queries}.rs + output.rs unmet-dep rendering; 50677708 owns graph/mod.rs + commands/graph.rs + batch_create.rs + breakdown.rs; 2f447380 owns commands/template.rs + templates.rs; a4e8d5ac owns mcp-server/; a1fe0c6e owns docs/.",
+      "issues": [
+        {
+          "id": "69ffdcf8-eb81-47be-bd94-35ced4963408",
+          "short_id": "69ffdcf8",
+          "title": "Unify the dependency-met predicate across all surfaces",
+          "classification": "implementation",
+          "status": "done"
+        },
+        {
+          "id": "50677708-4fce-42d6-8b43-5b486ab216bb",
+          "short_id": "50677708",
+          "title": "Move traversal and keyed acyclicity primitives into the graph layer",
+          "classification": "implementation",
+          "status": "done"
+        },
+        {
+          "id": "2f447380-e004-40bf-b452-eb0ff6106500",
+          "short_id": "2f447380",
+          "title": "Pure template expansion with atomic apply",
+          "classification": "implementation",
+          "status": "done"
+        },
+        {
+          "id": "a4e8d5ac-c3f7-40bb-b4ea-108283bcf611",
+          "short_id": "a4e8d5ac",
+          "title": "Align MCP system prompt with DAG-authoritative containment",
+          "classification": "implementation",
+          "status": "done"
+        },
+        {
+          "id": "a1fe0c6e-9d9c-477d-8de4-d6dd170edf3a",
+          "short_id": "a1fe0c6e",
+          "title": "Document the containment and completion model",
+          "classification": "documentation",
+          "status": "done"
+        },
+        {
+          "id": "c291e95c-82f0-437f-8b58-264ac73e27b2",
+          "short_id": "c291e95c",
+          "title": "Refresh MCP curated tool set for the expanded CLI surface",
+          "classification": "implementation",
+          "status": "done",
+          "note": "Absorbed from epic:core-maintenance by invoker approval; a4e8d5ac's REQ-3 depends on it. Added mid-wave-1, anchored at 78cba087."
+        }
+      ]
+    },
+    {
+      "wave_number": 2,
+      "rationale": "b6eb2585 consumes the unified predicate from 69ffdcf8; 136268f8 depends on 2f447380; e486a854 touches output.rs, serialized after 69ffdcf8.",
+      "issues": [
+        {
+          "id": "b6eb2585-eb1c-4063-803a-db9135e9c7eb",
+          "short_id": "b6eb2585",
+          "title": "Route bulk state updates through the transition chokepoint",
+          "classification": "implementation",
+          "status": "done"
+        },
+        {
+          "id": "e486a854-1860-4d25-8cc5-c26715192088",
+          "short_id": "e486a854",
+          "title": "Expose resolved hierarchy through the server API and output schemas",
+          "classification": "implementation",
+          "status": "done"
+        },
+        {
+          "id": "136268f8-5aed-4f36-9c10-46019c98ca76",
+          "short_id": "136268f8",
+          "title": "Config-declared template role and anchor bindings",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 3,
+      "rationale": "Web UI consumes the served resolution (hard dep on e486a854).",
+      "issues": [
+        {
+          "id": "d91ea408-3ed9-4021-9f9b-5ee736474c5f",
+          "short_id": "d91ea408",
+          "title": "Consume served hierarchy resolution in the web UI",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 4,
+      "rationale": "Resolver canonicalization lands only after the TypeScript port is gone (hard dep on d91ea408), so the algorithm changes in exactly one implementation.",
+      "issues": [
+        {
+          "id": "b24ce11b-981c-46de-b48a-ed1281ee5c8c",
+          "short_id": "b24ce11b",
+          "title": "Canonicalize hierarchy resolution on the reduced dependency graph",
+          "classification": "implementation",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 5,
+      "rationale": "Lead-ordered last: a repo-wide move/rename sweep touching lib.rs, main.rs, cli.rs, validate.rs, CLAUDE.md and docs. No DAG dependency, but scheduling it last keeps every other wave off a moving module tree.",
+      "issues": [
+        {
+          "id": "bbaedb0f-952b-4578-8e25-9a394f926fe7",
+          "short_id": "bbaedb0f",
+          "title": "Disambiguate hierarchy-adjacent module and CLI naming",
+          "classification": "implementation",
+          "status": "dispatched",
+          "worktree": ".claude/worktrees/agent-bbaedb0f",
+          "base_sha": "c3cef8feef5025060fccb372a4696d1ecf0c460a"
+        }
+      ]
+    }
+  ],
+  "created_during_execution": [
+    {
+      "short_id": "950256ae",
+      "title": "Gate npm-ci does not cover the mcp-server test suite",
+      "type": "bug",
+      "epic": "6eb585bc",
+      "reason": "npm-ci's checker runs only the web workspace, so a4e8d5ac's gates were blind to the failing mcp-server suite. Filed rather than fixed: gate definitions are shared infrastructure (escalation category 8)."
+    },
+    {
+      "short_id": "894337e2",
+      "title": "find_available_port races between probe and bind",
+      "type": "bug",
+      "epic": "6eb585bc",
+      "reason": "Surfaced by a rework agent's flaky cargo test run. serve.rs:249 returns a port it no longer holds; the test flake is a symptom of a TOCTOU race in shipped code."
+    },
+    {
+      "short_id": "n/a",
+      "title": "Skill-tree corrections",
+      "type": "process",
+      "reason": "Fable analysis found `jit gate runs` (nonexistent) in rework-prompt-template.md and lead-review-protocol.md Tier 1.5, disabling the cumulative-findings audit all epic; jit-manage Workflow E prescribed the read-only `check-all` as an evaluating verb. All fixed and linted against the installed CLI. Analysis at dev/unowned/studies/multi-agent-parallelism-analysis.md."
+    }
+  ],
+  "escalations": [
+    {
+      "wave": 1,
+      "category": "2 \u2014 cross-epic dependency discovered",
+      "issue": "a4e8d5ac",
+      "situation": "a4e8d5ac REQ-3 requires 'MCP server tests pass'. The mcp-server integration test 'tools/list returns curated default set with correct shape' fails on clean main (expects <50 curated tools, gets 70), independently verified by the lead with zero worker changes applied. The failure is owned by c291e95c under epic:core-maintenance.",
+      "resolution": "Invoker chose: absorb c291e95c into this run. Dependency edge a4e8d5ac -> c291e95c added; c291e95c claimed and dispatched as an extra wave-1 worker.",
+      "second_finding": "npm-ci gate coverage hole; invoker chose file-do-not-fix. Filed as 950256ae under epic 6eb585bc."
+    }
+  ],
+  "rework_counts": {
+    "69ffdcf8": 2,
+    "50677708": 1,
+    "2f447380": 2,
+    "e486a854": 1,
+    "136268f8": 1,
+    "d91ea408": 1,
+    "bbaedb0f": 1
+  },
+  "note_max_rework": "MAX_REWORK_ATTEMPTS=2. Both 69ffdcf8 and 2f447380 are on their final attempt; a third failure escalates to the human. 69ffdcf8's stale-wording finding has recurred twice, so it also approaches MAX_SAME_FINDING_REPEATS=3.",
+  "review_findings": {
+    "a1fe0c6e": "PASS on first review. Gates green, criteria met, sweeps clean.",
+    "69ffdcf8": "R1 FAIL [low]: stale dependency wording at docs/tutorials/first-workflow.md:270 describes readiness as dependencies 'done' rather than terminal. REQ-4 is a sweep criterion; the worker's sweep and the lead's Tier 2.5 sweep both grepped 'not Done' patterns and missed 'all dependencies done'. R2 FAIL: dependency.rs doc comment + docs echoes. Lead traced root cause to errors.rs:827 shipping the literal string 'incomplete dependencies'. Fixed at source to 'unmet dependencies', matching the existing unmet_dependencies JSON field. R3 PASS.",
+    "50677708": "R1 FAIL [medium]: newly public graph APIs lack the mandatory '# Examples' doc sections (scripts/code-review-prompt.md:61). Functional criteria all met. R2 PASS.",
+    "2f447380": "R1 FAIL [high]: apply holds .git/jit/locks/apply.lock while ordinary writers hold .jit/.index.lock, so the apply lock excludes no one and compensation-rollback can erase concurrent writes. Also absent entirely outside a git repo. Lead confirmed independently against storage/json.rs:508 and commands/mod.rs:1054. R2 FAIL [high]: rollback restored via save_issue, which stamps updated_at, so a failed apply left observable change. Fixed with IssueStore::restore_issue_verbatim. R3 PASS.",
+    "c291e95c": "R1 FAIL [high]: REQ-02 unevidenced because no gate ran the mcp-server suite. Resolved by defining the mcp-ci gate (invoker-approved). R2 PASS.",
+    "a4e8d5ac": "R1 FAIL [high]: prerequisite c291e95c still in_progress. Sequencing artifact, not worker fault; not counted as rework. PASS after c291e95c closed.",
+    "b6eb2585": "PASS on first review, zero findings. blocking_dependencies shared as pub(super); TransitionBlocker gained PartialEq so bulk-vs-single blockers compare as values.",
+    "e486a854": "R1 FAIL [high]: GET /graph omits the {\"count\": N, ...} list envelope required by the issue Notes and CLAUDE.md. Substantive work (core resolver called from server, one serialization path, graph_tree schema arm, scoped caveat on both surfaces) all verified met. R2 PASS, zero findings.",
+    "136268f8": "R1 FAIL: [high] REQ-2's end-to-end test rebuilds main.rs:2747's binding map by hand instead of driving the CLI, so a regression in the auto-bind would not be caught. [medium] configuration.md wrongly claims roles.planning controls the move-upstream-to-role target, which is named by the transform's own role field. R2 PASS, zero findings; the fix swept the doc error into commands/template.rs unprompted.",
+    "d91ea408": "R1 FAIL [high]: GraphView's layout memo fingerprinted only node ids and edges, so a served cluster/parent/rank change with fixed topology (e.g. relabelling type:task -> type:story) rendered stale clusters. Fixed by fingerprinting the five served fields; position-preservation for presentational updates pinned by its own test. R2 PASS, zero findings.",
+    "bbaedb0f": "R1 FAIL [high]: code-review found TESTING.md:67 still naming the removed type_hierarchy.rs in the present-tense property-test table. REQ-1..REQ-4 independently verified MET by the lead (one enum Scope; preset module pure; graph/ imports pure; 97% rename; --divergence exits 2 with a two-way hint in text and JSON; jit --schema delta is the flag rename alone, no envelope key moved). Lead's own Tier 2.5 sweep had been path-scoped and missed root-level TESTING.md; an unscoped sweep found four more live-doc cites (TESTING.md:210 using 'divergence' for the git concept, dev/unowned/studies/clippy-suppressions.md x2, dev/active/planning-bracket-design.md:215, dev/design/worktree-parallel-work.md:2624). All five dispatched as one rework. Classification rule applied: present-tense assertions about the codebase must be correct; dated records (dev/sessions, dev/archive, other leads' evidence docs) are history and stay untouched.",
+    "b24ce11b": "PASS on first review, zero findings. Property test prop_resolution_ignores_redundant_edges calls the real resolver over closure-supersets; REQ-4 held with additions-only to the fixture; updated docs/concepts/hierarchy-resolution.md in the same change."
+  },
+  "started_at": "2026-07-09T00:00:00+00:00",
+  "concurrency_note": "A second jit-execution-lead is driving epic:docs-accuracy in the same working tree and on main, concurrently. Invoker approved continuing with strict write discipline: stage only own paths (never `git add -A .jit`), never run `jit recover` (it deletes locks owned by the other lead). Their commits interleave with mine; all my work verified present in HEAD.",
+  "style_note": "Lead considered enforcing the no-em-dash writing rule on wave-2 output, then reversed: the repo already carries em-dashes in pre-existing code that passed review, the instances were appositives rather than the redundant paraphrase the rule targets, and selective enforcement would be churn. If wanted, it belongs in rules.toml or the review prompt as a declared standard.",
+  "adopted_behavior": "P1 from the analysis: an open escalation suspends only its dependency cone. In wave 1 the lead stalled four escalation-independent issues for 5h36m; waves 3-5 keep integrating independent work while an escalation is open."
+}

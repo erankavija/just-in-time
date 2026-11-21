@@ -14,14 +14,14 @@
       "doc_type": "design",
       "format": "markdown",
       "label": "Policy-grounded code review design",
-      "path": "dev/archive/6eb585bc-core-maintenance/active/b4e55aa2-ground-code-review-policy.md"
+      "path": ".jit/docs/6eb585bc-core-maintenance/b4e55aa2-ground-code-review-policy.md"
     },
     {
       "commit": null,
       "doc_type": "report",
       "format": "markdown",
       "label": "Execution completion report",
-      "path": "dev/archive/6eb585bc-core-maintenance/b4e55aa2-completion-report.md"
+      "path": ".jit/docs/6eb585bc-core-maintenance/b4e55aa2-completion-report.md"
     }
   ],
   "done_at": "2026-07-12T21:30:52.812218551Z",

@@ -129,6 +129,7 @@ The v1.0 vision charter's decision log is projected from `dev/vision/9db27a3a-ch
 - **D-29** — A gate verdict is repository data; its run record is evidence a repository may declare machine-local
 - **D-30** — A store kept in its own Git repository holds its claims control plane and every checkout's identity
 - **D-31** — jit ships no Git hook and no branch-drift check; only claims and leases require Git
+- **D-32** — Issue documents live at a stable path in the data root; a state change never moves a document
 <!-- jit:charter:end -->
 
 <!-- jit:dogfood-guidance:begin -->
@@ -171,7 +172,7 @@ The v1.0 vision charter's decision log is projected from `dev/vision/9db27a3a-ch
 - Claim an issue before working on it. Change its scope only after its owner approves and its criteria are updated.
 - Run the configured gates before completing an issue; a passing review placeholder is advisory evidence only.
 - Commit tracker state (`.jit/`) apart from code changes.
-- Save each durable artifact in the directory `jit doc dir` resolves, and link it to its issue.
+- Save each issue document in the directory `jit doc dir <id>` resolves, where it is listed without a reference; link a document kept elsewhere with `jit doc add`.
 <!-- jit:dogfood-guidance:end -->
 
 ## Commit Conventions

@@ -106,6 +106,15 @@ UUID prefixes.
 
 ---
 
+## Document Location
+
+Save an issue's documents in the directory `jit doc dir <issue-id>` resolves. Files there
+belong to the issue without a reference and keep their path in every issue state, so
+relative links between them stay valid. Reference a document kept elsewhere with
+`jit doc add <issue-id> <path>`.
+
+---
+
 ## Diagrams
 
 **Use Mermaid for all diagrams.** Do not use ASCII art (pipes, dashes, boxes drawn with

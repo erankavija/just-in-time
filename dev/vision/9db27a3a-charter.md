@@ -51,6 +51,7 @@ one that adds it (D-18).
 - D-29: A gate verdict is repository data; its run record is evidence a repository may declare machine-local
 - D-30: A store kept in its own Git repository holds its claims control plane and every checkout's identity
 - D-31: jit ships no Git hook and no branch-drift check; only claims and leases require Git
+- D-32: Issue documents live at a stable path in the data root; a state change never moves a document
 
 ## Decision Details
 
@@ -620,4 +621,28 @@ one that adds it (D-18).
   that line in its own hook. Under D-9 the hook is a wrapper over one Git
   command, so removing it removes no product capability, and D-18 prefers
   deleting a guard to rewiring it.
+- **Date:** 2026-11-21
+
+
+### D-32: Issue documents live at a stable path in the data root
+
+- **Chosen:** Each issue owns one directory, `<data root>/docs/<short_id>-<slug>`,
+  or `<data root>/docs/<short_id>` for an issue stored without a slug. The name
+  reads only the short id and the slug stored at creation. One configuration
+  key may relocate the `docs` root into the code checkout; it is the only
+  documentation path setting. The engine names and lists the directory and
+  never writes, moves or deletes anything in it, so a state change never moves
+  a document or rewrites a reference. Files in the directory are the issue's
+  documents without a reference; a reference names a document elsewhere.
+- **Rejected:** Archive relocation: keeping open work under development areas
+  and moving each completed container's documents into an archive tree. Every
+  move rewrote references and broke the relative links of documents that cited
+  one another, and placing a file required inferring its owner from file-name
+  prefixes, links or container membership.
+- **Reasoning:** The issue's state already records its lifecycle, so a path that
+  also encodes it is a second copy that drifts. In this repository the
+  relocation machinery left 74 broken links on archived documents and needed an
+  archive planner, a retirement pass and per-area configuration. A stable path
+  removes that mechanism (D-18), lets every link and reference stay valid
+  forever, and keeps a document's location a pure function of its issue record.
 - **Date:** 2026-11-21

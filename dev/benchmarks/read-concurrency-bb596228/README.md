@@ -8,7 +8,7 @@ before the lock-free read session and on the tip (`@/charter/D-22`,
 
 ## Harness, builds, and conditions
 
-- **Harness:** [`scripts/benchmark-read-concurrency.sh`](../../../scripts/benchmark-read-concurrency.sh),
+- **Harness:** `scripts/benchmark-read-concurrency.sh`,
   run as `READ_BENCH_WORK_ROOT=/mnt/nvme/jit/bench-bb596228 scripts/benchmark-read-concurrency.sh`.
   Its header states the arms, the order and the exit codes.
 - **Before (`base`):** `369d35a42f0ecc5067d930415c44908defdc0e36`, where the link

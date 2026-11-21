@@ -11,21 +11,21 @@
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/e6a31644-separate-store/active/investigation.md"
+      "path": ".jit/docs/e6a31644-separate-store/investigation.md"
     },
     {
       "commit": null,
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/e6a31644-separate-store/active/plan.md"
+      "path": ".jit/docs/e6a31644-separate-store/plan.md"
     },
     {
       "commit": null,
       "doc_type": null,
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/e6a31644-separate-store/active/breakdown.json"
+      "path": ".jit/docs/e6a31644-separate-store/breakdown.json"
     }
   ],
   "done_at": "2026-11-14T22:29:54.825987779Z",

@@ -12,7 +12,7 @@
       "commit": null,
       "doc_type": "evidence",
       "label": "Created issue and edge map",
-      "path": "dev/active/0f8efc37-frontends-share-core/instantiation.json"
+      "path": ".jit/docs/0f8efc37-frontends-share-core/instantiation.json"
     }
   ],
   "done_at": "2026-11-04T23:06:53.853956706Z",

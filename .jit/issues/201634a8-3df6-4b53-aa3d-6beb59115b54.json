@@ -11,21 +11,21 @@
       "doc_type": "investigation",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/842b0ac6-greenfield-cutover/active/investigation.md"
+      "path": ".jit/docs/842b0ac6-greenfield-cutover/investigation.md"
     },
     {
       "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/842b0ac6-greenfield-cutover/active/plan.md"
+      "path": ".jit/docs/842b0ac6-greenfield-cutover/plan.md"
     },
     {
       "commit": null,
       "doc_type": "manifest",
       "format": "markdown",
       "label": null,
-      "path": "dev/archive/842b0ac6-greenfield-cutover/active/breakdown.json"
+      "path": ".jit/docs/842b0ac6-greenfield-cutover/breakdown.json"
     }
   ],
   "done_at": "2026-10-21T00:53:51.452262214Z",

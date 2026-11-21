@@ -657,4 +657,4 @@ git rev-parse --git-common-dir
 - [Separate Store Repository](separate-store-repository.md)
 - [Configuration Reference](../reference/configuration.md)
 - [CLI Commands Reference](../reference/cli-commands.md)
-- Design document: `dev/archive/ad601a15-parallel-work/design/worktree-parallel-work.md`
+- Design document: `.jit/docs/ad601a15-parallel-work/design/worktree-parallel-work.md`

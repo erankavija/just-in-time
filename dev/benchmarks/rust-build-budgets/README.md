@@ -9,7 +9,7 @@ measurement into a limit. The limits themselves are declared once, in that
 script, and this is the derivation they cite.
 
 It replaces the derivation in
-`dev/archive/6eb585bc-core-maintenance/active/73482aa1-rust-build-efficiency.md`,
+`.jit/docs/6eb585bc-core-maintenance/73482aa1-rust-build-efficiency.md`,
 whose baseline measured a build topology this tree no longer has: 140
 integration-test targets and a 92 GiB target directory, against the 10 targets
 and 3.1 GiB recorded at `a3c2f597a`. "Provenance" states what that record still holds.
