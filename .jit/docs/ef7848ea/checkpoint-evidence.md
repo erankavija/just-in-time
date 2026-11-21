@@ -7,7 +7,7 @@ unless stated.
 
 ## REQ-01 — every artifact figure traces to the harness
 
-The harness is `scripts/benchmark-mutation-cost.sh` (removed in `a9c8783f7`),
+The harness is `scripts/benchmark-mutation-cost.sh`,
 moved from `dev/active/f1dc843a-redo-mutations/bench.sh` by `0e20d3f02`. The move changes
 only where fixtures are built (`BENCH_WORK_ROOT`, default `/dev/shm/jit-benchmark-mutation-cost`,
 replacing "beside the script") and adds `BENCH_GF2_REPO`/`BENCH_JIT_REPO` overrides with the

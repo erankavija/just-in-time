@@ -2,7 +2,7 @@
 
 ## Quiet host (authoritative)
 
-Three full `cargo-ci.sh --cargo nextest run --workspace --no-fail-fast` runs under the exclusive lock during a host-wide quiet window (every lead paused builds and tests), disk-backed `TMPDIR`. Each run started only when the 1-minute load was below 4; the load at each start was 1.82, 3.32 and 3.94. Raw junit, run logs, load averages and `distribution.py` output are in `quiet/` (not committed).
+Three full `cargo-ci.sh --cargo nextest run --workspace --no-fail-fast` runs under the exclusive lock during a host-wide quiet window (every lead paused builds and tests), disk-backed `TMPDIR`. Each run started only when the 1-minute load was below 4; the load at each start was 1.82, 3.32 and 3.94. Raw junit, run logs, load averages and `distribution.py` output are in `.jit/docs/4a01ccba-remeasure/quiet/`.
 
 | layer | limit | test | median | worst |
 | --- | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ All three are under their limits on a quiet host.
 
 ### Serve test after the injected clock (authoritative for that test)
 
-The serve test changed after the quiet window (82745633d: the startup watch reads time through an injected clock, so the test waits no real time). It alone was re-measured: three nextest runs of `commands::serve::tests::test_start_server_bounds_a_child_that_neither_serves_nor_exits` under the exclusive lock, each started at a 1-minute load below 4 (3.36, 3.48, 3.48). Durations 0.029 s, 0.014 s and 0.015 s: median 0.015 s, worst 0.029 s against the 2 s unit limit. Raw junit, logs and loads are in `serve-clock/` (not committed). The document and lease figures above stand: their code is unchanged since the quiet window.
+The serve test changed after the quiet window (82745633d: the startup watch reads time through an injected clock, so the test waits no real time). It alone was re-measured: three nextest runs of `commands::serve::tests::test_start_server_bounds_a_child_that_neither_serves_nor_exits` under the exclusive lock, each started at a 1-minute load below 4 (3.36, 3.48, 3.48). Durations 0.029 s, 0.014 s and 0.015 s: median 0.015 s, worst 0.029 s against the 2 s unit limit. Raw junit, logs and loads are in `.jit/docs/4a01ccba-remeasure/serve-clock/`. The document and lease figures above stand: their code is unchanged since the quiet window.
 
 ## Loaded host (first remeasurement)
 

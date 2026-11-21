@@ -7,7 +7,7 @@ balance. Every figure below is copied from a file under `raw/`.
 
 ## Harness, builds, and conditions
 
-- **Harness:** `scripts/benchmark-mutation-cost.sh` (removed in `a9c8783f7`).
+- **Harness:** `scripts/benchmark-mutation-cost.sh`.
   The recorded runs used it at commit `b85bdf018`, as `bench.sh` run from a copy in
   `/dev/shm/bench-722878d4`; its runs and output are unchanged since. Reproduce with
   `BENCH_WORK_ROOT=/dev/shm/bench-722878d4 scripts/benchmark-mutation-cost.sh <binary> base > raw/base.txt`,
