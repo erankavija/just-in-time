@@ -1111,13 +1111,14 @@ Error: .jit directory not found
 
 **Solution:** Run `jit init` in your project directory first.
 
-#### "Cycle detected"
+#### "Dependency cycle"
 
 ```bash
-Error: Adding dependency would create a cycle
+Error: Rejected 1 dependency edge for <task-c>; none were added:
+  - <task-a>: Dependency cycle: <task-a> → <task-b> → <task-c> → <task-a>
 ```
 
-**Solution:** Check your dependency graph with `jit graph deps --depth 0` and remove circular references. Dependencies must form a directed acyclic graph (DAG).
+**Solution:** The error names every issue on the cycle. Check your dependency graph with `jit graph deps --depth 0` and remove circular references. Dependencies must form a directed acyclic graph (DAG).
 
 #### "Invalid label format"
 

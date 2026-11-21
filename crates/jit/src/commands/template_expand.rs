@@ -39,6 +39,15 @@ pub enum DeltaEndpoint {
     ExistingIssue(IssueId),
 }
 
+impl std::fmt::Display for DeltaEndpoint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DeltaEndpoint::CreatedRole(role) => write!(f, "new {role}"),
+            DeltaEndpoint::ExistingIssue(id) => write!(f, "{id}"),
+        }
+    }
+}
+
 /// A dependency edge in a [`TemplateDelta`]: `dependent` depends on `dependency`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeltaEdge {
@@ -382,11 +391,7 @@ pub fn validate_delta_acyclic(
         .map(|(id, dependencies)| ProspectiveNode { id, dependencies })
         .collect();
     let refs: Vec<&ProspectiveNode> = nodes.iter().collect();
-    // DAG validation can only report a cycle; expose it in the issue-id error
-    // context so shared failure classification matches `dep add`.
-    crate::graph::DependencyGraph::new(&refs)
-        .validate_dag()
-        .map_err(|_| crate::graph::GraphError::<IssueId>::CycleDetected.into())
+    Ok(crate::graph::DependencyGraph::new(&refs).validate_dag()?)
 }
 
 /// A synthetic graph node for the prospective-cycle simulation: an id and its

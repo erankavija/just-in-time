@@ -206,22 +206,28 @@ let high_priority_blocked = issues.iter()
 
 **Graph traversal (cycle detection):**
 ```rust
-// From crates/jit/src/graph/mod.rs
-fn is_reachable(&self, start: &str, target: &str) -> bool {
-    let mut visited = HashSet::new();
-    let mut stack = vec![start];
-    
-    while let Some(current) = stack.pop() {
-        if current == target {
-            return true;
+// Simplified from crates/jit/src/graph/cycle.rs: one iterative three-colour
+// depth-first search returns a topological order or the cycle it closes.
+while let Some((node, pending)) = stack.last_mut() {
+    let Some(next) = pending.next() else {
+        marks.insert(*node, Mark::Done);
+        order.push(*node);
+        stack.pop();
+        continue;
+    };
+    match marks.get(&next) {
+        Some(Mark::Done) => {}
+        // `next` is on the active path: that path from `next`, closed by
+        // `next`, is the cycle.
+        Some(Mark::Visiting) => {
+            let entry = stack.iter().position(|(active, _)| *active == next).unwrap_or(0);
+            return Err(stack[entry..].iter().map(|(active, _)| *active).chain([next]).collect());
         }
-        if visited.insert(current) {
-            if let Some(node) = self.nodes.get(current) {
-                stack.extend(node.dependencies().iter().map(String::as_str));
-            }
+        None => {
+            marks.insert(next, Mark::Visiting);
+            stack.push((next, neighbours(next).into_iter()));
         }
     }
-    false
 }
 ```
 
