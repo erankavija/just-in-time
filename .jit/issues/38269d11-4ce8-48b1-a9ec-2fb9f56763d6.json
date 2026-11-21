@@ -28,7 +28,7 @@
     "satisfies:a03fc676/REQ-07"
   ],
   "priority": "high",
-  "state": "backlog",
+  "state": "ready",
   "title": "Item-address errors name the addresses that resolve",
-  "updated_at": "2026-11-21T23:44:14.567496256Z"
+  "updated_at": "2026-11-21T23:47:45.382442649Z"
 }

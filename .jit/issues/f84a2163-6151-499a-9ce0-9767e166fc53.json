@@ -27,7 +27,7 @@
     "satisfies:a03fc676/REQ-06"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Issue show and issue status keep one JSON shape for any id count",
-  "updated_at": "2026-11-21T23:44:14.806169829Z"
+  "updated_at": "2026-11-21T23:47:45.382442649Z"
 }

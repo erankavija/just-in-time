@@ -27,7 +27,7 @@
     "satisfies:a03fc676/REQ-06"
   ],
   "priority": "high",
-  "state": "backlog",
+  "state": "ready",
   "title": "Dependency add keeps the graph reduced and reports the edges it removes",
-  "updated_at": "2026-11-21T23:44:14.922874251Z"
+  "updated_at": "2026-11-21T23:47:45.382442649Z"
 }
