@@ -41,7 +41,7 @@ if [[ -n $binary ]]; then
   [[ -x $binary ]] || { echo "cost-slope: $binary is not an executable" >&2; exit 2; }
 else
   command -v cargo >/dev/null || { echo "cost-slope: cargo not found (exit 75)" >&2; exit 75; }
-  log=$(mktemp)
+  log=$(mktemp) || { echo "cost-slope: mktemp failed (exit 75)" >&2; exit 75; }
   trap 'rm -f "$log"' EXIT
   started=$(date +%s.%N)
   if ! (cd "$root" && cargo build --release --locked -p jit) >"$log" 2>&1; then
