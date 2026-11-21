@@ -95,7 +95,8 @@
   "created_during_execution": [],
   "escalations": [
     "2026-11-21 steward ruling: 25b58c05 assigned to this lead (finish, land, close); rest of ea7c70e5 stays outside.",
-    "2026-11-21 owner directive: no Fable sub-agents; Claude workers capped at Opus."
+    "2026-11-21 owner directive: no Fable sub-agents; Claude workers capped at Opus.",
+    "2026-11-21 owner directive: Codex gpt-6.2-astra is top tier for algorithmic tasks (bf55e731 reduction, 7a794c55 incremental add, cycle detector, REQ-11 proptest design); vendor alternation yields to tier. 4827ea01 stays on Opus unless review shows it exceeds the model."
   ],
   "rework_counts": {},
   "surfaced_pitfalls": [
