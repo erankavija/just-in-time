@@ -2160,7 +2160,8 @@ opens ([Publication and Recovery](storage-format.md#publication-and-recovery)),
 then run the repair routines in sequence: repair declaration-derived state
 through the `jit validate --fix` path; when the `git` executable on `PATH`
 identifies a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)),
-clear claim locks left by dead processes (checked by PID), evict expired leases,
+clear the stale metadata of claim locks no process holds, keeping each lock
+file, evict expired leases,
 reclaim indefinite leases whose
 heartbeat is [stale](claim.md#staleness), and remove interrupted lease
 operations' stage files; and remove orphaned `*.tmp` files under `.jit/`,

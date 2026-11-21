@@ -78,7 +78,10 @@ fixed set, and each checkout over a relocated data root adds one
 `worktree.lock` (see [Worktree Identity](#worktree-identity)).
 The `.jit/` storage locks and `.jit-bootstrap.lock` retain
 their inodes for advisory-lock race safety; they are opened with
-create-if-absent semantics and are not unlinked. No lock and no
+create-if-absent semantics and are not unlinked. The claims lock
+`locks/claims.lock` retains its inode by the same rule: no jit command unlinks
+or replaces it, and `jit recover` clears only the `.meta` of a lock no process
+holds. No lock and no
 `worktree.json` write creates `.jit/`; `jit init` alone creates the data root.
 Against an absent data root, acquiring `.repo-write.lock` and recording
 `worktree.json` fail as repository-not-found, and `.jit-bootstrap.lock`, beside
