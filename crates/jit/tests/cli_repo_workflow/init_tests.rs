@@ -1,5 +1,9 @@
 //! Integration tests for `jit init`
 
+use jit::repository_state::{
+    VirtualPath, CONTROL_DIR, EVENTS_LOCK_FILE, INDEX_LOCK_FILE, RECORD_SCRATCH_DIR,
+    REPO_WRITE_LOCK_FILE,
+};
 use jit::storage::worktree_paths::WorktreePaths;
 use jit::test_cli::JitCli;
 use jit::test_lease_store::history_path;
@@ -11,6 +15,111 @@ use tempfile::TempDir;
 // ---------------------------------------------------------------------------
 // Basic init
 // ---------------------------------------------------------------------------
+
+#[test]
+fn test_init_excludes_machine_local_state_from_git_staging() {
+    let cli = JitCli::uninitialised().unwrap();
+    cli.init_git().unwrap().commit("base").unwrap();
+    cli.run(["init"]).unwrap();
+    cli.create_issue(["--title", "Tracked issue"]).unwrap();
+
+    let data = cli.root().join(".jit");
+    for name in [REPO_WRITE_LOCK_FILE, EVENTS_LOCK_FILE] {
+        assert!(data.join(name).is_file(), "mutation created {name}");
+    }
+    assert!(cli
+        .root()
+        .join(VirtualPath::WORKTREE_IDENTITY.repository_relative())
+        .is_file());
+    let local_files = [REPO_WRITE_LOCK_FILE, INDEX_LOCK_FILE, EVENTS_LOCK_FILE]
+        .into_iter()
+        .map(str::to_owned)
+        .chain(
+            [
+                VirtualPath::WORKTREE_IDENTITY,
+                VirtualPath::SERVER_PID,
+                VirtualPath::SERVER_LOG,
+            ]
+            .into_iter()
+            .map(|path| path.relative().as_path().to_str().unwrap().to_owned()),
+        )
+        .collect::<Vec<_>>();
+    for name in &local_files {
+        if !data.join(name).exists() {
+            fs::write(data.join(name), "machine-local state\n").unwrap();
+        }
+    }
+    for dir in [RECORD_SCRATCH_DIR, CONTROL_DIR] {
+        fs::create_dir_all(data.join(dir)).unwrap();
+        fs::write(data.join(dir).join("local-state"), "machine-local state\n").unwrap();
+    }
+
+    cli.git(["add", ".jit/"]).unwrap();
+    let staged = cli.git(["diff", "--cached", "--name-only"]).unwrap();
+    let staged = staged.lines().collect::<BTreeSet<_>>();
+    assert!(staged.contains(VirtualPath::DATA_IGNORE.repository_relative().as_str()));
+    assert!(staged.contains(VirtualPath::EVENTS.repository_relative().as_str()));
+    let issues_prefix = format!("{}/", VirtualPath::ISSUES.repository_relative());
+    assert!(staged.iter().any(|path| path.starts_with(&issues_prefix)));
+    for name in local_files {
+        let path = VirtualPath::data(name).unwrap().repository_relative();
+        assert!(
+            !staged.contains(path.as_str()),
+            "machine-local path staged: {path}"
+        );
+    }
+    for dir in [RECORD_SCRATCH_DIR, CONTROL_DIR] {
+        let prefix = format!(".jit/{dir}/");
+        assert!(
+            !staged.iter().any(|path| path.starts_with(&prefix)),
+            "machine-local directory staged: {prefix}"
+        );
+    }
+    assert!(!cli.root().join(".gitignore").exists());
+}
+
+#[test]
+fn test_init_and_validate_fix_preserve_existing_ignore_files_without_duplication() {
+    use jit::config::RecordResidence;
+    use jit::repository_state::render_data_root_ignore;
+
+    let cli = JitCli::uninitialised().unwrap();
+    cli.init_git().unwrap().commit("base").unwrap();
+    let root_ignore = b"# adopter policy\r\n/build/\r\n";
+    fs::write(cli.root().join(".gitignore"), root_ignore).unwrap();
+    let ignore_path = cli
+        .root()
+        .join(VirtualPath::DATA_IGNORE.repository_relative());
+    fs::create_dir_all(ignore_path.parent().unwrap()).unwrap();
+    let mut existing = render_data_root_ignore(
+        b"# authored prefix\r\n/local-notes/\r\n",
+        RecordResidence::Repository,
+    )
+    .unwrap();
+    existing.extend_from_slice(b"# authored suffix\r\n/private/\r\n");
+    let stale = String::from_utf8(existing.clone())
+        .unwrap()
+        .replace(&format!("/{REPO_WRITE_LOCK_FILE}\n"), "");
+
+    for args in [vec!["init"], vec!["validate", "--fix"]] {
+        fs::write(&ignore_path, &stale).unwrap();
+        for _ in 0..2 {
+            cli.run(&args).unwrap();
+            let actual = fs::read(&ignore_path).unwrap();
+            assert_eq!(actual, existing);
+            let entries = std::str::from_utf8(&actual)
+                .unwrap()
+                .lines()
+                .filter(|line| line.starts_with('/'))
+                .collect::<Vec<_>>();
+            assert_eq!(entries.iter().collect::<BTreeSet<_>>().len(), entries.len());
+            assert_eq!(
+                fs::read(cli.root().join(".gitignore")).unwrap(),
+                root_ignore
+            );
+        }
+    }
+}
 
 #[test]
 fn test_init_creates_config_toml_carrying_only_repository_derived_declarations() {

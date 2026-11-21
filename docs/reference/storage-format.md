@@ -65,9 +65,12 @@ checkout, `worktree.json` (see [Worktree Identity](#worktree-identity)). `server
 are each replaced by a synced, uniquely named `*.tmp` stage file renamed over
 them, followed by a directory sync, through a data root reached without
 following symlinks. The data root's own `.gitignore` is derived state, not
-authored: the engine composes its delimited engine-owned region, which lists
-the scratch directory `tmp/`, so a repository never commits a pending redo
-record, the control directory `control/` in every layout, and `gate-runs/` when gate run records are declared machine-local. Initialization writes it and `jit validate --fix` restores it,
+authored: the engine composes its delimited engine-owned region, which excludes
+the data-root lock set named below, `worktree.json`, `server.pid.json`,
+`server.log`, the scratch directory `tmp/` (so a repository never commits a
+pending redo record), the control directory `control/` in every layout, and
+`gate-runs/` when gate run records are declared machine-local.
+Initialization writes it and `jit validate --fix` restores it,
 each preserving every line outside that region, and the repository's root
 ignore file is neither read nor written. The store's fixed lock set under
 `.jit/` is
