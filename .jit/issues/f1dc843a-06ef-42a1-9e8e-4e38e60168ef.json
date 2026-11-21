@@ -62,13 +62,6 @@
     },
     {
       "commit": null,
-      "doc_type": "artifact",
-      "format": "markdown",
-      "label": null,
-      "path": "scripts/benchmark-mutation-cost.sh"
-    },
-    {
-      "commit": null,
       "doc_type": "evidence",
       "format": "markdown",
       "label": null,
@@ -87,6 +80,13 @@
       "format": "markdown",
       "label": "Epic plan",
       "path": "dev/archive/f1dc843a-redo-mutations/active/plan.md"
+    },
+    {
+      "commit": "fcdbab897276f67f7e22d45c0838981ee0617e61",
+      "doc_type": "artifact",
+      "format": "markdown",
+      "label": null,
+      "path": "scripts/benchmark-mutation-cost.sh"
     }
   ],
   "done_at": "2026-10-01T23:21:59.126552238Z",
@@ -142,5 +142,5 @@
   "priority": "high",
   "state": "archived",
   "title": "Mutations commit through a redo record and never scale with project history",
-  "updated_at": "2026-10-01T23:23:18.540022207Z"
+  "updated_at": "2026-11-21T01:25:05.844514002Z"
 }
