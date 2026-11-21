@@ -48,8 +48,9 @@ expands to the container's addressable items, extracted through
 `domain/item.rs`, of every item kind with `scope = "issue"` and a non-empty
 `markers` list. Each kind is scanned in its declared `section`; an item is
 kept when it carries one of that kind's markers, and a marked line with no
-id-pattern match is prose. Items render as their source text, one per line, in
-description order. No such kind declared: empty string.
+id-pattern match is prose. Items render as their source text in description
+order, separated by newlines; an item's source text keeps its internal line
+breaks (steward-approved amendment 2026-11-21, replacing "one per line"). No such kind declared: empty string.
 
 ### `strategic-cluster-selection` [plan-fixed] — Web cluster container
 

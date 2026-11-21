@@ -1,0 +1,38 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "06600265fe5bdce1d66e03416188b8b68673e9e9",
+  "completed_at": "2026-11-21T05:20:52.122634388Z",
+  "duration_ms": 105520,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/reference/configuration.md",
+        "id": "F3",
+        "line": 309,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Replace the one-line-per-item promise with description-order, newline-separated expansion that preserves internal line breaks."
+      }
+    ],
+    "summary": "Prior findings are addressed, but the token reference incorrectly promises one line per item despite preserving internal line breaks.",
+    "verdict": "fail"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "fab94341-406e-4aa8-a3e8-127f75032863",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T05:19:06.602240828Z",
+  "status": "failed",
+  "stderr": "grep: /tmp/tmp.1hZEXXVDdg: binary file matches\n--- agent stderr (first 12 of 28413 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fc8b-400f-79d2-acf5-e5ce4977bae2\n--------\n--- 28401 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "The configured hierarchy places `task` at the maximum level, and the resolved graph shows no children. Attribution uses the six reachable `jit:cffb38fe` commits, inspected individually with rename detection, and verified against the current tree.\n\nThe configuration reference is the appropriate documentation home. Both prior findings are addressed, but one output-description mismatch remains.\n\n1. **F3 — Medium · blocking · issue-impact:** [docs/reference/configuration.md:309](/home/vkaskivuo/Projects/just-in-time/docs/reference/configuration.md:309) promises “Items appear one per line.” Expansion preserves internal line breaks and joins item sources with `\"\\n\"` (`templates.rs:925–929`), so a wrapped criterion occupies multiple lines. Replace that sentence with: “Items retain internal line breaks and appear in description order, separated by a newline.”\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Prior findings are addressed, but the token reference incorrectly promises one line per item despite preserving internal line breaks.\",\"findings\":[{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Replace the one-line-per-item promise with description-order, newline-separated expansion that preserves internal line breaks.\",\"file\":\"docs/reference/configuration.md\",\"line\":309}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
