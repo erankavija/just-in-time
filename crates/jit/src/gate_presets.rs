@@ -171,6 +171,30 @@ fn load_presets_from_custom_files(
 mod tests {
     use super::*;
 
+    /// A misspelled table and a misspelled field each fail the load, naming
+    /// what was misspelled.
+    #[test]
+    fn test_parse_preset_rejects_a_misspelled_table_and_field() {
+        for (toml, misspelled) in [
+            (
+                "name = \"ci\"\ndescription = \"D\"\ngates = []\n[gate]\nkey = \"x\"\n",
+                "gate",
+            ),
+            (
+                "name = \"ci\"\ndescripton = \"D\"\ngates = []\n",
+                "descripton",
+            ),
+        ] {
+            let error = parse_preset(toml.as_bytes()).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains(&format!("unknown field `{misspelled}`")),
+                "{error}"
+            );
+        }
+    }
+
     fn preset(keys: &[&str]) -> GatePresetDefinition {
         GatePresetDefinition {
             name: "test-preset".to_string(),

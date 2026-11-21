@@ -3323,7 +3323,7 @@ depends_on = ["planning"]
             &executor,
             [put(
                 VirtualPath::TEMPLATES.repository_relative(),
-                "templates = []\n"
+                "template = []\n"
             )]
         )
         .is_ok());

@@ -223,6 +223,7 @@ impl std::error::Error for TemplatePrerequisitesUnmetError {}
 /// Built by [`TemplateRegistry::from_toml_str`] or configuration assembly.
 /// An empty registry carries default bindings.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TemplateRegistry {
     /// Repository names for the node roles the bracket tooling reaches for
     /// (the `[roles]` table). Absent keys resolve to their defaults.
@@ -259,6 +260,7 @@ pub const DEFAULT_CONTAINER_ANCHOR: &str = "container";
 /// declares nothing. Binding these keeps `jit apply`, bracket breakdown, forced
 /// refresh, and validation free of any role literal (`@/inv/domain-agnostic`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RoleBindings {
     /// Name of the role carried by the planning node `P`. Resolve it with
     /// [`RoleBindings::planning_role`], which supplies the default.
@@ -292,6 +294,7 @@ impl RoleBindings {
 /// container anchor is named `target` needs no `--anchor target=…`. An absent
 /// table (or key) resolves to [`DEFAULT_CONTAINER_ANCHOR`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AnchorBindings {
     /// Name of the anchor bound to `jit apply`'s positional `<container>`.
     /// Resolve it with [`AnchorBindings::container_anchor`], which supplies the
@@ -312,6 +315,7 @@ impl AnchorBindings {
 
 /// A named, parameterized subgraph applied to a container by `jit apply`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GraphTemplate {
     /// Unique template name (e.g. `"plan"`), the `jit apply <name>` selector.
     pub name: String,
@@ -340,6 +344,7 @@ pub struct GraphTemplate {
 /// The `plan` template has a single anchor, `container`, bound to the target
 /// issue; templates may declare several.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AnchorSlot {
     /// The anchor's name, referenced by `anchor_edges.from`.
     pub name: String,
@@ -352,6 +357,7 @@ pub struct AnchorSlot {
 
 /// A node the template creates when applied.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TemplateNode {
     /// Role identifying this node within the template (e.g. `"planning"`),
     /// unique per template. Roles are template metadata, not stored on the
@@ -389,6 +395,7 @@ pub struct TemplateNode {
 /// dependency on the node created for `to` (e.g. `container` depends on
 /// `breakdown`, wiring `C → B`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AnchorEdge {
     /// Anchor name the edge originates from (the dependent side).
     pub from: String,
@@ -401,6 +408,7 @@ pub struct AnchorEdge {
 /// The shipped kind is `move-upstream-to-role`, which moves the container's
 /// pre-apply upstream dependencies onto the node of the named role.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Transform {
     /// Transform kind.
     pub kind: TransformKind,
@@ -897,6 +905,31 @@ fn extract_hard_criteria(description: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A misspelled registry table and a misspelled template field each fail
+    /// the load, naming what was misspelled.
+    #[test]
+    fn test_from_toml_str_rejects_a_misspelled_table_and_field() {
+        for (toml, misspelled) in [
+            (
+                "[[templates]]\nname = \"t\"\napplies_to = [\"task\"]\n",
+                "templates",
+            ),
+            (
+                "[[template]]\nname = \"t\"\napplies_to = [\"task\"]\n\
+                 [[template.nodes]]\nrole = \"r\"\ntype = \"task\"\ndepends = [\"x\"]\n",
+                "depends",
+            ),
+        ] {
+            let error = TemplateRegistry::from_toml_str(toml, &[] as &[&str]).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains(&format!("unknown field `{misspelled}`")),
+                "{error}"
+            );
+        }
+    }
 
     /// An epic bracketed by a template whose planning node declares a plan
     /// location, with its planning and breakdown nodes.

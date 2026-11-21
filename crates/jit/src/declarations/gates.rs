@@ -35,7 +35,7 @@ wire_vocabulary! {
 
 /// Authored automated checker configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GateChecker {
     /// Execute a declared process.
     Exec {
@@ -161,6 +161,7 @@ pub struct GateRegistry {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct AuthoredGateFile {
     #[serde(default)]
     gates: Vec<GateDefinition>,
@@ -247,6 +248,30 @@ pub enum GateDeclarationError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A misspelled registry table and a misspelled checker field each fail
+    /// the load, naming what was misspelled.
+    #[test]
+    fn test_parse_gate_registry_rejects_a_misspelled_table_and_checker_field() {
+        let table = parse_gate_registry(b"[[gate]]\nkey = \"review\"\n").unwrap_err();
+        assert!(
+            table.to_string().contains("unknown field `gate`"),
+            "{table}"
+        );
+
+        let field = parse_gate_registry(
+            b"[[gates]]\nkey = \"tests\"\ntitle = \"T\"\ndescription = \"D\"\n\
+              stage = \"postcheck\"\nmode = \"auto\"\n\
+              [gates.checker]\ntype = \"exec\"\ncommand = \"true\"\n\
+              timeout_seconds = 1\npass_contxt = true\n",
+        )
+        .unwrap_err();
+        assert!(
+            field.to_string().starts_with("gate 'tests': ")
+                && field.to_string().contains("pass_contxt"),
+            "{field}"
+        );
+    }
 
     #[test]
     fn test_gate_registry_parser_rejects_malformed_gate_key_with_its_error() {
