@@ -549,9 +549,9 @@ pub enum IssueCommands {
         priority: String,
 
         /// Issue type (e.g. `task`, `story`, `epic`). Must be declared in
-        /// `[type_hierarchy]` in config.toml. Writes a `type:<kind>` label and
-        /// overrides any type label already carried by the issue. Long-only
-        /// (`-t` is reserved for `--title`).
+        /// `[type_hierarchy]` in config.toml. Writes a `type:<kind>` label.
+        /// Refused if a `type:` label in the same command names a different type.
+        /// Long-only (`-t` is reserved for `--title`).
         #[arg(long = "type", value_name = "KIND")]
         issue_type: Option<String>,
 
@@ -813,7 +813,8 @@ pub enum IssueCommands {
 
         /// Issue type (e.g. `task`, `story`, `epic`). Must be declared in
         /// `[type_hierarchy]` in config.toml. Replaces the existing `type:*`
-        /// label with `type:<kind>`. Long-only (`-t` is reserved for `--title`).
+        /// label with `type:<kind>`. Refused if a `type:` label in the same
+        /// command names a different type. Long-only (`-t` is reserved for `--title`).
         #[arg(long = "type", value_name = "KIND")]
         issue_type: Option<String>,
 

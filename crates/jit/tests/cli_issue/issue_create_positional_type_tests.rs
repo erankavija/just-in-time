@@ -15,6 +15,38 @@ fn first_issue_id(repo: &JitCli) -> String {
         .to_owned()
 }
 
+#[test]
+fn test_issue_commands_conflicting_explicit_type_errors_name_both_types() {
+    let taxonomy_repo = jit::test_taxonomy::setup_test_repo_with_taxonomy();
+    let repo = JitCli::with_repository(taxonomy_repo.temp);
+    let flag_type = taxonomy_repo.taxonomy.type_at_level(4);
+    let label_type = taxonomy_repo.taxonomy.type_at_level(3);
+    let label = jit::labels::type_label(label_type);
+    let id = repo.create_issue(["--title", "Original"]).unwrap();
+
+    for (command, argument) in [("create", "New issue"), ("update", id.as_str())] {
+        for json in [false, true] {
+            let mut process = repo.command([
+                "issue", command, argument, "--type", flag_type, "-l", &label,
+            ]);
+            if json {
+                process.arg("--json");
+            }
+            let output = process.output().unwrap();
+            assert_eq!(output.status.code(), Some(2), "{output:?}");
+            let message = if json {
+                let error: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+                assert_eq!(error["error"]["code"], "INVALID_ARGUMENT");
+                error["error"]["message"].as_str().unwrap().to_owned()
+            } else {
+                String::from_utf8(output.stderr).unwrap()
+            };
+            assert!(message.contains(flag_type), "{message}");
+            assert!(message.contains(label_type), "{message}");
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // REQ-01: positional title
 // ---------------------------------------------------------------------------
