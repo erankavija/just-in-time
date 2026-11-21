@@ -1,10 +1,12 @@
 {
-  "assignee": null,
+  "assignee": "agent:graph-lead",
+  "claimed_at": "2026-11-21T22:17:47.224623148Z",
   "context": {},
   "created_at": "2026-11-21T05:35:04.005354696Z",
   "dependencies": [],
   "description": "A text-valued option whose value starts with a hyphen is parsed as a flag, so appending a markdown bullet to a description fails with a usage error. Bullets are the normal shape of a criterion or note, which makes this a recurring obstacle when an agent amends an issue.\n\n## Background\n\n`issue update --append-description \"- Steward ruling ...\"` exits with a usage error, while the same text through `--append-description-file -` succeeds. The replace form of the description option and the same options on issue creation take free text in the same way.\n\n## Success Criteria\n\n- [hard] REQ-01: `issue update --append-description` and `--description`, and `issue create --description`, accept a value that starts with `-` or `--`, given as the next argument, and store it verbatim.\n- [hard] REQ-02: Every other option on issue creation and update that takes free text rather than a token accepts a leading hyphen in the same way; options that take a constrained token keep rejecting it.\n- [hard] REQ-03: A CLI test for each affected option stores a value beginning with `- ` and reads it back unchanged.\n",
   "documents": [],
+  "done_at": "2026-11-21T22:31:52.906437789Z",
   "first_ready_at": "2026-11-21T05:35:04.005354696Z",
   "gates_required": [
     "cargo-ci",
@@ -12,14 +14,16 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "status": "pending",
-      "updated_at": "2026-11-21T22:02:48.561823175Z",
-      "updated_by": null
+      "run_id": "b2f4fe16-6d4c-4756-aa1c-fc602b6145fd",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:30:16.806315282Z",
+      "updated_by": "auto:executor"
     },
     "code-review": {
-      "status": "pending",
-      "updated_at": "2026-11-21T22:02:48.561823175Z",
-      "updated_by": null
+      "run_id": "ca57deb9-e4fd-447f-98d4-479f1b966757",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:31:46.483272137Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "e883614b-b350-4ee9-bf78-ea4464d3cbc0",
@@ -29,7 +33,7 @@
     "type:task"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "done",
   "title": "Free-text options accept a value that starts with a hyphen",
-  "updated_at": "2026-11-21T22:02:48.561823175Z"
+  "updated_at": "2026-11-21T22:31:52.906437789Z"
 }
