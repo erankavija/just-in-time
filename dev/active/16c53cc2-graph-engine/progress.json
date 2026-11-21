@@ -1,7 +1,7 @@
 {
   "epic_id": "16c53cc2-f324-4e1e-8881-039bce61d96d",
   "epic_short_id": "16c53cc2",
-  "current_wave": 2,
+  "current_wave": 3,
   "waves": [
     {
       "wave_number": 1,
@@ -11,7 +11,7 @@
           "short_id": "3788798d",
           "key": "indexed-issue-deletion",
           "title": "Issue deletion finds dependents through the reverse index",
-          "status": "rework-2 in graph-w4 (code-review round 2: F1 replace compares dependency vectors linearly, F2 tombstone suppresses added bookkeeping)"
+          "status": "done"
         },
         {
           "id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
@@ -44,14 +44,14 @@
           "short_id": "93c58b0d",
           "key": "hierarchy-graph-nodes",
           "title": "Hierarchy resolution over graph nodes and the shared traversal",
-          "status": "rework-1 (merged c7b9dffd9; code-review F1 duplicate rank oracle in hierarchy tests)"
+          "status": "done"
         },
         {
           "id": "8fe33d1d-1349-4d65-b641-40507498f529",
           "short_id": "8fe33d1d",
           "key": "iterative-dependency-tree",
           "title": "Dependency tree as a flat occurrence list built without recursion",
-          "status": "worker done; committed and rebased in graph-w2; pre-merge cargo-ci running"
+          "status": "merged 733b34ca8; gates running"
         }
       ]
     },
@@ -63,7 +63,7 @@
           "short_id": "bf55e731",
           "key": "linear-transitive-reduction",
           "title": "Transitive reduction from one per-node walk with a shared visited set",
-          "status": "pending"
+          "status": "in_progress"
         }
       ]
     },
@@ -101,7 +101,8 @@
     "2026-11-21 owner directive: Codex gpt-6.2-astra is top tier for algorithmic tasks (bf55e731 reduction, 7a794c55 incremental add, cycle detector, REQ-11 proptest design); vendor alternation yields to tier. 4827ea01 stays on Opus unless review shows it exceeds the model.",
     "2026-11-21 steward notice: session just-in-time-b4 ended; a69e3988 not on main. 4827ea01 lands when its gates pass without waiting on a69e3988; pre-merge notice goes to the steward (just-in-time-af). Keep jit validate and cli.rs edits minimal.",
     "2026-11-21 host cargo pool exhausted; steward reset it 02:53 (owner-approved). On recurrence report to steward, never restart the daemon; never kill a running cargo.",
-    "2026-11-21 25b58c05: REQ-05 G9 and REQ-09 amended by steward (d2f9464d7). Third code-review failure on REQ-10 exit-75 classification escalated; awaiting steward choice (one more rework recommended)."
+    "2026-11-21 25b58c05: REQ-05 G9 and REQ-09 amended by steward (d2f9464d7). Third code-review failure on REQ-10 exit-75 classification escalated; awaiting steward choice (one more rework recommended).",
+    "2026-11-21 5d151a98: branch landed 9918723ef with the issue held open; REQ-08 verdict and REQ-09 wait for the owner (steward takes option 1 to the owner). No cost-slope gate on any issue; DEC-16 waits. Code-review gate for 5d151a98 runs once after the owner rules."
   ],
   "rework_counts": {
     "4827ea01": 1,
@@ -178,6 +179,22 @@
       "model": "sonnet",
       "effort": "default",
       "reason": "call-site conversion and test removal; cheaper tier"
+    },
+    {
+      "issue": "5d151a98",
+      "worktree": "agent-25b58c05",
+      "vendor": "claude",
+      "model": "opus",
+      "effort": "default",
+      "reason": "gate wiring and load-independence measurement (epic ea7c70e5, steward-assigned)"
+    },
+    {
+      "issue": "bf55e731",
+      "worktree": "graph-w1",
+      "vendor": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "xhigh",
+      "reason": "algorithmic: rank-bounded reduction and its exactness proptest (owner tier directive)"
     }
   ],
   "stories": {
