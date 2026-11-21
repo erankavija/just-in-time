@@ -522,7 +522,12 @@ pub enum IssueCommands {
         positional_title: Option<String>,
 
         /// Issue title (flag form; alternative to the positional argument).
-        #[arg(short = 't', long, conflicts_with = "positional_title")]
+        #[arg(
+            short = 't',
+            long,
+            allow_hyphen_values = true,
+            conflicts_with = "positional_title"
+        )]
         title: Option<String>,
 
         /// Initial description (body) of the issue, stored verbatim. Defaults
@@ -532,6 +537,7 @@ pub enum IssueCommands {
             short = 'd',
             long = "description",
             value_name = "TEXT",
+            allow_hyphen_values = true,
             conflicts_with = "description_file"
         )]
         description: Option<String>,
@@ -763,7 +769,7 @@ pub enum IssueCommands {
         #[arg(long, conflicts_with = "id")]
         filter: Option<String>,
 
-        #[arg(short, long)]
+        #[arg(short, long, allow_hyphen_values = true)]
         title: Option<String>,
 
         /// Replace the entire description with TEXT. Mutually exclusive with
@@ -773,6 +779,7 @@ pub enum IssueCommands {
             short = 'd',
             long = "description",
             value_name = "TEXT",
+            allow_hyphen_values = true,
             conflicts_with_all = ["description_file", "append_description", "append_description_file"]
         )]
         description: Option<String>,
@@ -794,6 +801,7 @@ pub enum IssueCommands {
         #[arg(
             long = "append-description",
             value_name = "TEXT",
+            allow_hyphen_values = true,
             conflicts_with = "append_description_file"
         )]
         append_description: Option<String>,
