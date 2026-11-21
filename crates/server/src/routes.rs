@@ -410,7 +410,7 @@ pub struct GraphEdge {
 /// Each node carries the canonical hierarchy resolved by the jit library
 /// (`jit::graph::hierarchy::resolve_hierarchy`) over the repository's configured
 /// type levels. Resolution is repository-wide, matching `jit graph tree` with no
-/// root.
+/// root; a dependency cycle is reported as its conflict status.
 async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
 ) -> Result<Json<GraphData>, StatusCode> {
@@ -427,7 +427,7 @@ async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
                 // Resolve the hierarchy with the core resolver, over the repo's type levels.
                 let issue_refs: Vec<&Issue> = issues.iter().collect();
                 let config = executor.config().captured_declarations()?.hierarchy()?;
-                let resolution = jit::graph::hierarchy::resolve_hierarchy(&issue_refs, &config);
+                let resolution = jit::graph::hierarchy::resolve_hierarchy(&issue_refs, &config)?;
 
                 // Create nodes
                 let nodes: Vec<GraphNode> = issues

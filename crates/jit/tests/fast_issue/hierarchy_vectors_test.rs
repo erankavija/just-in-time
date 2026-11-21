@@ -13,6 +13,7 @@ use std::collections::HashMap;
 
 use jit::domain::type_taxonomy::HierarchyConfig;
 use jit::graph::hierarchy::{resolve_hierarchy, HierarchyNode, NodeHierarchy};
+use jit::graph::GraphNode;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -30,7 +31,7 @@ struct FixtureNode {
     dependencies: Vec<String>,
 }
 
-impl HierarchyNode for FixtureNode {
+impl GraphNode for FixtureNode {
     type Id = String;
 
     fn id(&self) -> &String {
@@ -39,6 +40,9 @@ impl HierarchyNode for FixtureNode {
     fn dependencies(&self) -> impl Iterator<Item = &String> + '_ {
         self.dependencies.iter()
     }
+}
+
+impl HierarchyNode for FixtureNode {
     fn type_name(&self) -> Option<&str> {
         self.type_name.as_deref()
     }
@@ -57,7 +61,7 @@ fn test_shared_vectors_match_core_resolution() {
     let config = HierarchyConfig::new(fixture.hierarchy.clone(), HashMap::new())
         .expect("fixture hierarchy is valid");
     let refs: Vec<&FixtureNode> = fixture.nodes.iter().collect();
-    let resolution = resolve_hierarchy(&refs, &config);
+    let resolution = resolve_hierarchy(&refs, &config).expect("fixture graph is acyclic");
 
     assert_eq!(
         resolution.len(),

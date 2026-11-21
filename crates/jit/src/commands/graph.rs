@@ -385,7 +385,7 @@ impl<S: IssueStore> GraphOps<'_, S> {
         let config = self.exec.captured_declarations()?.hierarchy()?;
         let issues = self.exec.storage.list_issues()?;
         let issue_refs: Vec<&Issue> = issues.iter().collect();
-        let resolution = crate::graph::hierarchy::resolve_hierarchy(&issue_refs, &config);
+        let resolution = crate::graph::hierarchy::resolve_hierarchy(&issue_refs, &config)?;
 
         // When scoped to a root, keep the root plus its transitive dependency
         // closure (the DAG subtree it contains). Resolution itself stays

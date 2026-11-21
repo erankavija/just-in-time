@@ -68,6 +68,8 @@ parent.
 - **Multi-parent / diamond containment** (two containers both contain a node):
   exactly one is chosen as the canonical `parent` by the deterministic tie break
   above; the node appears under only that container's `children`.
+- **Cyclic input** has no hierarchy: resolution fails and names the dependency
+  cycle.
 - **Rejected / archived containers**: resolution is purely structural and does
   not consult issue state. A rejected or archived container still contains its
   DAG descendants; a consumer that wants to hide such subtrees filters by state
