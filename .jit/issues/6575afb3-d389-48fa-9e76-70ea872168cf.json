@@ -13,14 +13,16 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "status": "pending",
-      "updated_at": "2026-11-21T07:28:33.231867242Z",
-      "updated_by": null
+      "run_id": "5b910ba0-bd33-4008-a09f-6138d42ac4e6",
+      "status": "passed",
+      "updated_at": "2026-11-21T08:06:42.025763720Z",
+      "updated_by": "auto:executor"
     },
     "code-review": {
-      "status": "pending",
-      "updated_at": "2026-11-21T07:28:33.231867242Z",
-      "updated_by": null
+      "run_id": "6bc8b7e0-5efa-41c1-8b25-20443991d22d",
+      "status": "failed",
+      "updated_at": "2026-11-21T08:10:03.384488452Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "6575afb3-d389-48fa-9e76-70ea872168cf",
@@ -34,5 +36,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Redo-record path disjointness check is subquadratic",
-  "updated_at": "2026-11-21T07:28:33.231867242Z"
+  "updated_at": "2026-11-21T08:10:03.384488452Z"
 }
