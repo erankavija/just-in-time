@@ -33,7 +33,7 @@ set -euo pipefail
 #   - Cache-state is warm-only: cold-cache measurement needs root to drop the
 #     page cache and is not attempted. Timings are comparable only across
 #     artifacts that share the same `measurement_fs`.
-#   - Emits ONE JSON artifact at dev/studies/perf/session-cost-<jit-commit>.json
+#   - Emits ONE JSON artifact at dev/benchmarks/session-cost/session-cost-<jit-commit>.json
 #     — the jit commit is in the filename so history accumulates — reproducing
 #     the schema of the committed session-cost-27ffbd2d.json template.
 #
@@ -46,7 +46,7 @@ set -euo pipefail
 #   SESSION_BENCH_ISSUE_COUNT   fixture issue count (default 665)
 #   SESSION_BENCH_WARMUP        warmup runs per scenario (default 3, minimum 3)
 #   SESSION_BENCH_SAMPLES       measured runs per scenario (default 20, minimum 20)
-#   SESSION_BENCH_OUT_DIR       artifact output directory (default dev/studies/perf)
+#   SESSION_BENCH_OUT_DIR       artifact output directory (default dev/benchmarks/session-cost)
 #   SESSION_BENCH_WORK_DIR      parent dir for the disposable fixture directory;
 #                               its filesystem becomes the recorded measurement_fs
 #                               (default: TMPDIR or /tmp). Only the harness-created
@@ -77,7 +77,7 @@ set -euo pipefail
 ISSUE_COUNT="${SESSION_BENCH_ISSUE_COUNT:-665}"
 WARMUP="${SESSION_BENCH_WARMUP:-3}"
 SAMPLES="${SESSION_BENCH_SAMPLES:-20}"
-OUT_DIR="${SESSION_BENCH_OUT_DIR:-dev/studies/perf}"
+OUT_DIR="${SESSION_BENCH_OUT_DIR:-dev/benchmarks/session-cost}"
 BUILD_LOCK="${CARGO_CI_BUILD_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/cargo-ci.lock}"
 LOCK_TIMEOUT="${CARGO_CI_LOCK_TIMEOUT:-1800}"
 

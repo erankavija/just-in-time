@@ -21,7 +21,7 @@ other is an error and fails validation with exit code `4`.
 Store assets in a directory named after the document for easy co-movement:
 
 ```
-<area>/
+.jit/docs/
   <issue-directory>/
     authentication-design.md
     authentication-design/
@@ -38,7 +38,7 @@ Store assets in a directory named after the document for easy co-movement:
 - Assets are scheduled in the same plan as their document
 - Easy to validate and keep together
 - Clear ownership and organization
-- Relative links remain valid after moving
+- Relative links stay valid when the documents root is relocated
 
 ### Pattern 2: Shared Assets (Use Sparingly)
 
@@ -47,7 +47,7 @@ Only use shared assets when truly needed by multiple documents:
 ```
 <shared-asset-area>/
   system-architecture.png
-<area>/
+.jit/docs/
   <issue-directory>/
     feature-a-design.md
   <other-issue-directory>/
@@ -174,7 +174,7 @@ Exit code `0` means its documents are ready to share; exit code `4` lists each
 broken link or missing asset to fix:
 
 ```text
-error [document-link] document '<area>/<issue-directory>/broken.md': broken link 'missing.md' (line 4): Document 'missing.md' not found (resolved to <area>/<issue-directory>/missing.md)
+error [document-link] document '.jit/docs/<issue-directory>/broken.md': broken link 'missing.md' (line 4): Document 'missing.md' not found (resolved to .jit/docs/<issue-directory>/missing.md)
 Validation failed with 1 error(s)
 ```
 
@@ -206,6 +206,6 @@ jit validate --json > validation-results.json || {
 
 ## See Also
 
-- [Development Documentation Index](index.md) - Areas, lifecycle, and where a new document goes
+- [Development Documentation Index](index.md) - Where a new document goes
 - [Documentation configuration](../docs/reference/configuration.md#documentation) - Issue document directories
 - [Product Documentation](../docs/index.md) - User-facing documentation

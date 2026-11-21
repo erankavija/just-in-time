@@ -26,7 +26,7 @@ set -euo pipefail
 #      documented parse-error examples, not project-scope citations.
 #
 # DEFERRED to the semantic doc-review reviewer (NOT silently ignored) — per the
-# plan's auditor-adjudicated M3 design (`dev/active/<plan>.md` §2, M3):
+# plan's auditor-adjudicated M3 design (§2, M3):
 #   (i)   bare filenames with no `/` (e.g. `Cargo.toml` in prose);
 #   (ii)  tokens rooted at a segment that is NOT a tracked repo top-level entry —
 #         relative-to-subdirectory citations (`schemas/spec-body.json`,

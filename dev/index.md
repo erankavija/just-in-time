@@ -6,7 +6,9 @@ Development documentation for Just-In-Time (JIT), written for contributors worki
 
 **Product documentation** — [docs/index.md](../docs/index.md). What JIT is and how to use it, for adopters.
 
-**Development documentation** — this directory (`dev/`). How JIT is built: architecture, investigations, and the working artifacts of open issues.
+**Development documentation** — this directory (`dev/`). How JIT is built: architecture, evaluation, vision, testing, authoring conventions, and benchmarks. [unowned/](unowned/) keeps the studies, sessions, and records that no issue owns.
+
+**Issue documents** — each issue's plans, investigations, handoffs, and reports live in the directory it owns under `.jit/docs/`, whatever its state.
 
 ---
 
@@ -111,8 +113,8 @@ binary it ships, so the packaged tree is the one the released commit declares.
 - [TESTING.md](TESTING.md) — testing strategy and focused test commands
 - [authoring-conventions.md](authoring-conventions.md) — asset and link conventions
 - [workflow-contract.md](workflow-contract.md) — how the committed GitHub workflows are verified and how their action pins are updated
-- [architecture-pitfalls.md](studies/architecture-pitfalls.md) — common pitfalls
-- [clippy-suppressions.md](studies/clippy-suppressions.md) — documented suppressions
+- [architecture-pitfalls.md](unowned/studies/architecture-pitfalls.md) — common pitfalls
+- [clippy-suppressions.md](unowned/studies/clippy-suppressions.md) — documented suppressions
 
 ---
 
