@@ -53,6 +53,7 @@ one that adds it (D-18).
 - D-31: jit ships no Git hook and no branch-drift check; only claims and leases require Git
 - D-32: Issue documents live at a stable path in the data root; a state change never moves a document
 - D-33: jit supports Linux only; no other platform has a code path or a mention
+- D-34: A pass that clears an issue's last unpassed gate completes it from `in_progress` as well as from `gated`
 
 ## Decision Details
 
@@ -662,4 +663,18 @@ one that adds it (D-18).
 - **Reasoning:** A branch that nothing builds is a claim nobody checks. Stating
   one platform removes the untested branches (D-18) and lets
   platform-dependent mechanisms use Linux primitives directly.
+- **Date:** 2026-11-22
+
+### D-34: A last gate pass completes an issue from `in_progress` or `gated`
+
+- **Chosen:** A pass that clears an issue's last unpassed gate completes the
+  issue from `in_progress` as well as from `gated`. The completion is the one a
+  `done` request makes: the same rules, dependents' readiness corrections and
+  events. A rule that blocks it is reported, and the issue keeps its state.
+- **Rejected:** Completion only from `gated`, which leaves an `in_progress`
+  issue whose gates all passed in progress until a separate state request.
+- **Reasoning:** An adopter's leads assumed the last pass completes the work
+  and found issues left in progress after every gate passed. A pass that
+  clears the last gate already meets every gate condition a `done` request
+  checks, so requiring that request adds a step without adding a check.
 - **Date:** 2026-11-22
