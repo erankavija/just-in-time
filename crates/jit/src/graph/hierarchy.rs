@@ -74,8 +74,8 @@
 //!   pointers upward to the topmost container. A leaf with no container ancestor
 //!   has no cluster (`None`); a root container is its own cluster.
 //! - **rank** — the longest dependency path length from the node to a sink (a
-//!   node with no in-set dependencies), measured on the reduced graph. Sinks have
-//!   rank `0`. Used as a stable layout depth.
+//!   node with no in-set dependencies), which the reduction leaves unchanged.
+//!   Sinks have rank `0`. Used as a stable layout depth.
 //!
 //! ## Defined edge cases
 //!
@@ -85,6 +85,8 @@
 //!   exactly one is chosen as the canonical `parent` by the deterministic tie
 //!   break above (deepest level, then fewest hops, then smallest id); the node
 //!   appears under only that one container's `children`.
+//! - **Cyclic input** has no hierarchy: resolution fails with the cycle the
+//!   detector reports.
 //! - **Rejected / archived containers**: resolution is purely structural and
 //!   does **not** consult issue state. A rejected or archived container still
 //!   contains its DAG descendants; consumers that want to hide such subtrees
@@ -129,7 +131,7 @@
 //! )
 //! .unwrap();
 //! let nodes = [&milestone, &epic, &task];
-//! let resolution = resolve_hierarchy(&nodes, &config);
+//! let resolution = resolve_hierarchy(&nodes, &config).unwrap();
 //!
 //! // The task's nearest container is the epic, not the milestone.
 //! assert_eq!(resolution.parent(&task.id), Some(&epic.id));
@@ -142,44 +144,21 @@
 
 use crate::domain::identity::IssueId;
 use crate::domain::type_taxonomy::HierarchyConfig;
-use crate::graph::{DependencyGraph, GraphNode};
+use crate::graph::{breadth_first_walk, DependencyGraph, GraphError, GraphNode};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::hash::Hash;
+use std::convert::Infallible;
 
-/// A node that can participate in hierarchy resolution.
-///
-/// Extends the dependency-graph view (`id` + `dependencies`) with the node's
-/// *type name* — the value of its `type:` label — so the resolver can map each
-/// node to a level via the [`HierarchyConfig`]. Implemented for
-/// [`Issue`](crate::domain::Issue) and symbolic-id test fixtures.
-pub trait HierarchyNode {
-    /// Identity preserved in resolved facts and graph queries.
-    type Id: Clone + Eq + Hash + Ord;
-
-    /// Unique identifier for this node.
-    fn id(&self) -> &Self::Id;
-
-    /// IDs of the nodes this node depends on (its outgoing DAG edges).
-    fn dependencies(&self) -> impl Iterator<Item = &Self::Id> + '_;
-
+/// A [`GraphNode`] with a *type name*, the value of its `type:` label, which
+/// the [`HierarchyConfig`] maps to a level.
+pub trait HierarchyNode: GraphNode {
     /// The value of this node's `type:` label (e.g. `"epic"`), or `None` when it
-    /// carries no type label. Mapped to a level via the config.
+    /// carries no type label.
     fn type_name(&self) -> Option<&str>;
 }
 
 impl HierarchyNode for crate::domain::Issue {
-    type Id = IssueId;
-
-    fn id(&self) -> &IssueId {
-        &self.id
-    }
-
-    fn dependencies(&self) -> impl Iterator<Item = &IssueId> + '_ {
-        self.dependencies.iter()
-    }
-
     fn type_name(&self) -> Option<&str> {
         crate::labels::type_label_value(&self.labels)
     }
@@ -322,15 +301,22 @@ impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
 /// configured type levels. Pure and deterministic; membership labels are not
 /// consulted and the input is left untouched. See the [module docs](self) for the
 /// resolution rules and edge-case semantics.
+///
+/// # Errors
+///
+/// [`GraphError::CycleDetected`] with the detector's cycle path when the
+/// in-set edges are cyclic.
 pub fn resolve_hierarchy<'a, T: HierarchyNode>(
     nodes: &[&'a T],
     config: &HierarchyConfig,
-) -> HierarchyResolution<'a, T> {
+) -> Result<HierarchyResolution<'a, T>, GraphError<T::Id>> {
     let by_id: HashMap<&T::Id, &T> = nodes.iter().map(|n| (n.id(), *n)).collect();
+    let graph = DependencyGraph::new(nodes);
+    let ranks = graph.dependency_ranks()?;
     // Canonical edge set: the transitive reduction, computed once for the whole
     // input and read by every step below. Reducing here makes every fact a
     // function of the reachability relation alone.
-    let edges = transitively_reduced_edges(nodes);
+    let edges = transitively_reduced_edges(&graph, nodes);
     let leaf_level = config.types().map(|(_, l)| *l).max();
 
     let level_of = |id: &T::Id| -> Option<u8> {
@@ -354,48 +340,41 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
 
     // Nearest containing container per node: id -> (container level, distance, container id).
     // A higher level, then a shorter distance, then a smaller id wins.
-    let mut best: HashMap<&T::Id, (u8, usize, &T::Id)> = HashMap::new();
+    let mut best: HashMap<&T::Id, (u8, u32, &T::Id)> = HashMap::new();
     for &container in nodes {
         let cid = container.id();
         let Some(clevel) = container_level(cid) else {
             continue;
         };
 
-        // BFS over the container's dependency closure; BFS order gives the
-        // shortest hop distance to each reachable node.
-        let mut visited: HashSet<&T::Id> = HashSet::new();
-        visited.insert(cid);
-        let mut queue: VecDeque<(&T::Id, usize)> = VecDeque::new();
-        queue.push_back((cid, 0));
-        while let Some((cur, dist)) = queue.pop_front() {
-            let Some(deps) = edges.get(cur) else { continue };
-            for &dep in deps {
-                if !visited.insert(dep) {
-                    continue;
-                }
-                // Containment descends the type hierarchy: `container` can only
-                // contain `dep` when `dep` sits at a strictly deeper level, or is
-                // a level-less leaf. A dependency into a same- or higher-tier node
-                // — e.g. an epic that depends on a milestone so the epic's work
-                // lands after the milestone ships — is sequencing, not
-                // containment. Such an edge bounds the closure: the higher-tier
-                // node is neither captured as a child nor traversed through (it
-                // roots its own independent subtree), so a milestone never nests
-                // under an epic that merely sequences after it.
-                if level_of(dep).is_some_and(|dep_level| dep_level <= clevel) {
-                    continue;
-                }
-                let ndist = dist + 1;
-                let candidate = (clevel, ndist, cid);
-                best.entry(dep)
-                    .and_modify(|current| {
-                        if is_better_parent(candidate, *current) {
-                            *current = candidate;
-                        }
-                    })
-                    .or_insert(candidate);
-                queue.push_back((dep, ndist));
+        // Containment descends the type hierarchy: `container` can only
+        // contain a node at a strictly deeper level, or a level-less leaf. A
+        // dependency into a same- or higher-tier node — e.g. an epic that
+        // depends on a milestone so the epic's work lands after the milestone
+        // ships — is sequencing, not containment. Such an edge bounds the
+        // closure: the higher-tier node is neither captured as a child nor
+        // traversed through (it roots its own independent subtree), so a
+        // milestone never nests under an epic that merely sequences after it.
+        // Breadth-first distance is the hop count the tie-break reads.
+        let contained = breadth_first_walk(
+            [cid],
+            0,
+            |id| Ok::<_, Infallible>(edges.get(*id).into_iter().flatten().copied()),
+            |id| *id == cid || !level_of(id).is_some_and(|level| level <= clevel),
+        )
+        .unwrap_or_else(|never| match never {});
+        for (dep, distance) in contained.reached {
+            if distance == 0 {
+                continue;
             }
+            let candidate = (clevel, distance, cid);
+            best.entry(dep)
+                .and_modify(|current| {
+                    if is_better_parent(candidate, *current) {
+                        *current = candidate;
+                    }
+                })
+                .or_insert(candidate);
         }
     }
 
@@ -425,65 +404,42 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
         is_container(cur).then(|| cur.clone())
     };
 
-    // Longest-path rank, memoized across the whole set.
-    let mut rank_memo: HashMap<T::Id, u32> = HashMap::new();
-
     let mut resolved: HashMap<T::Id, NodeHierarchy<T::Id>> = HashMap::with_capacity(nodes.len());
     for &node in nodes {
         let id = node.id();
-        let mut visiting: HashSet<T::Id> = HashSet::new();
-        let rank = longest_path(id, &edges, &mut rank_memo, &mut visiting);
         resolved.insert(
             id.clone(),
             NodeHierarchy {
                 parent: parent_of.get(id).map(|p| (*p).clone()),
                 children: children_of.remove(id).unwrap_or_default(),
                 cluster: cluster_of(id),
-                rank,
+                rank: ranks.get(id).copied().unwrap_or_default(),
             },
         );
     }
 
-    HierarchyResolution {
+    Ok(HierarchyResolution {
         nodes: resolved,
         source_nodes: by_id,
-    }
+    })
 }
 
 /// The transitive reduction of the in-set dependency edges, keyed by node id.
 ///
-/// Computed once per resolution; the parent search and the rank walk read this
-/// map rather than recomputing a reduction per node. Edges to ids absent from
-/// `nodes` are dropped: the reduction is taken over the subgraph the caller
-/// supplied. The caller's nodes are read-only here; the reduced relation lives in
-/// the returned map.
+/// Computed once per resolution, so the parent search reads this map rather
+/// than recomputing a reduction per node. Edges to ids absent from `nodes` are
+/// dropped: the reduction is taken over the subgraph the caller supplied.
 fn transitively_reduced_edges<'a, T: HierarchyNode>(
+    graph: &DependencyGraph<'a, T>,
     nodes: &[&'a T],
 ) -> HashMap<&'a T::Id, Vec<&'a T::Id>> {
-    /// The dependency-graph view of a hierarchy node, delegating to the node.
-    struct EdgeView<'a, T>(&'a T);
-
-    impl<T: HierarchyNode> GraphNode for EdgeView<'_, T> {
-        type Id = T::Id;
-
-        fn id(&self) -> &T::Id {
-            self.0.id()
-        }
-        fn dependencies(&self) -> impl Iterator<Item = &T::Id> + '_ {
-            self.0.dependencies()
-        }
-    }
-
-    let views: Vec<EdgeView<'a, T>> = nodes.iter().map(|n| EdgeView(*n)).collect();
-    let view_refs: Vec<&EdgeView<'a, T>> = views.iter().collect();
-    let graph = DependencyGraph::new(&view_refs);
     nodes
         .iter()
         .map(|node| {
             let deps = graph
                 .compute_transitive_reduction(node.id())
                 .into_iter()
-                .map(|view| view.0.id())
+                .map(GraphNode::id)
                 .collect();
             (node.id(), deps)
         })
@@ -496,36 +452,11 @@ fn transitively_reduced_edges<'a, T: HierarchyNode>(
 /// container reaches the node by no other route. It outranks a container that
 /// reaches the node through intermediate nodes, whatever their levels. Among
 /// equally-direct candidates: deeper level, then fewer hops, then smaller id.
-fn is_better_parent<Id: Ord>(a: (u8, usize, &Id), b: (u8, usize, &Id)) -> bool {
+fn is_better_parent<Id: Ord>(a: (u8, u32, &Id), b: (u8, u32, &Id)) -> bool {
     use std::cmp::Reverse;
     // Key order: direct edge (distance 1) first, then deeper level, then fewer
     // hops, then smaller id.
     (a.1 == 1, a.0, Reverse(a.1), Reverse(a.2)) > (b.1 == 1, b.0, Reverse(b.1), Reverse(b.2))
-}
-
-/// Longest path length from `id` to a sink of the reduced graph (memoized).
-fn longest_path<Id: Clone + Eq + Hash>(
-    id: &Id,
-    edges: &HashMap<&Id, Vec<&Id>>,
-    memo: &mut HashMap<Id, u32>,
-    visiting: &mut HashSet<Id>,
-) -> u32 {
-    if let Some(v) = memo.get(id) {
-        return *v;
-    }
-    if !visiting.insert(id.clone()) {
-        return 0; // defensive cycle guard; the DAG invariant forbids this
-    }
-    let best = edges
-        .get(id)
-        .into_iter()
-        .flatten()
-        .map(|dep| 1 + longest_path(*dep, edges, memo, visiting))
-        .max()
-        .unwrap_or(0);
-    visiting.remove(id);
-    memo.insert(id.clone(), best);
-    best
 }
 
 /// A membership label whose claim the dependency DAG does not back.
@@ -568,8 +499,7 @@ pub fn detect_membership_divergences(
 ) -> Vec<MembershipDivergence> {
     use crate::labels::{parse_label, type_label_values};
 
-    let by_id: HashMap<&IssueId, &crate::domain::Issue> =
-        issues.iter().map(|i| (&i.id, *i)).collect();
+    let graph = DependencyGraph::new(issues);
 
     // Membership namespaces declared by the config (e.g. {"epic", "milestone"}).
     let membership_namespaces: HashSet<&str> = config
@@ -596,7 +526,7 @@ pub fn detect_membership_divergences(
     }
 
     // Dependency closures for anchor containers, computed on demand and cached.
-    let mut closure_cache: HashMap<&IssueId, HashSet<IssueId>> = HashMap::new();
+    let mut closure_cache: HashMap<&IssueId, HashSet<&IssueId>> = HashMap::new();
 
     let mut divergences = Vec::new();
     for issue in issues.iter().copied() {
@@ -616,8 +546,14 @@ pub fn detect_membership_divergences(
             let contained = anchor_ids.iter().any(|anchor| {
                 closure_cache
                     .entry(anchor)
-                    .or_insert_with(|| dependency_closure(anchor, &by_id))
-                    .contains(&issue.id)
+                    .or_insert_with(|| {
+                        graph
+                            .get_transitive_dependencies(anchor)
+                            .into_iter()
+                            .map(|issue| &issue.id)
+                            .collect()
+                    })
+                    .contains(&&issue.id)
             });
             if !contained {
                 divergences.push(MembershipDivergence {
@@ -636,29 +572,6 @@ pub fn detect_membership_divergences(
             .then_with(|| a.label.cmp(&b.label))
     });
     divergences
-}
-
-/// The set of ids `start` transitively depends on (its DAG descendants),
-/// excluding `start` itself.
-fn dependency_closure(
-    start: &IssueId,
-    by_id: &HashMap<&IssueId, &crate::domain::Issue>,
-) -> HashSet<IssueId> {
-    let mut result: HashSet<IssueId> = HashSet::new();
-    let mut stack: Vec<&IssueId> = vec![start];
-    let mut visited: HashSet<&IssueId> = HashSet::new();
-    visited.insert(start);
-    while let Some(cur) = stack.pop() {
-        if let Some(node) = by_id.get(cur) {
-            for dep in &node.dependencies {
-                if by_id.contains_key(dep) && visited.insert(dep) {
-                    result.insert(dep.clone());
-                    stack.push(dep);
-                }
-            }
-        }
-    }
-    result
 }
 
 #[cfg(test)]
@@ -691,7 +604,7 @@ mod tests {
         }
     }
 
-    impl HierarchyNode for TestNode {
+    impl GraphNode for TestNode {
         type Id = String;
 
         fn id(&self) -> &String {
@@ -700,6 +613,9 @@ mod tests {
         fn dependencies(&self) -> impl Iterator<Item = &String> + '_ {
             self.deps.iter()
         }
+    }
+
+    impl HierarchyNode for TestNode {
         fn type_name(&self) -> Option<&str> {
             self.type_name.as_deref()
         }
@@ -732,7 +648,7 @@ mod tests {
         let e = TestNode::typed("e", 2, &["s"]);
         let s = TestNode::typed("s", 3, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&m, &e, &s, &t], &default_config());
+        let r = resolve_hierarchy(&[&m, &e, &s, &t], &default_config()).unwrap();
 
         assert_eq!(r.parent(&t.id), Some(&s.id));
         assert_eq!(r.parent(&s.id), Some(&e.id));
@@ -751,7 +667,7 @@ mod tests {
         let e = TestNode::typed("e", 2, &["t1", "t2"]);
         let t1 = TestNode::typed("t1", 4, &[]);
         let t2 = TestNode::typed("t2", 4, &[]);
-        let r = resolve_hierarchy(&[&e, &t1, &t2], &default_config());
+        let r = resolve_hierarchy(&[&e, &t1, &t2], &default_config()).unwrap();
 
         assert_eq!(r.children(&e.id), ["t1".to_string(), "t2".to_string()]);
         assert!(r.children(&t1.id).is_empty());
@@ -760,7 +676,7 @@ mod tests {
     #[test]
     fn test_membership_closure_returns_no_nodes_for_unknown_root() {
         let node = TestNode::typed("node", 4, &[]);
-        let resolution = resolve_hierarchy(&[&node], &default_config());
+        let resolution = resolve_hierarchy(&[&node], &default_config()).unwrap();
 
         assert!(resolution
             .membership_closure(&"missing".to_string())
@@ -774,7 +690,7 @@ mod tests {
         let e = TestNode::typed("e", 2, &["s"]);
         let s = TestNode::typed("s", 3, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&m, &e, &s, &t], &default_config());
+        let r = resolve_hierarchy(&[&m, &e, &s, &t], &default_config()).unwrap();
 
         let from_initiative = r
             .membership_closure(&e.id)
@@ -814,7 +730,7 @@ mod tests {
         let e1 = TestNode::typed("e1", 2, &["t"]);
         let e2 = TestNode::typed("e2", 2, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&e1, &e2, &t], &default_config());
+        let r = resolve_hierarchy(&[&e1, &e2, &t], &default_config()).unwrap();
 
         assert!(r
             .membership_closure(&e1.id)
@@ -833,7 +749,7 @@ mod tests {
         let m = TestNode::typed("m", 1, &["e", "t"]);
         let e = TestNode::typed("e", 2, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&m, &e, &t], &default_config());
+        let r = resolve_hierarchy(&[&m, &e, &t], &default_config()).unwrap();
 
         assert_eq!(r.parent(&t.id), Some(&e.id));
         assert_eq!(r.children(&e.id), ["t".to_string()]);
@@ -849,7 +765,7 @@ mod tests {
         let sy = TestNode::typed("sy", 3, &["ty"]);
         let ty = TestNode::typed("ty", 4, &["tx"]);
         let tx = TestNode::typed("tx", 4, &[]);
-        let r = resolve_hierarchy(&[&ex, &sy, &ty, &tx], &default_config());
+        let r = resolve_hierarchy(&[&ex, &sy, &ty, &tx], &default_config()).unwrap();
 
         assert_eq!(
             r.parent(&tx.id),
@@ -869,7 +785,7 @@ mod tests {
         let fs = TestNode::typed("fs", 3, &["t2"]);
         let t2 = TestNode::typed("t2", 4, &["t1"]);
         let t1 = TestNode::typed("t1", 4, &[]);
-        let r = resolve_hierarchy(&[&fe, &fs, &t2, &t1], &default_config());
+        let r = resolve_hierarchy(&[&fe, &fs, &t2, &t1], &default_config()).unwrap();
 
         assert_eq!(r.parent(&t1.id), Some(&fs.id));
         assert_eq!(r.children(&fs.id), ["t1".to_string(), "t2".to_string()]);
@@ -889,7 +805,8 @@ mod tests {
         initiative.dependencies = vec![deliverable.id.clone(), action.id.clone()];
 
         let before = initiative.dependencies.clone();
-        let _ = resolve_hierarchy(&[&initiative, &deliverable, &action], &default_config());
+        let _ =
+            resolve_hierarchy(&[&initiative, &deliverable, &action], &default_config()).unwrap();
         assert_eq!(initiative.dependencies, before);
     }
 
@@ -899,7 +816,7 @@ mod tests {
         let a = TestNode::typed("aaa", 2, &["t"]);
         let b = TestNode::typed("bbb", 2, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&a, &b, &t], &default_config());
+        let r = resolve_hierarchy(&[&a, &b, &t], &default_config()).unwrap();
 
         assert_eq!(r.parent(&t.id), Some(&a.id));
         assert_eq!(r.children(&a.id), ["t".to_string()]);
@@ -917,7 +834,7 @@ mod tests {
         let e_late = TestNode::typed("e_late", 2, &["m1"]);
         let m1 = TestNode::typed("m1", 1, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&m2, &e_late, &m1, &t], &default_config());
+        let r = resolve_hierarchy(&[&m2, &e_late, &m1, &t], &default_config()).unwrap();
 
         // The objective is not captured by the initiative that sequences after it.
         assert_eq!(r.parent(&m1.id), None, "objective stays a root");
@@ -939,7 +856,7 @@ mod tests {
         // the depended-on initiative a child; both stay roots.
         let e1 = TestNode::typed("e1", 2, &["e2"]);
         let e2 = TestNode::typed("e2", 2, &[]);
-        let r = resolve_hierarchy(&[&e1, &e2], &default_config());
+        let r = resolve_hierarchy(&[&e1, &e2], &default_config()).unwrap();
 
         assert_eq!(r.parent(&e2.id), None);
         assert!(r.children(&e1.id).is_empty());
@@ -949,7 +866,7 @@ mod tests {
     fn test_root_leaf_is_orphan() {
         // An action with no container ancestor has no parent and no cluster.
         let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&t], &default_config());
+        let r = resolve_hierarchy(&[&t], &default_config()).unwrap();
         assert_eq!(r.parent(&t.id), None);
         assert_eq!(r.cluster(&t.id), None);
         assert_eq!(r.rank(&t.id), Some(0));
@@ -960,7 +877,7 @@ mod tests {
         // A node with no type label is treated as a leaf, never a container.
         let untyped = TestNode::new("u", None, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&untyped, &t], &default_config());
+        let r = resolve_hierarchy(&[&untyped, &t], &default_config()).unwrap();
         assert_eq!(r.parent(&t.id), None, "an untyped node is not a container");
         assert_eq!(r.cluster(&untyped.id), None);
     }
@@ -971,7 +888,7 @@ mod tests {
         let m = TestNode::typed("m", 1, &["e", "t"]);
         let e = TestNode::typed("e", 2, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&m, &e, &t], &default_config());
+        let r = resolve_hierarchy(&[&m, &e, &t], &default_config()).unwrap();
         assert_eq!(r.rank(&t.id), Some(0));
         assert_eq!(r.rank(&e.id), Some(1));
         assert_eq!(r.rank(&m.id), Some(2));
@@ -986,7 +903,7 @@ mod tests {
         let action = typed_issue("Action", 4);
         initiative.dependencies = vec![action.id.clone()];
 
-        let r = resolve_hierarchy(&[&initiative, &action], &default_config());
+        let r = resolve_hierarchy(&[&initiative, &action], &default_config()).unwrap();
         let parent: Option<&IssueId> = r.parent(&action.id);
         assert_eq!(parent, Some(&initiative.id));
         let children: &[IssueId] = r.children(&initiative.id);
@@ -1046,6 +963,30 @@ mod tests {
         let divergences = detect_membership_divergences(&[&action], &config);
         assert!(divergences.is_empty());
     }
+
+    #[cfg(test)]
+    mod cyclic_input {
+        use super::*;
+
+        #[test]
+        fn test_resolve_hierarchy_cyclic_nodes_return_detector_cycle_path() {
+            let e = TestNode::typed("e", 2, &["a"]);
+            let a = TestNode::typed("a", 4, &["b"]);
+            let b = TestNode::typed("b", 4, &["a"]);
+            let nodes = [&e, &a, &b];
+
+            let Err(error) = resolve_hierarchy(&nodes, &default_config()) else {
+                panic!("a cyclic node set has no hierarchy");
+            };
+
+            assert!(matches!(&error, GraphError::CycleDetected { .. }));
+            assert_eq!(
+                Err(error),
+                DependencyGraph::new(&nodes).validate_dag(),
+                "resolution reports the detector's cycle path"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1064,7 +1005,7 @@ mod proptests {
         type_name: Option<String>,
     }
 
-    impl HierarchyNode for PropNode {
+    impl GraphNode for PropNode {
         type Id = String;
 
         fn id(&self) -> &String {
@@ -1073,6 +1014,9 @@ mod proptests {
         fn dependencies(&self) -> impl Iterator<Item = &String> + '_ {
             self.deps.iter()
         }
+    }
+
+    impl HierarchyNode for PropNode {
         fn type_name(&self) -> Option<&str> {
             self.type_name.as_deref()
         }
@@ -1093,45 +1037,35 @@ mod proptests {
             .collect()
     }
 
-    /// Independent longest-path recomputation (the resolution's `rank` oracle).
-    fn longest_path(
-        id: &str,
-        by_id: &HashMap<&str, &PropNode>,
-        memo: &mut HashMap<String, u32>,
-    ) -> u32 {
-        if let Some(v) = memo.get(id) {
-            return *v;
-        }
-        let mut best = 0;
-        if let Some(node) = by_id.get(id) {
-            for dep in &node.deps {
-                if by_id.contains_key(dep.as_str()) {
-                    best = best.max(1 + longest_path(dep, by_id, memo));
-                }
-            }
-        }
-        memo.insert(id.to_string(), best);
-        best
+    /// Each node's longest in-set dependency path, by relaxing every node's
+    /// rank once per node: on a DAG no path is longer than the node count.
+    fn relaxed_ranks(nodes: &[PropNode]) -> HashMap<&str, u32> {
+        let ids: HashSet<&str> = nodes.iter().map(|n| n.id.as_str()).collect();
+        let zero = nodes.iter().map(|n| (n.id.as_str(), 0)).collect();
+        (0..nodes.len()).fold(zero, |ranks: HashMap<&str, u32>, _| {
+            nodes
+                .iter()
+                .map(|n| {
+                    let rank = n
+                        .deps
+                        .iter()
+                        .filter(|dep| ids.contains(dep.as_str()))
+                        .map(|dep| ranks[dep.as_str()] + 1)
+                        .max()
+                        .unwrap_or(0);
+                    (n.id.as_str(), rank)
+                })
+                .collect()
+        })
     }
 
     /// Ids `start` transitively depends on (excluding `start`).
-    fn dependency_closure(start: &str, by_id: &HashMap<&str, &PropNode>) -> HashSet<String> {
-        let mut result = HashSet::new();
-        let mut stack = vec![start];
-        let mut seen = HashSet::new();
-        seen.insert(start);
-        while let Some(cur) = stack.pop() {
-            if let Some(node) = by_id.get(cur) {
-                for dep in &node.deps {
-                    let dep = dep.as_str();
-                    if by_id.contains_key(dep) && seen.insert(dep) {
-                        result.insert(dep.to_string());
-                        stack.push(dep);
-                    }
-                }
-            }
-        }
-        result
+    fn dependency_closure(start: &str, graph: &DependencyGraph<'_, PropNode>) -> HashSet<String> {
+        graph
+            .get_transitive_dependencies(&start.to_string())
+            .into_iter()
+            .map(|node| node.id.clone())
+            .collect()
     }
 
     proptest! {
@@ -1140,7 +1074,7 @@ mod proptests {
             let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
             let nodes = build(&spec);
             let refs: Vec<&PropNode> = nodes.iter().collect();
-            let resolution = resolve_hierarchy(&refs, &config);
+            let resolution = resolve_hierarchy(&refs, &config).unwrap();
 
             for root in &nodes {
                 for member in resolution.membership_closure(root.id()) {
@@ -1158,12 +1092,14 @@ mod proptests {
             let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
             let nodes = build(&spec);
             let refs: Vec<&PropNode> = nodes.iter().collect();
-            let resolution = resolve_hierarchy(&refs, &config);
+            let resolution = resolve_hierarchy(&refs, &config).unwrap();
 
             // Every input node is resolved.
             prop_assert_eq!(resolution.len(), nodes.len());
 
             let by_id: HashMap<&str, &PropNode> = nodes.iter().map(|n| (n.id().as_str(), n)).collect();
+            let graph = DependencyGraph::new(&refs);
+            let ranks = relaxed_ranks(&nodes);
             let leaf_level = config.types().map(|(_, l)| *l).max().unwrap();
             let is_container = |id: &str| -> bool {
                 matches!(
@@ -1179,7 +1115,7 @@ mod proptests {
                 if let Some(parent) = &facts.parent {
                     prop_assert!(is_container(parent), "parent {} is not a container", parent);
                     prop_assert!(
-                        dependency_closure(parent, &by_id).contains(node.id()),
+                        dependency_closure(parent, &graph).contains(node.id()),
                         "parent {} does not transitively depend on {}",
                         parent,
                         node.id()
@@ -1187,8 +1123,7 @@ mod proptests {
                 }
 
                 // Rank equals the longest dependency path.
-                let mut memo = HashMap::new();
-                prop_assert_eq!(facts.rank, longest_path(node.id(), &by_id, &mut memo));
+                prop_assert_eq!(facts.rank, ranks[node.id().as_str()]);
 
                 // Children invert parent, and are sorted.
                 for child in &facts.children {
@@ -1216,16 +1151,16 @@ mod proptests {
             let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
             let base = build(&spec);
             let base_refs: Vec<&PropNode> = base.iter().collect();
-            let baseline = resolve_hierarchy(&base_refs, &config);
+            let baseline = resolve_hierarchy(&base_refs, &config).unwrap();
 
             // Every closure edge that is not already declared is transitively
             // redundant: adding it preserves both acyclicity and reachability.
-            let by_id: HashMap<&str, &PropNode> = base.iter().map(|n| (n.id().as_str(), n)).collect();
+            let graph = DependencyGraph::new(&base_refs);
             let mut bit = 0u32;
             let redundant: Vec<PropNode> = base
                 .iter()
                 .map(|node| {
-                    let closure = dependency_closure(node.id(), &by_id);
+                    let closure = dependency_closure(node.id(), &graph);
                     let mut deps = node.deps.clone();
                     let mut extra: Vec<String> = closure
                         .into_iter()
@@ -1247,7 +1182,7 @@ mod proptests {
                 .collect();
 
             let redundant_refs: Vec<&PropNode> = redundant.iter().collect();
-            let widened = resolve_hierarchy(&redundant_refs, &config);
+            let widened = resolve_hierarchy(&redundant_refs, &config).unwrap();
 
             for node in &base {
                 prop_assert_eq!(
@@ -1267,11 +1202,11 @@ mod proptests {
             let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
             let nodes = build(&spec);
             let refs: Vec<&PropNode> = nodes.iter().collect();
-            let forward = resolve_hierarchy(&refs, &config);
+            let forward = resolve_hierarchy(&refs, &config).unwrap();
 
             let mut reversed = refs.clone();
             reversed.reverse();
-            let backward = resolve_hierarchy(&reversed, &config);
+            let backward = resolve_hierarchy(&reversed, &config).unwrap();
 
             for node in &nodes {
                 prop_assert_eq!(forward.get(node.id()), backward.get(node.id()));
