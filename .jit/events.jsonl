@@ -26811,3 +26811,12 @@
 {"gate_key":"cargo-ci","id":"19f8ce50-5c84-45d3-a845-1b9785ce9299","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-21T01:15:07.581583593Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"docs-mechanical","id":"bbb4a656-6062-43b1-81d8-9a1dc9b5c18d","issue_id":"4827ea01-c1cc-476e-9547-77fad89b6d83","timestamp":"2026-11-21T01:15:08.649453683Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"code-review","id":"100904d4-c12e-4564-b82b-0cfba41515be","issue_id":"4827ea01-c1cc-476e-9547-77fad89b6d83","timestamp":"2026-11-21T01:18:19.121500320Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"f454f31f-5bee-4813-b024-217d0b7df050","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-21T01:19:19.874388279Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"backlog","id":"67e6dd8a-5867-481e-8e46-d6b7b88d03a4","issue_id":"466b103b-aeb3-4567-a0da-be48d27d38d4","timestamp":"2026-11-21T01:19:33.494226617Z","to":"ready","type":"issue_state_changed"}
+{"from":"in_progress","id":"66aa94ed-2c68-4519-9d73-5f1d2f9fe1e1","issue_id":"4827ea01-c1cc-476e-9547-77fad89b6d83","timestamp":"2026-11-21T01:19:33.494226617Z","to":"done","type":"issue_state_changed"}
+{"from":"backlog","id":"43dee045-1409-4920-8ec7-ada6a4fadbf8","issue_id":"8fe33d1d-1349-4d65-b641-40507498f529","timestamp":"2026-11-21T01:19:33.494226617Z","to":"ready","type":"issue_state_changed"}
+{"from":"backlog","id":"3bd21996-872b-460e-b187-c451fc1236b9","issue_id":"93c58b0d-5a7a-44a3-84d6-c86138239830","timestamp":"2026-11-21T01:19:33.494226617Z","to":"ready","type":"issue_state_changed"}
+{"id":"3061bc1b-dce5-40e6-b323-3557654c370f","issue_id":"4827ea01-c1cc-476e-9547-77fad89b6d83","timestamp":"2026-11-21T01:19:33.494226617Z","type":"issue_completed"}
+{"from":"in_progress","id":"cff85e6c-2251-4bae-9054-452f824a8be4","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-21T01:19:33.598486748Z","to":"done","type":"issue_state_changed"}
+{"from":"backlog","id":"d6ab7d22-d99f-4d3d-b758-3374b5236ea1","issue_id":"5d151a98-a1e3-45a3-9beb-d57be2eca5f2","timestamp":"2026-11-21T01:19:33.598486748Z","to":"ready","type":"issue_state_changed"}
+{"id":"f2634db8-d228-42d9-8e1d-ec87b94c1335","issue_id":"25b58c05-e1a4-4ae7-850e-1378b9b75f8f","timestamp":"2026-11-21T01:19:33.598486748Z","type":"issue_completed"}
