@@ -25,7 +25,7 @@ jit setup step exits nonzero without reporting a full disk), or when the verdict
 75 when the environment is at fault: no `python3`, `/proc/self/io`, `perf_event_open`, `git` or
 `rsync`; a failing `git`, `rsync` or `mktemp`; any `OSError` while building the work directory or
 running a command; a step or command reporting `ENOSPC` (`No space left on device`, `os error 28`);
-a build that fails for want of disk or network, or because the toolchain cannot build an empty crate (a compiler wrapper, rustc or linker that cannot run). A reported scenario is printed with its ratio and
+a toolchain that cannot build and link a one-line release binary crate, which the harness tries before building `jit` (its time counts as build time); once that probe passes, a failing `jit` build exits 1. A reported scenario is printed with its ratio and
 never changes the exit status.
 
 Every invocation first runs the verdict logic (ratio, threshold comparison, enforced/reported split,

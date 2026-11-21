@@ -11,23 +11,23 @@
 #   --gate-time        also gate wall and CPU ratios (advisory by default)
 #
 # Exit: 0 every enforced scenario within threshold; 1 an enforced scenario over threshold, a fixture
-# failing `jit validate`, a failing verdict self-check or a build error in the code; 2 usage;
+# failing `jit validate`, a failing verdict self-check or a failed `jit` build after that probe passed; 2 usage;
 # 75 the environment cannot measure or build (no python3, /proc/self/io, perf_event_open, git,
-# rsync or cargo; out of disk space or network while building, or a toolchain that cannot build an empty crate).
+# rsync or cargo; a toolchain that cannot build and link a one-line binary crate, probed before the build).
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(dirname -- "$here")
 usage() { sed -n '6,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-# Whether the configured toolchain (rustc, linker, wrappers) builds an empty crate. A build failure
-# while it cannot is the environment's, not the source's.
-toolchain_builds_empty_crate() {
+# Builds and links a one-line binary crate in the release profile from the repository root, so the
+# toolchain configuration is the real build's. Failing means the environment cannot build.
+toolchain_links_probe_binary() {
   local probe ok=0
   probe=$(mktemp -d) || return 1
-  mkdir "$probe/src" && : >"$probe/src/lib.rs"
+  mkdir "$probe/src" && echo 'fn main() {}' >"$probe/src/main.rs"
   printf '[workspace]\n\n[package]\nname = "cost-slope-probe"\nversion = "0.0.0"\nedition = "2021"\n' >"$probe/Cargo.toml"
-  CARGO_INCREMENTAL=0 cargo check --manifest-path "$probe/Cargo.toml" --target-dir "$probe/target" >/dev/null 2>&1 || ok=1
+  (cd "$root" && cargo build --release --manifest-path "$probe/Cargo.toml" --target-dir "$probe/target") >&2 || ok=1
   rm -rf "$probe"
   return "$ok"
 }
@@ -56,13 +56,12 @@ else
   log=$(mktemp) || { echo "cost-slope: mktemp failed (exit 75)" >&2; exit 75; }
   trap 'rm -f "$log"' EXIT
   started=$(date +%s.%N)
+  if ! toolchain_links_probe_binary; then
+    echo "cost-slope: the toolchain cannot build a one-line binary (exit 75)" >&2
+    exit 75
+  fi
   if ! (cd "$root" && cargo build --release --locked -p jit) >"$log" 2>&1; then
     tail -n 30 "$log" >&2
-    if grep -Eq 'No space left on device|os error 28|failed to download|Could not resolve host|spurious network error' "$log" ||
-      ! toolchain_builds_empty_crate; then
-      echo "cost-slope: build failed for environment reasons (exit 75)" >&2
-      exit 75
-    fi
     echo "cost-slope: build failed" >&2
     exit 1
   fi
