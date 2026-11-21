@@ -11,7 +11,7 @@
           "short_id": "3788798d",
           "key": "indexed-issue-deletion",
           "title": "Issue deletion finds dependents through the reverse index",
-          "status": "rework-1 (code-review F1: quadratic replaced-record lookups)"
+          "status": "rework-1 merged aa027d485; gates running"
         },
         {
           "id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
@@ -37,7 +37,7 @@
           "short_id": "466b103b",
           "key": "cycle-detector-consumers",
           "title": "Batch create, template and profile graphs on the one cycle detector",
-          "status": "held: dispatch after cffb38fe (epic f368ce3d) lands on main; it edits templates.rs and template_expand.rs"
+          "status": "in_progress"
         },
         {
           "id": "93c58b0d-5a7a-44a3-84d6-c86138239830",
@@ -112,7 +112,9 @@
     "Wire cost-slope gate onto every unfinished graph task when 5d151a98 is done (DEC-16).",
     "Evidence task needs 25b58c05 landed (harness, G10 scenario); 9f sends scenario file and field names after review.",
     "Parallel tasks share graph/mod.rs, commands/graph.rs, docs and CHANGELOG; plan risk row lists disjoint regions; each task puts graph tests in its own #[cfg(test)] submodule.",
-    "Worktree pool graph-w1..w3 under /mnt/nvme/jit/agents/worktrees is reused across tasks (owner directive); branch per task is worktree-agent-<short-id>."
+    "Worktree pool graph-w1..w3 under /mnt/nvme/jit/agents/worktrees is reused across tasks (owner directive); branch per task is worktree-agent-<short-id>.",
+    "Branches worktree-agent-93c58b0d and worktree-agent-8fe33d1d were cut at 2a261749c, which the bba2903f lead amended into 60fbc7094 (same content). Rebase both onto main before landing so the orphaned commit stays out of history.",
+    "a69e3988 (epic bba2903f) is on main since 0081c5b45: jit validate, cli.rs, output.rs changed; in-flight workers rebase onto main before final checks."
   ],
   "started_at": "2026-11-21",
   "dispatches": [
@@ -163,6 +165,14 @@
       "model": "gpt-6.1-sol",
       "effort": "high",
       "reason": "multi-layer output cutover with iterative rewrites; alternation"
+    },
+    {
+      "issue": "466b103b",
+      "worktree": "graph-w3",
+      "vendor": "claude",
+      "model": "sonnet",
+      "effort": "default",
+      "reason": "call-site conversion and test removal; cheaper tier"
     }
   ]
 }
