@@ -1,0 +1,24 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "2e03459ab09d807c8c887ff58fb9224d9aa85ef9",
+  "completed_at": "2026-11-21T22:04:41.670467646Z",
+  "duration_ms": 24033,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "cargo-ci",
+  "inputs_digest": "81068fc2a5b0a94f62421368cdfcc22759d0f3aed6320b14ecc30b3b7c03de7c",
+  "issue_id": "5d151a98-a1e3-45a3-9beb-d57be2eca5f2",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "a684bd22-45b5-4c2a-89cd-f766557296f9",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T22:04:17.636755381Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_kills_a_group_still_alive_after_the_grace_period\n        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed\n  ✓ fmt: ok (1537 ms)\n  ✓ clippy: ok (291 ms)\n  ✓ suite-build: built in 351 ms (352 ms)\n  ✓ test: 4538 passed, 0 failed, 0 skipped (18563 ms)\n  ✓ doctest: 22 passed, 0 failed, 0 ignored (2498 ms)\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (8 ms)\n  ✓ budget: integration-targets=3/3 active-executables=7 bytes=585968096/740294656 profile=line-tables-only dep-features=pruned dynamic-dependencies=checked main-rs-lines=37/40 (184 ms)\n\n"
+}

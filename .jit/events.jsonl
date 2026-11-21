@@ -27300,3 +27300,5 @@
 {"gate_key":"code-review","id":"9e97017a-a8f2-42ef-afc4-7573bcf93c04","issue_id":"cd1da611-c869-4d7b-968e-4ea20ff4481f","timestamp":"2026-11-21T22:02:48.778715204Z","type":"gate_added"}
 {"fields":["description"],"id":"8a25697d-6bcd-456a-b2f0-abe5694724f2","issue_id":"5d151a98-a1e3-45a3-9beb-d57be2eca5f2","timestamp":"2026-11-21T22:03:49.088172057Z","type":"issue_updated","updated_by":"issue-update"}
 {"gate_key":"cost-slope","id":"42df9947-9bbf-4a28-bd64-072e8b95c63b","issue_id":"bb03df0a-65c7-496a-bb09-2620eb253fd5","timestamp":"2026-11-21T22:03:49.201251293Z","type":"gate_added"}
+{"gate_key":"cargo-ci","id":"11d0af22-da02-4107-a78c-7b0d7a4f1659","issue_id":"5d151a98-a1e3-45a3-9beb-d57be2eca5f2","timestamp":"2026-11-21T22:04:41.675977687Z","type":"gate_passed","updated_by":"auto:executor"}
+{"fields":["description"],"id":"d8c79af5-cf2c-4505-b2a2-143ab73481c4","issue_id":"b6595a2d-411e-4081-a4cb-7ad54cf93d95","timestamp":"2026-11-21T22:06:55.423265841Z","type":"issue_updated","updated_by":"issue-update"}

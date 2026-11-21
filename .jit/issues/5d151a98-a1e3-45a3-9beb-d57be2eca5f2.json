@@ -13,7 +13,14 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "a684bd22-45b5-4c2a-89cd-f766557296f9",
+      "status": "passed",
+      "updated_at": "2026-11-21T22:04:41.675977687Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "5d151a98-a1e3-45a3-9beb-d57be2eca5f2",
   "labels": [
     "type:task",
@@ -31,5 +38,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cost-slope gate replaces the superseded cost harnesses",
-  "updated_at": "2026-11-21T22:03:49.088172057Z"
+  "updated_at": "2026-11-21T22:04:41.675977687Z"
 }
