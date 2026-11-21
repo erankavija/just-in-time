@@ -109,18 +109,17 @@ pub struct LockMetadata {
 /// it fails with [`LockFileReplaced`].
 const LOCK_FILE_ATTEMPTS: usize = 8;
 
-/// An acquisition whose locked file was replaced at its lock path on every
-/// attempt, through its entry or a containing directory.
+/// A lock whose file is no longer the one at its lock path, through a replaced
+/// entry or containing directory: an acquisition that met a replacement on
+/// every attempt, or a reentry into a held lock whose file was replaced.
 #[derive(Debug, thiserror::Error)]
 #[error(
-    "Lock file {} was replaced while being locked on each of {attempts} attempts",
+    "Lock file {} was replaced at its path, so a lock on the replaced file guards nothing",
     path.display()
 )]
 pub struct LockFileReplaced {
-    /// The lock path whose file kept changing.
+    /// The lock path whose file was replaced.
     pub path: PathBuf,
-    /// The attempts made.
-    pub attempts: usize,
 }
 
 /// Opens the directory holding a dir-relative lock file, the same way on every
@@ -524,7 +523,6 @@ impl FileLocker {
         }
         Err(LockFileReplaced {
             path: site.path().to_path_buf(),
-            attempts: LOCK_FILE_ATTEMPTS,
         }
         .into())
     }
