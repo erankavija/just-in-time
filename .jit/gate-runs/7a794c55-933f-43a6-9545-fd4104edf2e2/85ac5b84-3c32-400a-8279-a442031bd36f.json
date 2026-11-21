@@ -1,0 +1,41 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "49ff3dad598fc85b1f1cbd4e3b535c48833f019d",
+  "completed_at": "2026-11-21T06:09:42.025983135Z",
+  "duration_ms": 266692,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/graph/mod.rs",
+        "id": "F1",
+        "line": 1058,
+        "origin": "issue-impact",
+        "references": [
+          "@/invariant/orthogonal-tests"
+        ],
+        "severity": "medium",
+        "summary": "Fold the sink-path examples into the existing redundancy property generator to preserve single test ownership."
+      }
+    ],
+    "summary": "Implementation and documentation meet the hard criteria, but a new example test duplicates the graph property's ownership.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "7a794c55-933f-43a6-9545-fd4104edf2e2",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "85ac5b84-3c32-400a-8279-a442031bd36f",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T06:05:15.333144892Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 6033 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fcb5-7f61-7201-9106-0da7060175c2\n--------\nuser\n--- 6020 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: jit:7a794c55 — 719a5c59, b0b07c5b7, 49ff3dad; merge patch matches implementation patch.\nPolicy sources: AGENTS.md\nResolved items: @/inv/history-independent-cost, @/inv/convention-convergence, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/architecture-dependency-direction, @/inv/derived-state-coherence, @/inv/atomic-writes, @/inv/dag-acyclic, @/inv/shared-test-contracts, @/inv/semantic-test-assertions, @/inv/one-computation, @/inv/semantic-types → .jit/invariants.toml; @/charter/D-18, @/charter/D-20 → dev/vision/9db27a3a-charter.md; @/issue/16c53cc2/requirement/REQ-10 → parent issue description; @/gate/jit-validate → .jit/gates.toml.\nGate evidence: cargo-ci passed, exit 0 (2026-11-21T06:03:22.649502214Z); docs-mechanical passed, exit 0 (2026-11-21T06:05:14.333045221Z); both cover all attributed commits; code-review pending, exit none.\nTruncation recovery: narrower configuration, amendment-description, plan-decision, and test reads recovered the relevant omitted evidence.\n\n1. **F1 — Medium; blocking; issue-impact:** Duplicate ownership of implied-edge correctness at `crates/jit/src/graph/mod.rs:1058`. The new sink-path example asserts `effect.implied` at line 1073, repeating the property already owned by the new whole-graph equivalence test at line 1145. This violates `@/invariant/orthogonal-tests`. Preserve the two counterexamples as targeted inputs to that property’s generator and remove the separate assertion-owning test.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Implementation and documentation meet the hard criteria, but a new example test duplicates the graph property's ownership.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Fold the sink-path examples into the existing redundancy property generator to preserve single test ownership.\",\"file\":\"crates/jit/src/graph/mod.rs\",\"line\":1058,\"references\":[\"@/invariant/orthogonal-tests\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

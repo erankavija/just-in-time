@@ -15,7 +15,26 @@
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "60e170f3-f24c-4b19-b278-be7435575267",
+      "status": "passed",
+      "updated_at": "2026-11-21T06:05:14.082875757Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "85ac5b84-3c32-400a-8279-a442031bd36f",
+      "status": "failed",
+      "updated_at": "2026-11-21T06:09:42.028820460Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "ab74efe9-dc87-49b5-8189-df33acfe2b0a",
+      "status": "passed",
+      "updated_at": "2026-11-21T06:05:15.236454409Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "7a794c55-933f-43a6-9545-fd4104edf2e2",
   "labels": [
     "type:task",
@@ -33,5 +52,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Dependency addition checks only the edges the new edge affects",
-  "updated_at": "2026-11-21T05:21:21.925439502Z"
+  "updated_at": "2026-11-21T06:09:42.028820460Z"
 }
