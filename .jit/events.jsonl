@@ -27510,3 +27510,4 @@
 {"from":"backlog","id":"2e33a350-066a-44e7-98e6-734ab4161693","issue_id":"f84a2163-6151-499a-9ce0-9767e166fc53","timestamp":"2026-11-21T23:47:45.382442649Z","to":"ready","type":"issue_state_changed"}
 {"id":"602fa5a4-3a05-4610-8bb6-e1e7d03c3178","issue_id":"c9c38438-4be7-491a-ad92-a0468313e824","timestamp":"2026-11-21T23:47:45.382442649Z","type":"issue_completed"}
 {"fields":["description"],"id":"3d5c9ab6-ef02-4319-b505-e3f6c419cba1","issue_id":"108d717f-a6aa-4168-8d9f-8de44b692011","timestamp":"2026-11-21T23:48:00.783962927Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["assignee"],"id":"93ad889f-be97-464d-831d-5938c4e572d0","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-21T23:48:29.646838316Z","type":"issue_updated","updated_by":"issue-unassign"}
