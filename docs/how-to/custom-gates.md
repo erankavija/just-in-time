@@ -1123,7 +1123,8 @@ Error: Rejected 1 dependency edge for <task-c>; none were added:
 #### "Invalid label format"
 
 ```bash
-Error: Invalid label format: 'milestone-v1.0'. Expected 'namespace:value'
+$ jit query available --label milestone-v1.0
+Error: Invalid label pattern 'milestone-v1.0': must be 'namespace:value' or 'namespace:*' (Invalid label format: 'milestone-v1.0'. Expected 'namespace:value')
 ```
 
 **Solution:** Use colon separator: `--label "milestone:v1.0"`
