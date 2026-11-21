@@ -247,8 +247,11 @@ pub enum Commands {
     /// prose in place rather than re-creating them.
     ///
     /// Examples:
+    ///
     ///   jit apply plan epic-123                       # Apply the `plan` template
+    ///
     ///   jit apply plan epic-123 --json                # Machine-readable result
+    ///
     ///   jit apply plan epic-123 --anchor container=epic-123 --force
     Apply(ApplyArgs),
 
@@ -275,8 +278,11 @@ pub enum Commands {
     /// run `jit validate`.
     ///
     /// Common workflow:
+    ///
     ///   1. Declare gates in .jit/gates.toml, then run: jit validate
+    ///
     ///   2. Add to issues: jit issue create --gate code-review ...
+    ///
     ///   3. Evaluate gates: jit gate evaluate \<issue\> code-review
     #[command(subcommand)]
     Gate(GateCommands),
@@ -369,11 +375,17 @@ pub enum Commands {
     /// own port, auto-selected in the range 3000–3099.
     ///
     /// Examples:
+    ///
     ///   jit serve                  # Start (or report already-running)
+    ///
     ///   jit serve --port 3010      # Prefer a specific port
+    ///
     ///   jit serve --status         # Check if server is running
+    ///
     ///   jit serve --stop           # Stop the running server
+    ///
     ///   jit serve --fg             # Run in foreground (for debugging)
+    ///
     ///   jit serve --json           # Machine-readable output
     Serve(ServeArgs),
 }
@@ -413,8 +425,11 @@ pub enum ItemCommands {
     /// List addressable items across the repository
     ///
     /// Examples:
+    ///
     ///   jit item list                       # All items, every kind
+    ///
     ///   jit item list --kind requirement    # Only requirement items
+    ///
     ///   jit item list --json                # Machine-readable
     ///
     /// JSON output uses the list envelope `{"count": N, "items": [...]}`.
@@ -436,9 +451,13 @@ pub enum ItemCommands {
     /// (e.g. `@/inv/<self-id>` for the invariant kind); output uses the registry name.
     ///
     /// Examples:
+    ///
     ///   jit item show @/issue/56ab0224/requirement/REQ-01
+    ///
     ///   jit item show @/invariant/dag-acyclic
+    ///
     ///   jit item show @/inv/dag-acyclic             # alias of @/invariant/dag-acyclic
+    ///
     ///   jit item show 56ab0224/REQ-01 --json
     Show {
         /// Qualified id of the item (`@/<kind>/<self-id>`,
@@ -449,7 +468,9 @@ pub enum ItemCommands {
     /// Search items by self-id or text
     ///
     /// Examples:
+    ///
     ///   jit item search atomic
+    ///
     ///   jit item search "" --kind requirement   # Empty query: filter by kind
     ///
     /// JSON output uses the list envelope `{"count": N, "items": [...]}`.
@@ -484,8 +505,11 @@ pub enum ProjectCommands {
     /// region marker is a typed error and nothing is written.
     ///
     /// Examples:
+    ///
     ///   jit project render                 # Render every declared projection
+    ///
     ///   jit project render --name charter  # Render only the `charter` projection
+    ///
     ///   jit project render --json          # Machine-readable result
     Render {
         /// Render only the projection with this `[projection.<name>]` name
@@ -509,8 +533,11 @@ pub enum IssueCommands {
     ///   --description-file PATH  use PATH (or `-` for stdin) verbatim
     ///
     /// Examples:
+    ///
     ///   jit issue create "Fix login bug"
+    ///
     ///   jit issue create "Fix login bug" --type bug --priority high
+    ///
     ///   jit issue create --title "Fix login bug" --gate tests
     Create {
         /// Issue title (positional form; alternative to `-t`/`--title`).
@@ -641,10 +668,15 @@ pub enum IssueCommands {
     /// is an exact `namespace:value` or a `namespace:*` wildcard.
     ///
     /// Examples:
+    ///
     ///   jit issue search auth                       # text query only
+    ///
     ///   jit issue search --label type:epic          # label filter, no query
+    ///
     ///   jit issue search --label 'type:*'           # any label in a namespace
+    ///
     ///   jit issue search --label a:b --label c:d     # must carry BOTH labels
+    ///
     ///   jit issue search task --state ready          # query + filter
     ///
     /// JSON output uses the list envelope `{"count": N, "issues": [...]}`.
@@ -684,8 +716,11 @@ pub enum IssueCommands {
     /// Projection flags (`--field`/`--fields`) require exactly one id.
     ///
     /// Examples:
+    ///
     ///   jit issue show abc123 --field state          # -> ready
+    ///
     ///   jit issue show abc123 --fields state --fields title    # -> {"state":"ready",...}
+    ///
     ///   jit issue show abc123 def456 --json           # -> {"count":2,"issues":[...]}
     Show {
         /// Issue id(s). Two or more ids with `--json` produce the
@@ -729,7 +764,9 @@ pub enum IssueCommands {
     /// `{"count": N, "issues": [...]}` in argument order.
     ///
     /// Examples:
+    ///
     ///   `jit issue status abc123                 # -> abc12345 [ready] gates: ... unmet: none title: ...`
+    ///
     ///   jit issue status abc123 def456 --json    # -> {"count":2,"issues":[...]}
     Status {
         /// Issue id(s). One object/line per id, in argument order.
@@ -758,9 +795,13 @@ pub enum IssueCommands {
     /// the new text, with no leading blank line.
     ///
     /// Examples:
+    ///
     ///   jit issue update abc123 --description "New text"
+    ///
     ///   jit issue update abc123 --append-description "Follow-up note"
+    ///
     ///   jit issue update abc123 --append-description-file notes.txt
+    ///
     ///   cat notes.txt | jit issue update abc123 --append-description-file -
     Update {
         /// Issue ID (for single issue mode, mutually exclusive with --filter)
@@ -948,7 +989,9 @@ pub enum DepCommands {
     /// Dependencies are orthogonal to labels - issues don't need matching labels to depend on each other.
     ///
     /// Examples:
+    ///
     ///   jit dep add epic-123 task-456           # Single dependency
+    ///
     ///   jit dep add epic-123 task-1 task-2 task-3  # Multiple dependencies
     Add {
         /// The blocked issue (depends on the others)
@@ -966,7 +1009,9 @@ pub enum DepCommands {
     /// Remove a dependency
     ///
     /// Examples:
+    ///
     ///   jit dep rm epic-123 task-456            # Single dependency
+    ///
     ///   jit dep rm epic-123 task-1 task-2       # Multiple dependencies
     Rm {
         /// Issue to remove dependencies from
@@ -994,12 +1039,15 @@ pub enum DepCommands {
 ///   gate has passed.
 ///
 /// # Configuration
+///
 /// jit gate add abc123 code-review            # attach a registered gate to an issue
 ///
 /// # Execution (mutating — produces a verdict)
+///
 /// jit gate evaluate abc123 code-review       # run/attest, record a verdict
 ///
 /// # Inspection (non-mutating — reports state)
+///
 /// jit gate status abc123 code-review         # last recorded run for one gate
 #[derive(Subcommand)]
 pub enum GateCommands {
@@ -1011,13 +1059,16 @@ pub enum GateCommands {
     /// registry, `.jit/gates.toml`.
     ///
     /// Examples:
+    ///
     ///   jit gate add abc123 code-review
+    ///
     ///   jit gate add abc123 tests clippy fmt
     Add {
         /// Issue ID (full UUID, 8-char short id, or unique prefix)
         id: String,
 
         /// Gate key(s) from registry (e.g., 'tests', 'code-review', 'clippy')
+        ///
         /// Can specify multiple: `jit gate add <issue> gate1 gate2 gate3`
         #[arg(required = true)]
         gate_keys: Vec<String>,
@@ -1032,6 +1083,7 @@ pub enum GateCommands {
     /// The gate key may be supplied as a positional argument or via `--gate`:
     ///
     ///   jit gate evaluate <ISSUE_ID> <GATE_KEY>
+    ///
     ///   jit gate evaluate <ISSUE_ID> --gate <GATE_KEY>
     ///
     /// Exactly one of the two forms must be used; supplying both or neither is
@@ -1111,6 +1163,7 @@ pub enum GateCommands {
     /// the latest run for one gate:
     ///
     ///   jit gate status <ISSUE_ID> <GATE_KEY>
+    ///
     ///   jit gate status <ISSUE_ID> --gate <GATE_KEY>
     ///
     /// Exactly one of the two gate-key forms must be used for the default
@@ -1122,6 +1175,7 @@ pub enum GateCommands {
     /// outcome:
     ///
     ///   jit gate status <ISSUE_ID> --all
+    ///
     ///   jit gate status <ISSUE_ID> --limit 5 --gate tests --status failed
     ///
     /// Flat view (`--stdout` / `--stderr` / `--tail <N>`) prints the latest
@@ -1129,6 +1183,7 @@ pub enum GateCommands {
     /// gate key is required here; `--tail <N>` keeps only the last N lines:
     ///
     ///   jit gate status <ISSUE_ID> <GATE_KEY> --stdout
+    ///
     ///   jit gate status <ISSUE_ID> <GATE_KEY> --stderr --tail 40
     ///
     /// Findings view (`--findings`) prints only the latest run's structured
@@ -1269,8 +1324,11 @@ pub enum GraphCommands {
     /// By default shows immediate dependencies only (depth 1).
     ///
     /// Examples:
+    ///
     ///   jit graph deps epic-123              # immediate dependencies (default)
+    ///
     ///   jit graph deps epic-123 --depth 2    # two levels deep
+    ///
     ///   jit graph deps epic-123 --depth 0    # all transitive (unlimited, opt-in)
     ///
     /// "Dependencies" = what this issue needs (upstream in work flow).
@@ -1295,8 +1353,11 @@ pub enum GraphCommands {
     /// By default shows immediate dependents only (depth 1).
     ///
     /// Examples:
+    ///
     ///   jit graph rdeps task-456              # immediate dependents (default)
+    ///
     ///   jit graph rdeps task-456 --depth 2    # two levels deep
+    ///
     ///   jit graph rdeps task-456 --depth 0    # all transitive (unlimited, opt-in)
     ///
     ///   Shows: epic-123, milestone-789 (they depend on this task)
@@ -1372,7 +1433,9 @@ pub enum QueryCommands {
     /// open, percent}` where `count` is the number of state buckets.
     ///
     /// Examples:
+    ///
     ///   jit query count --by state
+    ///
     ///   jit query count --by state --label milestone:m1 --json
     Count {
         #[command(flatten)]
@@ -1469,7 +1532,9 @@ pub enum ConfigCommands {
     /// Get a specific configuration value
     ///
     /// Examples:
+    ///
     ///   jit config get coordination.max_indefinite_leases_per_agent
+    ///
     ///   jit config get worktree.enforce_leases
     Get {
         /// Configuration key (e.g., coordination.max_indefinite_leases_per_agent)
@@ -1489,8 +1554,11 @@ pub enum ClaimCommands {
     /// `jit issue update <id> --unassign --state ready`.
     ///
     /// Examples:
+    ///
     ///   jit claim acquire abc123 --ttl 600        # 10-minute lease
+    ///
     ///   jit claim acquire abc123 --ttl 3600       # 1-hour lease
+    ///
     ///   jit claim acquire abc123 --ttl 0 --reason "Manual oversight"  # Indefinite (requires reason)
     Acquire {
         /// Issue ID to claim
@@ -1520,7 +1588,9 @@ pub enum ClaimCommands {
     /// `jit issue update <id> --unassign --state ready`.
     ///
     /// Examples:
+    ///
     ///   jit claim release abc123          # release whatever lease is active on issue abc123
+    ///
     ///   jit claim release abc123 --json
     Release {
         /// Issue ID whose active lease should be released (short ids accepted)
@@ -1534,8 +1604,11 @@ pub enum ClaimCommands {
     /// lease gets a heartbeat instead.
     ///
     /// Examples:
+    ///
     ///   jit claim renew abc123 --extension 600   # Extend by 10 minutes
+    ///
     ///   jit claim renew abc123 --extension 3600  # Extend by 1 hour
+    ///
     ///   jit claim renew abc123                   # Extend by the default TTL
     Renew {
         /// Issue ID whose lease to renew (short ids accepted)
@@ -1553,7 +1626,9 @@ pub enum ClaimCommands {
     /// Only needed for TTL=0 (indefinite) leases to prevent staleness.
     ///
     /// Examples:
+    ///
     ///   jit claim heartbeat abc123       # Send heartbeat
+    ///
     ///   jit claim heartbeat abc123 --json
     Heartbeat {
         /// Issue ID whose lease to heartbeat (short ids accepted)
@@ -1566,9 +1641,13 @@ pub enum ClaimCommands {
     /// Use --issue or --agent to filter by specific issue or agent.
     ///
     /// Examples:
+    ///
     ///   jit claim status                        # Show my leases
+    ///
     ///   jit claim status --issue 01ABC          # Check who has issue
+    ///
     ///   jit claim status --agent agent:copilot  # Show copilot's leases
+    ///
     ///   jit claim status --json
     ///
     /// JSON output uses the list envelope `{"count": N, "leases": [...]}`.
@@ -1588,7 +1667,9 @@ pub enum ClaimCommands {
     /// seeing the global state of who is working on what.
     ///
     /// Examples:
+    ///
     ///   jit claim list             # Show all leases
+    ///
     ///   jit claim list --json      # JSON output
     ///
     /// JSON output uses the list envelope `{"count": N, "leases": [...]}`.
@@ -1603,7 +1684,9 @@ pub enum ClaimCommands {
     /// logged with the provided reason for audit trail.
     ///
     /// Examples:
+    ///
     ///   jit claim force-evict abc123 --reason "Stale after crash"
+    ///
     ///   jit claim force-evict abc123 --reason "Admin override" --json
     ForceEvict {
         /// Issue ID whose lease to evict (short ids accepted)
@@ -1624,9 +1707,13 @@ pub enum WorktreeCommands {
     /// the checkout has a commit.
     ///
     /// Examples:
+    ///
     ///   jit worktree info          # Show current worktree info
+    ///
     ///   jit worktree info --json   # JSON output
+    ///
     ///   jit worktree info --field data_root  # Resolved store path without a parser
+    ///
     ///   jit worktree info --field code_root  # Resolved code path without a parser
     Info {
         /// Print one top-level field as plain text; --json retains its JSON type.
@@ -1643,7 +1730,9 @@ pub enum WorktreeCommands {
     /// the primary checkout and outside version control.
     ///
     /// Examples:
+    ///
     ///   jit worktree store-divergence          # Report divergent records
+    ///
     ///   jit worktree store-divergence --json   # JSON output
     ///
     /// JSON output uses the list envelope `{"count": N, "divergences": [...]}`.
@@ -1656,6 +1745,7 @@ pub enum WorktreeCommands {
     /// only this command's own failures.
     ///
     /// Examples:
+    ///
     ///   jit worktree exec -- git status
     Exec {
         /// The command and its arguments
@@ -1695,7 +1785,9 @@ pub enum ProfileCommands {
     /// or a declaration that cannot be published.
     ///
     /// Examples:
+    ///
     ///   jit profile diff --profile profiles/my-profile
+    ///
     ///   jit profile diff --profile profiles/my-profile --json
     ///
     /// JSON output uses the list envelope `{"count": N, "profiles": [...]}`.
@@ -1758,7 +1850,9 @@ pub enum ProfileCommands {
     /// write, and an occupied output path is refused.
     ///
     /// Examples:
+    ///
     ///   jit profile pack --source profiles/my-profile --output my-profile.tar
+    ///
     ///   jit profile pack --source profiles/my-profile --output build/my-profile.tar
     Pack {
         /// Package directory to pack
@@ -1787,6 +1881,7 @@ pub enum ProfileCommands {
     /// refused add publishes nothing.
     ///
     /// Examples:
+    ///
     ///   jit profile add --archive my-profile.tar --destination profiles/my-profile
     Add {
         /// Archive file to read
@@ -2066,6 +2161,59 @@ impl ProjectCommands {
         match self {
             Self::Render { .. } => false,
         }
+    }
+}
+
+#[cfg(test)]
+mod help_tests {
+    use super::Cli;
+    use clap::CommandFactory;
+    use std::collections::HashSet;
+
+    #[test]
+    fn test_command_help_keeps_example_invocations_on_separate_lines_and_prose_unbroken() {
+        fn walk(command: &mut clap::Command, path: &str, top_level: &HashSet<String>) {
+            for (flag, help) in [
+                ("-h", command.render_help().to_string()),
+                ("--help", command.render_long_help().to_string()),
+            ] {
+                for line in help
+                    .lines()
+                    .filter_map(|line| line.trim().strip_prefix("jit "))
+                {
+                    assert!(
+                        !line.split(" jit ").skip(1).any(|suffix| suffix
+                            .split_whitespace()
+                            .next()
+                            .is_some_and(|name| top_level.contains(name))),
+                        "{path} {flag} joins example invocations: jit {line}"
+                    );
+                }
+            }
+            command.get_subcommands_mut().for_each(|child| {
+                walk(child, &format!("{path} {}", child.get_name()), top_level);
+            });
+        }
+
+        let mut command = Cli::command();
+        let top_level = command
+            .get_subcommands()
+            .map(|child| child.get_name().to_owned())
+            .collect();
+        walk(&mut command, "jit", &top_level);
+
+        let help = command
+            .find_subcommand_mut("gate")
+            .unwrap()
+            .find_subcommand_mut("add")
+            .unwrap()
+            .render_long_help()
+            .to_string();
+        let paragraph =
+            "Gates are quality checkpoints (e.g., tests, reviews) that must pass before \
+            an issue can transition to ready or done states. Gate keys must exist in the \
+            registry, `.jit/gates.toml`.";
+        assert!(help.lines().any(|line| line == paragraph), "{help}");
     }
 }
 
