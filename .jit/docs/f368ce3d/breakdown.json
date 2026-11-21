@@ -327,9 +327,9 @@
     }
   },
   {
-    "key": "remove-branch-drift-check",
-    "title": "Remove the branch-drift check that compares against a hardcoded base",
-    "description": "`jit validate --branch-drift` compares `HEAD` with the literal `origin/main`, a branch no repository declares, and wraps one git query a caller can run with the base it wants. The flag and its machinery are removed.\n\n## Background\n\n- `validate_branch_drift` (`crates/jit/src/commands/validate.rs`) calls `GitCheckout::compare_with_base(\"origin/main\")` (`crates/jit/src/storage/git.rs`); `crates/jit/src/dispatch/validate.rs` maps it to a `branch_drift` check, `crates/jit/src/output/validate.rs` prints \"Branch is up-to-date with origin/main\", and the `--branch-drift` help in `crates/jit/src/cli.rs` names `origin/main`.\n- The check equals `git merge-base --is-ancestor <base> HEAD`. No CI workflow and no configured gate runs it.\n- The only other caller of `compare_with_base` is the gate-registry guard (`require_common_history_with_main`, `crates/jit/src/commands/worktree.rs`), which is removed together with the gate definition commands by the command-surface reduction this change follows.\n- Tests: four `test_validate_branch_drift_*` cases and the served-repository guard test in `crates/jit/tests/cli_repo_workflow/worktree_cli_tests.rs`; cases relying on an absent `origin/main` in `crates/jit/tests/cli_issue/top_level_failure_envelope_tests.rs`, `crates/jit/tests/cli_issue/command_exit_code_projection_tests.rs` and `crates/jit/tests/cli_item_validate/validate_cli_rule_tests.rs`; primitive tests in `crates/jit/tests/fast_docs_templates/git_module_tests.rs`.\n- Documentation: the `--branch-drift` rows and drift prose of `docs/reference/cli-commands.md` and `docs/reference/worktree-validate.md`, the drift entry of `docs/reference/exit-codes.md`, and the drift section of `docs/how-to/troubleshooting.md`.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit validate` accepts no `--branch-drift` flag, and its report carries no `branch_drift` check.\n- [hard] REQ-02: No production source compares `HEAD` with a base branch or names `origin/main`, `main` or `master` as a branch; `compare_with_base` and its outcome type are gone once no caller remains.\n- [hard] REQ-03: The tests of the removed check and primitive are removed; the tests that only used the flag as a vehicle for another property (failure envelope, exit-code projection, served-repository selection) keep that property on another validation path or are removed when the property has another owner.\n- [hard] REQ-04: The command, worktree-validate, exit-code and troubleshooting documentation no longer describe a drift check; where a reader would look for it, the worktree-validate reference gives the equivalent git query in one line.\n- [hard] REQ-05: No production source reads an environment variable as a test switch: every remaining environment read is a documented product input, and test-only switches compile only under the test-support feature.\n\n## Notes\n\n- Follows the command-surface reduction that removes the gate definition commands and their guard; if a caller of the comparison primitive remains when this lands, the primitive stays and the criterion on it applies to the drift check alone.\n- The alternative of a declared base-branch key was rejected in favour of deletion (`@/charter/D-18`).\n- Serves `@/inv/domain-agnostic`, `@/charter/D-18`, `@/charter/D-21` and `@/charter/D-4`.",
+    "key": "remove-branch-comparisons",
+    "title": "Remove the branch-drift check and the shipped pre-commit hook",
+    "description": "The product compares `HEAD` with the literal `origin/main` in two places: `jit validate --branch-drift` and the shipped pre-commit hook, whose only function is that comparison. Both name branches no repository declared. They are removed, with `jit hooks install`, as the charter decides (`@/charter/D-31`).\n\n## Background\n\n- `validate_branch_drift` (`crates/jit/src/commands/validate.rs`) calls `GitCheckout::compare_with_base(\"origin/main\")` (`crates/jit/src/storage/git.rs`); `crates/jit/src/dispatch/validate.rs` maps it to a `branch_drift` check, `crates/jit/src/output/validate.rs` prints \"Branch is up-to-date with origin/main\", and the `--branch-drift` help in `crates/jit/src/cli.rs` names `origin/main`. The check equals `git merge-base --is-ancestor <base> HEAD`.\n- `scripts/hooks/pre-commit` is embedded by `crates/jit/src/commands/hooks.rs`, dispatched by `crates/jit/src/dispatch/hooks.rs` and written by `jit hooks install`. It refuses a commit of `.jit/config.toml` or `.jit/gates.toml` when the branch lacks common history with `origin/main` or `main`, and runs only when `worktree.enforce_leases` is not `off`. It is the only hook the product ships; `scripts/hooks/README.md` describes it.\n- The only other caller of `compare_with_base` is the gate-registry guard (`require_common_history_with_main`, `crates/jit/src/commands/worktree.rs`), which the command-surface reduction this change follows removes together with the gate definition commands.\n- Tests: the `test_validate_branch_drift_*` cases and the served-repository guard test in `crates/jit/tests/cli_repo_workflow/worktree_cli_tests.rs`; `crates/jit/tests/cli_repo_workflow/git_hook_tests.rs`; cases that use the flag or the hooks command as a vehicle in `crates/jit/tests/cli_issue/top_level_failure_envelope_tests.rs`, `command_exit_code_projection_tests.rs`, `failure_probe_fixture.rs` and `failure_lever_registry.toml` of the same directory, `crates/jit/tests/cli_item_validate/validate_cli_rule_tests.rs`, and `repo_discovery_tests.rs` and `lease_enforcement_tests.rs` under `crates/jit/tests/cli_repo_workflow/`; primitive tests in `crates/jit/tests/fast_docs_templates/git_module_tests.rs`.\n- Documentation: `docs/reference/cli-commands.md` (the `--branch-drift` rows, drift prose and the hooks section, which calls the hook \"branch-drift validation\"), `docs/reference/worktree-validate.md`, `docs/reference/exit-codes.md`, `docs/reference/storage-format.md` (states that `hooks install` refuses in a store repository) and the drift and \"Git Hook Issues\" sections of `docs/how-to/troubleshooting.md`.\n- Instruction files: the \"Git is optional\" bullet under Coding Conventions in `AGENTS.md` and `CLAUDE.md` says `jit hooks install` requires a Git checkout and cites the superseded decision `@/charter/D-24`.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit validate` accepts no `--branch-drift` flag, and its report carries no `branch_drift` check.\n- [hard] REQ-02: The product ships no git hook: `scripts/hooks/`, the hooks command module and its dispatch are gone, and `jit hooks` is not a command.\n- [hard] REQ-03: No production source or shipped script compares `HEAD` with a base branch or names `origin/main`, `main` or `master` as a branch; `compare_with_base` and its outcome type are gone once no caller remains.\n- [hard] REQ-04: The machine-readable command schema and the exit-code reference carry no entry for the removed flag, check or command.\n- [hard] REQ-05: The tests of the removed check, hook and primitive are removed. A test that used the flag or the hooks command only as a vehicle for another property keeps that property on another command, or is removed when the property has another owner.\n- [hard] REQ-06: No documentation describes a drift check, a shipped hook or hook installation: the command, worktree-validate, exit-code, storage-format and troubleshooting references are swept, and the worktree-validate reference gives the equivalent git query in one line.\n- [hard] REQ-07: No instruction file names the hook, hook installation or a Git prerequisite for it: the \"Git is optional\" bullet in `AGENTS.md` and `CLAUDE.md` states that claims and leases require Git, citing `@/charter/D-4` and `@/charter/D-31`.\n- [hard] REQ-08: No production source reads an environment variable as a test switch: every remaining environment read is a documented product input, and test-only switches compile only under the test-support feature.\n\n## Notes\n\n- Follows the command-surface reduction that removes the gate definition commands and their guard. If a caller of the comparison primitive remains when this lands, the primitive stays and the criterion on it applies to the drift check and hook alone.\n- Rustdoc, help text and messages for the comparisons leave with the code they describe.\n- Generated regions of the instruction files are rendered from their sources; the Coding Conventions bullet is authored text.\n- Serves `@/inv/domain-agnostic`, `@/charter/D-31`, `@/charter/D-18`, `@/charter/D-21` and `@/charter/D-4`.",
     "type": "task",
     "priority": "high",
     "labels": [
@@ -337,6 +337,8 @@
       "milestone:v1.0",
       "component:validation",
       "component:cli",
+      "component:docs",
+      "per:@/charter/D-31",
       "per:@/charter/D-18",
       "enforces:@/invariant/domain-agnostic",
       "satisfies:f368ce3d/REQ-01",
@@ -352,7 +354,7 @@
     ],
     "depends_on": [],
     "planning": {
-      "outcome": "validate has no branch-drift check and no production source names a base branch",
+      "outcome": "jit has no branch-drift check, no shipped hook and no hooks command; no source names a base branch",
       "contract_refs": [
         "branch-comparison-removal"
       ],
@@ -371,14 +373,16 @@
         "C17",
         "C18",
         "C19",
+        "C20",
         "C21",
+        "S7",
         "D2",
         "D6"
       ],
       "terminal": {
-        "consumer_family": "repository validation",
-        "test_boundary": "validate CLI tests",
-        "worker_sized_reason": "One flag and its single code path deleted across the validate command, its output and its tests, with the reference prose.",
+        "consumer_family": "branch comparison surfaces",
+        "test_boundary": "CLI command-surface tests",
+        "worker_sized_reason": "Deletion only: one flag and one command with the single comparison they share, their tests and the prose that describes them.",
         "footprint": {
           "touches": [
             "crates/jit/src/commands/validate.rs",
@@ -386,77 +390,31 @@
             "crates/jit/src/output/validate.rs",
             "crates/jit/src/cli.rs",
             "crates/jit/src/storage/git.rs",
+            "crates/jit/src/commands/hooks.rs",
+            "crates/jit/src/dispatch/hooks.rs",
+            "crates/jit/src/commands/mod.rs",
+            "crates/jit/src/dispatch/mod.rs",
+            "scripts/hooks/pre-commit",
+            "scripts/hooks/README.md",
             "crates/jit/tests/cli_repo_workflow/worktree_cli_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/git_hook_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/repo_discovery_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/lease_enforcement_tests.rs",
             "crates/jit/tests/cli_issue/top_level_failure_envelope_tests.rs",
             "crates/jit/tests/cli_issue/command_exit_code_projection_tests.rs",
+            "crates/jit/tests/cli_issue/failure_probe_fixture.rs",
+            "crates/jit/tests/cli_issue/failure_lever_registry.toml",
             "crates/jit/tests/cli_item_validate/validate_cli_rule_tests.rs",
             "crates/jit/tests/fast_docs_templates/git_module_tests.rs",
             "docs/reference/cli-commands.md",
             "docs/reference/worktree-validate.md",
             "docs/reference/exit-codes.md",
-            "docs/how-to/troubleshooting.md"
-          ]
-        }
-      }
-    }
-  },
-  {
-    "key": "remove-pre-commit-hook",
-    "title": "Remove the shipped pre-commit hook and its install command",
-    "description": "The shipped pre-commit hook has one function: refusing a commit of `.jit/config.toml` or `.jit/gates.toml` when the branch lacks common history with `origin/main` or `main`, branches and paths no repository declared. The hook and `jit hooks install` are removed.\n\n## Background\n\n- `scripts/hooks/pre-commit` is embedded by `crates/jit/src/commands/hooks.rs` and written by `jit hooks install` (declared in `crates/jit/src/cli.rs`). It hardcodes the base branches and the `.jit/` path, and runs its check only when `worktree.enforce_leases` is not `off`. It is the only hook the product ships; `scripts/hooks/README.md` describes it.\n- Leases are enforced when a mutation is written, so the hook checks none; registry files are validated by repository validation.\n- The help text, the `hooks.rs` rustdoc and `docs/reference/cli-commands.md` call it \"branch-drift validation\". `docs/how-to/troubleshooting.md` has a \"Git Hook Issues\" section, and `docs/reference/storage-format.md` states that `hooks install` refuses in a store repository.\n- Tests live in `crates/jit/tests/cli_repo_workflow/git_hook_tests.rs`.\n- The charter decision `@/charter/D-24` (\"Git-hook installation requires a Git checkout; core tracker operations remain Git-optional\") and the agent guidance sentence citing it describe the install command.\n\n## Success Criteria\n\n- [hard] REQ-01: The product ships no git hook: `scripts/hooks/` and the hooks command module are gone, and `jit hooks` is not a command.\n- [hard] REQ-02: The hook tests are removed, and no remaining test installs or runs a jit-shipped hook.\n- [hard] REQ-03: The command reference, troubleshooting guide and storage-format reference no longer describe a hook or its installation.\n- [hard] REQ-04: The charter records the retirement of hook installation: the decision log no longer states a hook-installation requirement, the Git-optional half of the decision stays stated, and the projected decision lists and the agent guidance sentence on Git being optional agree with it.\n- [hard] REQ-05: No shipped script or production source names `origin/main` or `main` as a branch.\n\n## Notes\n\n- Requires the owner's ruling that the hook is not a product capability (`@/charter/D-9`) and that `@/charter/D-24` may be amended; without that ruling this work does not start.\n- The charter is edited at its source and the projections are rendered from it.\n- Work in flight elsewhere edits `cli.rs` and the command reference (command-surface reduction); this change lands after it.\n- Serves `@/inv/domain-agnostic` and `@/charter/D-18`.",
-    "type": "task",
-    "priority": "high",
-    "labels": [
-      "epic:domain-agnostic-engine",
-      "milestone:v1.0",
-      "component:cli",
-      "component:docs",
-      "per:@/charter/D-18",
-      "enforces:@/invariant/domain-agnostic",
-      "satisfies:f368ce3d/REQ-01",
-      "satisfies:f368ce3d/REQ-11",
-      "satisfies:f368ce3d/REQ-12"
-    ],
-    "gates": [
-      "cargo-ci",
-      "code-review",
-      "doc-review",
-      "docs-mechanical"
-    ],
-    "depends_on": [],
-    "planning": {
-      "outcome": "The product ships no pre-commit hook and no hooks command; the charter records the retirement",
-      "contract_refs": [
-        "branch-comparison-removal"
-      ],
-      "produces_contracts": [],
-      "source_refs": [
-        "REQ-01",
-        "REQ-11",
-        "REQ-12",
-        "C20",
-        "S7",
-        "D2"
-      ],
-      "terminal": {
-        "consumer_family": "git hook installation",
-        "test_boundary": "CLI command-surface tests",
-        "worker_sized_reason": "One command, its embedded script and its tests deleted, with the documentation and the one charter decision that describe it.",
-        "footprint": {
-          "touches": [
-            "scripts/hooks/pre-commit",
-            "scripts/hooks/README.md",
-            "crates/jit/src/commands/hooks.rs",
-            "crates/jit/src/commands/mod.rs",
-            "crates/jit/src/cli.rs",
-            "crates/jit/tests/cli_repo_workflow/git_hook_tests.rs",
-            "docs/reference/cli-commands.md",
-            "docs/how-to/troubleshooting.md",
             "docs/reference/storage-format.md",
-            "dev/vision/9db27a3a-charter.md",
+            "docs/how-to/troubleshooting.md",
+            "AGENTS.md",
             "CLAUDE.md"
           ],
-          "uncertainty": "Dispatch, schema and install-script references to the hooks command surface when the command is removed; other agent guidance files carrying the projected decision list are found by the projection render."
+          "uncertainty": "Schema, install-script and changelog references to the removed surfaces are found by search when the command is removed."
         }
       }
     }
