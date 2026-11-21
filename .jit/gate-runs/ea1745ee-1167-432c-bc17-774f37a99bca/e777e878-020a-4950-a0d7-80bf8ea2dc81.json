@@ -1,0 +1,24 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "b2704aee5ea566a4fe389a1d33d90d6788f97cd4",
+  "completed_at": "2026-11-21T22:31:00.032675229Z",
+  "duration_ms": 42966,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "cargo-ci",
+  "inputs_digest": "1742fc2f39d7dd8793ae4da9f1f1187adb5e95f28aa1789fb922336aa1e76c42",
+  "issue_id": "ea1745ee-1167-432c-bc17-774f37a99bca",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "e777e878-020a-4950-a0d7-80bf8ea2dc81",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T22:30:17.066114094Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed\n        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_kills_a_group_still_alive_after_the_grace_period\n        SLOW [>  2.000s] (─────────) jit test_utils::tests::test_write_executable_runs_while_other_threads_fork\n        SLOW [>  6.000s] (─────────) jit::contracts fast_issue::dependency_tree_tests::test_graph_deps_unlimited_renders_a_hundred_thousand_issue_chain_on_a_small_stack\n  ✓ fmt: ok (1576 ms)\n  ✓ clippy: ok (2385 ms)\n  ✓ suite-build: built in 1740 ms (1742 ms)\n  ✓ test: 4555 passed, 0 failed, 0 skipped (34162 ms)\n  ✓ doctest: 22 passed, 0 failed, 0 ignored (2600 ms)\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (9 ms)\n  ✓ budget: integration-targets=3/3 active-executables=7 bytes=586678160/740294656 profile=line-tables-only dep-features=pruned dynamic-dependencies=checked main-rs-lines=37/40 (190 ms)\n\n"
+}

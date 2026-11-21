@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "b2704aee5ea566a4fe389a1d33d90d6788f97cd4",
+  "completed_at": "2026-11-21T22:33:32.896165280Z",
+  "duration_ms": 152721,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "REQ-01–03 are supported by the implementation, boundary coverage, and covering cargo-ci evidence; prior F1 is resolved and no unresolved findings remain.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "ea1745ee-1167-432c-bc17-774f37a99bca",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "6ddd7e45-eab9-4412-bfbd-86de96fdf1ad",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T22:31:00.174311302Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:ea1745ee` — b2704aee, fad08995, f0232fff, 23dfeb83, f1d99178, 6146b994, 4f7b6ac1, c46d2aef, 639f3c3c; individual patches inspected; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`; no applicable subtree AGENTS.md found.\nResolved items: @/inv/atomic-writes, @/inv/derived-state-coherence, @/inv/architecture-dependency-direction, @/inv/convention-convergence, @/inv/orthogonal-tests, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/essential-code-prose, @/inv/single-source-prose, @/inv/one-computation, @/inv/domain-agnostic → `.jit/invariants.toml`; @/charter/D-1, @/charter/D-4, @/charter/D-31 → `dev/vision/9db27a3a-charter.md`; @/gate/jit-validate → `.jit/gates.toml`.\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T22:30:17.066114094Z; supplied ancestry confirms coverage of all nine tagged commits; not rerun. Prior code-review failed, exit 1; its structured F1 was checked.\nTruncation recovery: narrower configuration, issue-patch, materializer, fixture, and merge-patch reads recovered relevant omissions; historical gate/progress records excluded from current-behavior judgment.\n\nNo unresolved findings. REQ-01–03 are supported by the shared ignore-region implementation, Git staging coverage at `crates/jit/tests/cli_repo_workflow/init_tests.rs:20`, and preservation coverage at line 82. Initialization and repair use the same renderer and leave the worktree-root ignore file outside their capture targets.\n\nPrior F1 is resolved in `docs/how-to/multi-agent-coordination.md:389` and `crates/jit/tests/cli_repo_workflow/divergence_recovery_journey_tests.rs:139`. Read-only `jit validate ea1745ee --json` also passed with no findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"REQ-01–03 are supported by the implementation, boundary coverage, and covering cargo-ci evidence; prior F1 is resolved and no unresolved findings remain.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
