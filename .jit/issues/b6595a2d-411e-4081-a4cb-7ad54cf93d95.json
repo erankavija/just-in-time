@@ -1,0 +1,22 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-21T05:35:04.111970422Z",
+  "dependencies": [],
+  "description": "Building the library's API documentation fails, because public rustdoc links to private items. No check builds the documentation, so the failure went unnoticed.\n\n## Background\n\n`cargo doc -p jit --no-deps` reports eight \"public documentation links to private item\" errors and stops with \"could not document `jit`\". The sites are in `commands/document.rs`, `repository_state/materialize.rs`, `storage/lock_cleanup.rs`, `storage/temp_cleanup.rs` and `validation/repository.rs`. Rustdoc that names a private helper also tends to describe mechanism the code already shows.\n\n## Success Criteria\n\n- [hard] REQ-01: `cargo doc --workspace --no-deps` completes with no error and no rustdoc warning.\n- [hard] REQ-02: Each affected comment states its item's contract without naming a private item, or drops the sentence when it carried nothing else.\n- [hard] REQ-03: The check that already runs formatting, lints and tests for a change also fails when the workspace documentation does not build, and its documented command list says so.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-21T05:35:04.111970422Z",
+  "gates_required": [],
+  "gates_status": {},
+  "id": "b6595a2d-411e-4081-a4cb-7ad54cf93d95",
+  "labels": [
+    "component:core",
+    "component:tooling",
+    "milestone:v1.0",
+    "type:bug"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Workspace API documentation builds without errors",
+  "updated_at": "2026-11-21T05:35:04.111970422Z"
+}
