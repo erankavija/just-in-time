@@ -549,7 +549,8 @@ then runs, in sequence:
 1. Repair declaration-derived state through the `jit validate --fix` path
 2. When the `git` executable on `PATH` identifies a Git repository
    ([Git Optional](../concepts/guarantees.md#git-optional)), the coordination
-   routines in the control plane clear claim locks left by dead processes (checked by PID), evict expired leases,
+   routines in the control plane clear the stale metadata of claim locks no
+   process holds, keeping each lock file, evict expired leases,
    reclaim indefinite leases whose heartbeat is [stale](claim.md#staleness), and remove
    interrupted lease operations' `*.tmp` stage files under `leases/` older than
    the [cleanup threshold](runtime-defaults.md). Without Git they are skipped

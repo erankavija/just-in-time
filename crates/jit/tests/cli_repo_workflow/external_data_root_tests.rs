@@ -291,8 +291,8 @@ fn assert_recovers_claims(cli: &JitCli, store: &Path) {
     assert!(
         !report["warnings"]
             .as_array()
-            .unwrap()
-            .iter()
+            .into_iter()
+            .flatten()
             .any(|warning| warning["kind"] == "claims_lease_recovery_skipped"),
         "{report}"
     );

@@ -210,7 +210,8 @@ running, run recovery:
 jit recover
 ```
 
-This cleans up stale locks by checking if owning PIDs are still running.
+This clears the stale metadata of claim locks no process holds; it never
+removes a lock file.
 
 ### Malformed Lease Record
 
@@ -230,7 +231,7 @@ rm .git/jit/leases/<issue-id>.json
 ### Coordination-State Repair
 
 `jit validate` reports repository validation findings. Use `jit recover` to
-clear stale locks, evict expired leases, and reclaim stale indefinite leases.
+clear stale lock metadata, evict expired leases, and reclaim stale indefinite leases.
 It also removes orphaned `*.tmp` files, lease stage files included. It never removes `redo.record`
 from the scratch directory `.jit/tmp/`: that record is a pending mutation's
 commit point. [Stale Temporary Files](../concepts/guarantees.md#stale-temporary-files)

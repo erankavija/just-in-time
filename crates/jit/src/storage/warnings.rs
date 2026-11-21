@@ -36,20 +36,14 @@ pub enum StorageWarning {
     /// Claims and lease recovery was skipped because the repository is not a
     /// git repository.
     ClaimsLeaseRecoverySkipped,
-    /// A stale lock left behind by a finished process was removed.
-    StaleLockRemoved {
-        /// Path of the lock file that was removed.
+    /// The metadata of a lock no process holds was cleared; the lock file
+    /// stays.
+    StaleLockMetadataCleared {
+        /// Path of the lock file whose metadata was cleared.
         path: PathBuf,
     },
-    /// A lock owned by a process that no longer exists was removed.
-    LockFromDeadProcess {
-        /// PID recorded in the lock metadata.
-        pid: u32,
-        /// Path of the lock file that was removed.
-        path: PathBuf,
-    },
-    /// A lock is far older than its TTL but its owning process is still alive,
-    /// so it was left in place for manual intervention.
+    /// A held lock is far older than its TTL, so it was left in place for
+    /// manual intervention.
     LockVeryOld {
         /// Path of the long-lived lock file.
         path: PathBuf,
@@ -86,16 +80,8 @@ impl fmt::Display for StorageWarning {
                 f,
                 "Skipped claims and lease recovery because it requires a git repository"
             ),
-            StorageWarning::StaleLockRemoved { path } => {
-                write!(f, "Removed stale lock: {}", path.display())
-            }
-            StorageWarning::LockFromDeadProcess { pid, path } => {
-                write!(
-                    f,
-                    "Removing lock from dead process {}: {}",
-                    pid,
-                    path.display()
-                )
+            StorageWarning::StaleLockMetadataCleared { path } => {
+                write!(f, "Cleared stale lock metadata: {}", path.display())
             }
             StorageWarning::LockVeryOld {
                 path,
@@ -139,11 +125,11 @@ mod tests {
 
     #[test]
     fn test_serialize_tags_variant_kind() {
-        let warning = StorageWarning::StaleLockRemoved {
+        let warning = StorageWarning::StaleLockMetadataCleared {
             path: PathBuf::from("locks/claims.lock"),
         };
         let value = serde_json::to_value(&warning).unwrap();
-        assert_eq!(value["kind"], "stale_lock_removed");
+        assert_eq!(value["kind"], "stale_lock_metadata_cleared");
         assert_eq!(value["path"], "locks/claims.lock");
     }
 }

@@ -226,8 +226,8 @@ jit validate --fix
 # - Drops redundant (transitively-implied) dependency edges
 # - Advances a pending state transition that is now unblocked
 #
-# Use `jit recover` to remove stale temp files and locks, evict expired leases,
-# and reclaim stale indefinite leases.
+# Use `jit recover` to remove stale temp files, clear stale lock metadata,
+# evict expired leases, and reclaim stale indefinite leases.
 ```
 
 ### Common Cycle Patterns and Solutions

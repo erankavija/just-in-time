@@ -536,7 +536,7 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 pub struct RecoveryReport {
     /// Leftover redo records applied when the repository was opened
     pub redo_records_applied: usize,
-    /// Number of stale locks cleaned up
+    /// Number of unheld locks whose stale metadata was cleared
     pub stale_locks_cleaned: usize,
     /// Number of expired leases evicted
     pub expired_leases_evicted: usize,
@@ -602,13 +602,7 @@ fn execute_git_recovery(paths: &WorktreePaths, report: &mut RecoveryReport) -> R
     let lock_warnings = lock_cleanup::cleanup_stale_control_locks(paths)?;
     report.stale_locks_cleaned = lock_warnings
         .iter()
-        .filter(|warning| {
-            matches!(
-                warning,
-                StorageWarning::StaleLockRemoved { .. }
-                    | StorageWarning::LockFromDeadProcess { .. }
-            )
-        })
+        .filter(|warning| matches!(warning, StorageWarning::StaleLockMetadataCleared { .. }))
         .count();
     report.warnings.extend(lock_warnings);
 
@@ -653,10 +647,10 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
     /// Like every mutating command, `jit recover` applies a leftover redo record
     /// when its session opens, before this runs. The routines, in sequence:
     /// - Repairs declaration-derived state through the `jit validate --fix` path
-    /// - With claims coordination: cleans up stale claim locks from crashed processes
-    ///   (PID check), evicts expired leases, and reclaims indefinite leases whose
-    ///   heartbeat is stale, and removes interrupted lease operations' stage
-    ///   files; without Git, skips these with a warning
+    /// - With claims coordination: clears the stale metadata of claim locks no
+    ///   process holds, keeping each lock file, evicts expired leases, reclaims
+    ///   indefinite leases whose heartbeat is stale, and removes interrupted
+    ///   lease operations' stage files; without Git, skips these with a warning
     /// - Removes orphaned `*.tmp` files under `.jit/` (older than 1 hour)
     ///
     /// Safe to run at any time: it removes only provably stale data and never
