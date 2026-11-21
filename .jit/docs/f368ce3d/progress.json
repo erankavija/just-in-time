@@ -36,33 +36,42 @@
     },
     {
       "wave_number": 2,
-      "note": "held for steward: a69e3988 on main; eeccfa43 after 13b3c288 and 3788798d; cffb38fe ask steward first",
+      "note": "released by steward; landings under .git/main-tree.lock (flock -x land, flock -s gates on main)",
       "issues": [
         {
           "id": "5d3bfddf-21f1-411c-a238-07feba8ee327",
           "short_id": "5d3bfddf",
           "title": "Answer the strategic filter from declared strategic types alone",
-          "status": "held"
+          "status": "done",
+          "dispatch": "codex gpt-6.1-sol high (moderate, narrow)"
         },
         {
           "id": "eeccfa43-4b2b-4912-9403-8268ce77c2ba",
           "short_id": "eeccfa43",
           "title": "Record rejection reasons under the namespace declared for that role",
-          "status": "held"
+          "status": "rework-1 (gate findings)",
+          "dispatch": "claude opus (contract-setting)"
         },
         {
           "id": "cffb38fe-c75a-4229-9034-4f7e16aa078d",
           "short_id": "cffb38fe",
           "title": "Expand the container criteria token from declared item-kind markers",
-          "status": "held"
+          "status": "escalated: past rework limit, gate findings",
+          "dispatch": "claude opus (contract-setting)"
         },
         {
           "id": "5c0731bf-bdb1-4f19-ad0b-db1b17d56e30",
           "short_id": "5c0731bf",
           "title": "Remove the branch-drift check and the shipped pre-commit hook",
-          "status": "held"
+          "status": "in_progress",
+          "dispatch": "claude opus (widest deletion)"
         }
-      ]
+      ],
+      "landed": {
+        "5d3bfddf": "e4ad9a99a + docs 4cb94f605",
+        "eeccfa43": "code c38011562, config 7d9e2ab77 (jit reinstalled between)",
+        "cffb38fe": "b11fa62ef"
+      }
     }
   ],
   "worktrees": {
@@ -71,9 +80,19 @@
     "agnostic-w3": "fdd3acfb"
   },
   "created_during_execution": [],
-  "escalations": [],
+  "escalations": [
+    {
+      "issue": "cffb38fe",
+      "kind": "rework limit",
+      "options": "4th attempt / amend REQ-01 / takeover",
+      "recommendation": "4th attempt preserving source text",
+      "status": "open"
+    }
+  ],
   "rework_counts": {
-    "fdd3acfb": 1
+    "fdd3acfb": 1,
+    "cffb38fe": 2,
+    "eeccfa43": 1
   },
   "surfaced_pitfalls": [
     {
@@ -90,6 +109,7 @@
   "started_at": "2026-11-21T03:00:00Z",
   "lead_fixes": [
     "13b3c288: lead removed duplicate validate_label_pattern test (orthogonal-tests) and widened lowercase rule to any uppercase namespace char",
-    "doc-review first runs failed on one doc line each for all three; lead fixed on main and re-ran"
+    "doc-review first runs failed on one doc line each for all three; lead fixed on main and re-ran",
+    "cffb38fe: cargo-ci-features gate add was denied by the permission classifier; lead ran clippy+test --features html,xml in the worktree as evidence (pass)"
   ]
 }

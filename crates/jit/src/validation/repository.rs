@@ -718,7 +718,7 @@ fn validate_integrity(
     }
     let refs: Vec<&Issue> = issues.iter().collect();
     let graph = DependencyGraph::new(&refs);
-    graph.validate_dag()?;
+    let mut redundant = graph.find_redundant_edges()?;
     if issues.len() > 1 {
         let isolated = graph.get_isolated_nodes();
         if !isolated.is_empty() {
@@ -736,29 +736,20 @@ fn validate_integrity(
             ));
         }
     }
-    for issue in issues {
-        let reduced = graph.compute_transitive_reduction(&issue.id);
-        let reduced_set: HashSet<_> = reduced.iter().map(|node| &node.id).collect();
-        for dependency in &issue.dependencies {
-            if !reduced_set.contains(dependency) {
-                let path = graph.find_shortest_path(&issue.id, dependency);
-                let path = if path.is_empty() {
-                    "unknown path".to_string()
-                } else {
-                    path.iter()
-                        .map(|node| node.short_id())
-                        .collect::<Vec<_>>()
-                        .join(" → ")
-                };
-                return Err(anyhow!(
-                    "Transitive reduction violation: Issue {} has redundant dependency on {} \
-                     (already reachable via: {}). Run 'jit validate --fix' to remove redundant edges.",
-                    issue.short_id(),
-                    dependency.short_id(),
-                    path
-                ));
-            }
-        }
+    if let Some((issue, dependency)) = redundant.next() {
+        let path = graph
+            .find_shortest_path(&issue.id, &dependency.id)
+            .into_iter()
+            .map(|node| node.short_id())
+            .collect::<Vec<_>>()
+            .join(" → ");
+        return Err(anyhow!(
+            "Transitive reduction violation: Issue {} has redundant dependency on {} \
+             (already reachable via: {}). Run 'jit validate --fix' to remove redundant edges.",
+            issue.short_id(),
+            dependency.short_id(),
+            path
+        ));
     }
 
     // Stored readiness must agree with the readiness the graph derives

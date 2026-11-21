@@ -1148,11 +1148,12 @@ fn add_captured_template_edge(
     let reductions = {
         let refs = issues.values().collect::<Vec<_>>();
         let graph = DependencyGraph::new(&refs);
+        let ranks = graph.dependency_ranks()?;
         issues
             .keys()
             .map(|id| {
                 let reduced = graph
-                    .compute_transitive_reduction(id)
+                    .compute_transitive_reduction(id, &ranks)
                     .into_iter()
                     .map(|node| node.id.clone())
                     .collect::<HashSet<_>>();

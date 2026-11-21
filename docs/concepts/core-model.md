@@ -675,7 +675,7 @@ jit issue update $ISSUE --state done
 # Error: Gate validation failed
 
 # But can always reject
-jit issue reject $ISSUE --reason "duplicate"
+jit issue reject $ISSUE
 # Success - bypasses gates
 ```
 
@@ -851,7 +851,7 @@ jit issue update $ISSUE --state done
 # Error: Gate validation failed
 
 # But can always reject
-jit issue reject $ISSUE --reason "duplicate"
+jit issue reject $ISSUE
 # Success - bypasses gates
 ```
 
@@ -879,9 +879,9 @@ A repository where no namespace declares the role, or more than one does,
 refuses `--reason` and writes nothing; rejecting without a reason needs no
 declaration.
 
-The reason becomes a label value, so it must satisfy the label format (a letter or
-digit first, then letters, digits, `.`, `_`, `/`, `-`). A reason with spaces or
-other punctuation is refused before anything is written.
+The reason becomes a label value, so it must satisfy the
+[label format](../reference/labels.md#label-format-specification); a reason that
+does not is refused before anything is written.
 
 ## Labels
 
@@ -902,11 +902,8 @@ Labels provide organizational membership using `namespace:value` format for filt
   type: task (space after colon)
 ```
 
-**Validation rules:**
-- Namespace: lowercase, no spaces, alphanumeric + hyphens
-- Value: any characters (allows spaces, uppercase)
-- Separator: exactly one colon (`:`)
-- No leading/trailing whitespace
+The [label format specification](../reference/labels.md#label-format-specification)
+defines the accepted namespace and value grammar.
 
 ### Type Labels and Defaults
 

@@ -338,7 +338,7 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
 
     /// The dependencies of `id` that are nodes of the graph, in declaration
     /// order.
-    fn present_dependencies(&self, id: &T::Id) -> impl Iterator<Item = &'a T::Id> + '_ {
+    pub(crate) fn present_dependencies(&self, id: &T::Id) -> impl Iterator<Item = &'a T::Id> + '_ {
         self.nodes
             .get(id)
             .into_iter()
@@ -372,13 +372,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
             ranks.insert(id, rank);
             ranks
         }))
-    }
-
-    fn is_reachable(&self, start: &T::Id, target: &T::Id) -> bool {
-        self.walk_from(start, Direction::Dependencies, 0)
-            .reached
-            .iter()
-            .any(|(id, _)| *id == target)
     }
 
     /// Get all root nodes (nodes with no dependencies)
@@ -421,31 +414,48 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         self.topological_order().map(|_| ())
     }
 
-    /// Compute transitive reduction for a single node's dependencies.
-    ///
-    /// Returns the minimal set of dependencies that preserves reachability.
-    /// An edge is kept only if it's not reachable through other edges.
-    /// References to absent nodes are skipped.
-    pub fn compute_transitive_reduction(&self, node_id: &T::Id) -> Vec<&'a T> {
-        let Some(node) = self.nodes.get(node_id) else {
-            return Vec::new();
+    /// Direct dependencies reachable by a path of at least two edges.
+    fn redundant_dependencies(
+        &self,
+        node_id: &T::Id,
+        ranks: &HashMap<&T::Id, u32>,
+    ) -> HashSet<&'a T::Id> {
+        let direct: HashSet<_> = self.present_dependencies(node_id).collect();
+        let Some(min_rank) = direct.iter().filter_map(|id| ranks.get(*id)).min() else {
+            return HashSet::new();
         };
 
-        let deps: Vec<&T::Id> = node.dependencies().collect();
-        let mut kept = HashSet::new();
+        // Rank strictly decreases along each edge. At the lowest target rank
+        // only a direct dependency can still contribute to the reduction.
+        let walk = breadth_first_walk(
+            direct.iter().flat_map(|id| self.present_dependencies(id)),
+            0,
+            |id| Ok::<_, Infallible>(self.present_dependencies(id)),
+            |id| {
+                ranks.get(*id).is_some_and(|rank| {
+                    rank > min_rank || (rank == min_rank && direct.contains(*id))
+                })
+            },
+        )
+        .unwrap_or_else(|never| match never {});
+        walk.reached
+            .into_iter()
+            .map(|(id, _)| id)
+            .filter(|id| direct.contains(id))
+            .collect()
+    }
 
-        // Keep only dependencies that are NOT reachable through other dependencies
-        deps.iter()
-            .copied()
-            .filter(|dep| {
-                // Check if this dep is reachable through other deps
-                let other_deps: Vec<&T::Id> = deps.iter().filter(|d| *d != dep).copied().collect();
-
-                // If dep is reachable from any other dep, it's redundant
-                !other_deps.iter().any(|other| self.is_reachable(other, dep))
-            })
-            .filter(|dep| kept.insert(*dep))
-            .filter_map(|dep| self.nodes.get(dep).copied())
+    /// Minimal in-graph dependencies in declaration order, using this graph's
+    /// [dependency ranks](Self::dependency_ranks).
+    pub fn compute_transitive_reduction(
+        &self,
+        node_id: &T::Id,
+        ranks: &HashMap<&T::Id, u32>,
+    ) -> Vec<&'a T> {
+        let mut excluded = self.redundant_dependencies(node_id, ranks);
+        self.present_dependencies(node_id)
+            .filter(|id| excluded.insert(*id))
+            .filter_map(|id| self.nodes.get(id).copied())
             .collect()
     }
 
@@ -485,35 +495,21 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         path
     }
 
-    /// Find every direct edge that violates transitive reduction.
-    ///
-    /// Returns each edge `(from, to)` that is redundant because `to` is already
-    /// reachable from `from` through another of `from`'s dependencies. This is
-    /// exactly the property `jit validate` enforces at read time (built on
-    /// [`compute_transitive_reduction`](Self::compute_transitive_reduction)),
-    /// exposed as a pure query so the write path can reject a redundant edge
-    /// before persisting it instead of surfacing the violation at a later
-    /// `jit validate`. The result is sorted for deterministic reporting.
-    /// References to absent nodes are skipped.
-    pub fn find_redundant_edges(&self) -> Vec<(&'a T, &'a T)> {
-        let mut redundant = Vec::new();
-        for node in self.nodes.values() {
-            let id = node.id();
-            let reduced: HashSet<&T::Id> = self
-                .compute_transitive_reduction(id)
-                .into_iter()
-                .map(GraphNode::id)
-                .collect();
-            for dep in node.dependencies() {
-                if !reduced.contains(dep) {
-                    if let Some(dependency) = self.nodes.get(dep).copied() {
-                        redundant.push((*node, dependency));
-                    }
-                }
-            }
-        }
-        redundant.sort_unstable_by(|(a, b), (c, d)| (a.id(), b.id()).cmp(&(c.id(), d.id())));
-        redundant
+    /// Redundant edges in input node and dependency order, or the detector's cycle.
+    pub fn find_redundant_edges(
+        &self,
+    ) -> Result<impl Iterator<Item = (&'a T, &'a T)> + '_, GraphError<T::Id>> {
+        let ranks = self.dependency_ranks()?;
+        Ok(self
+            .input_order
+            .iter()
+            .filter_map(|id| self.nodes.get(*id).copied())
+            .flat_map(move |node| {
+                let redundant = self.redundant_dependencies(node.id(), &ranks);
+                node.dependencies()
+                    .filter(move |id| redundant.contains(*id))
+                    .filter_map(move |id| self.nodes.get(id).map(|&dependency| (node, dependency)))
+            }))
     }
 }
 
@@ -677,17 +673,18 @@ mod tests {
         let a = TestNode::new("A", vec!["B", "missing"]);
         let b = TestNode::new("B", vec!["missing"]);
         let graph = DependencyGraph::new(&[&a, &b]);
+        let ranks = graph.dependency_ranks().unwrap();
 
         assert_eq!(
             graph
-                .compute_transitive_reduction(&"A".to_string())
+                .compute_transitive_reduction(&"A".to_string(), &ranks)
                 .iter()
                 .map(|node| node.id().as_str())
                 .collect::<Vec<_>>(),
             ["B"]
         );
         assert!(graph
-            .compute_transitive_reduction(&"missing".to_string())
+            .compute_transitive_reduction(&"missing".to_string(), &ranks)
             .is_empty());
         assert!(graph
             .find_shortest_path(&"A".to_string(), &"missing".to_string())
@@ -695,71 +692,7 @@ mod tests {
         assert!(graph
             .find_shortest_path(&"missing".to_string(), &"A".to_string())
             .is_empty());
-        assert!(graph.find_redundant_edges().is_empty());
-    }
-
-    #[test]
-    fn test_compute_transitive_reduction_simple() {
-        // A→B, A→C, B→C
-        // Should keep only A→B and B→C
-        let a = TestNode::new("A", vec!["B", "C"]);
-        let b = TestNode::new("B", vec!["C"]);
-        let c = TestNode::new("C", vec![]);
-
-        let graph = DependencyGraph::new(&[&a, &b, &c]);
-        let reduced_deps = graph
-            .compute_transitive_reduction(&"A".to_string())
-            .into_iter()
-            .map(|node| node.id().as_str())
-            .collect::<HashSet<_>>();
-
-        // A should only depend on B (not C)
-        assert_eq!(reduced_deps.len(), 1);
-        assert!(reduced_deps.contains("B"));
-        assert!(!reduced_deps.contains("C"));
-    }
-
-    #[test]
-    fn test_compute_transitive_reduction_no_redundancy() {
-        // A→B, A→C (parallel, no transitive path)
-        let a = TestNode::new("A", vec!["B", "C"]);
-        let b = TestNode::new("B", vec![]);
-        let c = TestNode::new("C", vec![]);
-
-        let graph = DependencyGraph::new(&[&a, &b, &c]);
-        let reduced_deps = graph
-            .compute_transitive_reduction(&"A".to_string())
-            .into_iter()
-            .map(|node| node.id().as_str())
-            .collect::<HashSet<_>>();
-
-        // Both dependencies should remain
-        assert_eq!(reduced_deps.len(), 2);
-        assert!(reduced_deps.contains("B"));
-        assert!(reduced_deps.contains("C"));
-    }
-
-    #[test]
-    fn test_compute_transitive_reduction_complex() {
-        // A→B, A→C, A→D, B→D, C→D
-        // Should keep only A→B and A→C (remove A→D)
-        let a = TestNode::new("A", vec!["B", "C", "D"]);
-        let b = TestNode::new("B", vec!["D"]);
-        let c = TestNode::new("C", vec!["D"]);
-        let d = TestNode::new("D", vec![]);
-
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
-        let reduced_deps = graph
-            .compute_transitive_reduction(&"A".to_string())
-            .into_iter()
-            .map(|node| node.id().as_str())
-            .collect::<HashSet<_>>();
-
-        // A should depend on B and C, but not D
-        assert_eq!(reduced_deps.len(), 2);
-        assert!(reduced_deps.contains("B"));
-        assert!(reduced_deps.contains("C"));
-        assert!(!reduced_deps.contains("D"));
+        assert!(graph.find_redundant_edges().unwrap().next().is_none());
     }
 
     // Tests for depth-bounded traversal and expansion
@@ -972,10 +905,11 @@ mod tests {
             let nodes = dag_from_masks(&masks);
             let refs: Vec<&TestNode> = nodes.iter().collect();
             let graph = DependencyGraph::new(&refs);
+            let ranks = graph.dependency_ranks().unwrap();
             let belongs_to_input = |node: &TestNode| refs.iter().any(|input| std::ptr::eq(*input, node));
 
             for node in &nodes {
-                for dependency in graph.compute_transitive_reduction(node.id()) {
+                for dependency in graph.compute_transitive_reduction(node.id(), &ranks) {
                     proptest::prop_assert!(belongs_to_input(dependency));
                 }
                 for target in &nodes {
@@ -984,9 +918,85 @@ mod tests {
                     }
                 }
             }
-            for (from, to) in graph.find_redundant_edges() {
+            for (from, to) in graph.find_redundant_edges().unwrap() {
                 proptest::prop_assert!(belongs_to_input(from));
                 proptest::prop_assert!(belongs_to_input(to));
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod reduction_tests {
+        use super::*;
+        use proptest::prelude::*;
+
+        fn reduction_dags() -> impl Strategy<Value = Vec<TestNode>> {
+            let with_shortcut = (prop::collection::vec(any::<u32>(), 5..16), any::<usize>())
+                .prop_map(|(mut masks, shortcut)| {
+                    // A chain with random chords, two equal-rank branches at its head,
+                    // and a common parent with a shortcut into the lower half.
+                    for (i, mask) in masks.iter_mut().enumerate().skip(1) {
+                        *mask |= 1 << (i - 1);
+                    }
+                    let head = masks.len();
+                    let branch = 1 << (head - 1);
+                    masks.extend([branch, branch, (3 << head) | (1 << (shortcut % (head / 2)))]);
+                    masks
+                });
+            prop_oneof![prop::collection::vec(any::<u32>(), 0..16), with_shortcut]
+                .prop_map(|masks| dag_from_masks(&masks))
+        }
+
+        fn reachability(
+            graph: &DependencyGraph<'_, TestNode>,
+            nodes: &[TestNode],
+        ) -> HashMap<String, HashSet<String>> {
+            nodes
+                .iter()
+                .map(|node| {
+                    let reached = graph
+                        .get_transitive_dependencies(node.id())
+                        .into_iter()
+                        .map(|dep| dep.id.clone())
+                        .collect();
+                    (node.id.clone(), reached)
+                })
+                .collect()
+        }
+
+        fn pairwise_reduction(
+            node: &TestNode,
+            reachable: &HashMap<String, HashSet<String>>,
+        ) -> Vec<String> {
+            node.deps
+                .iter()
+                .filter(|dep| {
+                    !node
+                        .deps
+                        .iter()
+                        .any(|other| other != *dep && reachable[other].contains(*dep))
+                })
+                .cloned()
+                .collect()
+        }
+
+        proptest! {
+            #[test]
+            fn test_transitive_reduction_preserves_reachability_and_matches_the_minimal_pairwise_reduction(nodes in reduction_dags()) {
+                let graph = DependencyGraph::new(&nodes.iter().collect::<Vec<_>>());
+                let ranks = graph.dependency_ranks().unwrap();
+                let reachable = reachability(&graph, &nodes);
+                let reduced: Vec<_> = nodes.iter().map(|node| TestNode {
+                    id: node.id.clone(),
+                    deps: ids(&graph.compute_transitive_reduction(node.id(), &ranks)),
+                }).collect();
+                let reduced_graph = DependencyGraph::new(&reduced.iter().collect::<Vec<_>>());
+                let still_reachable = reachability(&reduced_graph, &reduced);
+                prop_assert_eq!(&reachable, &still_reachable);
+                for (before, after) in nodes.iter().zip(&reduced) {
+                    prop_assert_eq!(&after.deps, &pairwise_reduction(before, &reachable));
+                    prop_assert_eq!(&after.deps, &pairwise_reduction(after, &still_reachable));
+                }
             }
         }
     }
