@@ -13,7 +13,7 @@ export interface ClusterNodeData {
   /** Icon for this type (optional) */
   icon?: string;
   
-  /** Type name (e.g., "epic", "story") */
+  /** Served type name of the container */
   typeName?: string;
   
   /** Whether this cluster is expanded (true) or collapsed (false) */

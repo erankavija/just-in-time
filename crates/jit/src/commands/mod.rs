@@ -1485,7 +1485,10 @@ fn derive_state_transition(
                 .chain(std::iter::once(&projected))
                 .cloned()
                 .collect::<Vec<_>>();
-            let projected_issues = evidence.issues.index().with(&replaced);
+            let projected_issues = evidence
+                .issues
+                .index()
+                .with(&replaced, evidence.issues.removed());
             let slice = std::iter::once(&projected)
                 .chain(projected_issues.reach(&projected.id, Direction::Dependents, |_| true))
                 .chain(projected_issues.reach(&projected.id, Direction::Dependencies, |_| true))
@@ -1632,7 +1635,9 @@ fn derive_corrected_readiness(
     let mut updates = Vec::new();
     let mut error_after_apply = None;
     for (id, correction) in corrections {
-        let issues = projected.index().with(&corrected_issues);
+        let issues = projected
+            .index()
+            .with(&corrected_issues, projected.removed());
         let issue = issues
             .get(&id)
             .cloned()
@@ -1695,24 +1700,25 @@ fn derive_corrected_readiness(
     })
 }
 
-/// The readiness corrections replacing `updated`'s record in `base` demands
-/// of the issues that change affects, read through `base`'s index.
+/// The readiness intents that replacing the `updated` records of `base` and
+/// removing its `removed` ids demand of the issues those changes affect, read
+/// through `base`'s index.
 fn derive_dependent_readiness(
     base: crate::domain::queries::IssueView<'_>,
-    updated: &Issue,
+    updated: &[Issue],
+    removed: &[IssueId],
     graph: &CapturedGraphEvidence<'_>,
 ) -> Result<DerivedReadiness> {
-    let replaced = base
-        .replaced()
+    let replaced = [base.replaced(), updated].concat();
+    let removals = [base.removed(), removed].concat();
+    let projected = base.index().with(&replaced, &removals);
+    let changes = updated
         .iter()
-        .chain(std::iter::once(updated))
-        .cloned()
-        .collect::<Vec<_>>();
-    let projected = base.index().with(&replaced);
-    let corrections = crate::domain::queries::derive_changed_readiness_corrections(
-        projected,
-        [(&updated.id, base.get(&updated.id))],
-    );
+        .map(|issue| &issue.id)
+        .chain(removed)
+        .map(|id| (id, base.get(id)));
+    let corrections =
+        crate::domain::queries::derive_changed_readiness_corrections(projected, changes);
     derive_corrected_readiness(projected, corrections, graph)
 }
 
@@ -1956,7 +1962,12 @@ fn derive_field_update(
             EventBody::draft_local_rule_bypassed(issue.id.clone(), rule),
         )
     }));
-    let readiness = derive_dependent_readiness(evidence.issues, &issue, evidence.graph)?;
+    let readiness = derive_dependent_readiness(
+        evidence.issues,
+        std::slice::from_ref(&issue),
+        &[],
+        evidence.graph,
+    )?;
     let intents = changed
         .then(|| MutationIntent::UpdateIssue {
             issue: Box::new(issue),
@@ -3619,7 +3630,14 @@ impl<S: IssueStore> CommandExecutor<S> {
             let changed = update.is_some();
             let readiness = update
                 .as_ref()
-                .map(|updated| derive_dependent_readiness(index.view(), updated, &graph))
+                .map(|updated| {
+                    derive_dependent_readiness(
+                        index.view(),
+                        std::slice::from_ref(updated),
+                        &[],
+                        &graph,
+                    )
+                })
                 .transpose()?;
             let (readiness, readiness_error) = readiness
                 .map(|readiness| (readiness.intents, readiness.error_after_apply))

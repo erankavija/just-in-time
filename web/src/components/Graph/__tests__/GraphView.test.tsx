@@ -162,12 +162,40 @@ describe('GraphView', () => {
     }
     render(<LiveGraph />);
     await waitFor(() => expect(prepareClusteredGraphForReactFlow).toHaveBeenCalledWith(
-      expect.any(Array), expect.any(Array), { epic: 2 }, expect.any(Object)
+      expect.any(Array), expect.any(Array), expect.objectContaining({ levels: { epic: 2 } }), expect.any(Object)
     ));
     getHierarchy.mockResolvedValue({ types: { epic: 3 }, strategic_types: [], icons: {} });
     act(() => TestEventSource.instance.dispatchEvent(new MessageEvent('change', { data: '{"version":1}' })));
     await waitFor(() => expect(prepareClusteredGraphForReactFlow).toHaveBeenCalledWith(
-      expect.any(Array), expect.any(Array), { epic: 3 }, expect.any(Object)
+      expect.any(Array), expect.any(Array), expect.objectContaining({ levels: { epic: 3 } }), expect.any(Object)
+    ));
+  });
+
+  it('test_graph_view_clusters_with_the_served_strategic_types_after_they_change', async () => {
+    class TestEventSource extends EventTarget {
+      static instance: TestEventSource;
+      constructor() { super(); TestEventSource.instance = this; }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', TestEventSource);
+    const getHierarchy = vi.mocked(apiClient.getHierarchy);
+    const types = { milestone: 1, epic: 2 };
+    getHierarchy.mockResolvedValue({ types, strategic_types: ['milestone'], icons: {} });
+    vi.mocked(prepareClusteredGraphForReactFlow).mockClear();
+    const filters: string[] = [];
+    function LiveGraph() {
+      const [version, setVersion] = useState(0);
+      useEventStream({ onChanged: setVersion });
+      return <GraphView layoutAlgorithm="compact" labelFilters={filters} version={version} />;
+    }
+    render(<LiveGraph />);
+    await waitFor(() => expect(prepareClusteredGraphForReactFlow).toHaveBeenCalledWith(
+      expect.any(Array), expect.any(Array), expect.objectContaining({ strategicTypes: ['milestone'] }), expect.any(Object)
+    ));
+    getHierarchy.mockResolvedValue({ types, strategic_types: ['milestone', 'epic'], icons: {} });
+    act(() => TestEventSource.instance.dispatchEvent(new MessageEvent('change', { data: '{"version":1}' })));
+    await waitFor(() => expect(prepareClusteredGraphForReactFlow).toHaveBeenCalledWith(
+      expect.any(Array), expect.any(Array), expect.objectContaining({ strategicTypes: ['milestone', 'epic'] }), expect.any(Object)
     ));
   });
 
@@ -181,11 +209,11 @@ describe('GraphView', () => {
     const view = render(<GraphView layoutAlgorithm="compact" labelFilters={filters} version={0} />);
     view.rerender(<GraphView layoutAlgorithm="compact" labelFilters={filters} version={1} />);
     await waitFor(() => expect(prepareClusteredGraphForReactFlow).toHaveBeenCalledWith(
-      expect.any(Array), expect.any(Array), { epic: 3 }, expect.any(Object)
+      expect.any(Array), expect.any(Array), expect.objectContaining({ levels: { epic: 3 } }), expect.any(Object)
     ));
     await act(async () => resolveOld({ types: { epic: 2 }, strategic_types: [], icons: {} }));
     expect(prepareClusteredGraphForReactFlow).not.toHaveBeenCalledWith(
-      expect.any(Array), expect.any(Array), { epic: 2 }, expect.any(Object)
+      expect.any(Array), expect.any(Array), expect.objectContaining({ levels: { epic: 2 } }), expect.any(Object)
     );
   });
 

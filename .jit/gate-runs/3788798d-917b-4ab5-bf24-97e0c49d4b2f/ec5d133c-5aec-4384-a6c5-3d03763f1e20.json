@@ -1,0 +1,41 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "816ed2353a0dfa334d4a9d0de0645570f4ce26aa",
+  "completed_at": "2026-11-21T01:13:12.061825758Z",
+  "duration_ms": 160304,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/mod.rs",
+        "id": "F1",
+        "line": 1720,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/history-independent-cost"
+        ],
+        "severity": "medium",
+        "summary": "All rewritten dependents enter a linearly searched replacement slice, causing Theta(D^2) readiness comparisons even without state transitions; use keyed replacements to preserve the declared cost bound."
+      }
+    ],
+    "summary": "Deletion introduces quadratic readiness lookups in the dependent count.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "3788798d-917b-4ab5-bf24-97e0c49d4b2f",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "ec5d133c-5aec-4384-a6c5-3d03763f1e20",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:10:31.757273869Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 5550 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fba7-aafa-7f80-ad9b-21b90c6712b8\n--------\nuser\n--- 5537 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: jit:3788798d — 96d3f7dc41a4c91dee36c6cb7e8ad7cfd8a6ecf1, 349fdcb0308e8d6feac14d8d1396d9793a34fc24\nPolicy sources: AGENTS.md; dev/TESTING.md; .jit/config.toml\nResolved items: .jit/invariants.toml — @/inv/history-independent-cost, @/inv/convention-convergence, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/one-computation, @/inv/architecture-dependency-direction, @/inv/derived-state-coherence, @/inv/atomic-writes, @/inv/event-log, @/inv/dag-acyclic, @/inv/canonical-cutover, @/inv/shared-test-contracts, @/inv/semantic-test-assertions; dev/vision/9db27a3a-charter.md — @/charter/D-18, @/charter/D-20; issue 16c53cc2 description — @/issue/16c53cc2/requirement/REQ-07\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T01:08:49.208273578+00:00; wrapper confirms coverage of both attributable commits; code-review pending\nTruncation recovery: separate merge patch read for commands/mod.rs; narrower current-code, plan, and deletion-manifest reads recovered relevant evidence; unrelated manifest entries excluded\n\n1. **F1 — medium; blocking; issue-impact:** Multi-change readiness introduces quadratic dependent lookups. [commands/mod.rs:1720](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/commands/mod.rs:1720) places all rewritten dependents in `IssueView.replaced`, whose `get` scans that slice backward (`domain/queries.rs:395–399`). Readiness calls `get` for each changed dependent (`:658`), requiring D(D+1)/2 comparisons for D dependents. This happens even when deleting a Done issue whose Ready dependents need no state transition. The previous deletion path used indexed projected records. The new path therefore adds Θ(D²) work beyond the index build, violating `@/inv/history-independent-cost` and the issue’s stated cost bound. Store multi-record changes in the shared index’s keyed replacement mechanism and verify lookup cost with growing dependent counts.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Deletion introduces quadratic readiness lookups in the dependent count.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"All rewritten dependents enter a linearly searched replacement slice, causing Theta(D^2) readiness comparisons even without state transitions; use keyed replacements to preserve the declared cost bound.\",\"file\":\"crates/jit/src/commands/mod.rs\",\"line\":1720,\"references\":[\"@/inv/history-independent-cost\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

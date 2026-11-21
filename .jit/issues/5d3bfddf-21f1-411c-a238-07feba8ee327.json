@@ -1,0 +1,35 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-21T00:45:47.259119402Z",
+  "dependencies": [
+    "c3bb394c-4945-499e-8d60-c29839befeaa"
+  ],
+  "description": "`jit issue list --strategic` falls back to every type at hierarchy level 1 or 2 when the repository declares no `strategic_types`. The filter returns exactly the issues of declared strategic types and nothing when none is declared.\n\n## Background\n\n- `QueryOps::list_issues` (`crates/jit/src/commands/query.rs`) builds the fallback from `level <= 2`; the pure `query_strategic` in `crates/jit/src/domain/queries.rs` already returns an empty list for an empty type list.\n- Existing tests cover only taxonomies that declare `strategic_types`; none covers the fallback or an undeclared list.\n- `docs/reference/cli-commands.md` documents the fallback; `docs/reference/labels.md`, `docs/reference/configuration.md` and `docs/reference/example-config.toml` describe `strategic_types`.\n\n## Success Criteria\n\n- [hard] REQ-01: With `strategic_types` declared, the filter returns exactly the issues whose type is one of them; a test declares a set different from this repository's (for example a single type that is not at the top two levels) and observes only its issues.\n- [hard] REQ-02: With no `strategic_types` declared, the filter returns an empty list even when the hierarchy declares types at every level; a test covers it.\n- [hard] REQ-03: No production source in the query command names a hierarchy level.\n- [hard] REQ-04: The flag's help and the command, label and configuration references describe selection by declared strategic types and state that an undeclared list selects nothing; none describes a level-based fallback.\n\n## Notes\n\n- Work in flight elsewhere edits `docs/reference/cli-commands.md` and `cli.rs` (command-surface reduction); this change lands after it or rebases onto it.\n- Serves `@/inv/domain-agnostic` and `@/charter/D-18` (the fallback is deleted, not rewired).",
+  "documents": [],
+  "first_ready_at": "2026-11-21T00:45:47.259119402Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "doc-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {},
+  "id": "5d3bfddf-21f1-411c-a238-07feba8ee327",
+  "labels": [
+    "type:task",
+    "epic:domain-agnostic-engine",
+    "milestone:v1.0",
+    "component:core",
+    "component:cli",
+    "per:@/charter/D-18",
+    "enforces:@/invariant/domain-agnostic",
+    "satisfies:f368ce3d/REQ-01",
+    "satisfies:f368ce3d/REQ-07",
+    "satisfies:f368ce3d/REQ-13"
+  ],
+  "priority": "high",
+  "state": "ready",
+  "title": "Answer the strategic filter from declared strategic types alone",
+  "updated_at": "2026-11-21T00:48:52.508462182Z"
+}

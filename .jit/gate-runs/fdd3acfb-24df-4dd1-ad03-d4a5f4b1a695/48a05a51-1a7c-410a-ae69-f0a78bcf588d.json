@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "8e00ff39909b7e9578828072ef143019cbc9ab9b",
+  "completed_at": "2026-11-21T01:06:08.049689993Z",
+  "duration_ms": 132858,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "No unresolved issue-impact defects found; current implementation, tests, and documentation support REQ-01 through REQ-06.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "fdd3acfb-24df-4dd1-ad03-d4a5f4b1a695",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "48a05a51-1a7c-410a-ae69-f0a78bcf588d",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:03:55.190799452Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:fdd3acfb — 79472291, 96077339, ba8e2bd8, 8e00ff39; unrelated merge imports excluded; uncommitted changes excluded.\nPolicy sources: AGENTS.md\nResolved items: .jit/invariants.toml — @/invariant/domain-agnostic, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/semantic-test-assertions, @/invariant/shared-test-contracts, @/invariant/canonical-cutover, @/invariant/architecture-dependency-direction, @/invariant/one-computation, @/invariant/convention-convergence; .jit/issues/f368ce3d-2049-4171-b0ec-927bbfaf5321.json — @/issue/f368ce3d/requirement/REQ-01, @/issue/f368ce3d/requirement/REQ-08, @/issue/f368ce3d/requirement/REQ-13.\nGate evidence: Captured npm-ci pending/exit none; cargo-ci pending/exit none; doc-review pending/exit none; docs-mechanical passed/exit 0 at 2026-11-21T01:03:53.511346254+00:00, covering all four tagged commits. Live issue additionally records npm-ci passed/exit 0; ancestry unavailable.\nTruncation recovery: Recovered test patches by path and GraphView.test.tsx by bounded line ranges; no relevant omissions remain.\n\nNo findings. Inspection supports REQ-01–06: [selection](/home/vkaskivuo/Projects/just-in-time/web/src/utils/subgraphClustering.ts:29) follows served strategic types; [sub-clustering](/home/vkaskivuo/Projects/just-in-time/web/src/utils/clusteredGraphLayout.ts:59) uses the next declared level; [tests](/home/vkaskivuo/Projects/just-in-time/web/src/utils/clusteredGraphLayout.test.ts:173) cover foreign declarations and both unclustered cases. Production searches found no hierarchy-level literals or type names in cluster-selection code. Both documentation passages describe the declared-type rule.\n\nNo gates were rerun. Temporary-file-dependent inspection commands were blocked; ordinary diff and file reads supplied the relevant evidence.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"No unresolved issue-impact defects found; current implementation, tests, and documentation support REQ-01 through REQ-06.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:graph-lead",
+  "claimed_at": "2026-11-21T00:12:27.744523703Z",
   "context": {},
   "created_at": "2026-11-11T00:37:08.286569056Z",
   "dependencies": [
@@ -8,13 +9,33 @@
   ],
   "description": "Replace the separate stack and queue walks over dependency edges in the graph module with one breadth-first walk, derive reachability, the transitive closures, shortest path, `IssueView::reach` and bracket scope from it, and make a depth bound mean breadth-first distance in the graph commands.\n\n## Background\n\n- Walks in `crates/jit/src/graph/mod.rs`: `traverse_with` (`:78`, preorder depth-first, visited on pop, depth counted along the discovery path), wrapped by `traverse` (`:192`); `breadth_first_parents` (`:222`, the breadth-first parent map behind `expand`); `is_reachable` (`:311`); `get_transitive_dependents` (`:357`, over the reverse index); `get_transitive_dependencies` (`:380`); `has_path_excluding_direct` (`:465`); `find_shortest_path` (`:528`).\n- `has_path_excluding_direct` serves only `is_transitive` (`:459`), and only the five `test_is_transitive_*` tests (`:836-921`) call that. `DependencyShapeConfig::is_transitive` (`rules.rs:788`) is an unrelated method.\n- `find_shortest_path` clones the whole path for every enqueued edge and marks visited on pop, so a node can be enqueued several times (`:551-559`). Its one caller explains the first transitive-reduction violation (`validation/repository.rs:624`).\n- `IssueView::reach` (`domain/queries.rs:444`) and `bracket_scope_ids` (`queries.rs:943-956`) call `traverse_with` with their own neighbour closures. Their results are consumed as sets (`validation/graph.rs:816,979`; `queries.rs:956`), and no caller depends on preorder sequence.\n- With a depth bound, `traverse_with` misses nodes. On A→B→C→D plus A→C with depth 2 it reaches C through B at depth 2, never expands it, skips A→C, and so misses D at distance 2. `test_traverse_dependencies_respects_depth_bound` (`mod.rs:1066-1079`) asserts that result. `expand` (`graph deps`) already counts breadth-first distance, so `graph deps --depth 2` and `graph rdeps --depth 2` (`commands/graph.rs:468`, `dispatch/graph.rs:53`) give depth two meanings.\n- `show_dependencies_with_depth` (`commands/graph.rs:435`) has no caller.\n- Tests: `test_traverse_*` (`mod.rs:1055-1152`, where `:1152` repeats the property test at `:1378`); `prop_traverse_unlimited_matches_transitive_dependencies` (`:1378`) covers the dependency direction only; the rdeps CLI tests (`tests/cli_query_graph/graph_depth_tests.rs:180-260`) assert membership. DAG generators: `dag_from_masks` (`mod.rs:1229`) and `test_harness::arbitrary_dag` (`test_harness.rs:21`).\n- `expand` (`:210`) and the dependency tree it unfolds through `expand_from` (`:252`) and `Expansion::fold` (`:619`) consume `breadth_first_parents`' output, which keeps its current meaning.\n\n## Success Criteria\n\n- [hard] REQ-01: `graph/mod.rs` has one breadth-first walk, generic over a neighbour function, that takes a seed set, a distance bound where 0 means unlimited, and an admit predicate, and yields each reached node once with its breadth-first distance, together with a predecessor map. A fallible neighbour function is accepted, and the walk stops at its first error and returns it.\n- [hard] REQ-02: `traverse`, `is_reachable`, `get_transitive_dependencies`, `get_transitive_dependents`, `breadth_first_parents`, `find_shortest_path`, `IssueView::reach` and `bracket_scope_ids` derive from that walk. `traverse_with` no longer exists as a walk of its own, and no other stack or queue walk over dependency edges remains in `graph/mod.rs` or `domain/queries.rs`.\n- [hard] REQ-03: `find_shortest_path` seeds the walk with the source's dependencies other than the excluded direct target and builds its result path once from the predecessor map. It returns the same paths as today on the existing tests.\n- [hard] REQ-04: `is_transitive`, `has_path_excluding_direct`, `show_dependencies_with_depth` and the tests that only exercise them no longer exist.\n- [hard] REQ-05: A depth bound of $N$ admits exactly the nodes at breadth-first distance $1..N$ in `traverse` and in `jit graph rdeps --depth N`. The depth-bound unit test expects `{B, C, D}` for the example above. A CLI test shows `graph rdeps --depth 2` listing a dependent at distance 2 that a longer path also reaches. The CLI reference states that `--depth` is breadth-first distance for both `graph deps` and `graph rdeps`.\n- [hard] REQ-06: A property test over generated DAGs shows, in both directions, that the unbounded walk equals a reference transitive closure, that each yielded distance is the shortest path length, and that a bound $N$ yields exactly the reference nodes within distance $N$. Unit tests that repeat one of these cases are removed (@/inv/orthogonal-tests).\n- [hard] REQ-07: The `reach` and bracket-scope tests in `domain/queries.rs` assert only their own neighbour closures and boundaries, and none re-proves closure or depth semantics.\n- [hard] REQ-08: `CHANGELOG.md` has a bold-titled bullet under `## [Unreleased]` → `### Changed` stating that `graph rdeps --depth N` now counts breadth-first distance and can list more dependents.\n- [hard] REQ-09: New graph-module tests of this change live in a `#[cfg(test)]` submodule of their own.\n\n## Notes\n\n- Serves @/charter/D-18 and @/charter/D-20 (@/inv/one-computation).\n- Behaviour change: `graph rdeps --depth N` can list more issues than before, namely those at distance $N$ that a longer discovery path used to hide. Its JSON order is not documented as ordered.\n- Line citations refer to commit `f172988ca`.",
   "documents": [],
+  "done_at": "2026-11-21T00:57:05.555643453Z",
   "first_ready_at": "2026-11-11T00:37:08.286569056Z",
   "gates_required": [
     "cargo-ci",
     "code-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "48f9c622-c422-4db1-91f3-ee62abd164c2",
+      "status": "passed",
+      "updated_at": "2026-11-21T00:54:00.880364666Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "3bea7d78-c757-4731-be56-f011ef360271",
+      "status": "passed",
+      "updated_at": "2026-11-21T00:56:52.221972889Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "10d4d379-5df8-4622-a83e-9ce899caaf43",
+      "status": "passed",
+      "updated_at": "2026-11-21T00:54:02.304255039Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "93aef84a-9c30-4a6e-92a7-b8ed06479c60",
   "labels": [
     "type:task",
@@ -33,7 +54,7 @@
     "satisfies:16c53cc2/REQ-12"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "done",
   "title": "One breadth-first traversal primitive for dependency walks",
-  "updated_at": "2026-11-11T00:42:24.816260980Z"
+  "updated_at": "2026-11-21T00:57:05.555643453Z"
 }

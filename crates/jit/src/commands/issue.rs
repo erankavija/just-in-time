@@ -419,20 +419,28 @@ fn derive_issue_deletion(
     use crate::repository_state::MutationIntent;
 
     let graph = super::CapturedGraphEvidence::capture(declarations, image, issues, context)?;
-    let mut projected = issues
-        .iter()
-        .filter(|issue| &issue.id != target_id)
-        .cloned()
-        .collect::<Vec<_>>();
-    let dependents = projected
-        .iter_mut()
-        .filter(|issue| issue.dependencies.iter().any(|id| id == target_id))
-        .map(|issue| {
-            issue.dependencies.retain(|id| id != target_id);
-            issue.clone()
+    let index = crate::domain::queries::IssueIndex::new(issues);
+    let base = index.view();
+    let dependents = base
+        .dependents(target_id)
+        .into_iter()
+        .filter_map(|id| base.get(id))
+        .map(|dependent| Issue {
+            dependencies: dependent
+                .dependencies
+                .iter()
+                .filter(|id| *id != target_id)
+                .cloned()
+                .collect(),
+            ..dependent.clone()
         })
         .collect::<Vec<_>>();
-    let readiness = derive_readiness_intents(issues, &projected, &graph, ReadinessScope::Affected)?;
+    let readiness = super::derive_dependent_readiness(
+        base,
+        &dependents,
+        std::slice::from_ref(target_id),
+        &graph,
+    )?;
 
     let mut intents = std::iter::once(MutationIntent::DeleteIssue {
         issue_id: target_id.clone(),
@@ -2354,6 +2362,61 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             }))
             .collect::<Vec<_>>();
         assert_eq!(bodies, expected);
+    }
+
+    #[test]
+    fn test_delete_issue_publishes_no_update_for_issues_that_do_not_depend_on_it() {
+        let storage = InMemoryStorage::new();
+        seed_scenario_gates(&storage);
+        let executor = memory_executor_declaring(
+            storage,
+            MemoryDeclarations {
+                config: Some(&scenario_config()),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let seed = |title: &str, state: State, dependencies: Vec<IssueId>| {
+            let mut issue = crate::test_utils::fixture_issue(title.into(), String::new());
+            issue.state = state;
+            issue.dependencies = dependencies;
+            let id = issue.id.clone();
+            crate::commands::test_helpers::seed_issue(&executor.storage, issue);
+            id
+        };
+        let target_id = seed("Target", State::Ready, vec![]);
+        let dependent_id = seed("Dependent", State::Backlog, vec![target_id.clone()]);
+        // A stale backlog issue a whole-repository readiness pass would
+        // promote, and a transitive dependent of the target.
+        let unrelated_ids = [
+            seed("Stale", State::Backlog, vec![]),
+            seed("Transitive", State::Backlog, vec![dependent_id.clone()]),
+        ];
+        let unrelated_before = unrelated_ids
+            .iter()
+            .map(|id| executor.storage.load_issue(id).unwrap())
+            .collect::<Vec<_>>();
+        let events_before = executor.storage.read_events().unwrap().len();
+
+        executor
+            .issues()
+            .delete_issue(&IssueIdPrefix::from(&target_id), true)
+            .unwrap();
+
+        assert!(executor
+            .storage
+            .load_issue(&dependent_id)
+            .unwrap()
+            .dependencies
+            .is_empty());
+        let unrelated_after = unrelated_ids
+            .iter()
+            .map(|id| executor.storage.load_issue(id).unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(unrelated_after, unrelated_before);
+        let events = executor.storage.read_events().unwrap();
+        assert!(events[events_before..].iter().all(|event| event
+            .issue_id()
+            .is_none_or(|id| !unrelated_ids.contains(id))));
     }
 
     #[test]

@@ -11,21 +11,21 @@
           "short_id": "3788798d",
           "key": "indexed-issue-deletion",
           "title": "Issue deletion finds dependents through the reverse index",
-          "status": "pending"
+          "status": "merged 349fdcb03; gates running"
         },
         {
           "id": "4827ea01-c1cc-476e-9547-77fad89b6d83",
           "short_id": "4827ea01",
           "key": "one-cycle-detector",
           "title": "One iterative cycle detector that reports the cycle",
-          "status": "pending"
+          "status": "rework-1 (merged e734d84e5; code-review F1 seed sort, F2 design-philosophy message)"
         },
         {
           "id": "93aef84a-9c30-4a6e-92a7-b8ed06479c60",
           "short_id": "93aef84a",
           "key": "traversal-primitive",
           "title": "One breadth-first traversal primitive for dependency walks",
-          "status": "pending"
+          "status": "done"
         }
       ]
     },
@@ -93,12 +93,57 @@
     }
   ],
   "created_during_execution": [],
-  "escalations": [],
-  "rework_counts": {},
+  "escalations": [
+    "2026-11-21 steward ruling: 25b58c05 assigned to this lead (finish, land, close); rest of ea7c70e5 stays outside.",
+    "2026-11-21 owner directive: no Fable sub-agents; Claude workers capped at Opus.",
+    "2026-11-21 owner directive: Codex gpt-6.2-astra is top tier for algorithmic tasks (bf55e731 reduction, 7a794c55 incremental add, cycle detector, REQ-11 proptest design); vendor alternation yields to tier. 4827ea01 stays on Opus unless review shows it exceeds the model.",
+    "2026-11-21 steward notice: session just-in-time-b4 ended; a69e3988 not on main. 4827ea01 lands when its gates pass without waiting on a69e3988; pre-merge notice goes to the steward (just-in-time-af). Keep jit validate and cli.rs edits minimal.",
+    "2026-11-21 host cargo pool exhausted; steward reset it 02:53 (owner-approved). On recurrence report to steward, never restart the daemon; never kill a running cargo.",
+    "2026-11-21 25b58c05: REQ-05 G9 and REQ-09 amended by steward (d2f9464d7). Third code-review failure on REQ-10 exit-75 classification escalated; awaiting steward choice (one more rework recommended)."
+  ],
+  "rework_counts": {
+    "4827ea01": 1,
+    "25b58c05": 2
+  },
   "surfaced_pitfalls": [
     "Wire cost-slope gate onto every unfinished graph task when 5d151a98 is done (DEC-16).",
     "Evidence task needs 25b58c05 landed (harness, G10 scenario); 9f sends scenario file and field names after review.",
-    "Parallel tasks share graph/mod.rs, commands/graph.rs, docs and CHANGELOG; plan risk row lists disjoint regions; each task puts graph tests in its own #[cfg(test)] submodule."
+    "Parallel tasks share graph/mod.rs, commands/graph.rs, docs and CHANGELOG; plan risk row lists disjoint regions; each task puts graph tests in its own #[cfg(test)] submodule.",
+    "Worktree pool graph-w1..w3 under /mnt/nvme/jit/agents/worktrees is reused across tasks (owner directive); branch per task is worktree-agent-<short-id>."
   ],
-  "started_at": null
+  "started_at": "2026-11-21",
+  "dispatches": [
+    {
+      "issue": "4827ea01",
+      "worktree": "graph-w1",
+      "vendor": "claude",
+      "model": "opus",
+      "effort": "default",
+      "reason": "algorithmic; redispatched from fable under owner cap (Claude workers top out at Opus), partial tree kept"
+    },
+    {
+      "issue": "93aef84a",
+      "worktree": "graph-w2",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "multi-file contract change; alternation"
+    },
+    {
+      "issue": "3788798d",
+      "worktree": "graph-w3",
+      "vendor": "claude",
+      "model": "opus",
+      "effort": "default",
+      "reason": "moderate command-layer refactor"
+    },
+    {
+      "issue": "25b58c05",
+      "worktree": "agent-25b58c05",
+      "vendor": "claude",
+      "model": "sonnet",
+      "effort": "default",
+      "reason": "rebase, verify, re-baseline; assigned by steward ruling 2026-11-21 (epic ea7c70e5 task)"
+    }
+  ]
 }

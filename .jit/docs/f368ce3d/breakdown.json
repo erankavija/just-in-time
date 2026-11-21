@@ -1,0 +1,425 @@
+[
+  {
+    "key": "reject-reason-declared-namespace",
+    "title": "Record rejection reasons under the namespace declared for that role",
+    "description": "`jit issue reject --reason` writes a `resolution:<reason>` label whatever the repository declares. The reason must land in the namespace the repository declares for that role, and a repository declaring none must be refused instead of receiving an undeclared label.\n\n## Background\n\n- `labels::resolution_label` (`crates/jit/src/labels.rs`) formats the literal `resolution:{reason}`. `reject_issue` (`crates/jit/src/commands/issue.rs`) calls it before the captured mutation attempt, and `CapturedFieldUpdate::rejection` (`crates/jit/src/commands/mod.rs`) carries the pre-formed label past rule enforcement. A repository initialized with no profile records `resolution:duplicate` although it declares no namespace.\n- The `resolution` namespace is a profile declaration: the shipped `jit-default` profile contributes it as a `namespaces` map entry (`profiles/jit-default/manifest.toml`), and this repository declares it in `.jit/config.toml`. `jit init` alone declares no namespace.\n- A namespace declaration is `NamespaceConfig` (`crates/jit/src/config.rs`, `[namespaces.<ns>]`, unknown fields denied) with `description`, `unique` and `examples`; it maps to the domain type `LabelNamespace` (`crates/jit/src/domain/types.rs`) in `namespaces_from_config` (`crates/jit/src/config_manager.rs`). Profiles contribute whole namespace entries, so a field on the entry travels with a profile through the existing mechanism.\n- A mutation derives everything it writes from one captured read of the repository's declarations (`CapturedRepositoryDeclarations`, `crates/jit/src/repository_state/mod.rs`).\n- The `--reason` help in `crates/jit/src/cli.rs` and the documentation (`docs/reference/cli-commands.md`, `docs/concepts/core-model.md`, `docs/reference/labels.md`, `docs/reference/glossary.md`, `docs/reference/example-config.toml`) state the `resolution:` label as fixed behaviour.\n\n## Success Criteria\n\n- [hard] REQ-01: A namespace declaration accepts an optional `role` field whose vocabulary is one semantic type with the single value `rejection-reason`; an unknown role value is a configuration error naming the accepted values.\n- [hard] REQ-02: Rejecting with a reason in a repository where exactly one namespace declares `role = \"rejection-reason\"` records the label `<that-namespace>:<reason>`; a test over a repository declaring a namespace other than `resolution` for the role observes that namespace on the rejected issue.\n- [hard] REQ-03: Rejecting with a reason in a repository where no namespace declares the role fails with an error naming the missing `role = \"rejection-reason\"` declaration, and the issue's state, labels and event log are unchanged; a test covers a repository that declares no namespace at all.\n- [hard] REQ-04: Rejecting with a reason where two or more namespaces declare the role fails naming each declaring namespace, and writes nothing.\n- [hard] REQ-05: The namespace is resolved from the same captured declarations the rejection is written against, not from a separate read.\n- [hard] REQ-06: Rejecting without a reason succeeds in a repository that declares no role.\n- [hard] REQ-07: The `jit-default` profile's `resolution` entry and this repository's `.jit/config.toml` declare the role, so rejecting with a reason in either still records `resolution:<reason>`.\n- [hard] REQ-08: No production source formats a `resolution:` label; the `--reason` help and the reject, label, glossary and core-model documentation describe the label as recorded under the namespace declared for the role, and the configuration reference and example configuration document the `role` field.\n\n## Notes\n\n- A reason that cannot form a valid label value is still refused before any write.\n- A lease refusal still precedes the role check.\n- Work in flight elsewhere edits `cli.rs`, the command reference and profile manifests (command-surface reduction) and `commands/issue.rs` and `commands/mod.rs` (issue deletion over the reverse dependency index); this change lands after them or rebases onto them.\n- Serves `@/inv/domain-agnostic`, `@/inv/semantic-types` and `@/inv/derived-state-coherence`.",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:domain-agnostic-engine",
+      "milestone:v1.0",
+      "component:core",
+      "component:cli",
+      "per:@/charter/D-18",
+      "enforces:@/invariant/domain-agnostic",
+      "enforces:@/invariant/semantic-types",
+      "satisfies:f368ce3d/REQ-01",
+      "satisfies:f368ce3d/REQ-02",
+      "satisfies:f368ce3d/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "issue reject --reason records under the declared rejection-reason namespace and refuses when none is declared",
+      "contract_refs": [
+        "reason-namespace-role"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-01",
+        "REQ-02",
+        "REQ-13",
+        "C1",
+        "C2",
+        "D1"
+      ],
+      "terminal": {
+        "consumer_family": "issue rejection",
+        "test_boundary": "reject command harness tests over in-memory storage",
+        "worker_sized_reason": "One config field, one label constructor and one command change together with their tests and reference docs.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/config.rs",
+            "crates/jit/src/domain/types.rs",
+            "crates/jit/src/config_manager.rs",
+            "crates/jit/src/labels.rs",
+            "crates/jit/src/commands/issue.rs",
+            "crates/jit/src/commands/mod.rs",
+            "crates/jit/src/cli.rs",
+            "profiles/jit-default/manifest.toml",
+            ".jit/config.toml",
+            "crates/jit/tests/cli_repo_workflow/workflow_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/lease_enforcement_tests.rs",
+            "crates/jit/tests/fast_issue/mutation_result_tests.rs",
+            "docs/reference/cli-commands.md",
+            "docs/concepts/core-model.md",
+            "docs/reference/labels.md",
+            "docs/reference/glossary.md",
+            "docs/reference/configuration.md",
+            "docs/reference/example-config.toml"
+          ],
+          "uncertainty": "Sites that enumerate namespace-declaration fields (profile application, schema output, serializers) surface when the field is added."
+        }
+      }
+    }
+  },
+  {
+    "key": "container-criteria-token",
+    "title": "Expand the container criteria token from declared item-kind markers",
+    "description": "The template token `{container.hard_criteria}` scans the container description for lines starting with the literal `[hard]`, so a repository declaring another criterion marker gets an empty expansion, and the token's own name carries a marker a repository declares. The token becomes `{container.criteria}` and takes its markers and sections from the repository's item-kind declarations.\n\n## Background\n\n- `extract_hard_criteria` (`crates/jit/src/templates.rs`) collects every list line in the whole description that starts with `[hard]`; `InterpolationContext` (same file) substitutes the result for `{container.hard_criteria}`.\n- Item kinds declare `section`, `id-pattern` and `markers` under `[item_kinds.<kind>]`. The pure extraction in `crates/jit/src/domain/item.rs` (`index_items`, `ItemKind::markers`, `marker_matches`) already scans a kind's declared section and keeps entries matching its declared markers and id pattern; parts of it are private.\n- `InterpolationContext::for_node` and `for_container`, `expand_template` (`crates/jit/src/commands/template_expand.rs`, public, with a doctest) and `node_document_path` (`crates/jit/src/commands/template.rs`) receive no item-kind declarations; the template-apply path already holds the captured item kinds.\n- The only users of the token are `templates.rs` and one fixture template in `crates/jit/tests/fast_docs_templates/template_apply_tests.rs`. No shipped profile, template registry or document names it.\n\n## Success Criteria\n\n- [hard] REQ-01: `{container.criteria}` expands to the container's items of every issue-scope item kind that declares at least one marker, each extracted from that kind's declared section and kept when it carries one of that kind's markers, as its source text, one per line, in description order.\n- [hard] REQ-02: `{container.hard_criteria}` is no longer a token: no production source, test or fixture names it, and no alias expands it.\n- [hard] REQ-03: A test over a repository whose criterion kind declares a marker other than `[hard]` (for example `[must]`) expands the token to exactly the container's items carrying that marker.\n- [hard] REQ-04: A test over a repository that declares no item kind with markers expands the token to an empty block.\n- [hard] REQ-05: No production source names a criterion marker; `extract_hard_criteria` and its literal scan are gone, and the expansion goes through the one item-extraction path in the item domain module.\n- [hard] REQ-06: Where a reference document lists the template interpolation tokens, it lists `{container.criteria}` with this meaning.\n\n## Notes\n\n- A marked line without an id-pattern match is prose, not an item, and is not expanded.\n- With the shipped default profile the requirement kind declares both `[hard]` and `[aspirational]`, so both expand.\n- Work in flight elsewhere adds a `{container.slug}` token to `InterpolationContext` and moves template, batch and profile graph checks in `templates.rs`, `commands/template_expand.rs` and `commands/template.rs` onto one cycle detector; this change lands after them or rebases onto them.\n- Serves `@/inv/domain-agnostic`, `@/inv/canonical-cutover` and `@/inv/one-computation`.",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:domain-agnostic-engine",
+      "milestone:v1.0",
+      "component:core",
+      "component:cli",
+      "enforces:@/invariant/domain-agnostic",
+      "enforces:@/invariant/canonical-cutover",
+      "enforces:@/invariant/one-computation",
+      "satisfies:f368ce3d/REQ-01",
+      "satisfies:f368ce3d/REQ-04",
+      "satisfies:f368ce3d/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "{container.criteria} expands declared-marker items of the container; the hard_criteria token is gone",
+      "contract_refs": [
+        "container-criteria-token"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-01",
+        "REQ-04",
+        "REQ-13",
+        "C3",
+        "C4",
+        "D3"
+      ],
+      "terminal": {
+        "consumer_family": "template interpolation",
+        "test_boundary": "template interpolation unit tests",
+        "worker_sized_reason": "One token renamed and re-sourced inside the template module, its three call paths, and their tests.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/templates.rs",
+            "crates/jit/src/commands/template_expand.rs",
+            "crates/jit/src/commands/template.rs",
+            "crates/jit/src/domain/item.rs",
+            "crates/jit/tests/fast_docs_templates/template_apply_tests.rs",
+            "docs/reference/storage-format.md"
+          ],
+          "uncertainty": "Whether a reference document lists interpolation tokens is settled when the token is renamed; storage-format.md holds the template registry reference."
+        }
+      }
+    }
+  },
+  {
+    "key": "label-error-without-namespace-guess",
+    "title": "Report a malformed label without guessing a namespace",
+    "description": "A malformed label filter draws a suggestion that names a namespace the repository may not declare: `type:<label>` or `component:<label>` for a label without a namespace, and a lowercased copy of whatever namespace was typed for a capitalized one. Label-format errors state the rule broken and propose no label.\n\n## Background\n\n- `suggest_label_fix` (`crates/jit/src/labels.rs`) hardcodes both namespaces for a colon-less label and never consults the namespace registry; its dash-separator branch is unreachable because the colon-less case returns first. Its uppercase branch answers `Component:api` with \"Did you mean 'component:api'?\" whether or not `component` is declared. Its multiple-colon branch names no namespace.\n- The message reaches users only through `validate_label_pattern`, called by label-filter parsing in `crates/jit/src/cli.rs`, `crates/jit/src/commands/query.rs` and `crates/jit/src/commands/search.rs`. Filter parsing in the command-line layer runs before any repository configuration is loaded, and the other `validate_label` callers discard the message.\n- A repository initialized with no profile declares neither `type` nor `component`.\n- `docs/how-to/custom-gates.md` shows the label-format error.\n\n## Success Criteria\n\n- [hard] REQ-01: The error for a label or label filter without a namespace states the required `namespace:value` form and proposes no label.\n- [hard] REQ-02: The error for a capitalized namespace states that a namespace must be lowercase and proposes no corrected label.\n- [hard] REQ-03: A test asserts, for a colon-less label and for a capitalized-namespace label such as `Component:x`, that the error contains the offending label and the rule, and contains no proposed `namespace:value` label.\n- [hard] REQ-04: No production source in the label module composes a suggestion containing a namespace, and the unreachable dash-separator branch is gone.\n- [hard] REQ-05: The multiple-colon message is unchanged.\n- [hard] REQ-06: Documentation that shows the label-format error shows the current text.\n\n## Notes\n\n- The alternative of threading the declared namespace registry into filter parsing was rejected: it would load configuration before argument parsing to decorate one error (`@/charter/D-18`). A message that names no namespace names only declared ones.\n- Work in flight elsewhere edits `cli.rs` (command-surface reduction); this change does not need to edit it.\n- Serves `@/inv/domain-agnostic`.",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:domain-agnostic-engine",
+      "milestone:v1.0",
+      "component:core",
+      "per:@/charter/D-18",
+      "enforces:@/invariant/domain-agnostic",
+      "satisfies:f368ce3d/REQ-01",
+      "satisfies:f368ce3d/REQ-06",
+      "satisfies:f368ce3d/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Label-format errors state the broken rule and name no namespace",
+      "contract_refs": [],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-01",
+        "REQ-06",
+        "REQ-13",
+        "C6",
+        "D10"
+      ],
+      "terminal": {
+        "consumer_family": "label validation",
+        "test_boundary": "label module unit tests",
+        "worker_sized_reason": "One pure function loses a branch and a hardcoded suggestion; its unit tests and one doc excerpt follow.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/labels.rs",
+            "docs/how-to/custom-gates.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "strategic-filter-declared-types",
+    "title": "Answer the strategic filter from declared strategic types alone",
+    "description": "`jit issue list --strategic` falls back to every type at hierarchy level 1 or 2 when the repository declares no `strategic_types`. The filter returns exactly the issues of declared strategic types and nothing when none is declared.\n\n## Background\n\n- `QueryOps::list_issues` (`crates/jit/src/commands/query.rs`) builds the fallback from `level <= 2`; the pure `query_strategic` in `crates/jit/src/domain/queries.rs` already returns an empty list for an empty type list.\n- Existing tests cover only taxonomies that declare `strategic_types`; none covers the fallback or an undeclared list.\n- `docs/reference/cli-commands.md` documents the fallback; `docs/reference/labels.md`, `docs/reference/configuration.md` and `docs/reference/example-config.toml` describe `strategic_types`.\n\n## Success Criteria\n\n- [hard] REQ-01: With `strategic_types` declared, the filter returns exactly the issues whose type is one of them; a test declares a set different from this repository's (for example a single type that is not at the top two levels) and observes only its issues.\n- [hard] REQ-02: With no `strategic_types` declared, the filter returns an empty list even when the hierarchy declares types at every level; a test covers it.\n- [hard] REQ-03: No production source in the query command names a hierarchy level.\n- [hard] REQ-04: The flag's help and the command, label and configuration references describe selection by declared strategic types and state that an undeclared list selects nothing; none describes a level-based fallback.\n\n## Notes\n\n- Work in flight elsewhere edits `docs/reference/cli-commands.md` and `cli.rs` (command-surface reduction); this change lands after it or rebases onto it.\n- Serves `@/inv/domain-agnostic` and `@/charter/D-18` (the fallback is deleted, not rewired).",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:domain-agnostic-engine",
+      "milestone:v1.0",
+      "component:core",
+      "component:cli",
+      "per:@/charter/D-18",
+      "enforces:@/invariant/domain-agnostic",
+      "satisfies:f368ce3d/REQ-01",
+      "satisfies:f368ce3d/REQ-07",
+      "satisfies:f368ce3d/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "issue list --strategic returns declared strategic types only, empty when none is declared",
+      "contract_refs": [],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-01",
+        "REQ-07",
+        "REQ-13",
+        "C7"
+      ],
+      "terminal": {
+        "consumer_family": "issue listing",
+        "test_boundary": "query command harness tests over in-memory storage",
+        "worker_sized_reason": "One fallback branch deleted in one command, with two tests and its reference prose.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/query.rs",
+            "crates/jit/src/cli.rs",
+            "docs/reference/cli-commands.md",
+            "docs/reference/labels.md",
+            "docs/reference/configuration.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "web-cluster-declared-strategic-types",
+    "title": "Cluster the web graph on the declared strategic types",
+    "description": "The web graph clusters on hierarchy level 2, commented \"typically epic\", and derives its sub-cluster level by adding one. It chooses its cluster container from the strategic types the server serves, with no hierarchy-level literal in `web/src`.\n\n## Background\n\n- `assignNodesToSubgraphs` (`web/src/utils/subgraphClustering.ts`) picks `uniqueLevels.includes(2) ? 2 : uniqueLevels[0]`; comments in that file, in `web/src/types/subgraphCluster.ts` and in `web/src/utils/clusteredGraphLayout.ts` name levels.\n- `prepareClusteredGraphForReactFlow` (`web/src/utils/clusteredGraphLayout.ts`) takes the sub-container level as `primaryContainerLevel + 1`, assuming contiguous levels.\n- `GraphView.tsx` (`web/src/components/Graph/`) fetches `GET /config/hierarchy` (`types` with levels, `strategic_types`, `icons`) and drops `strategic_types`; the server serves `[]` when none is declared, and `web/src/types/models.ts` already types the field.\n- The module rustdoc of `crates/jit/src/graph/hierarchy.rs` and `docs/concepts/hierarchy-resolution.md` describe the web as clustering at \"the epic level (level 2)\".\n\n## Success Criteria\n\n- [hard] REQ-01: The primary cluster container type is the served strategic type with the greatest served hierarchy level among the types present in the graph. With the strategic types `milestone` and `epic` served and both present, that yields epic clusters with milestones as visible nodes.\n- [hard] REQ-02: The sub-cluster level is the next greater level in the served level map after the container's, not the container's level plus one; a test serves non-contiguous levels.\n- [hard] REQ-03: A test over a served hierarchy whose type names, strategic types and levels differ from this repository's clusters on the strategic type the rule selects.\n- [hard] REQ-04: A test with no strategic types served, and one with strategic types served but none present in the graph, render the graph unclustered.\n- [hard] REQ-05: `web/src` production code contains no hierarchy-level literal in code or comments, and the cluster-selection code and its comments name no type.\n- [hard] REQ-06: The `graph/hierarchy.rs` module rustdoc and `docs/concepts/hierarchy-resolution.md` describe the web's selection by declared strategic types.\n\n## Notes\n\n- The served per-node `cluster` field names the topmost container (a milestone when one exists), so clustering on it would collapse this repository's graph into one cluster; it is not used for cluster selection.\n- No server change is needed.\n- Work in flight elsewhere rewrites hierarchy resolution in `crates/jit/src/graph/hierarchy.rs`; the rustdoc paragraph edit lands after it or rebases onto it.\n- Serves `@/inv/domain-agnostic`.",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:domain-agnostic-engine",
+      "milestone:v1.0",
+      "component:web",
+      "component:docs",
+      "enforces:@/invariant/domain-agnostic",
+      "satisfies:f368ce3d/REQ-01",
+      "satisfies:f368ce3d/REQ-08",
+      "satisfies:f368ce3d/REQ-13"
+    ],
+    "gates": [
+      "npm-ci",
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "The web graph clusters on the served strategic types with no level literal",
+      "contract_refs": [
+        "strategic-cluster-selection"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-01",
+        "REQ-08",
+        "REQ-13",
+        "C8",
+        "C9",
+        "D7"
+      ],
+      "terminal": {
+        "consumer_family": "web graph view",
+        "test_boundary": "web cluster-assignment unit tests",
+        "worker_sized_reason": "One selection rule replaces a literal in two web utilities and one component, with their tests and two prose paragraphs.",
+        "footprint": {
+          "touches": [
+            "web/src/utils/subgraphClustering.ts",
+            "web/src/utils/clusteredGraphLayout.ts",
+            "web/src/components/Graph/GraphView.tsx",
+            "web/src/types/subgraphCluster.ts",
+            "web/src/utils/subgraphClustering.test.ts",
+            "web/src/utils/clusteredGraphLayout.test.ts",
+            "web/src/utils/clusteredGraphLayout.integration.test.ts",
+            "web/src/components/Graph/__tests__/GraphView.test.tsx",
+            "crates/jit/src/graph/hierarchy.rs",
+            "docs/concepts/hierarchy-resolution.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "init-identity-unborn-head",
+    "title": "Record no worktree identity on an unborn branch instead of a fabricated main",
+    "description": "When `HEAD` names no commit, `jit init` records a worktree identity whose branch is `main`, a branch name no repository declared. Init records no identity in that case, as it does outside git.\n\n## Background\n\n- `initialize_worktree_identity` (`crates/jit/src/commands/init.rs`) returns no identity when the checkout is not a git repository, but when the git head lookup yields nothing (an unborn branch) it falls back to the branch `\"main\"`; a unit test in the same file asserts `main` for an unborn `trunk` branch.\n- `jit init --json` reports the identity's id as `repository_id` (`crates/jit/src/dispatch/init.rs`), and the command reference states that `repository_id` is `null` outside a git repository. A CLI test in `crates/jit/tests/cli_repo_workflow/init_tests.rs` initializes git without a commit and expects a `wt:` id.\n- Claims and `worktree info` already refuse a checkout with no commits, and the identity is created on first use once a commit exists.\n\n## Success Criteria\n\n- [hard] REQ-01: Initializing in a git checkout whose `HEAD` has no commit records no worktree identity, and `init --json` reports `repository_id: null`, exactly as initializing outside git does.\n- [hard] REQ-02: Initializing on a named branch with a commit records that branch, and a detached `HEAD` records what it records today.\n- [hard] REQ-03: No production source supplies `main` as a branch value.\n- [hard] REQ-04: The command reference states that `repository_id` is `null` outside a git repository and in a checkout with no commit.\n- [hard] REQ-05: The CLI test of a `wt:` repository id commits before running init, so it still observes the id inside git.\n\n## Notes\n\n- The identity loader and its branch parameter are unchanged.\n- The no-commit property is owned by the init unit test; the CLI test keeps owning the reported id for a checkout with a commit.\n- Work in flight elsewhere edits `docs/reference/cli-commands.md` (command-surface reduction); this change lands after it or rebases onto it.\n- Serves `@/inv/domain-agnostic` and `@/charter/D-18`.",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:domain-agnostic-engine",
+      "milestone:v1.0",
+      "component:cli",
+      "per:@/charter/D-18",
+      "enforces:@/invariant/domain-agnostic",
+      "satisfies:f368ce3d/REQ-01"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Init records no worktree identity on an unborn branch rather than the literal main",
+      "contract_refs": [],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-01",
+        "S2",
+        "D5"
+      ],
+      "terminal": {
+        "consumer_family": "repository initialization",
+        "test_boundary": "init unit test",
+        "worker_sized_reason": "One fallback removed in one function, with its unit test, one CLI test and one reference sentence.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/init.rs",
+            "crates/jit/tests/cli_repo_workflow/init_tests.rs",
+            "docs/reference/cli-commands.md"
+          ],
+          "uncertainty": "Other CLI tests that initialize git without a commit and read the identity surface when the fallback is removed."
+        }
+      }
+    }
+  },
+  {
+    "key": "remove-branch-comparisons",
+    "title": "Remove the branch-drift check and the shipped pre-commit hook",
+    "description": "The product compares `HEAD` with the literal `origin/main` in two places: `jit validate --branch-drift` and the shipped pre-commit hook, whose only function is that comparison. Both name branches no repository declared. They are removed, with `jit hooks install`, as the charter decides (`@/charter/D-31`).\n\n## Background\n\n- `validate_branch_drift` (`crates/jit/src/commands/validate.rs`) calls `GitCheckout::compare_with_base(\"origin/main\")` (`crates/jit/src/storage/git.rs`); `crates/jit/src/dispatch/validate.rs` maps it to a `branch_drift` check and answers the retired `--divergence` flag with a message pointing at `--branch-drift`, `crates/jit/src/output/validate.rs` prints \"Branch is up-to-date with origin/main\", and the `--branch-drift` help in `crates/jit/src/cli.rs` names `origin/main`. The check equals `git merge-base --is-ancestor <base> HEAD`.\n- `scripts/hooks/pre-commit` is embedded by `crates/jit/src/commands/hooks.rs`, dispatched by `crates/jit/src/dispatch/hooks.rs`, rendered by `crates/jit/src/output/hooks.rs` and written by `jit hooks install`. It refuses a commit of `.jit/config.toml` or `.jit/gates.toml` when the branch lacks common history with `origin/main` or `main`, and runs only when `worktree.enforce_leases` is not `off`. It is the only hook the product ships; `scripts/hooks/README.md` describes it.\n- The only other caller of `compare_with_base` is the gate-registry guard (`require_common_history_with_main`, `crates/jit/src/commands/worktree.rs`), which the command-surface reduction this change follows removes together with the gate definition commands.\n- Tests: the `test_validate_branch_drift_*` cases and the served-repository guard test in `crates/jit/tests/cli_repo_workflow/worktree_cli_tests.rs`; `crates/jit/tests/cli_repo_workflow/git_hook_tests.rs`; cases that use the flag or the hooks command as a vehicle in `crates/jit/tests/cli_issue/top_level_failure_envelope_tests.rs`, `command_exit_code_projection_tests.rs`, `failure_probe_fixture.rs` and `failure_lever_registry.toml` of the same directory, `crates/jit/tests/cli_item_validate/validate_cli_rule_tests.rs`, and `repo_discovery_tests.rs` and `lease_enforcement_tests.rs` under `crates/jit/tests/cli_repo_workflow/`; primitive tests in `crates/jit/tests/fast_docs_templates/git_module_tests.rs`.\n- Documentation: `docs/reference/cli-commands.md` (the `--branch-drift` rows, drift prose and the hooks section, which calls the hook \"branch-drift validation\"), `docs/reference/worktree-validate.md`, `docs/reference/exit-codes.md`, `docs/reference/storage-format.md` (states that `hooks install` refuses in a store repository and names `--branch-drift`), the \"Git Hook Issues\" section of `docs/how-to/troubleshooting.md`, and the Git-requirements list in `docs/concepts/guarantees.md`, which lists `jit hooks install` and cites the superseded decision `@/charter/D-24`.\n- Instruction files: the \"Git is optional\" bullet under Coding Conventions in `AGENTS.md` and `CLAUDE.md` says `jit hooks install` requires a Git checkout and cites the superseded decision `@/charter/D-24`.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit validate` accepts no `--branch-drift` flag, its report carries no `branch_drift` check, and no message points a user at the flag.\n- [hard] REQ-02: The product ships no git hook: `scripts/hooks/`, the hooks command module, its dispatch and its output are gone, and `jit hooks` is not a command.\n- [hard] REQ-03: No shipped script, and no production source of the validate command, the git storage module or the removed hooks surface, compares `HEAD` with a base branch or names `origin/main`, `main` or `master` as a branch; `compare_with_base` and its outcome type are gone.\n- [hard] REQ-04: The machine-readable command schema and the exit-code reference carry no entry for the removed flag, check or command.\n- [hard] REQ-05: The tests of the removed check, hook and primitive are removed. A test that used the flag or the hooks command only as a vehicle for another property keeps that property on another command, or is removed when the property has another owner.\n- [hard] REQ-06: No documentation describes a drift check, a shipped hook or hook installation: the command, worktree-validate, exit-code, storage-format, troubleshooting and guarantees documents are swept, and the worktree-validate reference gives the equivalent git query in one line.\n- [hard] REQ-07: No instruction file and no document under `docs/` names the hook, hook installation or a Git prerequisite for it, or cites `@/charter/D-24` for one: the \"Git is optional\" bullet in `AGENTS.md` and `CLAUDE.md` states that claims and leases require Git, citing `@/charter/D-4` and `@/charter/D-31`. The charter itself is unchanged.\n- [hard] REQ-08: No production source reads an environment variable as a test switch: every remaining environment read is a documented product input, and test-only switches compile only under the test-support feature.\n\n## Notes\n\n- Follows the command-surface reduction that removes the gate definition commands and their guard, the last other caller of the comparison primitive.\n- Rustdoc, help text and messages for the comparisons leave with the code they describe.\n- Generated regions of the instruction files are rendered from their sources; the Coding Conventions bullet is authored text.\n- Serves `@/inv/domain-agnostic`, `@/charter/D-31`, `@/charter/D-18`, `@/charter/D-21` and `@/charter/D-4`.",
+    "type": "task",
+    "priority": "high",
+    "labels": [
+      "epic:domain-agnostic-engine",
+      "milestone:v1.0",
+      "component:validation",
+      "component:cli",
+      "component:docs",
+      "per:@/charter/D-31",
+      "per:@/charter/D-18",
+      "enforces:@/invariant/domain-agnostic",
+      "satisfies:f368ce3d/REQ-01",
+      "satisfies:f368ce3d/REQ-10",
+      "satisfies:f368ce3d/REQ-11",
+      "satisfies:f368ce3d/REQ-12"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "jit has no branch-drift check, no shipped hook and no hooks command; no source names a base branch",
+      "contract_refs": [
+        "branch-comparison-removal"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-01",
+        "REQ-10",
+        "REQ-11",
+        "REQ-12",
+        "C11",
+        "C12",
+        "C13",
+        "C14",
+        "C15",
+        "C16",
+        "C17",
+        "C18",
+        "C19",
+        "C20",
+        "C21",
+        "S7",
+        "D2",
+        "D6"
+      ],
+      "terminal": {
+        "consumer_family": "branch comparison surfaces",
+        "test_boundary": "CLI command-surface tests",
+        "worker_sized_reason": "Deletion only: one flag and one command with the single comparison they share, their tests and the prose that describes them.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/validate.rs",
+            "crates/jit/src/dispatch/validate.rs",
+            "crates/jit/src/output/validate.rs",
+            "crates/jit/src/cli.rs",
+            "crates/jit/src/storage/git.rs",
+            "crates/jit/src/commands/hooks.rs",
+            "crates/jit/src/dispatch/hooks.rs",
+            "crates/jit/src/output/hooks.rs",
+            "crates/jit/src/output.rs",
+            "crates/jit/src/commands/mod.rs",
+            "crates/jit/src/dispatch/mod.rs",
+            "scripts/hooks/pre-commit",
+            "scripts/hooks/README.md",
+            "crates/jit/tests/cli_repo_workflow/worktree_cli_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/git_hook_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/repo_discovery_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/lease_enforcement_tests.rs",
+            "crates/jit/tests/cli_issue/top_level_failure_envelope_tests.rs",
+            "crates/jit/tests/cli_issue/command_exit_code_projection_tests.rs",
+            "crates/jit/tests/cli_issue/failure_probe_fixture.rs",
+            "crates/jit/tests/cli_issue/failure_lever_registry.toml",
+            "crates/jit/tests/cli_item_validate/validate_cli_rule_tests.rs",
+            "crates/jit/tests/fast_docs_templates/git_module_tests.rs",
+            "docs/reference/cli-commands.md",
+            "docs/reference/worktree-validate.md",
+            "docs/reference/exit-codes.md",
+            "docs/reference/storage-format.md",
+            "docs/how-to/troubleshooting.md",
+            "docs/concepts/guarantees.md",
+            "AGENTS.md",
+            "CLAUDE.md"
+          ],
+          "uncertainty": "Schema, install-script and changelog references to the removed surfaces are found by search when the command is removed."
+        }
+      }
+    }
+  }
+]

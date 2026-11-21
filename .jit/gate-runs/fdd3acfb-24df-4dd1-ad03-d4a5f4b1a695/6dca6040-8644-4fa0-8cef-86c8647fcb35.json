@@ -1,0 +1,38 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "8a8bb19c82e1f01117565fd111ceee2bd2ab3096",
+  "completed_at": "2026-11-21T01:07:06.720073180Z",
+  "duration_ms": 58570,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/reference/configuration.md",
+        "id": "F1",
+        "line": 106,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Update the strategic_types configuration entry to mention compact web graph clustering and link to the canonical selection explanation."
+      }
+    ],
+    "summary": "The concept update is accurate, but the configuration reference omits strategic_types' new effect on compact web graph clustering.",
+    "verdict": "fail"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "fdd3acfb-24df-4dd1-ad03-d4a5f4b1a695",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "6dca6040-8644-4fa0-8cef-86c8647fcb35",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:06:08.149413670Z",
+  "status": "failed",
+  "stderr": "grep: /tmp/tmp.cJ4DAkgoy0: binary file matches\n--- agent stderr (first 12 of 25138 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a1fba3-a533-7833-8504-d41b556b5b25\n--------\n--- 25126 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "The configured hierarchy places `task` at the maximum level; the resolved graph confirms `fdd3acfb` has no children. Attribution uses its four reachable tagged commits, inspected individually with rename detection. The merge commits have no combined patches. Uncommitted changes were excluded.\n\nThe updated concept page accurately explains strategic-type selection, sub-clustering, and the unclustered fallback. One required configuration-reference update is missing.\n\n1. **F1 — Medium · blocking · issue-impact:** [docs/reference/configuration.md:106](/home/vkaskivuo/Projects/just-in-time/docs/reference/configuration.md:106) describes `strategic_types` only as controlling `jit issue list --strategic`. This issue also makes it control compact web graph clustering, but the canonical configuration entry neither mentions that effect nor links to its explanation. Replace the description with: “Types shown in `jit issue list --strategic` and candidates for compact web graph clusters; see [cluster selection](../concepts/hierarchy-resolution.md#resolution-versus-presentation).” This makes the new configuration effect discoverable without duplicating the selection rules.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"The concept update is accurate, but the configuration reference omits strategic_types' new effect on compact web graph clustering.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Update the strategic_types configuration entry to mention compact web graph clustering and link to the canonical selection explanation.\",\"file\":\"docs/reference/configuration.md\",\"line\":106}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

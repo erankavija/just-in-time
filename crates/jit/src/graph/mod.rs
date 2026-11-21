@@ -7,9 +7,11 @@
 //! to be used for issues, tasks, packages, or any other dependency relationships.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::convert::Infallible;
 use std::hash::Hash;
 use thiserror::Error;
 
+pub mod cycle;
 pub mod hierarchy;
 pub mod keyed;
 
@@ -60,56 +62,67 @@ pub trait GraphNode {
 /// Errors that can occur during graph operations
 #[derive(Debug, Error, PartialEq)]
 pub enum GraphError<Id> {
-    /// A cycle was detected in the dependency graph
-    #[error("Cycle detected: adding dependency would create a cycle")]
-    CycleDetected,
+    /// The dependency graph has a cycle. `path` is closed: consecutive ids
+    /// are edges and the first id repeats as the last.
+    #[error("Dependency cycle: {}", render_path(path))]
+    CycleDetected { path: Vec<Id> },
     /// Identity of a reference to an absent node.
     #[error("Node not found: {id}")]
     NodeNotFound { id: Id },
 }
 
-/// The depth-first walk under [`DependencyGraph::traverse`], over any
-/// adjacency: `neighbours` yields an id's neighbours in adjacency order,
-/// `resolve` the node an id names, and `admits` whether a resolved node is
-/// reached. Each reached node is returned once, in preorder, without `start`;
-/// an id that resolves to no node or to one `admits` rejects is neither
-/// reached nor walked through. `max_depth` counts edges from `start`, 0 being
-/// unlimited.
-pub fn traverse_with<'n, Id: Eq + Hash + ?Sized, N>(
-    start: &'n Id,
-    max_depth: u32,
-    neighbours: impl Fn(&Id) -> Vec<&'n Id>,
-    resolve: impl Fn(&Id) -> Option<N>,
-    admits: impl Fn(&N) -> bool,
-) -> Vec<N> {
-    let frontier = |id: &Id, depth: u32| -> Vec<(&'n Id, u32)> {
-        neighbours(id)
-            .into_iter()
-            .rev()
-            .map(|id| (id, depth))
-            .collect()
-    };
+fn render_path<Id: std::fmt::Display>(path: &[Id]) -> String {
+    path.iter()
+        .map(Id::to_string)
+        .collect::<Vec<_>>()
+        .join(" → ")
+}
 
-    // Reverse-push so the stack pops neighbours in adjacency order; seeding
-    // `visited` with `start` keeps the root out of its own result.
-    let mut stack = frontier(start, 1);
-    let mut visited: HashSet<&Id> = HashSet::from([start]);
+/// A breadth-first visit order and the first predecessor of each non-seed node.
+#[derive(Debug)]
+pub struct BreadthFirstWalk<Id> {
+    pub reached: Vec<(Id, u32)>,
+    pub predecessors: HashMap<Id, Id>,
+}
+
+/// Visit admitted nodes once, in breadth-first order, with seeds at distance 0.
+/// Rejected nodes are neither reached nor expanded. A bound of 0 is unlimited;
+/// neighbours at the bound are not loaded. The first neighbour error ends the walk.
+pub fn breadth_first_walk<Id, I, E>(
+    seeds: impl IntoIterator<Item = Id>,
+    max_distance: u32,
+    mut neighbours: impl FnMut(&Id) -> Result<I, E>,
+    mut admits: impl FnMut(&Id) -> bool,
+) -> Result<BreadthFirstWalk<Id>, E>
+where
+    Id: Clone + Eq + Hash,
+    I: IntoIterator<Item = Id>,
+{
+    let mut visited = HashSet::new();
+    let mut queue: VecDeque<_> = seeds
+        .into_iter()
+        .filter(|id| visited.insert(id.clone()) && admits(id))
+        .map(|id| (id, 0))
+        .collect();
     let mut reached = Vec::new();
+    let mut predecessors = HashMap::new();
 
-    while let Some((id, depth)) = stack.pop() {
-        if !visited.insert(id) {
-            continue;
+    while let Some((id, distance)) = queue.pop_front() {
+        if max_distance == 0 || distance < max_distance {
+            for neighbour in neighbours(&id)? {
+                if visited.insert(neighbour.clone()) && admits(&neighbour) {
+                    predecessors.insert(neighbour.clone(), id.clone());
+                    queue.push_back((neighbour, distance + 1));
+                }
+            }
         }
-        let Some(node) = resolve(id).filter(|node| admits(node)) else {
-            continue;
-        };
-        reached.push(node);
-        if max_depth == 0 || depth < max_depth {
-            stack.extend(frontier(id, depth + 1));
-        }
+        reached.push((id, distance));
     }
 
-    reached
+    Ok(BreadthFirstWalk {
+        reached,
+        predecessors,
+    })
 }
 
 /// Generic dependency graph with cycle detection and traversal
@@ -122,16 +135,19 @@ pub struct DependencyGraph<'a, T: GraphNode> {
     /// and sorted by id so a dependents traversal is deterministic. Built once in
     /// [`new`](Self::new); every dependents query reads it.
     dependents: HashMap<&'a T::Id, Vec<&'a T>>,
+    /// Node ids in the order given to [`new`](Self::new), the detector's seed
+    /// order.
+    input_order: Vec<&'a T::Id>,
 }
 
 impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     /// Create a new dependency graph from a list of nodes, building its
     /// reverse-dependency index in O(V + E log E).
     pub fn new(nodes: &[&'a T]) -> Self {
-        let nodes_map: HashMap<T::Id, &'a T> = nodes
+        let (input_order, nodes_map): (Vec<&'a T::Id>, HashMap<T::Id, &'a T>) = nodes
             .iter()
-            .map(|node| (node.id().clone(), *node))
-            .collect();
+            .map(|node| (node.id(), (node.id().clone(), *node)))
+            .unzip();
         let mut dependents: HashMap<&'a T::Id, Vec<&'a T>> = HashMap::new();
         nodes_map.values().for_each(|node| {
             node.dependencies()
@@ -145,6 +161,7 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         Self {
             nodes: nodes_map,
             dependents,
+            input_order,
         }
     }
 
@@ -167,23 +184,34 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         self.dependents.get(id).into_iter().flatten().copied()
     }
 
-    /// Walk the graph from `start` in `direction`, stopping at `max_depth`.
-    ///
-    /// Returns each reachable node once, in depth-first preorder, excluding
-    /// `start` itself. `max_depth` counts edges from `start`: 1 yields the
-    /// immediate neighbours, 0 is unlimited. Edges pointing at absent nodes are
-    /// skipped.
-    ///
-    /// At `max_depth = 0` and [`Direction::Dependencies`] this returns the same
-    /// nodes as [`get_transitive_dependencies`](Self::get_transitive_dependencies).
+    /// Walk in breadth-first order, excluding `start` and absent nodes.
+    /// `max_depth` bounds shortest-path distance: 1 yields immediate neighbours,
+    /// and 0 is unlimited.
     pub fn traverse(&self, start: &T::Id, direction: Direction, max_depth: u32) -> Vec<&'a T> {
-        traverse_with(
-            start,
+        self.walk_from(start, direction, max_depth)
+            .reached
+            .into_iter()
+            .filter(|(_, distance)| *distance > 0)
+            .filter_map(|(id, _)| self.nodes.get(id).copied())
+            .collect()
+    }
+
+    fn walk_from<'s>(
+        &self,
+        start: &'s T::Id,
+        direction: Direction,
+        max_depth: u32,
+    ) -> BreadthFirstWalk<&'s T::Id>
+    where
+        'a: 's,
+    {
+        breadth_first_walk(
+            [start],
             max_depth,
-            |id| self.neighbors(id, direction),
-            |id| self.nodes.get(id).copied(),
-            |_| true,
+            |id| Ok::<_, Infallible>(self.neighbors(id, direction)),
+            |id| *id == start || self.nodes.contains_key(*id),
         )
+        .unwrap_or_else(|never| match never {})
     }
 
     /// Unfold the graph from `start` in `direction` into a tree, stopping at
@@ -212,26 +240,10 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         direction: Direction,
         max_depth: u32,
     ) -> HashMap<&'a T::Id, &'a T::Id> {
-        let Some(root) = self.nodes.get(start).map(|node| node.id()) else {
+        let Some(root) = self.nodes.get(start).copied().map(GraphNode::id) else {
             return HashMap::new();
         };
-        let mut parents = HashMap::new();
-        let mut queue = VecDeque::from([(root, 0u32)]);
-        while let Some((id, depth)) = queue.pop_front() {
-            if max_depth != 0 && depth >= max_depth {
-                continue;
-            }
-            for neighbor in self.neighbors(id, direction) {
-                if neighbor != root
-                    && self.nodes.contains_key(neighbor)
-                    && !parents.contains_key(neighbor)
-                {
-                    parents.insert(neighbor, id);
-                    queue.push_back((neighbor, depth + 1));
-                }
-            }
-        }
-        parents
+        self.walk_from(root, direction, max_depth).predecessors
     }
 
     /// Unfold the neighbours of `id` at `level`, descending only along
@@ -265,58 +277,77 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
             .collect()
     }
 
-    /// Validate that adding a dependency would not create a cycle
+    /// Check that the edge `from_id → to_id` would close no cycle.
+    ///
+    /// Searches only what `to_id` reaches once the edge is in place, and
+    /// reports the cycle through the new edge when the graph is acyclic
+    /// without it.
     pub fn validate_add_dependency(
         &self,
         from_id: &T::Id,
         to_id: &T::Id,
     ) -> Result<(), GraphError<T::Id>> {
-        if !self.nodes.contains_key(from_id) {
-            return Err(GraphError::NodeNotFound {
-                id: from_id.clone(),
-            });
-        }
-        if !self.nodes.contains_key(to_id) {
-            return Err(GraphError::NodeNotFound { id: to_id.clone() });
-        }
+        let present = |id: &T::Id| {
+            self.nodes
+                .get(id)
+                .map(|node| node.id())
+                .ok_or_else(|| GraphError::NodeNotFound { id: id.clone() })
+        };
+        let (from, to) = (present(from_id)?, present(to_id)?);
 
-        // Check if adding this dependency would create a cycle
-        // We simulate adding the edge and check for cycles
-        if self.would_create_cycle(from_id, to_id) {
-            return Err(GraphError::CycleDetected);
-        }
-
-        Ok(())
+        cycle::topological_order([to], |id| {
+            (id == from)
+                .then_some(to)
+                .into_iter()
+                .chain(self.present_dependencies(id))
+        })
+        .map(|_| ())
+        .map_err(cycle_error)
     }
 
-    fn would_create_cycle(&self, from: &T::Id, to: &T::Id) -> bool {
-        // Adding edge from -> to creates a cycle if there's already a path to -> from
-        // In other words, if 'from' is reachable from 'to'
-        self.is_reachable(to, from)
+    /// The dependencies of `id` that are nodes of the graph, in declaration
+    /// order.
+    fn present_dependencies(&self, id: &T::Id) -> impl Iterator<Item = &'a T::Id> + '_ {
+        self.nodes
+            .get(id)
+            .into_iter()
+            .flat_map(|node| node.dependencies())
+            .filter(|dependency| self.nodes.contains_key(*dependency))
+    }
+
+    /// Every node after all of its dependencies, seeded in the order the nodes
+    /// were given to [`new`](Self::new), so the order and a reported cycle are
+    /// a function of the input.
+    fn topological_order(&self) -> Result<Vec<&'a T::Id>, GraphError<T::Id>> {
+        cycle::topological_order(self.input_order.iter().copied(), |id| {
+            self.present_dependencies(id)
+        })
+        .map_err(cycle_error)
+    }
+
+    /// Each node's rank, the length of its longest dependency path to a sink:
+    /// 0 without dependencies in the graph, otherwise one more than its
+    /// highest-ranked dependency. A cyclic graph has no ranks and yields
+    /// [`GraphError::CycleDetected`].
+    pub fn dependency_ranks(&self) -> Result<HashMap<&'a T::Id, u32>, GraphError<T::Id>> {
+        let order = self.topological_order()?;
+        let ranks = HashMap::with_capacity(order.len());
+        Ok(order.into_iter().fold(ranks, |mut ranks, id| {
+            let rank = self
+                .present_dependencies(id)
+                .map(|dependency| ranks[dependency] + 1)
+                .max()
+                .unwrap_or(0);
+            ranks.insert(id, rank);
+            ranks
+        }))
     }
 
     fn is_reachable(&self, start: &T::Id, target: &T::Id) -> bool {
-        let mut visited = HashSet::new();
-        let mut stack = vec![start];
-
-        while let Some(current) = stack.pop() {
-            if current == target {
-                return true;
-            }
-
-            if visited.contains(current) {
-                continue;
-            }
-            visited.insert(current);
-
-            if let Some(node) = self.nodes.get(current) {
-                for dep in node.dependencies() {
-                    stack.push(dep);
-                }
-            }
-        }
-
-        false
+        self.walk_from(start, Direction::Dependencies, 0)
+            .reached
+            .iter()
+            .any(|(id, _)| *id == target)
     }
 
     /// Get all root nodes (nodes with no dependencies)
@@ -335,50 +366,12 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
 
     /// Every node that transitively depends on `node_id`.
     pub fn get_transitive_dependents(&self, node_id: &T::Id) -> Vec<&'a T> {
-        let mut reached: HashSet<&T::Id> = HashSet::new();
-        let mut result = Vec::new();
-        let mut stack = vec![node_id];
-
-        while let Some(current) = stack.pop() {
-            for dependent in self.dependents_of(current) {
-                if reached.insert(dependent.id()) {
-                    result.push(dependent);
-                    stack.push(dependent.id());
-                }
-            }
-        }
-        result
+        self.traverse(node_id, Direction::Dependents, 0)
     }
 
-    /// Get all nodes the given node transitively DEPENDS ON.
-    ///
-    /// Follows outgoing dependency edges from `node_id` to their closure,
-    /// excluding `node_id` itself. The mirror of
-    /// [`get_transitive_dependents`](Self::get_transitive_dependents), it answers
-    /// "what does this node (transitively) require?" — used to assemble an issue's
-    /// dependency neighborhood for transition-time graph-rule evaluation.
+    /// Every dependency reachable from `node_id`, excluding the node itself.
     pub fn get_transitive_dependencies(&self, node_id: &T::Id) -> Vec<&'a T> {
-        let mut result: HashSet<&T::Id> = HashSet::new();
-        let mut stack = vec![node_id];
-        let mut visited: HashSet<&T::Id> = HashSet::new();
-
-        while let Some(current) = stack.pop() {
-            if !visited.insert(current) {
-                continue;
-            }
-            if let Some(node) = self.nodes.get(current) {
-                for dep in node.dependencies() {
-                    result.insert(dep);
-                    stack.push(dep);
-                }
-            }
-        }
-
-        result
-            .into_iter()
-            .filter(|id| *id != node_id)
-            .filter_map(|id| self.nodes.get(id).copied())
-            .collect()
+        self.traverse(node_id, Direction::Dependencies, 0)
     }
 
     /// Every node with neither dependencies nor dependents, in O(V + E).
@@ -394,80 +387,7 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
 
     /// Validate that the graph is a DAG; the only error is [`GraphError::CycleDetected`].
     pub fn validate_dag(&self) -> Result<(), GraphError<T::Id>> {
-        // Check for cycles using DFS
-        let mut visited = HashSet::new();
-        let mut rec_stack = HashSet::new();
-
-        for id in self.nodes.keys() {
-            if !visited.contains(id) && self.has_cycle_dfs(id, &mut visited, &mut rec_stack) {
-                return Err(GraphError::CycleDetected);
-            }
-        }
-
-        Ok(())
-    }
-
-    fn has_cycle_dfs(
-        &self,
-        node: &T::Id,
-        visited: &mut HashSet<T::Id>,
-        rec_stack: &mut HashSet<T::Id>,
-    ) -> bool {
-        visited.insert(node.clone());
-        rec_stack.insert(node.clone());
-
-        if let Some(graph_node) = self.nodes.get(node) {
-            for dep in graph_node.dependencies() {
-                if !visited.contains(dep) {
-                    if self.has_cycle_dfs(dep, visited, rec_stack) {
-                        return true;
-                    }
-                } else if rec_stack.contains(dep) {
-                    return true;
-                }
-            }
-        }
-
-        rec_stack.remove(node);
-        false
-    }
-
-    /// Check if edge from→to is transitive (redundant).
-    ///
-    /// An edge is transitive if there exists a path from→...→to
-    /// through other edges (i.e., path length > 1).
-    pub fn is_transitive(&self, from: &T::Id, to: &T::Id) -> bool {
-        // Check if there's a path from→to excluding the direct edge
-        self.has_path_excluding_direct(from, to)
-    }
-
-    /// Check if path exists from start to target, excluding the direct edge.
-    fn has_path_excluding_direct(&self, start: &T::Id, target: &T::Id) -> bool {
-        let mut visited = HashSet::new();
-        let mut stack = vec![start];
-
-        while let Some(current) = stack.pop() {
-            if current == target && current != start {
-                return true;
-            }
-
-            if visited.contains(current) {
-                continue;
-            }
-            visited.insert(current);
-
-            if let Some(node) = self.nodes.get(current) {
-                for dep in node.dependencies() {
-                    // Skip the direct edge from start to target
-                    if current == start && dep == target {
-                        continue;
-                    }
-                    stack.push(dep);
-                }
-            }
-        }
-
-        false
+        self.topological_order().map(|_| ())
     }
 
     /// Compute transitive reduction for a single node's dependencies.
@@ -506,42 +426,32 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     /// Returns nodes along the path, or an empty vector if no path exists.
     /// References to absent nodes are skipped.
     pub fn find_shortest_path(&self, from: &T::Id, to: &T::Id) -> Vec<&'a T> {
-        use std::collections::VecDeque;
-
         let Some(start) = self.nodes.get(from).copied() else {
             return Vec::new();
         };
-        let mut queue = VecDeque::new();
-        let mut visited = HashMap::new();
-
-        queue.push_back((start, vec![start]));
-
-        while let Some((node, path)) = queue.pop_front() {
-            let current = node.id();
-            if current == to && path.len() > 1 {
-                return path;
+        let walk = breadth_first_walk(
+            start.dependencies().filter(|id| *id != to),
+            0,
+            |id| Ok::<_, Infallible>(self.neighbors(id, Direction::Dependencies)),
+            |id| *id != from && self.nodes.contains_key(*id),
+        )
+        .unwrap_or_else(|never| match never {});
+        let Some((mut current, _)) = walk.reached.iter().find(|(id, _)| *id == to).copied() else {
+            return Vec::new();
+        };
+        let mut path = Vec::new();
+        loop {
+            if let Some(node) = self.nodes.get(current).copied() {
+                path.push(node);
             }
-
-            if visited.contains_key(current) {
-                continue;
-            }
-            visited.insert(current, ());
-
-            for dep in node.dependencies() {
-                // Skip direct edge from start
-                if current == from && dep == to {
-                    continue;
-                }
-
-                if let Some(dependency) = self.nodes.get(dep).copied() {
-                    let mut new_path = path.clone();
-                    new_path.push(dependency);
-                    queue.push_back((dependency, new_path));
-                }
+            match walk.predecessors.get(current) {
+                Some(parent) => current = parent,
+                None => break,
             }
         }
-
-        vec![]
+        path.push(start);
+        path.reverse();
+        path
     }
 
     /// Find every direct edge that violates transitive reduction.
@@ -573,6 +483,13 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         }
         redundant.sort_unstable_by(|(a, b), (c, d)| (a.id(), b.id()).cmp(&(c.id(), d.id())));
         redundant
+    }
+}
+
+/// The error for a closed path of borrowed ids.
+fn cycle_error<Id: Clone>(path: Vec<&Id>) -> GraphError<Id> {
+    GraphError::CycleDetected {
+        path: path.into_iter().cloned().collect(),
     }
 }
 
@@ -638,27 +555,6 @@ mod tests {
         }
     }
 
-    // Tests with generic TestNode type
-    #[test]
-    fn test_generic_graph_with_test_nodes() {
-        let node1 = TestNode::new("A", vec![]);
-        let node2 = TestNode::new("B", vec!["A"]);
-        let node3 = TestNode::new("C", vec!["B"]);
-
-        let nodes = vec![&node1, &node2, &node3];
-        let graph = DependencyGraph::new(&nodes);
-
-        // C -> B -> A chain exists, so adding C -> A is OK (redundant but valid)
-        assert!(graph
-            .validate_add_dependency(&"C".to_string(), &"A".to_string())
-            .is_ok());
-        // But A -> C would create a cycle: A -> C -> B -> A
-        assert_eq!(
-            graph.validate_add_dependency(&"A".to_string(), &"C".to_string()),
-            Err(GraphError::CycleDetected)
-        );
-    }
-
     #[test]
     fn test_generic_graph_roots() {
         let node1 = TestNode::new("root1", vec![]);
@@ -672,33 +568,6 @@ mod tests {
         assert_eq!(roots.len(), 2);
         assert!(roots.iter().any(|n| n.id() == "root1"));
         assert!(roots.iter().any(|n| n.id() == "root2"));
-    }
-
-    #[test]
-    fn test_generic_graph_cycle_detection() {
-        let mut node1 = TestNode::new("A", vec![]);
-        let mut node2 = TestNode::new("B", vec![]);
-        node1.deps.push("B".to_string());
-        node2.deps.push("A".to_string());
-
-        let nodes = vec![&node1, &node2];
-        let graph = DependencyGraph::new(&nodes);
-
-        assert_eq!(graph.validate_dag(), Err(GraphError::CycleDetected));
-    }
-
-    // Tests with Issue type (existing functionality)
-    #[test]
-    fn test_validate_add_dependency_success() {
-        let issue1 = crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let issue2 = crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-
-        let issues = vec![&issue1, &issue2];
-        let graph = DependencyGraph::new(&issues);
-
-        assert!(graph
-            .validate_add_dependency(&issue1.id, &issue2.id)
-            .is_ok());
     }
 
     #[test]
@@ -723,43 +592,6 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_add_dependency_detects_direct_cycle() {
-        let mut issue1 =
-            crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let issue2 = crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-
-        // issue1 depends on issue2
-        issue1.dependencies.push(issue2.id.clone());
-
-        let issues = vec![&issue1, &issue2];
-        let graph = DependencyGraph::new(&issues);
-
-        // Trying to make issue2 depend on issue1 would create a cycle
-        let result = graph.validate_add_dependency(&issue2.id, &issue1.id);
-        assert_eq!(result, Err(GraphError::CycleDetected));
-    }
-
-    #[test]
-    fn test_validate_add_dependency_detects_indirect_cycle() {
-        let mut issue1 =
-            crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let mut issue2 =
-            crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-        let issue3 = crate::test_utils::fixture_issue("Issue 3".to_string(), "Desc".to_string());
-
-        // issue1 -> issue2 -> issue3
-        issue1.dependencies.push(issue2.id.clone());
-        issue2.dependencies.push(issue3.id.clone());
-
-        let issues = vec![&issue1, &issue2, &issue3];
-        let graph = DependencyGraph::new(&issues);
-
-        // Trying to make issue3 depend on issue1 would create a cycle
-        let result = graph.validate_add_dependency(&issue3.id, &issue1.id);
-        assert_eq!(result, Err(GraphError::CycleDetected));
-    }
-
-    #[test]
     fn test_get_roots_returns_issues_with_no_dependencies() {
         let issue1 = crate::test_utils::fixture_issue("Root 1".to_string(), "Desc".to_string());
         let mut issue2 =
@@ -775,130 +607,6 @@ mod tests {
         assert_eq!(roots.len(), 2);
         assert!(roots.iter().any(|i| i.id == issue1.id));
         assert!(roots.iter().any(|i| i.id == issue3.id));
-    }
-
-    #[test]
-    fn test_validate_dag_success_for_valid_graph() {
-        let issue1 = crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let mut issue2 =
-            crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-        let mut issue3 =
-            crate::test_utils::fixture_issue("Issue 3".to_string(), "Desc".to_string());
-
-        issue2.dependencies.push(issue1.id.clone());
-        issue3.dependencies.push(issue2.id.clone());
-
-        let issues = vec![&issue1, &issue2, &issue3];
-        let graph = DependencyGraph::new(&issues);
-
-        assert!(graph.validate_dag().is_ok());
-    }
-
-    #[test]
-    fn test_validate_dag_detects_cycle() {
-        let mut issue1 =
-            crate::test_utils::fixture_issue("Issue 1".to_string(), "Desc".to_string());
-        let mut issue2 =
-            crate::test_utils::fixture_issue("Issue 2".to_string(), "Desc".to_string());
-
-        issue1.dependencies.push(issue2.id.clone());
-        issue2.dependencies.push(issue1.id.clone());
-
-        let issues = vec![&issue1, &issue2];
-        let graph = DependencyGraph::new(&issues);
-
-        assert_eq!(graph.validate_dag(), Err(GraphError::CycleDetected));
-    }
-
-    // Tests for transitive reduction
-
-    #[test]
-    fn test_is_transitive_simple_chain() {
-        // A→B→C, test if A→C is transitive
-        let a = TestNode::new("A", vec!["B"]);
-        let b = TestNode::new("B", vec!["C"]);
-        let c = TestNode::new("C", vec![]);
-
-        let graph = DependencyGraph::new(&[&a, &b, &c]);
-
-        // A→C is transitive (reachable via A→B→C)
-        assert!(graph.is_transitive(&"A".to_string(), &"C".to_string()));
-        // A→B is NOT transitive (direct edge)
-        assert!(!graph.is_transitive(&"A".to_string(), &"B".to_string()));
-        // B→C is NOT transitive (direct edge)
-        assert!(!graph.is_transitive(&"B".to_string(), &"C".to_string()));
-    }
-
-    #[test]
-    fn test_is_transitive_diamond() {
-        // Diamond: A→B, A→C, B→C
-        // A→C is transitive via A→B→C
-        let a = TestNode::new("A", vec!["B", "C"]);
-        let b = TestNode::new("B", vec!["C"]);
-        let c = TestNode::new("C", vec![]);
-
-        let graph = DependencyGraph::new(&[&a, &b, &c]);
-
-        // A→C is transitive (reachable via A→B→C)
-        assert!(graph.is_transitive(&"A".to_string(), &"C".to_string()));
-        // A→B is NOT transitive
-        assert!(!graph.is_transitive(&"A".to_string(), &"B".to_string()));
-        // B→C is NOT transitive
-        assert!(!graph.is_transitive(&"B".to_string(), &"C".to_string()));
-    }
-
-    #[test]
-    fn test_is_transitive_no_path() {
-        // A→B, C→D (disconnected)
-        let a = TestNode::new("A", vec!["B"]);
-        let b = TestNode::new("B", vec![]);
-        let c = TestNode::new("C", vec!["D"]);
-        let d = TestNode::new("D", vec![]);
-
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
-
-        // A→D has no path at all
-        assert!(!graph.is_transitive(&"A".to_string(), &"D".to_string()));
-    }
-
-    #[test]
-    fn test_is_transitive_complex_graph() {
-        // A→B, A→C, A→D, B→D, C→D
-        // A→D is transitive via both A→B→D and A→C→D
-        let a = TestNode::new("A", vec!["B", "C", "D"]);
-        let b = TestNode::new("B", vec!["D"]);
-        let c = TestNode::new("C", vec!["D"]);
-        let d = TestNode::new("D", vec![]);
-
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
-
-        // A→D is transitive (reachable via A→B→D and A→C→D)
-        assert!(graph.is_transitive(&"A".to_string(), &"D".to_string()));
-        // Direct edges are not transitive
-        assert!(!graph.is_transitive(&"A".to_string(), &"B".to_string()));
-        assert!(!graph.is_transitive(&"A".to_string(), &"C".to_string()));
-        assert!(!graph.is_transitive(&"B".to_string(), &"D".to_string()));
-        assert!(!graph.is_transitive(&"C".to_string(), &"D".to_string()));
-    }
-
-    #[test]
-    fn test_is_transitive_long_chain() {
-        // A→B→C→D→E, test A→E
-        let a = TestNode::new("A", vec!["B"]);
-        let b = TestNode::new("B", vec!["C"]);
-        let c = TestNode::new("C", vec!["D"]);
-        let d = TestNode::new("D", vec!["E"]);
-        let e = TestNode::new("E", vec![]);
-
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d, &e]);
-
-        // A→E is transitive (long path)
-        assert!(graph.is_transitive(&"A".to_string(), &"E".to_string()));
-        // All direct edges are not transitive
-        assert!(!graph.is_transitive(&"A".to_string(), &"B".to_string()));
-        assert!(!graph.is_transitive(&"B".to_string(), &"C".to_string()));
-        assert!(!graph.is_transitive(&"C".to_string(), &"D".to_string()));
-        assert!(!graph.is_transitive(&"D".to_string(), &"E".to_string()));
     }
 
     #[test]
@@ -1032,79 +740,6 @@ mod tests {
     }
 
     #[test]
-    fn test_traverse_dependencies_depth_one_returns_immediate_neighbors() {
-        let (a, b, c, d) = chain_with_shortcut();
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
-
-        assert_eq!(
-            ids(&graph.traverse(&"A".to_string(), Direction::Dependencies, 1)),
-            vec!["B", "C"]
-        );
-    }
-
-    #[test]
-    fn test_traverse_dependencies_respects_depth_bound() {
-        let (a, b, c, d) = chain_with_shortcut();
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
-
-        // Depth 2 reaches C (via B or the shortcut) but stops before D.
-        assert_eq!(
-            sorted_ids(&graph.traverse(&"A".to_string(), Direction::Dependencies, 2)),
-            vec!["B", "C"]
-        );
-        assert_eq!(
-            sorted_ids(&graph.traverse(&"A".to_string(), Direction::Dependencies, 3)),
-            vec!["B", "C", "D"]
-        );
-    }
-
-    #[test]
-    fn test_traverse_dependencies_visits_each_node_once() {
-        let (a, b, c, d) = chain_with_shortcut();
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
-
-        // C is reachable as A→C and A→B→C; it is returned once.
-        assert_eq!(
-            sorted_ids(&graph.traverse(&"A".to_string(), Direction::Dependencies, 0)),
-            vec!["B", "C", "D"]
-        );
-    }
-
-    #[test]
-    fn test_traverse_excludes_start_node() {
-        let (a, b, c, d) = chain_with_shortcut();
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
-
-        assert!(graph
-            .traverse(&"A".to_string(), Direction::Dependencies, 0)
-            .iter()
-            .all(|node| node.id() != "A"));
-        assert!(graph
-            .traverse(&"D".to_string(), Direction::Dependents, 0)
-            .iter()
-            .all(|node| node.id() != "D"));
-    }
-
-    #[test]
-    fn test_traverse_dependents_walks_incoming_edges() {
-        let (a, b, c, d) = chain_with_shortcut();
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
-
-        assert_eq!(
-            ids(&graph.traverse(&"C".to_string(), Direction::Dependents, 1)),
-            vec!["A", "B"]
-        );
-        assert_eq!(
-            sorted_ids(&graph.traverse(&"D".to_string(), Direction::Dependents, 0)),
-            vec!["A", "B", "C"]
-        );
-        assert_eq!(
-            ids(&graph.traverse(&"D".to_string(), Direction::Dependents, 1)),
-            vec!["C"]
-        );
-    }
-
-    #[test]
     fn test_traverse_skips_edges_to_absent_nodes() {
         let a = TestNode::new("A", vec!["missing", "B"]);
         let b = TestNode::new("B", vec![]);
@@ -1124,26 +759,6 @@ mod tests {
         assert!(graph
             .traverse(&"nonexistent".to_string(), Direction::Dependencies, 0)
             .is_empty());
-    }
-
-    // REQ-4: unlimited forward traversal agrees with the transitive-dependencies
-    // primitive on a hand-built diamond, and (below) on arbitrary DAGs.
-    #[test]
-    fn test_traverse_unlimited_matches_transitive_dependencies() {
-        let (a, b, c, d) = chain_with_shortcut();
-        let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
-
-        let mut expected: Vec<String> = graph
-            .get_transitive_dependencies(&"A".to_string())
-            .iter()
-            .map(|node| node.id().to_string())
-            .collect();
-        expected.sort();
-
-        assert_eq!(
-            sorted_ids(&graph.traverse(&"A".to_string(), Direction::Dependencies, 0)),
-            expected
-        );
     }
 
     #[test]
@@ -1279,7 +894,7 @@ mod tests {
         }
 
         /// Every reverse-index query equals its definition over the input edges:
-        /// direct dependents list the node, transitive dependents reach it, and
+        /// direct dependents list the node, and
         /// an isolated node has no edge at either end.
         #[test]
         fn test_dependents_index_queries_equal_their_definitions_over_arbitrary_dags(
@@ -1288,20 +903,6 @@ mod tests {
             let nodes = dag_from_masks(&masks);
             let refs: Vec<&TestNode> = nodes.iter().collect();
             let graph = DependencyGraph::new(&refs);
-            let reaches = |from: &TestNode, target: &str| {
-                let mut stack = vec![from];
-                let mut seen = HashSet::new();
-                while let Some(node) = stack.pop() {
-                    if !seen.insert(node.id.as_str()) {
-                        continue;
-                    }
-                    if node.deps.iter().any(|dep| dep == target) {
-                        return true;
-                    }
-                    stack.extend(nodes.iter().filter(|n| node.deps.contains(&n.id)));
-                }
-                false
-            };
             let defined = |keep: &dyn Fn(&TestNode) -> bool| -> Vec<String> {
                 nodes.iter().filter(|n| keep(n)).map(|n| n.id.clone()).collect()
             };
@@ -1310,15 +911,6 @@ mod tests {
                 proptest::prop_assert_eq!(
                     sorted_ids(&graph.get_dependents(node.id())),
                     defined(&|n| n.deps.contains(&node.id))
-                );
-                let transitive = defined(&|n| reaches(n, &node.id));
-                proptest::prop_assert_eq!(
-                    sorted_ids(&graph.get_transitive_dependents(node.id())),
-                    transitive.clone()
-                );
-                proptest::prop_assert_eq!(
-                    sorted_ids(&graph.traverse(node.id(), Direction::Dependents, 0)),
-                    transitive
                 );
             }
             proptest::prop_assert_eq!(
@@ -1351,40 +943,188 @@ mod tests {
                 proptest::prop_assert!(belongs_to_input(to));
             }
         }
+    }
 
-        /// REQ-4: on any DAG, unlimited forward traversal reaches exactly the
-        /// nodes `get_transitive_dependencies` reports.
+    #[cfg(test)]
+    mod traversal_tests {
+        use super::*;
+
         #[test]
-        fn prop_traverse_unlimited_matches_transitive_dependencies(
-            masks in proptest::collection::vec(0u32..128, 1..8),
-        ) {
-            let nodes = dag_from_masks(&masks);
-            let refs: Vec<&TestNode> = nodes.iter().collect();
-            let graph = DependencyGraph::new(&refs);
+        fn test_walk_deduplicates_seeds_and_edges_and_preserves_first_predecessors() {
+            let adjacency = [vec![1, 2, 2], vec![2, 3], vec![0], vec![]];
+            let mut loaded = Vec::new();
+            let walk = breadth_first_walk(
+                [0, 1, 0],
+                0,
+                |id| {
+                    loaded.push(*id);
+                    Ok::<_, std::convert::Infallible>(adjacency[*id].clone())
+                },
+                |_| true,
+            )
+            .unwrap();
+            assert_eq!(walk.reached, [(0, 0), (1, 0), (2, 1), (3, 1)]);
+            assert_eq!(walk.predecessors, HashMap::from([(2, 0), (3, 1)]));
+            assert_eq!(loaded, [0, 1, 2, 3]);
+        }
 
-            for node in &nodes {
-                let traversed = sorted_ids(&graph.traverse(node.id(), Direction::Dependencies, 0));
-                let mut expected: Vec<String> = graph
-                    .get_transitive_dependencies(node.id())
-                    .iter()
-                    .map(|n| n.id().to_string())
-                    .collect();
-                expected.sort();
-                proptest::prop_assert_eq!(traversed, expected);
+        #[test]
+        fn test_walk_rejected_nodes_are_neither_reached_nor_expanded() {
+            let mut loaded = Vec::new();
+            let walk = breadth_first_walk(
+                [0, 3],
+                0,
+                |id| {
+                    loaded.push(*id);
+                    Ok::<_, std::convert::Infallible>(vec![1])
+                },
+                |id| ![1, 3].contains(id),
+            )
+            .unwrap();
+            assert_eq!(walk.reached, [(0, 0)]);
+            assert!(walk.predecessors.is_empty());
+            assert_eq!(loaded, [0]);
+        }
+
+        #[test]
+        fn test_walk_returns_first_neighbour_error_without_loading_later_nodes() {
+            let mut loaded = Vec::new();
+            let result = breadth_first_walk(
+                [0, 1],
+                0,
+                |id| {
+                    loaded.push(*id);
+                    match id {
+                        0 => Ok(vec![2]),
+                        _ => Err(*id),
+                    }
+                },
+                |_| true,
+            );
+            assert!(matches!(result, Err(1)));
+            assert_eq!(loaded, [0, 1]);
+        }
+
+        #[test]
+        fn test_walk_does_not_load_neighbours_at_the_distance_bound() {
+            let walk = breadth_first_walk(
+                [0],
+                1,
+                |id| {
+                    if *id == 0 {
+                        Ok(vec![1])
+                    } else {
+                        Err("past bound")
+                    }
+                },
+                |_| true,
+            )
+            .unwrap();
+            assert_eq!(walk.reached, [(0, 0), (1, 1)]);
+        }
+
+        #[test]
+        fn test_walk_empty_seeds_do_not_load_neighbours() {
+            let walk = breadth_first_walk(
+                [],
+                0,
+                |_: &u8| Err::<Vec<u8>, _>("unexpected load"),
+                |_| true,
+            )
+            .unwrap();
+            assert!(walk.reached.is_empty());
+            assert!(walk.predecessors.is_empty());
+        }
+
+        proptest::proptest! {
+            #[test]
+            fn test_walk_matches_reference_distances_in_both_directions(
+                masks in proptest::collection::vec(0u32..128, 1..8),
+                max_depth in 0u32..9,
+            ) {
+                let nodes = dag_from_masks(&masks);
+                let refs: Vec<_> = nodes.iter().collect();
+                let graph = DependencyGraph::new(&refs);
+                let n = nodes.len();
+                let mut distances = vec![vec![n; n]; n];
+                for (i, node) in nodes.iter().enumerate() {
+                    distances[i][i] = 0;
+                    for dependency in &node.deps {
+                        distances[i][dependency.parse::<usize>().unwrap()] = 1;
+                    }
+                }
+                for via in 0..n {
+                    for from in 0..n {
+                        for to in 0..n {
+                            distances[from][to] = distances[from][to]
+                                .min(distances[from][via] + distances[via][to]);
+                        }
+                    }
+                }
+
+                for (source, node) in nodes.iter().enumerate() {
+                    for direction in [Direction::Dependencies, Direction::Dependents] {
+                        let reference: HashMap<_, _> = nodes.iter().enumerate()
+                            .filter_map(|(target, node)| {
+                                let distance = match direction {
+                                    Direction::Dependencies => distances[source][target],
+                                    Direction::Dependents => distances[target][source],
+                                };
+                                (target != source && distance < n)
+                                    .then_some((node.id.as_str(), distance as u32))
+                            }).collect();
+                        let walk = graph.walk_from(node.id(), direction, 0);
+                        let actual: HashMap<_, _> = walk.reached.iter()
+                            .filter(|(_, distance)| *distance > 0)
+                            .map(|(id, distance)| (id.as_str(), *distance)).collect();
+                        proptest::prop_assert_eq!(walk.reached.len(), reference.len() + 1);
+                        proptest::prop_assert_eq!(&actual, &reference);
+                        proptest::prop_assert_eq!(walk.predecessors.len(), reference.len());
+                        for (id, parent) in &walk.predecessors {
+                            let distance = |id: &String| if id == node.id() { 0 } else { actual[id.as_str()] };
+                            proptest::prop_assert_eq!(distance(id), distance(parent) + 1);
+                            proptest::prop_assert!(graph.neighbors(parent, direction).contains(id));
+                        }
+                        let closure = match direction {
+                            Direction::Dependencies => graph.get_transitive_dependencies(node.id()),
+                            Direction::Dependents => graph.get_transitive_dependents(node.id()),
+                        };
+                        proptest::prop_assert_eq!(
+                            closure.iter().map(|node| node.id.as_str()).collect::<HashSet<_>>(),
+                            actual.keys().copied().collect::<HashSet<_>>()
+                        );
+                        let bounded_walk = graph.walk_from(node.id(), direction, max_depth);
+                        let expected_distances: HashMap<_, _> = reference.iter()
+                            .filter(|(_, distance)| max_depth == 0 || **distance <= max_depth)
+                            .map(|(&id, &distance)| (id, distance)).collect();
+                        let bounded_distances: HashMap<_, _> = bounded_walk.reached.iter()
+                            .filter(|(_, distance)| *distance > 0)
+                            .map(|(id, distance)| (id.as_str(), *distance)).collect();
+                        proptest::prop_assert_eq!(bounded_walk.reached.len(), expected_distances.len() + 1);
+                        proptest::prop_assert_eq!(bounded_distances, expected_distances);
+                        let bounded = graph.traverse(node.id(), direction, max_depth);
+                        let expected: HashSet<_> = reference.iter()
+                            .filter(|(_, distance)| max_depth == 0 || **distance <= max_depth)
+                            .map(|(&id, _)| id).collect();
+                        proptest::prop_assert_eq!(bounded.len(), expected.len());
+                        proptest::prop_assert_eq!(
+                            bounded.iter().map(|node| node.id.as_str()).collect::<HashSet<_>>(),
+                            expected
+                        );
+                    }
+                }
             }
         }
 
-        /// A DAG built with only backward edges has no cycle, whatever the mask.
         #[test]
-        fn prop_find_keyed_cycle_reports_none_for_dags(
-            masks in proptest::collection::vec(0u32..128, 1..8),
-        ) {
-            let nodes = dag_from_masks(&masks);
-            let adjacency: Vec<(String, Vec<String>)> = nodes
-                .into_iter()
-                .map(|node| (node.id, node.deps))
-                .collect();
-            proptest::prop_assert_eq!(find_keyed_cycle(&adjacency), None);
+        fn test_traverse_dependencies_respects_depth_bound() {
+            let (a, b, c, d) = chain_with_shortcut();
+            let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
+
+            assert_eq!(
+                sorted_ids(&graph.traverse(&"A".to_string(), Direction::Dependencies, 2)),
+                vec!["B", "C", "D"]
+            );
         }
     }
 }

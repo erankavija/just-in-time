@@ -70,7 +70,7 @@ impl JitCli {
         };
         let (primary, linked) = (checkout("main"), checkout("feature"));
         std::fs::create_dir(primary.root()).context("create the primary checkout")?;
-        primary.init_git()?.run(["init"])?;
+        primary.init_git()?.commit("base")?.run(["init"])?;
         std::fs::write(
             primary.root().join(".gitignore"),
             machine_local_ignores()?.join("\n") + "\n",

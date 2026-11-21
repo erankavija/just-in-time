@@ -717,7 +717,9 @@ impl ErrorCode {
         match self {
             ErrorCode::IssueNotFound => "The requested issue does not exist.",
             ErrorCode::GateNotFound => "The requested gate does not exist.",
-            ErrorCode::CycleDetected => "The dependency would create a cycle.",
+            ErrorCode::CycleDetected => {
+                "A dependency cycle exists or would be created; the error names its issues in order."
+            }
             ErrorCode::InvalidArgument => "An argument or invocation is invalid.",
             ErrorCode::InvalidLabelPattern => {
                 "A label query filter is not in the accepted namespace/value form."
@@ -844,20 +846,6 @@ impl JsonError {
         .with_details(serde_json::json!({"issue_id": requested}))
         .with_suggestion("Run 'jit issue list' to see available issues")
         .with_suggestion("Check if the issue ID is correct")
-    }
-
-    /// Preserve the rejected target request text alongside the resolved source.
-    pub fn cycle_detected(from: &IssueId, requested: &str) -> Self {
-        Self::new(
-            ErrorCode::CycleDetected,
-            format!(
-                "Adding dependency would create a cycle: {} -> {}",
-                from, requested
-            ),
-        )
-        .with_details(serde_json::json!({"from": from, "to": requested}))
-        .with_suggestion("Remove existing dependencies that create the cycle")
-        .with_suggestion("Use 'jit graph show' to visualize the dependency graph")
     }
 
     /// Build a JSON error for a blocked state transition.

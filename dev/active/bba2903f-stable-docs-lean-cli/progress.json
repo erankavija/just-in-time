@@ -153,6 +153,11 @@
       "kind": "data model",
       "issue": "a69e3988",
       "decision": "Owner: gate presets become TOML (no JSON fallback)."
+    },
+    {
+      "kind": "rework limit",
+      "issue": "a69e3988",
+      "decision": "Owner: delete the stored asset list (archival-era, not perf); validation scans content (working tree or pinned commit); fresh Opus worker. Lead strips 'assets' arrays from 42 issue records at landing."
     }
   ],
   "rework_counts": {
@@ -160,7 +165,7 @@
     "0efc3ea2": 1,
     "f8077672": 2,
     "5e925051": 2,
-    "a69e3988": 1
+    "a69e3988": 2
   },
   "surfaced_pitfalls": [
     "ed7f6f5f left archival code paths that no longer run (owner-stripping and archiving owned documents by location are gone; doc conformance removed). 0efc3ea2 deletes the remainder.",
@@ -169,7 +174,9 @@
   "started_at": "2026-11-18T21:39:17.224620+00:00",
   "owner_directives": [
     "Workers delete or rewrite tests of removed behaviour instead of patching them; new contracts get a small new test set; fixtures that served only removed behaviour are simplified. Every brief states this.",
-    "Session 2: do not restore tests for retained behaviour whose tests were deleted along with a removed command; leftovers that served only removed commands are deleted with their tests."
+    "Session 2: do not restore tests for retained behaviour whose tests were deleted along with a removed command; leftovers that served only removed commands are deleted with their tests.",
+    "No Fable sub-agents; Opus is the Claude ceiling; Codex gpt-6.2-astra is the top tier for algorithmic work.",
+    "Notify steward just-in-time-af when a69e3988 and its data rewrite are on main; steward reinstalls the shared jit binary. Do not reinstall."
   ],
   "traps": [
     "generate-template-region.sh refuses symlinked worktree paths (.agents/worktrees -> /mnt/nvme/jit/agents/worktrees); run generators from the real path.",
@@ -177,7 +184,8 @@
     "A background worker's idle report can predate messages queued to it; check branch HEAD before acting.",
     "land.sh refuses while another lead's untracked file sits in main (dev/active/166a32c0/). Merge under `jit worktree exec -- git merge --no-ff <branch>` and commit only this epic's tracker files.",
     "An unquoted heredoc expands backticks: a brief edit ran `jit query all` and inflated the brief to 7 MB, failing codex with input_too_large. Quote heredocs (<<'EOF').",
-    "Reviewer findings arrive piecemeal on doc sweeps (f8077672 took 5 rounds). Brief workers to sweep capability wording, not only command names."
+    "Reviewer findings arrive piecemeal on doc sweeps (f8077672 took 5 rounds). Brief workers to sweep capability wording, not only command names.",
+    "Concurrent epic 16c53cc2 (lead just-in-time-cb) owns crates/jit/src/graph/, validation/graph.rs, commands/dependency.rs, issue deletion derivation, cycle-detector call sites; shares cli.rs, dispatch/, output/, non-graph validation/, docs/reference/. Merge main before each landing; leave graph-w* worktrees alone."
   ],
   "production_lines": {
     "ff2a4580f": 78360,
@@ -218,6 +226,12 @@
       "model": "gpt-6-luna",
       "effort": "xhigh",
       "reason": "owner-directed event retirement, narrow footprint"
+    },
+    {
+      "issue": "a69e3988",
+      "vendor": "claude",
+      "model": "opus",
+      "reason": "post-limit redesign, owner's choice"
     }
   ],
   "review_rounds": {
@@ -275,11 +289,51 @@
         "verdict": "pass",
         "note": "after owner-directed issue_released retirement"
       }
+    ],
+    "a69e3988": [
+      {
+        "round": 1,
+        "findings": 3
+      },
+      {
+        "round": 2,
+        "findings": 2
+      },
+      {
+        "round": 3,
+        "findings": 2,
+        "note": "limit reached"
+      },
+      {
+        "round": 4,
+        "findings": 2,
+        "note": "F8 HEAD-resolved assets, F9 unknown registry keys; owner approved one more round"
+      },
+      {
+        "round": 5,
+        "findings": 1,
+        "note": "F10 syntax-error diagnostics lack entry and location; owner: lead fixes"
+      }
     ]
   },
   "worktree_policy": "User directive (session 2): reuse /mnt/nvme/jit/agents/worktrees/agent-0efc3ea2 for every remaining task on a new branch worktree-agent-<id> cut from main; keep target/, clean the rest; no cache-pool seed or reclaim.",
   "pending_for_47f1f24a": [
     "Slugs may be written to the issue record's top-level `slug` field (gf2 did this by hand for 257 issues; validate passes). A slug may not start with a digit: a directory slug part starting with a digit needs a renamed slug, which changes the resolved directory name."
   ],
-  "parallelism": "Owner approved running a69e3988 in parallel with 5e925051 (second worktree agent-a69e3988)."
+  "parallelism": "Owner approved running a69e3988 in parallel with 5e925051 (second worktree agent-a69e3988).",
+  "landing_repairs": {
+    "a69e3988": [
+      "drop 22 gate_definition_* lines from .jit/events.jsonl",
+      "strip documents[].assets from 42 .jit/issues records"
+    ]
+  },
+  "session_2_end": {
+    "handoff": "dev/active/bba2903f-stable-docs-lean-cli/handoff-2.md",
+    "a69e3988_branch_head": "62027f14b",
+    "next": "lead fixes F10, review round 6, land with data repairs, notify steward"
+  },
+  "steward_assignments": [
+    "cd1da611 container slugs: take over claim after 47f1f24a; escalate if slug no longer earns its mechanism (D-18)",
+    "Document a verified jq filter for findings across gate-run history in docs/how-to/custom-gates.md"
+  ]
 }

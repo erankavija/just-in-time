@@ -1,5 +1,6 @@
 import type { GraphNode, GraphEdge } from '../types/models';
 import type {
+  HierarchyConfig,
   HierarchyLevelMap,
   SubgraphCluster,
   ClusteredGraph,
@@ -8,24 +9,10 @@ import type {
 } from '../types/subgraphCluster';
 
 /**
- * Get all unique hierarchy levels present in the graph, sorted from strategic to tactical.
- * @param nodes - Graph nodes
- * @param hierarchy - Hierarchy level mapping
- * @returns Array of levels sorted ascending (e.g., [1, 2, 3, 4])
- */
-export function getHierarchyLevels(nodes: GraphNode[], hierarchy: HierarchyLevelMap): number[] {
-  const levels = nodes
-    .map(n => getNodeLevel(n, hierarchy))
-    .filter(level => level !== Infinity);
-  
-  return [...new Set(levels)].sort((a, b) => a - b);
-}
-
-/**
  * Get the hierarchy level for a node from the type the server resolved for it.
  * @param node - The node to get level for
  * @param hierarchy - Hierarchy level mapping from config
- * @returns Numeric level (1 = most strategic), or Infinity for a node whose type is absent or absent from the hierarchy
+ * @returns Numeric level (lower = more strategic), or Infinity for a node whose type is absent or absent from the hierarchy
  */
 export function getNodeLevel(node: GraphNode, hierarchy: HierarchyLevelMap): number {
   const level = node.type != null ? hierarchy[node.type] : undefined;
@@ -33,40 +20,23 @@ export function getNodeLevel(node: GraphNode, hierarchy: HierarchyLevelMap): num
 }
 
 /**
- * Assign nodes to subgraph clusters based on hierarchy boundaries.
- * This is a convenience wrapper that automatically determines the container level
- * using the strategy: prefer level 2 (epic) if it exists, otherwise use lowest level.
- * 
- * For explicit control over container level, use assignNodesToClusters() directly.
- * 
- * @param nodes - All nodes in the graph
- * @param edges - All edges in the graph
- * @param hierarchy - Hierarchy level mapping from config
- * @returns Clustered graph with nodes assigned to clusters
+ * Select the type whose nodes form the primary clusters: the served strategic
+ * type with the greatest served level among the types present in `nodes`.
+ * More strategic types stay visible nodes outside the clusters.
+ *
+ * @returns The container type, or null when no served strategic type is present
  */
-export function assignNodesToSubgraphs(
+export function selectClusterContainerType(
   nodes: GraphNode[],
-  edges: GraphEdge[],
-  hierarchy: HierarchyLevelMap
-): ClusteredGraph {
-  // Find all unique levels present in the graph
-  const nodeLevels = nodes.map(n => ({ node: n, level: getNodeLevel(n, hierarchy) }))
-    .filter(({ level }) => level !== Infinity);
-  
-  if (nodeLevels.length === 0) {
-    return { clusters: new Map(), crossClusterEdges: [], orphanNodes: nodes };
-  }
-  
-  const uniqueLevels = [...new Set(nodeLevels.map(nl => nl.level))].sort((a, b) => a - b);
-  
-  // Container level selection strategy:
-  // - Prefer level 2 (typically "epic") if it exists
-  // - Fall back to lowest level if level 2 doesn't exist
-  // - This allows milestones (level 1) to be visible nodes, not containers
-  const containerLevel = uniqueLevels.includes(2) ? 2 : uniqueLevels[0];
-  
-  // Delegate to generic clustering function
-  return assignNodesToClusters(nodes, edges, hierarchy, containerLevel);
+  hierarchy: Pick<HierarchyConfig, 'levels' | 'strategicTypes'>
+): string | null {
+  const present = new Set(nodes.map(n => n.type));
+  return hierarchy.strategicTypes
+    .filter(type => present.has(type) && hierarchy.levels[type] !== undefined)
+    .reduce<string | null>(
+      (best, type) => best === null || hierarchy.levels[type] > hierarchy.levels[best] ? type : best,
+      null
+    );
 }
 
 /**
@@ -75,39 +45,42 @@ export function assignNodesToSubgraphs(
  * Presentation as a pure projection of the resolution the server ships: cluster
  * membership follows each node's `parent` field, the single source of
  * containment facts. A node belongs to the container it reaches by walking up
- * that parent chain to the nearest ancestor at exactly `containerLevel` (e.g.
- * the nearest epic-level ancestor). Nodes with no such ancestor are orphans; the
- * container node itself owns its own cluster.
+ * that parent chain to the nearest container ancestor. Nodes with no such
+ * ancestor are orphans; the container node itself owns its own cluster.
  *
  * @param nodes - Nodes to cluster
  * @param edges - Edges between these nodes (`from → to` = "from depends on to")
  * @param hierarchy - Hierarchy level mapping
- * @param containerLevel - The hierarchy level to use as containers (e.g., 2 for epic, 3 for story)
+ * @param containerLevel - The hierarchy level whose nodes are containers
+ * @param containerType - When given, only nodes of this type at `containerLevel` are containers
  * @returns Clustered graph with containers and their children
  */
 export function assignNodesToClusters(
   nodes: GraphNode[],
   edges: GraphEdge[],
   hierarchy: HierarchyLevelMap,
-  containerLevel: number
+  containerLevel: number,
+  containerType?: string
 ): ClusteredGraph {
-  // Find all nodes at the container level (e.g., stories/epics).
-  const containerNodes = nodes.filter(n => getNodeLevel(n, hierarchy) === containerLevel);
+  const containerNodes = nodes.filter(n =>
+    getNodeLevel(n, hierarchy) === containerLevel &&
+    (containerType === undefined || n.type === containerType)
+  );
 
   if (containerNodes.length === 0) {
     return { clusters: new Map(), crossClusterEdges: [], orphanNodes: nodes };
   }
 
   const parentById = new Map(nodes.map(n => [n.id, n.parent]));
-  const levelById = new Map(nodes.map(n => [n.id, getNodeLevel(n, hierarchy)]));
+  const containerIds = new Set(containerNodes.map(n => n.id));
 
-  // The container that owns `id` at this level: walk up the served parent chain
-  // to the nearest ancestor whose level equals `containerLevel`.
-  const ownerAtLevel = (id: string): string | null => {
+  // The container that owns `id`: walk up the served parent chain to the
+  // nearest container ancestor.
+  const ownerOf = (id: string): string | null => {
     let cur: string | null = id;
     const seen = new Set<string>();
     while (cur !== null && !seen.has(cur)) {
-      if (levelById.get(cur) === containerLevel) return cur;
+      if (containerIds.has(cur)) return cur;
       seen.add(cur);
       cur = parentById.get(cur) ?? null;
     }
@@ -120,8 +93,8 @@ export function assignNodesToClusters(
   for (const container of containerNodes) members.set(container.id, [container]);
   const assignment = new Map<string, string>(); // node id -> cluster id
   for (const node of nodes) {
-    const owner = ownerAtLevel(node.id);
-    if (owner !== null && members.has(owner)) {
+    const owner = ownerOf(node.id);
+    if (owner !== null) {
       if (node.id !== owner) members.get(owner)!.push(node);
       assignment.set(node.id, owner);
     }

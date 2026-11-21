@@ -286,9 +286,9 @@ one `[variables]` string table) and repeated `--set NAME=VALUE` flags. Values
 resolve in declaration-default, values-file, declared-environment, then
 command-line order; later `--set` occurrences win.
 
-When the `git` executable on `PATH` identifies a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)), init also creates a worktree identity
-(`repository_id`, format `wt:<8-hex>`) used for lease/claim coordination, and
-sets up a `.gitattributes` union-merge driver for `events.jsonl` under the
+When the `git` executable on `PATH` identifies a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)), init
+creates a worktree identity (`repository_id`, format `wt:<8-hex>`) used for
+lease/claim coordination when the checkout has a commit, and sets up a `.gitattributes` union-merge driver for `events.jsonl` under the
 selected data directory (default `.jit/events.jsonl`, so concurrent worktrees'
 event appends don't conflict) —
 creating the file if absent, or appending the jit block to an existing one that
@@ -333,8 +333,9 @@ existed without the jit merge-driver block, this run instead appends to it and
 lists it under `modified_paths`; if it already carried the block, neither list
 mentions it.
 
-`repository_id` is `null` when the `git` executable is unavailable on `PATH` or
-does not identify a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)).
+`repository_id` is `null` when the `git` executable is unavailable on `PATH`,
+does not identify a Git repository ([Git Optional](../concepts/guarantees.md#git-optional)),
+or the checkout has no commit.
 The unsupported-repository-format startup failure (see **Scripting and Automation
 § Exit Codes** below) emits the standard `--json` error envelope
 (`REPOSITORY_FORMAT_UNSUPPORTED` / exit `10`).
@@ -1908,7 +1909,9 @@ jit graph deps <ID> [--depth <N>]
 ```
 
 `--depth` defaults to `1` (immediate dependencies). `--depth 0` is the opt-in
-unlimited transitive walk; any other `N` bounds the walk to `N` levels.
+unlimited transitive walk; any other `N` bounds breadth-first distance (the
+shortest number of dependency edges from the starting issue) to `N`. This
+applies to both `graph deps` and `graph rdeps`.
 
 JSON uses the list envelope over `nodes`:
 

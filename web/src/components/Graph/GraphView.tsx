@@ -26,6 +26,8 @@ import ClusterNode from './nodes/ClusterNode';
 const recordsEqual = <T,>(a: Record<string, T>, b: Record<string, T>) =>
   Object.keys(a).length === Object.keys(b).length &&
   Object.entries(a).every(([key, value]) => Object.hasOwn(b, key) && b[key] === value);
+const listsEqual = <T,>(a: T[], b: T[]) =>
+  a.length === b.length && a.every((value, i) => value === b[i]);
 
 // Type for storing viewport state during cluster expansion/collapse
 type SavedViewportData = {
@@ -586,9 +588,10 @@ export function GraphView({
       try {
         const config = await apiClient.getHierarchy();
         if (active) {
-          const next = { levels: config.types, icons: config.icons || {} };
+          const next = { levels: config.types, strategicTypes: config.strategic_types, icons: config.icons || {} };
           setHierarchyConfig(previous => previous &&
-            recordsEqual(previous.levels, next.levels) && recordsEqual(previous.icons ?? {}, next.icons)
+            recordsEqual(previous.levels, next.levels) && recordsEqual(previous.icons ?? {}, next.icons) &&
+            listsEqual(previous.strategicTypes, next.strategicTypes)
             ? previous : next);
         }
       } catch (err) {
@@ -632,7 +635,7 @@ export function GraphView({
         const clustered = prepareClusteredGraphForReactFlow(
           visibleNodes,
           data.edges,
-          hierarchyConfig.levels,
+          hierarchyConfig,
           expansionState
         );
         

@@ -286,7 +286,9 @@ impl<S: IssueStore> ProfileOps<'_, S> {
     /// scaffold publication.
     ///
     /// Called after the scaffold is published, so optional Git host state
-    /// remains outside repository publication.
+    /// remains outside repository publication. Returns no identity outside
+    /// Git or when `HEAD` names no commit; the identity is created on first use
+    /// once a commit exists.
     pub fn initialize_worktree_identity(
         &self,
         paths: &crate::storage::worktree_paths::WorktreePaths,
@@ -300,12 +302,14 @@ impl<S: IssueStore> ProfileOps<'_, S> {
             return Ok((None, Vec::new()));
         }
 
-        let branch = paths
+        let Some(branch) = paths
             .git()
             .and_then(|git| git.head().ok())
             .flatten()
             .map(|head| head.branch_label().to_owned())
-            .unwrap_or_else(|| "main".to_string());
+        else {
+            return Ok((None, Vec::new()));
+        };
 
         // Create or update worktree identity
         // This handles copied files in git worktrees automatically
@@ -531,7 +535,7 @@ mod tests {
     }
 
     #[test]
-    fn test_initialize_worktree_identity_records_main_for_unborn_trunk() {
+    fn test_initialize_worktree_identity_records_no_identity_for_unborn_head() {
         let repo = TempDir::new().unwrap();
         let git = crate::test_harness::git::GitRepository::init(repo.path());
         git.git(&["branch", "--move", "trunk"]);
@@ -542,15 +546,14 @@ mod tests {
             repo.path(),
         )
         .unwrap();
-        let identity = file_executor(repo.path())
+        let (identity, warnings) = file_executor(repo.path())
             .unwrap()
             .profiles()
             .initialize_worktree_identity(&paths)
-            .unwrap()
-            .0
             .unwrap();
 
-        assert_eq!(identity.branch, "main");
+        assert!(identity.is_none());
+        assert!(warnings.is_empty());
     }
 
     /// Count each apply's own pre-commit check, the one boundary every

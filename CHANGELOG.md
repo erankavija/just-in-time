@@ -93,6 +93,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `.jit/config/gate-presets/<name>.toml` with `name`, `description` and `gates`
   keys; a `.json` file in that directory no longer loads. Rewrite an existing
   JSON preset as TOML, then run `jit validate`.
+
+- **Reverse-dependency depth counts breadth-first distance.** `graph rdeps --depth N`
+  now includes every dependent within distance `N`, so it can list more dependents
+  when a longer discovery path previously hid a shorter one.
+
+- **A dependency cycle error names the cycle.** `jit validate` and `jit dep add`
+  report `Dependency cycle: a → b → a`, listing every issue on the cycle in
+  order, and the `CYCLE_DETECTED` JSON error carries the ids under
+  `details.cycle`. Each rejected edge of a multi-target `jit dep add` names its
+  cycle in its `message`. The error code and exit status are unchanged.
+
 - **Each issue owns one document directory in the data root.** The directory
   is `<data root>/docs/<short-id>-<slug>`, or `<short-id>` alone, where the
   slug is chosen at creation (`jit issue create --slug`, batch entry `slug`) and
