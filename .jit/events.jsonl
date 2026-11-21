@@ -27382,6 +27382,11 @@
 {"gate_key":"code-review","id":"d16c97e6-7867-4267-8ac6-9a865b0a8a87","issue_id":"e883614b-b350-4ee9-bf78-ea4464d3cbc0","timestamp":"2026-11-21T22:31:46.483272137Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"df50b9cf-427d-4268-a993-9eaa0a43b845","issue_id":"e883614b-b350-4ee9-bf78-ea4464d3cbc0","timestamp":"2026-11-21T22:31:52.906437789Z","to":"done","type":"issue_state_changed"}
 {"id":"705800b0-d1b7-4e6d-8d89-7e03866a2cf6","issue_id":"e883614b-b350-4ee9-bf78-ea4464d3cbc0","timestamp":"2026-11-21T22:31:52.906437789Z","type":"issue_completed"}
+{"from":"ready","id":"e18e5734-14ed-4a53-8ea3-18cd6393f339","issue_id":"cd1da611-c869-4d7b-968e-4ea20ff4481f","timestamp":"2026-11-21T22:31:59.916826918Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:graph-lead","id":"d2d29e58-aa8d-4d2a-977a-001e5ded0f80","issue_id":"cd1da611-c869-4d7b-968e-4ea20ff4481f","timestamp":"2026-11-21T22:31:59.916826918Z","type":"issue_claimed"}
 {"gate_key":"code-review","id":"027f0bd7-05c7-4678-932a-07dd52b2c452","issue_id":"ea1745ee-1167-432c-bc17-774f37a99bca","timestamp":"2026-11-21T22:33:32.899414738Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"20a9aeab-5316-4887-a23f-0f40d7ee12d5","issue_id":"ea1745ee-1167-432c-bc17-774f37a99bca","timestamp":"2026-11-21T22:33:39.361374979Z","to":"done","type":"issue_state_changed"}
 {"id":"741a9464-d15b-4a54-bc23-6bed8df0073d","issue_id":"ea1745ee-1167-432c-bc17-774f37a99bca","timestamp":"2026-11-21T22:33:39.361374979Z","type":"issue_completed"}
+{"id":"8c518333-0062-4326-959d-e35468ac8ead","paths":[".jit/.gitignore"],"timestamp":"2026-11-21T22:34:50.010628926Z","type":"files_published"}
+{"id":"583319d9-e647-4e6d-bdbd-e723589ac34f","issue_id":"68a10bf1-0fc7-48b9-90d6-3ada23214811","priority":"normal","timestamp":"2026-11-21T22:34:58.402834045Z","title":"Initialization leaves no stageable lock file at the worktree root","type":"issue_created"}
+{"fields":["dependencies"],"id":"7452efdd-2138-41ad-be76-f16b7c2be154","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-21T22:34:58.544552158Z","type":"issue_updated","updated_by":"dependency-add"}
