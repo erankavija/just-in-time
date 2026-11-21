@@ -220,9 +220,11 @@ fn test_cli_dep_add_cycle_failure_does_not_suppress_sibling_redundancy() {
     let out = cli.command(["dep", "add", &a, &d, &c]).output().unwrap();
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
+    // The edge check searches from D, so the cycle A -> D closes reads D, A, D.
+    let cycle_message = format!("Dependency cycle: {d} → {a} → {d}");
     assert!(
-        stderr.contains(&d[..8]),
-        "the cycle edge (D) must be named: {stderr}"
+        stderr.contains(&cycle_message),
+        "the cycle edge (D) must name its cycle: {stderr}"
     );
     assert!(
         stderr.contains(&c[..8]),
@@ -239,12 +241,20 @@ fn test_cli_dep_add_cycle_failure_does_not_suppress_sibling_redundancy() {
 
     let rejected = json["error"]["details"]["rejected"].as_array().unwrap();
     assert_eq!(rejected.len(), 2, "both edges must be named: {rejected:?}");
-    let by_to: std::collections::HashMap<&str, &str> = rejected
+    let by_to: std::collections::HashMap<&str, (&str, &str)> = rejected
         .iter()
-        .map(|r| (r["to"].as_str().unwrap(), r["code"].as_str().unwrap()))
+        .map(|r| {
+            (
+                r["to"].as_str().unwrap(),
+                (r["code"].as_str().unwrap(), r["message"].as_str().unwrap()),
+            )
+        })
         .collect();
-    assert_eq!(by_to.get(d.as_str()), Some(&"CYCLE_DETECTED"));
-    assert_eq!(by_to.get(c.as_str()), Some(&"VALIDATION_FAILED"));
+    assert_eq!(
+        by_to.get(d.as_str()),
+        Some(&("CYCLE_DETECTED", cycle_message.as_str()))
+    );
+    assert_eq!(by_to[c.as_str()].0, "VALIDATION_FAILED");
 }
 
 /// A too-short id prefix in either `dep add` position is refused as an invalid
