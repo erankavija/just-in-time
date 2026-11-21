@@ -1,7 +1,7 @@
 # Handoff: Run graph queries on one traversal, one cycle detector and one reverse index (16c53cc2), session 2
 
 **Date:** 2026-11-21
-**Prior handoffs:** dev/active/16c53cc2-graph-engine/handoff.md
+**Prior handoffs:** .jit/docs/16c53cc2-graph-engine/handoff.md
 
 ## Current state
 
@@ -27,9 +27,9 @@
 - A Codex worker stops at any file outside the issue's footprint; the brief must pre-authorize minimal caller edits.
 - The code reviewer fails hidden superlinear work (per-call sorts, `Vec::contains` in loops) and test oracles that re-prove a property owned elsewhere.
 - Never kill a running cargo; on `free 0` in `/tmp/cargo-pool-1000/log` with low load, tell the steward.
-- 47f1f24a will move `dev/active/16c53cc2-graph-engine` under `.jit/docs/`; the steward relays a freeze first. New documents go to `jit doc dir <id>`.
+- 47f1f24a will move `.jit/docs/16c53cc2-graph-engine` under `.jit/docs/`; the steward relays a freeze first. New documents go to `jit doc dir <id>`.
 - Pool worktrees: graph-w1..w4 under /mnt/nvme/jit/agents/worktrees; agent-25b58c05 holds the merged 5d151a98 branch.
 
 ## References
 
-- Plan, investigation, progress.json: dev/active/16c53cc2-graph-engine/
+- Plan, investigation, progress.json: .jit/docs/16c53cc2-graph-engine/

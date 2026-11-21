@@ -1,7 +1,7 @@
 {
   "epic_id": "16c53cc2-f324-4e1e-8881-039bce61d96d",
   "epic_short_id": "16c53cc2",
-  "current_wave": 3,
+  "current_wave": 4,
   "waves": [
     {
       "wave_number": 1,
@@ -63,7 +63,7 @@
           "short_id": "bf55e731",
           "key": "linear-transitive-reduction",
           "title": "Transitive reduction from one per-node walk with a shared visited set",
-          "status": "worker done (Astra); wip commit on worktree-agent-bf55e731 in graph-w1, unreviewed, not rebased, no gates"
+          "status": "done"
         }
       ]
     },
@@ -75,7 +75,7 @@
           "short_id": "7a794c55",
           "key": "incremental-dependency-add",
           "title": "Dependency addition checks only the edges the new edge affects",
-          "status": "pending"
+          "status": "blocked on steward: REQ-01 walk budget one walk short (Astra counterexample); worker changed nothing"
         }
       ]
     },
@@ -102,7 +102,9 @@
     "2026-11-21 steward notice: session just-in-time-b4 ended; a69e3988 not on main. 4827ea01 lands when its gates pass without waiting on a69e3988; pre-merge notice goes to the steward (just-in-time-af). Keep jit validate and cli.rs edits minimal.",
     "2026-11-21 host cargo pool exhausted; steward reset it 02:53 (owner-approved). On recurrence report to steward, never restart the daemon; never kill a running cargo.",
     "2026-11-21 25b58c05: REQ-05 G9 and REQ-09 amended by steward (d2f9464d7). Third code-review failure on REQ-10 exit-75 classification escalated; awaiting steward choice (one more rework recommended).",
-    "2026-11-21 5d151a98: branch landed 9918723ef with the issue held open; REQ-08 verdict and REQ-09 wait for the owner (steward takes option 1 to the owner). No cost-slope gate on any issue; DEC-16 waits. Code-review gate for 5d151a98 runs once after the owner rules."
+    "2026-11-21 5d151a98: branch landed 9918723ef with the issue held open; REQ-08 verdict and REQ-09 wait for the owner (steward takes option 1 to the owner). No cost-slope gate on any issue; DEC-16 waits. Code-review gate for 5d151a98 runs once after the owner rules.",
+    "2026-11-21 7a794c55 REQ-01: prescribed walks (ancestors of u, descendants of each v_j) cannot decide rule (a); recommended adding one walk over desc(u) (k+2 walks). Awaiting steward approval.",
+    "2026-11-21 document move 47f1f24a landed (06600265f): epic documents now in .jit/docs/16c53cc2-graph-engine; jit validate baseline is 0 warnings."
   ],
   "rework_counts": {
     "4827ea01": 1,
@@ -120,7 +122,6 @@
     "Pool grew to graph-w4 for the 3788798d rework while graph-w3 holds 466b103b.",
     "gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed failed once in the 3788798d cargo-ci gate under host load (5 workers); timing-sensitive, outside this epic. Rerun before treating a cargo-ci failure on it as a verdict; report to steward if it repeats.",
     "Main-tree lock (steward protocol 2026-11-21): L=/home/vkaskivuo/Projects/just-in-time/.git/main-tree.lock. Gate evaluations and cargo on the main checkout run under `flock -s L`; git merge, rebase, reset or fix-up commits touching tracked source run under `flock -x L`. Tracker-only .jit commits need no lock. Hold the lock only around the command. A compile error in a file the change did not touch is the merge race: rerun under the lock.",
-    "47f1f24a (epic bba2903f) will move dev/active/16c53cc2-graph-engine to .jit/docs/<short-id>-<slug>/. New documents go to `jit doc dir <id>`; steward relays a freeze on dev/ commits before the landing; re-resolve paths afterwards.",
     "8fe33d1d code-review advisory (non-blocking): redundant comment `// Collect the flat occurrence IDs.` at crates/jit/tests/cli_query_graph/graph_depth_tests.rs:53 (@/inv/essential-code-prose). Remove in the next task that touches the file or in the evidence task.",
     "8fe33d1d: the 100k-chain harness test took over 6 s (the integration slow period) under host load 24; about 3.9 s quiet. Watch under the test-timing gate."
   ],
@@ -197,6 +198,14 @@
       "model": "gpt-6.2-astra",
       "effort": "xhigh",
       "reason": "algorithmic: rank-bounded reduction and its exactness proptest (owner tier directive)"
+    },
+    {
+      "issue": "7a794c55",
+      "worktree": "graph-w1",
+      "vendor": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "xhigh",
+      "reason": "algorithmic: affected-edge rule and its property test"
     }
   ],
   "stories": {
