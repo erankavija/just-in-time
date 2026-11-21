@@ -483,9 +483,10 @@ Each of these spawns the compiled `jit` binary, once or several times in the sam
 report of the same drift), to pack, apply, validate, or repair a profile package on disk.
 `test_profile_pack_and_add_carry_a_package_at_the_model_limits` carries the packaging
 fixture at its model limits directly through the CLI; the rest of this table pays the same
-durable-publication machinery at smaller scale, often several times per test. Publication
-cost at repository scale is measured by [`scripts/benchmark-mutation-cost.sh`](../scripts/benchmark-mutation-cost.sh);
-its committed run is [dev/benchmarks/publication-cost-722878d4/](benchmarks/publication-cost-722878d4/README.md).
+durable-publication machinery at smaller scale, often several times per test. How
+publication cost grows with repository scale is gated by
+[`scripts/benchmark-cost-slope.sh`](../scripts/benchmark-cost-slope.sh)
+([dev/benchmarks/cost-slope/](benchmarks/cost-slope/README.md)).
 
 | Test | Warm (ms) |
 | --- | ---: |

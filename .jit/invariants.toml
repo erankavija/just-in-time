@@ -133,7 +133,8 @@ enforced-by = "@/gate/docs-mechanical"
 [[invariants]]
 id = "history-independent-cost"
 statement = "A command's cost is bounded by the records of the keys it names, never by project history; graph work is linear in the graph visited."
-kind = "advisory"
+kind = "enforced"
+enforced-by = "@/gate/cost-slope"
 
 [[invariants]]
 id = "one-computation"

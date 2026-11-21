@@ -16,6 +16,8 @@ scripts/benchmark-cost-slope.sh --binary PATH        # measure a prebuilt binary
 scripts/benchmark-cost-slope.sh --write-baseline     # tighten the enforced set at this commit
 ```
 
+The `cost-slope` gate (`@/gate/cost-slope`) runs the first form and passes exactly when it exits 0.
+
 The verdict document goes to stdout (or `--out FILE`); one line per scenario and the build time and
 post-build runtime go to stderr. Without `--binary` the harness runs
 `cargo build --release --locked -p jit` under no host lock, and its runtime is measured from the end
@@ -124,6 +126,58 @@ Post-build runtime over the five runs was 67.5–70.1 s at 1-minute load 2.9–4
 5.6 s of it (built in parallel). The graph scenarios dominate: G1 `dep add` alone reaches 3.5 s at
 10N and G1b, G3, G5, G9 and G10 about 1–1.5 s each, per run, over the repeats and warm-up. The cost
 of the paths epic 16c53cc2 owns, not fixture generation or the history axes, keeps the run above 45 s.
+
+### Gate runtime (jit:5d151a98)
+
+Measured 2026-11-21 on this host at commit `22616b0bb` with this change's working tree (binary sha256
+prefix `42ce41e6dcdb76bb`), by timing `./scripts/benchmark-cost-slope.sh`, the gate's command, from
+start to exit. Other agents' builds and two `cargo-ci` runs in other worktrees held the 1-minute
+load at 13–28 throughout.
+
+| Target | Build (probe + `jit` release build) | Post-build runtime | Wall clock | Load before → after |
+|---|---|---|---|---|
+| warm (`target/`, release binary current) | 0.5 s | 116.3 s | 116.9 s | 15.9 → 24.1 |
+| cold (empty `CARGO_TARGET_DIR`) | 41.8 s | 102.1 s | 144.0 s | 12.9 → 16.8 |
+
+The warm gate takes 117 s, within the 180 s budget. The gate's 900 s timeout admits the cold
+run about six times over.
+
+## Load independence (jit:5d151a98)
+
+Two full runs of the gate's command on the warm target and the same binary, same day:
+
+- **Quiet:** the warm run above; no run of this worktree's own was active, other agents' builds
+  were (load 15.9 → 24.1).
+- **Loaded:** started 45 s after `./scripts/cargo-ci.sh` in this worktree, which ran clippy and the
+  workspace suite for the whole harness run and passed (load 22.9 → 27.8; runtime 133.6 s).
+
+| Enforced scenarios | Gated metric | Quiet ratio (repeat spread at N + 10N) | Loaded ratio | Verdict quiet / loaded |
+|---|---|---|---|---|
+| all 24 history scenarios | `rchar` | 1.0000–1.0001 (0, one scenario 0.0014) | identical to quiet in every scenario | pass / pass |
+| G2 `query available` | instructions | 7.7818 (0.0013) | 7.8042 (+0.29 %) | pass / pass |
+| G7 `graph rdeps` | instructions | 8.6928 (0.0010) | 8.6687 (−0.28 %) | pass / pass |
+
+Every enforced scenario keeps its verdict and every reported one stays failing (G1, G1b, G3–G6,
+G8–G10). The history ratios are identical. G2 and G7 move by 0.28–0.29 %, two to three times the
+quiet run's own repeat spread, so they are not within it.
+
+That gap comes from regenerating the fixture, not from load. Each run builds new fixtures with fresh
+issue ids, and the instruction count at N differs between fixtures by up to 1 % while repeats on one
+fixture differ by at most 0.13 %. Eight more runs of G2 and G7 alone (the helper with a two-scenario
+`--baseline`) show this, four at the background load and four beside 24 busy loops at normal
+priority:
+
+| Condition (1-minute load) | G2 ratios | G7 ratios | Repeat spread per run |
+|---|---|---|---|
+| background (31–39) | 7.7689, 7.7935, 7.8059, 7.8098 | 8.6528, 8.6804, 8.6886, 8.6961 | ≤ 0.0013 per size |
+| 24 busy loops (32–35) | 7.7459, 7.7775, 7.8207, 7.8284 | 8.6455, 8.6502, 8.6738, 8.7039 | ≤ 0.0013 per size |
+
+Under either condition, the spread from one run to the next (G2 0.53 % and 1.07 %, G7 0.50 % and
+0.67 %) exceeds a single run's repeat spread. The loaded full run lies inside the range of the
+unloaded runs. Five baseline runs at load 3–4 show the same range (G2 7.6689–7.7049, see "Stable
+scenario ids over regenerated fixtures"). The verdict is load-independent: the nearest enforced
+ratio, 7.83, is 22 % below its threshold. A gated ratio matches the quiet run's repeat spread only
+on the quiet run's own fixture.
 
 ## Recorded failures and tightening
 
