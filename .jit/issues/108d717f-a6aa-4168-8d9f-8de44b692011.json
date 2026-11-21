@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:graph-lead",
+  "claimed_at": "2026-11-21T23:49:22.508042402Z",
   "context": {},
   "created_at": "2026-11-21T23:44:10.426906126Z",
   "dependencies": [
@@ -29,7 +30,7 @@
     "satisfies:a03fc676/REQ-06"
   ],
   "priority": "high",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Gate status reports each required gate's latest run in the history envelope",
-  "updated_at": "2026-11-21T23:48:00.783962927Z"
+  "updated_at": "2026-11-21T23:49:22.508042402Z"
 }

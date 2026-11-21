@@ -1,0 +1,25 @@
+{
+  "container": "a03fc676",
+  "lead": "agent:graph-lead",
+  "started_at": "2026-11-22",
+  "waves": [
+    {
+      "wave": 1,
+      "issues": ["38269d11", "108d717f", "f84a2163", "27edc1be"],
+      "note": "Independent tasks; all edit cli.rs, output.rs and docs/reference/cli-commands.md in their own command's sections, so each runs in its own worktree and rebases at landing. f84a2163 starts after a450fe06 (shares dispatch/issue.rs); 27edc1be starts when graph-w1 is free."
+    },
+    {
+      "wave": 2,
+      "issues": ["ee24f130"],
+      "note": "Depends on 27edc1be (edge-write-rule)."
+    }
+  ],
+  "dispatches": [
+    {"issue": "38269d11", "worktree": "graph-w3", "vendor": "claude", "model": "opus", "reason": "message design against literal criteria"},
+    {"issue": "108d717f", "worktree": "graph-w4", "vendor": "codex", "model": "gpt-6.1-sol", "effort": "high", "reason": "contract change with a listed footprint"}
+  ],
+  "escalations": [],
+  "surfaced_pitfalls": [
+    "108d717f changes the JSON that contrib/gates/ai-review-ancestry.py parses; the code-review gate runs that script with the jit on PATH, so the steward reinstalls jit under the lock before this task's gates run."
+  ]
+}

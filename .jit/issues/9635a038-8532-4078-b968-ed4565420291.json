@@ -11,7 +11,14 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "b03f3f65-96a3-4267-9cb1-18d77d4af029",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:49:16.786238950Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "9635a038-8532-4078-b968-ed4565420291",
   "labels": [
     "type:bug",
@@ -20,5 +27,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Help output prints each example invocation on its own line",
-  "updated_at": "2026-11-21T23:35:46.543408923Z"
+  "updated_at": "2026-11-21T23:49:16.786238950Z"
 }
