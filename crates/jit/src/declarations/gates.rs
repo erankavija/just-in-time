@@ -210,40 +210,27 @@ fn malformed_entry(text: &str) -> Option<GateDeclarationError> {
 
 /// A TOML syntax error located by line and column and, when it falls inside
 /// a `[[gates]]` entry's body, by that entry's key, else its 1-based position.
+///
+/// The entry comes from parsing the longest prefix that ends at a line start
+/// before the error, so text inside strings and arrays is never read as a
+/// table header.
 fn syntax_error(text: &str, error: &toml::de::Error) -> GateDeclarationError {
     let offset = error
         .span()
         .map_or(text.len(), |span| span.start.min(text.len()));
     let before = &text[..offset];
     let line_start = before.rfind('\n').map_or(0, |index| index + 1);
-    let preceding = text[..line_start].lines().collect::<Vec<_>>();
-    let headers = preceding
-        .iter()
-        .enumerate()
-        .filter_map(|(index, line)| table_header(line).map(|header| (index, header)))
-        .collect::<Vec<_>>();
-    let on_header = table_header(text[line_start..].lines().next().unwrap_or_default()).is_some();
-    let entry = headers
-        .last()
-        .filter(|_| !on_header)
-        .filter(|(_, header)| {
-            header == "[gates]" || header.starts_with("gates.") || header.starts_with("[gates.")
+    let entry = (0..=line_start)
+        .rev()
+        .filter(|&start| start == 0 || text.as_bytes()[start - 1] == b'\n')
+        .find_map(|start| {
+            let document = text[..start].parse::<toml_edit::DocumentMut>().ok()?;
+            Some((start, document))
         })
-        .and_then(|_| {
-            let position = headers
-                .iter()
-                .filter(|(_, header)| header == "[gates]")
-                .count();
-            let (start, _) = headers
-                .iter()
-                .rev()
-                .find(|(_, header)| header == "[gates]")?;
-            let key = preceding[start + 1..]
-                .iter()
-                .take_while(|line| table_header(line).is_none())
-                .find_map(|line| entry_key(line));
-            Some(key.map_or_else(|| format!("#{position}"), |key| format!("'{key}'")))
-        });
+        .filter(|(start, _)| {
+            *start < line_start || !text[line_start..].trim_start().starts_with('[')
+        })
+        .and_then(|(_, document)| enclosing_entry(&document));
     GateDeclarationError::Syntax {
         entry,
         line: before.matches('\n').count() + 1,
@@ -252,30 +239,44 @@ fn syntax_error(text: &str, error: &toml::de::Error) -> GateDeclarationError {
     }
 }
 
-/// The header name of a table line: `gates.checker` for `[gates.checker]`,
-/// `[gates]` for the array-of-tables header `[[gates]]`.
-fn table_header(line: &str) -> Option<String> {
-    let line = line.trim();
-    let name = |inner: &str| inner.split_whitespace().collect::<String>();
-    line.strip_prefix("[[")
-        .and_then(|rest| rest.split_once("]]"))
-        .map(|(inner, _)| format!("[{}]", name(inner)))
-        .or_else(|| {
-            line.strip_prefix('[')
-                .and_then(|rest| rest.split_once(']'))
-                .map(|(inner, _)| name(inner))
-        })
+/// The `[[gates]]` entry holding the document's last table header, by key,
+/// else by 1-based position.
+fn enclosing_entry(document: &toml_edit::DocumentMut) -> Option<String> {
+    let (position, index, entry) = document
+        .get("gates")?
+        .as_array_of_tables()?
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entry)| Some((last_header(entry)?, index, entry)))
+        .max_by_key(|(position, ..)| *position)?;
+    let later_table = document
+        .iter()
+        .filter(|(key, _)| *key != "gates")
+        .filter_map(|(_, item)| last_item_header(item))
+        .any(|other| other > position);
+    (!later_table).then(|| {
+        entry
+            .get("key")
+            .and_then(toml_edit::Item::as_str)
+            .map_or_else(|| format!("#{}", index + 1), |key| format!("'{key}'"))
+    })
 }
 
-/// The string value of a `key = "..."` line.
-fn entry_key(line: &str) -> Option<&str> {
-    let (name, value) = line.split_once('=')?;
-    (name.trim() == "key").then_some(())?;
-    let value = value.trim();
-    value
-        .strip_prefix('"')
-        .and_then(|rest| rest.split_once('"'))
-        .map(|(key, _)| key)
+/// The document position of the last table header within a table.
+fn last_header(table: &toml_edit::Table) -> Option<usize> {
+    table
+        .position()
+        .into_iter()
+        .chain(table.iter().filter_map(|(_, item)| last_item_header(item)))
+        .max()
+}
+
+fn last_item_header(item: &toml_edit::Item) -> Option<usize> {
+    match item {
+        toml_edit::Item::Table(table) => last_header(table),
+        toml_edit::Item::ArrayOfTables(tables) => tables.iter().filter_map(last_header).max(),
+        _ => None,
+    }
 }
 
 /// Serialize a registry as deterministic TOML for a new document; reserved
@@ -416,6 +417,14 @@ mod tests {
             ),
             (format!("version = = 1\n{valid}"), None, 1),
             (format!("{valid}[[gates]\n"), None, 7),
+            (
+                format!(
+                    "{valid}[[gates]]\nkey = \"shell\"\n[gates.checker]\n\
+                     command = \"\"\"\n[ -f x ]\n\"\"\"\ntimeout_seconds = = 1\n"
+                ),
+                Some("'shell'"),
+                13,
+            ),
         ] {
             let error = parse_gate_registry(text.as_bytes()).unwrap_err();
             let GateDeclarationError::Syntax {
