@@ -295,8 +295,8 @@ fn test_issue_create_rejects_a_slug_that_is_not_lowercase_kebab_and_writes_nothi
     assert_eq!(repo.run_json(["issue", "list"]).unwrap()["count"], before);
 }
 
-#[test]
-fn test_issue_create_missing_container_slug_reports_the_validation_error_as_json() {
+/// A repository whose one template brackets type `bundle`.
+fn repository_with_breakable_bundle() -> JitCli {
     let repo = JitCli::initialised().unwrap();
     std::fs::write(
         repo.root().join(".jit/templates.toml"),
@@ -310,15 +310,52 @@ type = "action"
 "#,
     )
     .unwrap();
-    let output = repo
-        .command(["issue", "create", "Container", "--type", "bundle", "--json"])
+    repo
+}
+
+/// The human `Error:` line and the JSON error message of one failing command.
+fn human_and_json_errors(repo: &JitCli, args: &[&str]) -> (String, String) {
+    let human = repo.command(args).output().unwrap();
+    assert!(!human.status.success(), "{human:?}");
+    let json = repo
+        .command(args.iter().copied().chain(["--json"]))
         .output()
         .unwrap();
-    let failure: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert!(!output.status.success());
-    let message = failure["error"]["message"].as_str().unwrap();
-    assert!(
-        message.contains("bundle") && message.contains("no slug"),
-        "{message}"
-    );
+    assert!(!json.status.success(), "{json:?}");
+    let failure: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    (
+        String::from_utf8_lossy(&human.stderr).into_owned(),
+        failure["error"]["message"].as_str().unwrap().to_owned(),
+    )
+}
+
+#[test]
+fn test_issue_create_missing_container_slug_error_names_the_slug_option_in_human_and_json() {
+    let repo = repository_with_breakable_bundle();
+    let (human, json) =
+        human_and_json_errors(&repo, &["issue", "create", "Container", "--type", "bundle"]);
+    for message in [human, json] {
+        assert!(
+            message.contains("bundle")
+                && message.contains("--slug <slug>")
+                && message.contains("lowercase kebab-case"),
+            "{message}"
+        );
+    }
+}
+
+#[test]
+fn test_issue_update_to_breakable_type_error_names_the_creation_slug_option_in_human_and_json() {
+    let repo = repository_with_breakable_bundle();
+    let slugless = repo.create_issue(["Bare", "--type", "action"]).unwrap();
+    let (human, json) =
+        human_and_json_errors(&repo, &["issue", "update", &slugless, "--type", "bundle"]);
+    for message in [human, json] {
+        assert!(
+            message.contains("jit issue create --slug <slug>")
+                && message.contains("lowercase kebab-case")
+                && message.contains("created without one"),
+            "{message}"
+        );
+    }
 }

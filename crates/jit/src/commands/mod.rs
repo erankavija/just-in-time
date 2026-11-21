@@ -1856,8 +1856,7 @@ fn derive_field_update(
         crate::domain::issue_documents::validate_container_slug(
             &issue,
             &evidence.graph.declarations.config().templates,
-        )
-        .map_err(|error| crate::errors::ValidationFailedError::new(error.to_string()))?;
+        )?;
     }
     let mut changed_fields = Vec::new();
     if issue.title != original.title {
@@ -2976,8 +2975,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             crate::domain::issue_documents::validate_container_slug(
                 &final_draft,
                 &declarations.config().templates,
-            )
-            .map_err(|error| crate::errors::ValidationFailedError::new(error.to_string()))?;
+            )?;
             if explicit_type {
                 let repo_format = declarations.config().content_format();
                 let evaluation = crate::validation::evaluate_local(
