@@ -79,6 +79,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   archival path configuration, evidence records and the archival execution event.
   These capabilities have no replacement. Issue documents stay at their stable paths;
   the `Archived` lifecycle state remains available for listing visibility.
+  An existing `.jit/events.jsonl` carrying `artifact_archive_executed` must drop
+  those lines with `grep -v '"type":"artifact_archive_executed"'`.
 
 ### Added
 
@@ -88,6 +90,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   See [Keep the Tracker Store in Its Own Git Repository](docs/how-to/separate-store-repository.md).
 
 ### Changed
+
+- **Dependency output is a flat occurrence list.** `jit graph deps --json`
+  replaces nested `children` with preorder entries carrying `parent` indices,
+  `level`, `reference` and `shared` flags; `count` counts all occurrences.
+  Human output shows `[level N]` at every depth with indentation capped at
+  12 spaces. Unlimited dependency chains can be built, summarized, serialized
+  and rendered without recursion.
 
 - **Gate presets are TOML files.** Each preset is
   `.jit/config/gate-presets/<name>.toml` with `name`, `description` and `gates`

@@ -181,9 +181,12 @@ unique = false
 examples = ["epic:auth", "epic:docs"]
 ```
 
-Declare label namespaces (taxonomy: `description`, `unique`, `examples`). The
-registry drives the `namespace-registry` and `namespace-unique-<ns>`
-rules. Allowed-value enums, value patterns, and required-ness are NOT configured
+Declare label namespaces (taxonomy: `description`, `unique`, `examples`,
+and an optional `role`). The registry drives the `namespace-registry` and
+`namespace-unique-<ns>` rules. `role` names the engine operation that records
+labels in the namespace; its one accepted value, `rejection-reason`, makes the
+namespace hold the label `jit issue reject --reason` records, and at most one
+namespace may declare it. Any other value is a configuration error. Allowed-value enums, value patterns, and required-ness are NOT configured
 here — author them as rules in `.jit/rules.toml`.
 
 Omit the table and the registry is empty: neither rule is written, so no rule or
@@ -292,6 +295,20 @@ document directory the container owns
 `doc = "{container.dir}/plan.md"` names the plan inside the container's own
 directory with the filename naming the document alone.
 `jit doc dir <container>` prints the directory the token resolves to.
+
+#### Node interpolation tokens
+
+A node's `description`, `labels`, and `doc` interpolate these tokens; any other
+`{...}` text is left verbatim.
+
+| Token | Expands to |
+|-------|------------|
+| `{container.id}` | The container's full id. |
+| `{container.short_id}` | The container's short id. |
+| `{container.title}` | The container's title. |
+| `{container.criteria}` | The container's items of every `scope = "issue"` item kind that declares at least one marker: each kind's declared `section` is scanned, and a top-level list entry is kept when it begins with one of that kind's `markers` and contains a match of its `id-pattern`. Each item is its source text, one per line, in the order the items appear in the container description. Empty when no such kind is declared. |
+| `{container.dir}` | The document directory the container owns. |
+| `{doc}` | The node's interpolated `doc` path (in `description` and `labels`). |
 
 ### Rule selectors (`.jit/rules.toml` `when`)
 

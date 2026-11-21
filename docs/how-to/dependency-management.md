@@ -131,15 +131,18 @@ jit graph deps <issue-id> --depth 2
 # View all transitive dependencies (entire chain)
 jit graph deps <issue-id> --depth 0
 
-# Example output with tree structure (each issue shows its state in brackets):
+# Example output (level numbers preserve depth when indentation is capped):
 # Dependencies of abc123 (depth 2):
-#   Summary: 2/5 complete
+#   Summary: 2/4 complete
 #
-#   def456 - Implement feature X [ready]
-#   ├─ ghi789 - Add tests [ready]
-#   └─ jkl012 - Update docs [done]
-#   mno345 - Fix bug Y [done]
+#   [level 1] def456 - Implement feature X [ready]
+#     [level 2] ghi789 - Add tests [ready]
+#     [level 2] jkl012 - Update docs [done]
+#   [level 1] mno345 - Fix bug Y [done]
 ```
+
+The [CLI reference](../reference/cli-commands.md#jit-graph-deps) describes the
+flat JSON occurrence list and the human indentation rule.
 
 ## Avoid Circular Dependencies
 
@@ -417,9 +420,9 @@ jit graph deps <issue-id> --depth 0
 # Dependencies of abc123 (all transitive):
 #   Summary: 1/3 complete
 #
-#   def456 - Database migration [done]
-#   xyz789 - API implementation [ready]
-#   └─ qrs012 - Schema definition [ready]
+#   [level 1] def456 - Database migration [done]
+#   [level 1] xyz789 - API implementation [ready]
+#     [level 2] qrs012 - Schema definition [ready]
 ```
 
 ### Identify Downstream Dependents

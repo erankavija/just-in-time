@@ -1584,7 +1584,7 @@ pub struct StoreComparison {
 
 #[cfg(test)]
 mod tests {
-    use crate::commands::DependencyTreeNode;
+    use crate::commands::DependencyOccurrence;
     use crate::domain::GateStatus;
     /// REQ-05: the machine-readable status of a reused verdict is
     /// distinguishable from a derived one and names the run behind it.
@@ -1815,7 +1815,7 @@ mod tests {
             labels: Vec::new(),
             archived_from: Some(State::Done),
         };
-        let node = DependencyTreeNode::from_minimal(&issue, 1);
+        let node = DependencyOccurrence::from_minimal(&issue, 1);
         assert_eq!(node.archived_from, Some(State::Done));
         let serialized = serde_json::to_value(&node).unwrap();
         assert_eq!(serialized["archived_from"], json!("done"));

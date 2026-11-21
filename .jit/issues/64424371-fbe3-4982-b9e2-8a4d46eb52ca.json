@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:graph-lead",
+  "claimed_at": "2026-11-21T01:52:42.710908638Z",
   "context": {},
   "created_at": "2026-11-11T00:37:08.286569056Z",
   "dependencies": [
@@ -9,6 +10,8 @@
   ],
   "description": "Aggregate the work that puts every walk over dependency edges in `crates/jit/src` on one breadth-first traversal primitive, makes the dependency tree non-recursive, and makes hierarchy nodes plain graph nodes.\n\n## Success Criteria\n\n- [hard] REQ-01: The graph module exposes one traversal primitive, parameterised by direction, depth bound and stop predicate. Reachability, transitive dependencies and dependents, shortest path, hierarchy closure and bracket scope derive from it, and no other walk over dependency edges remains in `crates/jit/src`.\n- [hard] REQ-02: `is_transitive` and `has_path_excluding_direct` are removed. Hierarchy nodes are graph nodes with only a type name added, and the `EdgeView` adapter is removed.\n- [hard] REQ-08: The transitive depends-on rule computes one dependency closure per source and tests every target against it. Shortest-path search builds its result path once, from a predecessor map.\n- [hard] REQ-05 (dependency tree): The dependency tree's unfolding and folding succeed on a 100,000-issue dependency chain without stack overflow.\n- [hard] REQ-11 (traversal): A property-based test over generated graphs proves once, at the graph layer, that traversal matches a reference closure in both directions.\n- [hard] REQ-12 (traversal): Consumers of the traversal test only their wiring.\n- [hard] REQ-06: Each graph builds its reverse-dependency index once. Direct dependents, transitive dependents and isolated nodes read that index, and isolated-node detection is $O(V+E)$; the completed task that delivered this is a dependency of this story.\n\n## Notes\n\n- REQ-08's first sentence already holds at `f172988ca`: `depends_on_target` (`crates/jit/src/validation/graph.rs:966-982`) makes one reach per source.\n- Package-graph walks in profile resolution also move onto the primitive, together with that module's cycle-detector change.",
   "documents": [],
+  "done_at": "2026-11-21T01:52:42.813101728Z",
+  "first_ready_at": "2026-11-21T01:52:23.502700789Z",
   "gates_required": [],
   "gates_status": {},
   "id": "64424371-fbe3-4982-b9e2-8a4d46eb52ca",
@@ -25,7 +28,7 @@
     "satisfies:16c53cc2/REQ-06"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "done",
   "title": "Graph queries derive from one breadth-first traversal",
-  "updated_at": "2026-11-11T00:37:29.214462785Z"
+  "updated_at": "2026-11-21T01:52:42.813101728Z"
 }

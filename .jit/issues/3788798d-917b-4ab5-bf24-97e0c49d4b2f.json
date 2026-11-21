@@ -8,6 +8,7 @@
   ],
   "description": "Make issue deletion find the deleted issue's dependents through the dependency graph's reverse index and derive their readiness from explicit changes, so that a deletion copies only the records it rewrites.\n\n## Background\n\n- `derive_issue_deletion` (`crates/jit/src/commands/issue.rs:456-513`) copies every issue except the target into `projected` (`:465-469`) and finds dependents with an `iter_mut` pass over the copy (`:470-478`). It then passes the copy to `derive_readiness_intents` (`commands/mod.rs:1633`), which builds an `IssueIndex` over it and, for the `Affected` scope, diffs the whole before and after sets (`derive_indexed_readiness_corrections`, `domain/queries.rs:590-615`).\n- `IssueIndex` (`domain/queries.rs:206`) holds the captured issues over a `DependencyGraph` whose reverse index answers dependents, and lets replaced records shadow captured ones (`replace`, `:258`). `derive_changed_readiness_corrections` (`:624`) derives corrections from explicit `(id, prior)` changes, bounded by their neighbourhoods; a removed issue is a change with no current record.\n- `derive_dependent_readiness` (`crates/jit/src/commands/mod.rs:1717-1735`) derives readiness intents for one replaced record over a captured index through `derive_changed_readiness_corrections`; it takes no removal and no second change.\n- Epic ea7c70e5's slope harness measures deletion with scenario G8, an `issue delete` whose dependent count grows with repository size.\n\n## Success Criteria\n\n- [hard] REQ-01: Deletion reads the deleted issue's dependents from the reverse index of a graph over the captured issues and copies only those records.\n- [hard] REQ-02: `derive_dependent_readiness` becomes one helper that takes several explicit changes of a captured index, removals included, and returns their readiness intents; no single-change variant remains beside it.\n- [hard] REQ-03: Readiness after a deletion derives from its explicit changes, the removed issue and each rewritten dependent, through that helper. No step of the deletion copies every captured record or finds dependents by scanning records.\n- [hard] REQ-04: Existing deletion tests pass with unchanged expectations: dependents lose the edge, dependents left unblocked are promoted through graph rules, and the recorded events are unchanged.\n- [hard] REQ-05: A harness test shows that deleting an issue with dependents publishes no update for issues that do not depend on it.\n\n## Notes\n\n- If the captured index cannot express a removed record, it gains that ability itself instead of a parallel overlay (@/inv/convention-convergence).\n- Cost is bounded by the dependents' records plus one index build over the capture (@/inv/history-independent-cost).\n- Line citations refer to commit `f172988ca`.",
   "documents": [],
+  "done_at": "2026-11-21T01:47:18.376020848Z",
   "first_ready_at": "2026-11-11T00:37:08.286569056Z",
   "gates_required": [
     "cargo-ci",
@@ -15,15 +16,15 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "c5fd38b5-7d21-483b-a821-f25a69849864",
-      "status": "failed",
-      "updated_at": "2026-11-21T01:25:43.884573947Z",
+      "run_id": "66ad67f9-224d-4bd0-a1e9-59c4785c1ebe",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:44:10.684286121Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "0f514273-c35f-45eb-8d25-84c43e4109c9",
-      "status": "failed",
-      "updated_at": "2026-11-21T01:29:07.513252658Z",
+      "run_id": "eb5e4de9-258d-40bc-82c6-761b27e4fc91",
+      "status": "passed",
+      "updated_at": "2026-11-21T01:46:58.238934385Z",
       "updated_by": "auto:executor"
     }
   },
@@ -40,7 +41,7 @@
     "satisfies:16c53cc2/REQ-07"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Issue deletion finds dependents through the reverse index",
-  "updated_at": "2026-11-21T01:29:07.513252658Z"
+  "updated_at": "2026-11-21T01:47:18.376020848Z"
 }

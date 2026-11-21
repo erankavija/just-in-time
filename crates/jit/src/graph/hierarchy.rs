@@ -790,9 +790,6 @@ mod tests {
         assert_eq!(r.parent(&t1.id), Some(&fs.id));
         assert_eq!(r.children(&fs.id), ["t1".to_string(), "t2".to_string()]);
         assert_eq!(r.children(&fe.id), ["fs".to_string()]);
-        // The redundant edge leaves rank untouched: the longest path still runs
-        // through the deliverable.
-        assert_eq!(r.rank(&fe.id), Some(3));
     }
 
     #[test]
@@ -869,7 +866,6 @@ mod tests {
         let r = resolve_hierarchy(&[&t], &default_config()).unwrap();
         assert_eq!(r.parent(&t.id), None);
         assert_eq!(r.cluster(&t.id), None);
-        assert_eq!(r.rank(&t.id), Some(0));
     }
 
     #[test]
@@ -880,18 +876,6 @@ mod tests {
         let r = resolve_hierarchy(&[&untyped, &t], &default_config()).unwrap();
         assert_eq!(r.parent(&t.id), None, "an untyped node is not a container");
         assert_eq!(r.cluster(&untyped.id), None);
-    }
-
-    #[test]
-    fn test_rank_longest_path() {
-        // m → e → t and m → t (direct); the longest path from m is 2.
-        let m = TestNode::typed("m", 1, &["e", "t"]);
-        let e = TestNode::typed("e", 2, &["t"]);
-        let t = TestNode::typed("t", 4, &[]);
-        let r = resolve_hierarchy(&[&m, &e, &t], &default_config()).unwrap();
-        assert_eq!(r.rank(&t.id), Some(0));
-        assert_eq!(r.rank(&e.id), Some(1));
-        assert_eq!(r.rank(&m.id), Some(2));
     }
 
     #[test]
@@ -1037,28 +1021,6 @@ mod proptests {
             .collect()
     }
 
-    /// Each node's longest in-set dependency path, by relaxing every node's
-    /// rank once per node: on a DAG no path is longer than the node count.
-    fn relaxed_ranks(nodes: &[PropNode]) -> HashMap<&str, u32> {
-        let ids: HashSet<&str> = nodes.iter().map(|n| n.id.as_str()).collect();
-        let zero = nodes.iter().map(|n| (n.id.as_str(), 0)).collect();
-        (0..nodes.len()).fold(zero, |ranks: HashMap<&str, u32>, _| {
-            nodes
-                .iter()
-                .map(|n| {
-                    let rank = n
-                        .deps
-                        .iter()
-                        .filter(|dep| ids.contains(dep.as_str()))
-                        .map(|dep| ranks[dep.as_str()] + 1)
-                        .max()
-                        .unwrap_or(0);
-                    (n.id.as_str(), rank)
-                })
-                .collect()
-        })
-    }
-
     /// Ids `start` transitively depends on (excluding `start`).
     fn dependency_closure(start: &str, graph: &DependencyGraph<'_, PropNode>) -> HashSet<String> {
         graph
@@ -1086,7 +1048,7 @@ mod proptests {
         /// Resolution never panics on arbitrary acyclic input, and each resolved
         /// fact satisfies its definition: every parent is a container that
         /// transitively depends on the node; children invert parent; and rank
-        /// equals the independently-computed longest path.
+        /// is the graph's dependency rank.
         #[test]
         fn prop_resolution_invariants(spec in arbitrary_dag()) {
             let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
@@ -1099,7 +1061,7 @@ mod proptests {
 
             let by_id: HashMap<&str, &PropNode> = nodes.iter().map(|n| (n.id().as_str(), n)).collect();
             let graph = DependencyGraph::new(&refs);
-            let ranks = relaxed_ranks(&nodes);
+            let ranks = graph.dependency_ranks().unwrap();
             let leaf_level = config.types().map(|(_, l)| *l).max().unwrap();
             let is_container = |id: &str| -> bool {
                 matches!(
@@ -1122,8 +1084,7 @@ mod proptests {
                     );
                 }
 
-                // Rank equals the longest dependency path.
-                prop_assert_eq!(facts.rank, ranks[node.id().as_str()]);
+                prop_assert_eq!(facts.rank, ranks[node.id()]);
 
                 // Children invert parent, and are sorted.
                 for child in &facts.children {

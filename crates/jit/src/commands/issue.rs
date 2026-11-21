@@ -841,19 +841,27 @@ impl<S: IssueStore> IssueOps<'_, S> {
         })
     }
 
-    /// Reject an issue, recording `reason` as its `resolution:` label and
-    /// promoting each dependent it unblocks, all in one redo record. A `reason` that cannot form a valid label is refused
-    /// before anything is written. Rejection bypasses rule enforcement, so
-    /// other label-rule findings surface as warnings.
+    /// Reject an issue, recording `reason` as a label under the namespace that
+    /// declares the [`NamespaceRole::RejectionReason`](crate::domain::NamespaceRole)
+    /// role, and promoting each dependent it unblocks, all in one redo record.
+    /// A `reason` that cannot form a label value, or that no single declaring
+    /// namespace can record, is refused before anything is written. Rejection
+    /// bypasses rule enforcement, so other label-rule findings surface as
+    /// warnings.
     pub fn reject_issue(&self, id: &IssueIdPrefix, reason: Option<&str>) -> Result<IssueMutation>
     where
         S: crate::storage::RepositoryStateStore,
     {
         let id = self.exec.storage.resolve_issue_id(id)?;
-        let resolution = reason.map(crate::labels::resolution_label).transpose()?;
+        if let Some(reason) = reason {
+            crate::labels::validate_label_value(reason)?;
+        }
         let outcome = self
             .exec
-            .publish_captured_field_update(CapturedFieldUpdate::rejection(id, resolution))?;
+            .publish_captured_field_update(CapturedFieldUpdate::rejection(
+                id,
+                reason.map(str::to_owned),
+            ))?;
         Ok(IssueMutation {
             issue: outcome.issue,
             warnings: outcome.warnings,
@@ -1020,6 +1028,31 @@ mod tests {
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
             crate::test_taxonomy::test_taxonomy().config_fragment()
         )
+    }
+
+    /// `reason` as the label the scenario vocabulary records it under.
+    fn scenario_rejection_label(reason: &str) -> String {
+        let namespace = crate::test_taxonomy::test_taxonomy()
+            .role_namespace(crate::domain::NamespaceRole::RejectionReason)
+            .to_owned();
+        format!("{namespace}:{reason}")
+    }
+
+    /// A repository with leases off whose namespaces each declare the
+    /// rejection-reason role.
+    fn config_declaring_rejection_reason_on(namespaces: &[&str]) -> String {
+        let role = crate::domain::NamespaceRole::RejectionReason;
+        namespaces
+            .iter()
+            .map(|namespace| {
+                format!(
+                    "\n[namespaces.{namespace}]\ndescription = \"Rejection\"\nunique = true\nrole = \"{role}\"\n"
+                )
+            })
+            .fold(
+                "[worktree]\nenforce_leases = \"off\"\n".to_string(),
+                |config, table| config + &table,
+            )
     }
 
     fn seed_scenario_gates(storage: &InMemoryStorage) {
@@ -3694,8 +3727,12 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     /// dependent's state.
     fn reject_blocker(reason: Option<&str>, with_dependent: bool) -> (usize, Option<State>) {
         let counter = crate::commands::test_helpers::SessionOpenCounter::new();
-        let executor = crate::commands::test_helpers::memory_executor(
+        let executor = memory_executor_declaring(
             InMemoryStorage::new().with_mutation_interruption_view(counter.clone()),
+            MemoryDeclarations {
+                config: Some(&config_declaring_rejection_reason_on(&["outcome"])),
+                ..MemoryDeclarations::default()
+            },
         );
         let blocker = crate::test_utils::fixture_issue("Blocker".into(), String::new());
         let blocker_id = blocker.id.clone();
@@ -3785,7 +3822,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     }
 
     #[test]
-    fn test_reject_issue_with_reason_records_state_events_and_resolution_label() {
+    fn test_reject_issue_with_reason_records_state_events_and_declared_reason_label() {
         let storage = InMemoryStorage::new();
         seed_scenario_gates(&storage);
         let executor = memory_executor_declaring(
@@ -3813,11 +3850,13 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
         let issue = executor.storage.load_issue(&with_reason).unwrap();
         assert_eq!(issue.state, State::Rejected);
-        assert!(issue.labels.contains(&"resolution:duplicate".to_string()));
+        assert!(issue
+            .labels
+            .contains(&scenario_rejection_label("duplicate")));
         assert_eq!(
             issue_event_types(&executor, &with_reason),
             issue_event_types(&executor, &state_only),
-            "the resolution label records no event of its own"
+            "the reason label records no event of its own"
         );
     }
 
@@ -3850,8 +3889,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         assert_eq!(issue.state, prior);
         assert!(!issue
             .labels
-            .iter()
-            .any(|label| label.starts_with("resolution:")));
+            .contains(&scenario_rejection_label("duplicate")));
         assert_eq!(recovered.read_events().unwrap().len(), events_before);
     }
 
@@ -3886,7 +3924,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         let issue = raced.load_issue(&id).unwrap();
         assert_eq!(issue.state, State::Rejected);
         assert!(issue.labels.iter().any(|label| label == "owner:concurrent"));
-        assert!(issue.labels.iter().any(|label| label == "resolution:done"));
+        assert!(issue.labels.contains(&scenario_rejection_label("done")));
     }
 
     #[test]
@@ -3979,7 +4017,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     }
 
     #[test]
-    fn test_reject_issue_appends_resolution_label_unchecked() {
+    fn test_reject_issue_appends_reason_label_unchecked() {
         let storage = InMemoryStorage::new();
         seed_scenario_gates(&storage);
         let executor = memory_executor_declaring(
@@ -4007,10 +4045,150 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         assert_eq!(
             labels
                 .iter()
-                .filter(|label| label.as_str() == "resolution:done")
+                .filter(|label| **label == scenario_rejection_label("done"))
                 .count(),
             2
         );
+    }
+
+    /// Reject `reason` in a repository declaring `config`, asserting the
+    /// refusal writes nothing, and answer the error.
+    fn refused_rejection(config: &str, reason: Option<&str>) -> anyhow::Error {
+        let executor = memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(config),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let prior = crate::test_utils::fixture_issue("Reject".into(), String::new());
+        let id = seed_fixture_issue(&executor, prior.clone());
+        let events_before = executor.storage.read_events().unwrap();
+
+        let error = executor
+            .issues()
+            .reject_issue(&IssueIdPrefix::from(&id), reason)
+            .unwrap_err();
+
+        let issue = executor.storage.load_issue(&id).unwrap();
+        assert_eq!(issue.state, prior.state);
+        assert_eq!(issue.labels, prior.labels);
+        assert_eq!(executor.storage.read_events().unwrap(), events_before);
+        error
+    }
+
+    #[test]
+    fn test_reject_issue_with_reason_records_it_under_the_declaring_namespace() {
+        let executor = memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(&config_declaring_rejection_reason_on(&["outcome"])),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let id = seed_fixture_issue(
+            &executor,
+            crate::test_utils::fixture_issue("Reject".into(), String::new()),
+        );
+
+        executor
+            .issues()
+            .reject_issue(&IssueIdPrefix::from(&id), Some("superseded"))
+            .unwrap();
+
+        let issue = executor.storage.load_issue(&id).unwrap();
+        assert_eq!(issue.state, State::Rejected);
+        assert!(issue.labels.contains(&"outcome:superseded".to_string()));
+    }
+
+    #[test]
+    fn test_reject_issue_with_reason_and_no_declared_namespace_is_refused_naming_the_role() {
+        let role = crate::domain::NamespaceRole::RejectionReason;
+
+        let error = refused_rejection(
+            &config_declaring_rejection_reason_on(&[]),
+            Some("superseded"),
+        );
+
+        assert!(error
+            .downcast_ref::<crate::errors::ValidationFailedError>()
+            .is_some());
+        assert!(error.to_string().contains(&format!("role = \"{role}\"")));
+    }
+
+    #[test]
+    fn test_reject_issue_with_reason_declared_by_two_namespaces_is_refused_naming_each() {
+        let error = refused_rejection(
+            &config_declaring_rejection_reason_on(&["outcome", "verdict"]),
+            Some("superseded"),
+        );
+
+        let message = error.to_string();
+        assert!(
+            ["outcome", "verdict"]
+                .iter()
+                .all(|namespace| message.contains(namespace)),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn test_reject_issue_without_reason_succeeds_where_no_namespace_declares_the_role() {
+        let executor = memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(&config_declaring_rejection_reason_on(&[])),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let prior = crate::test_utils::fixture_issue("Reject".into(), String::new());
+        let id = seed_fixture_issue(&executor, prior.clone());
+
+        executor
+            .issues()
+            .reject_issue(&IssueIdPrefix::from(&id), None)
+            .unwrap();
+
+        let issue = executor.storage.load_issue(&id).unwrap();
+        assert_eq!(issue.state, State::Rejected);
+        assert_eq!(issue.labels, prior.labels);
+    }
+
+    #[test]
+    fn test_reject_issue_records_reason_under_the_namespace_of_the_publishing_capture() {
+        let storage = InMemoryStorage::new();
+        let executor = memory_executor_declaring(
+            storage.clone(),
+            MemoryDeclarations {
+                config: Some(&config_declaring_rejection_reason_on(&["outcome"])),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let id = seed_fixture_issue(
+            &executor,
+            crate::test_utils::fixture_issue("Reject race".into(), String::new()),
+        );
+        // The declarations change after any read that precedes the mutation
+        // session and before the session captures.
+        let raced = crate::commands::test_helpers::with_open_race(
+            storage,
+            crate::storage::MutationPoint::SessionOpen,
+            1,
+            crate::commands::test_helpers::SessionRaceAction::WriteRepoFile {
+                path: ".jit/config.toml".to_string(),
+                content: config_declaring_rejection_reason_on(&["verdict"]),
+            },
+        );
+        let executor = crate::commands::test_helpers::memory_executor(raced.clone());
+
+        executor
+            .issues()
+            .reject_issue(&IssueIdPrefix::from(&id), Some("superseded"))
+            .unwrap();
+
+        let labels = raced.load_issue(&id).unwrap().labels;
+        assert!(labels.contains(&"verdict:superseded".to_string()));
+        assert!(!labels.contains(&"outcome:superseded".to_string()));
     }
 
     #[test]

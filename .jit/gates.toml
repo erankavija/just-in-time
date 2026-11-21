@@ -135,7 +135,6 @@ pass_context = false
 [gates.inputs]
 roots = [
     "scripts/benchmark-rust-build.sh",
-    "scripts/benchmark-session-cost.sh",
     "scripts/cargo-ci-selftest.sh",
     "scripts/cargo-ci.sh",
     "scripts/profile-test-suite.sh",
@@ -164,6 +163,38 @@ prompt_file = "./contrib/gates/code-review-prompt.md"
 
 [gates.checker.env]
 REVIEWER_AGENT = 'codex exec --sandbox read-only -m gpt-6.1-sol -c model_reasoning_effort="high"'
+
+[gates.reserved]
+
+[[gates]]
+version = 1
+key = "cost-slope"
+title = "Cost slope"
+description = "Runs scripts/benchmark-cost-slope.sh, which builds the release jit binary and measures each scenario of dev/benchmarks/cost-slope/baseline.json at N and 10N: the gate passes when every enforced scenario's ratio c(10N)/c(N) is within its threshold (@/invariant/history-independent-cost). Exit 1 fails it; exit 75, an environment that cannot build or measure, records an `error` run. dev/benchmarks/cost-slope/README.md records the method, thresholds and runtime."
+stage = "postcheck"
+mode = "auto"
+priority = 100
+
+[gates.checker]
+type = "exec"
+command = "./scripts/benchmark-cost-slope.sh"
+timeout_seconds = 900
+pass_context = false
+
+[gates.checker.env]
+
+[gates.inputs]
+roots = [
+    "Cargo.lock",
+    "Cargo.toml",
+    "crates/jit/Cargo.toml",
+    "crates/jit/build.rs",
+    "crates/jit/src",
+    "dev/benchmarks/cost-slope",
+    "scripts/benchmark-cost-slope.py",
+    "scripts/benchmark-cost-slope.sh",
+]
+exclude = []
 
 [gates.reserved]
 
@@ -538,34 +569,6 @@ description = "Manual threat-model review covers path containment, symlink and j
 stage = "precheck"
 mode = "manual"
 priority = 100
-
-[gates.reserved]
-
-[[gates]]
-version = 1
-key = "session-cost-benchmark-selftest"
-title = "Session-cost benchmark self-test"
-description = "Runs scripts/benchmark-session-cost-selftest.sh, which drives scripts/benchmark-session-cost.sh against a fake jit and checks its output contract. Any non-zero exit fails the gate, including exit 2 for a missing cmp, find, git, grep, jq or sha256sum."
-stage = "postcheck"
-mode = "auto"
-priority = 100
-
-[gates.checker]
-type = "exec"
-command = "./scripts/benchmark-session-cost-selftest.sh"
-timeout_seconds = 300
-pass_context = false
-
-[gates.checker.env]
-
-[gates.inputs]
-roots = [
-    "crates/jit/src/storage/json.rs",
-    ".jit/docs/1cc809de-repository-state-quality/studies/perf/session-cost-27ffbd2d.json",
-    "scripts/benchmark-session-cost-selftest.sh",
-    "scripts/benchmark-session-cost.sh",
-]
-exclude = []
 
 [gates.reserved]
 

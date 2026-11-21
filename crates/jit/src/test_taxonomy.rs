@@ -36,6 +36,8 @@ pub struct TestNamespace {
     pub description: String,
     /// Whether a repository issue may carry at most one label in this namespace.
     pub unique: bool,
+    /// The engine role this namespace declares.
+    pub role: Option<crate::domain::NamespaceRole>,
 }
 
 /// The vocabulary [`test_taxonomy`] declares, and the forms it renders into.
@@ -101,6 +103,27 @@ impl TestTaxonomy {
         name
     }
 
+    /// The namespace this vocabulary declares `role` on.
+    ///
+    /// # Panics
+    ///
+    /// Panics unless exactly one namespace declares `role`.
+    pub fn role_namespace(&self, role: crate::domain::NamespaceRole) -> &str {
+        let mut declaring = self
+            .namespaces
+            .iter()
+            .filter(|(_, namespace)| namespace.role == Some(role))
+            .map(|(name, _)| name.as_str());
+        let name = declaring
+            .next()
+            .unwrap_or_else(|| panic!("the declared test vocabulary declares role {role}"));
+        assert!(
+            declaring.next().is_none(),
+            "the declared test vocabulary declares role {role} once"
+        );
+        name
+    }
+
     /// This vocabulary as `.jit/config.toml` text: a complete configuration on
     /// its own, and a fragment a suite composes with.
     ///
@@ -138,8 +161,12 @@ impl TestTaxonomy {
         let namespaces = namespaces
             .into_iter()
             .map(|(name, namespace)| {
+                let role = namespace
+                    .role
+                    .map(|role| format!("\nrole = \"{role}\""))
+                    .unwrap_or_default();
                 format!(
-                    "[namespaces.{name}]\ndescription = \"{}\"\nunique = {}",
+                    "[namespaces.{name}]\ndescription = \"{}\"\nunique = {}{role}",
                     namespace.description, namespace.unique
                 )
             })
@@ -182,6 +209,7 @@ pub fn test_taxonomy() -> TestTaxonomy {
             TestNamespace {
                 description: "Issue type".to_string(),
                 unique: true,
+                role: None,
             },
         ),
         (
@@ -189,6 +217,7 @@ pub fn test_taxonomy() -> TestTaxonomy {
             TestNamespace {
                 description: "Cross-cutting test area".to_string(),
                 unique: false,
+                role: None,
             },
         ),
         (
@@ -196,6 +225,15 @@ pub fn test_taxonomy() -> TestTaxonomy {
             TestNamespace {
                 description: "Owning test crew".to_string(),
                 unique: true,
+                role: None,
+            },
+        ),
+        (
+            "closure".to_string(),
+            TestNamespace {
+                description: "Why a test issue was rejected".to_string(),
+                unique: true,
+                role: Some(crate::domain::NamespaceRole::RejectionReason),
             },
         ),
         (
@@ -203,6 +241,7 @@ pub fn test_taxonomy() -> TestTaxonomy {
             TestNamespace {
                 description: "Objective membership".to_string(),
                 unique: false,
+                role: None,
             },
         ),
         (
@@ -210,6 +249,7 @@ pub fn test_taxonomy() -> TestTaxonomy {
             TestNamespace {
                 description: "Initiative membership".to_string(),
                 unique: false,
+                role: None,
             },
         ),
         (
@@ -217,6 +257,7 @@ pub fn test_taxonomy() -> TestTaxonomy {
             TestNamespace {
                 description: "Deliverable membership".to_string(),
                 unique: false,
+                role: None,
             },
         ),
     ]

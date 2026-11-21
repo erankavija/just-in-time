@@ -132,9 +132,12 @@ description = "Owning team"
 unique = true
 examples = ["team:backend", "team:platform"]
 
+# `role = "rejection-reason"` makes this the namespace `jit issue reject
+# --reason` records its label in; at most one namespace may declare it.
 [namespaces.resolution]
 description = "Reason for issue closure (used with rejected state)"
 unique = true
+role = "rejection-reason"
 examples = ["resolution:wont-fix", "resolution:duplicate", "resolution:obsolete"]
 
 # Documentation projections (optional). Each `[projection.<name>]` table makes

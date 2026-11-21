@@ -71,13 +71,13 @@ pub fn namespaces_from_config(config: &JitConfig) -> LabelNamespaces {
         .namespaces
         .iter()
         .flatten()
-        // Only the taxonomy (description/unique) crosses into the domain
-        // registry; per-namespace constraints (values/pattern/required) were
-        // removed when validation became rule-driven.
         .map(|(name, ns_config)| {
             (
                 name.clone(),
-                LabelNamespace::new(ns_config.description.clone(), ns_config.unique),
+                LabelNamespace {
+                    role: ns_config.role,
+                    ..LabelNamespace::new(ns_config.description.clone(), ns_config.unique)
+                },
             )
         })
         .collect();
@@ -156,6 +156,18 @@ mod tests {
 
         assert!(namespaces.namespaces["type"].unique);
         assert!(!namespaces.namespaces["component"].unique);
+    }
+
+    #[test]
+    fn test_namespaces_from_config_carries_each_declared_role() {
+        let role = crate::domain::NamespaceRole::RejectionReason;
+        let namespaces = namespaces_from_config(&config(&format!(
+            "[namespaces.closure]\ndescription = \"Closure\"\nunique = true\nrole = \"{role}\"\n\n\
+             [namespaces.crew]\ndescription = \"Crew\"\nunique = true\n",
+        )));
+
+        assert_eq!(namespaces.namespaces["closure"].role, Some(role));
+        assert_eq!(namespaces.namespaces["crew"].role, None);
     }
 
     #[test]

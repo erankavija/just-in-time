@@ -161,7 +161,7 @@ value = { description = "Release milestone membership (version tag).", unique = 
 kind = "map-entry"
 target = "namespaces"
 identity = "resolution"
-value = { description = "Reason for issue closure (used with rejected state).", unique = true, examples = [
+value = { description = "Reason for issue closure (used with rejected state).", unique = true, role = "rejection-reason", examples = [
   "resolution:wont-fix",
   "resolution:duplicate",
   "resolution:obsolete",

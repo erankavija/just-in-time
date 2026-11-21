@@ -2,7 +2,9 @@
 //! Repository configuration supplies the node types, roles, and bindings.
 //! Application checks declared prerequisites through [`GraphTemplate::requirements`].
 
+use crate::document::MarkdownContentParser;
 use crate::domain::identity::{GateKey, IssueId};
+use crate::domain::item::{index_items, ItemError, ItemKind};
 use crate::domain::{Issue, State};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -799,58 +801,72 @@ pub(crate) fn plan_document_ref(
 pub(crate) struct InterpolationContext {
     id: IssueId,
     pub(crate) title: String,
-    hard_criteria: String,
+    criteria: Option<String>,
     directory: Option<String>,
     pub(crate) doc: Option<String>,
 }
 
 impl InterpolationContext {
-    /// Resolve container tokens, `container_dir` (the directory the container
-    /// owns), and the node's own `{doc}`.
-    pub(crate) fn for_node(container: &Issue, node: &TemplateNode, container_dir: &str) -> Self {
-        Self::for_container(container).with_doc(node, Some(container_dir.to_string()))
+    /// Resolve the container tokens and `container_dir` (the directory the
+    /// container owns) once per container; `item_kinds` are the repository's
+    /// declared kinds that `{container.criteria}` draws from. `{doc}` is unset
+    /// until a node is selected via [`for_node`](Self::for_node).
+    ///
+    /// # Errors
+    ///
+    /// The container's items do not index under `item_kinds`
+    /// (see [`index_items`]).
+    pub(crate) fn for_container(
+        container: &Issue,
+        container_dir: &str,
+        item_kinds: &[ItemKind],
+    ) -> Result<Self, ItemError> {
+        Ok(Self {
+            criteria: Some(container_criteria(container, item_kinds)?),
+            directory: Some(container_dir.to_string()),
+            ..Self::identity(container)
+        })
     }
 
-    /// Build the container-derived context (the `{container.dir}` and `{doc}`
-    /// tokens are unset until a node is selected via [`with_doc`](Self::with_doc)).
-    fn for_container(container: &Issue) -> Self {
+    /// The container-identity context: `{container.criteria}`,
+    /// `{container.dir}` and `{doc}` are unset.
+    fn identity(container: &Issue) -> Self {
         Self {
             id: container.id.clone(),
             title: container.title.clone(),
-            hard_criteria: extract_hard_criteria(&container.description),
+            criteria: None,
             directory: None,
             doc: None,
         }
     }
 
-    /// Resolve the node's document with its directory in scope and `{doc}` still unset.
-    fn with_doc(&self, node: &TemplateNode, directory: Option<String>) -> Self {
-        let scoped = Self {
-            directory,
-            ..self.clone()
-        };
+    /// This context with `node`'s own `{doc}` resolved, interpolating its
+    /// `doc` while `{doc}` is still unset.
+    pub(crate) fn for_node(&self, node: &TemplateNode) -> Self {
         let doc = node
             .doc
             .as_deref()
-            .map(|template| scoped.interpolate(template))
+            .map(|template| self.interpolate(template))
             .unwrap_or_default();
         Self {
             doc: Some(doc),
-            ..scoped
+            ..self.clone()
         }
     }
 
     /// Substitute every supported `{token}` in `template` with its context value.
     ///
-    /// A token this context does not carry — `{container.dir}` and `{doc}`
-    /// before a node is selected — is left verbatim, like any unknown `{...}`
-    /// text.
+    /// A token this context does not carry (`{container.criteria}`,
+    /// `{container.dir}` and `{doc}` before a node is selected) is left
+    /// verbatim, like any unknown `{...}` text.
     pub(crate) fn interpolate(&self, template: &str) -> String {
         let mut out = template
             .replace("{container.id}", self.id.as_str())
             .replace("{container.short_id}", self.id.short_id())
-            .replace("{container.title}", &self.title)
-            .replace("{container.hard_criteria}", &self.hard_criteria);
+            .replace("{container.title}", &self.title);
+        if let Some(criteria) = &self.criteria {
+            out = out.replace("{container.criteria}", criteria);
+        }
         if let Some(directory) = &self.directory {
             out = out.replace("{container.dir}", directory);
         }
@@ -874,7 +890,7 @@ pub(crate) fn declared_container_label(
             roles.breakdown_role()
         )
     })?;
-    let context = InterpolationContext::for_container(container);
+    let context = InterpolationContext::identity(container);
     node.labels
         .iter()
         .find(|label| {
@@ -890,15 +906,19 @@ pub(crate) fn declared_container_label(
         })
 }
 
-/// Collect `[hard]` list items in order for the `{container.hard_criteria}` token.
-fn extract_hard_criteria(description: &str) -> String {
-    description
-        .lines()
-        .map(str::trim)
-        .map(|line| line.trim_start_matches(['-', '*', '+']).trim())
-        .filter(|line| line.starts_with("[hard]"))
+/// The `{container.criteria}` expansion: the container's items of every
+/// issue-scope kind that declares a marker, one source text per line.
+fn container_criteria(container: &Issue, item_kinds: &[ItemKind]) -> Result<String, ItemError> {
+    let marked: Vec<ItemKind> = item_kinds
+        .iter()
+        .filter(|kind| !kind.kind_scope().is_project() && !kind.markers().is_empty())
+        .cloned()
+        .collect();
+    Ok(index_items(container, &marked, &MarkdownContentParser)?
+        .into_iter()
+        .map(|item| item.text)
         .collect::<Vec<_>>()
-        .join("\n")
+        .join("\n"))
 }
 
 #[cfg(test)]
@@ -1012,45 +1032,111 @@ depends_on = ["planning"]
         assert!(resolve(&done).is_some_and(|plan| plan.planning_done));
     }
 
+    /// Resolve `[item_kinds]` declarations authored as TOML.
+    fn declared_kinds(toml: &str) -> Vec<ItemKind> {
+        let table: HashMap<String, crate::config::ItemKindConfig> = toml::from_str(toml).unwrap();
+        crate::domain::item::resolve_item_kinds(Some(&table)).unwrap()
+    }
+
+    /// `{container.criteria}` interpolated for `description` under `kinds`.
+    fn criteria_of(description: &str, kinds: &[ItemKind]) -> String {
+        let issue = crate::test_utils::fixture_issue("Epic".to_string(), description.to_string());
+        let node = TemplateNode {
+            role: "planning".to_string(),
+            type_name: "planning".to_string(),
+            gates: vec![],
+            doc: None,
+            description: None,
+            labels: vec![],
+            depends_on: vec![],
+        };
+        InterpolationContext::for_container(&issue, "dir", kinds)
+            .unwrap()
+            .for_node(&node)
+            .interpolate("{container.criteria}")
+    }
+
+    const ACCEPTANCE_KIND: &str = r#"
+[acceptance]
+section = "acceptance"
+id-pattern = "AC-[0-9]+"
+markers = ["[must]"]
+link-namespaces = ["meets"]
+scope = "issue"
+source-of-truth = "markdown-first"
+"#;
+
     #[test]
-    fn test_extract_hard_criteria_pulls_only_hard_items() {
-        let desc = "## Success Criteria\n\n- [hard] REQ-01: a\n- [soft] nice\n- [hard] REQ-02: b\n";
+    fn test_interpolate_criteria_expands_items_carrying_a_declared_marker() {
+        let description = "## Acceptance\n\n\
+            - [must] AC-1: first\n\
+            - [hard] AC-2: other marker\n\
+            - [must] prose without an id\n\
+            - AC-3: unmarked\n\
+            - [must] AC-4: second\n\n\
+            ## Notes\n\n\
+            - [must] AC-5: outside the declared section\n";
         assert_eq!(
-            extract_hard_criteria(desc),
-            "[hard] REQ-01: a\n[hard] REQ-02: b"
+            criteria_of(description, &declared_kinds(ACCEPTANCE_KIND)),
+            "[must] AC-1: first\n[must] AC-4: second"
         );
     }
 
     #[test]
-    fn test_extract_hard_criteria_empty_when_none() {
-        assert_eq!(extract_hard_criteria("no criteria here"), "");
+    fn test_interpolate_criteria_keeps_description_order_across_kinds() {
+        let kinds = declared_kinds(&format!(
+            "{ACCEPTANCE_KIND}\n\
+             [hazard]\nsection = \"hazards\"\nid-pattern = \"HZ-[0-9]+\"\n\
+             markers = [\"[severe]\"]\nlink-namespaces = []\nscope = \"issue\"\n\
+             source-of-truth = \"markdown-first\"\n"
+        ));
+        let description = "## Hazards\n\n- [severe] HZ-1: b\n\n\
+            ## Acceptance\n\n- [must] AC-1: a\n\n\
+            ## Hazards\n\n- [severe] HZ-2: c\n";
+        assert_eq!(
+            criteria_of(description, &kinds),
+            "[severe] HZ-1: b\n[must] AC-1: a\n[severe] HZ-2: c"
+        );
     }
 
     #[test]
     fn test_interpolation_resolves_container_and_doc_tokens() {
-        let mut issue = crate::test_utils::fixture_issue(
-            "Auth epic".to_string(),
-            "- [hard] REQ-01: x".to_string(),
-        );
+        let mut issue = crate::test_utils::fixture_issue("Auth epic".to_string(), String::new());
         issue.id = crate::test_utils::issue_id(0xf456_0000_0000_0000_0000_0000_abc1_23de);
         let node = TemplateNode {
             role: "planning".to_string(),
             type_name: "planning".to_string(),
             gates: vec![],
-            doc: Some("dev/active/{container.id}-plan.md".to_string()),
-            description: Some(
-                "Plan {container.title} ({container.short_id}). Doc: {doc}. Cover: {container.hard_criteria}."
-                    .to_string(),
-            ),
+            doc: Some("{container.dir}/{container.short_id}-plan.md".to_string()),
+            description: Some("Plan {container.title} ({container.id}). Doc: {doc}.".to_string()),
             labels: vec![],
             depends_on: vec![],
         };
-        let ctx = InterpolationContext::for_container(&issue).with_doc(&node, None);
-        let rendered = ctx.interpolate(node.description.as_deref().unwrap());
-        assert!(rendered.contains("Auth epic"));
-        assert!(rendered.contains(&issue.short_id()));
-        assert!(rendered.contains(&format!("dev/active/{}-plan.md", issue.id)));
-        assert!(rendered.contains("[hard] REQ-01: x"));
+        let ctx = InterpolationContext::for_container(&issue, "dir", &[])
+            .unwrap()
+            .for_node(&node);
+        assert_eq!(
+            ctx.interpolate(node.description.as_deref().unwrap()),
+            format!(
+                "Plan Auth epic ({}). Doc: dir/{}-plan.md.",
+                issue.id,
+                issue.short_id()
+            )
+        );
+    }
+
+    #[test]
+    fn test_interpolate_criteria_ignores_kinds_without_markers() {
+        let kinds = declared_kinds(&ACCEPTANCE_KIND.replace("[\"[must]\"]", "[]"));
+        assert_eq!(
+            criteria_of("## Acceptance\n\n- [must] AC-1: a\n", &kinds),
+            ""
+        );
+    }
+
+    #[test]
+    fn test_interpolate_criteria_empty_when_no_kind_is_declared() {
+        assert_eq!(criteria_of("## Acceptance\n\n- [must] AC-1: a\n", &[]), "");
     }
 
     #[test]
@@ -1060,7 +1146,7 @@ depends_on = ["planning"]
         // known container tokens around it still resolve.
         let mut issue = crate::test_utils::fixture_issue("Auth epic".to_string(), String::new());
         issue.id = crate::test_utils::issue_id(0xf456_0000_0000_0000_0000_0000_abc1_23de);
-        let ctx = InterpolationContext::for_container(&issue);
+        let ctx = InterpolationContext::identity(&issue);
         let rendered = ctx.interpolate("{container.title} then {totally.unknown} end");
         assert_eq!(rendered, "Auth epic then {totally.unknown} end");
     }

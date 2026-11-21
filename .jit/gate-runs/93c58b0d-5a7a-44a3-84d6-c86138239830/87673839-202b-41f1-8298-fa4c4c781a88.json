@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "dc3612ad64fc108dd642f9a99e50b108f1f8cba3",
+  "completed_at": "2026-11-21T01:51:40.635349243Z",
+  "duration_ms": 135035,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard criteria are supported; prior F1 is resolved, and no unresolved issue-impact defects were found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "93c58b0d-5a7a-44a3-84d6-c86138239830",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "87673839-202b-41f1-8298-fa4c4c781a88",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:49:25.599555361Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:93c58b0d` — 5b838b71e, c7b9dffd9, eafd157db, aba0bf371; individual patches inspected.\nPolicy sources: `AGENTS.md`; no subtree policies.\nResolved items: @/charter/D-18, @/charter/D-20 → `dev/vision/9db27a3a-charter.md`; @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/shared-test-contracts, @/invariant/semantic-test-assertions, @/invariant/architecture-dependency-direction, @/invariant/dag-acyclic, @/invariant/one-computation, @/invariant/canonical-cutover, @/invariant/convention-convergence → `.jit/invariants.toml`; @/issue/16c53cc2/requirement/REQ-01, @/issue/16c53cc2/requirement/REQ-02 → issue description; @/gate/cargo-ci, @/gate/jit-validate → `.jit/gates.toml`.\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T01:46:58.832691339+00:00; wrapper confirms c38011562 contains all four attributable commits. Prior code-review failed, exit 1; its F1 is addressed.\nTruncation recovery: narrower configuration and error-classification reads recovered relevant clipped evidence; merge patches inspected in bounded ranges.\n\nNo findings. All seven hard criteria are supported by the current implementation and supplied gate evidence. Prior F1 is resolved: `hierarchy.rs:1064,1087` checks rank wiring against `dependency_ranks`. Production callers propagate cycle errors, and the server’s existing classification maps them to HTTP 409. The hierarchy fixture’s expected values remain unchanged.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard criteria are supported; prior F1 is resolved, and no unresolved issue-impact defects were found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
