@@ -1,0 +1,35 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-21T23:44:10.426906126Z",
+  "dependencies": [
+    "c9c38438-4be7-491a-ad92-a0468313e824"
+  ],
+  "description": "`jit gate status <id>` refuses to run without a gate key, and its latest-run JSON is a bare run record while its history JSON is a list envelope. Agents fail on both. Without a key, the command must report every required gate, and the latest and history views must share one JSON shape.\n\n## Background\n\nAgent-session transcripts record 34 rejected `jit gate status <id>` calls in 28 sessions, 20 of them in November 2026. They also record 17 parse failures in 13 sessions where a script assumed the shape of the other view.\n\n- `resolve_gate_key` (`crates/jit/src/dispatch/mod.rs`) rejects a missing key. `gate evaluate` shares this helper. View selection lives in `crates/jit/src/dispatch/gate.rs`. The latest view renders one run summary plus a top-level `message`, and the history view renders `GateRunHistoryResponse`, the `{\"count\", \"message\", \"results\"}` list envelope (`crates/jit/src/output.rs`).\n- The latest run is the one the gate's state names. `get_last_gate_runs_for_issue` and `projected_gate_run` (`crates/jit/src/commands/gate_check.rs`) load it per key and distinguish a recorded run, a named run whose record is absent locally, and a gate that never ran. Chronological history cannot substitute for it: publication order can differ from start order, and reading history would scale with project history (`@/inv/history-independent-cost`).\n- `contrib/gates/ai-review-ancestry.py` reads root fields of keyed latest JSON, and `contrib/gates/test-ai-review.py` stubs that shape.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit gate status <id>` without a gate key exits 0 and reports, for each gate the issue requires in required order, the run its gate state names; an issue that requires no gates yields the empty list envelope.\n- [hard] REQ-02: With a gate key, the latest view reports that one gate in the same form.\n- [hard] REQ-03: The latest and history views serialize through one response type, the list envelope `{\"count\": N, \"results\": [...]}`. A recorded run is the run summary history emits, and a gate without a recorded run is an entry carrying its key and status, plus its run id when the gate state names a run whose record is absent.\n- [hard] REQ-04: The flat-output and findings views still require a gate key, and so does `gate evaluate`.\n- [hard] REQ-05: The AI-review ancestry script and its tests read the envelope, and `--help`, the CLI reference and the custom-gates guide describe the keyless view and the shared envelope.\n\n## Notes\n\nThe code-review gate runs `contrib/gates/ai-review.sh`, which calls the ancestry script with the installed binary. Gate this issue with the newly built binary on `PATH`, since the script and the binary change shape together.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-21T23:44:10.426906126Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "doc-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {},
+  "id": "108d717f-a6aa-4168-8d9f-8de44b692011",
+  "labels": [
+    "type:task",
+    "epic:cli-friction",
+    "milestone:v1.1",
+    "per:@/charter/D-18",
+    "component:cli",
+    "component:gates",
+    "per:@/charter/D-20",
+    "satisfies:a03fc676/REQ-02",
+    "satisfies:a03fc676/REQ-03",
+    "satisfies:a03fc676/REQ-06"
+  ],
+  "priority": "high",
+  "state": "backlog",
+  "title": "Gate status reports each required gate's latest run in the history envelope",
+  "updated_at": "2026-11-21T23:44:14.689313676Z"
+}

@@ -70,7 +70,7 @@ structural, so its multi-id error path is deleted.
 of `{from, to}` pairs for the existing edges that the publication removed.
 Implied requested edges stay in `skipped`, and their reason names the dependency
 path that implies them. The human renderer prints both sections.
-`TemplateApplyResponse` (`crates/jit/src/output/apply.rs`) carries the same
+`TemplateApplyResponse` (`crates/jit/src/output.rs`) carries the same
 `reduced` and implied report for the edges that template application writes. Callers must
 read these pairs from the one derivation (`derive_dependency_edits`); a scan of
 the event log is ruled out (investigation §7).
@@ -92,7 +92,7 @@ in place, and `jit validate --fix` still repairs it.
 | item-address-repair-hints | Item-address errors name the addresses that resolve | task | Item-address failures print the resolvable form of what was typed | item-address-suggestions | REQ-01, REQ-06, F-A, INV-C1, REQ-07, DEC-4 | touches 5 | — | — |
 | gate-status-latest-envelope | Gate status reports each required gate's latest run in the history envelope | task | gate status needs no key and its latest and history views share one envelope | gate-latest-envelope | REQ-02, REQ-03, REQ-06, F-B, F-C2, INV-C2, DEC-1 | touches 17 | — | — |
 | issue-json-one-shape | Issue show and issue status keep one JSON shape for any id count | task | issue show takes one id and issue status always emits the list envelope | issue-json-cardinality | REQ-04, REQ-06, F-C1, INV-C3, DEC-2 | touches 14 | — | — |
-| dep-add-always-reduces | Dependency add keeps the graph reduced and reports the edges it removes | task | dep add always keeps the graph reduced, reports removed edges, and loses --reduce | dep-add-reduction-report, edge-write-rule | REQ-05, REQ-06, F-D, INV-C4, DEC-3 | touches 28, uncertain | — | — |
+| dep-add-always-reduces | Dependency add keeps the graph reduced and reports the edges it removes | task | dep add always keeps the graph reduced, reports removed edges, and loses --reduce | dep-add-reduction-report, edge-write-rule | REQ-05, REQ-06, F-D, INV-C4, DEC-3 | touches 30, uncertain | — | — |
 | batch-create-reduced-edges | Batch creation writes its edges under the dependency-add rule | task | batch-create stores its edges reduced under the dep-add rule and reports what it dropped | edge-write-rule | REQ-05, DEC-3, DEC-5 | touches 5 | — | dep-add-always-reduces |
 
 ```mermaid

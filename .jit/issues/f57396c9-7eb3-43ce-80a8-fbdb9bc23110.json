@@ -28,15 +28,16 @@
       "path": ".jit/docs/a03fc676-cli-friction/breakdown.json"
     }
   ],
+  "done_at": "2026-11-21T23:43:48.575514668Z",
   "first_ready_at": "2026-11-21T22:16:44.118444469Z",
   "gates_required": [
     "plan-review"
   ],
   "gates_status": {
     "plan-review": {
-      "run_id": "5bd8ac0a-bb12-4b8c-a4e5-3beabd2d2fa3",
-      "status": "failed",
-      "updated_at": "2026-11-21T23:40:31.546498679Z",
+      "run_id": "73cc235f-5b0f-4ce9-9d52-1457569f6de9",
+      "status": "passed",
+      "updated_at": "2026-11-21T23:43:48.468912322Z",
       "updated_by": "auto:executor"
     }
   },
@@ -50,7 +51,7 @@
     "type:planning"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "planning: Remove the highest-frequency CLI friction measured in agent sessions",
-  "updated_at": "2026-11-21T23:40:31.546498679Z"
+  "updated_at": "2026-11-21T23:43:48.575514668Z"
 }

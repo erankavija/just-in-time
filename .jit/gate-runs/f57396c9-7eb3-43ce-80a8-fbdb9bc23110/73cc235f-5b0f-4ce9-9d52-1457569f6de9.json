@@ -1,0 +1,41 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "450ad1f8e85aee14697c16e30334a32f5efe6710",
+  "completed_at": "2026-11-21T23:43:48.460607396Z",
+  "duration_ms": 157359,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 0,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "advisory",
+        "file": ".jit/docs/a03fc676-cli-friction/breakdown.json",
+        "id": "F4",
+        "line": 253,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/a03fc676/requirement/REQ-05"
+        ],
+        "severity": "low",
+        "summary": "Add crates/jit/src/output.rs and crates/jit/src/dispatch/apply.rs to the existing dep-add-always-reduces footprint and correct the TemplateApplyResponse declaration citation."
+      }
+    ],
+    "summary": "Five issues remain unchanged; required validation passes and prior blocking findings are resolved, with one advisory footprint omission.",
+    "verdict": "pass"
+  },
+  "gate_key": "plan-review",
+  "issue_id": "f57396c9-7eb3-43ce-80a8-fbdb9bc23110",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "73cc235f-5b0f-4ce9-9d52-1457569f6de9",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T23:41:11.101485680Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Manifest: **5 issues, unchanged from the prior round (Δ0), within the 50-issue budget.**\n\nStrict manifest validation passes with all seven container criteria required and warnings denied. Renderer `--check` passes. Native batch dry-run accepts five issues and one dependency.\n\nPrior blocking findings F1 and F2 are resolved within the existing tasks. Prior advisory F3 is addressed by the required-gate ordering, membership, and absent-record rules. Contract ownership and dependency reachability pass.\n\n| Key | Coherent change | Observable test boundary | Footprint credible | One focused implementation/review cycle | Not a chain link | Result |\n|---|---|---|---|---|---|---|\n| item-address-repair-hints | Indexed repair suggestions | Item CLI round trips | Yes | Yes | Yes | PASS |\n| gate-status-latest-envelope | Gate selection and shared envelope | Gate CLI and ancestry parser | Yes | Yes | Yes | PASS |\n| issue-json-one-shape | Fixed cardinality and serialization | Issue CLI projection and envelopes | Yes | Yes | Yes | PASS |\n| dep-add-always-reduces | Unified reduction and reporting | Graph properties, command and output tests | Yes, with advisory below | Yes | Yes | PASS |\n| batch-create-reduced-edges | Batch adoption of shared derivation | Batch command workflows | Yes | Yes | Yes | PASS |\n\n1. **F4 — Template reporting footprint omits its DTO and dispatch wiring.** Severity: low; disposition: **advisory**; origin: **issue-impact**. The expanded task lists [output/apply.rs](/home/vkaskivuo/Projects/just-in-time/.jit/docs/a03fc676-cli-friction/breakdown.json:253), but `TemplateApplyResponse` is declared in [output.rs](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/output.rs:1042) and constructed in [dispatch/apply.rs](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/dispatch/apply.rs:34). Add both paths to the existing `dep-add-always-reduces` footprint and correct the DTO citation in [plan.md](/home/vkaskivuo/Projects/just-in-time/.jit/docs/a03fc676-cli-friction/plan.md:73). Keep this wiring within that task. Its explicit template-reporting criterion already owns the required behavior, so this omission does not block coverage.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"Five issues remain unchanged; required validation passes and prior blocking findings are resolved, with one advisory footprint omission.\",\"findings\":[{\"id\":\"F4\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"Add crates/jit/src/output.rs and crates/jit/src/dispatch/apply.rs to the existing dep-add-always-reduces footprint and correct the TemplateApplyResponse declaration citation.\",\"file\":\".jit/docs/a03fc676-cli-friction/breakdown.json\",\"line\":253,\"references\":[\"@/issue/a03fc676/requirement/REQ-05\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

@@ -1,0 +1,33 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-21T23:44:10.426906126Z",
+  "dependencies": [
+    "c9c38438-4be7-491a-ad92-a0468313e824"
+  ],
+  "description": "`jit issue show` and `jit issue status` emit a bare object for one id and a list envelope for several, so a script's parser depends on how many ids it passed. Each command must have one JSON shape.\n\n## Background\n\nAgent-session transcripts record 21 parse failures in 14 sessions where a script applied the envelope to a single-id result, or the reverse.\n\n- `crates/jit/src/dispatch/issue.rs` chooses between the shapes by id count at one site per command. The output enums live in `crates/jit/src/output/issue.rs`.\n- Multi-id `issue show` appears 9 times in November 2026 transcripts, against more than 2,000 single-id calls. `--field` and `--fields` projection already requires exactly one id.\n- `issue status` is the multi-issue readiness command: its text output prints one line per id, and multi-id calls are common.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit issue show` accepts exactly one id; a second id is a usage error.\n- [hard] REQ-02: `jit issue status --json` emits `{\"count\": N, \"issues\": [...]}` in argument order for one id as for many.\n- [hard] REQ-03: Text output of both commands is unchanged.\n- [hard] REQ-04: Tests, `--help`, the CLI reference, the command-grammar reference and the software-development guide state the single shapes, and no example passes several ids to `issue show`.\n\n## Notes\n\nThe single-id `issue show` item-address shortcut is unchanged.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-21T23:44:10.426906126Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "doc-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {},
+  "id": "f84a2163-6151-499a-9ce0-9767e166fc53",
+  "labels": [
+    "type:task",
+    "epic:cli-friction",
+    "milestone:v1.1",
+    "per:@/charter/D-18",
+    "component:cli",
+    "per:@/charter/D-20",
+    "satisfies:a03fc676/REQ-04",
+    "satisfies:a03fc676/REQ-06"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Issue show and issue status keep one JSON shape for any id count",
+  "updated_at": "2026-11-21T23:44:14.806169829Z"
+}

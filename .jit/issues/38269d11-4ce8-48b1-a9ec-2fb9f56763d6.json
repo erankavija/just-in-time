@@ -1,0 +1,34 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-21T23:44:10.426906126Z",
+  "dependencies": [
+    "c9c38438-4be7-491a-ad92-a0468313e824"
+  ],
+  "description": "When an item address does not resolve, `jit item show` names no address that would work, so agents retry with further guesses. The failure must list the addresses that resolve for the input.\n\n## Background\n\nAgent-session transcripts record 501 failed item lookups in 440 sessions, 44 of them in November 2026. The common inputs are an issue reference alone (`@/issue/<id>`, or a bare issue id), an issue address without its kind segment (`@/issue/<id>/REQ-01`), a project kind written without `@/` (`invariant/<self-id>`), and a bare self-id.\n\n- `ItemOps::resolve_item_address` (`crates/jit/src/commands/item.rs`) adds the context `cannot resolve item address` to the parse error for an issue reference alone. A bare value fails with `'<x>' is not a qualified id; expected '<short-id>/<self-id>'`. `ItemOps::show_item` reports `cannot resolve issue scope '<kind>'` for a project kind without `@/`.\n- `ItemOps` already captures the kind declarations and project sources and indexes an addressed issue's items. Every indexed item carries its canonical `qualified_id` (`crates/jit/src/domain/item.rs`), and a self-id shared by several kinds is reported as ambiguous.\n- The address grammar and error table are specified in `docs/reference/item-addresses.md`. The failure-lever registry (`crates/jit/tests/cli_issue/failure_lever_registry.toml`) pins the exact text of the bare-value error.\n\n## Success Criteria\n\n- [hard] REQ-01: An issue reference alone (`@/issue/<id>` or a bare issue id) for an existing issue exits nonzero with a message naming `jit issue show <id>` and the qualified address of every item the issue declares, or stating that it declares none.\n- [hard] REQ-02: `jit item show @/issue/<id>/<self-id>` prints `@/issue/<id>/<kind>/<self-id>` with the caller's id and self-id filled in, for every declared kind whose item in that issue carries that self-id.\n- [hard] REQ-03: `jit item show <kind>/<self-id>`, where the first segment is a project kind or alias, prints `@/<kind>/<self-id>` when that item exists; a bare self-id names every project item that carries it.\n- [hard] REQ-04: For each of these forms, when no indexed item matches, the message states that no matching item exists instead of naming an address.\n- [hard] REQ-05: Suggested addresses are the qualified ids of indexed items, so no second address resolver exists.\n- [hard] REQ-06: Each of the four observed forms (issue reference alone, bare issue id, issue address without a kind, project kind without `@/`) has a test asserting that its message contains a form that resolves.\n- [hard] REQ-07: The item-address reference documents each failure case with its suggestion.\n\n## Notes\n\nSuggestions change only failure messages. Every address form that resolves today resolves unchanged.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-21T23:44:10.426906126Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "doc-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {},
+  "id": "38269d11-4ce8-48b1-a9ec-2fb9f56763d6",
+  "labels": [
+    "type:task",
+    "epic:cli-friction",
+    "milestone:v1.1",
+    "per:@/charter/D-18",
+    "component:cli",
+    "component:core",
+    "satisfies:a03fc676/REQ-01",
+    "satisfies:a03fc676/REQ-06",
+    "satisfies:a03fc676/REQ-07"
+  ],
+  "priority": "high",
+  "state": "backlog",
+  "title": "Item-address errors name the addresses that resolve",
+  "updated_at": "2026-11-21T23:44:14.567496256Z"
+}
