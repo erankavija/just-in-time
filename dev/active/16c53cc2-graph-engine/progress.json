@@ -37,21 +37,21 @@
           "short_id": "466b103b",
           "key": "cycle-detector-consumers",
           "title": "Batch create, template and profile graphs on the one cycle detector",
-          "status": "in_progress"
+          "status": "done"
         },
         {
           "id": "93c58b0d-5a7a-44a3-84d6-c86138239830",
           "short_id": "93c58b0d",
           "key": "hierarchy-graph-nodes",
           "title": "Hierarchy resolution over graph nodes and the shared traversal",
-          "status": "in_progress"
+          "status": "rework-1 (merged c7b9dffd9; code-review F1 duplicate rank oracle in hierarchy tests)"
         },
         {
           "id": "8fe33d1d-1349-4d65-b641-40507498f529",
           "short_id": "8fe33d1d",
           "key": "iterative-dependency-tree",
           "title": "Dependency tree as a flat occurrence list built without recursion",
-          "status": "in_progress"
+          "status": "worker done; committed and rebased in graph-w2; pre-merge cargo-ci running"
         }
       ]
     },
@@ -106,7 +106,8 @@
   "rework_counts": {
     "4827ea01": 1,
     "25b58c05": 3,
-    "3788798d": 2
+    "3788798d": 2,
+    "93c58b0d": 1
   },
   "surfaced_pitfalls": [
     "Wire cost-slope gate onto every unfinished graph task when 5d151a98 is done (DEC-16).",
@@ -117,7 +118,8 @@
     "a69e3988 (epic bba2903f) is on main since 0081c5b45: jit validate, cli.rs, output.rs changed; in-flight workers rebase onto main before final checks.",
     "Pool grew to graph-w4 for the 3788798d rework while graph-w3 holds 466b103b.",
     "gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed failed once in the 3788798d cargo-ci gate under host load (5 workers); timing-sensitive, outside this epic. Rerun before treating a cargo-ci failure on it as a verdict; report to steward if it repeats.",
-    "Main-tree lock (steward protocol 2026-11-21): L=/home/vkaskivuo/Projects/just-in-time/.git/main-tree.lock. Gate evaluations and cargo on the main checkout run under `flock -s L`; git merge, rebase, reset or fix-up commits touching tracked source run under `flock -x L`. Tracker-only .jit commits need no lock. Hold the lock only around the command. A compile error in a file the change did not touch is the merge race: rerun under the lock."
+    "Main-tree lock (steward protocol 2026-11-21): L=/home/vkaskivuo/Projects/just-in-time/.git/main-tree.lock. Gate evaluations and cargo on the main checkout run under `flock -s L`; git merge, rebase, reset or fix-up commits touching tracked source run under `flock -x L`. Tracker-only .jit commits need no lock. Hold the lock only around the command. A compile error in a file the change did not touch is the merge race: rerun under the lock.",
+    "47f1f24a (epic bba2903f) will move dev/active/16c53cc2-graph-engine to .jit/docs/<short-id>-<slug>/. New documents go to `jit doc dir <id>`; steward relays a freeze on dev/ commits before the landing; re-resolve paths afterwards."
   ],
   "started_at": "2026-11-21",
   "dispatches": [
@@ -177,5 +179,8 @@
       "effort": "default",
       "reason": "call-site conversion and test removal; cheaper tier"
     }
-  ]
+  ],
+  "stories": {
+    "8608a830 cycle-detection": "done 2026-11-21: one detector graph/cycle.rs topological_order; callers validate_dag, validate_add_dependency, dependency_ranks, keyed_topological_order (batch create, template expansion, template registry, profile graph); has_cycle_dfs, detect_cycle, find_keyed_cycle, would_create_cycle, ProspectiveNode absent from crates; 100k tests and prop_topological_order_orders_or_reports_a_real_cycle in graph/cycle.rs"
+  }
 }
