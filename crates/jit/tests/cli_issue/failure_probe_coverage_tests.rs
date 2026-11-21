@@ -4,7 +4,7 @@ use super::failure_lever_registry::{failure_lever_registry, FailureLever, Failur
 use super::failure_probe_fixture::{recorded_failure_corpus, RecordedFailureObservation};
 use jit::output::ErrorCode;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -72,11 +72,11 @@ fn reflected_executable_arm_paths() -> BTreeSet<String> {
 }
 
 fn reflected_executable_arm_paths_from(
-    commands: &HashMap<String, jit::schema::Command>,
+    commands: &BTreeMap<String, jit::schema::Command>,
 ) -> BTreeSet<String> {
     fn collect(
         prefix: &str,
-        commands: &HashMap<String, jit::schema::Command>,
+        commands: &BTreeMap<String, jit::schema::Command>,
         paths: &mut BTreeSet<String>,
     ) {
         commands.iter().for_each(|(name, command)| {
@@ -379,7 +379,7 @@ fn test_coverage_errors_reports_missing_declared_arm() {
 fn test_reflected_executable_arm_paths_from_keeps_leaves_and_parents_with_own_flags() {
     fn command(
         has_flag: bool,
-        subcommands: Option<HashMap<String, jit::schema::Command>>,
+        subcommands: Option<BTreeMap<String, jit::schema::Command>>,
     ) -> jit::schema::Command {
         jit::schema::Command {
             description: String::new(),
@@ -402,12 +402,12 @@ fn test_reflected_executable_arm_paths_from_keeps_leaves_and_parents_with_own_fl
     }
 
     let parent = |child_name: &str| {
-        Some(HashMap::from([(
+        Some(BTreeMap::from([(
             child_name.to_owned(),
             command(false, None),
         )]))
     };
-    let commands = HashMap::from([
+    let commands = BTreeMap::from([
         ("bare".to_owned(), command(true, parent("child"))),
         ("group".to_owned(), command(false, parent("leaf"))),
     ]);
