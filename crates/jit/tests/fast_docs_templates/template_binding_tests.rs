@@ -127,7 +127,7 @@ fn create_container(executor: &CommandExecutor<InMemoryStorage>, title: &str) ->
             vec!["type:epic".to_string()],
             None,
             None,
-            None,
+            Some("container".parse().unwrap()),
             false,
         )
         .unwrap()

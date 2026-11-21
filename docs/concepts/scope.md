@@ -51,7 +51,7 @@ mode = "manual"
 jit validate
 
 # Create feature with dependencies
-jit issue create --title "Add user authentication" \
+jit issue create --slug add-user-authentication --title "Add user authentication" \
   --label type:epic --label component:auth
 
 jit issue create --title "Add password hashing" \

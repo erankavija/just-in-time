@@ -59,6 +59,8 @@ pub(crate) fn repository_package_at(repo: &std::path::Path, id: &str) -> String 
 /// Create an `epic` container, returning its full id.
 pub(crate) fn create_epic(cli: &jit::test_cli::JitCli, title: &str) -> String {
     cli.create_issue([
+        "--slug",
+        "container",
         "--title",
         title,
         "--description",

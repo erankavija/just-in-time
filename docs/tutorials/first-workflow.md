@@ -71,7 +71,7 @@ Create a high-level epic to organize the work:
 
 ```bash
 # Create epic with labels for organization
-EPIC=$(jit issue create \
+EPIC=$(jit issue create --slug implement-user-authentication \
   --title "Implement user authentication" \
   --description "Complete auth system with JWT tokens" \
   --label "type:epic" \

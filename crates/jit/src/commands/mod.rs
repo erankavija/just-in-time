@@ -1850,6 +1850,15 @@ fn derive_field_update(
         mut events,
         local_outcomes,
     } = projected;
+    if label_utils::type_label_value(&issue.labels)
+        != label_utils::type_label_value(&original.labels)
+    {
+        crate::domain::issue_documents::validate_container_slug(
+            &issue,
+            &evidence.graph.declarations.config().templates,
+        )
+        .map_err(|error| crate::errors::ValidationFailedError::new(error.to_string()))?;
+    }
     let mut changed_fields = Vec::new();
     if issue.title != original.title {
         changed_fields.push("title".to_string());
@@ -2964,6 +2973,11 @@ impl<S: IssueStore> CommandExecutor<S> {
                         .push(label_utils::type_label(default_type));
                 }
             }
+            crate::domain::issue_documents::validate_container_slug(
+                &final_draft,
+                &declarations.config().templates,
+            )
+            .map_err(|error| crate::errors::ValidationFailedError::new(error.to_string()))?;
             if explicit_type {
                 let repo_format = declarations.config().content_format();
                 let evaluation = crate::validation::evaluate_local(

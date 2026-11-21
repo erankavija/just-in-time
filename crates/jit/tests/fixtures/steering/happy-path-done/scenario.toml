@@ -8,7 +8,7 @@ ruleset = "sdd"
 
 [[steps]]
 argv = [
-  "issue", "create",
+  "issue", "create", "--slug", "container",
   "--title", "Happy Path Epic",
   "--label", "type:epic",
   "--label", "req:REQ-01",

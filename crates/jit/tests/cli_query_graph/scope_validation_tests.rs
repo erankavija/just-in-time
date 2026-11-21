@@ -56,7 +56,7 @@ impl ScopeFixtureStore for jit::storage::JsonFileStorage {
                 issue.labels,
                 issue.content_format,
                 None,
-                None,
+                issue.slug,
                 false,
             )
             .unwrap()
@@ -1008,6 +1008,7 @@ mod file_backed_external_plan {
     ) -> IssueId {
         let mut issue = crate::fixture_issue(title.to_string(), description.to_string());
         issue.id = super::seed_id(title, description);
+        issue.slug = Some("scope-fixture".parse().unwrap());
         issue.labels = labels.iter().map(|s| s.to_string()).collect();
         issue.dependencies = deps.to_vec();
         issue.state = State::Backlog;

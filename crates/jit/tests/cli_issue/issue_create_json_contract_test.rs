@@ -294,3 +294,31 @@ fn test_issue_create_rejects_a_slug_that_is_not_lowercase_kebab_and_writes_nothi
     );
     assert_eq!(repo.run_json(["issue", "list"]).unwrap()["count"], before);
 }
+
+#[test]
+fn test_issue_create_missing_container_slug_reports_the_validation_error_as_json() {
+    let repo = JitCli::initialised().unwrap();
+    std::fs::write(
+        repo.root().join(".jit/templates.toml"),
+        r#"
+[[template]]
+name = "bracket"
+applies_to = ["bundle"]
+[[template.nodes]]
+role = "work"
+type = "action"
+"#,
+    )
+    .unwrap();
+    let output = repo
+        .command(["issue", "create", "Container", "--type", "bundle", "--json"])
+        .output()
+        .unwrap();
+    let failure: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(!output.status.success());
+    let message = failure["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("bundle") && message.contains("no slug"),
+        "{message}"
+    );
+}

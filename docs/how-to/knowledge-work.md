@@ -10,7 +10,7 @@ Practical recipes for personal productivity, learning, writing, and event planni
 
 ```bash
 # Create a project
-jit issue create --title "Home Renovation" \
+jit issue create --slug home-renovation --title "Home Renovation" \
   --label "type:epic" --label "project:home" \
   --priority high
 
@@ -51,7 +51,7 @@ jit issue list --label "type:epic" --state ready
 
 ```bash
 # Learning goal
-jit issue create --title "Learn Spanish" \
+jit issue create --slug learn-spanish --title "Learn Spanish" \
   --label "type:epic" --label "skill:spanish"
 ```
 
@@ -87,7 +87,7 @@ jit issue list --label "skill:*"
 
 ```bash
 # Certification with prerequisites
-jit issue create --title "AWS Solutions Architect" \
+jit issue create --slug aws-solutions-architect --title "AWS Solutions Architect" \
   --label "type:epic" --label "cert:aws-sa"
 ```
 
@@ -125,7 +125,7 @@ jit dep add <exam-id> <practice-id>
 
 ```bash
 # Book project
-jit issue create --title "Write: Cooking Guide" \
+jit issue create --slug write-cooking-guide --title "Write: Cooking Guide" \
   --label "type:epic" --label "book:cooking"
 ```
 
@@ -205,7 +205,7 @@ jit issue list --label "content:blog" --state ready
 
 ```bash
 # Event epic
-jit issue create --title "Annual Team Retreat 2026" \
+jit issue create --slug annual-team-retreat-2026 --title "Annual Team Retreat 2026" \
   --label "type:epic" --label "event:retreat" \
   --priority critical
 ```

@@ -32,15 +32,15 @@ echo ""
 
 # Create milestone
 echo "STEP 3: Create milestone for v1.0 release"
-echo '$ jit issue create -t "Release v1.0" --label "type:milestone" --label "milestone:v1.0" --priority critical'
-MILESTONE_ID=$(jit issue create -t "Release v1.0" --label "type:milestone" --label "milestone:v1.0" --priority critical | awk '{print $NF}')
+echo '$ jit issue create --slug release-v1-0 -t "Release v1.0" --label "type:milestone" --label "milestone:v1.0" --priority critical'
+MILESTONE_ID=$(jit issue create --slug release-v1-0 -t "Release v1.0" --label "type:milestone" --label "milestone:v1.0" --priority critical | awk '{print $NF}')
 echo "✓ Created milestone: $MILESTONE_ID"
 echo ""
 
 # Create epic
 echo "STEP 4: Create epic for authentication system"
-echo '$ jit issue create -t "Authentication System" --label "type:epic" --label "epic:auth" --label "milestone:v1.0" --priority high'
-EPIC_ID=$(jit issue create -t "Authentication System" --label "type:epic" --label "epic:auth" --label "milestone:v1.0" --priority high | awk '{print $NF}')
+echo '$ jit issue create --slug authentication-system -t "Authentication System" --label "type:epic" --label "epic:auth" --label "milestone:v1.0" --priority high'
+EPIC_ID=$(jit issue create --slug authentication-system -t "Authentication System" --label "type:epic" --label "epic:auth" --label "milestone:v1.0" --priority high | awk '{print $NF}')
 echo "✓ Created epic: $EPIC_ID"
 echo ""
 

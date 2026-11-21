@@ -68,7 +68,14 @@ fn setup_prospective_cycle(cli: &JitCli) -> (String, String) {
         .create_issue(["--title", "Upstream", "--type", "task"])
         .unwrap();
     let container = cli
-        .create_issue(["--title", "Container", "--type", "epic"])
+        .create_issue([
+            "--title",
+            "Container",
+            "--type",
+            "epic",
+            "--slug",
+            "container",
+        ])
         .unwrap();
     cli.run(["dep", "add", &container, &upstream]).unwrap();
     (container, upstream)
