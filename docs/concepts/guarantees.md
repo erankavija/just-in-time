@@ -51,7 +51,12 @@ jit dep add g7h8i9 a1b2c3  # fails: Dependency cycle: a1b2c3 → d4e5f6 → g7h8
 
 **Transitive reduction:**
 
-JIT keeps the dependency graph transitively reduced. When `A→B→C` already holds, adding the redundant `A→C` is rejected by default, and `jit validate` enforces the reduced form. `jit dep add --reduce` instead accepts the new edge and drops whatever it makes redundant, in the same operation. Either way the graph represents the *minimal* set of relationships needed.
+Dependency addition rejects, or under `jit dep add --reduce` repairs, only the redundancy the
+requested edges cause. When `A→B→C` already holds, a request for the implied `A→C` is rejected by
+default and skipped under `--reduce`. When `A→B` and `A→C` hold, a request for `B→C` shadows
+`A→C`: it is rejected by default, and under `--reduce` JIT adds `B→C` and drops `A→C` in the same
+operation. Redundancy the call did not cause stays in place: `jit validate` reports it and
+`jit validate --fix` repairs it.
 
 The reduction check is exact. A node's rank is the length of its longest path to a sink.
 Rank decreases along every edge, so a search below the lowest direct-dependency rank

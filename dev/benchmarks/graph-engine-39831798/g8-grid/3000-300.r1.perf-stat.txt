@@ -1,0 +1,13 @@
+# started on Sat Nov 21 08:57:49 2026
+
+
+ Performance counter stats for '/mnt/nvme/jit/agents/worktrees/graph-w2/target/release/jit issue delete 4f529e28-ae4a-43a3-af50-38e67d1fe041':
+
+       533,230,593      instructions:u                                                        
+
+       0.088339711 seconds time elapsed
+
+       0.049342000 seconds user
+       0.039197000 seconds sys
+
+

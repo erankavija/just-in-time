@@ -1,0 +1,825 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 16K of event 'cycles:u'
+# Event count (approx.): 7299998140
+#
+# Overhead       Samples  Shared Object         Symbol                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           IPC   [IPC Coverage]
+# ........  ............  ....................  ................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................  ....................
+#
+    17.12%          2621  jit                   [.] <std::path::Components as core::iter::traits::iterator::Iterator>::next
+    12.49%          1910  jit                   [.] <std::path::Path>::_starts_with
+     8.35%          1277  jit                   [.] <std::path::Components>::parse_next_component_back
+     5.95%           911  jit                   [.] <std::path::Components as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+     3.75%           576  jit                   [.] regex_automata::util::determinize::next
+     3.35%           512  jit                   [.] <std::path::Component as core::cmp::PartialEq>::eq
+     1.73%           268  libc.so.6             [.] 0x0000000000176108
+     1.58%           241  jit                   [.] jit::storage::redo_record::overlap
+     1.52%           232  libc.so.6             [.] 0x000000000017603c
+     1.46%           224  jit                   [.] <std::path::Path>::components
+     1.45%           223  jit                   [.] regex_automata::util::determinize::add_nfa_states
+     1.44%           222  jit                   [.] regex_automata::util::determinize::epsilon_closure
+     1.37%           211  jit                   [.] <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&[u8]>
+     1.31%           201  jit                   [.] <regex_automata::dfa::determinize::Runner>::maybe_add_state
+     1.29%           203  libc.so.6             [.] malloc
+     1.24%           191  jit                   [.] <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write
+     1.19%           183  jit                   [.] <regex_automata::util::determinize::state::Repr>::iter_nfa_state_ids::<regex_automata::util::determinize::next::{closure#0}>
+     1.06%           163  jit                   [.] <core::iter::adapters::rev::Rev<std::path::Components> as core::iter::traits::iterator::Iterator>::eq_by::<core::iter::adapters::rev::Rev<std::path::Components>, <core::iter::adapters::rev::Rev<std::path::Components> as core::iter::traits::iterator::Iterator>::eq<core::iter::adapters::rev::Rev<std::path::Components>>::{closure#0}>
+     1.06%           162  libc.so.6             [.] 0x0000000000176323
+     0.95%           149  libc.so.6             [.] cfree
+     0.92%           712  [unknown]             [k] 0000000000000000
+     0.63%            97  libc.so.6             [.] 0x000000000017631d
+     0.62%            95  jit                   [.] <regex_automata::util::determinize::state::StateBuilderMatches>::into_nfa
+     0.60%            94  libc.so.6             [.] 0x0000000000176020
+     0.59%            91  jit                   [.] <regex_automata::dfa::determinize::Config>::run
+     0.55%            86  libc.so.6             [.] 0x0000000000176036
+     0.51%            80  libc.so.6             [.] 0x0000000000176024
+     0.51%            78  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::char
+     0.50%            78  libc.so.6             [.] 0x0000000000176104
+     0.45%            70  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_set_class_range
+     0.44%            67  libc.so.6             [.] 0x0000000000176791
+     0.36%            56  jit                   [.] <regex_automata::dfa::dense::Builder>::build_from_nfa
+     0.35%            55  libc.so.6             [.] 0x000000000017610e
+     0.35%            54  libc.so.6             [.] 0x0000000000176319
+     0.34%            52  jit                   [.] <fancy_regex::parse::Parser>::parse_branch
+     0.34%            52  jit                   [.] <regex_automata::nfa::thompson::compiler::Compiler>::c
+     0.32%            49  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_with_comments
+     0.31%            50  libc.so.6             [.] 0x00000000000a4fbe
+     0.31%            48  libc.so.6             [.] 0x0000000000176869
+     0.30%            49  libc.so.6             [.] 0x0000000000176032
+     0.27%            41  jit                   [.] <regex_syntax::hir::translate::TranslatorI as regex_syntax::ast::visitor::Visitor>::visit_post
+     0.26%            41  libc.so.6             [.] 0x000000000017610c
+     0.25%            39  jit                   [.] <jsonschema::node::SchemaNode as jsonschema::validator::Validate>::validate
+     0.25%            39  jit                   [.] <regex_automata::nfa::thompson::nfa::Inner>::into_nfa
+     0.22%            34  jit                   [.] jsonschema::compiler::compile_with_internal
+     0.21%            33  jit                   [.] <regex_syntax::hir::translate::TranslatorI>::push
+     0.21%            32  libc.so.6             [.] 0x0000000000176343
+     0.21%            32  jit                   [.] <jsonschema::keywords::properties::SmallPropertiesValidator as jsonschema::validator::Validate>::validate
+     0.21%            32  jit                   [.] <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&regex_automata::util::determinize::state::State>
+     0.21%            32  jit                   [.] regex_syntax::ast::visitor::visit::<regex_syntax::ast::parse::NestLimiter<&mut regex_syntax::ast::parse::Parser>>
+     0.20%            30  jit                   [.] <regex_syntax::ast::Ast as core::ops::drop::Drop>::drop
+     0.18%            28  jit                   [.] <regex_automata::nfa::thompson::builder::Builder>::build
+     0.18%            28  jit                   [.] <regex_automata::nfa::thompson::nfa::Inner>::add
+     0.18%            27  jit                   [.] <fancy_regex::analyze::Analyzer>::visit
+     0.17%            26  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_set_class
+     0.17%            26  jit                   [.] <alloc::raw_vec::RawVecInner>::finish_grow
+     0.16%            25  jit                   [.] serde_json::ser::format_escaped_str_contents::<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter>
+     0.16%            24  libc.so.6             [.] 0x00000000000a73c7
+     0.15%            23  libc.so.6             [.] 0x000000000017632e
+     0.15%            23  jit                   [.] <regex_automata::nfa::thompson::builder::Builder>::patch
+     0.15%            26  jit                   [.] <core::iter::adapters::flatten::FlatMap<core::slice::iter::Iter<alloc::vec::Vec<u8>>, alloc::vec::Vec<u8>, jit::repository_state::mutation::compose_events::{closure#0}> as core::iter::traits::iterator::Iterator>::next
+     0.14%            22  jit                   [.] <regex_syntax::hir::Hir>::concat
+     0.14%            22  jit                   [.] __rustc::__rust_no_alloc_shim_is_unstable_v2
+     0.14%            21  libc.so.6             [.] 0x0000000000176784
+     0.14%            21  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::bump
+     0.13%            24  jit                   [.] <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write
+     0.13%            20  jit                   [.] <regex_automata::nfa::thompson::builder::Builder>::add
+     0.13%            20  jit                   [.] <regex_automata::dfa::determinize::Runner>::add_one_start
+     0.13%            20  jit                   [.] <regex_syntax::ast::ClassSet as core::ops::drop::Drop>::drop
+     0.13%            21  libc.so.6             [.] 0x00000000000a4efb
+     0.12%            20  libc.so.6             [.] realloc
+     0.12%            19  jit                   [.] <ahash::random_state::RandomState>::from_keys
+     0.12%            19  jit                   [.] <regex_automata::nfa::thompson::nfa::Inner>::remap
+     0.12%            19  jit                   [.] <regex_syntax::hir::Hir as core::ops::drop::Drop>::drop
+     0.12%            19  jit                   [.] __rustc::__rdl_realloc
+     0.12%            18  jit                   [.] regex_syntax::ast::visitor::visit::<jsonschema::ecma::Ecma262Translator>
+     0.12%            18  libc.so.6             [.] 0x0000000000176780
+     0.11%            17  jit                   [.] <hashbrown::map::HashMap<regex_automata::util::determinize::state::State, regex_automata::util::primitives::StateID, std::hash::random::RandomState>>::insert
+     0.11%            17  libc.so.6             [.] 0x00000000000a7fa8
+     0.11%            17  jit                   [.] <regex_syntax::hir::interval::IntervalSet<regex_syntax::hir::ClassUnicodeRange>>::canonicalize
+     0.10%            16  jit                   [.] <fancy_regex::Expr>::to_str
+     0.10%            16  libc.so.6             [.] 0x00000000000a7594
+     0.10%            16  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::bump_space
+     0.10%            16  jit                   [.] <regex_syntax::ast::ClassSetUnion>::push
+     0.10%            16  libc.so.6             [.] 0x0000000000176328
+     0.10%            17  libc.so.6             [.] 0x00000000000a4ee3
+     0.10%            15  jit                   [.] <jit::storage::redo_record::RedoRecord>::with_binding
+     0.10%            15  jit                   [.] core::ptr::drop_glue::<regex_syntax::ast::Ast>
+     0.10%            15  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_uncounted_repetition
+     0.10%            15  jit                   [.] <regex_automata::dfa::remapper::Remapper>::remap::<regex_automata::dfa::dense::DFA<alloc::vec::Vec<u32>>>
+     0.10%            15  jit                   [.] <regex_syntax::hir::translate::TranslatorI as regex_syntax::ast::visitor::Visitor>::visit_pre
+     0.10%            15  libc.so.6             [.] 0x00000000000a7754
+     0.10%            15  jit                   [.] <regex_syntax::hir::translate::TranslatorI as regex_syntax::ast::visitor::Visitor>::visit_class_set_item_post
+     0.10%            15  jit                   [.] core::ptr::drop_glue::<regex_syntax::ast::ClassSet>
+     0.09%            14  jit                   [.] <alloc::raw_vec::RawVecInner>::finish_grow
+     0.09%            14  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::pop_class
+     0.09%            14  jit                   [.] <jsonschema::keywords::any_of::AnyOfValidator as jsonschema::validator::Validate>::validate
+     0.09%            14  libc.so.6             [.] 0x000000000017685b
+     0.09%            14  jit                   [.] <alloc::collections::btree::map::entry::VacantEntry<alloc::string::String, serde_json::value::Value>>::insert_entry
+     0.08%            13  jit                   [.] __rustc::__rdl_alloc
+     0.08%            13  jit                   [.] <jsonschema::keywords::properties::BigPropertiesValidator as jsonschema::validator::Validate>::validate
+     0.08%            13  jit                   [.] <alloc::sync::Arc<[u8]>>::drop_slow
+     0.08%            13  jit                   [.] <jsonschema::keywords::type_::MultipleTypesValidator as jsonschema::validator::Validate>::validate
+     0.08%            13  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::pop_group
+     0.08%            22  jit                   [.] <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, jit::repository_state::path::identity::VirtualPath, alloc::collections::btree::set_val::SetValZST, alloc::collections::btree::node::marker::LeafOrInternal>>::search_tree::<jit::repository_state::path::identity::VirtualPath>
+     0.08%            13  libc.so.6             [.] 0x00000000000a6185
+     0.08%            12  jit                   [.] <alloc::collections::btree::map::BTreeMap<_, _, _> as core::clone::Clone>::clone::clone_subtree::<alloc::string::String, serde_json::value::Value, alloc::alloc::Global>
+     0.08%            12  jit                   [.] <alloc::vec::Vec<regex_syntax::ast::Ast>>::extend_trusted::<alloc::vec::drain::Drain<regex_syntax::ast::Ast>>
+     0.08%            12  jit                   [.] core::slice::sort::shared::smallsort::insertion_sort_shift_left::<regex_syntax::hir::ClassUnicodeRange, <regex_syntax::hir::ClassUnicodeRange as core::cmp::PartialOrd>::lt>
+     0.08%            12  jit                   [.] <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, alloc::string::String, serde_json::value::Value, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::insert_recursing::<alloc::alloc::Global, <alloc::collections::btree::map::entry::VacantEntry<alloc::string::String, serde_json::value::Value>>::insert_entry::{closure#0}>
+     0.07%            11  jit                   [.] <fluent_uri::parse::Reader>::read
+     0.07%            11  jit                   [.] <alloc::vec::Vec<regex_automata::util::alphabet::Unit> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<regex_automata::util::alphabet::Unit, regex_automata::util::alphabet::ByteClassRepresentatives>>::from_iter
+     0.07%            11  libc.so.6             [.] 0x000000000017693b
+     0.07%            11  jit                   [.] <alloc::vec::Vec<regex_syntax::hir::Hir>>::extend_trusted::<alloc::vec::drain::Drain<regex_syntax::hir::Hir>>
+     0.07%            11  libc.so.6             [.] 0x00000000000a73a8
+     0.07%            11  jit                   [.] <regex_automata::dfa::dense::DFA<alloc::vec::Vec<u32>>>::shuffle
+     0.07%            11  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_group
+     0.07%            11  jit                   [.] core::iter::adapters::flatten::and_then_or_clear::<core::str::iter::SplitInclusive<char>, &str, <core::str::iter::SplitInclusive<char> as core::iter::traits::iterator::Iterator>::next>
+     0.07%            11  libc.so.6             [.] 0x000000000017689f
+     0.07%            10  libc.so.6             [.] __libc_calloc
+     0.06%            10  jit                   [.] referencing::registry::build::index_resources::<ahash::hash_map::AHashMap<fluent_uri::imp::Uri<alloc::string::String>, referencing::registry::input::PendingResource>>
+     0.06%            10  jit                   [.] referencing::spec::draft202012::walk_children::<referencing::registry::build::crawl_schema::{closure#0}>
+     0.06%            14  jit                   [.] <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry, alloc::collections::btree::node::marker::LeafOrInternal>>::search_tree::<jit::repository_state::path::identity::VirtualPath>
+     0.06%             9  libc.so.6             [.] 0x0000000000176357
+     0.06%             9  jit                   [.] <alloc::vec::into_iter::IntoIter<jsonschema::error::ValidationError> as core::ops::drop::Drop>::drop
+     0.06%             9  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_set_class_item
+     0.06%             9  jit                   [.] fluent_uri::normalize::normalize
+     0.06%             9  jit                   [.] <regex_syntax::ast::parse::NestLimiter<&mut regex_syntax::ast::parse::Parser>>::increment_depth
+     0.06%             9  libc.so.6             [.] 0x000000000017686e
+     0.06%             9  jit                   [.] <std::sys::sync::once::futex::Once>::call
+     0.06%             9  jit                   [.] referencing::uri::from_str
+     0.06%             9  libc.so.6             [.] 0x00000000000a73ae
+     0.06%             9  jit                   [.] core::ptr::drop_glue::<fancy_regex::Expr>
+     0.06%             9  libc.so.6             [.] 0x00000000000a5058
+     0.06%             9  jit                   [.] regex_syntax::ast::visitor::visit::<regex_syntax::hir::translate::TranslatorI>
+     0.06%             9  jit                   [.] <alloc::vec::Vec<fancy_regex::analyze::Info> as core::ops::drop::Drop>::drop
+     0.06%             9  jit                   [.] <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::collect_batch_problems_from_declarations
+     0.06%             9  jit                   [.] __rustc::__rdl_dealloc
+     0.05%             8  jit                   [.] <serde_json::value::Value as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>>
+     0.05%             8  jit                   [.] __rustc::__rust_dealloc
+     0.05%             8  jit                   [.] <ahash::random_state::RandomState as core::hash::BuildHasher>::hash_one::<&jsonschema::compiler::LocationCacheKey>
+     0.05%             8  jit                   [.] regex_automata::dfa::search::find_fwd::<&regex_automata::dfa::dense::DFA<alloc::vec::Vec<u32>>>
+     0.05%             8  jit                   [.] <jsonschema::keywords::ref_::DirectRefValidator as jsonschema::validator::Validate>::validate
+     0.05%             9  jit                   [.] <alloc::string::String as core::clone::Clone>::clone
+     0.05%             8  libc.so.6             [.] 0x00000000000a7584
+     0.05%             8  jit                   [.] <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+     0.05%             8  jit                   [.] <hashbrown::raw::RawTable<(regex_automata::util::determinize::state::State, regex_automata::util::primitives::StateID)>>::reserve_rehash::<hashbrown::map::make_hasher<regex_automata::util::determinize::state::State, regex_automata::util::primitives::StateID, std::hash::random::RandomState>::{closure#0}>
+     0.05%             8  libc.so.6             [.] 0x0000000000176874
+     0.05%             8  jit                   [.] <alloc::collections::btree::map::IntoIter<jit::repository_state::path::identity::VirtualPath, alloc::vec::Vec<jit::repository_state::managed_document::ManagedDocumentClaim>>>::dying_next
+     0.05%             8  jit                   [.] __rustc::__rust_alloc
+     0.05%             8  jit                   [.] <jit::domain::queries::IssueIndex>::get
+     0.05%             7  jit                   [.] <regex_automata::meta::regex::Builder>::build
+     0.05%             7  jit                   [.] <regex_syntax::hir::Hir>::alternation
+     0.05%             7  jit                   [.] <regex_syntax::ast::visitor::HeapVisitor>::induct_class
+     0.05%             7  jit                   [.] <regex_automata::meta::wrappers::DFA>::new
+     0.05%             7  jit                   [.] <regex_automata::nfa::thompson::compiler::Compiler>::c_at_least
+     0.05%             7  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_set_class_open
+     0.05%             7  jit                   [.] <jsonschema::paths::Location>::join::<&jsonschema::keywords::Keyword>
+     0.05%             7  jit                   [.] regex_automata::meta::strategy::new
+     0.05%             7  jit                   [.] fluent_uri::parse::parse
+     0.05%             7  libc.so.6             [.] 0x0000000000176929
+     0.05%             7  libc.so.6             [.] 0x0000000000176945
+     0.05%             7  libc.so.6             [.] 0x0000000000176028
+     0.05%             7  jit                   [.] <regex_automata::util::determinize::state::State>::dead
+     0.05%             7  libc.so.6             [.] 0x00000000000a5051
+     0.05%             7  jit                   [.] <jsonschema::node::PendingSchemaNode>::initialize
+     0.04%             7  jit                   [.] <serde_json::value::Value as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>, serde_json::ser::PrettyFormatter>>
+     0.04%             7  jit                   [.] <alloc::vec::Vec<alloc::string::String> as core::clone::Clone>::clone
+     0.04%             9  jit                   [.] sha2::sha256::x86::digest_blocks
+     0.04%             6  jit                   [.] <regex_syntax::ast::parse::Primitive>::into_class_literal::<&mut regex_syntax::ast::parse::Parser>
+     0.04%             6  jit                   [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::end
+     0.04%             6  jit                   [.] <ahash::random_state::DefaultRandomSource as ahash::random_state::RandomSource>::gen_hasher_seed
+     0.04%             6  jit                   [.] <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+     0.04%             6  jit                   [.] __rustc::__rdl_alloc_zeroed
+     0.04%             6  jit                   [.] <jsonschema::options::ValidationOptions<alloc::sync::Arc<dyn referencing::retriever::Retrieve>> as core::default::Default>::default
+     0.04%             6  jit                   [.] <referencing::vocabularies::VocabularySet>::contains
+     0.04%             6  libc.so.6             [.] 0x00000000000a7122
+     0.04%             6  jit                   [.] jit::commands::derive_write_validation
+     0.04%             6  jit                   [.] <regex_automata::nfa::thompson::range_trie::RangeTrie>::add_empty
+     0.04%             6  jit                   [.] <regex_automata::util::sparse_set::SparseSets>::new
+     0.04%             6  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_counted_repetition
+     0.04%             6  jit                   [.] core::ptr::drop_glue::<serde_json::value::Value>
+     0.04%             6  jit                   [.] <jsonschema::keywords::ref_::DirectRefValidator as jsonschema::validator::Validate>::is_valid
+     0.04%             6  jit                   [.] jsonschema::compiler::build_registry
+     0.04%             6  jit                   [.] jsonschema::keywords::get_for_draft
+     0.04%             6  jit                   [.] <jsonschema::types::JsonType as core::str::traits::FromStr>::from_str
+     0.04%             6  jit                   [.] regex_automata::util::determinize::set_lookbehind_from_start
+     0.04%             6  jit                   [.] <alloc::raw_vec::RawVecInner>::finish_grow
+     0.04%             6  libc.so.6             [.] 0x00000000001767e6
+     0.04%             6  jit                   [.] <jsonschema::paths::Location>::join::<&str>
+     0.04%             6  jit                   [.] <regex_syntax::hir::translate::TranslatorI as regex_syntax::ast::visitor::Visitor>::finish
+     0.04%             6  libc.so.6             [.] 0x00000000000a7126
+     0.04%             6  jit                   [.] <fancy_regex::parse::Parser>::optional_whitespace
+     0.04%             6  jit                   [.] <core::iter::adapters::flatten::FlatMap<core::slice::iter::Iter<jsonschema::node::KeywordValidatorEntry>, core::iter::adapters::map::Map<jsonschema::error::ErrorIterator, <jsonschema::node::SchemaNode as jsonschema::validator::Validate>::iter_errors::{closure#1}::{closure#0}>, <jsonschema::node::SchemaNode as jsonschema::validator::Validate>::iter_errors::{closure#1}> as core::iter::traits::iterator::Iterator>::next
+     0.04%             6  jit                   [.] <jsonschema::compiler::Context>::base_uri
+     0.04%             6  jit                   [.] <alloc::collections::btree::map::BTreeMap<alloc::string::String, serde_json::value::Value>>::insert
+     0.03%             6  jit                   [.] <alloc::vec::Vec<u8> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<u8, core::iter::adapters::flatten::FlatMap<core::slice::iter::Iter<alloc::vec::Vec<u8>>, alloc::vec::Vec<u8>, jit::repository_state::mutation::compose_events::{closure#0}>>>::from_iter
+     0.03%             5  libc.so.6             [.] 0x000000000017634d
+     0.03%             5  jit                   [.] <regex_syntax::ast::visitor::HeapVisitor>::pop_class
+     0.03%             5  libc.so.6             [.] 0x000000000017635f
+     0.03%             5  jit                   [.] <regex_automata::nfa::thompson::compiler::Compiler>::c_concat::<core::iter::adapters::map::Map<core::ops::range::Range<u32>, <regex_automata::nfa::thompson::compiler::Compiler>::c_exactly::{closure#0}>>
+     0.03%             5  libc.so.6             [.] 0x000000000017688a
+     0.03%             5  jit                   [.] <regex_automata::nfa::thompson::compiler::Compiler>::c_alt_iter::<core::iter::adapters::map::Map<core::slice::iter::Iter<regex_syntax::hir::Hir>, <regex_automata::nfa::thompson::compiler::Compiler>::c_alt_slice::{closure#1}>>
+     0.03%             5  jit                   [.] <hashbrown::raw::RawTable<(alloc::sync::Arc<str>, jsonschema::compiler::PatternCacheEntry)>>::reserve_rehash::<hashbrown::map::make_hasher<alloc::sync::Arc<str>, jsonschema::compiler::PatternCacheEntry, ahash::random_state::RandomState>::{closure#0}>
+     0.03%             5  libc.so.6             [.] 0x00000000000a5014
+     0.03%             5  libc.so.6             [.] 0x0000000000176899
+     0.03%             5  libc.so.6             [.] 0x00000000001768a5
+     0.03%             5  jit                   [.] <alloc::collections::btree::map::BTreeMap<regex_automata::util::primitives::StateID, alloc::collections::btree::set_val::SetValZST>>::insert
+     0.03%             5  jit                   [.] <jsonschema::compiler::Context>::new
+     0.03%             5  jit                   [.] core::ptr::drop_glue::<regex_syntax::ast::ClassSet>
+     0.03%             5  jit                   [.] core::ptr::drop_glue::<core::cell::RefCell<regex_automata::nfa::thompson::range_trie::RangeTrie>>
+     0.03%             5  jit                   [.] <regex_syntax::hir::ClassUnicode>::is_ascii
+     0.03%             5  jit                   [.] <jsonschema::keywords::properties::SmallPropertiesValidator as jsonschema::validator::Validate>::iter_errors
+     0.03%             5  jit                   [.] <regex_automata::dfa::special::Special>::validate
+     0.03%             5  jit                   [.] <jsonschema::ecma::Ecma262Translator as regex_syntax::ast::visitor::Visitor>::visit_post
+     0.03%             5  jit                   [.] <jsonschema::keywords::enum_::SmallStringEnumValidator as jsonschema::validator::Validate>::is_valid
+     0.03%             5  jit                   [.] <alloc::raw_vec::RawVec<regex_syntax::ast::ClassSetItem>>::grow_one
+     0.03%             5  jit                   [.] <jsonschema::node::SchemaNode>::from_keywords
+     0.03%             5  jit                   [.] <regex_automata::dfa::dense::DFA<alloc::vec::Vec<u32>>>::swap_states
+     0.03%             5  jit                   [.] core::ptr::drop_glue::<referencing::registry::Registry>
+     0.03%             5  jit                   [.] <regex_syntax::hir::translate::TranslatorI as regex_syntax::ast::visitor::Visitor>::visit_class_set_item_pre
+     0.03%             5  libc.so.6             [.] 0x0000000000176894
+     0.03%             5  jit                   [.] <regex_syntax::hir::Hir>::into_parts
+     0.03%             5  libc.so.6             [.] 0x00000000000a6e8b
+     0.03%             5  libc.so.6             [.] 0x00000000000a4ef1
+     0.03%             5  jit                   [.] <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&jit::domain::identity::WorktreeId>
+     0.03%             5  libc.so.6             [.] 0x000000000017694a
+     0.03%             4  jit                   [.] <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, regex_automata::util::primitives::StateID, alloc::collections::btree::set_val::SetValZST, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::insert_recursing::<alloc::alloc::Global, <alloc::collections::btree::map::entry::VacantEntry<regex_automata::util::primitives::StateID, alloc::collections::btree::set_val::SetValZST>>::insert_entry::{closure#0}>
+     0.03%             4  libc.so.6             [.] 0x00000000001768ab
+     0.03%             4  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::push_group
+     0.03%             4  libc.so.6             [.] 0x00000000000a5054
+     0.03%             4  jit                   [.] <alloc::vec::Vec<jit::domain::repository_inputs::DeclaredRoot> as core::clone::Clone>::clone
+     0.03%             4  jit                   [.] <jsonschema::options::ValidationOptions<alloc::sync::Arc<dyn referencing::retriever::Retrieve>> as jsonschema::compiler::CompilationOptions>::get_keyword_factory
+     0.03%             4  jit                   [.] <alloc::vec::Vec<referencing::registry::build::PendingLocalRef> as core::ops::drop::Drop>::drop
+     0.03%             4  jit                   [.] <alloc::sync::Arc<regex_automata::nfa::thompson::nfa::Inner>>::drop_slow
+     0.03%             4  jit                   [.] <regex_automata::nfa::thompson::compiler::Compiler>::new
+     0.03%             4  jit                   [.] <std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<jsonschema::node::PendingTarget>>::initialize<<std::sync::once_lock::OnceLock<jsonschema::node::PendingTarget>>::get_or_init<<std::sync::once_lock::OnceLock<jsonschema::node::PendingTarget>>::try_insert::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}
+     0.03%             4  libc.so.6             [.] 0x00000000000a758e
+     0.03%             4  jit                   [.] referencing::path::write_escaped_str
+     0.03%             4  jit                   [.] <alloc::sync::Arc<dyn referencing::retriever::Retrieve>>::drop_slow
+     0.03%             4  jit                   [.] jit::validation::engine::schema_key
+     0.03%             4  libc.so.6             [.] 0x00000000000a4fc5
+     0.03%             4  jit                   [.] <alloc::raw_vec::RawVecInner>::try_allocate_in
+     0.03%             4  jit                   [.] <regex_automata::meta::regex::Builder>::configure
+     0.03%             4  jit                   [.] core::ptr::drop_glue::<jsonschema::keywords::type_::NullTypeValidator>
+     0.03%             4  jit                   [.] <regex_automata::dfa::dense::DFA<alloc::vec::Vec<u32>>>::set_pattern_map
+     0.03%             4  jit                   [.] <alloc::collections::btree::map::IntoIter<regex_automata::util::primitives::StateID, alloc::vec::Vec<regex_automata::util::primitives::PatternID>>>::dying_next
+     0.03%             4  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_flags
+     0.03%             4  jit                   [.] <hashbrown::raw::RawTable<(fluent_uri::imp::Uri<alloc::string::String>, referencing::registry::input::PendingResource)>>::reserve_rehash::<hashbrown::map::make_hasher<fluent_uri::imp::Uri<alloc::string::String>, referencing::registry::input::PendingResource, ahash::random_state::RandomState>::{closure#0}>
+     0.03%             4  jit                   [.] <referencing::draft::Draft>::id_of
+     0.03%             4  jit                   [.] <core::iter::adapters::map::Map<core::slice::iter::Iter<&regex_syntax::hir::Hir>, <regex_automata::nfa::thompson::compiler::Compiler>::compile<&regex_syntax::hir::Hir>::{closure#1}> as core::iter::traits::iterator::Iterator>::next
+     0.03%             4  jit                   [.] <regex_syntax::ast::parse::Parser>::parse
+     0.03%             4  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::push_class_open
+     0.03%             4  jit                   [.] <ahash::random_state::RandomState as core::hash::BuildHasher>::hash_one::<&alloc::string::String>
+     0.03%             4  libc.so.6             [.] 0x00000000001767d9
+     0.03%             4  libc.so.6             [.] 0x00000000000a71b8
+     0.03%             4  jit                   [.] <alloc::raw_vec::RawVec<regex_automata::util::primitives::PatternID>>::grow_one
+     0.03%             4  jit                   [.] <hashbrown::map::HashMap<jsonschema::compiler::LocationCacheKey, jsonschema::node::SchemaNode, ahash::random_state::RandomState>>::insert
+     0.03%             4  jit                   [.] <jit::validation::engine::SchemaEngine>::validator_for
+     0.03%             4  jit                   [.] __rustc::__rust_realloc
+     0.03%             4  libc.so.6             [.] 0x0000000000176966
+     0.03%             4  jit                   [.] <serde_json::value::ser::Serializer as serde_core::ser::Serializer>::serialize_seq
+     0.03%             4  jit                   [.] core::ptr::drop_glue::<core::cell::RefCell<regex_automata::nfa::thompson::compiler::Utf8State>>
+     0.03%             4  jit                   [.] <fancy_regex::parse::Parser>::parse_re
+     0.03%             4  jit                   [.] <alloc::collections::btree::map::IntoIter<regex_automata::util::primitives::StateID, alloc::collections::btree::set_val::SetValZST>>::dying_next
+     0.03%             4  libc.so.6             [.] 0x00000000000a7f2d
+     0.03%             4  jit                   [.] <jsonschema::compiler::Context>::get_or_compile_regex
+     0.03%             4  jit                   [.] core::ptr::drop_glue::<jsonschema::validator::ValidationContext>
+     0.03%             4  libc.so.6             [.] 0x00000000001767a5
+     0.03%             4  jit                   [.] <serde_json::value::ser::Serializer as serde_core::ser::Serializer>::collect_seq::<&alloc::vec::Vec<alloc::string::String>>
+     0.03%             4  libc.so.6             [.] 0x0000000000176933
+     0.03%             4  jit                   [.] <alloc::string::String as core::fmt::Write>::write_char
+     0.02%             5  libc.so.6             [.] 0x00000000001768b4
+     0.02%             4  jit                   [.] <core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::slice::iter::Iter<jit::commands::batch_create::BatchIssueDef>, core::slice::iter::Iter<jit::domain::identity::IssueId>>, <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts::{closure#1}> as core::iter::traits::iterator::Iterator>::fold::<(), core::iter::traits::iterator::Iterator::for_each::call<core::result::Result<jit::domain::types::Issue, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>, <alloc::vec::Vec<core::result::Result<jit::domain::types::Issue, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>>>::extend_trusted<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::slice::iter::Iter<jit::commands::batch_create::BatchIssueDef>, core::slice::iter::Iter<jit::domain::identity::IssueId>>, <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts::{closure#1}>>::{closure#0}>::{closure#0}>
+     0.02%             4  libc.so.6             [.] 0x00000000000a61c1
+     0.02%             4  jit                   [.] <jit::repository_state::mutation::PendingEvent>::compare
+     0.02%             4  libc.so.6             [.] 0x0000000000176940
+     0.02%             4  libc.so.6             [.] 0x00000000000a6e65
+     0.02%             4  libc.so.6             [.] 0x0000000000176805
+     0.02%             3  libc.so.6             [.] 0x0000000000176369
+     0.02%             3  libc.so.6             [.] 0x0000000000176348
+     0.02%             3  jit                   [.] <regex_automata::nfa::thompson::compiler::Compiler>::c_cap
+     0.02%             3  jit                   [.] <jsonschema::keywords::type_::ObjectTypeValidator as jsonschema::validator::Validate>::validate
+     0.02%             3  libc.so.6             [.] 0x000000000017630e
+     0.02%             3  jit                   [.] core::ptr::drop_glue::<jsonschema::options::ValidationOptions<alloc::sync::Arc<dyn referencing::retriever::Retrieve>>>
+     0.02%             3  jit                   [.] <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+     0.02%             3  jit                   [.] <regex_automata::dfa::determinize::Runner>::add_start_group
+     0.02%             3  libc.so.6             [.] 0x0000000000176313
+     0.02%             3  jit                   [.] referencing::spec::analyze_object_modern
+     0.02%             3  libc.so.6             [.] 0x00000000000a62c1
+     0.02%             3  libc.so.6             [.] 0x00000000000a6e69
+     0.02%             3  jit                   [.] <regex_syntax::ast::visitor::HeapVisitor>::pop
+     0.02%             3  jit                   [.] <hashbrown::map::HashMap<referencing::registry::build::VisitedSchemaContext, (), ahash::random_state::RandomState>>::insert
+     0.02%             3  libc.so.6             [.] 0x00000000000a5072
+     0.02%             3  jit                   [.] <alloc::sync::Arc<jsonschema::validator::Validator>>::drop_slow
+     0.02%             3  libc.so.6             [.] 0x00000000000a5002
+     0.02%             3  jit                   [.] core::ptr::drop_glue::<regex_automata::util::pool::Pool<regex_automata::meta::regex::Cache, alloc::boxed::Box<dyn core::ops::function::Fn<(), Output = regex_automata::meta::regex::Cache> + core::marker::Sync + core::panic::unwind_safe::UnwindSafe + core::marker::Send + core::panic::unwind_safe::RefUnwindSafe>>>
+     0.02%             3  jit                   [.] core::ptr::drop_glue::<jsonschema::compiler::SharedContextState>
+     0.02%             3  jit                   [.] <regex_automata::util::determinize::state::Repr>::match_pattern_ids
+     0.02%             3  jit                   [.] <jsonschema::keywords::items::ItemsObjectValidator as jsonschema::validator::Validate>::iter_errors
+     0.02%             3  jit                   [.] <alloc::vec::Vec<jit::domain::identity::IssueId> as alloc::vec::spec_from_iter::SpecFromIter<jit::domain::identity::IssueId, core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<alloc::string::String>, <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts::{closure#1}::{closure#1}>>>::from_iter
+     0.02%             3  libc.so.6             [.] 0x000000000017684d
+     0.02%             3  jit                   [.] <hashbrown::map::HashMap<fluent_uri::imp::Uri<alloc::string::String>, (), ahash::random_state::RandomState>>::insert
+     0.02%             3  jit                   [.] jsonschema::keywords::items::compile
+     0.02%             3  jit                   [.] fancy_regex::parse::parse_decimal
+     0.02%             3  jit                   [.] <serde_json::value::ser::Serializer as serde_core::ser::Serializer>::collect_map::<&alloc::string::String, &alloc::vec::Vec<alloc::string::String>, &alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::vec::Vec<alloc::string::String>>>
+     0.02%             3  jit                   [.] <alloc::vec::into_iter::IntoIter<jsonschema::error::ValidationError> as core::iter::traits::iterator::Iterator>::next
+     0.02%             3  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::parse_decimal
+     0.02%             3  jit                   [.] referencing::registry::build::crawl_schema
+     0.02%             3  jit                   [.] <hashbrown::raw::RawTable<(jsonschema::compiler::LocationCacheKey, alloc::sync::Arc<std::sync::once_lock::OnceLock<jsonschema::keywords::unevaluated_items::ItemsValidators>>)> as core::ops::drop::Drop>::drop
+     0.02%             3  libc.so.6             [.] 0x00000000001767b3
+     0.02%             3  jit                   [.] <regex_syntax::hir::translate::TranslatorI>::push_char
+     0.02%             3  jit                   [.] jsonschema::compiler::compile
+     0.02%             3  jit                   [.] <hashbrown::raw::RawTableInner>::fallible_with_capacity::<alloc::alloc::Global>
+     0.02%             3  jit                   [.] <regex_automata::meta::strategy::Core as regex_automata::meta::strategy::Strategy>::search_half
+     0.02%             3  jit                   [.] <jsonschema::keywords::type_::ObjectTypeValidator as jsonschema::validator::Validate>::iter_errors
+     0.02%             3  jit                   [.] <ahash::random_state::RandomState as core::hash::BuildHasher>::hash_one::<&str>
+     0.02%             3  jit                   [.] <alloc::raw_vec::RawVecInner>::finish_grow
+     0.02%             3  jit                   [.] <alloc::raw_vec::RawVec<alloc::vec::Vec<alloc::vec::Vec<regex_automata::util::primitives::StateID>>>>::grow_one
+     0.02%             3  jit                   [.] <regex_automata::util::captures::GroupInfoInner>::add_first_group
+     0.02%             3  libc.so.6             [.] 0x00000000000a61c8
+     0.02%             3  libc.so.6             [.] 0x00000000000a724d
+     0.02%             3  jit                   [.] <regex_automata::meta::regex::Builder>::build_many_from_hir::<regex_syntax::hir::Hir>::{closure#1}
+     0.02%             3  libc.so.6             [.] 0x000000000017680b
+     0.02%             3  libc.so.6             [.] 0x000000000017690a
+     0.02%             3  jit                   [.] <jsonschema::keywords::ref_::RefValidator as jsonschema::validator::Validate>::validate
+     0.02%             3  jit                   [.] jit::labels::parse_label
+     0.02%             3  jit                   [.] <referencing::draft::Draft>::anchors
+     0.02%             3  jit                   [.] <referencing::registry::RegistryBuilder>::add::<&str, referencing::resource::ResourceRef>
+     0.02%             3  libc.so.6             [.] 0x0000000000176880
+     0.02%             3  jit                   [.] <alloc::raw_vec::RawVec<(&regex_syntax::ast::Ast, regex_syntax::ast::visitor::Frame)>>::grow_one
+     0.02%             3  libc.so.6             [.] 0x000000000017692e
+     0.02%             3  jit                   [.] <serde_json::ser::Compound<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> as serde_core::ser::SerializeMap>::serialize_entry::<alloc::string::String, serde_json::value::Value>
+     0.02%             3  jit                   [.] <regex_syntax::ast::Concat>::into_ast
+     0.02%             3  libc.so.6             [.] 0x00000000000a6e58
+     0.02%             3  jit                   [.] jsonschema::compiler::build_validator_with_registry::<alloc::sync::Arc<dyn referencing::retriever::Retrieve>>
+     0.02%             3  libc.so.6             [.] 0x00000000001768f7
+     0.02%             3  libc.so.6             [.] 0x000000000017696a
+     0.02%             3  jit                   [.] core::ptr::drop_glue::<regex_automata::nfa::thompson::compiler::Compiler>
+     0.02%             3  jit                   [.] core::ptr::drop_glue::<jsonschema::node::SchemaNode>
+     0.02%             3  libc.so.6             [.] 0x0000000000176924
+     0.02%             3  libc.so.6             [.] 0x0000000000176904
+     0.02%             3  libc.so.6             [.] 0x0000000000176886
+     0.02%             3  jit                   [.] jit::validation::local::evaluate_local
+     0.02%             3  jit                   [.] core::ptr::drop_glue::<jsonschema::node::KeywordValidatorEntry>
+     0.02%             3  jit                   [.] fluent_uri::resolve::remove_dot_segments
+     0.02%             3  libc.so.6             [.] 0x00000000000a62d7
+     0.02%             3  jit                   [.] <alloc::raw_vec::RawVec<fancy_regex::Expr>>::grow_one
+     0.02%             3  jit                   [.] core::ptr::drop_glue::<jsonschema::compiler::Context>
+     0.02%             3  jit                   [.] <jsonschema::node::SchemaNode as jsonschema::validator::Validate>::iter_errors
+     0.02%             3  jit                   [.] fluent_uri::normalize::normalize_estr
+     0.02%             3  jit                   [.] core::ptr::drop_glue::<regex_syntax::hir::translate::HirFrame>
+     0.02%             3  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::pop_group_end
+     0.02%             3  jit                   [.] core::ptr::drop_glue::<regex_syntax::ast::Ast>
+     0.02%             3  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::peek
+     0.02%             3  libc.so.6             [.] 0x00000000000a6fb0
+     0.02%             3  jit                   [.] <fancy_regex::Regex>::is_match
+     0.02%             3  jit                   [.] <regex_syntax::hir::Properties>::class
+     0.02%             3  jit                   [.] <referencing::registry::RegistryBuilder>::prepare
+     0.02%             3  libc.so.6             [.] 0x00000000000a5007
+     0.02%             3  jit                   [.] jit::domain::projection::project
+     0.02%             3  libc.so.6             [.] 0x00000000000a4fd9
+     0.02%             3  libc.so.6             [.] 0x00000000000a4fb8
+     0.02%             3  libc.so.6             [.] 0x00000000000a6371
+     0.02%             3  jit                   [.] jit::graph::cycle::topological_order::<&&str, core::iter::adapters::filter::Filter<core::iter::adapters::flatten::FlatMap<core::option::IntoIter<&&[&str]>, core::slice::iter::Iter<&str>, jit::graph::keyed::keyed_topological_order<&str>::{closure#3}::{closure#0}>, jit::graph::keyed::keyed_topological_order<&str>::{closure#3}::{closure#1}>, core::iter::adapters::map::Map<core::slice::iter::Iter<(&str, alloc::vec::Vec<&str>)>, jit::graph::keyed::keyed_topological_order<&str>::{closure#2}>, jit::graph::keyed::keyed_topological_order<&str>::{closure#3}>
+     0.02%             3  jit                   [.] <referencing::list::List<fluent_uri::imp::Uri<alloc::string::String>> as core::ops::drop::Drop>::drop
+     0.02%             3  libc.so.6             [.] 0x00000000000a759f
+     0.02%             4  jit                   [.] alloc::fmt::format::format_inner
+     0.02%             3  jit                   [.] <alloc::raw_vec::RawVecInner>::finish_grow
+     0.02%             3  jit                   [.] <hashbrown::map::HashMap<&str, (), std::hash::random::RandomState>>::insert
+     0.02%             3  jit                   [.] <jit::graph::DependencyGraph<jit::domain::types::Issue>>::new
+     0.01%             3  libc.so.6             [.] 0x00000000000a754a
+     0.01%             3  jit                   [.] <jit::repository_state::path::identity::VirtualPath>::ensure_semantic
+     0.01%             3  libc.so.6             [.] 0x00000000000a4f37
+     0.01%             2  libc.so.6             [.] 0x0000000000176372
+     0.01%             2  jit                   [.] <alloc::raw_vec::RawVec<regex_syntax::ast::parse::GroupState>>::grow_one
+     0.01%             2  libc.so.6             [.] 0x0000000000176847
+     0.01%             2  jit                   [.] jit::validation::local::evaluate_local_with_engine
+     0.01%             2  libc.so.6             [.] 0x00000000000a6e5b
+     0.01%             2  jit                   [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, jit::domain::types::State>
+     0.01%             2  libc.so.6             [.] 0x000000000017687a
+     0.01%             2  jit                   [.] <hashbrown::raw::RawTableInner>::fallible_with_capacity::<alloc::alloc::Global>
+     0.01%             2  jit                   [.] <hashbrown::raw::RawTable<(fluent_uri::imp::Uri<alloc::string::String>, ())> as core::clone::Clone>::clone
+     0.01%             2  libc.so.6             [.] 0x00000000000a7fb2
+     0.01%             2  jit                   [.] core::ptr::drop_glue::<jsonschema::compiler::LocationCacheKey>
+     0.01%             2  jit                   [.] <jsonschema::compiler::LocationCacheKey as hashbrown::Equivalent<jsonschema::compiler::LocationCacheKey>>::equivalent
+     0.01%             2  libc.so.6             [.] 0x00000000000a4fa4
+     0.01%             2  libc.so.6             [.] 0x0000000000177180
+     0.01%             2  jit                   [.] <alloc::sync::Arc<fluent_uri::imp::Uri<alloc::string::String>>>::drop_slow
+     0.01%             2  jit                   [.] <jsonschema::keywords::type_::StringTypeValidator as jsonschema::validator::Validate>::iter_errors
+     0.01%             2  libc.so.6             [.] 0x0000000000176937
+     0.01%             2  libc.so.6             [.] 0x000000000017688f
+     0.01%             2  jit                   [.] <alloc::collections::btree::map::entry::Entry<alloc::string::String, alloc::vec::Vec<alloc::string::String>>>::or_default
+     0.01%             2  libc.so.6             [.] 0x00000000000a8063
+     0.01%             2  libc.so.6             [.] 0x00000000000a615d
+     0.01%             2  jit                   [.] <referencing::resource::ResourceRef as referencing::registry::input::private::Sealed>::insert_into
+     0.01%             2  jit                   [.] <alloc::vec::Vec<regex_automata::nfa::thompson::nfa::State> as core::ops::drop::Drop>::drop
+     0.01%             2  jit                   [.] <regex_syntax::hir::Properties>::repetition
+     0.01%             2  libc.so.6             [.] 0x00000000000a77a9
+     0.01%             2  libc.so.6             [.] 0x00000000000a4ffe
+     0.01%             2  libc.so.6             [.] 0x00000000000a7fda
+     0.01%             2  libc.so.6             [.] 0x00000000000a75b3
+     0.01%             2  libc.so.6             [.] 0x00000000001768cb
+     0.01%             2  libc.so.6             [.] 0x00000000000a61bc
+     0.01%             2  jit                   [.] <alloc::raw_vec::RawVec<u8>>::grow_one
+     0.01%             2  libc.so.6             [.] 0x00000000000a6e54
+     0.01%             2  jit                   [.] <regex_automata::nfa::thompson::compiler::Compiler>::patch
+     0.01%             2  libc.so.6             [.] 0x00000000000a61f0
+     0.01%             2  jit                   [.] <jsonschema::compiler::Context>::new_at_location::<&str>
+     0.01%             2  jit                   [.] fancy_regex::compile::compile_inner
+     0.01%             2  libc.so.6             [.] 0x00000000000a725e
+     0.01%             2  jit                   [.] <regex_syntax::hir::ClassUnicode>::literal
+     0.01%             2  jit                   [.] core::ptr::drop_glue::<core::cell::RefCell<regex_automata::nfa::thompson::builder::Builder>>
+     0.01%             2  libc.so.6             [.] 0x00000000001763ad
+     0.01%             2  libc.so.6             [.] 0x00000000000a7f90
+     0.01%             2  jit                   [.] <regex_syntax::hir::interval::IntervalSet<regex_syntax::hir::ClassBytesRange>>::canonicalize
+     0.01%             2  libc.so.6             [.] 0x00000000000a7960
+     0.01%             2  jit                   [.] <jsonschema::compiler::Context>::translated_pattern
+     0.01%             2  jit                   [.] core::ptr::drop_glue::<core::cell::RefCell<regex_automata::nfa::thompson::range_trie::RangeTrie>>
+     0.01%             2  jit                   [.] <regex_automata::meta::strategy::Core as regex_automata::meta::strategy::Strategy>::is_match
+     0.01%             3  libc.so.6             [.] 0x00000000000a4fea
+     0.01%             2  libc.so.6             [.] 0x0000000000177265
+     0.01%             2  jit                   [.] <fluent_uri::parse::Parser>::parse_from_path
+     0.01%             2  libc.so.6             [.] 0x00000000000a73a4
+     0.01%             2  jit                   [.] <hashbrown::map::HashMap<alloc::sync::Arc<str>, jsonschema::compiler::PatternCacheEntry, ahash::random_state::RandomState>>::insert
+     0.01%             2  libc.so.6             [.] 0x00000000000a6189
+     0.01%             2  libc.so.6             [.] 0x00000000000a80a4
+     0.01%             2  libc.so.6             [.] 0x00000000000a6254
+     0.01%             2  jit                   [.] <regex_automata::dfa::dense::Builder>::configure
+     0.01%             2  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::pop_class_op
+     0.01%             2  libc.so.6             [.] 0x0000000000176062
+     0.01%             2  jit                   [.] <hashbrown::raw::RawTable<(alloc::string::String, alloc::string::String)> as core::ops::drop::Drop>::drop
+     0.01%             2  libc.so.6             [.] 0x0000000000176962
+     0.01%             2  jit                   [.] jsonschema::keywords::properties::compile
+     0.01%             2  jit                   [.] <hashbrown::raw::RawTable<(jsonschema::compiler::LocationCacheKey, jsonschema::node::SchemaNode)>>::reserve_rehash::<hashbrown::map::make_hasher<jsonschema::compiler::LocationCacheKey, jsonschema::node::SchemaNode, ahash::random_state::RandomState>::{closure#0}>
+     0.01%             2  libc.so.6             [.] 0x00000000000a6224
+     0.01%             2  jit                   [.] core::ptr::drop_glue::<jsonschema::compiler::Context>
+     0.01%             2  jit                   [.] <regex_automata::util::pool::inner::Pool<regex_automata::meta::regex::Cache, alloc::boxed::Box<dyn core::ops::function::Fn<(), Output = regex_automata::meta::regex::Cache> + core::marker::Sync + core::panic::unwind_safe::UnwindSafe + core::marker::Send + core::panic::unwind_safe::RefUnwindSafe>>>::new
+     0.01%             2  jit                   [.] jsonschema::keywords::type_::compile_single_type
+     0.01%             2  jit                   [.] <alloc::sync::Arc<std::sync::once_lock::OnceLock<jsonschema::node::PendingTarget>>>::drop_slow
+     0.01%             2  jit                   [.] <alloc::vec::Vec<regex_syntax::ast::ClassSet>>::extend_trusted::<core::iter::adapters::map::Map<alloc::vec::drain::Drain<regex_syntax::ast::ClassSetItem>, regex_syntax::ast::ClassSet::Item>>
+     0.01%             2  libc.so.6             [.] 0x00000000000a7254
+     0.01%             2  libc.so.6             [.] 0x00000000000a7ef1
+     0.01%             2  jit                   [.] <hashbrown::raw::RawTable<(jsonschema::compiler::LocationCacheKey, jsonschema::node::PendingSchemaNode)>>::reserve_rehash::<hashbrown::map::make_hasher<jsonschema::compiler::LocationCacheKey, jsonschema::node::PendingSchemaNode, ahash::random_state::RandomState>::{closure#0}>
+     0.01%             2  jit                   [.] <regex_automata::meta::wrappers::BoundedBacktracker>::new
+     0.01%             2  libc.so.6             [.] 0x00000000000a617b
+     0.01%             2  jit                   [.] <&mut jit::validation::local::evaluate_local_with_engine::{closure#1} as core::ops::function::FnMut<(&&jit::declarations::rules::Rule,)>>::call_mut
+     0.01%             2  jit                   [.] jsonschema::ecma::to_rust_regex
+     0.01%             2  jit                   [.] <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, regex_automata::util::primitives::StateID, alloc::collections::btree::set_val::SetValZST, alloc::collections::btree::node::marker::LeafOrInternal>, alloc::collections::btree::node::marker::KV>>::remove_kv_tracking::<<alloc::collections::btree::map::entry::OccupiedEntry<regex_automata::util::primitives::StateID, alloc::collections::btree::set_val::SetValZST>>::remove_kv::{closure#0}, alloc::alloc::Global>
+     0.01%             2  jit                   [.] <alloc::raw_vec::RawVec<(regex_automata::util::primitives::StateID, regex_automata::dfa::onepass::Epsilons)>>::grow_one
+     0.01%             2  jit                   [.] core::ptr::drop_glue::<jsonschema::compiler::LocationCacheKey>
+     0.01%             2  jit                   [.] <jsonschema::keywords::type_::StringTypeValidator as jsonschema::validator::Validate>::validate
+     0.01%             2  libc.so.6             [.] 0x00000000000a6174
+     0.01%             2  jit                   [.] core::ptr::drop_glue::<regex_syntax::hir::HirKind>
+     0.01%             2  jit                   [.] core::ptr::drop_glue::<serde_json::value::Value>
+     0.01%             2  jit                   [.] <hashbrown::raw::RawTable<(alloc::sync::Arc<fluent_uri::imp::Uri<alloc::string::String>>, alloc::sync::Arc<referencing::registry::build::StoredResource>)>>::reserve_rehash::<hashbrown::map::make_hasher<alloc::sync::Arc<fluent_uri::imp::Uri<alloc::string::String>>, alloc::sync::Arc<referencing::registry::build::StoredResource>, ahash::random_state::RandomState>::{closure#0}>
+     0.01%             2  libc.so.6             [.] 0x00000000001763c7
+     0.01%             2  libc.so.6             [.] 0x000000000017728a
+     0.01%             2  libc.so.6             [.] 0x0000000000176810
+     0.01%             2  libc.so.6             [.] 0x000000000017719a
+     0.01%             2  jit                   [.] <alloc::raw_vec::RawVec<fancy_regex::analyze::Info>>::grow_one
+     0.01%             2  libc.so.6             [.] 0x00000000000a779b
+     0.01%             2  libc.so.6             [.] 0x00000000000a75e2
+     0.01%             2  libc.so.6             [.] 0x00000000001767bd
+     0.01%             2  libc.so.6             [.] 0x00000000001767d2
+     0.01%             2  jit                   [.] <alloc::raw_vec::RawVec<referencing::registry::build::CrawlTask>>::grow_one
+     0.01%             2  libc.so.6             [.] 0x00000000000a8b54
+     0.01%             2  jit                   [.] <regex_automata::meta::regex::Regex>::search_half
+     0.01%             2  jit                   [.] <regex_automata::nfa::thompson::compiler::Compiler>::build_many_from_hir::<&regex_syntax::hir::Hir>
+     0.01%             2  jit                   [.] <micromap::map::Map<alloc::sync::Arc<fluent_uri::imp::Uri<alloc::string::String>>, referencing::registry::index::IndexedResource, 2>>::insert_ii
+     0.01%             2  libc.so.6             [.] 0x00000000000a7f67
+     0.01%             2  libc.so.6             [.] 0x00000000000a61f3
+     0.01%             2  jit                   [.] <alloc::string::String as core::fmt::Write>::write_str
+     0.01%             2  jit                   [.] <chrono::naive::datetime::NaiveDateTime>::checked_add_offset
+     0.01%             2  jit                   [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, alloc::vec::Vec<alloc::string::String>>
+     0.01%             2  jit                   [.] <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&&&str>
+     0.01%             2  libc.so.6             [.] 0x00000000000a7262
+     0.01%             2  jit                   [.] jsonschema::keywords::type_::compile
+     0.01%             3  jit                   [.] <hashbrown::map::HashMap<&jit::domain::identity::IssueId, alloc::vec::Vec<&jit::domain::identity::IssueId>, std::hash::random::RandomState>>::rustc_entry
+     0.01%             2  libc.so.6             [.] 0x00000000000a5010
+     0.01%             2  libc.so.6             [.] 0x0000000000176817
+     0.01%             2  jit                   [.] <&mut jit::domain::queries::correct_readiness::{closure#0} as core::ops::function::FnMut<(jit::domain::identity::IssueId,)>>::call_mut
+     0.01%             2  libc.so.6             [.] 0x00000000001768b1
+     0.01%             3  jit                   [.] <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&&str>
+     0.01%             2  jit                   [.] <alloc::collections::btree::map::BTreeMap<jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry>>::remove::<jit::repository_state::path::identity::VirtualPath>
+     0.01%             2  libc.so.6             [.] 0x0000000000176046
+     0.01%             2  libc.so.6             [.] 0x00000000000a502c
+     0.01%             2  libc.so.6             [.] 0x000000000017628a
+     0.01%             2  jit                   [.] <core::iter::adapters::flatten::FlatMap<core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::iter::adapters::flatten::Flatten<core::slice::iter::Iter<core::result::Result<jit::domain::types::Issue, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>>>, <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts::{closure#2}>, jit::commands::derive_draft_promotions<core::iter::adapters::map::Map<core::iter::adapters::flatten::Flatten<core::slice::iter::Iter<core::result::Result<jit::domain::types::Issue, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>>>, <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts::{closure#2}>>::{closure#0}>, core::iter::adapters::chain::Chain<core::option::IntoIter<jit::domain::identity::IssueId>, core::iter::adapters::cloned::Cloned<core::iter::adapters::flatten::Flatten<core::option::IntoIter<alloc::collections::btree::set::BTreeSet<&jit::domain::identity::IssueId>>>>>, jit::domain::queries::derive_changed_readiness_corrections<core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::iter::adapters::flatten::Flatten<core::slice::iter::Iter<core::result::Result<jit::domain::types::Issue, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>>>, <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts::{closure#2}>, jit::commands::derive_draft_promotions<core::iter::adapters::map::Map<core::iter::adapters::flatten::Flatten<core::slice::iter::Iter<core::result::Result<jit::domain::types::Issue, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>>>, <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts::{closure#2}>>::{closure#0}>>::{closure#0}> as core::iter::traits::iterator::Iterator>::next
+     0.01%             2  jit                   [.] <alloc::vec::Vec<(alloc::string::String, jit::domain::identity::IssueId)> as alloc::vec::spec_from_iter::SpecFromIter<(alloc::string::String, jit::domain::identity::IssueId), core::iter::adapters::zip::Zip<core::iter::adapters::map::Map<core::slice::iter::Iter<jit::commands::batch_create::BatchIssueDef>, <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_create_from_json::{closure#0}::{closure#1}>, core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<jit::domain::identity::IssueId>>>>>::from_iter
+     0.01%             3  jit                   [.] <<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<alloc::string::String> as serde_core::de::Visitor>::visit_seq::<serde_json::de::SeqAccess<serde_json::read::StrRead>>
+     0.01%             2  jit                   [.] <jit::domain::types::Issue>::draft
+     0.01%             2  jit                   [.] core::slice::sort::shared::smallsort::small_sort_general_with_scratch::<jit::domain::identity::ProfileId, <jit::domain::identity::ProfileId as core::cmp::PartialOrd>::lt>
+     0.01%             2  libc.so.6             [.] 0x00000000000a7597
+     0.01%             2  jit                   [.] <std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&&jit::domain::identity::ProfileId>
+     0.01%             2  libc.so.6             [.] 0x00000000000a7363
+     0.01%             3  jit                   [.] <serde_json::read::StrRead as serde_json::read::Read>::parse_str
+     0.01%             1  libc.so.6             [.] 0x0000000000176100
+     0.01%             1  libc.so.6             [.] 0x0000000000176363
+     0.01%             1  jit                   [.] <alloc::string::String as core::fmt::Write>::write_str
+     0.01%             1  jit                   [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, core::option::Option<alloc::string::String>>
+     0.01%             1  jit                   [.] <alloc::vec::Vec<std::collections::hash::map::HashMap<alloc::sync::Arc<str>, regex_automata::util::primitives::SmallIndex>> as core::ops::drop::Drop>::drop
+     0.01%             1  jit                   [.] <referencing::small_map::SmallMap<alloc::sync::Arc<fluent_uri::imp::Uri<alloc::string::String>>, referencing::small_map::SmallMap<alloc::boxed::Box<str>, referencing::registry::index::IndexedAnchor>>>::get_or_insert_default
+     0.01%             1  libc.so.6             [.] 0x00000000000a77a5
+     0.01%             1  libc.so.6             [.] 0x00000000000a6229
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<jsonschema::compiler::SharedContextState>
+     0.01%             1  libc.so.6             [.] 0x00000000000a74d0
+     0.01%             1  jit                   [.] <regex_automata::dfa::dense::DFA<alloc::vec::Vec<u32>>>::set_start_state
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<regex_automata::meta::strategy::Core>
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<jsonschema::keywords::properties::SmallPropertiesValidator>
+     0.01%             1  jit                   [.] <regex_syntax::hir::Hir as core::cmp::PartialEq>::eq
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<regex_syntax::ast::Ast>
+     0.01%             1  libc.so.6             [.] 0x00000000000a6161
+     0.01%             1  jit                   [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, alloc::string::String>
+     0.01%             1  jit                   [.] <referencing::registry::build::BuildState>::new
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<fancy_regex::Expr>
+     0.01%             1  libc.so.6             [.] 0x00000000000a7a5b
+     0.01%             1  libc.so.6             [.] 0x00000000001767d4
+     0.01%             1  libc.so.6             [.] 0x0000000000177284
+     0.01%             1  jit                   [.] referencing::registry::build::drain_queue
+     0.01%             1  libc.so.6             [.] 0x00000000000a785f
+     0.01%             1  libc.so.6             [.] 0x00000000000a6170
+     0.01%             1  libc.so.6             [.] 0x00000000000a6e98
+     0.01%             1  libc.so.6             [.] 0x00000000000a80d9
+     0.01%             2  jit                   [.] <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Owned, jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry, alloc::collections::btree::node::marker::LeafOrInternal>>::bulk_push::<alloc::collections::btree::dedup_sorted_iter::DedupSortedIter<jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry, alloc::vec::into_iter::IntoIter<(jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry)>>, alloc::alloc::Global>
+     0.01%             1  jit                   [.] referencing::registry::build::process_deferred_refs
+     0.01%             1  jit                   [.] <jsonschema::keywords::all_of::AllOfValidator as jsonschema::validator::Validate>::validate
+     0.01%             1  libc.so.6             [.] 0x00000000000a4f25
+     0.01%             1  libc.so.6             [.] 0x00000000000a7152
+     0.01%             1  jit                   [.] <u32 as core::fmt::Display>::fmt
+     0.01%             1  libc.so.6             [.] 0x00000000000a74c2
+     0.01%             1  libc.so.6             [.] 0x00000000000a7f34
+     0.01%             1  libc.so.6             [.] 0x000000000017682c
+     0.01%             1  libc.so.6             [.] 0x00000000000a7561
+     0.01%             1  jit                   [.] <jsonschema::compiler::Context>::absolute_location
+     0.01%             1  jit                   [.] <std::collections::hash::map::HashMap<&str, &jit::domain::identity::IssueId> as core::iter::traits::collect::FromIterator<(&str, &jit::domain::identity::IssueId)>>::from_iter::<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::slice::iter::Iter<jit::commands::batch_create::BatchIssueDef>, core::slice::iter::Iter<jit::domain::identity::IssueId>>, <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts::{closure#0}>>
+     0.01%             1  jit                   [.] <hashbrown::raw::RawTable<(jsonschema::compiler::LocationCacheKey, alloc::sync::Arc<std::sync::once_lock::OnceLock<jsonschema::keywords::unevaluated_properties::PropertyValidators>>)>>::remove_entry::<hashbrown::map::equivalent_key<jsonschema::compiler::LocationCacheKey, jsonschema::compiler::LocationCacheKey, alloc::sync::Arc<std::sync::once_lock::OnceLock<jsonschema::keywords::unevaluated_properties::PropertyValidators>>>::{closure#0}>
+     0.01%             1  libc.so.6             [.] 0x00000000000a79ec
+     0.01%             1  libc.so.6             [.] 0x00000000000a6225
+     0.01%             1  libc.so.6             [.] 0x00000000001763b6
+     0.01%             1  libc.so.6             [.] 0x00000000001767c8
+     0.01%             1  jit                   [.] <alloc::vec::into_iter::IntoIter<regex_syntax::hir::Hir> as core::ops::drop::Drop>::drop
+     0.01%             1  jit                   [.] regex_syntax::ast::parse::specialize_err::<u32>
+     0.01%             1  jit                   [.] <alloc::vec::Vec<jsonschema::error::ValidationError>>::extend_desugared::<jsonschema::error::ErrorIterator>
+     0.01%             1  libc.so.6             [.] 0x00000000001767f0
+     0.01%             1  libc.so.6             [.] 0x00000000000a625e
+     0.01%             1  libc.so.6             [.] 0x00000000000a6fa3
+     0.01%             1  jit                   [.] <alloc::collections::vec_deque::VecDeque<referencing::registry::build::CrawlTask> as core::ops::drop::Drop>::drop
+     0.01%             1  libc.so.6             [.] 0x00000000000a6dff
+     0.01%             1  jit                   [.] <alloc::vec::drain::Drain<regex_syntax::ast::ClassSetItem> as core::ops::drop::Drop>::drop
+     0.01%             1  jit                   [.] <regex_automata::util::look::LookMatcher>::add_to_byteset
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<referencing::resolver::Resolver>
+     0.01%             1  jit                   [.] <jit::validation::local::LocalEvaluation>::blocking_rules
+     0.01%             1  libc.so.6             [.] 0x00000000000a6eb6
+     0.01%             1  libc.so.6             [.] 0x00000000000a777e
+     0.01%             1  libc.so.6             [.] 0x00000000000a504d
+     0.01%             1  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::push_alternate
+     0.01%             1  jit                   [.] <jit::repository_state::path::RepositoryLayout>::ensure_canonical
+     0.01%             1  jit                   [.] <referencing::draft::Draft>::default_vocabularies
+     0.01%             1  jit                   [.] <alloc::raw_vec::RawVec<(regex_syntax::ast::visitor::ClassInduct, regex_syntax::ast::visitor::ClassFrame)>>::grow_one
+     0.01%             1  libc.so.6             [.] 0x00000000000a4fa0
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<core::result::Result<(usize, usize, usize), fancy_regex::error::Error>>
+     0.01%             1  jit                   [.] <jsonschema::keywords::pattern::PatternValidator<fancy_regex::Regex> as jsonschema::validator::Validate>::validate
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<fancy_regex::Expr>
+     0.01%             1  libc.so.6             [.] 0x00000000000a7281
+     0.01%             1  libc.so.6             [.] 0x00000000000a5ec8
+     0.01%             1  libc.so.6             [.] 0x00000000000a804c
+     0.01%             1  libc.so.6             [.] 0x00000000001767ec
+     0.01%             1  libc.so.6             [.] 0x00000000001763f7
+     0.01%             1  jit                   [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, chrono::datetime::DateTime<chrono::offset::utc::Utc>>
+     0.01%             1  jit                   [.] core::str::converts::from_utf8
+     0.01%             1  jit                   [.] <jsonschema::keywords::format::AnnotationOnlyFormatValidator as jsonschema::validator::Validate>::validate
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<jit::domain::projection::Projection>
+     0.01%             1  libc.so.6             [.] 0x00000000000a61df
+     0.01%             1  libc.so.6             [.] 0x00000000000a4ed5
+     0.01%             1  jit                   [.] <alloc::vec::Vec<&str> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<&str, core::str::iter::SplitN<char>>>::from_iter
+     0.01%             1  jit                   [.] fancy_regex::push_quoted
+     0.01%             1  jit                   [.] jit::validation::local::schema_needs_sections::walk
+     0.01%             1  libc.so.6             [.] 0x00000000001771d2
+     0.01%             1  jit                   [.] foldhash::seed::gen_per_hasher_seed
+     0.01%             1  libc.so.6             [.] 0x00000000000a7239
+     0.01%             1  jit                   [.] fancy_regex::analyze::analyze
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<core::option::Option<core::iter::adapters::map::Map<jsonschema::error::ErrorIterator, <jsonschema::node::SchemaNode as jsonschema::validator::Validate>::iter_errors::{closure#3}::{closure#0}>>>
+     0.01%             1  libc.so.6             [.] 0x00000000000a728b
+     0.01%             1  jit                   [.] <hashbrown::raw::RawTableInner>::drop_inner_table::<((alloc::string::String, alloc::string::String), alloc::sync::Arc<fluent_uri::imp::Uri<alloc::string::String>>), allocator_api2::stable::alloc::global::Global>
+     0.01%             1  libc.so.6             [.] 0x00000000000a61fe
+     0.01%             1  jit                   [.] <hashbrown::map::HashMap<jsonschema::compiler::LocationCacheKey, jsonschema::node::PendingSchemaNode, ahash::random_state::RandomState>>::insert
+     0.01%             1  jit                   [.] <fluent_uri::parse::Parser>::parse_from_authority
+     0.01%             1  jit                   [.] <hashbrown::raw::RawTable<(jsonschema::compiler::LocationCacheKey, jsonschema::node::PendingSchemaNode)> as core::ops::drop::Drop>::drop
+     0.01%             1  jit                   [.] <hashbrown::raw::RawTable<(alloc::sync::Arc<fluent_uri::imp::Uri<alloc::string::String>>, jsonschema::node::PendingSchemaNode)> as core::ops::drop::Drop>::drop
+     0.01%             1  jit                   [.] <alloc::vec::into_iter::IntoIter<jsonschema::error::ValidationError> as core::iter::traits::iterator::Iterator>::next
+     0.01%             1  libc.so.6             [.] 0x00000000000a6258
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<regex_automata::util::pool::inner::CacheLine<std::sync::poison::mutex::Mutex<alloc::vec::Vec<alloc::boxed::Box<regex_automata::meta::regex::Cache>>>>>
+     0.01%             2  jit                   [.] <hashbrown::map::HashMap<jit::domain::identity::IssueId, &jit::domain::types::Issue, std::hash::random::RandomState>>::insert
+     0.01%             1  libc.so.6             [.] 0x00000000000a7224
+     0.01%             1  jit                   [.] <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+     0.01%             1  jit                   [.] <alloc::vec::Vec<regex_syntax::hir::ClassUnicodeRange> as alloc::vec::spec_from_iter::SpecFromIter<regex_syntax::hir::ClassUnicodeRange, alloc::vec::into_iter::IntoIter<regex_syntax::hir::ClassUnicodeRange>>>::from_iter
+     0.01%             1  jit                   [.] fancy_regex::optimize::optimize
+     0.01%             1  jit                   [.] <std::os::unix::net::datagram::UnixDatagram>::try_clone
+     0.01%             1  libc.so.6             [.] 0x00000000000a6fa7
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<alloc::vec::Vec<core::option::Option<alloc::sync::Arc<str>>>>
+     0.01%             1  jit                   [.] <fancy_regex::parse::Parser>::parse_with_flags
+     0.01%             1  jit                   [.] <regex_syntax::ast::Ast>::empty
+     0.01%             1  libc.so.6             [.] 0x00000000000a73bc
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<jsonschema::compiler::PatternCacheEntry>
+     0.01%             1  libc.so.6             [.] 0x00000000000a728f
+     0.01%             1  jit                   [.] jsonschema::keywords::pattern::compile
+     0.01%             1  jit                   [.] jit::labels::validate_label
+     0.01%             1  jit                   [.] <alloc::sync::Arc<regex_automata::meta::regex::RegexInfoI>>::drop_slow
+     0.01%             1  libc.so.6             [.] 0x00000000000a6f21
+     0.01%             1  libc.so.6             [.] 0x00000000000a6de0
+     0.01%             1  jit                   [.] <regex_automata::meta::strategy::Core as regex_automata::meta::strategy::Strategy>::create_cache
+     0.01%             1  libc.so.6             [.] 0x00000000000a6ee5
+     0.01%             1  libc.so.6             [.] 0x00000000000a7fae
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<jit::commands::batch_create::BatchIssueDef>
+     0.01%             1  jit                   [.] <regex_automata::meta::wrappers::PikeVM>::new
+     0.01%             1  jit                   [.] <fancy_regex::parse::Parser>::parse_flags
+     0.01%             1  libc.so.6             [.] 0x00000000001767c2
+     0.01%             1  jit                   [.] <hashbrown::map::HashMap<fluent_uri::imp::Uri<alloc::string::String>, referencing::registry::input::PendingResource, ahash::random_state::RandomState> as core::iter::traits::collect::Extend<(fluent_uri::imp::Uri<alloc::string::String>, referencing::registry::input::PendingResource)>>::extend::<std::collections::hash::map::IntoIter<fluent_uri::imp::Uri<alloc::string::String>, referencing::registry::input::PendingResource>>
+     0.01%             1  libc.so.6             [.] 0x00000000000a77f1
+     0.01%             1  libc.so.6             [.] 0x00000000000a7f01
+     0.01%             1  jit                   [.] referencing::anchor::anchor
+     0.01%             1  jit                   [.] <regex_syntax::ast::parse::ParserI<&mut regex_syntax::ast::parse::Parser>>::peek_space
+     0.01%             1  libc.so.6             [.] 0x00000000001767a1
+     0.01%             1  jit                   [.] <alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value> as core::ops::drop::Drop>::drop
+     0.01%             1  jit                   [.] <hashbrown::raw::RawTable<(alloc::string::String, alloc::sync::Arc<jsonschema::validator::Validator>)>>::reserve_rehash::<hashbrown::map::make_hasher<alloc::string::String, alloc::sync::Arc<jsonschema::validator::Validator>, std::hash::random::RandomState>::{closure#0}>
+     0.01%             1  libc.so.6             [.] 0x00000000000a76f9
+     0.01%             1  jit                   [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeStruct>::serialize_field::<alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::vec::Vec<alloc::string::String>>>
+     0.01%             1  libc.so.6             [.] 0x00000000001771e8
+     0.01%             1  jit                   [.] <serde_json::value::ser::SerializeMap as serde_core::ser::SerializeMap>::serialize_entry::<str, alloc::vec::Vec<jit::domain::identity::IssueId>>
+     0.01%             1  libc.so.6             [.] 0x00000000000a7554
+     0.01%             1  libc.so.6             [.] 0x00000000000a6f31
+     0.01%             1  libc.so.6             [.] 0x00000000000a7186
+     0.01%             1  jit                   [.] <alloc::collections::btree::map::IntoIter<alloc::string::String, alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::vec::Vec<(alloc::string::String, alloc::string::String, jit::domain::commit_oid::CanonicalCommitOid)>>>>::dying_next
+     0.01%             1  libc.so.6             [.] 0x00000000000a7f8c
+     0.01%             1  jit                   [.] <alloc::vec::drain::Drain<regex_syntax::hir::Hir> as core::ops::drop::Drop>::drop
+     0.01%             1  jit                   [.] <alloc::vec::Vec<(&jit::declarations::rules::Rule, serde_json::value::Value)> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<(&jit::declarations::rules::Rule, serde_json::value::Value), core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<&jit::declarations::rules::Rule>, jit::validation::local::evaluate_local_with_engine::{closure#1}>>>::from_iter
+     0.01%             1  jit                   [.] <hashbrown::raw::RawTableInner>::fallible_with_capacity::<alloc::alloc::Global>
+     0.01%             1  libc.so.6             [.] 0x00000000000a7193
+     0.01%             1  libc.so.6             [.] 0x00000000000a62cc
+     0.01%             1  jit                   [.] <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+     0.01%             1  libc.so.6             [.] 0x00000000000a7183
+     0.01%             1  libc.so.6             [.] 0x00000000000a6f3b
+     0.01%             1  jit                   [.] <regex_automata::nfa::thompson::builder::Builder>::add_match
+     0.01%             1  libc.so.6             [.] 0x00000000001763a5
+     0.01%             1  libc.so.6             [.] 0x00000000000a6158
+     0.01%             1  jit                   [.] <alloc::raw_vec::RawVec<regex_syntax::hir::ClassUnicodeRange>>::grow_one
+     0.01%             1  libc.so.6             [.] 0x00000000000a62ce
+     0.01%             1  jit                   [.] <alloc::vec::into_iter::IntoIter<jsonschema::error::ValidationError> as core::iter::traits::iterator::Iterator>::next
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<core::result::Result<jit::commands::WriteValidation, anyhow::Error>>
+     0.01%             1  jit                   [.] <alloc::rc::Rc<core::cell::RefCell<ahash::hash_set::AHashSet<alloc::sync::Arc<fluent_uri::imp::Uri<alloc::string::String>>>>>>::drop_slow
+     0.01%             1  libc.so.6             [.] 0x00000000000a71bd
+     0.01%             1  libc.so.6             [.] 0x0000000000176854
+     0.01%             1  libc.so.6             [.] 0x00000000000a70dd
+     0.01%             1  jit                   [.] <alloc::vec::drain::Drain<regex_syntax::ast::Ast> as core::ops::drop::Drop>::drop
+     0.01%             1  libc.so.6             [.] 0x00000000000a6fdb
+     0.01%             1  libc.so.6             [.] 0x00000000001771cd
+     0.01%             1  libc.so.6             [.] 0x00000000000a7161
+     0.01%             1  jit                   [.] <alloc::vec::Vec<jsonschema::error::ValidationError> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<jsonschema::error::ValidationError, core::iter::adapters::flatten::FlatMap<core::slice::iter::Iter<jsonschema::node::KeywordValidatorEntry>, core::iter::adapters::map::Map<jsonschema::error::ErrorIterator, <jsonschema::node::SchemaNode as jsonschema::validator::Validate>::iter_errors::{closure#1}::{closure#0}>, <jsonschema::node::SchemaNode as jsonschema::validator::Validate>::iter_errors::{closure#1}>>>::from_iter
+     0.01%             1  jit                   [.] <core::str::pattern::CharSearcher as core::str::pattern::Searcher>::next_match
+     0.01%             1  jit                   [.] <hashbrown::raw::RawTable<(fluent_uri::imp::Uri<alloc::string::String>, ())>>::reserve_rehash::<hashbrown::map::make_hasher<fluent_uri::imp::Uri<alloc::string::String>, (), ahash::random_state::RandomState>::{closure#0}>
+     0.01%             1  jit                   [.] <alloc::raw_vec::RawVec<regex_syntax::ast::Ast>>::grow_one
+     0.01%             1  libc.so.6             [.] 0x00000000000a7f9c
+     0.01%             1  libc.so.6             [.] 0x00000000000a80d0
+     0.01%             1  jit                   [.] <referencing::registry::Registry>::new
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<referencing::registry::build::CrawlState>
+     0.01%             1  jit                   [.] alloc::sync::arcinner_layout_for_value_layout
+     0.01%             1  libc.so.6             [.] 0x00000000000a6150
+     0.01%             1  jit                   [.] <regex_syntax::ast::Ast>::repetition
+     0.01%             1  libc.so.6             [.] 0x000000000017697a
+     0.01%             1  jit                   [.] referencing::registry::build::validate_custom_metaschemas
+     0.01%             1  libc.so.6             [.] 0x00000000001768d1
+     0.01%             1  jit                   [.] <jsonschema::node::PendingSchemaNode as jsonschema::validator::Validate>::validate
+     0.01%             1  jit                   [.] <fluent_uri::imp::Uri<alloc::string::String> as core::hash::Hash>::hash::<ahash::fallback_hash::AHasher>
+     0.01%             1  libc.so.6             [.] 0x00000000000a7fc1
+     0.01%             1  libc.so.6             [.] 0x00000000001768b8
+     0.01%             1  jit                   [.] <regex_automata::nfa::thompson::pikevm::Builder>::configure
+     0.01%             1  libc.so.6             [.] 0x00000000000a70cd
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<regex_syntax::ast::parse::Parser>
+     0.01%             1  jit                   [.] <hashbrown::raw::RawTable<(alloc::string::String, alloc::sync::Arc<jsonschema::validator::Validator>)> as core::ops::drop::Drop>::drop
+     0.01%             1  libc.so.6             [.] 0x00000000000a6151
+     0.01%             1  jit                   [.] <alloc::sync::Arc<regex_automata::util::captures::GroupInfoInner>>::drop_slow
+     0.01%             1  jit                   [.] <jsonschema::options::ValidationOptions<alloc::sync::Arc<dyn referencing::retriever::Retrieve>> as jsonschema::compiler::CompilationOptions>::pattern_options
+     0.01%             1  libc.so.6             [.] 0x00000000000a77fc
+     0.01%             1  jit                   [.] jsonschema::keywords::properties::extract_required2
+     0.01%             1  jit                   [.] jsonschema::compiler::validate_schema
+     0.01%             1  jit                   [.] <alloc::raw_vec::RawVec<regex_automata::nfa::thompson::compiler::Utf8Node>>::grow_one
+     0.01%             1  libc.so.6             [.] 0x0000000000176303
+     0.01%             1  jit                   [.] <[(jsonschema::keywords::Keyword, alloc::boxed::Box<dyn jsonschema::validator::Validate>)]>::sort_by_key::<u8, <jsonschema::node::SchemaNode>::from_keywords::{closure#0}>::{closure#0}
+     0.01%             1  libc.so.6             [.] 0x00000000000a61a4
+     0.01%             1  jit                   [.] <referencing::registry::Registry>::find_vocabularies
+     0.01%             1  jit                   [.] <std::sync::once_lock::OnceLock<jsonschema::node::PendingTarget>>::initialize::<<std::sync::once_lock::OnceLock<jsonschema::node::PendingTarget>>::get_or_init<<std::sync::once_lock::OnceLock<jsonschema::node::PendingTarget>>::try_insert::{closure#0}>::{closure#0}, !>
+     0.01%             2  jit                   [.] core::fmt::write
+     0.01%             1  jit                   [.] core::slice::sort::shared::smallsort::insertion_sort_shift_left::<(jsonschema::keywords::Keyword, alloc::boxed::Box<dyn jsonschema::validator::Validate>), <[(jsonschema::keywords::Keyword, alloc::boxed::Box<dyn jsonschema::validator::Validate>)]>::sort_by_key<u8, <jsonschema::node::SchemaNode>::from_keywords::{closure#0}>::{closure#0}>
+     0.01%             1  libc.so.6             [.] 0x00000000000a4f0c
+     0.01%             1  libc.so.6             [.] 0x00000000000a6fc4
+     0.01%             1  jit                   [.] <fluent_uri::parse::Reader>::read_ip_literal
+     0.01%             1  libc.so.6             [.] 0x00000000000a625b
+     0.01%             1  libc.so.6             [.] 0x00000000000a75b8
+     0.01%             1  libc.so.6             [.] 0x00000000001767f6
+     0.01%             1  jit                   [.] <regex_syntax::hir::translate::HirFrame>::unwrap_expr
+     0.01%             1  jit                   [.] <alloc::rc::Rc<core::cell::RefCell<ahash::hash_map::AHashMap<jsonschema::compiler::PropertyValidatorsPendingKey, alloc::sync::Arc<std::sync::once_lock::OnceLock<jsonschema::keywords::unevaluated_properties::PropertyValidators>>>>>>::drop_slow
+     0.01%             1  jit                   [.] <hashbrown::map::HashMap<alloc::sync::Arc<fluent_uri::imp::Uri<alloc::string::String>>, alloc::sync::Arc<referencing::registry::build::StoredResource>, ahash::random_state::RandomState>>::insert
+     0.01%             1  jit                   [.] <regex_automata::util::determinize::state::StateBuilderMatches>::add_match_pattern_id
+     0.01%             1  jit                   [.] <hashbrown::raw::RawTable<(jsonschema::compiler::LocationCacheKey, alloc::sync::Arc<std::sync::once_lock::OnceLock<jsonschema::keywords::unevaluated_properties::PropertyValidators>>)> as core::ops::drop::Drop>::drop
+     0.01%             1  jit                   [.] <jsonschema::compiler::SharedContextState as core::clone::Clone>::clone
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<alloc::boxed::Box<regex_syntax::hir::Hir>>
+     0.01%             1  jit                   [.] <jit::domain::types::Priority as serde_core::ser::Serialize>::serialize::<serde_json::value::ser::Serializer>
+     0.01%             1  jit                   [.] <alloc::collections::btree::map::BTreeMap<regex_automata::util::primitives::StateID, alloc::collections::btree::set_val::SetValZST>>::remove::<regex_automata::util::primitives::StateID>
+     0.01%             1  jit                   [.] core::str::count::char_count_general_case
+     0.01%             1  jit                   [.] <fluent_uri::imp::RmrRef>::scheme
+     0.01%             1  libc.so.6             [.] 0x00000000000a778b
+     0.01%             1  jit                   [.] <jit::repository_state::image::ExpectedPreimage>::of
+     0.01%             1  jit                   [.] <alloc::raw_vec::RawVecInner>::finish_grow
+     0.01%             1  jit                   [.] <core::iter::sources::empty::Empty<jsonschema::error::ValidationError> as core::iter::traits::iterator::Iterator>::next
+     0.01%             1  jit                   [.] <alloc::vec::Vec<&str> as alloc::vec::spec_from_iter::SpecFromIter<&str, core::iter::adapters::cloned::Cloned<alloc::vec::into_iter::IntoIter<&&str>>>>::from_iter
+     0.01%             1  jit                   [.] <alloc::raw_vec::RawVec<aho_corasick::util::primitives::PatternID>>::grow_one
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<regex_syntax::hir::HirKind>
+     0.01%             1  jit                   [.] <hashbrown::map::HashMap<fluent_uri::imp::Uri<alloc::string::String>, referencing::registry::input::PendingResource, ahash::random_state::RandomState>>::insert
+     0.01%             1  libc.so.6             [.] 0x00000000000a7ee4
+     0.01%             1  libc.so.6             [.] 0x00000000000a7f6f
+     0.01%             1  libc.so.6             [.] 0x00000000001763cb
+     0.01%             1  jit                   [.] uuid::fmt::format_hyphenated
+     0.01%             1  libc.so.6             [.] 0x00000000000a5034
+     0.01%             1  libc.so.6             [.] 0x00000000000a5cd2
+     0.01%             1  libc.so.6             [.] 0x00000000000a61dc
+     0.01%             1  jit                   [.] <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts
+     0.01%             1  libc.so.6             [.] 0x00000000000a6e47
+     0.01%             1  jit                   [.] <regex_automata::nfa::thompson::builder::Builder>::clear
+     0.01%             1  libc.so.6             [.] 0x00000000001767db
+     0.01%             1  libc.so.6             [.] 0x00000000001768f1
+     0.01%             1  jit                   [.] core::slice::sort::shared::smallsort::small_sort_general_with_scratch::<jit::repository_state::mutation::PendingEvent, <[jit::repository_state::mutation::PendingEvent]>::sort_by<<jit::repository_state::mutation::PendingEvent>::compare>::{closure#0}>
+     0.01%             1  libc.so.6             [.] 0x00000000000a723f
+     0.01%             1  jit                   [.] <alloc::vec::into_iter::IntoIter<(jsonschema::keywords::Keyword, alloc::boxed::Box<dyn jsonschema::validator::Validate>)> as core::iter::traits::iterator::Iterator>::fold::<(), core::iter::adapters::map::map_fold<(jsonschema::keywords::Keyword, alloc::boxed::Box<dyn jsonschema::validator::Validate>), jsonschema::node::KeywordValidatorEntry, (), <jsonschema::node::SchemaNode>::from_keywords::{closure#1}, core::iter::traits::iterator::Iterator::for_each::call<jsonschema::node::KeywordValidatorEntry, <alloc::vec::Vec<jsonschema::node::KeywordValidatorEntry>>::extend_trusted<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<(jsonschema::keywords::Keyword, alloc::boxed::Box<dyn jsonschema::validator::Validate>)>, <jsonschema::node::SchemaNode>::from_keywords::{closure#1}>>::{closure#0}>::{closure#0}>::{closure#0}>
+     0.01%             1  jit                   [.] core::slice::sort::shared::smallsort::insert_tail::<jit::repository_state::image::RepositoryAction, <[jit::repository_state::image::RepositoryAction]>::sort_by<<jit::repository_state::image::RepositoryDelta>::new::{closure#0}>::{closure#0}>
+     0.01%             1  jit                   [.] <core::fmt::Formatter as core::fmt::Write>::write_char
+     0.01%             1  jit                   [.] <<chrono::datetime::DateTime<_> as serde_core::ser::Serialize>::serialize::FormatIso8601<chrono::offset::utc::Utc> as core::fmt::Display>::fmt
+     0.01%             1  libc.so.6             [.] 0x00000000000a8048
+     0.01%             1  jit                   [.] core::ptr::drop_glue::<jsonschema::compiler::LocationCacheKey>
+     0.01%             1  libc.so.6             [.] 0x00000000000a6dee
+     0.01%             1  jit                   [.] core::slice::sort::stable::quicksort::quicksort::<jit::repository_state::image::RepositoryAction, <[jit::repository_state::image::RepositoryAction]>::sort_by<<jit::repository_state::image::RepositoryDelta>::new::{closure#0}>::{closure#0}>
+     0.01%             1  libc.so.6             [.] 0x00000000000a4f1b
+     0.01%             1  jit                   [.] <serde_json::value::ser::Serializer as serde_core::ser::Serializer>::collect_map::<&jit::domain::identity::GateKey, &jit::domain::types::GateState, &std::collections::hash::map::HashMap<jit::domain::identity::GateKey, jit::domain::types::GateState>>
+     0.01%             1  jit                   [.] <&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>, serde_json::ser::PrettyFormatter> as serde_core::ser::Serializer>::collect_seq::<&alloc::vec::Vec<serde_json::value::Value>>
+     0.01%             1  jit                   [.] <alloc::collections::btree::map::BTreeMap<jit::repository_state::path::identity::VirtualPath, alloc::collections::btree::set_val::SetValZST>>::insert
+     0.01%             1  libc.so.6             [.] 0x00000000000a5cb1
+     0.01%             1  libc.so.6             [.] 0x0000000000176795
+     0.01%             1  jit                   [.] core::slice::sort::shared::smallsort::small_sort_general_with_scratch::<jit::repository_state::path::identity::VirtualPath, <jit::repository_state::path::identity::VirtualPath as core::cmp::PartialOrd>::lt>
+     0.01%             5  jit                   [.] <&mut serde_json::de::Deserializer<serde_json::read::StrRead> as serde_core::de::Deserializer>::deserialize_struct::<<jit::commands::batch_create::BatchIssueDef as serde_core::de::Deserialize>::deserialize::__Visitor>
+     0.01%             1  libc.so.6             [.] 0x00000000000a70e1
+     0.01%             1  libc.so.6             [.] 0x00000000000a61c4
+     0.01%             1  libc.so.6             [.] 0x0000000000176296
+     0.01%             1  jit                   [.] <alloc::collections::btree::node::BalancingContext<jit::repository_state::path::identity::VirtualPath, jit::repository_state::image::RepositoryEntry>>::bulk_steal_right
+     0.01%             1  jit                   [.] <jit::domain::types::Issue>::is_blocked
+     0.01%             1  jit                   [.] core::slice::sort::stable::quicksort::quicksort::<jit::domain::identity::IssueId, <jit::domain::identity::IssueId as core::cmp::PartialOrd>::lt>
+     0.00%             1  jit                   [.] <std::path::Path>::file_name
+     0.00%             1  jit                   [.] <serde_json::ser::Compound<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> as serde_core::ser::SerializeMap>::serialize_entry::<str, alloc::string::String>
+     0.00%             1  libc.so.6             [.] 0x00000000000a5ec4
+     0.00%             1  jit                   [.] <jit::storage::capability_fs::DirectoryHandles>::open_parent
+     0.00%             1  jit                   [.] <serde_json::ser::Compound<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> as serde_core::ser::SerializeMap>::serialize_entry::<str, u64>
+     0.00%             1  libc.so.6             [.] 0x00000000000a4fe7
+     0.00%             1  jit                   [.] <alloc::raw_vec::RawVec<alloc::sync::Arc<jit::declarations::memo::ParsedConfiguration>>>::grow_one
+     0.00%             1  jit                   [.] jit::commands::batch_create::resolve_labels::<<jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_drafts::{closure#1}::{closure#0}>
+     0.00%             1  jit                   [.] jit::storage::capability_fs::walk_held_directories
+     0.00%             2  jit                   [.] <serde_json::read::SliceRead>::skip_to_escape
+     0.00%             1  jit                   [.] <jit::commands::issue::IssueOps<jit::storage::json::JsonFileStorage>>::batch_candidate_issue
+     0.00%             1  jit                   [.] <alloc::vec::Vec<jit::domain::identity::IssueId>>::dedup_by::<<alloc::vec::Vec<jit::domain::identity::IssueId>>::dedup::{closure#0}>
+     0.00%             1  jit                   [.] <jit::storage::redo_record::PutHeader as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>>
+     0.00%             1  jit                   [.] std::path::compare_components
+     0.00%             1  jit                   [.] sha2::sha256::compress256
+     0.00%             1  jit                   [.] core::slice::sort::shared::smallsort::insert_tail::<jit::repository_state::path::identity::VirtualPath, <jit::repository_state::path::identity::VirtualPath as core::cmp::PartialOrd>::lt>
+     0.00%             1  jit                   [.] <(alloc::vec::Vec<&jit::domain::identity::IssueId>, std::collections::hash::map::HashMap<jit::domain::identity::IssueId, &jit::domain::types::Issue>) as core::iter::traits::collect::default_extend::SpecExtend<core::iter::adapters::map::Map<core::slice::iter::Iter<&jit::domain::types::Issue>, <jit::graph::DependencyGraph<jit::domain::types::Issue>>::new::{closure#0}>>>::extend
+     0.00%             1  libc.so.6             [.] 0x00000000000a7629
+     0.00%             1  jit                   [.] <core::str::lossy::Utf8Chunks as core::iter::traits::iterator::Iterator>::next
+     0.00%             1  jit                   [.] <alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+     0.00%             1  libc.so.6             [.] 0x00000000000a7a58
+     0.00%             2  jit                   [.] jit::storage::capability_fs::open_capability_parent
+     0.00%             1  jit                   [.] toml_edit::parser::trivia::comment
+     0.00%             1  libc.so.6             [.] 0x00000000000a75fc
+     0.00%             1  jit                   [.] <clap_builder::builder::arg_group::ArgGroup>::args::<clap_builder::util::id::Id, [clap_builder::util::id::Id; 3]>
+     0.00%             1  jit                   [.] core::ptr::drop_glue::<clap_builder::builder::arg::Arg>
+     0.00%             1  jit                   [.] <core::option::Option<&str> as clap_builder::builder::resettable::IntoResettable<clap_builder::builder::styled_str::StyledStr>>::into_resettable
+     0.00%             1  git                   [.] 0x00000000001c1567
+     0.00%             1  libc.so.6             [.] 0x00000000000a6ed6
+     0.00%             1  libc.so.6             [.] clock_gettime
+     0.00%             2  jit                   [.] <core::ffi::c_str::CStr>::from_bytes_with_nul
+     0.00%             2  libc.so.6             [.] fsync
+     0.00%             1  libc.so.6             [.] 0x00000000000a6156
+     0.00%             1  libc.so.6             [.] strlen
+     0.00%             1  libc.so.6             [.] 0x0000000000112d27
+     0.00%             1  ld-linux-x86-64.so.2  [.] 0x0000000000029524
+     0.00%             1  ld-linux-x86-64.so.2  [.] 0x000000000000acb3
+     0.00%             1  jit                   [.] cap_primitives::rustix::linux::fs::open_impl::open_beneath
+     0.00%             1  ld-linux-x86-64.so.2  [.] 0x0000000000016ea4
+     0.00%             1  libc.so.6             [.] 0x0000000000041f60
+     0.00%             1  jit                   [.] <std::fs::File>::set_permissions
+     0.00%             1  [vdso]                [.] 0x00000000000016e0
+     0.00%             1  libc.so.6             [.] 0x00000000000a4eed
+     0.00%             1  ld-linux-x86-64.so.2  [.] 0x0000000000018a33
+     0.00%             1  ld-linux-x86-64.so.2  [.] 0x0000000000016416
+     0.00%             3  jit                   [.] <&mut serde_json::de::Deserializer<serde_json::read::StrRead> as serde_core::de::Deserializer>::deserialize_string::<serde_core::de::impls::StringVisitor>
+     0.00%             1  ld-linux-x86-64.so.2  [.] 0x0000000000016404
+     0.00%             1  ld-linux-x86-64.so.2  [.] 0x0000000000027ab2
+     0.00%             1  libc.so.6             [.] getenv
+     0.00%             1  jit                   [.] <serde_json::de::SeqAccess<_> as serde_core::de::SeqAccess>::next_element_seed::has_next_element::<serde_json::read::StrRead>
+     0.00%             1  jit                   [.] <std::sys::fd::unix::FileDesc>::read_to_end
+     0.00%             1  libc.so.6             [.] __dup2
+     0.00%             1  libc.so.6             [.] read
+     0.00%             1  libc.so.6             [.] 0x00000000000a7600
+
+
+#
+# (Tip: Show individual samples with: perf script)
+#

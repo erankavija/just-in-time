@@ -15,10 +15,13 @@ Evidence for epic 16c53cc2 at its finished tip: the cost-slope run over the grap
 - **Host:** AMD Ryzen 9 5900X, 24 logical CPUs; 1-minute load 4.87 before, 3.37 after
   (`host` in the run document). Post-build runtime 28.5 s, fixtures 5.4 s.
 - **Exit:** 0; 35 scenarios, 34 enforced, 1 over threshold (G8).
-- **Enforced-set check:** `scripts/benchmark-cost-slope.sh` against the regenerated baseline, at
-  `5f47489b6` (a test-comment change only; same binary sha256), load 0.19 at start, exited 0 with
-  the summary `35 scenarios, 34 enforced, 1 over threshold; exit 0`; every gated graph ratio stayed
-  within 0.95 % of the recorded run.
+- **Enforced-set check:** `scripts/benchmark-cost-slope.sh --out dev/benchmarks/graph-engine-39831798/cost-slope-rerun.json 2>dev/benchmarks/graph-engine-39831798/cost-slope-rerun.stderr.txt`,
+  a plain check run against the regenerated baseline at `53091ddbf` (tracker commits only since
+  `26db8218b`; same binary sha256), load 0.88 at start. Its verdict document
+  [`cost-slope-rerun.json`](cost-slope-rerun.json) and summary lines
+  [`cost-slope-rerun.stderr.txt`](cost-slope-rerun.stderr.txt) record exit 0 with
+  `35 scenarios, 34 enforced, 1 over threshold`. Every gated graph ratio stays within 0.85 % of the
+  recorded run (G2, −0.85 %; [`summary.txt`](summary.txt), "rerun").
 
 ## Graph scenarios before and after
 
@@ -40,7 +43,7 @@ the second, so only the second is comparable for G9.
 | G7 | `graph rdeps --depth 0` | 8.40 / 4.82 | 8.56 / 5.40 | 8.69 / 4.81 | pass | yes (before: yes) |
 | G8 | `issue delete`, growing dependents | 11.69 / 6.11 | 11.96 / 6.88 | 11.97 / 6.60 | **fail** | no |
 | G9 | `graph tree --json` | (`graph export`) 8.00 / 4.74 | 115.41 / 82.39 | 8.64 / 4.57 | pass | yes |
-| G10 | `validate`, dense layered (reported, REQ-05) | 768.80 / 128.96 | 787.83 / 147.02 | 6.63 / 2.62 | pass | yes |
+| G10 | `validate`, dense layered (REQ-05) | 768.80 / 128.96 | 787.83 / 147.02 | 6.63 / 2.62 | pass | yes |
 
 Source: `scenarios[].metrics.instructions.ratio` and `scenarios[].metrics.cpu_ms.ratio` in each
 document. Every history scenario passes as before (`rchar` 1.0000–1.0001).
@@ -48,59 +51,64 @@ document. Every history scenario passes as before (`rchar` 1.0000–1.0001).
 ### Still over threshold: G8
 
 G8 (`issue delete {hub}`, the hub having round(0.1 N) dependents: 30 at N = 300, 300 at 10N) is
-11.97 against 10, unchanged from before (11.96): 46.4 M → 555.0 M instructions.
+11.97 against 10, unchanged from before (11.96): 46.4 M → 555.0 M instructions (G8 in
+[`cost-slope-run.json`](cost-slope-run.json)).
 
 **Verdict:** the excess lies in work that grows with the dependent count by the scenario's design,
 in storage publication, and not in what issue deletion's criteria cover. Finding dependents
 through the reverse index, readiness derivation and the per-dependent lookups are 0.1 % of the
-instructions even at 3,000 dependents. The superlinear term is `RedoRecord::ensure_disjoint_paths`
+instructions even at 3,000 dependents ([`g8-profile.groups.txt`](g8-profile.groups.txt)). The superlinear term is `RedoRecord::ensure_disjoint_paths`
 (`crates/jit/src/storage/redo_record.rs`), which checks every pair of the record's paths with
 `overlap`. The deletion rewrites one record per dependent, so that check is quadratic in the
 dependent count.
 
-**Instruction grid.** `perf stat -e instructions:u` of `jit issue delete <target>` (binary above,
-two runs each, spread ≤ 0.04 %) on harness-shaped layered fixtures (`manifest()` with `spokes` set
-to K / N), each restored from a pristine copy before every run. K is the target's dependent count:
-the hub's spokes, or, for K ≈ 2, the layer-0 issue `k0` with no hub.
+**Instruction grid.** `perf stat -e instructions:u` of `jit issue delete <target>`, two runs per
+cell, on harness-shaped layered fixtures with the hub's dependent count K set independently of N
+(`tools/measure.sh`, "Reproducing"). K = 0 drops the hub and deletes the layer-0 issue `k0`, which
+has 2 dependents. Raw counts: `g8-grid/<N>-<K>.r<run>.perf-stat.txt`; targets and dependent
+counts: [`g8-grid/cells.tsv`](g8-grid/cells.tsv); medians and derived columns:
+[`summary.txt`](summary.txt), "issue delete grid" (run-to-run spread ≤ 0.021 %).
 
-| Layered issues N | Dependents K | Instructions | Above K ≈ 2 at the same N | Per dependent |
+| Layered issues N | Dependents | Instructions | Above `k0` at the same N | Per dependent |
 |---|---|---|---|---|
-| 300 | ≈ 2 | 37.3 M | | |
-| 300 | 30 | 46.2 M | 9.0 M | 0.30 M |
-| 300 | 300 | 256.2 M | 218.9 M | 0.73 M |
-| 3,000 | ≈ 2 | 326.7 M | | |
-| 3,000 | 30 | 334.4 M | 7.8 M | 0.26 M |
-| 3,000 | 300 | 547.6 M | 220.9 M | 0.74 M |
-| 3,000 | 1,000 | 2,162.3 M | 1,835.6 M | 1.84 M |
-| 3,000 | 3,000 | 15,258.0 M | 14,931.3 M | 4.98 M |
+| 300 | 2 (`k0`) | 35.6 M | | |
+| 300 | 30 | 44.6 M | 8.9 M | 0.30 M |
+| 300 | 300 | 253.8 M | 218.2 M | 0.73 M |
+| 3,000 | 2 (`k0`) | 314.2 M | | |
+| 3,000 | 30 | 322.7 M | 8.5 M | 0.28 M |
+| 3,000 | 300 | 533.2 M | 219.0 M | 0.73 M |
+| 3,000 | 1,000 | 2,144.6 M | 1,830.4 M | 1.83 M |
+| 3,000 | 3,000 | 15,236.2 M | 14,921.9 M | 4.97 M |
 
-- The repository-size term at few dependents is linear: 37.3 M → 326.7 M, r = 8.77.
-- The dependent term does not depend on N (9.0 M and 7.8 M at K = 30; 218.9 M and 220.9 M at
-  K = 300) and is quadratic in K: the per-dependent cost grows with K, and 1,000 → 3,000
-  dependents multiplies it by 8.1.
-- G8 is the (300, 30) and (3,000, 300) cells: 46.2 M → 547.6 M. With the dependent term at its
-  K = 30 per-dependent cost (0.30 M × 300 = 90 M), 10N would cost about 417 M, r ≈ 9.0.
+- The repository-size term at few dependents is linear: 35.6 M → 314.2 M, r = 8.82.
+- The dependent term does not depend on N (8.9 M and 8.5 M at 30 dependents; 218.2 M and 219.0 M at
+  300) and is quadratic in the dependent count: from 1,000 to 3,000 dependents the term grows ×8.15
+  and the per-dependent cost ×2.72 (a quadratic term gives ×9 and ×3).
+- G8 is the (300, 30) and (3,000, 300) cells: 44.6 M → 533.2 M, r = 11.96 (the harness's 11.97).
+  With the dependent term linear at its (300, 30) cost, 10N would cost 403.5 M, r = 9.05.
 
 **Profile.** `perf record -e instructions:u -c 1000000` of the (3,000, 3,000) cell, where the
-dependent term is 98 % of the count (15,256 samples, symbols grouped by name; call graphs are
-refused on this host at `perf_event_paranoid` 2):
+dependent term is 98 % of the count; call graphs are refused on this host at
+`perf_event_paranoid` 2. Report: [`g8-profile.perf-report.txt`](g8-profile.perf-report.txt)
+(15,230 samples); groups: [`g8-profile.groups.txt`](g8-profile.groups.txt), by `tools/group.py`,
+whose rules define each group.
 
 | Function group | Share |
 |---|---|
-| Pairwise path comparison: `Path::_starts_with`, `Components::parse_next_component_back`, `Components::next_back`, `Component::eq`, `Rev<Components>::eq_by`, `redo_record::overlap` | 51.7 % |
-| Other `std::path` (`Components::next`, `Path::components`, …) | 29.0 % |
-| Unresolved internal `libc.so.6` symbols | 13.1 % |
-| Repository image, listing, storage (`jit::repository_state`, `jit::storage`, directory reads) | 2.1 % |
-| Deserialization and serialization (`serde`, `chrono`, `uuid`) | 1.5 % |
-| Allocation, B-tree, hashing | 0.9 % |
+| Pairwise path comparison: `Path::_starts_with`, `Components::parse_next_component_back`, `Components::next_back`, `Component::eq`, `Rev<Components>::eq_by`, `redo_record::overlap` | 52.1 % |
+| Other `std::path` (`Components::next`, `Path::components`, …) | 26.8 % |
+| Unresolved internal `libc.so.6` symbols | 14.5 % |
+| Repository image, listing, storage (`jit::repository_state`, `jit::storage`, directory reads) | 2.3 % |
+| Deserialization and serialization (`serde`, `chrono`, `uuid`) | 1.6 % |
+| Unattributed (`[unknown]`) | 1.2 % |
+| Allocation, B-tree, hashing | 0.8 % |
+| Other | 0.6 % |
 | Graph, index, readiness (`jit::graph`, `jit::domain::queries`, `IssueIndex`, maps keyed by `IssueId`) | 0.1 % |
-| Other and unattributed | 1.7 % |
+| Regex | 0.0 % |
 
-`redo_record::overlap` is the only `jit` function among the top samples, and the path symbols
-around it are the component iteration `Path::starts_with` and `Path` equality perform. Sampling
-profiles of the G8 cells themselves lose samples to throttling (1,854 samples where the period
-predicts 23,000), so the grid above, not their shares, carries the G8 attribution. The cause lies in
-storage, outside the graph module; see "Escalation".
+`redo_record::overlap` is the only `jit` function among the report's top ten symbols, and the path
+symbols around it are the component iteration that `Path::starts_with` and `Path` equality
+perform. The cause lies in storage, outside the graph module; see "Escalation".
 
 ### G10: dense layered case (REQ-05)
 
@@ -113,14 +121,17 @@ round(√N), measured at N and 10N in the same run.
 | 200 | 14 | 2,604 | 121.5 M |
 
 Edges are (N − w) · w (every issue above layer 0 depends on the whole layer below), counted from the
-harness's `manifest()`. Ratio 6.63 on instructions, CPU 2.62. Before: 787.83 (19.6 M → 15.41 G).
+harness's `manifest()` by `tools/fixture.py edges bipartite-sqrt <N>`:
+[`g10-edges.txt`](g10-edges.txt). Instructions, ratio 6.63 and CPU ratio 2.62: G10 in
+[`cost-slope-run.json`](cost-slope-run.json). Before: 787.83 (19.6 M → 15.41 G), G10 in
+`git show 26db8218b:dev/benchmarks/cost-slope/baseline.json`.
 
 What the pass shows: at 20 → 200 issues `validate` on wide layers no longer runs away, and the
 harness now guards that size. What it does not show: on complete-bipartite layers the edge count
 grows as about N√N (×40.7 here for ×10 issues), and the reduction's seeding term
 $\sum_w \deg^-(w)\deg^+(w)$, about $N \cdot w^2 = N^2$ on these layers, is superlinear; at these
 sizes fixed per-command cost is a large share of the count (18.3 M at 20 issues, against 11.8 M for
-G2's `query available` at 300). The ratio is a guard at that size, not a claim of linear cost on
+G2's `query available` at 300; both in `cost-slope-run.json`). The ratio is a guard at that size, not a claim of linear cost on
 wide layers. The regenerated baseline enforces G10 like every other passing scenario (steward
 ruling on REQ-05).
 
@@ -128,56 +139,64 @@ ruling on REQ-05).
 
 Each test runs its check on a thread with a 256 KiB stack (`std::thread::Builder::stack_size(256 * 1024)`),
 which a per-node recursion over 100,000 nodes would overflow. Command:
-`cargo nextest run -p jit --no-fail-fast -E 'test(/on_a_small_stack$/)'` (test profile, unoptimized
-plus debuginfo), at `5f47489b6`; 7 passed. Durations are nextest's.
+`cargo nextest run -p jit --no-fail-fast -E 'test(/on_a_small_stack$/)' >dev/benchmarks/graph-engine-39831798/deep-chains.nextest.txt 2>&1`
+(test profile, unoptimized plus debuginfo) at `53091ddbf`; 7 passed. Durations are nextest's, from
+[`deep-chains.nextest.txt`](deep-chains.nextest.txt).
 
 | Property | Test | Stack | Duration |
 |---|---|---|---|
-| Cycle detection orders a chain | `graph::cycle::tests::test_topological_order_orders_a_100k_chain_on_a_small_stack` | 256 KiB | 0.101 s |
-| Cycle detection reports a 100k cycle | `graph::cycle::tests::test_topological_order_reports_a_100k_cycle_on_a_small_stack` | 256 KiB | 0.089 s |
-| DAG validation accepts a chain | `graph::cycle::tests::test_validate_dag_accepts_a_100k_chain_on_a_small_stack` | 256 KiB | 0.276 s |
+| Cycle detection orders a chain | `graph::cycle::tests::test_topological_order_orders_a_100k_chain_on_a_small_stack` | 256 KiB | 0.098 s |
+| Cycle detection reports a 100k cycle | `graph::cycle::tests::test_topological_order_reports_a_100k_cycle_on_a_small_stack` | 256 KiB | 0.083 s |
+| DAG validation accepts a chain | `graph::cycle::tests::test_validate_dag_accepts_a_100k_chain_on_a_small_stack` | 256 KiB | 0.271 s |
 | DAG validation names a 100k cycle | `graph::cycle::tests::test_validate_dag_names_a_100k_cycle_on_a_small_stack` | 256 KiB | 0.245 s |
-| Dependency ranks over a chain | `graph::cycle::tests::test_dependency_ranks_ranks_a_100k_chain_on_a_small_stack` | 256 KiB | 0.365 s |
-| Tree folding | `graph::expansion_tests::test_expansion_fold_counts_a_deep_chain_on_a_small_stack` | 256 KiB | 0.301 s |
-| Tree unfolding and rendering (`graph deps --depth 0`) | `fast_issue::dependency_tree_tests::test_graph_deps_unlimited_renders_a_hundred_thousand_issue_chain_on_a_small_stack` | 256 KiB | 2.983 s |
+| Dependency ranks over a chain | `graph::cycle::tests::test_dependency_ranks_ranks_a_100k_chain_on_a_small_stack` | 256 KiB | 0.361 s |
+| Tree folding | `graph::expansion_tests::test_expansion_fold_counts_a_deep_chain_on_a_small_stack` | 256 KiB | 0.313 s |
+| Tree unfolding and rendering (`graph deps --depth 0`) | `fast_issue::dependency_tree_tests::test_graph_deps_unlimited_renders_a_hundred_thousand_issue_chain_on_a_small_stack` | 256 KiB | 2.945 s |
 
 ## `batch-create` profile (REQ-06)
 
 Fixtures: the harness's `layered` shape (width 50, out-degree 2, `spokes` 0.1, `base`, `apex`),
-manifests generated by the harness's own `manifest()`; 300 and 3,000 layered issues are 333 and
-3,303 records, 10,000 are 11,003. Each run is
+manifests from the harness's own `manifest()` (`tools/fixture.py manifest layered <N>`); 300,
+3,000 and 10,000 layered issues are 333, 3,303 and 11,003 records. Each run is
 `jit issue batch-create --from-json <manifest> --json` into a fresh `git init` plus `jit init`
-repository, with the binary above.
+repository, with the binary above (`tools/measure.sh`).
 
 | Layered issues | `instructions:u` | CPU (`task-clock`) |
 |---|---|---|
-| 300 | 0.861 G | 0.091 s |
-| 3,000 | 23.59 G | 1.597 s |
-| 10,000 | 209.3 G | 12.20 s |
+| 300 | 0.862 G | 0.085 s |
+| 3,000 | 23.594 G | 1.590 s |
+| 10,000 | 209.301 G | 12.147 s |
 
-Source: `perf stat -e instructions:u,task-clock`. The 300 → 3,000 instruction ratio is 27.4.
-`perf record -e cycles:u` (flat; call graphs are refused at `perf_event_paranoid` 2), grouped by
-symbol, `perf report --no-children --sort symbol`:
+Source: `perf stat -e instructions:u,task-clock`, [`batch-create/300.perf-stat.txt`](batch-create/300.perf-stat.txt),
+[`batch-create/3000.perf-stat.txt`](batch-create/3000.perf-stat.txt) and
+[`batch-create/10000.perf-stat.txt`](batch-create/10000.perf-stat.txt). From 300 to 3,000 issues
+the instruction count grows ×27.4 and CPU ×18.7 ([`summary.txt`](summary.txt), "batch-create").
 
-| Layered issues | `std::path` and `redo_record::overlap` | pairwise-compare subset | regex compilation | other |
-|---|---|---|---|---|
-| 300 | 10.3 % | 6.8 % | 40.5 % | 49.2 % |
-| 3,000 | 48.6 % | 32.9 % | 20.8 % | 30.6 % |
-| 10,000 | 70.8 % | 44.8 % | 8.4 % | 20.8 % |
+Profile: `perf record -e cycles:u -F 9999` on a second fresh repository per size (flat; call graphs
+are refused at `perf_event_paranoid` 2), reported by
+`perf report --no-children --sort dso,symbol -n --stdio` into `batch-create/<N>.perf-report.txt`
+and grouped by `tools/group.py` into `batch-create/<N>.groups.txt` (shares of event weight):
 
-The pairwise-compare subset is `Path::_starts_with`, `Components::parse_next_component_back`,
-`Components::next_back`, `Component::eq`, `Rev<Components>::eq_by` and `redo_record::overlap`. As
-time, the `std::path` group takes about 9 ms, 0.78 s and 8.6 s at the three sizes (×84 for 10× the
-issues), while regex compilation (`regex_automata` determinization, `fancy_regex`) takes about
-37 ms, 0.33 s and 1.0 s, linear in the issue count. Unresolved internal `libc.so.6` symbols are
-14.8 % of samples at 10,000 issues and are counted under "other".
+| Function group | 300 | 3,000 | 10,000 |
+|---|---|---|---|
+| Pairwise path comparison (as in the G8 table) | 7.3 % | 32.6 % | 46.3 % |
+| Other `std::path` | 3.8 % | 18.5 % | 27.2 % |
+| Unresolved internal `libc.so.6` symbols | 15.3 % | 14.7 % | 12.9 % |
+| Regex compilation and matching (`regex_automata`, `fancy_regex`) | 43.8 % | 20.5 % | 8.4 % |
+| Allocation, B-tree, hashing | 13.3 % | 6.6 % | 2.7 % |
+| Graph, index, readiness | 0.1 % | 0.1 % | 0.1 % |
+| Deserialization and serialization | 2.9 % | 0.9 % | 0.3 % |
+| Repository image, listing, storage | 1.0 % | 0.7 % | 0.3 % |
+| Unattributed (`[unknown]`) | 2.1 % | 0.9 % | 0.4 % |
+| Other | 10.2 % | 4.5 % | 1.5 % |
+| Samples | 866 | 16,043 | 127,210 |
 
-The superlinear time goes to `RedoRecord::ensure_disjoint_paths` in
+The pairwise comparison's share rises with the issue count while regex
+compilation's falls, so the superlinear time goes to `RedoRecord::ensure_disjoint_paths` in
 `crates/jit/src/storage/redo_record.rs`: it checks every pair of the record's paths with
 `overlap`, which compares path components (`Path::starts_with` and `Path` equality). A batch
-publishes one record putting one file per issue, so P ≈ N paths cost P(P−1)/2 comparisons: 55 k
-pairs at 333 records, 5.5 M at 3,303. The cause lies outside `crates/jit/src/graph/`; it is not
-fixed here.
+publishes one record putting one file per issue, so P paths cost P(P−1)/2 comparisons. The cause
+lies outside `crates/jit/src/graph/`; it is not fixed here.
 
 ### Escalation
 
@@ -187,6 +206,27 @@ dependents spends a term quadratic in K there ("Still over threshold: G8").
 Sorting the paths by components puts an ancestor immediately before its descendants, so comparing
 each path with its successor would decide disjointness in O(P log P). Owner: the storage publication path
 (`@/charter/D-17`, `@/inv/history-independent-cost`), outside epic 16c53cc2.
+
+## Reproducing
+
+Every command runs from the repository root with the release binary of `26db8218b`
+(`cargo build --release --locked -p jit`; sha256 above). The fixture and grouping scripts sit in
+[`tools/`](tools/): `fixture.py` builds manifests with the harness's own `manifest()`,
+`group.py` assigns each symbol of a saved report to the first group whose rule matches it,
+`summarize.py` derives the computed figures, and `lines.py` counts production lines.
+
+| File | Produced by |
+|---|---|
+| `host.txt`, `g10-edges.txt`, `batch-create/<N>.perf-stat.txt`, `batch-create/<N>.perf-report.txt`, `batch-create/<N>.groups.txt`, `g8-grid/cells.tsv`, `g8-grid/<N>-<K>.r<run>.perf-stat.txt`, `g8-profile.perf-report.txt`, `g8-profile.groups.txt` | `dev/benchmarks/graph-engine-39831798/tools/measure.sh target/release/jit` (fixtures: fresh `git init` plus `jit init` repositories filled by `jit issue batch-create` from `fixture.py` manifests; every `issue delete` run starts from a copy of the pristine fixture) |
+| `deep-chains.nextest.txt` | `cargo nextest run -p jit --no-fail-fast -E 'test(/on_a_small_stack$/)' >dev/benchmarks/graph-engine-39831798/deep-chains.nextest.txt 2>&1` |
+| `cost-slope-run.json` | `scripts/benchmark-cost-slope.sh --write-baseline --out dev/benchmarks/graph-engine-39831798/cost-slope-run.json` |
+| `cost-slope-rerun.json`, `cost-slope-rerun.stderr.txt` | `scripts/benchmark-cost-slope.sh --out dev/benchmarks/graph-engine-39831798/cost-slope-rerun.json 2>dev/benchmarks/graph-engine-39831798/cost-slope-rerun.stderr.txt` |
+| `summary.txt` | `python3 -B -I dev/benchmarks/graph-engine-39831798/tools/summarize.py >dev/benchmarks/graph-engine-39831798/summary.txt` (after the files above) |
+| `lines.txt` | `python3 -B -I dev/benchmarks/graph-engine-39831798/tools/lines.py >dev/benchmarks/graph-engine-39831798/lines.txt` |
+
+`host.txt` records the binary's sha256 and the load at the start and end of `measure.sh`
+(0.37 → 0.95). The `perf.data` files stay out of the record; the text reports are kept with
+trailing padding stripped.
 
 ## Validation of the pre-planned tasks (REQ-07)
 
@@ -201,8 +241,9 @@ reported only for a membership label whose anchor's closure does not contain the
 
 ## Production lines (REQ-08)
 
-`python3 scripts/production-lines.py f172988ca` against `python3 scripts/production-lines.py HEAD`
-(`HEAD` = `5f47489b6`); for a single file, `--file` over `git show <rev>:<path>`. "Net" is HEAD
+`python3 scripts/production-lines.py f172988ca` against `python3 scripts/production-lines.py 5f47489b6`
+(the measured head); for a single file, `--file` over `git show <rev>:<path>`. `tools/lines.py`
+runs these counts and writes [`lines.txt`](lines.txt), the source of every figure below. "Net" is HEAD
 minus baseline and includes every commit since `f172988ca`, other epics' among them. "Epic" sums
 the same counts over the epic's 14 non-merge code commits (each against its first parent:
 `d684b816b`, `518ab8bb7`, `93b58d170`, `96d3f7dc4`, `8e1ddee01`, `d940a9754`, `532d2da14`,
