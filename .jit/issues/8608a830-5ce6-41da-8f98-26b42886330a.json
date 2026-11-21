@@ -7,6 +7,7 @@
   ],
   "description": "Aggregate the work that leaves one iterative cycle detector in the crate, has every acyclicity check call it, and reports the issues on a cycle.\n\n## Success Criteria\n\n- [hard] REQ-03: Exactly one cycle detector exists, and it is iterative. DAG validation, dependency addition, batch create, template expansion and profile graph resolution all call it. `has_cycle_dfs` and the `batch_create::detect_cycle` wrapper are removed.\n- [hard] REQ-04: A cycle error carries the cycle's issue path, and `jit validate` and `jit dep add` report the issues that form the cycle.\n- [hard] REQ-05 (detection and validation): Cycle detection and DAG validation succeed on a 100,000-issue dependency chain without stack overflow.\n- [hard] REQ-11 (detector): A property-based test over generated graphs proves once, at the graph layer, that the cycle detector reports a cycle exactly when one exists and that the reported path is a cycle in the graph.\n- [hard] REQ-12: Consumers of the cycle detector and the traversal test only their wiring. Tests outside the graph module that repeat its cycle-detection matrix are removed.",
   "documents": [],
+  "first_ready_at": "2026-11-21T01:39:46.404111076Z",
   "gates_required": [],
   "gates_status": {},
   "id": "8608a830-5ce6-41da-8f98-26b42886330a",
@@ -24,7 +25,7 @@
     "per:@/charter/D-20"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "One iterative cycle detector reports the cycle it finds",
-  "updated_at": "2026-11-11T00:37:08.286569056Z"
+  "updated_at": "2026-11-21T01:39:46.404111076Z"
 }

@@ -20,6 +20,12 @@
       "status": "passed",
       "updated_at": "2026-11-21T01:32:57.120134033Z",
       "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "0820f394-3fd6-45c2-8f76-e95ea2b544a0",
+      "status": "failed",
+      "updated_at": "2026-11-21T01:39:26.841700799Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "93c58b0d-5a7a-44a3-84d6-c86138239830",
@@ -37,5 +43,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Hierarchy resolution over graph nodes and the shared traversal",
-  "updated_at": "2026-11-21T01:32:57.120134033Z"
+  "updated_at": "2026-11-21T01:39:26.841700799Z"
 }

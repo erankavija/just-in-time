@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "fa08077ae7927990958322b8c18ceb8348e6db2d",
+  "completed_at": "2026-11-21T01:39:12.842794818Z",
+  "duration_ms": 147301,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All six hard success criteria are satisfied by the inspected implementation, retained consumer tests, and covering cargo-ci evidence; no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "466b103b-aeb3-4567-a0da-be48d27d38d4",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "1956718a-f0ae-4359-a9a1-ef26ba4bc359",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T01:36:45.540910611Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:466b103b` — `0c199f8dabba`, `532d2da14a88`, `fa08077ae792`; individual patches inspected.\nPolicy sources: `AGENTS.md`; `dev/TESTING.md`; `.jit/config.toml`.\nResolved items: `.jit/invariants.toml` — @/inv/orthogonal-tests, @/inv/dag-acyclic, @/inv/canonical-cutover, @/inv/architecture-dependency-direction, @/inv/convention-convergence, @/inv/one-computation, @/inv/essential-code-prose, @/inv/shared-test-contracts, @/inv/semantic-test-assertions, @/inv/history-independent-cost, @/inv/atomic-writes, @/inv/derived-state-coherence, @/inv/semantic-types, @/inv/event-log; `dev/vision/9db27a3a-charter.md` — @/charter/D-18, @/charter/D-20; issue `16c53cc2` description — @/issue/16c53cc2/requirement/REQ-01, @/issue/16c53cc2/requirement/REQ-03, @/issue/16c53cc2/requirement/REQ-12; `.jit/gates.toml` — @/gate/cargo-ci, @/gate/jit-validate.\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T01:33:08.637985721+00:00; supplied ancestry confirms coverage of every attributable commit; code-review pending in current issue projection.\nTruncation recovery: reread commit inventories, claim patch, and configuration separately; implementation and merge patches partitioned by path.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All six hard success criteria are satisfied by the inspected implementation, retained consumer tests, and covering cargo-ci evidence; no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
