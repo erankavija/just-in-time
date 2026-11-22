@@ -231,18 +231,32 @@ executing the checker. This is what lets a batch of issues sitting on one
 unchanged tree pay for a whole-tree checker once instead of once per issue.
 
 A reused verdict stays distinguishable from an independently derived one. Its
-run record names the issue and run it was taken from, and `jit gate status <issue> <gate>
---json` reports the distinction:
+run record names the issue and run it was taken from. Inspect it with
+`jit gate status <issue> <gate> --json`; the entry in `results` reports the
+distinction:
 
 ```json
 {
-  "run_id": "e4c1…",
-  "key": "tests",
-  "status": "passed",
-  "inputs_digest": "9a3f…",
-  "origin": { "derivation": "reused", "source_issue": "9d1f…", "source_run": "7b2b…" }
+  "count": 1,
+  "message": "1 gate result(s) listed for issue e4c1…",
+  "results": [{
+    "run_id": "e4c1…",
+    "key": "tests",
+    "status": "passed",
+    "inputs_digest": "9a3f…",
+    "origin": { "derivation": "reused", "source_issue": "9d1f…", "source_run": "7b2b…" }
+  }]
 }
 ```
+
+Omit the key (`jit gate status <issue> --json`) to inspect every required gate
+in required order. Latest and history (`--all` / `--limit`) share the
+`{"count": N, "message": "...", "results": [...]}` envelope. An entry without a
+recorded run carries `key` and `status`, plus `run_id` when the state names an
+absent record. Keyless latest with no required gates yields empty `results`.
+Flat-output and findings views still require a key. See the
+[gate status reference](../reference/cli-commands.md#jit-gate-status)
+for the full inspection contract.
 
 A run that executed its own checker reports `{"derivation": "executed"}`. The
 report text and findings behind a reused verdict live at the named source run.

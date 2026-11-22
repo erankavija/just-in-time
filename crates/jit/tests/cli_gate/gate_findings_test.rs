@@ -46,6 +46,7 @@ fn test_findings_surface_in_latest_run_json() {
         .stdout
         .clone();
     let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    let json = &json["results"][0];
     let findings = &json["findings"];
     assert_eq!(findings["verdict"], "fail");
     assert_eq!(findings["summary"], "1 issue found");
@@ -86,6 +87,7 @@ fn test_passing_structured_result_preserves_advisory_pre_existing_finding() {
         .stdout
         .clone();
     let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    let json = &json["results"][0];
     assert_eq!(json["findings"]["verdict"], "pass");
     assert_eq!(json["findings"]["findings"][0]["disposition"], "advisory");
     assert_eq!(json["findings"]["findings"][0]["origin"], "pre-existing");
@@ -187,6 +189,7 @@ fn test_non_conforming_checker_has_no_findings() {
         .stdout
         .clone();
     let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    let json = &json["results"][0];
     // No block emitted -> findings field absent, no error, stdout unchanged.
     assert!(json["findings"].is_null(), "no findings field: {json}");
     assert!(json["stdout"]

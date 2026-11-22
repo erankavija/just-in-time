@@ -59,6 +59,7 @@ fn checker_findings(cli: &JitCli, id: &str, gate: &str) -> BTreeSet<String> {
         .output()
         .unwrap();
     let status = cli.run_json(["gate", "status", id, gate]).unwrap();
+    let status = &status["results"][0];
     assert_eq!(status["status"], "failed", "{status}");
     status["findings"]["findings"]
         .as_array()

@@ -1163,14 +1163,18 @@ pub enum GateCommands {
     /// `gate status` is the unified gate-run inspection surface. It only reports
     /// recorded state and never exits nonzero on a pending/failed gate (that
     /// readiness contract belongs to `issue status`). By default it shows
-    /// the latest run for one gate:
+    /// the run each required gate's state names, in required order:
+    ///
+    ///   jit gate status <ISSUE_ID>
+    ///
+    /// To select one gate, supply its key in either form:
     ///
     ///   jit gate status <ISSUE_ID> <GATE_KEY>
     ///
     ///   jit gate status <ISSUE_ID> --gate <GATE_KEY>
     ///
-    /// Exactly one of the two gate-key forms must be used for the default
-    /// latest-run view; supplying both or neither is an error.
+    /// The gate key is optional for the latest-run view; supplying both forms
+    /// is an error.
     ///
     /// History view (`--all` / `--limit <N>`) lists prior runs newest-first.
     /// Here the gate key is OPTIONAL and acts as a filter (positional or
@@ -1198,15 +1202,18 @@ pub enum GateCommands {
     /// History, flat-output, and findings flags are mutually exclusive. Every
     /// view supports `--json`.
     ///
-    /// The history view (`--all` / `--limit`) emits the list envelope
-    /// `{"count": N, "results": [...]}`, where `count` is the number of runs
-    /// returned after filtering.
+    /// Latest and history views emit the same JSON list envelope
+    /// `{"count": N, "message": "...", "results": [...]}`. Recorded runs use
+    /// the full run summary.
+    /// Entries without a run record carry key and status, plus run_id when the
+    /// state names an absent record. Keyless latest with no required gates
+    /// yields an empty list.
     Status {
         /// Issue ID (full UUID, 8-char short id, or unique prefix)
         id: String,
 
-        /// Gate key (positional form). Required for the latest-run and flat
-        /// views; an optional filter in the history view.
+        /// Gate key (positional form). Required for flat and findings views;
+        /// optional for latest and history views.
         gate_key: Option<String>,
 
         /// Gate key (flag form — alternative to the positional)

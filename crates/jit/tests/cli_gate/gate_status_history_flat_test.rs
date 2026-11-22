@@ -14,11 +14,11 @@ use jit::test_cli::JitCli;
 use predicates::prelude::*;
 
 // ---------------------------------------------------------------------------
-// Latest-by-default: unchanged behaviour (regression guard)
+// Latest-run rendering
 // ---------------------------------------------------------------------------
 
 #[test]
-fn test_status_latest_by_default_unchanged() {
+fn test_status_latest_by_default_renders_the_recorded_run() {
     let temp = JitCli::initialised().unwrap();
     define_auto_gate(&temp, "tests", "echo hello; exit 0");
     let id = create_issue_requiring(&temp, &["tests"]);
@@ -37,7 +37,7 @@ fn test_gate_status_reused_verdict_names_source_issue_and_run() {
     let id = create_issue_requiring(&temp, &["tests"]);
     run_gate_forced(&temp, &id, "tests");
     let summary = temp.run_json(["gate", "status", &id, "tests"]).unwrap();
-    let run_id = serde_json::from_value(summary["run_id"].clone()).unwrap();
+    let run_id = serde_json::from_value(summary["results"][0]["run_id"].clone()).unwrap();
     let path = temp.root().join(".jit").join(
         jit::repository_state::VirtualPath::gate_run_record(&id.parse().unwrap(), &run_id)
             .relative()
@@ -79,7 +79,7 @@ fn test_status_latest_run_shows_manual_attestation_with_attestor_and_time() {
         .stdout
         .clone();
     let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
-    let attested_at = json["started_at"]
+    let attested_at = json["results"][0]["started_at"]
         .as_str()
         .expect("the attestation is the gate's latest run");
 
