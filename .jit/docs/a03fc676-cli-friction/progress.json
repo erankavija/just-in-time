@@ -66,7 +66,7 @@
           "id": "d78bd456-896a-4700-b818-1996df2da1b8",
           "short_id": "d78bd456",
           "title": "Skipped implied template edges change no repository data",
-          "status": "in_progress",
+          "status": "done",
           "worker": "codex gpt-6-luna xhigh: narrow remediation"
         }
       ]
@@ -82,7 +82,7 @@
     {
       "to": "steward just-in-time-f3",
       "what": "holistic-review F1: investigation frequency evidence lacks a classification ledger",
-      "status": "open"
+      "status": "resolved: steward chose option 2 (reword); wording applied in e7ddfa040"
     }
   ],
   "rework_counts": {
