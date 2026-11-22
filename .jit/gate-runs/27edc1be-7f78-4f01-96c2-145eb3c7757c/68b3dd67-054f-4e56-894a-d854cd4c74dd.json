@@ -1,0 +1,53 @@
+{
+  "branch": "worktree-agent-27edc1be",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "e810715c2eb4ace6060dfbb4b6e9b47918052a53",
+  "completed_at": "2026-11-22T13:52:00.310203342Z",
+  "duration_ms": 264171,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/dependency.rs",
+        "id": "F1",
+        "line": 571,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/27edc1be/requirement/REQ-03"
+        ],
+        "severity": "medium",
+        "summary": "An implied request can remove pre-existing redundant edges and append events instead of changing nothing."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/graph/mod.rs",
+        "id": "F2",
+        "line": 184,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/27edc1be/requirement/REQ-03"
+        ],
+        "severity": "medium",
+        "summary": "Batch implication paths can contain requested edges that are skipped and never published."
+      }
+    ],
+    "summary": "Implied requests can mutate storage and report paths containing skipped edges.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "27edc1be-7f78-4f01-96c2-145eb3c7757c",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "68b3dd67-054f-4e56-894a-d854cd4c74dd",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T13:47:36.138703907Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 7270 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-27edc1be\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a20383-25e5-7ab1-972a-33b95e6cee26\n--------\nuser\n--- 7257 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:27edc1be` — `26c765d`, `b015094`, `e810715`; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`\nResolved items: `.jit/invariants.toml` → @/inv/dag-acyclic, @/inv/atomic-writes, @/inv/derived-state-coherence, @/inv/canonical-cutover, @/inv/architecture-dependency-direction, @/inv/semantic-types, @/inv/one-computation, @/inv/essential-code-prose, @/inv/orthogonal-tests, @/inv/shared-test-contracts, @/inv/semantic-test-assertions; `dev/vision/9db27a3a-charter.md` → @/charter/D-18, @/charter/D-20; `.jit/gates.toml` → @/gate/jit-validate; issue descriptions → @/issue/a03fc676/requirement/REQ-05, @/issue/a03fc676/requirement/REQ-06, @/issue/27edc1be/requirement/REQ-03, @/issue/27edc1be/requirement/REQ-04.\nGate evidence: cargo-ci passed (exit 0, 2026-11-22T13:45:28.984154026+00:00); docs-mechanical passed (exit 0, 2026-11-22T13:45:27.872078553+00:00); wrapper ancestry confirms both cover all attributable commits; doc-review pending (exit none); code-review pending (this review, exit none).\nTruncation recovery: grouped patch output recovered through narrower graph/template and CLI/command patch reads.\n\n1. **F1 — medium, blocking, issue-impact:** An implied request can still modify storage. At [dependency.rs:571](/mnt/nvme/jit/agents/worktrees/agent-27edc1be/crates/jit/src/commands/dependency.rs:571), `effect.shadowed` enters the removal set even when the request is classified as implied. Given `X→A`, `A→B→C`, and a pre-existing shortcut `X→C`, `jit dep add A C` reports a skip but removes `X→C` and records an event. Preserve the no-op behavior for implied requests and leave existing redundancy untouched. Reference: @/issue/27edc1be/requirement/REQ-03.\n\n2. **F2 — medium, blocking, issue-impact:** Reported paths can contain edges the batch never writes. At [graph/mod.rs:184](/mnt/nvme/jit/agents/worktrees/agent-27edc1be/crates/jit/src/graph/mod.rs:184), path reconstruction uses all requested targets as direct neighbors. Given `B→C→D` and isolated `S`, `jit dep add S C B D` reports `S→C→D` as the path implying `S→D`, but skips `S→C` and adds only `S→B`. That reported path exists neither before nor after publication. Derive witnesses through surviving edges; the current property test checks the unreduced candidate graph and misses this case. Reference: @/issue/27edc1be/requirement/REQ-03.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Implied requests can mutate storage and report paths containing skipped edges.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"An implied request can remove pre-existing redundant edges and append events instead of changing nothing.\",\"file\":\"crates/jit/src/commands/dependency.rs\",\"line\":571,\"references\":[\"@/issue/27edc1be/requirement/REQ-03\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Batch implication paths can contain requested edges that are skipped and never published.\",\"file\":\"crates/jit/src/graph/mod.rs\",\"line\":184,\"references\":[\"@/issue/27edc1be/requirement/REQ-03\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

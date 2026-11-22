@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "7ce9c479-f341-4ab6-a836-7006458277ae",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:47:36.011534103Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "68b3dd67-054f-4e56-894a-d854cd4c74dd",
+      "status": "failed",
+      "updated_at": "2026-11-22T13:52:00.313313340Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "4c1bd18a-b329-4935-bab2-2ea3fcd00943",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:53:32.995548533Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "74cd63e8-d264-40d1-ba22-c4c374e4c82a",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:45:28.775704982Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "27edc1be-7f78-4f01-96c2-145eb3c7757c",
   "labels": [
     "type:task",
@@ -30,5 +55,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Dependency add keeps the graph reduced and reports the edges it removes",
-  "updated_at": "2026-11-22T13:27:28.816104220Z"
+  "updated_at": "2026-11-22T13:53:32.995548533Z"
 }
