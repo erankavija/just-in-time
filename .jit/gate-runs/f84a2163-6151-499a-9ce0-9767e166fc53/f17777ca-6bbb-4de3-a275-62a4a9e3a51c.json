@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-f84a2163",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "57f85504416b0ac7ea72d4d88ac022cedff565ec",
+  "completed_at": "2026-11-22T14:54:58.619374568Z",
+  "duration_ms": 177415,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard success criteria are satisfied, both prior blocking findings are resolved, and no unresolved issue-impact defects were found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "f84a2163-6151-499a-9ce0-9767e166fc53",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "f17777ca-6bbb-4de3-a275-62a4a9e3a51c",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T14:52:01.203924199Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:f84a2163 — 56ec68ac, 06b3ba56, 00d171c1, 57f85504; individual rename/copy-aware patches inspected\nPolicy sources: AGENTS.md; dev/TESTING.md; docs/reference/cli-command-grammar.md\nResolved items: @/charter/D-18, @/charter/D-20 → dev/vision/9db27a3a-charter.md; @/issue/f84a2163/requirement/REQ-01, @/issue/f84a2163/requirement/REQ-02, @/issue/f84a2163/requirement/REQ-03, @/issue/f84a2163/requirement/REQ-04, @/issue/a03fc676/requirement/REQ-04, @/issue/a03fc676/requirement/REQ-06 → respective issue descriptions; @/invariant/canonical-cutover, @/invariant/architecture-dependency-direction, @/invariant/essential-code-prose, @/invariant/orthogonal-tests, @/invariant/shared-test-contracts, @/invariant/semantic-test-assertions, @/invariant/one-computation, @/invariant/convention-convergence, @/invariant/single-source-prose → .jit/invariants.toml; @/gate/jit-validate → .jit/gates.toml\nGate evidence: cargo-ci passed (exit 0, 2026-11-22T14:50:25.471032311Z); docs-mechanical passed (exit 0, 2026-11-22T14:50:24.368976575Z); both cover all attributable commits per wrapper; doc-review failed (exit 1, 2026-11-22T14:39:29.709642672Z), with its grammar finding subsequently corrected\nTruncation recovery: narrower reads recovered configuration, corrective patch, list-envelope implementation, and status tests; stale installed-binary schema excluded and workspace build inspected\n\nNo findings. Both prior blocking findings are resolved. Workspace diagnostics confirm second-ID rejection, status envelopes in argument order, and unchanged inspected text output.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard success criteria are satisfied, both prior blocking findings are resolved, and no unresolved issue-impact defects were found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
