@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-ee24f130",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "f47fed31c8b11878049d7105a8b2ff6ac1696438",
+  "completed_at": "2026-11-22T15:30:54.941590685Z",
+  "duration_ms": 174509,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard success criteria are supported, and the prior blocking test-duplication finding is resolved.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "ee24f130-1bfb-4042-b226-e10d24a7b00a",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "b6e038f2-de55-45e3-b426-16c189ba0400",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T15:28:00.432561307Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:ee24f130` — `b69f96b7`, `faac6c8e`, `8cc51ce2`, `9602a189`, `652406a1`, `f47fed31`; individual rename/copy-aware patches inspected.\nPolicy sources: `AGENTS.md`; no closer applicable policies.\nResolved items: `@/charter/D-18`, `@/charter/D-20` → `dev/vision/9db27a3a-charter.md`; `@/issue/a03fc676/requirement/REQ-05` → parent issue description; `@/gate/cargo-ci`, `@/gate/doc-review`, `@/gate/docs-mechanical`, `@/gate/jit-validate` → `.jit/gates.toml`; `@/inv/dag-acyclic`, `@/inv/atomic-writes`, `@/inv/derived-state-coherence`, `@/inv/architecture-dependency-direction`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/one-computation`, `@/inv/convention-convergence`, `@/inv/history-independent-cost`, `@/inv/semantic-types`, `@/inv/canonical-cutover` → `.jit/invariants.toml`.\nGate evidence: cargo-ci passed/exit 0 at 2026-11-22T15:26:24Z, covering all six commits; doc-review passed/exit 0 at 15:11:36Z and docs-mechanical passed/exit 0 at 15:07:07Z, covering `b69f96b7` and `faac6c8e`; prior code-review failed/exit 1.\nTruncation recovery: feature patches reread separately by path; all relevant truncated output recovered. Historical transcript omissions excluded because structured findings govern.\n\nNo findings. REQ-01–04 are supported by the shared derivation, final-graph reporting, unchanged atomic publication, tests, and reference documentation. Prior F1 is resolved: CLI coverage now checks output wiring at `crates/jit/tests/cli_issue/batch_create_tests.rs:536`; persistence and path stability remain in the command harness. Read-only `jit validate ee24f130 --json` exited 0 with no findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard success criteria are supported, and the prior blocking test-duplication finding is resolved.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

@@ -8,6 +8,7 @@
   ],
   "description": "`jit issue batch-create` checks its symbolic dependency graph for cycles but writes redundant edges unreduced, so the same manifest edge that `jit dep add` would reduce is stored as written. Batch creation must write its edges under the one rule `jit dep add` applies.\n\n## Background\n\n- `batch_create_from_json` (`crates/jit/src/commands/batch_create.rs`) validates keys, unknown references and cycles over the symbolic graph (`keyed_topological_order`) and sets each draft's `dependencies` directly from `depends_on`. It never consults `dependency_add_effects` (`crates/jit/src/graph/mod.rs`), the computation `jit dep add` and template application derive dependency edits from.\n- A batch whose entries state an edge that another stated path implies therefore stores a graph that `jit validate` reports as not transitively reduced.\n- Planning manifests reach batch creation after their own validator has rejected redundancy, so planned graphs are unaffected; hand-written batch files are not.\n\n## Success Criteria\n\n- [hard] REQ-01: A batch entry's `depends_on` edge that another edge in the resulting graph implies is not stored, and batch creation reports it with the path that implies it in human and JSON output.\n- [hard] REQ-02: Batch edges are derived through the same dependency-add derivation `jit dep add` uses; batch creation has no reduction or redundancy check of its own.\n- [hard] REQ-03: Cycle rejection and all-or-nothing creation are unchanged, and a batch with no redundant edge creates exactly the edges it states.\n- [hard] REQ-04: The batch-create reference documents the reduction and its report.\n",
   "documents": [],
+  "done_at": "2026-11-22T15:30:55.049410048Z",
   "first_ready_at": "2026-11-22T14:16:10.053481395Z",
   "gates_required": [
     "cargo-ci",
@@ -17,15 +18,15 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "00dc0b74-b391-404c-9d3d-d0071cc9dab1",
-      "status": "failed",
-      "updated_at": "2026-11-22T15:19:01.434453209Z",
+      "run_id": "733f54d1-0730-4918-aa2e-ef0ce8cee1b1",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:28:00.296560868Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "9d9ba3bf-3f7e-4a8c-bc79-f088e69c7898",
-      "status": "failed",
-      "updated_at": "2026-11-22T15:22:25.171155232Z",
+      "run_id": "b6e038f2-de55-45e3-b426-16c189ba0400",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:30:54.944716002Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
@@ -53,7 +54,7 @@
     "satisfies:a03fc676/REQ-05"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Batch creation writes its edges under the dependency-add rule",
-  "updated_at": "2026-11-22T15:22:25.171155232Z"
+  "updated_at": "2026-11-22T15:30:55.049410048Z"
 }
