@@ -27752,3 +27752,10 @@
 {"gate_key":"doc-review","id":"b2252ef6-97a9-4d6a-8b69-7288de05296a","issue_id":"f3563b3c-c811-4412-97e3-dcd3b56e1f4b","timestamp":"2026-11-22T16:26:14.413245345Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"1c16569b-4f4e-4e71-9a79-3fc2a860a029","issue_id":"f3563b3c-c811-4412-97e3-dcd3b56e1f4b","timestamp":"2026-11-22T16:26:14.520464645Z","to":"done","type":"issue_state_changed"}
 {"id":"a11a1d6d-826b-438d-9e52-bb7fbb9c2c9c","issue_id":"f3563b3c-c811-4412-97e3-dcd3b56e1f4b","timestamp":"2026-11-22T16:26:14.520464645Z","type":"issue_completed"}
+{"gate_key":"docs-mechanical","id":"9127f4df-7603-4d74-aead-feed5862ac2c","issue_id":"9b7b3234-30f2-4cae-939d-c008f252a2c2","timestamp":"2026-11-22T16:36:34.537750213Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"npm-ci","id":"a0f44d7f-fa8b-4729-92ad-f86b8dce6324","issue_id":"9b7b3234-30f2-4cae-939d-c008f252a2c2","timestamp":"2026-11-22T16:36:34.930132434Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"3d47564c-fbe3-4a35-9972-a36bf4251492","issue_id":"9b7b3234-30f2-4cae-939d-c008f252a2c2","timestamp":"2026-11-22T16:38:57.332690985Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"doc-review","id":"bd848137-cf88-4c75-bbad-ed4f896eeb7d","issue_id":"9b7b3234-30f2-4cae-939d-c008f252a2c2","timestamp":"2026-11-22T16:40:06.150047152Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"npm-ci","id":"44f415b0-e950-4ffa-b5ef-40bce6c49730","issue_id":"9b7b3234-30f2-4cae-939d-c008f252a2c2","timestamp":"2026-11-22T16:40:43.509336964Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"d11fb9e4-0644-40a6-9ea9-d3af01c63bc2","issue_id":"9b7b3234-30f2-4cae-939d-c008f252a2c2","timestamp":"2026-11-22T16:40:43.628392168Z","to":"done","type":"issue_state_changed"}
+{"id":"9cac29fb-d5b8-4561-a298-a7f7108de91b","issue_id":"9b7b3234-30f2-4cae-939d-c008f252a2c2","timestamp":"2026-11-22T16:40:43.628392168Z","type":"issue_completed"}
