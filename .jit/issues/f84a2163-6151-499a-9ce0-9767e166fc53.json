@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "55c3401e-ac39-4dad-bb52-c47a8ef6d3f9",
+      "status": "passed",
+      "updated_at": "2026-11-22T14:37:04.956447256Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "3f5e2ec7-64f1-4139-80e7-44f7e6453a95",
+      "status": "failed",
+      "updated_at": "2026-11-22T14:39:29.659810069Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "66789cb8-f14a-45f6-b54b-9947db27a168",
+      "status": "failed",
+      "updated_at": "2026-11-22T14:40:23.351113647Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "f7e95e25-08dc-411a-8829-df17d67e9717",
+      "status": "passed",
+      "updated_at": "2026-11-22T14:34:48.916292609Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "f84a2163-6151-499a-9ce0-9767e166fc53",
   "labels": [
     "type:task",
@@ -30,5 +55,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Issue show and issue status keep one JSON shape for any id count",
-  "updated_at": "2026-11-22T14:16:38.387845876Z"
+  "updated_at": "2026-11-22T14:40:23.351113647Z"
 }
