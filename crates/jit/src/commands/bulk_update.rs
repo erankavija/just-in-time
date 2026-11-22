@@ -733,7 +733,6 @@ mod tests {
         assert_eq!(result.summary.total_modified, 1);
         assert_eq!(result.summary.total_errors, 0);
 
-        // Verify issue was updated
         let updated = executor
             .issues()
             .show_issue(&crate::test_utils::issue_id(

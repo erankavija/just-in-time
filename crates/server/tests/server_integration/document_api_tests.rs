@@ -85,9 +85,6 @@ async fn test_get_document_content_not_yet_implemented() {
         .issue
         .id;
 
-    // Add document reference (if method exists)
-    // For now, this will fail because we need the document to exist
-
     let server = serve(executor);
 
     // Without a document, we get 404

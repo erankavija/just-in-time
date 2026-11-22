@@ -1021,8 +1021,7 @@ mod tests {
         // `Command::get_envs` reports explicit overrides only: a `None`
         // value means an explicit `env_remove`, which unconditionally wins
         // over whatever the parent process's real environment carries at
-        // spawn time — this is the property that makes the fix correct
-        // regardless of an inherited LISTEN_PID.
+        // spawn time, regardless of an inherited LISTEN_PID.
         let envs: std::collections::HashMap<String, Option<String>> = cmd
             .get_envs()
             .map(|(k, v)| {

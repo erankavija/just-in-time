@@ -3063,8 +3063,8 @@ mod tests {
             }
         }
 
-        // REQ-03: a repo whose version EQUALS the binary's support operates normally
-        // (critical no-regression case: version == supported == today's repo).
+        // REQ-03: a repository whose version equals the binary's supported
+        // version operates normally.
         #[test]
         fn test_equal_version_operates_normally() {
             let temp_dir = TempDir::new().unwrap();

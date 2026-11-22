@@ -351,7 +351,7 @@ fn test_divergence_recovery_journey_preserves_both_checkouts_records_through_the
         String::from_utf8_lossy(&validation.stderr)
     );
 
-    // REQ-02: the retained branch's store now holds both checkouts' records and
+    // REQ-02: the retained branch's store holds both checkouts' records and
     // both event histories, with neither side's record replaced by the other's.
     let expected_records = BTreeSet::from([
         shared_issue.clone(),

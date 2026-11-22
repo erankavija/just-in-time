@@ -92,7 +92,6 @@ fn test_show_labels_and_dependencies_populated() {
 
     let json = temp.run_json(["issue", "show", &id]).unwrap();
 
-    // Still arrays, now non-empty, and short_id still present.
     assert!(json["short_id"].is_string());
     let labels = json["labels"].as_array().expect("labels array");
     assert!(

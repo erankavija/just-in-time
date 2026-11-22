@@ -9,7 +9,7 @@
 #   REQ-01  every fixable mechanical finding is corrected — the re-scan reports
 #           none left, except a criterion the fixer genuinely cannot fix (all
 #           REQ-NN ids reserved), which is reported skipped.
-#   REQ-02  the re-scan no longer reports any of the fixed findings.
+#   REQ-02  the re-scan reports none of the fixed findings.
 #   REQ-03  judgment findings (STD-LABEL-SLUG among them), clean issues, the
 #           8-hex label, and in-scope documents are left byte-for-byte unchanged.
 #   REQ-04  the fixer reports the issue and rule for every correction, and a
@@ -81,7 +81,7 @@ NOTES_SECTION="$(mk "Notes heading issue" $'A summary line.\n\n## Notes\n\n- Ret
 # 5. Description heading levels: an H1 and a too-deep heading -> HEADING fixes.
 HEADINGS="$(mk "Heading level issue" $'A summary line.\n\n# Wrong top-level heading\n\nSome context under it.\n\n## Success Criteria\n\n- [hard] REQ-01: Returns the value for a valid input.\n\n#### Too deep heading\n\nTrailing prose.' --force)"
 
-# 6. Anti-pattern section duplicating the DAG -> section removed.
+# 6. The fixer removes a redundant `Depends on` section.
 ANTI="$(mk "Anti-pattern section issue" $'A summary line.\n\n## Depends on\n\n- some-parent-id\n- another-parent-id\n\n## Success Criteria\n\n- [hard] REQ-01: Returns the value for a valid input.' --force)"
 
 # 7. Strategic label is an 8-hex short id -> LABEL-SLUG is EXCLUDED (skipped).
@@ -181,7 +181,7 @@ assert_report() { # desc RULE TARGET ACTION [min]
 if [[ "$FIX_RC" -eq 0 ]]; then pass "fixer exits 0"; else fail "fixer exit code ($FIX_RC)"; fi
 
 # REQ-01 / REQ-02: no *fixable* mechanical finding survives. STD-LABEL-SLUG is
-# now judgment (a human chooses the bucket slug), so it never counts as
+# judgment (a human chooses the bucket slug), so it never counts as
 # mechanical. The exhausted-id issue's criterion is genuinely unfixable (all
 # REQ-NN reserved) and is excluded here — its skip is asserted separately below.
 LEFT="$(jq -c --arg e "$EXHAUST" 'select(.classification=="mechanical" and .target!=$e)' "$AFTER" 2>/dev/null | wc -l | tr -d ' ')"
@@ -225,7 +225,7 @@ assert_report "REQ-04: records ANTIPATTERN fix"       STD-ANTIPATTERN-SECTION "$
 assert_report      "REQ-04: records exhausted-id skip"        STD-CRIT-UNMARKED "$EXHAUST" skipped
 assert_scan_present "exhausted-id criterion stays unmarked"   STD-CRIT-UNMARKED "$EXHAUST" "$AFTER"
 
-# STD-LABEL-SLUG is now a judgment finding: the fixer never records it at all.
+# STD-LABEL-SLUG is a judgment finding: the fixer never records it.
 if [[ "$(report_count STD-LABEL-SLUG "$LABEL" skipped)" -eq 0 ]]; then pass "REQ-03: judgment LABEL-SLUG not recorded by fixer"; else fail "LABEL-SLUG still recorded as a fixer action"; fi
 
 # Title actually cleaned.

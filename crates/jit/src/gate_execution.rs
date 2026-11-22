@@ -863,8 +863,8 @@ mod tests {
         // stdout pipe and would keep it open for 60s. With the group-kill on
         // timeout, the whole process group (including the grandchild) is killed,
         // the reader threads reach EOF, and the call returns promptly instead of
-        // deadlocking on pipe drain. This exercises the reap-then-signal fix (#3):
-        // the group is signaled BEFORE the leader is reaped.
+        // deadlocking on pipe drain. Keep the leader alive until the group is
+        // signaled so its PID cannot be reused for another process group.
         let checker = GateChecker::Exec {
             // Background a sleeper that holds the inherited stdout fd, then the
             // shell itself sleeps past the timeout.

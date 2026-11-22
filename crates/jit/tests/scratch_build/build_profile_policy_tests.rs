@@ -1,4 +1,4 @@
-//! Regression coverage for jit:57d0eb79's build-profile policy.
+//! Checks the workspace build-profile policy.
 //!
 //! REQ-01/02: the workspace manifest bounds `[profile.dev]`/`[profile.test]`
 //! debug info to `line-tables-only` and states the incremental-compilation
@@ -6,12 +6,9 @@
 //! avoid accumulating disk-heavy state. The manifest policy applies to gate and
 //! local test runs without an environment override.
 //!
-//! jit:6d10e5d4 added the
-//! dependency-package override `[profile.dev.package."*"].opt-level = 1`:
-//! third-party dependency code is compiled once and then executed by every
-//! test process, so leaving it unoptimized is repeated cost, and level 1 was
-//! the measured selection over level 2
-//! (dev/benchmarks/dependency-profile-6d10e5d4/).
+//! Dependency packages use `[profile.dev.package."*"].opt-level = 1` because
+//! compiled dependency code runs in every test process. The level-1 choice is
+//! supported by `dev/benchmarks/dependency-profile-6d10e5d4/` measurements.
 
 use std::fs;
 use std::path::{Path, PathBuf};

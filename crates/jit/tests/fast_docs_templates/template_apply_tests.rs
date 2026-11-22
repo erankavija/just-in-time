@@ -1,6 +1,5 @@
-//! Engine tests for the graph-template apply core: `apply_template_with` —
-//! validate, snapshot, instantiate (jit:14137e1a), plus edge wiring + the
-//! `move-upstream-to-role` transform (jit:73e5e853).
+//! Engine tests for graph-template application: validation, snapshotting,
+//! instantiation, edge wiring, and the `move-upstream-to-role` transform.
 //!
 //! These exercise the real `create_issue` + gate-preset + `add_dependencies` +
 //! storage path through the in-process `TestHarness` (InMemoryStorage), which is
@@ -9,7 +8,7 @@
 //! `apply_template_with`, so no on-disk `templates.toml` is needed (mirroring the
 //! `*_with_config` split the planning scaffold uses).
 //!
-//! A fresh apply now also wires the template's internal `depends_on` edges (B→P),
+//! Apply wires the template's internal `depends_on` edges (B→P),
 //! its `anchor_edges` (C→B), and runs `move-upstream-to-role` (the container's
 //! pre-apply upstream deps move onto P), yielding the acyclic, transitively
 //! reduced spine C→B→P→upstream.
@@ -530,9 +529,8 @@ fn test_force_refreshes_nodes_in_place_without_duplicating() {
 
 #[test]
 fn test_force_finds_breakdown_after_spine_reshaping_no_duplicate() {
-    // Regression: after a breakdown splices the spine (C → child → … → B), the
-    // direct C → B edge is dropped by transitive reduction, so `B` is no longer a
-    // DIRECT dependency of `C`. A `--force` refresh must still locate the existing
+    // After a breakdown splices the spine (C → child → … → B), transitive
+    // reduction removes the direct C → B edge, so `--force` must still locate the existing
     // `B` (and `P` through it) by the unique `brackets:<C-short-id>` label — scanning only
     // `C`'s direct deps would miss it and duplicate the whole bracket.
     let h = TestHarness::new();
@@ -912,8 +910,7 @@ applies_to  = ["epic"]
     }
 }
 
-// === REQ-13 regression: a malformed custom preset must propagate, NOT silently
-// fall back to a same-named registry gate key (issue 552ff75c) ===
+// === REQ-13: malformed custom presets propagate without registry-key fallback ===
 
 #[test]
 fn test_apply_propagates_malformed_preset_error_instead_of_falling_back_to_registry_key() {
@@ -995,8 +992,6 @@ applies_to  = ["epic"]
         .id;
 
     let before = executor.storage().list_issues().unwrap().len();
-    // Under the BUGGY code this would be `Ok(_)` (silent registry-key fallback), so
-    // `unwrap_err` itself pins the regression: apply MUST abort.
     let err = executor
         .templates()
         .apply_template_with(&template, &epic, &container_binding(&epic), false)
@@ -1349,7 +1344,7 @@ applies_to  = ["epic"]
     );
     // The rejection carries the typed `GraphError::CycleDetected`, so it
     // classifies as a validation failure (exit 4) rather than a generic error
-    // (exit 1). This binds the test to the exit-code fix, not just the guard.
+    // (exit 1). This binds the test to the typed error's exit code, not just the guard.
     assert!(
         matches!(
             err.downcast_ref::<jit::graph::GraphError<jit::commands::DeltaEndpoint>>(),

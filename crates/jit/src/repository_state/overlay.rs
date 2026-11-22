@@ -1,13 +1,7 @@
 //! Proposed-state overlay over a captured repository image.
 //!
-//! This is a permanent `repository_state` primitive, not a migration shim: plan
-//! §2 "One-way state pipeline" validates proposed state as an overlay of a delta
-//! over a captured base image. [`apply_overlay`] takes a base [`RepositoryImage`]
-//! and a set of canonical-[`VirtualPath`]-keyed proposed final bytes (or a typed
-//! absence) — exactly the vocabulary a [`RepositoryDelta`](super::RepositoryDelta)'s
-//! actions project to — and returns a new closed image. Only the PRODUCER of the
-//! override map changes across the cutover (typed deltas replace the command-local
-//! proposal machinery); this primitive is stable.
+//! [`apply_overlay`] projects canonical path overrides onto a captured
+//! [`RepositoryImage`] and returns a closed image of the proposed state.
 //!
 //! The result is a [`RepositoryImage`], so the closed-read discipline is preserved:
 //! a read outside the base's captured closure and the overridden paths still fails

@@ -269,8 +269,6 @@ mod tests {
 
     #[test]
     fn test_parse_error_invalid_state_value() {
-        // Regression: an invalid state value must be a PARSE ERROR, not a silent
-        // no-match (the `state:notastate` fail-open bug).
         let tokens = Lexer::tokenize("state:notastate").unwrap();
         let result = Parser::parse(tokens);
 

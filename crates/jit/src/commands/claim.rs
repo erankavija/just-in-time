@@ -1305,8 +1305,6 @@ mod tests {
 
         assert_eq!(renewed.ttl_secs, 0);
         assert!(renewed.expires_at.is_none());
-        // Verify heartbeat was updated (last_beat is DateTime, not 0)
-
         Ok(())
     }
 

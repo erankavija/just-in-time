@@ -411,12 +411,9 @@ fn test_update_enforce_rule_blocks_and_force_logs() {
 
 #[test]
 fn test_update_force_noop_logs_bypass_for_each_violated_rule() {
-    // Regression: a forced no-op update (force = true, no field edits, no state
-    // arg) against an issue that ALREADY violates an enforce rule must still log
-    // one LocalRuleBypassed event per bypassed rule. The user explicitly forced
-    // the override; dropping the audit entry just because no other field changed
-    // would lose that signal. Two enforce rules are violated, so exactly two
-    // bypass events must be appended.
+    // A forced no-op update against an issue that violates enforce rules logs
+    // one `LocalRuleBypassed` event per rule, even when no other field changes.
+    // Two rules are violated here, so exactly two events must be appended.
     let executor = memory_executor_declaring(
         InMemoryStorage::new(),
         MemoryDeclarations {
@@ -845,9 +842,9 @@ fn test_update_evaluates_rules_against_post_transition_shape() {
 
 #[test]
 fn test_force_bypass_event_emitted_after_successful_create_publication() {
-    // The bypass event must be deferred until after the write commits. On a
+    // The bypass event is deferred until after the write commits. On a
     // forced create, IssueCreated is appended only after publication succeeds, so
-    // the LocalRuleBypassed event (now logged after the save) must come AFTER
+    // the LocalRuleBypassed event must come AFTER
     // the IssueCreated event in the log — proving it is not emitted pre-write.
     let executor = memory_executor_declaring(
         InMemoryStorage::new(),
@@ -894,7 +891,7 @@ fn test_force_bypass_event_emitted_after_successful_create_publication() {
 fn test_no_bypass_event_when_publication_fails() {
     // A storage whose mutation publication always fails. A forced create that bypasses an
     // enforce rule must NOT leave a LocalRuleBypassed entry when the write fails,
-    // because the bypass event is now emitted only after a successful save.
+    // because the bypass event is emitted only after a successful save.
     let executor = memory_executor_wrapping(
         InMemoryStorage::new(),
         MemoryDeclarations {

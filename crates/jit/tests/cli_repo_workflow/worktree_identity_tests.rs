@@ -110,7 +110,6 @@ fn test_load_or_create_creates_new_identity() {
     assert_eq!(identity.schema_version, 1);
     assert!(identity.relocated_at.is_none());
 
-    // Verify file was created
     let wt_file = jit_dir.join("worktree.json");
     assert!(wt_file.exists(), "worktree.json should be created");
 }
@@ -197,7 +196,6 @@ fn test_init_removes_copied_worktree_json_with_wrong_path() {
 
     // File should be removed (no git worktree context, so treated as non-worktree)
     // In real worktree scenario, it would be removed and recreated with new ID
-    // For now, just verify init completed successfully
 }
 
 #[test]

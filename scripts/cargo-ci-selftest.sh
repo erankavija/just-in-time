@@ -10,7 +10,8 @@ set -uo pipefail
 #
 # A textually clean merge can leave the mainline broken. One branch deletes a
 # module file while another declares it; one branch changes a function's
-# signature while another adds a caller of the old form. Neither side conflicts,
+# signature while another adds a caller with an incompatible argument list.
+# Neither side conflicts,
 # and every per-issue gate already passed against a tree that predates the merge,
 # so nothing but a check run on the merged tree observes the combination. That
 # check is scripts/cargo-ci.sh, run on the merge result.
@@ -40,9 +41,8 @@ set -uo pipefail
 # it owns.
 #
 # The signature and stale-expect scenarios also assert that `cargo build
-# --workspace` SUCCEEDS on the same tree: that is the recorded reason a
-# build-only merge guard was vacuous, kept here as a regression so the
-# distinction cannot quietly be lost again.
+# --workspace` SUCCEEDS on the same tree. This verifies that the gate checks
+# test targets and test results, not only compilation of production targets.
 #
 # Cost: every fixture is a dependency-free two-module crate in a throwaway git
 # repo with its own target directory. This workspace is never rebuilt.
@@ -782,8 +782,8 @@ resurrection_mainline() { git -C "$1" rm -q src/claims_log.rs; }
 resurrection_worker() { printf 'pub mod claims_log;\n' >>"$1/src/lib.rs"; }
 
 # Signature drift: the mainline gives `value` a parameter and updates its own
-# caller; the worker adds a test-only caller of the old form. Only test code
-# breaks, so `cargo build` never sees it.
+# caller; the worker adds a test-only caller with an incompatible argument list.
+# Only test code breaks, so `cargo build` never sees it.
 signature_mainline() {
   cat >"$1/src/alpha.rs" <<'EOF'
 pub fn value(scale: u32) -> u32 {

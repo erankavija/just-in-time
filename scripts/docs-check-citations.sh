@@ -38,10 +38,8 @@ set -euo pipefail
 # The mechanical check cannot distinguish those from ordinary prose or from
 # paths relative to some other cwd without producing false positives, so it
 # leaves them to the reviewer rather than flagging them. The repo-root
-# requirement in (c) is exactly what keeps this check low-false-positive: it
-# fired 13 spurious MISSING lines on the adopter surface (external `~/.config`
-# and `/etc` paths, a `curl … | jq` command, subdir-relative paths) when an
-# earlier revision dropped it.
+# requirement in (c) keeps this check low-false-positive for external
+# `~/.config` and `/etc` paths, shell pipelines, and subdirectory-relative paths.
 #
 # Usage:
 #   docs-check-citations.sh PATH [PATH ...]

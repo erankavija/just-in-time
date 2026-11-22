@@ -6,7 +6,7 @@
 //! - `--label` combined with `--state` ANDs correctly.
 //! - A positional query + `--label` both narrow the result set.
 //! - No query and no filter is a clear bad-args error.
-//! - A plain positional `search foo` still works (regression).
+//! - Positional `search foo` is accepted.
 
 use jit::test_cli::JitCli;
 use serde_json::Value;

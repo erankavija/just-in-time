@@ -290,7 +290,8 @@ fn test_batch_create_write_time_violation_in_later_entry_zero_created() {
     // `type` field PLUS an explicit `type:*` label yields two `type:` labels,
     // which namespace-uniqueness validation rejects only at write time. Without
     // full pre-validation this would save the first issue then fail on the
-    // second, leaving a partial write. It must now be caught BEFORE any write.
+    // second, leaving a partial write. Full pre-validation rejects the batch
+    // before any write.
     let leaf = leaf_type(&taxonomy.taxonomy);
     let container_label = type_label(&taxonomy.taxonomy, 3);
     let file = write_batch(

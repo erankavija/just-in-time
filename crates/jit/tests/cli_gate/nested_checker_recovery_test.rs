@@ -1,21 +1,7 @@
-//! Regression for jit:46657f6f: a gate checker spawned by `jit gate evaluate`
-//! can run a *mutating* nested `jit` command against the same repository
-//! without deadlocking on the recovery boundary the evaluator holds.
-//!
-//! The universal mutation recovery boundary (jit:eceffc17) makes every
-//! mutating CLI command hold the bootstrap → repository write locks for its
-//! whole execution. `jit gate evaluate` is mutating (it records gate runs), so
-//! it keeps those locks while the checker runs. A checker that shells out to a
-//! nested mutating `jit` (this repo's `docs-mechanical` gate runs `jit
-//! project render`) would block on those exact locks and die at its lock
-//! timeout — the gate becomes unpassable via `jit gate evaluate`.
-//!
-//! The fix suspends the evaluator's startup recovery session while the external
-//! checker runs. Nested and unrelated `jit` processes therefore acquire the
-//! ordinary bootstrap → repository lock chain themselves. The evaluator
-//! reacquires that chain and runs recovery before persisting the checker result.
-//! These tests exercise the end-to-end CLI path where the recovery session is
-//! genuinely held, which an in-process command harness cannot reproduce.
+//! A checker spawned by `jit gate evaluate` can run a mutating nested `jit`
+//! command against the same repository without deadlocking. The evaluator
+//! releases its startup recovery session while the checker runs, then reacquires
+//! the lock chain and performs recovery before recording the result.
 
 use assert_cmd::prelude::*;
 use jit::test_cli::{jit_binary, JitCli};

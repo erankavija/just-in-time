@@ -305,9 +305,8 @@ mod tests {
 
     #[test]
     fn test_discover_from_skips_bare_jit_without_index() {
-        // Regression: a bare `.jit` (no index.json) in a shared ancestor — e.g.
-        // stray CI-temp litter — must NOT be bound. The walk skips it and finds
-        // the initialized repo higher up instead.
+        // A bare `.jit` without an index is skipped in favor of the initialized
+        // repository higher in the ancestor walk.
         let set = HashSet::from([
             PathBuf::from("/shared/.jit"), // bare, no index.json -> skipped
             index_in("/shared/proj"),      // initialized repo
@@ -384,9 +383,8 @@ mod tests {
 
     #[test]
     fn test_discover_jit_dir_real_filesystem_skips_bare_jit() {
-        // Regression for the shared-temp-root poisoning: a bare `.jit` (no
-        // index.json) at an ancestor is ignored, so discovery reports None
-        // rather than binding to it. `.git` bounds the walk within the tempdir.
+        // A bare `.jit` without an index is ignored. `.git` bounds the walk
+        // within the temporary directory.
         let temp = tempfile::tempdir().unwrap();
         fs::create_dir(temp.path().join(".git")).unwrap();
         fs::create_dir(temp.path().join(".jit")).unwrap(); // bare, no index.json

@@ -100,7 +100,7 @@ fn test_apply_plan_creates_bracket_nodes() {
         "the breakdown node must carry type:breakdown"
     );
 
-    // The container now depends on the breakdown node (the C → B anchor edge).
+    // The container depends on the breakdown node (the C → B anchor edge).
     let container = cli.run_json(["issue", "show", &epic]).unwrap();
     // `issue show --json` expands each dependency into an object; read its `id`.
     let deps: Vec<String> = container

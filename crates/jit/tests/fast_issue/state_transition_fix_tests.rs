@@ -34,7 +34,6 @@ fn test_validate_fix_transitions_backlog_to_ready() {
     let (fixes, _messages, _, _) = h.executor.validation().validate_with_fix(false).unwrap();
     assert_eq!(fixes, 1, "Should fix one pending transition");
 
-    // Story should now be ready
     let story_issue = h.storage.load_issue(&story).unwrap();
     assert_eq!(
         story_issue.state,
@@ -211,7 +210,6 @@ fn test_validate_fix_complex_dependency_chain() {
     let epic_issue = h.storage.load_issue(&epic).unwrap();
     assert_eq!(epic_issue.state, State::Backlog);
 
-    // Now mark stories as done
     let mut story1_loaded = h.storage.load_issue(&story1).unwrap();
     story1_loaded.state = State::Done;
     jit::test_harness::seed_memory_issue(&h.storage, &story1_loaded);
@@ -224,7 +222,6 @@ fn test_validate_fix_complex_dependency_chain() {
     let (more_fixes, _messages, _, _) = h.executor.validation().validate_with_fix(false).unwrap();
     assert_eq!(more_fixes, 1, "Should now transition epic");
 
-    // Epic should now be ready
     let epic_issue = h.storage.load_issue(&epic).unwrap();
     assert_eq!(epic_issue.state, State::Ready);
 }

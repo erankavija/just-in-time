@@ -2404,9 +2404,8 @@ type PhasedEvents = Vec<(u8, EventBody)>;
 /// `(VirtualPath, Some|None)` entry (`.jit/...` is `Data`, everything else
 /// `Worktree`) suitable for
 /// [`apply_overlay`](crate::repository_state::apply_overlay) and the overlaid
-/// validation capture. Production init/profile now compose typed deltas directly;
-/// this remains as a proposed-overlay test helper for validation/gate-check suites
-/// that need a compact `.jit`-prefix path adapter.
+/// validation capture. Test helper for validation and gate-check suites that
+/// express proposed changes with repository-relative paths.
 #[cfg(test)]
 pub(crate) fn overrides_from_repo_changes(
     layout: &crate::repository_state::RepositoryLayout,

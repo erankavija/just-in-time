@@ -1,7 +1,7 @@
-//! Transition-time graph-rule enforcement (jit issue bc86f54c, CC-2).
+//! Transition-time graph-rule enforcement.
 //!
-//! Graph rules now run at issue state transitions, not only in `jit validate`
-//! and gate checkers. An enforcing graph rule (`enforce = true`, severity
+//! Enforcing graph rules run during issue state transitions, validation, and
+//! gate checks. A rule (`enforce = true`, severity
 //! `error`) whose finding is attributed to the transitioning issue blocks the
 //! transition with exit 4 and records the attempt in the event log;
 //! non-enforcing or non-attributed findings surface as warnings without
@@ -745,11 +745,9 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
 #[test]
 fn test_bulk_update_blocked_by_enforcing_done_graph_rule() {
-    // The reviewer's exact scenario (jit bc86f54c): a bulk
-    // `jit issue update --filter ... --state done` must NOT bypass an enforcing
-    // graph rule that blocks the same single-issue transition. The state change
-    // now routes through the chokepoint, so the bulk update for the violating
-    // issue fails (recorded in `errors`) and the issue stays unchanged.
+    // A bulk `jit issue update --filter ... --state done` enforces the same graph
+    // rules as a single-issue transition; a violation is recorded in `errors`
+    // and leaves the issue unchanged.
     use jit::commands::UpdateOperations;
     use jit::query_engine::QueryFilter;
 

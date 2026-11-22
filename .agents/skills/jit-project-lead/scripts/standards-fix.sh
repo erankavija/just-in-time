@@ -4,8 +4,8 @@
 #
 # Consumes the scanner's JSONL output (one classified finding per line) and,
 # for each finding classified `mechanical` whose rule has a single unambiguous
-# correction, rewrites the source issue so the flagged violation no longer
-# holds. Judgment findings, and any issue/document with no mechanical finding,
+# correction, rewrites the source issue to correct the flagged violation.
+# Judgment findings, and any issue/document with no mechanical finding,
 # are left byte-for-byte untouched.
 #
 # Corrections:

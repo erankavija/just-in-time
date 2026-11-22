@@ -230,13 +230,7 @@ fn start_server(worktree_root: &Path, bind: &str, log_name: &str) -> RunningServ
     spawn_server(worktree_root, bind, log_name, None)
 }
 
-/// Spawns the same binary with the deadline it grants a draining connection
-/// replaced by `drain_deadline`.
-///
-/// Below [`GRACEFUL_DRAIN_TIMEOUT`] this is a server that retires a connection
-/// short of what the connection is entitled to — the regression the drain
-/// assertion exists to catch, produced by the shipped drain path rather than
-/// described.
+/// Spawns the same binary with `drain_deadline` as its drain timeout.
 fn start_server_draining_for(
     worktree_root: &Path,
     bind: &str,
@@ -650,23 +644,9 @@ fn test_jit_server_shutdown_force_closes_a_stalled_connection_and_exits_zero() {
     );
 }
 
-/// The drain assertion above is only evidence while it can still fail, so the
-/// regression it protects against is seeded and run.
-///
-/// `jit-server` built for these tests takes its drain deadline from
-/// [`DRAIN_DEADLINE_MS_ENV`], and this case gives one server
-/// [`SEEDED_EARLY_CLOSE_DEADLINE`] against the [`CONFIGURED_DRAIN_DEADLINE`]
-/// the healthy case grants. Everything else is the shipped path: the
-/// same binary, the same signal, the same drain, the same forced close, and the
-/// same log the healthy case reads. What that server produces is the regression
-/// in question — a connection stuck mid message retired far short of the
-/// deadline it is entitled to — and
-/// [`assert_survivor_drained_to_the_deadline`] must reject it.
-///
-/// Reaching the forced close is established before the rejection is: a log with
-/// no force-close record would make the assertion panic for want of a line to
-/// read, and that would satisfy a bare "it panicked" check without any early
-/// close having happened.
+/// The same binary, signal, drain, and log assertion run with a deliberately
+/// early deadline. The test first verifies that the stalled connection was
+/// force-closed, so an unrelated shutdown failure cannot satisfy the assertion.
 #[test]
 fn test_the_drain_assertion_rejects_a_server_that_force_closes_early() {
     let (repository, _storage) = setup_test_repo().expect("create the fixture repository");

@@ -325,9 +325,6 @@ fn test_validate_repository() {
 
 #[test]
 fn test_bug_5dbc3548_deleted_issue_not_in_query() {
-    // Bug 5dbc3548: Deleted issues reappear in queries until committed to git
-    // This test verifies the fix using deletion tracking in index.json
-
     let cli = JitCli::initialised().unwrap();
 
     // Initialize git (issue was committed)
@@ -360,9 +357,6 @@ fn test_bug_5dbc3548_deleted_issue_not_in_query() {
         .unwrap();
     assert!(output.status.success(), "Deletion should succeed");
 
-    // THE BUG TEST: Issue should NOT appear in queries
-    // Before fix: it would reappear because it's still in git
-    // After fix: it's filtered out via deleted_ids in index
     let output = cli.command(["issue", "list"]).output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
 

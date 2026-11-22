@@ -898,9 +898,8 @@ mod tests {
 
     #[test]
     fn test_collect_problems_invalid_label_via_write_validation() {
-        // A malformed label is now caught by the full write-time validation
-        // (`label-format`, origin = "default"), surfaced as a WriteValidation
-        // problem.
+        // Full write-time validation reports malformed labels as
+        // `WriteValidation` problems (`label-format`, origin = "default").
         let config = format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
             crate::test_taxonomy::test_taxonomy().config_fragment()

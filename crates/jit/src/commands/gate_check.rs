@@ -2806,7 +2806,6 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
         assert_eq!(result.status, GateRunStatus::Passed);
         assert_eq!(result.exit_code, Some(0));
 
-        // Verify gate status was updated on issue
         let issue = executor.storage.load_issue(&issue_id).unwrap();
         let gate_state = issue
             .gates_status
@@ -4598,7 +4597,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_eq!(result.status, GateRunStatus::Failed);
         assert_eq!(result.exit_code, Some(1));
 
-        // Verify gate status was updated on issue
         let issue = executor.storage.load_issue(&issue_id).unwrap();
         let gate_state = issue
             .gates_status

@@ -110,9 +110,6 @@ mod tests {
 
     #[test]
     fn test_parse_invalid_state_value_is_error_not_silent_no_match() {
-        // Regression for the `state:notastate` fail-open bug: an invalid state
-        // value must surface as a parse error instead of silently matching no
-        // issue. The error must name the offending value.
         let err = QueryFilter::parse("state:notastate").unwrap_err();
         assert!(
             err.to_string().contains("notastate"),

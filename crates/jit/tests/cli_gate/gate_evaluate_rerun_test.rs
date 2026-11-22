@@ -54,10 +54,9 @@ fn gate_updated_by(cli: &JitCli, id: &str, key: &str) -> Option<String> {
 
 #[test]
 fn test_manual_redefine_requires_attestation_over_stale_auto_pass() {
-    // Regression (jit:1d59070d F1): an auto gate passes at HEAD, then the gate is
-    // redefined to manual. The lingering auto-era pass must NOT let a bare
-    // `evaluate` short-circuit. Manual evaluation always requires and records a
-    // fresh attestation, including when the current status is already Passed.
+    // When a gate changes from auto to manual, its recorded auto pass does not
+    // satisfy manual evaluation. A fresh attestation is required and recorded,
+    // including when the current status is already Passed.
     let cli = JitCli::initialised().unwrap();
     cli.init_git().unwrap().commit("init").unwrap();
     let id = define_counting_gate_and_issue(&cli);

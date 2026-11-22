@@ -588,8 +588,7 @@ pub(crate) enum TransitionBlocker {
         gate_key: GateKey,
         status: GateStatus,
         /// The gate's registry mode, so the remediation hint can name the
-        /// `--by <attestor>` form for a manual gate (jit:1d59070d REQ-03)
-        /// rather than a bare `evaluate` that now fails without one.
+        /// required `--by <attestor>` form for a manual gate (jit:1d59070d REQ-03).
         mode: GateMode,
     },
     /// An enforcing graph rule (`enforce = true`, severity error) produced a
@@ -811,9 +810,8 @@ impl TransitionBlockedError {
                     )]
                 }
                 TransitionBlocker::Gate { gate_key, mode, .. } => {
-                    // A manual gate's evaluate now requires --by (jit:1d59070d
-                    // REQ-03); name the attested form so the remediation stays
-                    // actionable rather than pointing at a call that fails.
+                    // Name the required attested form for manual gates
+                    // (jit:1d59070d REQ-03).
                     let evaluate_hint = match mode {
                         GateMode::Manual => format!(
                             "jit gate evaluate {} {} --by <attestor>",
@@ -1145,8 +1143,8 @@ mod tests {
         assert!(!error.to_string().contains("jit issue update"));
     }
 
-    /// REQ-03 (jit:1d59070d): a manual gate's remediation names the attested
-    /// `--by` form, since a bare `gate evaluate` on it is now a usage error.
+    /// REQ-03 (jit:1d59070d): manual-gate remediation names the attested
+    /// `--by` form.
     #[test]
     fn test_gate_block_remediation_names_by_for_manual_gate() {
         let id = crate::test_utils::issue_id(0x1234_4234_8234_1234_5678_9abc_1234_5678);

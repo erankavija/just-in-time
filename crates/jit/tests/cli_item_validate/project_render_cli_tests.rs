@@ -80,7 +80,7 @@ fn test_project_render_region_mode_byte_preserves_surroundings() {
         updated.ends_with(&format!("{end}{suffix}")),
         "suffix not preserved: {updated}"
     );
-    // The id-anchor rows replaced the stale placeholder.
+    // Rendered id-anchor rows replace the placeholder.
     assert!(updated.contains("- **sample-invariant** — Every dependency edge stays acyclic."));
     assert!(!updated.contains("stale placeholder"));
 }

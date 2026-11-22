@@ -1,12 +1,5 @@
-//! Regression tests (jit:af4c901a REQ-04): a namespace hand-declared in
-//! `config.toml` — with NO intervening `jit` write to regenerate the baked
-//! `schemas/default-namespace-registry.json` — validates clean, because the
-//! `namespace-registry` default rule derives its allowed set from the declared
-//! registry in memory at load rather than from the stale on-disk projection.
-//!
-//! The scenario mirrors the observed defect: `[namespaces.enforces]` was declared
-//! long after `jit init` baked the registry schema, and the first `enforces:`
-//! label failed `namespace-registry` against the frozen file.
+//! The `namespace-registry` default rule derives its allowed set from the
+//! declared registry loaded from `config.toml`.
 
 use jit::domain::identity::IssueIdPrefix;
 use jit::domain::{ContentFormat, Issue, Priority};

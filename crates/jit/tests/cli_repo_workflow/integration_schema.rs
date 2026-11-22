@@ -190,7 +190,7 @@ fn test_schema_issue_create_details() {
 
     assert_eq!(create["description"], "Create a new issue");
 
-    // issue create now has one positional arg: the title (REQ-01).
+    // REQ-01: the title is the single positional argument.
     let args = create["args"].as_array().unwrap();
     assert_eq!(
         args.len(),

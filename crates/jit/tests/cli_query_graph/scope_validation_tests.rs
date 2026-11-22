@@ -142,12 +142,9 @@ fn wire_plan_bracket<S: ScopeFixtureStore>(
 /// A `templates.toml` declaring the `plan` bracket with an INLINE plan: the
 /// breakdown node carries `type:breakdown` (the scope-walk boundary) and the
 /// planning node declares NO `doc`, so plan-content resolution skips epics (the
-/// engine reads each issue's body). The scope walk's boundary type and the
-/// breakable types are now TEMPLATE-driven (read off the registry, NOT baked into
-/// the engine and NOT read from any flat planning-config block), so a test that
-/// exercises the breakdown boundary must declare the template here. The omitted
-/// `[type_hierarchy]` means template node/applies_to types are not checked at
-/// config load.
+/// engine reads each issue's body). Template node and `applies_to` types define
+/// the scope boundary and breakable types. The omitted `[type_hierarchy]` means
+/// template node/applies_to types are not checked at config load.
 const PLAN_TEMPLATE_INLINE: &str = r#"
 [[template]]
 name = "plan"
@@ -592,13 +589,12 @@ fn seed_breakdown_bracketing(
 
 #[test]
 fn test_scope_skips_unrelated_breakdown_whose_container_is_out_of_scope() {
-    // REQ-02 (ef0065ad): a completed, UNRELATED breakdown B2 enters the scoped
+    // REQ-02: a completed, UNRELATED breakdown B2 enters the scoped
     // slice through the dependency closure (as a breakdown boundary node), but
     // the container it brackets (C2) is not in the slice. Its `brackets:` pointer
     // resolves against the FULL repository issue set, so the out-of-scope container is
     // recognized and B2's coverage is simply not the requested bracket — no false
-    // missing-pointer finding. Before the fix, resolving `brackets:C2` against the
-    // partial slice found nothing and raised a spurious `config error`.
+    // missing-pointer finding.
     let executor = memory_executor_declaring(
         InMemoryStorage::new(),
         MemoryDeclarations {
@@ -760,7 +756,7 @@ fn test_scope_reads_criteria_from_external_plan_uncovered_fails() {
 
 #[test]
 fn test_scope_reads_criteria_from_external_plan_covered_clean() {
-    // Same external-plan criterion, now satisfied by the child -> clean. Proves
+    // The child satisfies the external-plan criterion, so scope validation is clean. Proves
     // the file content (not the empty body) drove coverage.
     let executor = memory_executor_declaring(
         InMemoryStorage::new(),
@@ -901,7 +897,7 @@ fn test_scope_resolves_plan_from_relinked_nondefault_path() {
 
 #[test]
 fn test_scope_relinked_nondefault_plan_covered_is_clean() {
-    // The same re-linked archived plan, now with its criterion satisfied by the
+    // The re-linked archived plan has its criterion satisfied by the
     // child, leaves the scope clean — a moved/archived + re-linked plan keeps
     // `jit validate` green with no leniency.
     let executor = memory_executor_declaring(
@@ -970,12 +966,8 @@ fn test_inline_template_still_validates_from_body() {
 }
 
 // ---------------------------------------------------------------------------
-// File-backed regression (jit:1536006d): the external plan base dir is the REPO
-// ROOT (parent of `.jit`), NOT `storage.root()` (the `.jit` dir). The
-// InMemoryStorage tests above seed the canonical `Worktree(...)` entry directly,
-// so these tests retain the physical-path regression: a real `JsonFileStorage`
-// rooted at `<tmp>/.jit` with the plan at the repo-root-relative
-// `<tmp>/dev/active/{id}-plan.md` (NOT under `.jit/`).
+// File-backed coverage resolves external plan files from the repository root,
+// while the store itself is rooted at `.jit`.
 // ---------------------------------------------------------------------------
 
 mod file_backed_external_plan {
@@ -1014,11 +1006,8 @@ mod file_backed_external_plan {
         <JsonFileStorage as super::ScopeFixtureStore>::publish_scope_issue(executor, issue)
     }
 
-    /// Wire `C -> impl`, with C a breakable container whose criteria live ONLY in
-    /// the external plan file written at the REPO-ROOT-relative path
-    /// `<repo_root>/dev/active/{C.id}-plan.md` (NOT under `.jit/`). The old buggy
-    /// base dir (`storage.root()` = `.jit`) would look under `.jit/dev/active/`
-    /// and never find this file.
+    /// Wire `C -> impl`, with C's criteria in the external plan file at
+    /// `<repo_root>/dev/active/{C.id}-plan.md`, outside the `.jit` data root.
     fn container_with_repo_root_plan(
         repo_root: &TempDir,
         executor: &CommandExecutor<JsonFileStorage>,
@@ -1057,12 +1046,6 @@ mod file_backed_external_plan {
 
     #[test]
     fn test_file_backed_external_plan_at_repo_root_uncovered_fails() {
-        // The criterion lives only in `<repo_root>/dev/active/{id}-plan.md`; the
-        // child does NOT satisfy it. With the corrected repo-root base dir the
-        // engine reads the file and reports it uncovered. With the old
-        // `storage.root()` base dir the file under `.jit/dev/active` is absent, so
-        // resolution errored (or the criterion was never seen) — this test FAILS
-        // before the fix.
         let (repo_root, executor) = setup_test_repo_with_config(CONFIG).unwrap();
         declare_external_plan(&repo_root);
         let c = container_with_repo_root_plan(&repo_root, &executor, false);
@@ -1083,7 +1066,7 @@ mod file_backed_external_plan {
 
     #[test]
     fn test_file_backed_external_plan_at_repo_root_covered_clean() {
-        // Same repo-root plan criterion, now satisfied by the child -> clean,
+        // The child satisfies the repo-root plan criterion, so scope validation is clean,
         // proving the file content (not the empty body) drove coverage AND that
         // the file was found at the repo root rather than under `.jit/`.
         let (repo_root, executor) = setup_test_repo_with_config(CONFIG).unwrap();

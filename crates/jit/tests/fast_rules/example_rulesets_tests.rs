@@ -505,7 +505,7 @@ mod sdd_criteria_label_match {
 
     #[test]
     fn test_sdd_criteria_label_match_rule_is_present_and_graph_scoped() {
-        // The SDD example must now include a `criteria-label-match` rule named
+        // The SDD example includes a `criteria-label-match` rule named
         // `sdd-req-matches-a-criterion` and it must be Graph-scoped.
         let set = load_example("sdd");
         let rule = set

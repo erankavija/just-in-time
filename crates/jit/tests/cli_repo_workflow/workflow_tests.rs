@@ -210,7 +210,6 @@ timeout_seconds = 300
         .output()
         .unwrap();
 
-    // Now should auto-transition to Done
     let output = cli.command(["issue", "show", &id]).output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("done"));

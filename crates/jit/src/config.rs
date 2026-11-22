@@ -2047,7 +2047,6 @@ enforce_leases = "off"
 
     #[test]
     fn test_enforcement_mode_invalid() {
-        // Invalid tokens are now caught at TOML parse time, not at method call time.
         let config_toml = r#"
 [worktree]
 enforce_leases = "maybe"

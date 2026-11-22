@@ -279,7 +279,7 @@ impl RepositoryFormatUnsupportedError {
 /// against an issue's own stored dependencies ([`Dependency`](Self::Dependency)).
 /// The CLI downcasts to this type to classify the failure as an argument error
 /// (exit code `2`) and to render an `AMBIGUOUS_ID` JSON error. Each variant's
-/// `Display` reproduces the exact phrasing of the call site it replaced.
+/// `Display` uses the ambiguity message from the corresponding resolution call.
 #[derive(Debug, Error, PartialEq, Eq, Clone)]
 pub enum AmbiguousIdError {
     /// An issue-id prefix matched multiple issues in the repository.

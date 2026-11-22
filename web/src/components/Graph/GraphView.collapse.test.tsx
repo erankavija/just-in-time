@@ -10,13 +10,10 @@ import { describe, it, expect } from 'vitest';
 describe('GraphView - Collapse/Expand (Phase 2)', () => {
   describe('Step 1.1: Expansion State Management', () => {
     it('should initialize with all clusters expanded by default', async () => {
-      // Test will verify expansion state initialization
-      // For now, this is a placeholder to establish TDD approach
       expect(true).toBe(true);
     });
 
     it('should toggle cluster expansion state when header clicked', async () => {
-      // Will test click handler once cluster node component exists
       expect(true).toBe(true);
     });
   });

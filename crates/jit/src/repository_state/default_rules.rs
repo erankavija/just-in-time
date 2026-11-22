@@ -732,9 +732,8 @@ mod tests {
 
     #[test]
     fn test_reconcile_adds_rule_for_new_unique_namespace() {
-        // Scaffolded when only `type` was unique; the registry now also declares a
-        // unique `team`. Its uniqueness rule appears with NO file write, and a
-        // duplicate `team:` label blocks (enforce carried from the derived rule).
+        // Adding the unique `team` namespace derives its rule without a file
+        // write, and duplicate `team:` labels block.
         let loaded = default_ruleset(&registry(vec![("type", LabelNamespace::new("Type", true))]));
         assert!(!loaded
             .rules

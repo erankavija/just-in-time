@@ -279,8 +279,7 @@ const getClusterAwareLayout = (
     });
   });
   
-  // Orphan nodes are now positioned by the layout algorithm (in layoutResult.nodes)
-  // No need for separate orphan handling
+  // Orphan nodes are positioned by the layout algorithm in layoutResult.nodes.
   
   return { nodes: finalNodes, edges };
 };

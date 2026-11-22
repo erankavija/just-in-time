@@ -323,7 +323,6 @@ fn test_worktree_info_creates_identity_file() {
     // Run worktree info to create identity
     cli.command(["worktree", "info"]).assert().success();
 
-    // Verify worktree.json was created
     let wt_file = cli.root().join(".jit/worktree.json");
     assert!(wt_file.exists(), "worktree.json should be created");
 

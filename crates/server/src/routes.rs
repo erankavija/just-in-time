@@ -2393,8 +2393,8 @@ unique = false
             setup_test_repo_with_config("[worktree]\nenforce_leases = \"off\"\n").unwrap();
 
         // Write the fixture document at a subdirectory path relative to repo root.
-        // This exercises the path-resolution fix: storage must resolve against
-        // the explicit RepositoryLayout worktree root, not process CWD.
+        // Paths resolve against the explicit RepositoryLayout worktree root,
+        // independently of the process working directory.
         let doc_rel = "docs/readme.md";
         let doc_content = "# Fixture document\n\nSome content.";
         let doc_abs = temp.path().join(doc_rel);
@@ -3541,9 +3541,8 @@ unique = false
 
     #[test]
     fn test_inject_base_href_handles_non_ascii_in_head() {
-        // Regression: non-ASCII characters (em-dash, accents, etc.) inside
-        // <head> caused a panic in html_has_base_element when advancing a byte
-        // cursor past a multi-byte UTF-8 character. Must now advance by char.
+        // The cursor must stay on UTF-8 boundaries when <head> contains
+        // non-ASCII characters.
         let html = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <title>grand and sogrand in gf2 — reproducing yuan–médard–galligan–duffy</title>\n</head>\n<body></body>\n</html>";
         let result = inject_base_href(html, "/api/raw/docs/presentations/");
         assert!(

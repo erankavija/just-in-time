@@ -572,7 +572,7 @@ fn test_init_json_appends_to_existing_gitattributes_reports_modified() {
         "jit block appended"
     );
 
-    // Atomic-write regression: no stray temp sibling left behind.
+    // Initialization leaves no temporary sibling file.
     let stray: Vec<_> = fs::read_dir(cli.root())
         .unwrap()
         .filter_map(|e| e.ok())

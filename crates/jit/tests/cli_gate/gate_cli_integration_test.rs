@@ -104,7 +104,6 @@ fn test_gate_status_shows_last_run_after_evaluate() {
         .assert()
         .success();
 
-    // gate status now shows last run
     temp.command(["gate", "status", &issue_id, "test-gate"])
         .assert()
         .success()
@@ -430,7 +429,6 @@ fn test_gate_status_single() {
         .assert()
         .success();
 
-    // Now inspect the last run result (gate status is inspection-only)
     temp.command(["gate", "status", issue_id, "quick-check"])
         .assert()
         .success()
@@ -497,7 +495,7 @@ BAZ = "qux"
 
 #[test]
 fn test_gate_status_shows_complete_report_without_truncation() {
-    // Checker that produces 25 lines of stdout (more than the old 20-line truncation limit)
+    // The checker produces 25 lines, including the line checked below.
     let checker_cmd =
         "sh -c 'i=1; while [ $i -le 25 ]; do echo \"output-line-$i\"; i=$((i+1)); done'";
     let temp = JitCli::initialised().unwrap();

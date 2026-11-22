@@ -466,7 +466,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
         assert!(!loose.is_blocking(), "loose must not block a warning");
         assert_eq!(loose.warnings().len(), 1);
 
-        // Strict: the same warning now BLOCKS and is no longer a warning.
         let strict = evaluate_local(&issue, &rules, ContentFormat::Markdown)
             .unwrap()
             .with_strictness(Strictness::Strict);

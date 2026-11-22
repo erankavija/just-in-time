@@ -720,10 +720,7 @@ mod tests {
         }
     }
 
-    /// The serialized `ReportedFinding` shape is byte-identical to the old
-    /// String-field layout. `severity` is now a typed `Severity` that serializes
-    /// through the vocabulary's explicit serde spellings. The token values must
-    /// be identical.
+    /// `severity` serializes with the vocabulary's explicit token spelling.
     #[test]
     fn test_reported_finding_json_round_trip_byte_identical() {
         let finding = Finding {
@@ -735,7 +732,6 @@ mod tests {
         let reported = ReportedFinding::new(Some(issue_id.clone()), &finding);
         let serialized = serde_json::to_string(&reported).unwrap();
         let back: serde_json::Value = serde_json::from_str(&serialized).unwrap();
-        // The JSON must have string values matching the old token strings.
         assert_eq!(back["severity"], "error");
         assert_eq!(back["rule"], "r");
         assert_eq!(back["message"], "some message");
@@ -744,8 +740,7 @@ mod tests {
 
     // --- RuleOutcome JSON byte-identical round-trip --------------------------
 
-    /// Serialized `scope` and `severity` on `RuleOutcome` must produce the same
-    /// snake_case tokens as the old String-field layout.
+    /// `scope` and `severity` serialize with their declared snake_case tokens.
     #[test]
     fn test_rule_outcome_json_scope_severity_byte_identical() {
         let outcome = RuleOutcome {
