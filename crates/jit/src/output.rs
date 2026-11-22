@@ -1953,18 +1953,21 @@ mod tests {
         assert_eq!(v["done_at"], serde_json::Value::String(at.to_rfc3339()));
     }
 
+    /// Seeds a dangling id through `InMemoryStorage`, bypassing commands, to
+    /// model issue data edited externally or damaged by a merge.
     #[test]
-    fn test_show_response_surfaces_dangling_dependency_ids_not_silently() {
-        // jit:f847df3f: a dependency id that never resolved to a MinimalIssue
-        // (constructed directly here via storage-level state, standing in for
-        // a dangling reference left by raw storage mutation or legacy data)
-        // must surface in `dangling_dependency_ids` rather than vanish when
-        // `enriched_deps` only contains the resolvable ones.
+    fn test_show_response_reports_dangling_dependency_ids() {
+        use crate::storage::{InMemoryStorage, IssueStore};
 
         let mut issue = crate::test_utils::fixture_issue("Parent".to_string(), "Body".to_string());
         let resolved_dep = crate::test_utils::fixture_issue("Dep".to_string(), String::new());
         let dangling_id = crate::test_utils::issue_id(0x4000_8000_0000_0000_0002_2222_2222);
         issue.dependencies = vec![resolved_dep.id.clone(), dangling_id.clone()];
+        let issue_id = issue.id.clone();
+        let storage = InMemoryStorage::new();
+        crate::commands::test_helpers::seed_issue(&storage, issue);
+        crate::commands::test_helpers::seed_issue(&storage, resolved_dep.clone());
+        let issue = storage.load_issue(&issue_id).unwrap();
         let enriched_deps = vec![MinimalIssue::from(&resolved_dep)];
 
         let resp = IssueShowResponse::from_issue(issue, enriched_deps, &[]);
@@ -2026,9 +2029,9 @@ mod tests {
     }
 
     #[test]
-    fn test_show_response_gates_array_replaces_split_fields() {
-        // `gates` replaces `gates_required`/`gates_status`; neither legacy field
-        // appears in the `issue show --json` shape.
+    fn test_show_response_exposes_gates_view_without_storage_fields() {
+        // Gate state is presented through `gates`; storage fields stay in the
+        // stored issue representation.
         let mut issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         issue.gates_required = vec!["tests".parse().unwrap()];
         let resp = IssueShowResponse::from_issue(issue, vec![], &[]);
@@ -2037,9 +2040,12 @@ mod tests {
         assert!(v["gates"].is_array(), "gates must serialize as an array");
         assert!(
             v.get("gates_required").is_none(),
-            "gates_required must be gone"
+            "the stored required-gate field is not part of the issue view"
         );
-        assert!(v.get("gates_status").is_none(), "gates_status must be gone");
+        assert!(
+            v.get("gates_status").is_none(),
+            "the stored gate-status field is not part of the issue view"
+        );
     }
 
     #[test]

@@ -101,15 +101,9 @@ pub struct IssueShowResponse {
     pub assignee: Option<String>,
     /// Enriched dependency list with full metadata
     pub dependencies: Vec<MinimalIssue>,
-    /// Dependency ids from the issue's stored `dependencies` array that did
-    /// NOT resolve to an existing issue (e.g. a stale reference left by raw
-    /// storage mutation or legacy data predating the delete-cascade fix in
-    /// `IssueOps::delete_issue`, jit:f847df3f). Deleting an issue
-    /// through the CLI strips its own id from every dependent's
-    /// `dependencies`, so this is empty in a repository touched only through
-    /// the CLI; when non-empty, it means a dangling id exists and — unlike
-    /// `dependencies`, which silently omits ids it cannot resolve — is not
-    /// hidden.
+    /// Dependency ids in the stored `dependencies` array whose issue records
+    /// are absent. External edits or a merge can leave such references in the
+    /// repository; this view reports them rather than silently omitting them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dangling_dependency_ids: Vec<IssueId>,
     /// The subset of `dependencies` that are not yet met (not effectively terminal),
@@ -148,14 +142,11 @@ impl IssueShowResponse {
     /// runs; [`Self::with_absent_runs`] marks the gates whose run is absent.
     /// Pass an empty slice when no gate state names a recorded run.
     ///
-    /// `enriched_deps` normally holds one [`MinimalIssue`] per entry in
-    /// `issue.dependencies`, but an id that no longer resolves to a stored
-    /// issue is left out of it by
-    /// [`get_dependencies_enriched`](crate::commands::IssueOps::get_dependencies_enriched).
-    /// This constructor recovers any such id by diffing `enriched_deps`
-    /// against `issue.dependencies` and reports it via
-    /// `dangling_dependency_ids` instead of dropping it silently
-    /// (jit:f847df3f).
+    /// `enriched_deps` contains only ids that resolve to stored issues. A
+    /// missing target can result from an external edit or a merge that leaves
+    /// the issue records inconsistent. This constructor compares the enriched
+    /// list with `issue.dependencies` and reports unresolved ids through
+    /// `dangling_dependency_ids`.
     pub fn from_issue(
         issue: crate::domain::Issue,
         enriched_deps: Vec<MinimalIssue>,
@@ -175,8 +166,7 @@ impl IssueShowResponse {
             })
             .collect();
 
-        // See the doc comment above: recover ids `enriched_deps` couldn't
-        // resolve so they surface instead of vanishing from the response.
+        // Preserve stored dependency ids that have no enriched target.
         let resolved_ids: std::collections::HashSet<&IssueId> =
             enriched_deps.iter().map(|dep| &dep.id).collect();
         let dangling_dependency_ids: Vec<IssueId> = issue
@@ -582,15 +572,10 @@ impl<S: IssueStore> IssueOps<'_, S> {
 
     /// Get enriched dependency information for an issue.
     ///
-    /// Only ids that resolve to a stored issue are returned; a dependency id
-    /// that no longer resolves (e.g. a dangling reference left by raw storage
-    /// mutation or legacy data — normal deletion no longer produces one, see
-    /// `delete_issue`) is left out here. That is not a loss of information:
+    /// Only ids that resolve to a stored issue are returned. External edits or
+    /// a merge can leave a stored dependency id without a target record;
     /// [`IssueShowResponse::from_issue`](crate::commands::IssueShowResponse::from_issue)
-    /// diffs its own `enriched_deps` argument against the issue's full
-    /// `dependencies` list to recover any id missing here and surfaces it via
-    /// `dangling_dependency_ids`, so `jit issue show --json` never silently
-    /// hides one (jit:f847df3f).
+    /// reports that id through `dangling_dependency_ids` instead of hiding it.
     pub fn get_dependencies_enriched(&self, issue: &Issue) -> Vec<crate::domain::MinimalIssue> {
         issue
             .dependencies
@@ -772,22 +757,14 @@ impl<S: IssueStore> IssueOps<'_, S> {
     ///
     /// Returns the deleted id and any warnings (e.g., lease warnings).
     ///
-    /// Also strips `id` from the `dependencies` array of every issue that
-    /// referenced it (jit:f847df3f). Without this cascade a deleted issue left
-    /// a dangling edge behind: `jit validate` rejected it, and the normal `jit
-    /// dep rm <from> <id>` path could not repair it because removing a
-    /// dependency resolved the target id first, and a deleted target no longer
-    /// resolves. The cascade is an automatic invariant-maintaining side effect
-    /// of deletion, not a user-initiated edit to the dependent — like
-    /// dependency addition's Ready-to-Backlog demotion, it intentionally bypasses
-    /// the active-lease check on the dependents; only the issue actually being
-    /// deleted is lease-checked (above). The dependent rewrites, deletion, tombstone,
-    /// and audit events publish through one redo record,
-    /// so the repository ends with either the complete old graph or the complete new
-    /// graph. `jit dep rm` (which matches a raw stored dependency id without
-    /// requiring target resolution) and `jit issue show --json`'s
-    /// `dangling_dependency_ids` field remain as defense-in-depth for legacy or
-    /// externally edited data.
+    /// Also removes `id` from the stored dependencies of every issue that
+    /// referenced it. The requested issue's lease is checked; the dependent
+    /// rewrites are part of the same deletion and do not check each dependent's
+    /// lease. The dependent rewrites, deletion, tombstone, and audit events
+    /// publish through one redo record. `jit dep rm` matches stored dependency
+    /// ids without resolving their targets, and `jit issue show --json` reports
+    /// ids whose target records are absent. These behaviors make externally
+    /// edited or merge-damaged repository data inspectable and repairable.
     pub fn delete_issue(&self, requested: &IssueIdPrefix, allowed: bool) -> Result<IssueDeletion>
     where
         S: crate::storage::RepositoryStateStore,
@@ -3241,15 +3218,10 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
+    /// Seeds a stored dependency id without a target through `InMemoryStorage`,
+    /// bypassing commands to model externally edited or merge-damaged data.
     #[test]
     fn test_remove_dependencies_removes_dangling_edge_by_raw_id() {
-        // Reproduces a pre-existing dangling edge the way legacy or externally
-        // edited repository data could:
-        // A depends on B, then B's file disappears without A's `dependencies`
-        // being cleaned up. `jit dep rm` (the plural `remove_dependencies`)
-        // must still remove the edge by matching A's raw stored id, even
-        // though B can no longer be resolved through the issue files
-        // (jit:f847df3f).
         let storage = InMemoryStorage::new();
         seed_scenario_gates(&storage);
         let executor = memory_executor_declaring(
@@ -3267,7 +3239,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         crate::commands::test_helpers::seed_issue(&executor.storage, a);
         assert!(
             executor.storage.load_issue(&b_id).is_err(),
-            "the missing dependency must not resolve, matching the reported bug"
+            "the seeded dependency target must be absent"
         );
 
         let result = executor
@@ -3288,12 +3260,10 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
+    /// Seeds the issue through `InMemoryStorage`, bypassing commands, so its
+    /// unresolved stored id models an external edit or merge-damaged data.
     #[test]
     fn test_get_dependencies_enriched_omits_dangling_id_from_resolved_list() {
-        // `get_dependencies_enriched` itself only returns resolvable
-        // dependencies (dangling ids are recovered downstream by
-        // `IssueShowResponse::from_issue`, see its doc comment and tests in
-        // `output.rs`). This pins that contract so the two stay in sync.
         let storage = InMemoryStorage::new();
         seed_scenario_gates(&storage);
         let executor = memory_executor_declaring(
@@ -3313,6 +3283,9 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             dep_id.clone(),
             crate::test_utils::issue_id(0x7b54_5f2b_8415_68e1_de5a_3bf9_592c_59ad),
         ];
+        let issue_id = issue.id.clone();
+        crate::commands::test_helpers::seed_issue(&executor.storage, issue);
+        let issue = executor.storage.load_issue(&issue_id).unwrap();
 
         let resolved = executor.issues().get_dependencies_enriched(&issue);
         assert_eq!(resolved.len(), 1, "only the resolvable dep must appear");

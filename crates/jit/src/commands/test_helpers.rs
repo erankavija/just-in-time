@@ -483,7 +483,8 @@ pub fn setup_with_enforcement(mode: &str) -> CommandExecutor<InMemoryStorage> {
     )
 }
 
-/// Create an executor with enforcement disabled (for backward compatibility tests).
+/// Create an executor with lease enforcement off for tests that do not exercise
+/// enforcement.
 pub fn setup() -> CommandExecutor<InMemoryStorage> {
     setup_with_enforcement("off")
 }
