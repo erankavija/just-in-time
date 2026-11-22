@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-3e06a913",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "5e41e5583fb8c2a49ff7454b839ff670cb29d485",
+  "completed_at": "2026-11-22T19:22:42.101107314Z",
+  "duration_ms": 194929,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All six hard criteria are supported; prior F1 is resolved by the owner's ruling and corrected records.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "3e06a913-187b-4e83-b6f2-0be88fdd58cd",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "63f4d7b2-8aaf-440e-9a64-f1c3f37bfb92",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T19:19:27.171936502Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:3e06a913` commits `e542c547e`, `1e0908b06`, `e46c269d8`, `8aaccee34`, `81219321f`, `5e41e5583`; individual rename/copy-aware patches inspected.\nPolicy sources: `AGENTS.md`\nResolved items: @/inv/canonical-cutover, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/atomic-writes, @/inv/derived-state-coherence → `.jit/invariants.toml`; @/gate/jit-validate, @/gate/repo-validate → `.jit/gates.toml`; @/issue/ae92b6fe/requirement/REQ-02, @/issue/ae92b6fe/requirement/REQ-03, @/issue/ae92b6fe/requirement/REQ-11, @/issue/ae92b6fe/requirement/REQ-12, @/issue/ae92b6fe/requirement/REQ-13 → parent issue description; @/issue/3e06a913/requirement/REQ-01, @/issue/3e06a913/requirement/REQ-02, @/issue/3e06a913/requirement/REQ-03, @/issue/3e06a913/requirement/REQ-04, @/issue/3e06a913/requirement/REQ-05, @/issue/3e06a913/requirement/REQ-06 → context issue description.\nGate evidence: cargo-ci passed (exit 0); doc-review passed (exit 0); docs-mechanical passed (exit 0); repo-validate passed (exit 0). Supplied ancestry confirms all four cover every attributable commit. Prior code-review failed (exit 1); its finding was reassessed.\nTruncation recovery: Recovered patches by commit and issue-file prefix, gate-record patches by path, and `types.rs:2100–2120`; omitted historical checker stderr is outside current-behavior review.\n\nNo findings. The replacement tests preserve current serialization properties (`types.rs:2088`, `2510`), and the revised field documentation matches current writers. Stored timestamp backfills match event evidence; no required timestamp or Markdown-format gaps remain. The recorded owner ruling authorizes the 21 cleared assignees, resolving prior F1. Recorded whole-repository validation supports REQ-06.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All six hard criteria are supported; prior F1 is resolved by the owner's ruling and corrected records.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

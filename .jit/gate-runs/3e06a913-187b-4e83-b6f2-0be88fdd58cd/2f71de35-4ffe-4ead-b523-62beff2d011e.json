@@ -1,0 +1,23 @@
+{
+  "branch": "worktree-agent-3e06a913",
+  "by": "auto:executor",
+  "command": "jit validate",
+  "commit": "5e41e5583fb8c2a49ff7454b839ff670cb29d485",
+  "completed_at": "2026-11-22T19:12:19.937843545Z",
+  "duration_ms": 3002,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "repo-validate",
+  "issue_id": "3e06a913-187b-4e83-b6f2-0be88fdd58cd",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "2f71de35-4ffe-4ead-b523-62beff2d011e",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T19:12:16.935712209Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Repository validation passed\n"
+}

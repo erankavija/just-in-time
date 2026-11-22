@@ -341,7 +341,7 @@ pub struct Issue {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
     pub slug: Option<IssueSlug>,
-    /// Detailed description and acceptance criteria
+    /// Detailed description and success criteria
     pub description: String,
     /// Current lifecycle state
     pub state: State,
@@ -365,9 +365,7 @@ pub struct Issue {
     /// Content format of the `description` body, selecting the parser used to
     /// extract `sections` during validation. Absent (`None`) means inherit the
     /// repo default (`[validation].content_format`), falling back to
-    /// [`ContentFormat::DEFAULT`].
-    /// Existing issue files without this field deserialize as `None` and are NOT
-    /// rewritten (skipped on serialize when absent).
+    /// [`ContentFormat::DEFAULT`]. Skipped on serialize when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_format: Option<ContentFormat>,
     /// When the issue was created (serialized as an RFC 3339 timestamp)
@@ -379,25 +377,26 @@ pub struct Issue {
     /// Set once, at the first Ready transition (including the auto-promotion of a
     /// dependency-free issue at creation); a later cycle back through Ready leaves
     /// the original value intact ("first occurrence" semantics). Absent (`None`)
-    /// for an issue that never reached Ready, and for issues predating this field
-    /// whose event log carries no `issue_state_changed` into Ready. Skipped on
-    /// serialize when absent, so old issue files round-trip unchanged.
+    /// while the issue has never been Ready, which current writers leave in
+    /// every state except `ready`. Skipped on serialize when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_ready_at: Option<DateTime<Utc>>,
     /// When the issue was FIRST claimed/assigned (RFC 3339 timestamp).
     ///
     /// Set once, at the first assignment (`jit issue claim`/`assign`); a later
-    /// re-assignment leaves the original value intact. Absent (`None`) for an
-    /// unclaimed issue and for pre-existing issues with no claim in the event log.
-    /// Skipped on serialize when absent.
+    /// re-assignment or an unassignment leaves the original value intact. Absent
+    /// (`None`) while the issue has never had an assignee, which current writers
+    /// leave in every state; never while an assignee is set. Skipped on serialize
+    /// when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub claimed_at: Option<DateTime<Utc>>,
     /// When the issue FIRST reached [`State::Done`] (RFC 3339 timestamp).
     ///
     /// Set once, at the first Done transition; re-opening and re-completing does
-    /// NOT overwrite it ("first occurrence" semantics). Absent (`None`) for an
-    /// issue never completed and for pre-existing issues with no completion in the
-    /// event log. Skipped on serialize when absent.
+    /// NOT overwrite it ("first occurrence" semantics). Absent (`None`) while the
+    /// issue has never been Done, which current writers leave in every state
+    /// except `done` and an `archived` state entered from `done`. Skipped on
+    /// serialize when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_at: Option<DateTime<Utc>>,
     /// The lifecycle state this issue held immediately before entering
@@ -814,7 +813,9 @@ pub struct DocumentReference {
     pub label: Option<String>,
     /// Document type hint (e.g., "design", "implementation", "notes")
     pub doc_type: Option<String>,
-    /// Document format (e.g., "markdown", "asciidoc", "rst")
+    /// Document format detected when the reference was added (e.g.,
+    /// "markdown", "html"). Absent (`None`) when no format was detected. Skipped
+    /// on serialize when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
 }
@@ -2084,37 +2085,17 @@ mod tests {
     }
 
     #[test]
-    fn test_old_issue_file_without_timestamps_loads_and_roundtrips() {
-        // An issue file written before the lifecycle-timestamp fields existed has
-        // none of the three keys. It must deserialize (fields default to None)
-        // and re-serialize WITHOUT introducing the keys, so old files round-trip
-        // byte-stable (skip_serializing_if = Option::is_none).
-        let json = serde_json::json!({
-            "id": crate::test_utils::issue_id(1),
-            "title": "Legacy",
-            "description": "",
-            "state": "ready",
-            "priority": "normal",
-            "assignee": null,
-            "dependencies": [],
-            "gates_required": [],
-            "gates_status": {},
-            "context": {},
-            "documents": [],
-            "labels": [],
-            "created_at": "2026-01-01T00:00:00Z",
-            "updated_at": "2026-01-01T00:00:00Z"
-        });
+    fn test_issue_serialization_omits_unset_lifecycle_timestamps_and_loads_them_unset() {
+        let issue = fixture_issue("t".to_string(), String::new());
 
-        let issue: Issue = serde_json::from_value(json).unwrap();
-        assert_eq!(issue.first_ready_at, None);
-        assert_eq!(issue.claimed_at, None);
-        assert_eq!(issue.done_at, None);
+        let value = serde_json::to_value(&issue).unwrap();
+        let record = value.as_object().unwrap();
+        assert!(!record.contains_key("first_ready_at"));
+        assert!(!record.contains_key("claimed_at"));
+        assert!(!record.contains_key("done_at"));
 
-        let reserialized = serde_json::to_string(&issue).unwrap();
-        assert!(!reserialized.contains("first_ready_at"));
-        assert!(!reserialized.contains("claimed_at"));
-        assert!(!reserialized.contains("done_at"));
+        let loaded: Issue = serde_json::from_value(value).unwrap();
+        assert_eq!(loaded, issue);
     }
 
     #[test]
@@ -2512,7 +2493,7 @@ mod tests {
     }
 
     #[test]
-    fn test_document_reference_serialization_with_new_fields() {
+    fn test_document_reference_serialization_round_trips_format() {
         let doc = DocumentReference {
             label: Some("Design Doc".to_string()),
             format: Some("markdown".to_string()),
@@ -2526,21 +2507,14 @@ mod tests {
     }
 
     #[test]
-    fn test_document_reference_backward_compatibility() {
-        // JSON without the format field
-        let old_json = r#"{
-            "path": "docs/design.md",
-            "commit": null,
-            "label": "Design Doc",
-            "doc_type": "design"
-        }"#;
+    fn test_document_reference_serialization_omits_unset_format_and_loads_it_unset() {
+        let doc = document_reference_typed("data/report.bin", "artifact");
 
-        let doc: DocumentReference = serde_json::from_str(old_json).unwrap();
+        let value = serde_json::to_value(&doc).unwrap();
+        assert!(!value.as_object().unwrap().contains_key("format"));
 
-        assert_eq!(doc.path, "docs/design.md");
-        assert_eq!(doc.label, Some("Design Doc".to_string()));
-        assert_eq!(doc.doc_type, Some("design".to_string()));
-        assert_eq!(doc.format, None);
+        let loaded: DocumentReference = serde_json::from_value(value).unwrap();
+        assert_eq!(loaded, doc);
     }
 
     mod assignee_tests {
@@ -2660,32 +2634,6 @@ mod tests {
         // chrono's default serde emits RFC 3339, parseable back to the same instant.
         let reparsed = DateTime::parse_from_rfc3339(created).unwrap();
         assert_eq!(reparsed.with_timezone(&Utc), issue.created_at);
-    }
-
-    #[test]
-    fn test_issue_loads_legacy_offset_timestamp() {
-        // Issue files predating the DateTime migration store `+00:00` offsets
-        // rather than chrono's `Z`; both are RFC 3339 and must still load.
-        let json = serde_json::json!({
-            "id": crate::test_utils::issue_id(1),
-            "title": "Legacy",
-            "description": "Body",
-            "state": "backlog",
-            "priority": "normal",
-            "assignee": "agent:copilot",
-            "dependencies": [],
-            "gates_required": [],
-            "gates_status": {},
-            "context": {},
-            "documents": [],
-            "labels": [],
-            "created_at": "2026-06-22T21:59:04.464226946+00:00",
-            "updated_at": "2026-06-22T21:59:04.464226946+00:00"
-        });
-
-        let issue: Issue = serde_json::from_value(json).unwrap();
-        assert_eq!(issue.assignee.unwrap().to_string(), "agent:copilot");
-        assert_eq!(issue.created_at.timezone(), Utc);
     }
 
     mod event_assignee_tests {

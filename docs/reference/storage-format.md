@@ -267,7 +267,7 @@ Each issue is stored as `issues/<uuid>.json`:
 | `gates_status` | object | Per-gate status with timestamps; `run_id` names the gate run the status was projected from, the run every latest-run view shows, and is absent until a run is recorded |
 | `labels` | string[] | Format: `namespace:value` |
 | `content_format` | enum? | `markdown`, `html`, or `xml`; selects the parser for `description`. Absent inherits `[validation].content_format`, falling back to `markdown`. Omitted from JSON when unset |
-| `documents` | object[] | Explicit references to documents outside the issue's own directory. Each holds `path` (repository-relative), `commit` (the pinned commit, `null` when unpinned), `label`, `doc_type`, and `format` (the detected document format, omitted when none is detected) |
+| `documents` | object[] | Explicit references to documents outside the issue's own directory. Each holds `path` (repository-relative), `commit` (the pinned commit, `null` when unpinned), `label`, `doc_type`, and `format` (the document format detected when the reference was added, omitted when no format was detected) |
 | `context` | object | Arbitrary metadata |
 | `created_at` | timestamp | When the issue was created (RFC 3339) |
 | `updated_at` | timestamp | When the issue was last modified (RFC 3339) |
@@ -314,26 +314,27 @@ each lifecycle milestone. They are written **once**, at the transition:
   re-completing does not overwrite it** ("first occurrence" semantics apply to
   all three).
 
-Each field is **optional** and omitted from the JSON when unset (an issue that
-never reached the milestone, or one predating these fields).
+Each field is **optional** and omitted from the JSON while the issue has not
+reached its milestone:
 
-**Compatibility.** These three fields (like `content_format` before them) are
-**additive and optional**, and adding them keeps the repository at
-`schema_version` 2. Two properties of the storage contract govern this:
+- `first_ready_at` is unset while the issue has never entered `ready`, in any
+  state except `ready`.
+- `claimed_at` is unset while the issue has never had an assignee, in any state;
+  an assigned issue always carries it.
+- `done_at` is unset while the issue has never reached `done`, in any state
+  except `done` and `archived` from `done`.
 
-- **Unknown keys are ignored on read.** The issue record does not use serde
-  `deny_unknown_fields`, so a reader that lacks these fields parses the record
-  without error, and a reader that has them treats a record omitting them as
-  unset. No reader misinterprets the data it parses, so additive optional fields
-  do not bump `schema_version`; the [format-version guard](#versioning) is
-  reserved for changes that would make a reader misread existing data.
-- **Unknown keys are not preserved on write.** The record captures no unknown
-  keys — the struct declares an explicit field per key with no catch-all map — so
-  a writer that lacks these fields does not round-trip them: any mutation triggers
-  a full save that drops the keys it never parsed. A writer that has the fields
-  always round-trips them.
+**Compatibility.** Two properties of the storage contract govern how readers and
+writers treat record keys:
 
-A lifecycle timestamp dropped by a writer lacking these fields stays unset.
+- **Unknown keys are ignored on read.** A reader parses an issue record that
+  carries keys it does not declare, and treats a record omitting an optional
+  field as unset. No reader misinterprets the data it parses, so an added
+  optional field does not bump `schema_version`; the
+  [format-version guard](#versioning) is reserved for changes that would make a
+  reader misread existing data.
+- **Unknown keys are discarded on write.** Any mutation rewrites the whole issue
+  record, dropping every key the writer does not declare.
 
 ## Data and Worktree Roots
 

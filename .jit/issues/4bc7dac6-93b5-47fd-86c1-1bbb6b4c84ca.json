@@ -9,6 +9,7 @@
     {
       "commit": null,
       "doc_type": "design",
+      "format": "markdown",
       "label": "Implementation Plan",
       "path": ".jit/docs/5fe00921-production-stability/transitive-reduction-validation-plan.md"
     }

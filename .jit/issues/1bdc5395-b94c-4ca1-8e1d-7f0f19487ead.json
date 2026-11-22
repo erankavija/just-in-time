@@ -8,6 +8,7 @@
     {
       "commit": null,
       "doc_type": "notes",
+      "format": "markdown",
       "label": "Refactor analysis - status of 7 issues",
       "path": ".jit/docs/ad601a15-parallel-work/sessions/session-20260201-refactor-1bdc5395-analysis.md"
     },

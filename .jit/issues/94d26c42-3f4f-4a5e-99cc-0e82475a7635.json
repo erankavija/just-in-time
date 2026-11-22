@@ -1,6 +1,6 @@
 {
   "archived_from": "done",
-  "assignee": "agent:project-lead",
+  "assignee": null,
   "context": {},
   "created_at": "2026-06-09T21:52:58.354367064Z",
   "dependencies": [
