@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "cd99964a-6b66-4a78-95eb-8891d89dab45",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:04:38.466612461Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "2179d30a-2bc8-4898-b87d-902b74c70c5d",
+      "status": "failed",
+      "updated_at": "2026-11-22T13:08:32.045932246Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "c058419e-459f-4966-91d3-ff03ceb4b8cb",
+      "status": "failed",
+      "updated_at": "2026-11-22T13:09:47.093105784Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "342660d9-5eff-444a-96af-6aec0de36104",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:02:21.629754957Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "108d717f-a6aa-4168-8d9f-8de44b692011",
   "labels": [
     "type:task",
@@ -32,5 +57,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Gate status reports each required gate's latest run in the history envelope",
-  "updated_at": "2026-11-22T12:50:01.317126234Z"
+  "updated_at": "2026-11-22T13:09:47.093105784Z"
 }
