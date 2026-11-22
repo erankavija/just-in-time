@@ -6,15 +6,15 @@
 //! repository image; validation only evaluates the parsed declarations. This
 //! module also implements
 //! selector matching (the union of rules applicable to a given issue) and the
-//! config-level guards required by the design record:
+//! config-level constraints on rule declarations:
 //!
 //! - A raw JSON Schema assertion MUST reference a `.jit/schemas/<name>.json`
-//!   file; inline raw JSON Schema in TOML is rejected (DR §8.1). TOML cannot
+//!   file; inline raw JSON Schema in TOML is rejected. TOML cannot
 //!   faithfully express JSON Schema (no `null`, native datetimes, regex
 //!   backslashes), so raw schemas live only in files.
 //! - A rule's `assert` table holds exactly one kind. Shorthand kinds and a
 //!   `json-schema` reference cannot coexist in one rule (shorthand XOR file).
-//! - `enforce` absent defaults to `false` (warn only, DR §7.2).
+//! - `enforce` absent defaults to `false` (warn only).
 //!
 //! This module defines and parses rule declarations. Local assertions are
 //! evaluated by `validation::engine`, and graph assertions by
@@ -1466,9 +1466,9 @@ impl RawRule {
         // re-derives its assertion from config at load. So a MISSING or MALFORMED
         // projection must not fail the load — fall back to a placeholder the
         // reconciliation replaces, keeping the projection out of the validation
-        // path for default rules. Custom rules keep strict file-read semantics
-        // (REQ-03): only a `default`-origin rule's schema read/parse failure is
-        // tolerated, and only that failure class (a bad reference still errors).
+        // path for default rules. Custom rules use strict file-read semantics;
+        // only a `default`-origin rule's schema read/parse failure is tolerated,
+        // and only that failure class (a bad reference still errors).
         let default_schema_ref = if self.origin.as_deref() == Some(DEFAULT_ORIGIN) {
             self.assert.json_schema.clone()
         } else {
@@ -1487,10 +1487,9 @@ impl RawRule {
                 _ => return Err(err),
             },
         };
-        // A `checker-command` is the validate/gate ESCAPE HATCH (DR §4.3) and is
-        // never evaluated on the write path, so it can NEVER block a write.
-        // Authoring `enforce = true` on one would silently be a no-op as a
-        // blocker; reject it at load time so the contradiction is explicit.
+        // A `checker-command` runs during validation and gate checks, never on
+        // the write path, so `enforce` cannot make it block writes. Reject
+        // `enforce = true` at load time so the declaration is explicit.
         if self.enforce && matches!(assert, Assertion::CheckerCommand(_)) {
             return Err(RuleConfigError::InvalidAssertion {
                 rule: self.name,
@@ -1535,7 +1534,7 @@ impl RawAssert {
         let raw_schema_present = self.json_schema.is_some();
 
         // Shorthand XOR file-schema: combining them in one rule is a config
-        // error (DR §8.1).
+        // error.
         if shorthand_present && raw_schema_present {
             return Err(RuleConfigError::InvalidAssertion {
                 rule: rule.to_string(),
@@ -2699,8 +2698,6 @@ assert = { json-schema = "schemas/default-label-format.json" }
 
     #[test]
     fn test_custom_origin_missing_schema_still_errors() {
-        // REQ-03: a non-default rule keeps strict file-read semantics — a missing
-        // schema is a hard load error, exactly as before.
         let toml = r#"
 [[rules]]
 name = "custom-shape"
@@ -2812,9 +2809,8 @@ assert = { json-schema = "/etc/passwd.json" }
 
     #[test]
     fn test_rule_description_loads_when_present_and_absent() {
-        // REQ-01: the schema accepts an optional `description`. A rule that
-        // authors one loads it; a description-less rule loads unchanged with
-        // `None`, and a consumer wanting display text falls back to the name.
+        // Descriptions are optional; consumers can use the rule name when one is
+        // absent.
         let toml = r#"
 [[rules]]
 name = "described"
@@ -2977,7 +2973,7 @@ assert = { label-uniqueness = { namespace = "req", scope = "all" } }
         );
     }
 
-    // --- label-coverage `kind =` sugar (REQ-02, REQ-03) --------------------
+    // --- label-coverage kind expansion ------------------------------------
 
     /// Build explicit captured configuration declaring a custom kind for
     /// `kind =` expansion.

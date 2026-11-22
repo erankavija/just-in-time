@@ -1,6 +1,6 @@
 //! Built-in DEFAULT rule set: the fixed default validation rules.
 //!
-//! `.jit/rules.toml` declares the operative issue/label ruleset (DR §8.2/§8.4).
+//! `.jit/rules.toml` declares the operative issue/label ruleset.
 //! This module produces the FIXED default rule set that `jit init` serializes
 //! into that file, that the captured declaration parse builds IN MEMORY when
 //! no `rules.toml` exists yet (no disk write on the read path),
@@ -13,7 +13,7 @@
 //! registry and declared type hierarchy. The label-format rule is always
 //! present; the registry and hierarchy rules depend on their declarations.
 //!
-//! # The fixed default contract (MF1)
+//! # Default rule contract
 //!
 //! [`default_ruleset`] emits EXACTLY, each carrying `origin = "default"` (a rule
 //! `name` is a colon-free slug; `:` stays reserved for the label
@@ -48,10 +48,10 @@ use std::collections::{HashMap, HashSet};
 ///
 /// The value class admits two forms: an unqualified/qualified-link value
 /// (`[a-zA-Z0-9][a-zA-Z0-9._/-]*`), whose `/` lets a QUALIFIED link reference
-/// value `<issue>/<self-id>` (e.g. `satisfies:56ab0224/REQ-01`) be authored as a
-/// label (REQ-05), and an `@`-prefixed address value: `@` optionally followed by
-/// a project name, then at least two `/`-delimited path segments (e.g.
-/// `@myproject/gate/cargo-ci`).
+/// value `<short-id>/<self-id>` be authored as a label, and an `@`-prefixed
+/// address value: `@` optionally
+/// followed by a project name, then at least two `/`-delimited path segments
+/// (e.g. `@myproject/gate/cargo-ci`).
 ///
 const CANONICAL_LABEL_REGEX: &str = r"^[a-z][a-z0-9-]*:(?:[a-zA-Z0-9][a-zA-Z0-9._/-]*|@(?:[a-z][a-z0-9-]*)?(?:/[a-zA-Z0-9._-]+){2,})$";
 
@@ -527,9 +527,6 @@ mod tests {
 
     #[test]
     fn test_fixed_default_contract_mf1() {
-        // The EXACT MF1 contract: name -> (severity, enforce), in emission order,
-        // for a registry with two unique + one non-unique namespace and a
-        // declared type hierarchy.
         let rules = default_ruleset(
             &registry(vec![
                 ("type", LabelNamespace::new("Type", true)),
@@ -563,7 +560,6 @@ mod tests {
         // `namespace:value` separator.
         let names: Vec<&str> = rules.rules.iter().map(|r| r.name.as_str()).collect();
         assert!(names.iter().all(|n| !n.contains(':')));
-        // The dropped rules are never emitted.
         assert!(!names.contains(&"require-type-label"));
         assert!(!names.contains(&"label-format-custom"));
         assert!(!names.iter().any(|n| n.starts_with("namespace-values-")));
@@ -573,11 +569,6 @@ mod tests {
 
     #[test]
     fn test_canonical_label_regex_matches_labels_module() {
-        // REQ-02: `CANONICAL_LABEL_REGEX` (the write-path duplicate feeding
-        // `label-format`) must stay character-for-character identical to
-        // `labels::label_regex` (the value-space source of truth). This fails if
-        // either pattern changes without the other, replacing the old manual-sync
-        // doc comment with an enforced check.
         assert_eq!(CANONICAL_LABEL_REGEX, crate::labels::label_regex().as_str());
     }
 

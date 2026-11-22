@@ -1,4 +1,4 @@
-//! Graph / aggregate rule evaluation (DR §4.2).
+//! Graph / aggregate rule evaluation.
 //!
 //! These rule kinds need cross-issue context and therefore run in
 //! `jit validate`, gate checkers, and at state transitions, where enforcing
@@ -32,7 +32,7 @@
 //! context, such as an unresolved container pointer or an unavailable content
 //! parser, surfaces as a `config-error` finding attributed to the rule.
 //!
-//! # Purity & layering (DR §12)
+//! # Purity & layering
 //!
 //! Evaluation is a deterministic function of the issue slice. The caller reads
 //! the store; nothing here touches the filesystem.
@@ -72,9 +72,9 @@ use crate::validation::engine::Finding;
 ///   `scope_id` by id prefix and `self-id` equals `id`.
 /// - **`@`-address** `<namespace>:@…` — parsed by
 ///   [`parse_kind_segmented_address`]; only the issue form
-///   `@/issue/<short-id>/<kind>/<self-id>` credits, on scope and self-id alone
-///   (the kind is ignored, D10 + f4b5e3f4 REQ-04). Project-scoped forms and
-///   parse errors never credit.
+///   `@/issue/<short-id>/<kind>/<self-id>` credits using its issue scope and
+///   self-id; the kind is ignored. Project-scoped forms and parse errors never
+///   credit.
 ///
 /// An unqualified `<namespace>:<id>` names no owner, so it credits nothing
 /// and validation reports it as unqualified.
@@ -91,8 +91,6 @@ fn label_credits_id(label: &str, namespace: &str, id: &str, scope_id: &IssueId) 
             Err(_) => false,
         };
     }
-    // `expand_sugar_address` is not used: it needs the configured kind list and
-    // would add kind semantics D10 forbids at this crediting site.
     value.split_once('/').is_some_and(|(scope, self_id)| {
         matches!(
             crate::domain::item::Scope::parse(scope),
@@ -616,7 +614,7 @@ fn evaluate_label_coverage(
         .flat_map(|source| {
             // The criteria-bearing container is the firing issue itself, unless
             // container indirection redirects to the issue named by the firing
-            // issue's `<container_ns>:<id>` label (D13). An unresolvable or
+            // issue's `<container_ns>:<id>` label. An unresolvable or
             // ambiguous pointer is a config error (never a silent pass).
             let container: &Issue = match container_ns {
                 None => source,
@@ -1527,8 +1525,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_label_coverage_kind_sugar_evaluates_like_inline() {
-        // REQ-02: a `kind = "requirement"` rule produces IDENTICAL findings to the
-        // equivalent inline-triple rule across both covered and uncovered cases.
+        // `label-coverage` with `kind = "requirement"` yields the same findings
+        // as the equivalent explicit triple form in covered and uncovered cases.
         let kind_rule = rule_from_repo(&format!(
             "[[rules]]\nname = \"coverage\"\nwhen = {{ type = \"{}\" }}\n\
              severity = \"error\"\nassert = {{ label-coverage = {{ \
@@ -1587,7 +1585,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_label_coverage_cross_scope_same_self_id_credits_container_label() {
-        // REQ-06: a container `<C>/REQ-01` and an action-scope `<T>/REQ-01` share the
+        // A container `<C>/REQ-01` and an action-scope `<T>/REQ-01` share the
         // self-id REQ-01 but resolve to DISTINCT qualified ids (different scope
         // prefixes); the bracket coverage gate credits the container's criterion
         // from `satisfies:<C>/REQ-01`, so the same-named action-scope id neither
@@ -1988,7 +1986,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-    // --- label-coverage: container indirection via brackets: (T3/D13) ------
+    // --- label-coverage: container indirection via brackets ----------------
 
     #[test]
     fn test_container_indirection_evaluates_container_criteria() {
@@ -3446,24 +3444,16 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-    // --- b121fd51: coverage-compat acceptance tests --------------------------
+    // --- label-coverage kind expansion --------------------------------------
     //
-    // REQ-01 (b121fd51): `label-coverage` with `kind = "requirement"` produces
-    // findings IDENTICAL to the equivalent inline-triple form, in both the
-    // covered and uncovered cases.
+    // `label-coverage` with `kind = "requirement"` yields the same findings as
+    // the equivalent explicit triple form in covered and uncovered cases.
     //
-    // REQ-02 (b121fd51): the `(criteria_section, marker, id_pattern)` triple
-    // that a `criteria-to-check` (or `criteria-label-match`) rule actually
-    // consumes at runtime equals the triple the declared `requirement` kind
-    // expands to — compatibility SHOWN, not re-expressed.
+    // The configured kind expands to the same section, marker, and ID pattern
+    // consumed by typed criteria rules authored with an explicit triple.
 
     #[test]
     fn test_b121fd51_label_coverage_kind_equals_inline_acceptance() {
-        // REQ-01 acceptance: a `label-coverage` rule with `kind = "requirement"`
-        // produces findings IDENTICAL field-for-field to the equivalent inline
-        // `(criteria-section, marker, id-pattern)` rule. `GraphFinding` is `Eq`, so
-        // the WHOLE finding vectors (issue_id, rule, severity, message) are
-        // compared, in BOTH the covered (empty) and uncovered cases.
         let kind_rule = rule_from_repo(&format!(
             "[[rules]]\nname = \"coverage\"\nwhen = {{ type = \"{}\" }}\n\
              severity = \"error\"\nassert = {{ label-coverage = {{ \
@@ -3493,7 +3483,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             )
         };
 
-        // Covered: a done child credits REQ-01 → no findings from either rule.
         let initiative = initiative_with_criteria(&["REQ-01"]);
         let mut child = issue("child", &[&satisfies(&initiative, "REQ-01")]);
         child.dependencies = vec![initiative.id.clone()];
@@ -3505,14 +3494,11 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             kind_covered.is_empty(),
             "REQ-01 covered: kind= rule must produce no finding: {kind_covered:?}"
         );
-        // Full-vector equality (both empty) — identical field-for-field.
         assert_eq!(
             kind_covered, inline_covered,
             "REQ-01 covered: kind= and inline findings must be identical"
         );
 
-        // Uncovered: no satisfying child → one finding from each rule. Compare the
-        // full GraphFinding vectors (issue_id, rule, severity, message).
         let epic2 = initiative_with_criteria(&["REQ-09"]);
         let uncovered = [epic2];
         let kind_uncovered = eval(&kind_rule, &uncovered);
@@ -3522,7 +3508,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             1,
             "REQ-01 uncovered: kind= rule must fire one finding: {kind_uncovered:?}"
         );
-        // Full-vector equality — every field of every finding must match.
         assert_eq!(
             kind_uncovered, inline_uncovered,
             "REQ-01 uncovered: kind= and inline findings must be identical field-for-field"
@@ -3531,23 +3516,10 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_b121fd51_typed_rule_triple_equals_requirement_kind_expansion() {
-        // REQ-02 acceptance: the `(section, marker, id_pattern)` triple a
-        // `criteria-to-check` rule consumes when authored with the INLINE form of
-        // the requirement kind's triple EQUALS the triple a CONFIG-DECLARED
-        // `requirement` kind expands to via `expand_kind_triple` over an explicit
-        // `[item_kinds]` registry (NOT the hardcoded default constructor). This
-        // shows the two representations share one triple: the kind model and the
-        // typed rules are COMPATIBLE (same section + marker + id_pattern), not
-        // re-expressed (the typed rules are NOT given `kind=` syntax).
-        //
-        // The same assertion is then repeated for `criteria-label-match`.
-
         use crate::config::ItemKindConfig;
         use crate::domain::item::expand_kind_triple;
         use std::collections::HashMap;
 
-        // Declare the shipped kinds in a registry, then EXPAND `requirement` to
-        // the consumed triple.
         let registry: HashMap<String, ItemKindConfig> = crate::test_utils::shipped_item_kinds()
             .into_iter()
             .collect();
@@ -3556,8 +3528,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         let kind_marker = declared.marker.as_deref();
         let kind_pattern = declared.id_pattern.as_str();
 
-        // Build `criteria-to-check` with the inline triple from the declared kind's
-        // expansion (section + marker + id-pattern all explicit) and assert match.
         let ctc = ctc_rule(&format!(
             "check-namespace = \"checks\", \
              criteria-section = \"{kind_section}\", \
@@ -3591,7 +3561,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             other => panic!("expected CriteriaToCheck, got {other:?}"),
         }
 
-        // The same triple expressed as a `criteria-label-match` inline rule.
         let clm = clm_rule(&format!(
             "namespace = \"satisfies\", \
              criteria-section = \"{kind_section}\", \
