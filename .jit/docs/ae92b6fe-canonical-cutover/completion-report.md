@@ -4,8 +4,8 @@ Every superseded representation the audit found is gone: the code paths that acc
 
 ### Success Criteria
 
-- [x] REQ-01 audit document with every site, disposition, and method — delivered by f5c9711b
-- [x] REQ-02 no test pins a superseded representation; seed tests deleted — delivered by 3e06a913, 4d23b916, 125fe588, 52de26ed, f93f5bc4, ac83353e, f5c9711b
+- [x] REQ-01 audit document with every site, disposition, and method — delivered by f5c9711b, 147180f6
+- [x] REQ-02 no test pins a superseded representation; seed tests deleted — delivered by 3e06a913, 4d23b916, 125fe588, 52de26ed, f93f5bc4, ac83353e, f5c9711b, 147180f6
 - [x] REQ-03 tolerated-only fields required; remaining optional fields state their absence meaning — delivered by 4d23b916, 3e06a913, 87866586
 - [x] REQ-04 container labels resolve by exact short id only — delivered by 125fe588
 - [x] REQ-05 no template branch for an earlier bracket shape — delivered by 52de26ed
@@ -16,7 +16,7 @@ Every superseded representation the audit found is gone: the code paths that acc
 - [x] REQ-10 rule prose describes current behaviour; validation output unchanged — delivered by 4b83b804
 - [x] REQ-11 `## Success Criteria` is the only criteria heading in standards, code, and store — delivered by f3563b3c, f5c9711b
 - [x] REQ-12 store loads and validates; superseded stored records rewritten with their tolerance removal — delivered by 4d23b916, f3563b3c, 3e06a913
-- [x] REQ-13 watch words only name current concepts, each listed in the audit — delivered by 9b7b3234, 4b83b804, 87866586, e17c9607, f5c9711b
+- [x] REQ-13 watch words only name current concepts, each listed in the audit — delivered by 9b7b3234, 4b83b804, 87866586, e17c9607, f5c9711b, 147180f6
 
 ### Key Decisions
 
@@ -24,6 +24,7 @@ Every superseded representation the audit found is gone: the code paths that acc
 - Stored records are rewritten by one-off tooling kept out of the repository. Each rewrite lands as tracker commits apart from code.
 - Five document references on non-`.md` paths carry no `format`, and current content detection reads them as markdown. They are outside 3e06a913 REQ-04 and are recorded in the audit.
 - The audit found the standards scan/fix self-tests still pinning `## Acceptance Criteria` as a negative fixture (added by f3563b3c). Under the deletion ruling, the fixture now uses `## Notes`, which proves the same current scoping property.
+- The published `ErrorResponse` schema declared a `success` flag and a singular `suggestion` that the serializer never writes. It now declares `details` and `suggestions`, and a test ties it to `JsonError` serialization (147180f6).
 - Record fidelity was confirmed with a binary built from the merged tree. The installed dogfood binary predates the strict gate-run comparison.
 
 ### Escalations
@@ -33,10 +34,11 @@ Every superseded representation the audit found is gone: the code paths that acc
 
 ### Issues Discovered During Execution
 
-None.
+- 147180f6 — Remaining removed-form test assertions and history comments are deleted (wave 5). Holistic review run 1 found removed-form assertions and history comments that the audit had not listed.
 
 ### Holistic Quality Notes
 
 - Reviewers repeatedly failed three defects: tests duplicating a property owned elsewhere (`@/inv/orthogonal-tests`), comments restating code or narrating history (`@/inv/essential-code-prose`), and incomplete sweeps. Each was fixed by rework within two rounds.
+- 147180f6 took six code-review rounds. Each round found further history comments or removed-artifact guards that the previous sweep missed. After the third failure the lead took over and ran an exhaustive comment triage plus a check for comments naming paths absent from the tree. The steward's brief reserves escalation for charter, criteria, and behaviour questions, so this was not escalated.
 - Every Codex worker ran without cargo (sandbox limit). For those tasks, Rust verification came only from the cargo-ci gate.
 - The installed `jit` binary is older than the merged code. Until `./scripts/install-jit.sh` runs, gates that call `jit validate` use the older, more lenient record-fidelity check.
