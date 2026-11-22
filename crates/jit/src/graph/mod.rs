@@ -191,6 +191,20 @@ impl<'a, Id: Eq + Hash> WalkBeyond<'a, Id> {
     }
 }
 
+/// A path longer than one edge from `source` to `target`: the witness that the
+/// graph implies the edge `source -> target`.
+pub(crate) fn implying_path<'a, Id, F>(
+    source: &'a Id,
+    target: &'a Id,
+    dependencies: impl Fn(&Id) -> F,
+) -> Option<Vec<Id>>
+where
+    Id: Clone + Eq + Hash,
+    F: IntoIterator<Item = &'a Id>,
+{
+    WalkBeyond::new(dependencies(source), &dependencies).path(source, target)
+}
+
 /// Effects in request order, over present adjacency in both directions.
 /// Targets must be distinct new edges with present endpoints.
 pub(crate) fn dependency_add_effects<'a, Id, F, R>(
@@ -1273,50 +1287,21 @@ mod tests {
             Ok(())
         }
 
-        /// Counterexamples to an implementation that ignores the source's
-        /// descendants, as `(masks, source, requested)` over two reduced graphs:
-        /// `u -> a -> b -> v` beside `p -> c -> d -> q` makes `u -> v` redundant;
-        /// `u -> a -> d -> q` beside `p -> c -> b -> v` leaves it valid.
-        const SINK_PATH_CASES: [([u32; 8], usize, u32); 2] = [
-            ([0, 1, 2, 0, 8, 16, 32, 4], 7, 1),
-            ([0, 1, 2, 4, 0, 16, 32, 64], 7, 1),
+        /// Counterexamples, as `(masks, source, requested)` over reduced graphs.
+        /// To ignoring the source's descendants: `u -> a -> b -> v` beside
+        /// `p -> c -> d -> q` makes `u -> v` redundant; `u -> a -> d -> q` beside
+        /// `p -> c -> b -> v` leaves it valid. To drawing a path through a skipped
+        /// request: given `b -> c -> d`, the batch `s -> d, c, b` writes only
+        /// `s -> b`, so both implying paths run through it.
+        const COUNTEREXAMPLES: [(&[u32], usize, u32); 3] = [
+            (&[0, 1, 2, 0, 8, 16, 32, 4], 7, 1),
+            (&[0, 1, 2, 4, 0, 16, 32, 64], 7, 1),
+            (&[0, 1, 2, 0], 3, 7),
         ];
-
-        /// Given `b -> c -> d`, the batch `s -> c, b, d` writes only `s -> b`, so
-        /// each implying path runs through `s -> b`, never a skipped request.
-        #[test]
-        fn test_dependency_add_effects_paths_use_only_published_edges() {
-            let [s, b, c, d] = ["s", "b", "c", "d"].map(String::from);
-            let node = |id: &String, deps: &[&String]| TestNode {
-                id: id.clone(),
-                deps: deps.iter().map(|dep| (*dep).clone()).collect(),
-            };
-            let nodes = [
-                node(&s, &[]),
-                node(&b, &[&c]),
-                node(&c, &[&d]),
-                node(&d, &[]),
-            ];
-            let graph = DependencyGraph::new(&nodes.iter().collect::<Vec<_>>());
-
-            let paths: Vec<_> = effects(&graph, &s, &[&c, &b, &d])
-                .into_iter()
-                .map(|effect| effect.unwrap().implied_by)
-                .collect();
-
-            assert_eq!(
-                paths,
-                [
-                    Some(vec![s.clone(), b.clone(), c.clone()]),
-                    None,
-                    Some(vec![s, b, c, d]),
-                ]
-            );
-        }
 
         #[test]
         fn test_dependency_add_matches_whole_graph_redundancy_and_exact_shadow_attribution() {
-            SINK_PATH_CASES
+            COUNTEREXAMPLES
                 .iter()
                 .try_for_each(|(masks, source, requested)| {
                     check_request(masks, *source, *requested)

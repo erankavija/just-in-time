@@ -11,7 +11,7 @@
 
 use crate::domain::identity::GateKey;
 use crate::domain::queries::{IssueIndex, IssueView};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use super::document::issue_document_directory;
 use super::template_expand::{
@@ -402,7 +402,7 @@ struct FreshTemplateDerivation {
     created_order: Vec<IssueId>,
     lease_targets: Vec<IssueId>,
     error_after_apply: Option<crate::errors::TransitionBlockedError>,
-    /// What the template's edge writes skipped and reduced, in write order.
+    /// What the template's edge writes skipped and reduced, over the published graph.
     edge_report: super::dependency::DependenciesAddResult,
 }
 
@@ -948,7 +948,8 @@ fn derive_fresh_template(
     prevalidate_captured_delta(template, delta, base.view())?;
     let mut candidate = IssueIndex::over(base.view());
     let mut lease_targets = Vec::new();
-    let mut edge_report = super::dependency::DependenciesAddResult::default();
+    let mut implied = Vec::new();
+    let mut reduced = BTreeSet::new();
 
     for (planned, id) in delta.creates.iter().zip(&created_order) {
         let mut issue = project_planned_issue(planned, id.clone());
@@ -984,8 +985,8 @@ fn derive_fresh_template(
             events,
             &mut lease_targets,
         )?;
-        edge_report.implied.extend(written.implied);
-        edge_report.reduced.extend(written.reduced);
+        implied.extend(written.implied.into_iter().map(|implied| implied.edge));
+        reduced.extend(written.reduced);
     }
     for edge in &delta.remove_edges {
         remove_captured_template_edge(
@@ -996,6 +997,7 @@ fn derive_fresh_template(
             &mut lease_targets,
         )?;
     }
+    let edge_report = report_template_edges(base.view(), candidate.view(), implied, reduced)?;
     for attachment in &delta.anchor_gates {
         let mut issue = candidate
             .get(&attachment.anchor_issue_id)
@@ -1142,6 +1144,44 @@ fn attach_captured_gates(
         }
     }
     Ok(())
+}
+
+/// The edge report of a completed application, stated over the published
+/// graph: each implied edge still unwritten, with its implying path there, and
+/// each edge present before the application that a reduction removed.
+fn report_template_edges(
+    before: IssueView<'_>,
+    after: IssueView<'_>,
+    implied: Vec<super::DependencyEdge>,
+    reduced: BTreeSet<super::DependencyEdge>,
+) -> Result<super::dependency::DependenciesAddResult> {
+    let has_edge = |view: IssueView<'_>, edge: &super::DependencyEdge| {
+        view.present_dependencies(&edge.from)
+            .any(|to| to == &edge.to)
+    };
+    let mut seen = BTreeSet::new();
+    let implied = implied
+        .into_iter()
+        .filter(|edge| !has_edge(after, edge) && seen.insert(edge.clone()))
+        .map(|edge| {
+            let path = after.implying_path(&edge.from, &edge.to).ok_or_else(|| {
+                anyhow!(
+                    "internal error: skipped template edge {} → {} is not implied by the applied graph",
+                    edge.from,
+                    edge.to
+                )
+            })?;
+            Ok(super::ImpliedDependency { edge, path })
+        })
+        .collect::<Result<_>>()?;
+    Ok(super::dependency::DependenciesAddResult {
+        implied,
+        reduced: reduced
+            .into_iter()
+            .filter(|edge| has_edge(before, edge) && !has_edge(after, edge))
+            .collect(),
+        ..Default::default()
+    })
 }
 
 fn add_captured_template_edge(

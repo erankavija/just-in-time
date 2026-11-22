@@ -1805,6 +1805,76 @@ applies_to  = ["epic"]
     assert_eq!(h.get_issue(&epic).dependencies, [breakdown]);
 }
 
+/// The report states the published graph: with internal edges `R → B → P` and
+/// anchor edges `C → B`, `C → P`, `C → R`, the skipped `C → P` is witnessed by
+/// `C → R → B → P`, and the template's own `C → B`, which the later `C → R`
+/// removes, is not reported as removed.
+#[test]
+fn test_apply_template_reports_paths_and_removals_over_the_published_graph() {
+    let toml = r#"
+[[template]]
+name        = "spine"
+applies_to  = ["epic"]
+  [[template.anchors]]
+  name = "container"
+  [[template.nodes]]
+  role        = "plan"
+  type        = "planning"
+  description = "Plan {container.title}."
+  [[template.nodes]]
+  role        = "break"
+  type        = "breakdown"
+  labels      = ["brackets:{container.short_id}"]
+  description = "Break down {container.title}."
+  depends_on  = ["plan"]
+  [[template.nodes]]
+  role        = "review"
+  type        = "planning"
+  description = "Review {container.title}."
+  depends_on  = ["break"]
+  [[template.anchor_edges]]
+  from = "container"
+  to   = "break"
+  [[template.anchor_edges]]
+  from = "container"
+  to   = "plan"
+  [[template.anchor_edges]]
+  from = "container"
+  to   = "review"
+"#;
+    let template = TemplateRegistry::from_toml_str(toml, &HIERARCHY)
+        .unwrap()
+        .get("spine")
+        .unwrap()
+        .clone();
+    let h = TestHarness::new();
+    let epic = create_epic(&h, "Spine epic");
+
+    let (result, _) = h
+        .executor
+        .templates()
+        .apply_template_with(&template, &epic, &container_binding(&epic), false)
+        .unwrap();
+
+    let role = |name: &str| result.created_node_ids_by_role[name].clone();
+    let [implied] = result.implied.as_slice() else {
+        panic!("expected one implied edge: {:?}", result.implied);
+    };
+    assert_eq!(
+        (&implied.edge.from, &implied.edge.to),
+        (&epic, &role("plan"))
+    );
+    assert_eq!(
+        implied.path,
+        [epic.clone(), role("review"), role("break"), role("plan")]
+    );
+    assert!(implied
+        .path
+        .windows(2)
+        .all(|step| h.get_issue(&step[0]).dependencies.contains(&step[1])));
+    assert!(result.reduced.is_empty(), "{:?}", result.reduced);
+}
+
 // === TSTA-02: the JSON apply-result output ===
 
 #[test]
