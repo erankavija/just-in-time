@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-3e06a913",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "5e41e5583fb8c2a49ff7454b839ff670cb29d485",
+  "completed_at": "2026-11-22T19:15:27.440167806Z",
+  "duration_ms": 79988,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The storage reference accurately and concisely covers the issue's documentation impact; no unresolved findings remain.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "3e06a913-187b-4e83-b6f2-0be88fdd58cd",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "a33dad0f-da81-41bc-9784-0bc53bc2a9bb",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T19:14:07.452073301Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "The configured hierarchy places `task` at maximum level 4, and the resolved DAG shows no children. This is a leaf review. Attribution uses the individually inspected, rename-aware patches of all six `jit:3e06a913` commits: `e542c547`, `1e0908b0`, `e46c269d`, `8aaccee3`, `81219321`, and `5e41e558`. Uncommitted changes were excluded.\n\n[The storage-format reference](/mnt/nvme/jit/agents/worktrees/agent-3e06a913/docs/reference/storage-format.md:269) accurately and concisely explains field absence and unknown-key handling. Its canonical placement and existing links provide sufficient discoverability; no additional documentation is required. Earlier wording findings remain resolved, and the latest review has no unresolved findings.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The storage reference accurately and concisely covers the issue's documentation impact; no unresolved findings remain.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

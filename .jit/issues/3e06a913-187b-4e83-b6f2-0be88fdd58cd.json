@@ -6,8 +6,9 @@
   "dependencies": [
     "68682e8b-7045-4631-a5e2-9050ff1b085b"
   ],
-  "description": "The issue record and the document reference keep tests and rustdoc that justify optional fields by records written before those fields existed. Each remaining optional field must document what its absence means today, and a stored record whose absence no current writer produces must be rewritten to the canonical shape.\n\n## Background\n\n- `crates/jit/src/domain/types.rs` holds three tests that load superseded shapes: `test_old_issue_file_without_timestamps_loads_and_roundtrips`, `test_issue_loads_legacy_offset_timestamp`, and `test_document_reference_backward_compatibility`. The offset test pins the RFC 3339 parser; no jit code special-cases a `+00:00` offset.\n- The rustdoc of `first_ready_at`, `claimed_at`, and `done_at` justifies absence by issues \"predating this field\" and says old issue files round-trip unchanged. The `content_format` rustdoc says existing files without the field are not rewritten. `DocumentReference.format` states no meaning for its absence. The rustdoc of the issue `description` field says \"acceptance criteria\".\n- The lifecycle timestamps stay optional; absence means the issue has not reached that milestone. Which absences a current writer can produce is not yet verified. In this repository's store, issue `0ab468ba` is done and carries none of the three timestamps, 158 done issues lack `first_ready_at`, and 122 claimed-or-later issues lack `claimed_at`.\n- Absence of `content_format` means the issue inherits the configured default (`[validation].content_format`). Absence of `DocumentReference.format` means no format adapter recognised the file (`crates/jit/src/commands/document.rs`). Of the 56 stored document references without `format`, 23 point at `.md` files that detection types as markdown; the other 33 point at files no adapter recognises.\n- `docs/reference/storage-format.md` describes the issue and document-reference fields, and its Compatibility paragraph justifies read tolerance by records that older binaries wrote. Ignoring unknown keys on read is cross-version behaviour and stays.\n\n## Success Criteria\n\n- [hard] REQ-01: The three superseded-shape tests in `domain/types.rs` are deleted; a current property one of them solely owns survives in a test named for, and asserting, that property.\n- [hard] REQ-02: The rustdoc of `first_ready_at`, `claimed_at`, `done_at`, `content_format`, and `DocumentReference.format` states the current meaning of the field's absence and mentions no earlier record, field history, or migration; for each lifecycle timestamp it names the states in which current writers leave it unset.\n- [hard] REQ-03: The rustdoc of the issue `description` field says \"success criteria\".\n- [hard] REQ-04: Each stored issue whose lifecycle-timestamp absence no current writer produces carries the value its event log records, and each stored `.md` document reference carries the format that detection yields.\n- [hard] REQ-05: The storage-format reference describes the issue and document-reference fields by their current meaning, and its compatibility paragraph keeps unknown-key tolerance without justifying it by old records.\n- [hard] REQ-06: The store loads, and whole-repository validation passes on the rewritten records.\n\n## Notes\n\nStored records are rewritten by one-off tooling kept outside the repository, so no committed script converts stored data. The tooling reproduces the writer's serialization, so record fidelity holds on every rewritten file. It runs against this change's own worktree data root while no jit process writes to it, re-checks each file's bytes before replacing it, writes each file atomically (temporary file, then rename), and ends with whole-repository validation. Rewritten tracker files land apart from code changes, and only after a rebase onto current main with the tooling re-run for any record added since. A stored record whose absence no current writer produces, and whose event log holds no value for it, is reported as a blocking finding instead of receiving an invented value.\n",
+  "description": "The issue record and the document reference keep tests and rustdoc that justify optional fields by records written before those fields existed. Each remaining optional field must document what its absence means today, and a stored record whose absence no current writer produces must be rewritten to the canonical shape.\n\n## Background\n\n- `crates/jit/src/domain/types.rs` holds three tests that load superseded shapes: `test_old_issue_file_without_timestamps_loads_and_roundtrips`, `test_issue_loads_legacy_offset_timestamp`, and `test_document_reference_backward_compatibility`. The offset test pins the RFC 3339 parser; no jit code special-cases a `+00:00` offset.\n- The rustdoc of `first_ready_at`, `claimed_at`, and `done_at` justifies absence by issues \"predating this field\" and says old issue files round-trip unchanged. The `content_format` rustdoc says existing files without the field are not rewritten. `DocumentReference.format` states no meaning for its absence. The rustdoc of the issue `description` field says \"acceptance criteria\".\n- The lifecycle timestamps stay optional; absence means the issue has not reached that milestone. Which absences a current writer can produce is not yet verified. In this repository's store, issue `0ab468ba` is done and carries none of the three timestamps, 158 done issues lack `first_ready_at`, and 122 claimed-or-later issues lack `claimed_at`.\n- Absence of `content_format` means the issue inherits the configured default (`[validation].content_format`). Absence of `DocumentReference.format` means no format adapter recognised the file (`crates/jit/src/commands/document.rs`). Of the 56 stored document references without `format`, 23 point at `.md` files that detection types as markdown; the other 33 point at files no adapter recognises.\n- `docs/reference/storage-format.md` describes the issue and document-reference fields, and its Compatibility paragraph justifies read tolerance by records that older binaries wrote. Ignoring unknown keys on read is cross-version behaviour and stays.\n\n## Success Criteria\n\n- [hard] REQ-01: The three superseded-shape tests in `domain/types.rs` are deleted; a current property one of them solely owns survives in a test named for, and asserting, that property.\n- [hard] REQ-02: The rustdoc of `first_ready_at`, `claimed_at`, `done_at`, `content_format`, and `DocumentReference.format` states the current meaning of the field's absence and mentions no earlier record, field history, or migration; for each lifecycle timestamp it names the states in which current writers leave it unset.\n- [hard] REQ-03: The rustdoc of the issue `description` field says \"success criteria\".\n- [hard] REQ-04: Each stored issue whose lifecycle-timestamp absence no current writer produces carries the value its event log records, and each stored `.md` document reference carries the format that detection yields.\n- [hard] REQ-05: The storage-format reference describes the issue and document-reference fields by their current meaning, and its compatibility paragraph keeps unknown-key tolerance without justifying it by old records.\n- [hard] REQ-06: The store loads, and whole-repository validation passes on the rewritten records.\n\n## Notes\n\nStored records are rewritten by one-off tooling kept outside the repository, so no committed script converts stored data. The tooling reproduces the writer's serialization, so record fidelity holds on every rewritten file. It runs against this change's own worktree data root while no jit process writes to it, re-checks each file's bytes before replacing it, writes each file atomically (temporary file, then rename), and ends with whole-repository validation. Rewritten tracker files land apart from code changes, and only after a rebase onto current main with the tooling re-run for any record added since. A stored record whose absence no current writer produces, and whose event log holds no value for it, is reported as a blocking finding instead of receiving an invented value.\n\n\nOwner ruling on the blocking finding: 21 terminal records carried an assignee with no `claimed_at` and no recorded claim or assignment. Their assignee is cleared, so each record's absent `claimed_at` is the never-assigned shape current writers produce, and no `claimed_at` is invented. The cutover audit (`.jit/docs/ae92b6fe-canonical-cutover/audit.md`) lists each id with its former assignee.",
   "documents": [],
+  "done_at": "2026-11-22T19:22:42.211108886Z",
   "first_ready_at": "2026-11-22T15:49:31.482818305Z",
   "gates_required": [
     "cargo-ci",
@@ -18,33 +19,33 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "c33d5240-9fb3-4fb9-a989-5295cd5429cc",
+      "run_id": "ea073158-5bca-4fc8-a75f-c72366bef6c3",
       "status": "passed",
-      "updated_at": "2026-11-22T16:13:56.684613306Z",
+      "updated_at": "2026-11-22T19:14:06.218780558Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "9130d887-ba2e-4c2c-8379-4fde2b6ec67c",
-      "status": "failed",
-      "updated_at": "2026-11-22T16:16:44.733792585Z",
+      "run_id": "63f4d7b2-8aaf-440e-9a64-f1c3f37bfb92",
+      "status": "passed",
+      "updated_at": "2026-11-22T19:22:42.104329323Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
-      "run_id": "37dd231d-c854-4080-8eea-bd37a19a6e4a",
+      "run_id": "a33dad0f-da81-41bc-9784-0bc53bc2a9bb",
       "status": "passed",
-      "updated_at": "2026-11-22T16:21:24.246234042Z",
+      "updated_at": "2026-11-22T19:15:27.443384684Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "190cf063-d109-4b66-abcd-812115b6897c",
+      "run_id": "5587663b-9189-496c-aa84-2f9d8da943a1",
       "status": "passed",
-      "updated_at": "2026-11-22T16:11:15.278684411Z",
+      "updated_at": "2026-11-22T19:14:07.326686854Z",
       "updated_by": "auto:executor"
     },
     "repo-validate": {
-      "run_id": "9a3005a3-d9c3-4a88-b25e-277a0a77d3c4",
+      "run_id": "2f71de35-4ffe-4ead-b523-62beff2d011e",
       "status": "passed",
-      "updated_at": "2026-11-22T16:11:14.057476747Z",
+      "updated_at": "2026-11-22T19:12:19.940923324Z",
       "updated_by": "auto:executor"
     }
   },
@@ -64,7 +65,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Issue and document-reference records state the current meaning of each absent field",
-  "updated_at": "2026-11-22T16:21:24.246234042Z"
+  "updated_at": "2026-11-22T19:22:42.211108886Z"
 }

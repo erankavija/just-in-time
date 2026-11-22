@@ -1,0 +1,41 @@
+{
+  "branch": "worktree-agent-3e06a913",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "5e41e5583fb8c2a49ff7454b839ff670cb29d485",
+  "completed_at": "2026-11-22T19:19:06.399761399Z",
+  "duration_ms": 218830,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": ".jit/issues/0af646d5-1adc-4518-8697-b36eefdeba40.json",
+        "id": "F1",
+        "line": 2,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/3e06a913/requirement/REQ-04"
+        ],
+        "severity": "medium",
+        "summary": "Clearing 21 known assignees does not resolve their missing first-assignment evidence; restore the assignees and retain the blocking evidence gap until resolved."
+      }
+    ],
+    "summary": "The prior claim-evidence gap remains unresolved; the follow-up instead clears 21 known assignees.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "3e06a913-187b-4e83-b6f2-0be88fdd58cd",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "b50f893b-12c6-450e-9fee-fc777c54ef6a",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T19:15:27.569677636Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 6377 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-3e06a913\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a204af-4f7b-7b61-9bc8-fbec1dc1bb3d\n--------\nuser\n--- 6364 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:3e06a913` commits `e542c547`, `1e0908b0`, `e46c269d`, `8aaccee3`, `81219321`, `5e41e558`; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`\nResolved items: @/inv/canonical-cutover, @/inv/essential-code-prose, @/inv/orthogonal-tests, @/inv/shared-test-contracts, @/inv/semantic-test-assertions, @/inv/atomic-writes, @/inv/derived-state-coherence, @/inv/event-log → `.jit/invariants.toml`; @/gate/jit-validate, @/gate/repo-validate → `.jit/gates.toml`; @/issue/3e06a913/requirement/REQ-01, @/issue/3e06a913/requirement/REQ-02, @/issue/3e06a913/requirement/REQ-03, @/issue/3e06a913/requirement/REQ-04, @/issue/3e06a913/requirement/REQ-05, @/issue/3e06a913/requirement/REQ-06 → context issue description; @/issue/ae92b6fe/requirement/REQ-02, @/issue/ae92b6fe/requirement/REQ-03, @/issue/ae92b6fe/requirement/REQ-11, @/issue/ae92b6fe/requirement/REQ-12, @/issue/ae92b6fe/requirement/REQ-13 → `.jit/issues/ae92b6fe-db63-411a-a232-c3b3dc76a57c.json`.\nGate evidence: cargo-ci passed (exit 0, 2026-11-22T19:12:20.253151370Z); doc-review passed (exit 0, 2026-11-22T19:14:07.452073301Z); docs-mechanical passed (exit 0, 2026-11-22T19:14:06.422827684Z); repo-validate passed (exit 0, 2026-11-22T19:12:16.935712209Z). Supplied ancestry confirms all four runs cover all six attributable commits.\nTruncation recovery: Re-read `1e0908b0` patches by filename groups, `plan.md` in bounded ranges, and affected constructor/search excerpts separately; historical stderr omissions are outside the current-behavior review.\n\n1. **F1 — medium, blocking, issue-impact:** Clearing 21 known assignees does not resolve the prior missing-claim-evidence finding. For example, [.jit/issues/0af646d5-1adc-4518-8697-b36eefdeba40.json:2](/mnt/nvme/jit/agents/worktrees/agent-3e06a913/.jit/issues/0af646d5-1adc-4518-8697-b36eefdeba40.json:2) replaces `agent:claude-1` with `null` while leaving `claimed_at` absent. All 21 records lack assignment events. Current writers preserve the first claim timestamp through unassignment (`crates/jit/src/repository_state/mutation.rs:732`), so clearing the assignee cannot establish “never assigned.” REQ-04 and the issue’s Notes require missing evidence to remain blocking. Restore the known assignees and retain the unresolved evidence gap until assignment evidence or an explicit owner decision resolves it.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"The prior claim-evidence gap remains unresolved; the follow-up instead clears 21 known assignees.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Clearing 21 known assignees does not resolve their missing first-assignment evidence; restore the assignees and retain the blocking evidence gap until resolved.\",\"file\":\".jit/issues/0af646d5-1adc-4518-8697-b36eefdeba40.json\",\"line\":2,\"references\":[\"@/issue/3e06a913/requirement/REQ-04\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
