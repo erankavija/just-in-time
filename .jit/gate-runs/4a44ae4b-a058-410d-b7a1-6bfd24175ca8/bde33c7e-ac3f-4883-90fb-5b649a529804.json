@@ -1,0 +1,67 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "ee3b5ad41d0020394cf95018ac6e2fb9e6b5cb5e",
+  "completed_at": "2026-11-22T15:44:48.187921251Z",
+  "duration_ms": 301880,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/schema.rs",
+        "id": "F1",
+        "line": 1038,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/orthogonal-tests"
+        ],
+        "severity": "high",
+        "summary": "Deleting --divergence leaves the schema test requiring that flag; extend removed-surface-guards and preserve hidden-item coverage with a synthetic fixture."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/tests/cli_repo_workflow/profile_acceptance_tests.rs",
+        "id": "F2",
+        "line": 860,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/ae92b6fe/requirement/REQ-02",
+          "@/inv/canonical-cutover"
+        ],
+        "severity": "medium",
+        "summary": "The manifest omits removed-profile command and response-key absence assertions; merge their removal into removed-surface-guards while preserving positive checks."
+      },
+      {
+        "disposition": "advisory",
+        "file": ".jit/docs/ae92b6fe-canonical-cutover/plan.md",
+        "id": "F3",
+        "line": 156,
+        "origin": "issue-impact",
+        "references": [
+          "@/charter/D-30",
+          "@/issue/ae92b6fe/requirement/REQ-06"
+        ],
+        "severity": "low",
+        "summary": "The claims-procedure task retains a pending decision and an alternative migration boundary inconsistent with container scope; replace the conditional Notes with the settled outcome."
+      }
+    ],
+    "summary": "Twelve worker-sized tasks pass structural validation, but removed-surface coverage omits a failing schema-test dependency and retired-profile assertions.",
+    "verdict": "fail"
+  },
+  "gate_key": "plan-review",
+  "issue_id": "4a44ae4b-a058-410d-b7a1-6bfd24175ca8",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "bde33c7e-ac3f-4883-90fb-5b649a529804",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T15:39:46.307654789Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 11765 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a203e9-d79d-7ce0-a42d-11ed00e9546e\n--------\nuser\n--- 11752 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Manifest: **12 issues**, unchanged from the initial committed manifest (**Δ0**). No prior gate-round comparison is available because `run_history` is empty.\n\nValidation passed with warnings denied, all container criteria and declared sources required, renderer `--check`, and native batch-create dry run. The graph is acyclic; all five contracts are plan-fixed with no producers.\n\n| Key | Coherent change | Observable test boundary | Footprint credible | One focused implementation/review cycle | Not a chain link | Result |\n|---|---|---|---|---|---|---|\n| issue-record-absence-meanings | Issue records | Domain tests, store validation | Yes; uncertainty disclosed | Yes | Yes | Fits |\n| gate-run-required-fields | Gate-run decoding | Decode and fidelity tests | Yes | Yes | Yes | Fits |\n| unstructured-gate-run-wording | Checker-context wording | Compaction tests | Yes | Yes | Yes | Fits |\n| container-label-short-id | Container resolution | Unit tests and proptests | Yes | Yes | Yes | Fits |\n| template-bracket-branch-removal | Template branch removal | Template tests | Yes | Yes | Yes | Fits |\n| removed-surface-guards | Removed input surfaces | CLI and schema tests | Incomplete; F1–F2 | Yes after correction | Yes | Fits sizing |\n| item-address-guard-tests | Address tests and prose | Item and drift tests | Yes | Yes | Yes | Fits |\n| rule-prose-current | Rule prose | Validation output comparison | Yes | Yes | Yes | Fits |\n| dangling-dependency-fixture-prose | Fixtures and current behavior | Issue/output tests | Yes | Yes | Yes | Fits |\n| single-criteria-heading | Criteria-heading cutover | Standards self-tests | Yes | Yes | Yes | Fits |\n| scripts-docs-sweep | Documentation cleanup | Mechanical checks | Yes; decision caveat F3 | Yes | Yes | Fits |\n| cutover-audit | Merged-result audit | Store and workspace scans | Yes | Yes | Yes | Fits |\n\n1. **F1 — Blocking, issue-impact, high: removing `--divergence` leaves a failing schema test.** [schema.rs:1038](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/schema.rs:1038) explicitly requires `validate --divergence` to exist. The `removed-surface-guards` footprint omits this file ([breakdown.json:329](/home/vkaskivuo/Projects/just-in-time/.jit/docs/ae92b6fe-canonical-cutover/breakdown.json:329)). Implementing its declared deletion therefore breaks the test suite. **Correction:** extend that existing task to include `schema.rs`; replace the retired-flag dependency with a synthetic Clap fixture proving hidden-item filtering. Preserve the current schema property without retaining a test of the removed flag.\n\n2. **F2 — Blocking, issue-impact, medium: the deletion inventory misses removed-profile assertions.** [profile_acceptance_tests.rs:860](/home/vkaskivuo/Projects/just-in-time/crates/jit/tests/cli_repo_workflow/profile_acceptance_tests.rs:860) asserts that four removed commands and the removed top-level result key are absent. Neither the investigation nor the manifest assigns these assertions to a task. They would survive despite the settled `superseded-test-deletion` contract ([plan.md:42](/home/vkaskivuo/Projects/just-in-time/.jit/docs/ae92b6fe-canonical-cutover/plan.md:42)). **Correction:** add this file and these assertions to `removed-surface-guards`; remove the negative assertions while preserving the positive aggregate-result checks. Update the investigation and regenerate the overview.\n\n3. **F3 — Advisory, issue-impact, low: the claims-procedure outcome remains conditional.** [plan.md:156](/home/vkaskivuo/Projects/just-in-time/.jit/docs/ae92b6fe-canonical-cutover/plan.md:156) records a pending steward ruling. The task’s primary criteria amend D-30, but its alternative retains a migration boundary, contrary to the container’s explicit exclusion. Current [D-30:592](/home/vkaskivuo/Projects/just-in-time/dev/vision/9db27a3a-charter.md:592) still mandates the procedure. **Correction:** replace the task’s conditional Notes with the settled outcome and matching criterion before assignment. The primary implementation path already accounts for amending the charter, so this uncertainty alone does not block the review.\n\nTotal findings: 3\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Twelve worker-sized tasks pass structural validation, but removed-surface coverage omits a failing schema-test dependency and retired-profile assertions.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Deleting --divergence leaves the schema test requiring that flag; extend removed-surface-guards and preserve hidden-item coverage with a synthetic fixture.\",\"file\":\"crates/jit/src/schema.rs\",\"line\":1038,\"references\":[\"@/inv/orthogonal-tests\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The manifest omits removed-profile command and response-key absence assertions; merge their removal into removed-surface-guards while preserving positive checks.\",\"file\":\"crates/jit/tests/cli_repo_workflow/profile_acceptance_tests.rs\",\"line\":860,\"references\":[\"@/issue/ae92b6fe/requirement/REQ-02\",\"@/inv/canonical-cutover\"]},{\"id\":\"F3\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"The claims-procedure task retains a pending decision and an alternative migration boundary inconsistent with container scope; replace the conditional Notes with the settled outcome.\",\"file\":\".jit/docs/ae92b6fe-canonical-cutover/plan.md\",\"line\":156,\"references\":[\"@/charter/D-30\",\"@/issue/ae92b6fe/requirement/REQ-06\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

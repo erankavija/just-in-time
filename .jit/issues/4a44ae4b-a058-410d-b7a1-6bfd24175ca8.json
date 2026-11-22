@@ -34,9 +34,10 @@
   ],
   "gates_status": {
     "plan-review": {
-      "status": "pending",
-      "updated_at": "2026-11-22T15:04:05.901112174Z",
-      "updated_by": null
+      "run_id": "bde33c7e-ac3f-4883-90fb-5b649a529804",
+      "status": "failed",
+      "updated_at": "2026-11-22T15:44:48.196598890Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "4a44ae4b-a058-410d-b7a1-6bfd24175ca8",
@@ -50,5 +51,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "planning: Superseded representations and the tests that pin them are removed",
-  "updated_at": "2026-11-22T15:27:37.627417343Z"
+  "updated_at": "2026-11-22T15:44:48.196598890Z"
 }
