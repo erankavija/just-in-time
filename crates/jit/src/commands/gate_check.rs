@@ -1816,6 +1816,13 @@ impl NamedGateRun {
     }
 }
 
+/// A selected gate's run or never-run status from the same issue observation.
+#[derive(Debug)]
+pub enum GateRunProjection {
+    Named(NamedGateRun),
+    NeverRun(GateStatus),
+}
+
 /// Each gate's latest run on one issue, from
 /// [`GateOps::get_last_gate_runs_for_issue`], in gate order.
 #[derive(Debug, Default)]
@@ -1830,6 +1837,29 @@ pub struct LatestGateRuns {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
+    fn projected_gate_runs<'a>(
+        &self,
+        issue: &Issue,
+        keys: impl IntoIterator<Item = &'a GateKey>,
+    ) -> Result<Vec<(GateKey, GateRunProjection)>> {
+        keys.into_iter()
+            .map(|key| {
+                let projection = self.projected_gate_run(issue, key)?.map_or_else(
+                    || {
+                        GateRunProjection::NeverRun(
+                            issue
+                                .gates_status
+                                .get(key)
+                                .map_or(GateStatus::Pending, |state| state.status),
+                        )
+                    },
+                    GateRunProjection::Named,
+                );
+                Ok((key.clone(), projection))
+            })
+            .collect()
+    }
+
     /// Load the run `issue`'s recorded status for `gate_key` names.
     fn projected_gate_run(
         &self,
@@ -1968,6 +1998,17 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> GateOps<'_, S> {
+    /// Project only `key`, or all required gates in stored order, from one issue load.
+    pub fn get_selected_gate_runs(
+        &self,
+        issue_id: &IssueId,
+        key: Option<&GateKey>,
+    ) -> Result<Vec<(GateKey, GateRunProjection)>> {
+        let issue = self.exec.storage.load_issue(issue_id)?;
+        let keys = key.map_or(issue.gates_required.as_slice(), std::slice::from_ref);
+        self.exec.projected_gate_runs(&issue, keys)
+    }
+
     /// Load the run named by every gate state, without listing run history.
     ///
     /// Registered required gates come first on priority ties; unregistered
@@ -1977,8 +2018,17 @@ impl<S: IssueStore> GateOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        let full_id = issue_id.clone();
-        let issue = self.exec.storage.load_issue(&full_id)?;
+        let issue = self.exec.storage.load_issue(issue_id)?;
+        self.get_last_gate_runs_for_loaded_issue(&issue)
+    }
+
+    pub(super) fn get_last_gate_runs_for_loaded_issue(
+        &self,
+        issue: &Issue,
+    ) -> Result<LatestGateRuns>
+    where
+        S: crate::storage::RepositoryStateStore,
+    {
         let declarations = self.exec.captured_declarations()?;
         let registry = declarations.gates();
 
@@ -1998,18 +2048,25 @@ impl<S: IssueStore> GateOps<'_, S> {
             (priority.is_none(), priority)
         });
 
-        gates
+        Ok(self
+            .exec
+            .projected_gate_runs(issue, gates)?
             .into_iter()
-            .try_fold(LatestGateRuns::default(), |mut runs, gate_key| {
-                match self.exec.projected_gate_run(&issue, gate_key)? {
-                    Some(NamedGateRun::Recorded(run)) => runs.recorded.push(*run),
-                    Some(NamedGateRun::Absent { run_id, .. }) => {
-                        runs.absent.push((gate_key.clone(), run_id))
+            .fold(
+                LatestGateRuns::default(),
+                |mut runs, (gate_key, projection)| {
+                    match projection {
+                        GateRunProjection::Named(NamedGateRun::Recorded(run)) => {
+                            runs.recorded.push(*run)
+                        }
+                        GateRunProjection::Named(NamedGateRun::Absent { run_id, .. }) => {
+                            runs.absent.push((gate_key, run_id))
+                        }
+                        GateRunProjection::NeverRun(_) => runs.not_run.push(gate_key),
                     }
-                    None => runs.not_run.push(gate_key.clone()),
-                }
-                Ok(runs)
-            })
+                    runs
+                },
+            ))
     }
 }
 

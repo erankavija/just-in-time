@@ -69,7 +69,7 @@ fn test_gate_evaluate_allows_nested_mutating_jit() {
         .run_json(["gate", "status", &issue_id, "nested-mut"])
         .unwrap();
     assert_eq!(
-        json["status"], "passed",
+        json["results"][0]["status"], "passed",
         "gate must be recorded as passed: {json}"
     );
 }

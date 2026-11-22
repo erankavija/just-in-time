@@ -5,18 +5,15 @@ use super::{
     HandlerResult, HandlerStore, Outcome,
 };
 use crate::cli::GateCommands;
-use crate::commands::GateStatusArgumentsTransposedError;
-use crate::commands::NamedGateRun;
+use crate::commands::{GateRunProjection, GateStatusArgumentsTransposedError, NamedGateRun};
 use crate::domain::identity::{GateKey, GateRunId, IssueId};
 use crate::domain::{GateRunStatus, GateStatus};
 use crate::errors::InvalidArgumentError;
 use crate::output::gate::{
     ForIssue, GateAddResponse, GateEvaluateResponse, GateFailResponse, GateNeverRun, GateRunAbsent,
-    GateStatusOutput,
+    GateRunEntry, GateStatusOutput,
 };
-use crate::output::{
-    GateFindingsResponse, GateFlatReportResponse, GateRunHistoryResponse, GateRunSummary,
-};
+use crate::output::{GateFindingsResponse, GateFlatReportResponse, GateRunHistoryResponse};
 use std::str::FromStr;
 
 fn add<S: HandlerStore>(
@@ -93,6 +90,21 @@ fn absent_run(
     Outcome::success_with(GateStatusOutput::Absent(absent), message)
 }
 
+fn gate_runs(issue_id: IssueId, runs: Vec<GateRunEntry>) -> Outcome<GateStatusOutput> {
+    let message = count_message(
+        runs.len(),
+        "",
+        &format!(" gate result(s) listed for issue {issue_id}"),
+    );
+    Outcome::success_with(
+        GateStatusOutput::Runs(ForIssue {
+            issue_id,
+            response: GateRunHistoryResponse::new(runs),
+        }),
+        message,
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 fn gate_status<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
@@ -150,18 +162,9 @@ fn gate_status<S: HandlerStore>(
             .into_iter()
             .filter(|run| wanted.is_none_or(|status| run.status == status))
             .take(limit.unwrap_or(usize::MAX))
-            .map(|run| GateRunSummary::full(&run))
+            .map(|run| GateRunEntry::recorded(&run))
             .collect::<Vec<_>>();
-        let message = count_message(
-            runs.len(),
-            "",
-            &format!(" gate run(s) listed for issue {issue_id}"),
-        );
-        let history = GateStatusOutput::History(ForIssue {
-            issue_id,
-            response: GateRunHistoryResponse::new(runs),
-        });
-        return Ok(Outcome::success_with(history, message));
+        return Ok(gate_runs(issue_id, runs));
     }
     if findings || flat {
         let key = resolve_gate_key_for(gate_key, gate_flag, "gate status")?;
@@ -184,20 +187,35 @@ fn gate_status<S: HandlerStore>(
             .into(),
         });
     }
-    let key = resolve_gate_key(gate_key, gate_flag, "gate status")?;
-    let issue_id = resolve_status_issue(ctx, &id, &key)?;
-    let key: GateKey = key.parse()?;
-    Ok(match gates.get_last_gate_run(&issue_id, &key)? {
-        None => never_run(key, issue_id),
-        Some(NamedGateRun::Absent { run_id, status }) => absent_run(key, issue_id, status, run_id),
-        Some(NamedGateRun::Recorded(run)) => {
-            let message = format!("Gate '{key}': {}", run.status);
-            Outcome::success_with(
-                GateStatusOutput::Latest(Box::new(GateRunSummary::full(&run))),
-                message,
-            )
-        }
-    })
+    let key = match (gate_key, gate_flag) {
+        (None, None) => None,
+        (positional, flag) => Some(resolve_gate_key(positional, flag, "gate status")?),
+    };
+    let issue_id = match key.as_deref() {
+        Some(key) => resolve_status_issue(ctx, &id, key)?,
+        None => resolve_issue(ctx.executor, &id)?,
+    };
+    let key = key.map(|key| key.parse::<GateKey>()).transpose()?;
+    let runs = gates
+        .get_selected_gate_runs(&issue_id, key.as_ref())?
+        .into_iter()
+        .map(|(key, projection)| match projection {
+            GateRunProjection::Named(NamedGateRun::Recorded(run)) => GateRunEntry::recorded(&run),
+            GateRunProjection::Named(NamedGateRun::Absent { run_id, status }) => {
+                GateRunEntry::Unrecorded {
+                    key,
+                    status,
+                    run_id: Some(run_id),
+                }
+            }
+            GateRunProjection::NeverRun(status) => GateRunEntry::Unrecorded {
+                key,
+                status,
+                run_id: None,
+            },
+        })
+        .collect();
+    Ok(gate_runs(issue_id, runs))
 }
 
 fn evaluate<S: HandlerStore>(
@@ -232,8 +250,8 @@ command_group! {
     leaves: {
         "gate_add" => GateCommands::Add { id, gate_keys } => add(id, gate_keys) -> GateAddResponse,
         "gate_status" => GateCommands::Status { id, gate_key, gate_flag, all, limit, status, stdout, stderr, tail, findings } => gate_status(id, gate_key, gate_flag, all, limit, status, stdout, stderr, tail, findings) -> GateStatusOutput
-            as union [GateRunSummary, GateRunHistoryResponse, GateFlatReportResponse, GateFindingsResponse, GateNeverRun, GateRunAbsent]
-            "Default shape: the gate's latest run. With --all or --limit: the count-wrapped run history. With --stdout, --stderr or --tail: the stored report text. With --findings: the structured findings and verdict. GateNeverRun when the selected gate has not run. GateRunAbsent when its state names a run whose record is absent.",
+            as union [GateRunHistoryResponse, GateFlatReportResponse, GateFindingsResponse, GateNeverRun, GateRunAbsent]
+            "Default and history views share the count/message/results envelope. Default selects the state-named run for each required gate, in required order, or one gate when keyed. Entries without records carry key/status and run_id for absent records. With --all or --limit: newest-first history. Flat-output and findings views require a key; GateNeverRun and GateRunAbsent describe their missing records.",
         "gate_evaluate" => GateCommands::Evaluate { id, gate_key, gate_flag, by, force } => evaluate(id, gate_key, gate_flag, by, force)
             raises [GateFailed, Blocked, ValidationFailed, RetryableConflict] -> GateEvaluateResponse,
         "gate_fail" => GateCommands::Fail { id, gate_key, by } => fail(id, gate_key, by) -> GateFailResponse,
@@ -339,26 +357,113 @@ mod tests {
 
         assert_eq!(status, ExitCode::Success.into(), "{printed}");
         assert_eq!(
-            printed["status"],
+            printed["results"][0]["status"],
             serde_json::to_value(issue.gates_status[&"tests".parse::<GateKey>().unwrap()].status)
                 .unwrap()
         );
-        assert_eq!(printed["absent_run_id"], absent.as_str());
+        assert_eq!(printed["results"][0]["run_id"], absent.as_str());
     }
 
     #[test]
-    fn test_dispatch_status_of_a_gate_never_run_prints_a_typed_object_with_the_explanation() {
+    fn test_dispatch_status_without_a_run_reports_the_stored_state() {
         let (executor, id) = requiring_manual_gate();
+        let mut issue = executor.issues().show_issue(&id.parse().unwrap()).unwrap();
+        for gate_status in [GateStatus::Pending, GateStatus::Failed, GateStatus::Passed] {
+            issue
+                .gates_status
+                .get_mut(&"tests".parse::<GateKey>().unwrap())
+                .unwrap()
+                .status = gate_status;
+            seed_issue(executor.storage(), issue.clone());
 
-        let (status, printed) = run(&executor, status_args(&id, Some("tests"))).unwrap();
+            let (status, printed) = run(&executor, status_args(&id, Some("tests"))).unwrap();
 
-        assert_eq!(status, ExitCode::Success.into());
-        assert_eq!(printed["key"], "tests");
-        assert_eq!(printed["issue_id"], id);
-        assert!(printed["message"]
-            .as_str()
+            assert_eq!(status, ExitCode::Success.into());
+            assert_eq!(
+                printed["results"],
+                serde_json::json!([{"key": "tests", "status": gate_status}])
+            );
+        }
+    }
+
+    #[test]
+    fn test_dispatch_status_selects_required_gates_in_stored_order_including_unregistered_gates() {
+        let (executor, id) = requiring_manual_gate();
+        executor
+            .gates()
+            .pass_gate(
+                &id.parse().unwrap(),
+                &"tests".parse().unwrap(),
+                Some("human:reviewer".into()),
+                false,
+            )
+            .unwrap();
+        let mut issue = executor.issues().show_issue(&id.parse().unwrap()).unwrap();
+        let recorded_run = executor
+            .gates()
+            .get_last_gate_run(&issue.id, &"tests".parse().unwrap())
             .unwrap()
-            .contains("has not been run yet"));
+            .unwrap()
+            .into_recorded()
+            .unwrap();
+        let mut extra = issue.gates_status[&"tests".parse::<GateKey>().unwrap()].clone();
+        let absent = crate::test_utils::gate_run_id(200);
+        extra.run_id = Some(absent.clone());
+        extra.status = GateStatus::Failed;
+        issue
+            .gates_status
+            .insert("absent".parse().unwrap(), extra.clone());
+        issue
+            .gates_status
+            .insert("state-only".parse().unwrap(), extra);
+        issue.gates_required = ["unregistered", "tests", "absent"]
+            .map(|key| key.parse().unwrap())
+            .to_vec();
+        seed_issue(executor.storage(), issue);
+
+        let (_, printed) = run(&executor, status_args(&id, None)).unwrap();
+
+        assert_eq!(
+            printed["results"],
+            serde_json::json!([
+                {"key": "unregistered", "status": "pending"},
+                crate::output::GateRunSummary::full(&recorded_run),
+                {"key": "absent", "status": "failed", "run_id": absent},
+            ])
+        );
+    }
+
+    #[test]
+    fn test_dispatch_status_with_a_key_does_not_read_an_unselected_gate_record() {
+        let (executor, id) = requiring_manual_gate();
+        let mut issue = executor.issues().show_issue(&id.parse().unwrap()).unwrap();
+        let other: GateKey = "other".parse().unwrap();
+        let run_id = crate::test_utils::gate_run_id(201);
+        executor.storage().add_data_file(
+            crate::repository_state::VirtualPath::gate_run_record(&issue.id, &run_id)
+                .relative()
+                .as_path(),
+            "malformed record",
+        );
+        issue.gates_required.push(other.clone());
+        issue.gates_status.insert(
+            other,
+            crate::domain::GateState {
+                status: GateStatus::Failed,
+                run_id: Some(run_id),
+                updated_by: None,
+                updated_at: issue.updated_at,
+            },
+        );
+        seed_issue(executor.storage(), issue);
+
+        let (_, printed) = run(&executor, status_args(&id, Some("tests"))).unwrap();
+
+        assert_eq!(
+            printed["results"],
+            serde_json::json!([{"key": "tests", "status": "pending"}])
+        );
+        assert!(run(&executor, status_args(&id, Some("other"))).is_err());
     }
 
     #[test]

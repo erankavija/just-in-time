@@ -1,0 +1,38 @@
+{
+  "branch": "worktree-agent-108d717f",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "f276a2355d189e0b33649c14a809b9661b60b0ec",
+  "completed_at": "2026-11-22T13:09:47.089967057Z",
+  "duration_ms": 74992,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/custom-gates.md",
+        "id": "F1",
+        "line": 252,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Move concise keyless/shared-envelope guidance beside the first gate workflow and remove duplicated reference details from the input-reuse subsection."
+      }
+    ],
+    "summary": "Behavior is documented accurately, but general inspection guidance is buried in the input-reuse subsection and duplicates reference details.",
+    "verdict": "fail"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "108d717f-a6aa-4168-8d9f-8de44b692011",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "c058419e-459f-4966-91d3-ff03ceb4b8cb",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T13:08:32.096999715Z",
+  "status": "failed",
+  "stderr": "grep: /tmp/lead-worker-tmp/home/vkaskivuo/Projects/just-in-time/agent-108d717f/tmp.LDRN01mbFJ: binary file matches\n--- agent stderr (first 12 of 25902 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-108d717f\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a2035f-6189-7120-9069-6aeeb6348154\n--------\n--- 25890 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "`task` is a leaf at the maximum configured level; the resolved DAG shows no children. Attribution consists solely of commit `f276a235`, inspected individually with rename detection. Tracker-only uncommitted changes were excluded.\n\nThe CLI reference and help accurately describe the current behavior. The custom-gates guide has one blocking placement/concision defect.\n\n1. **F1 — Medium, blocking, issue-impact:** [docs/how-to/custom-gates.md:252](/mnt/nvme/jit/agents/worktrees/agent-108d717f/docs/how-to/custom-gates.md:252) buries general inspection instructions inside “What Declaring Inputs Does,” interrupting the reused-verdict explanation and duplicating reference details. Move a short instruction beside the first gate workflow: “Run `jit gate status $ISSUE --json` to inspect every required gate. Latest and history views share the `count`, `message`, and `results` envelope; see the gate status reference.” Cut the added absent-record, empty-result, and view-key details here; the linked reference already covers them.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Behavior is documented accurately, but general inspection guidance is buried in the input-reuse subsection and duplicates reference details.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Move concise keyless/shared-envelope guidance beside the first gate workflow and remove duplicated reference details from the input-reuse subsection.\",\"file\":\"docs/how-to/custom-gates.md\",\"line\":252}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

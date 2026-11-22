@@ -1491,13 +1491,9 @@ impl GateRunSummary {
     }
 }
 
-/// JSON payload of `jit gate status --all` / `--limit` (the history view).
-///
-/// `results` holds one [`GateRunSummary`] per matching run, newest-first, after
-/// any `--gate` / `--status` filtering and `--limit` capping. Each summary is the
-/// full form (stdout/stderr included) so history inspection never loses report
-/// text. `count` is `results.len()` (the number returned, after filtering).
-pub type GateRunHistoryResponse = ListEnvelope<ResultsKey, GateRunSummary>;
+/// Shared latest/history envelope for `jit gate status`. Recorded entries use
+/// full run summaries; latest entries without records carry the gate state.
+pub type GateRunHistoryResponse = ListEnvelope<ResultsKey, gate::GateRunEntry>;
 
 /// JSON payload of `jit gate status`'s flat report-text view
 /// (`--stdout` / `--stderr` / `--tail`).

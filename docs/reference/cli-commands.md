@@ -1281,7 +1281,8 @@ nonzero on a pending or failed gate — it is pure inspection.
 
 **Usage:**
 ```bash
-# Latest-run view (default): one gate, its most recent recorded run
+# Latest-run view (default): required gates in stored order, or one keyed gate
+jit gate status <ISSUE_ID> [--quiet]
 jit gate status <ISSUE_ID> <GATE_KEY> [--quiet]
 jit gate status <ISSUE_ID> --gate <GATE_KEY> [--quiet]
 
@@ -1297,15 +1298,14 @@ jit gate status <ISSUE_ID> <GATE_KEY> --stderr [--tail <N>]
 jit gate status <ISSUE_ID> <GATE_KEY> --findings
 ```
 
-For the latest-run and flat views the gate key may be supplied as a positional
-argument or via `--gate <key>`; exactly one form must be used (supplying both or
-neither is an error). In the history view the gate key is optional and, when
-present, filters the listing to that gate.
+Without a key, the latest view reports every required gate in stored order,
+using the run its gate state names. A key selects just that gate. Supply it
+positionally or via `--gate <key>`; supplying both is an error. Flat and findings
+views require a key. In the history view an optional key filters the listing.
 
 **Options:**
-- `--gate <KEY>` - Gate key (flag form). Required (with the positional as the
-  alternative) for the latest-run and flat views; an optional filter in the
-  history view.
+- `--gate <KEY>` - Gate key (flag form, alternative to positional). Optional for
+  latest and history views; required for flat and findings views.
 - `--all` - History view: list every prior run, newest-first.
 - `--limit <N>` - History view: list the most recent `N` runs, newest-first.
 - `--status <STATUS>` - History view: keep only runs with this outcome
@@ -1316,16 +1316,19 @@ present, filters the listing to that gate.
 - `--findings` - Findings view: print only the latest run's structured findings
   and verdict (requires a gate key).
 
-The history view (`--all` / `--limit`) emits the list envelope
-`{"count": N, "results": [...]}`, where `count` is the number of runs returned
-after filtering. (The latest-run and flat views return a single run object.)
+Latest and history views emit the same list envelope
+`{"count": N, "message": "...", "results": [...]}`. Recorded entries are full run
+summaries, including stdout and stderr. Latest entries without recorded runs carry `key`
+and the gate state's `status` (defaulting to `pending` when no state exists).
+Keyless latest for an issue with no required gates returns `count: 0` and empty
+`results`.
 
 **Absent run record.** When the gate state names a run whose record is absent,
 as in a checkout of a store whose
 [run records are machine-local](storage-format.md#gate-run-records), the
-latest-run, flat, and findings views report the verdict the gate state records
-instead of a run: `--json` emits `{"key", "issue_id", "status",
-"absent_run_id"}` and the text view prints
+latest view includes an entry `{"key": "<key>", "status": "<status>",
+"run_id": "<run-id>"}` in `results`. Flat and findings JSON report
+`{"key", "issue_id", "status", "absent_run_id"}`. The text view prints
 `Gate '<key>' status: <status> (run <run-id>: record absent)`.
 
 **Structured findings.** When a run's checker emitted a machine-readable
@@ -1354,7 +1357,10 @@ violation is reported as an `INVALID_ARGUMENT` error (machine-readable under
 
 **Examples:**
 ```bash
-# Latest-run view (positional and flag forms are equivalent)
+# Latest required runs
+jit gate status abc123
+
+# Select one gate (positional and flag forms are equivalent)
 jit gate status abc123 tests
 # Gate 'tests' last run: passed (exit code: 0)
 jit gate status abc123 --gate tests
@@ -1426,7 +1432,8 @@ jit gate evaluate abc123 --gate tests --force
   or failed — instead of executing the checker, and records where it came from.
 - The reuse spans issues: the digest identifies content, so a whole-tree
   checker's verdict is available to every issue evaluated over that content.
-- `jit gate status <id> <gate> --json` reports the run's `inputs_digest` and an
+- The entry in `results` from `jit gate status <id> <gate> --json` reports the
+  run's `inputs_digest` and an
   `origin` of `{"derivation": "executed"}` or
   `{"derivation": "reused", "source_issue": "<issue-id>", "source_run": "<run-id>"}`,
   so a reused verdict is never counted as an independent verification.
@@ -2622,7 +2629,7 @@ shape. The collection key is command-specific:
 | `item list`, `item search` | `items` |
 | `graph rdeps` | `dependents` |
 | `graph deps` | `nodes` |
-| `gate status --all`/`--limit` | `results` |
+| `gate status` (latest or history) | `results` |
 | `query divergence`, `worktree store-divergence` | `divergences` |
 
 Some commands add metadata beside `count` and the collection.

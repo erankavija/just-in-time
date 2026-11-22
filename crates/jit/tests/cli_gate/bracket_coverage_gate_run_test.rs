@@ -174,12 +174,12 @@ fn assert_gate_run(cli: &JitCli, breakdown_id: &str, expected_status: &str) {
         .run_json(["gate", "status", breakdown_id, "coverage-preview"])
         .unwrap();
     assert_eq!(
-        json["status"].as_str(),
+        json["results"][0]["status"].as_str(),
         Some(expected_status),
         "recorded gate-run status mismatch: {json}"
     );
     assert!(
-        json["run_id"].is_string(),
+        json["results"][0]["run_id"].is_string(),
         "persisted run must carry a run_id: {json}"
     );
 }
@@ -230,7 +230,7 @@ fn test_attached_coverage_gate_runs_and_fails_when_hard_criterion_uncovered() {
         .run_json(["gate", "status", &b, "coverage-preview"])
         .unwrap();
     assert!(
-        json["stdout"]
+        json["results"][0]["stdout"]
             .as_str()
             .unwrap_or_default()
             .contains("REQ-77"),

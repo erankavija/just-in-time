@@ -144,7 +144,7 @@ impl<T: JsonSchema> JsonSchema for ForIssue<T> {
     }
 }
 
-/// Payload of `jit gate status` when the selected gate has no recorded run.
+/// Flat/findings response when the selected gate has never run.
 #[derive(Serialize, JsonSchema)]
 pub struct GateNeverRun {
     pub key: GateKey,
@@ -164,8 +164,7 @@ impl HumanRender for GateNeverRun {
     }
 }
 
-/// Payload of `jit gate status` when the gate's state names a run whose record
-/// is absent: the recorded verdict and that run.
+/// Flat/findings response when the gate state names an absent run record.
 #[derive(Serialize, JsonSchema)]
 pub struct GateRunAbsent {
     pub key: GateKey,
@@ -177,11 +176,12 @@ pub struct GateRunAbsent {
 impl GateRunAbsent {
     /// The one-line explanation, as the `--json` message and the human text.
     pub fn text(&self) -> String {
-        format!(
-            "Gate '{}' status: {} (run {}: record absent)",
-            self.key, self.status, self.absent_run_id
-        )
+        absent_run_text(&self.key, self.status, &self.absent_run_id)
     }
+}
+
+fn absent_run_text(key: &GateKey, status: GateStatus, run_id: &GateRunId) -> String {
+    format!("Gate '{key}' status: {status} (run {run_id}: record absent)")
 }
 
 impl HumanRender for GateRunAbsent {
@@ -190,12 +190,60 @@ impl HumanRender for GateRunAbsent {
     }
 }
 
-/// Response of `jit gate status`: the shape follows the selected view.
+/// One latest gate state or historical run.
+#[derive(Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum GateRunEntry {
+    Recorded(Box<GateRunSummary>),
+    Unrecorded {
+        key: GateKey,
+        status: GateStatus,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        run_id: Option<GateRunId>,
+    },
+}
+
+impl GateRunEntry {
+    pub fn recorded(run: &crate::domain::GateRunResult) -> Self {
+        Self::Recorded(Box::new(GateRunSummary::full(run)))
+    }
+
+    fn render_human(&self, issue_id: &IssueId) -> String {
+        match self {
+            Self::Recorded(run) => render_run_details(run),
+            Self::Unrecorded {
+                key,
+                status,
+                run_id: Some(run_id),
+            } => {
+                format!("{}\n", absent_run_text(key, *status, run_id))
+            }
+            Self::Unrecorded {
+                key,
+                status: GateStatus::Pending,
+                run_id: None,
+            } => {
+                format!(
+                    "{}\n",
+                    render_gate_run_status(GateRunLine::NeverRun, key, issue_id)
+                )
+            }
+            Self::Unrecorded {
+                key,
+                status,
+                run_id: None,
+            } => {
+                format!("Gate '{key}' status: {status} (no recorded run)\n")
+            }
+        }
+    }
+}
+
+/// Response of `jit gate status`: latest and history share the runs envelope.
 #[derive(Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum GateStatusOutput {
-    Latest(Box<GateRunSummary>),
-    History(ForIssue<GateRunHistoryResponse>),
+    Runs(ForIssue<GateRunHistoryResponse>),
     Report(GateFlatReportResponse),
     Findings(GateFindingsResponse),
     NeverRun(GateNeverRun),
@@ -205,8 +253,7 @@ pub enum GateStatusOutput {
 impl HumanRender for GateStatusOutput {
     fn render_human(&self, mode: OutputMode) -> String {
         match self {
-            Self::Latest(run) => render_run_details(run),
-            Self::History(history) => history.render_human(mode),
+            Self::Runs(runs) => runs.render_human(mode),
             Self::Report(report) => report.render_human(mode),
             Self::Findings(findings) => findings.render_human(mode),
             Self::NeverRun(never_run) => never_run.render_human(mode),
@@ -295,10 +342,12 @@ impl HumanRender for ForIssue<GateRunHistoryResponse> {
         let heading = match (mode.quiet, runs.is_empty()) {
             (true, _) => String::new(),
             (false, true) => format!("No matching gate runs for issue {issue}\n"),
-            (false, false) => format!("Gate run history for issue {issue}:\n"),
+            (false, false) => format!("Gate runs for issue {issue}:\n"),
         };
-        runs.iter()
-            .fold(heading, |text, run| text + &render_run_details(run))
+        runs.iter().fold(heading, |mut text, run| {
+            text.push_str(&run.render_human(issue));
+            text
+        })
     }
 }
 

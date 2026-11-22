@@ -627,7 +627,10 @@ impl<S: IssueStore> IssueOps<'_, S> {
         S: crate::storage::RepositoryStateStore,
     {
         let enriched_deps = self.get_dependencies_enriched(&issue);
-        let runs = self.exec.gates().get_last_gate_runs_for_issue(&issue.id)?;
+        let runs = self
+            .exec
+            .gates()
+            .get_last_gate_runs_for_loaded_issue(&issue)?;
         Ok(
             crate::commands::IssueShowResponse::from_issue(issue, enriched_deps, &runs.recorded)
                 .with_absent_runs(&runs.absent),

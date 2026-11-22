@@ -28,7 +28,10 @@ def run_commit(issue, gate):
                      "--json", env=environment)
     if result.returncode:
         return None
-    run = json.loads(result.stdout)
+    runs = json.loads(result.stdout).get("results", [])
+    if len(runs) != 1:
+        return None
+    run = runs[0]
     matches = (run.get("key") == gate["key"]
                and run.get("status") == gate.get("status")
                and run.get("started_at") == gate["last_run_at"]

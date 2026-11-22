@@ -1,10 +1,4 @@
-//! REQ-03: gate evaluate and gate status accept --gate <key> in addition to the positional key.
-//!
-//! Tests confirm:
-//!   1. Positional form still works (regression guard).
-//!   2. Flag form (`--gate <key>`) works identically.
-//!   3. Supplying BOTH positional and --gate errors with an actionable message.
-//!   4. Supplying NEITHER errors with an actionable message.
+//! Gate-key forms and each view's key requirement.
 
 use super::{add_auto_gate_issue, add_manual_gate_issue};
 use assert_cmd::prelude::*;
@@ -217,8 +211,14 @@ fn test_gate_status_flag_and_positional_produce_identical_outcome() {
     let json_pos: serde_json::Value = serde_json::from_slice(&out_pos).unwrap();
     let json_flag: serde_json::Value = serde_json::from_slice(&out_flag).unwrap();
 
-    assert_eq!(json_pos["key"], json_flag["key"]);
-    assert_eq!(json_pos["status"], json_flag["status"]);
+    assert_eq!(
+        json_pos["results"][0]["key"],
+        json_flag["results"][0]["key"]
+    );
+    assert_eq!(
+        json_pos["results"][0]["status"],
+        json_flag["results"][0]["status"]
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -236,17 +236,17 @@ fn test_gate_status_both_positional_and_flag_errors() {
 }
 
 // ---------------------------------------------------------------------------
-// gate status — neither: actionable error
+// gate status — keyless latest view
 // ---------------------------------------------------------------------------
 
 #[test]
-fn test_gate_status_neither_positional_nor_flag_errors() {
+fn test_gate_status_without_key_reports_required_gates() {
     let temp = JitCli::initialised().unwrap();
     let issue_id = add_auto_gate_issue(&temp, "tests", "exit 0");
     temp.command(["gate", "status", &issue_id])
         .assert()
-        .failure()
-        .stderr(predicate::str::contains("--gate").or(predicate::str::contains("gate key")));
+        .success()
+        .stdout(predicate::str::contains("tests").and(predicate::str::contains("not been run")));
 }
 
 // ---------------------------------------------------------------------------
@@ -279,17 +279,26 @@ fn test_gate_evaluate_both_with_json_emits_machine_readable_error() {
 }
 
 #[test]
-fn test_gate_status_neither_with_json_emits_machine_readable_error() {
+fn test_gate_status_views_requiring_a_key_emit_machine_readable_errors() {
     let temp = JitCli::initialised().unwrap();
     let issue_id = add_auto_gate_issue(&temp, "tests", "exit 0");
-    let out = temp
-        .command(["gate", "status", &issue_id, "--json"])
-        .assert()
-        .failure()
-        .get_output()
-        .stdout
-        .clone();
-    let json: serde_json::Value = serde_json::from_slice(&out)
-        .expect("`gate status --json` argument error must be valid JSON on stdout");
-    assert_eq!(json["error"]["code"], "INVALID_ARGUMENT");
+    for view in [
+        vec!["--stdout"],
+        vec!["--stderr"],
+        vec!["--tail", "2"],
+        vec!["--findings"],
+    ] {
+        let mut args = vec!["gate", "status", &issue_id, "--json"];
+        args.extend(view);
+        let out = temp
+            .command(args)
+            .assert()
+            .failure()
+            .get_output()
+            .stdout
+            .clone();
+        let json: serde_json::Value = serde_json::from_slice(&out)
+            .expect("`gate status --json` argument error must be valid JSON on stdout");
+        assert_eq!(json["error"]["code"], "INVALID_ARGUMENT");
+    }
 }

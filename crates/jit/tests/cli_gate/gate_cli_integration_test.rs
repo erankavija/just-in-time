@@ -350,13 +350,25 @@ fn test_gate_status_json_output() {
         .clone();
 
     let json: serde_json::Value = serde_json::from_slice(&output).unwrap();
-    assert!(json["run_id"].is_string(), "Missing run_id");
-    assert!(json["key"].is_string(), "Missing key");
-    assert!(json["status"].is_string(), "Missing status");
-    assert!(!json["exit_code"].is_null(), "Missing exit_code");
-    assert!(json["stdout"].is_string(), "Missing stdout");
-    assert!(json["stderr"].is_string(), "Missing stderr");
-    assert!(json["started_at"].is_string(), "Missing started_at");
+    let history = temp
+        .run_json(["gate", "status", &issue_id, "test-gate", "--all"])
+        .unwrap();
+    assert_eq!(
+        json, history,
+        "latest and history share the run summary and envelope"
+    );
+    assert!(json["message"].is_string(), "{json}");
+    assert_eq!(json["results"][0]["key"], "test-gate");
+}
+
+#[test]
+fn test_gate_status_without_required_gates_returns_an_empty_envelope() {
+    let temp = JitCli::initialised().unwrap();
+    let id = temp.create_issue(["--title", "Ungated"]).unwrap();
+
+    let json = temp.run_json(["gate", "status", &id]).unwrap();
+
+    assert_eq!(json["results"], serde_json::json!([]));
 }
 
 #[test]
@@ -470,7 +482,7 @@ BAZ = "qux"
         .clone();
 
     let json: serde_json::Value = serde_json::from_slice(&output).unwrap();
-    let stdout = json["stdout"].as_str().unwrap();
+    let stdout = json["results"][0]["stdout"].as_str().unwrap();
     assert!(
         stdout.contains("FOO=bar"),
         "Expected FOO=bar in stdout: {}",

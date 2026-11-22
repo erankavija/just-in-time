@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-108d717f",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "73f9a29c9377f57f0314776d2c54f55dd0144004",
+  "completed_at": "2026-11-22T13:21:30.879918404Z",
+  "duration_ms": 167029,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard criteria are supported; both prior blocking findings are resolved, with no remaining issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "108d717f-a6aa-4168-8d9f-8de44b692011",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "e12f25d5-8edc-485e-85f2-35c341cfc2df",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T13:18:43.849978349Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:108d717f` → `f276a235`, `6cbc35b7`, `73f9a29`; individual patches inspected; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`; no applicable subtree policy files.\nResolved items: `@/charter/D-18`, `@/charter/D-20` → `dev/vision/9db27a3a-charter.md`; `@/issue/108d717f/requirement/REQ-01`, `@/issue/108d717f/requirement/REQ-02`, `@/issue/108d717f/requirement/REQ-03`, `@/issue/108d717f/requirement/REQ-04`, `@/issue/108d717f/requirement/REQ-05`, `@/issue/a03fc676/requirement/REQ-02`, `@/issue/a03fc676/requirement/REQ-03`, `@/issue/a03fc676/requirement/REQ-06` → respective issue descriptions; `@/invariant/history-independent-cost`, `@/invariant/one-computation`, `@/invariant/orthogonal-tests`, `@/invariant/canonical-cutover`, `@/invariant/semantic-test-assertions`, `@/invariant/shared-test-contracts`, `@/invariant/essential-code-prose`, `@/invariant/architecture-dependency-direction`, `@/invariant/semantic-types`, `@/invariant/single-source-prose`, `@/invariant/convention-convergence` → `.jit/invariants.toml`; `@/gate/jit-validate` → `.jit/gates.toml`.\nGate evidence: cargo-ci passed (exit 0); doc-review failed (exit 1); docs-mechanical passed (exit 0). Supplied ancestry confirms both passing runs cover all attributable commits; doc-review covers only `f276a235`. Passing gates were not rerun.\nTruncation recovery: narrower commit/path reads recovered implementation patches, output types, callers, and search results. Historical transcript omissions were excluded because structured findings are authoritative.\n\nNo findings. All five hard criteria are supported by the implementation, focused tests, documentation, and read-only CLI inspection. Both prior blocking code-review findings are resolved in `commands/gate_check.rs:2002` and `dispatch/gate.rs:201`: selection precedes record loading, and entries derive from one issue observation. The recorded doc-review concern is also addressed.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard criteria are supported; both prior blocking findings are resolved, with no remaining issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

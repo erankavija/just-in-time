@@ -122,7 +122,8 @@ class ReviewAncestryTests(unittest.TestCase):
         directory = self.repo / "bin"
         directory.mkdir(exist_ok=True)
         executable = directory / "jit"
-        executable.write_text("#!/bin/sh\ncat <<'RUN'\n" + json.dumps(run) + "\nRUN\n")
+        envelope = {"count": 1, "results": [run]}
+        executable.write_text("#!/bin/sh\ncat <<'RUN'\n" + json.dumps(envelope) + "\nRUN\n")
         executable.chmod(0o755)
         return {"PATH": str(directory) + os.pathsep + os.environ["PATH"]}
 
@@ -134,6 +135,39 @@ class ReviewAncestryTests(unittest.TestCase):
                "exit_code": 0, "started_at": gate["last_run_at"]}
         fact = self.review(**self.fake_jit(run))["gates"][0]
         self.assertEqual(fact["run_commit"], self.merged)
+        self.assertTrue(all(entry["contained"] for entry in fact["commits"]))
+
+    def test_ancestry_resolves_envelope_from_real_jit(self):
+        environment = dict(os.environ)
+        environment.pop("JIT_DATA_DIR", None)
+
+        def jit(*arguments):
+            result = subprocess.run(
+                ["jit", *arguments, "--json"], cwd=self.repo,
+                env=environment, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return json.loads(result.stdout)
+
+        jit("init")
+        (self.repo / ".jit" / "gates.toml").write_text(
+            '[[gates]]\nkey = "ci"\ntitle = "CI"\ndescription = "Check"\n'
+            'stage = "postcheck"\nmode = "auto"\n'
+            '[gates.checker]\ntype = "exec"\ncommand = "exit 0"\n'
+            'timeout_seconds = 10\n'
+        )
+        issue = jit("issue", "create", "--title", "Review", "--gate", "ci")
+        short_id = issue["id"].split("-")[0]
+        reviewed = self.commit("implement jit:" + short_id)
+        jit("gate", "evaluate", issue["id"], "ci")
+        captured = jit("issue", "show", issue["id"])
+        self.context["issue"].update(
+            id=issue["id"], short_id=short_id, gates=captured["gates"],
+        )
+
+        fact = self.review()["gates"][0]
+
+        self.assertEqual(fact["run_commit"], reviewed)
         self.assertTrue(all(entry["contained"] for entry in fact["commits"]))
 
     def test_ancestry_rejects_latest_run_that_disagrees_with_capture(self):

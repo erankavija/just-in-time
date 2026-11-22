@@ -38,6 +38,10 @@ jit gate add $ISSUE code-review
 jit gate evaluate $ISSUE code-review --by "human:reviewer"
 ```
 
+Run `jit gate status $ISSUE --json` to inspect every required gate. Latest and
+history views share the `count`, `message`, and `results` envelope; see the
+[gate status reference](../reference/cli-commands.md#jit-gate-status).
+
 **Use manual gates for:**
 - Code reviews
 - Design approvals
@@ -231,16 +235,21 @@ executing the checker. This is what lets a batch of issues sitting on one
 unchanged tree pay for a whole-tree checker once instead of once per issue.
 
 A reused verdict stays distinguishable from an independently derived one. Its
-run record names the issue and run it was taken from, and `jit gate status <issue> <gate>
---json` reports the distinction:
+run record names the issue and run it was taken from. Inspect it with
+`jit gate status <issue> <gate> --json`; the entry in `results` reports the
+distinction:
 
 ```json
 {
-  "run_id": "e4c1…",
-  "key": "tests",
-  "status": "passed",
-  "inputs_digest": "9a3f…",
-  "origin": { "derivation": "reused", "source_issue": "9d1f…", "source_run": "7b2b…" }
+  "count": 1,
+  "message": "1 gate result(s) listed for issue e4c1…",
+  "results": [{
+    "run_id": "e4c1…",
+    "key": "tests",
+    "status": "passed",
+    "inputs_digest": "9a3f…",
+    "origin": { "derivation": "reused", "source_issue": "9d1f…", "source_run": "7b2b…" }
+  }]
 }
 ```
 
