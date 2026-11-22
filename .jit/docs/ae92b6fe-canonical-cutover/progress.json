@@ -11,42 +11,42 @@
           "short_id": "3e06a913",
           "key": "issue-record-absence-meanings",
           "title": "Issue and document-reference records state the current meaning of each absent field",
-          "status": "pending"
+          "status": "dispatched"
         },
         {
           "id": "125fe588-2aad-4de0-a526-193de6c5d65d",
           "short_id": "125fe588",
           "key": "container-label-short-id",
           "title": "Container-indirection labels resolve by exact short id",
-          "status": "pending"
+          "status": "dispatched"
         },
         {
           "id": "52de26ed-c42e-4dac-a721-12a419e3c1d0",
           "short_id": "52de26ed",
           "key": "template-bracket-branch-removal",
           "title": "Template application names no bracket shape from earlier versions",
-          "status": "pending"
+          "status": "dispatched"
         },
         {
           "id": "f93f5bc4-596e-45e1-840f-932ea63496e2",
           "short_id": "f93f5bc4",
           "key": "removed-surface-guards",
           "title": "Removed command surfaces leave no stub, hint branch, or absence test",
-          "status": "pending"
+          "status": "dispatched"
         },
         {
           "id": "ac83353e-7b7e-4b1f-8a3c-153eb2edbc16",
           "short_id": "ac83353e",
           "key": "item-address-guard-tests",
           "title": "Item-address and binding tests assert current forms only",
-          "status": "pending"
+          "status": "dispatched"
         },
         {
           "id": "e17c9607-28bf-46f4-9d95-2e88b6e2ca4f",
           "short_id": "e17c9607",
           "key": "dangling-dependency-fixture-prose",
           "title": "Dangling dependencies and test fixtures are documented by current behaviour",
-          "status": "pending"
+          "status": "dispatched"
         }
       ]
     },
@@ -118,7 +118,50 @@
     }
   ],
   "rework_counts": {},
-  "dispatches": [],
+  "dispatches": [
+    {
+      "short_id": "3e06a913",
+      "vendor": "claude",
+      "model": "opus",
+      "effort": "-",
+      "reason": "store rewrite and absence semantics"
+    },
+    {
+      "short_id": "125fe588",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "graph predicate and proptest"
+    },
+    {
+      "short_id": "52de26ed",
+      "vendor": "claude",
+      "model": "sonnet",
+      "effort": "-",
+      "reason": "small branch deletion"
+    },
+    {
+      "short_id": "f93f5bc4",
+      "vendor": "codex",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "reason": "well-specified deletions plus sweep"
+    },
+    {
+      "short_id": "ac83353e",
+      "vendor": "claude",
+      "model": "sonnet",
+      "effort": "-",
+      "reason": "test deletion and prose"
+    },
+    {
+      "short_id": "e17c9607",
+      "vendor": "codex",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "reason": "prose and fixture edits"
+    }
+  ],
   "surfaced_pitfalls": [],
   "started_at": "2026-11-22T15:50:58.628238+00:00"
 }
