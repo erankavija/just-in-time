@@ -27726,3 +27726,11 @@
 {"gate_key":"code-review","id":"3eb99b50-037c-447f-b09a-09b00c821c2a","issue_id":"ac83353e-7b7e-4b1f-8a3c-153eb2edbc16","timestamp":"2026-11-22T16:12:41.301909725Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"8f68cb49-8f56-44c5-bfef-82ea82d3bdfa","issue_id":"ac83353e-7b7e-4b1f-8a3c-153eb2edbc16","timestamp":"2026-11-22T16:12:41.470253464Z","to":"done","type":"issue_state_changed"}
 {"id":"0b2af361-8d02-4896-8d64-3c2440c3fc71","issue_id":"ac83353e-7b7e-4b1f-8a3c-153eb2edbc16","timestamp":"2026-11-22T16:12:41.470253464Z","type":"issue_completed"}
+{"from":"ready","id":"3cb4a6aa-6faa-4e04-925a-290731f6d87c","issue_id":"4d23b916-a2cb-4007-b6cd-d85cc487f221","timestamp":"2026-11-22T16:18:42.810865199Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:worker-4d23b916","id":"fa55a815-5ebd-42fb-b768-d2b22a78e56f","issue_id":"4d23b916-a2cb-4007-b6cd-d85cc487f221","timestamp":"2026-11-22T16:18:42.810865199Z","type":"issue_claimed"}
+{"from":"ready","id":"2f90b0fd-9882-43bb-ba2d-e66a7384bdac","issue_id":"4b83b804-989a-4de6-b991-0fe9d9a2331d","timestamp":"2026-11-22T16:18:42.977271317Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:worker-4b83b804","id":"9e6b8c1e-605a-429e-854d-4dc103a02fbd","issue_id":"4b83b804-989a-4de6-b991-0fe9d9a2331d","timestamp":"2026-11-22T16:18:42.977271317Z","type":"issue_claimed"}
+{"from":"ready","id":"bcf62957-4c4d-459b-9e3b-a1cdbfd7100d","issue_id":"f3563b3c-c811-4412-97e3-dcd3b56e1f4b","timestamp":"2026-11-22T16:18:43.140306366Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:worker-f3563b3c","id":"6db46f38-d492-4ce7-ad9f-4a9a5364e831","issue_id":"f3563b3c-c811-4412-97e3-dcd3b56e1f4b","timestamp":"2026-11-22T16:18:43.140306366Z","type":"issue_claimed"}
+{"from":"ready","id":"6c6fe9a7-ffc2-414c-91c1-bad273bbeece","issue_id":"9b7b3234-30f2-4cae-939d-c008f252a2c2","timestamp":"2026-11-22T16:18:43.303945668Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:worker-9b7b3234","id":"1419989b-49f7-4fab-bc09-89e6d11d61a8","issue_id":"9b7b3234-30f2-4cae-939d-c008f252a2c2","timestamp":"2026-11-22T16:18:43.303945668Z","type":"issue_claimed"}

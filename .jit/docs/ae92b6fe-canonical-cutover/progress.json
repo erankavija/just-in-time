@@ -25,7 +25,7 @@
           "short_id": "52de26ed",
           "key": "template-bracket-branch-removal",
           "title": "Template application names no bracket shape from earlier versions",
-          "status": "dispatched"
+          "status": "done"
         },
         {
           "id": "f93f5bc4-596e-45e1-840f-932ea63496e2",
@@ -117,7 +117,11 @@
       "status": "open"
     }
   ],
-  "rework_counts": {},
+  "rework_counts": {
+    "125fe588": 1,
+    "ac83353e": 1,
+    "e17c9607": 1
+  },
   "dispatches": [
     {
       "short_id": "3e06a913",
@@ -162,6 +166,19 @@
       "reason": "prose and fixture edits"
     }
   ],
-  "surfaced_pitfalls": [],
+  "surfaced_pitfalls": [
+    {
+      "kind": "environment",
+      "note": "Codex sandbox cannot run cargo (cargo-pool-guard daemon EPERM); lead runs Rust checks via gates."
+    },
+    {
+      "kind": "environment",
+      "note": "Shared sccache server can hold a deleted TMPDIR from another session's worktree; cargo-ci exits 75. Retry with CARGO_CI_NO_SCCACHE=1."
+    },
+    {
+      "kind": "process",
+      "note": "land.sh commits all pending tracker state including the concurrent session's; lead lands with a scoped variant that commits only the shared event log plus the branch's own tracker commit."
+    }
+  ],
   "started_at": "2026-11-22T15:50:58.628238+00:00"
 }
