@@ -949,8 +949,8 @@ fn test_scope_relinked_nondefault_plan_covered_is_clean() {
 #[test]
 fn test_inline_template_still_validates_from_body() {
     // With a `plan` template whose planning node declares no `doc` (an inline
-    // plan), the engine must keep reading the issue body: the empty plan-content
-    // map reproduces the legacy behavior.
+    // plan), the engine must keep reading the issue body: the inline plan is
+    // read from the body.
     let executor = memory_executor_declaring(
         InMemoryStorage::new(),
         MemoryDeclarations {

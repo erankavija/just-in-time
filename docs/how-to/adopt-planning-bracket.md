@@ -384,8 +384,7 @@ regenerate the plan, and rerun validation.
 ## Step 7 — Break down after the plan checkpoint
 
 Once a real `plan-review` passes, the breakdown consumes both the pre-created `B`
-and the linked manifest. Markdown-only plans are rejected; there is no legacy
-reinterpretation path. It then:
+and the linked manifest. Markdown-only plans are rejected. It then:
 
 1. creates every implementation issue and intra-manifest edge in one
    `jit issue batch-create` call, using its returned semantic key→id map;

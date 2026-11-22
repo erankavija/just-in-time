@@ -679,22 +679,6 @@ fn derive_template_apply(
             template.name
         ));
     }
-    if existing_breakdown.is_none() {
-        if let Some(planning_type) = template.planning_type(roles) {
-            if let Some(planning) = container.dependencies.iter().find_map(|id| {
-                template_issue(issues, id).ok().filter(|issue| {
-                    label_utils::type_label_value(&issue.labels) == Some(planning_type)
-                })
-            }) {
-                return Err(anyhow!(
-                    "container {full_container_id} already has a planning node ({}) but no breakdown node — a legacy P-only bracket. Applying '{}' would create a duplicate planning node. Remove the legacy planning node and its container edge first, then re-apply.",
-                    planning.short_id(),
-                    template.name
-                ));
-            }
-        }
-    }
-
     // The container's directory, resolved from the same captured configuration
     // as the rest of the derivation, so a fresh application and a refresh
     // resolve one declaration to one path.
