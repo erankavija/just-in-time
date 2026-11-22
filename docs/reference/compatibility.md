@@ -31,8 +31,7 @@ The supported capabilities above move together: an upgrade replaces the
 installed artifacts with the ones carrying a single product version.
 `jit version` reports the version of the installed CLI.
 
-Repository data stays where it is across an upgrade. Data migrations are
-explicit and idempotent, and a binary that supports an older format version than
-the repository declares refuses to operate rather than misreading it — the
-[storage-format versioning contract](storage-format.md#versioning) states both
-rules.
+Repository data stays where it is across an upgrade. A binary that supports an
+older format version than the repository declares refuses to operate rather
+than misreading it, as described by the
+[storage-format versioning contract](storage-format.md#versioning).

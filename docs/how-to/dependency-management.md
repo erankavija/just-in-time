@@ -222,7 +222,7 @@ jit validate
 jit validate --fix
 
 # What --fix applies:
-# - Replaces an unknown/deprecated type label with its suggested valid type
+# - Replaces a type label that fails validation with its suggested valid type
 # - Drops redundant (transitively-implied) dependency edges
 # - Advances a pending state transition that is now unblocked
 #

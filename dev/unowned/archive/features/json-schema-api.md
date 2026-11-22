@@ -311,6 +311,6 @@ Potential additions in future versions:
 
 ## See Also
 
-- [CLI Consistency & MCP Strategy](cli-and-mcp-strategy.md)
+- [CLI Consistency & MCP Strategy](../studies/cli-and-mcp-strategy.md)
 - [Output Module](../crates/jit/src/output.rs) - JSON output format
 - [Exit Codes](../crates/jit/src/output.rs) - Standardized exit codes

@@ -3,11 +3,8 @@ import type { GraphNode } from '../types/models';
 /**
  * Build one node of a `GET /graph` payload for tests.
  *
- * The resolution fields (`type`, `parent`, `children`, `cluster`, `rank`) are
- * server-owned, so a test states them as literal fixture values — the same
- * values the core resolver emits for the graph under test. Deriving them from
- * the edge list inside a test would re-create the client-side resolver the web
- * UI stopped carrying.
+ * Resolution fields are server-owned; fixtures set them directly instead of
+ * deriving them from edges.
  *
  * Defaults describe an untyped, unresolved orphan; override what the case needs.
  */

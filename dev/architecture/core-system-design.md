@@ -158,7 +158,7 @@ Machine outputs
 
 ## Error & validation model
 - Hard errors: dependency cycles, missing gate definitions, invalid ids, attempts to mark done when gates/deps block.
-- Soft warnings: deprecated fields present, schema mismatches (non-fatal unless incompatible).
+- Soft warnings: schema mismatches (non-fatal unless incompatible).
 - CLI exits non-zero on hard errors and returns machine-readable diagnostics with `--json`.
 
 ---

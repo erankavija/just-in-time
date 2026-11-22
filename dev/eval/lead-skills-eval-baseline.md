@@ -1,8 +1,7 @@
 # Lead-skills eval baseline
 
-Single checkable place confirming both renamed lead skills — `jit-execution-lead`
-(formerly `project-lead`) and `jit-planning-lead` (formerly `jit-plan`) — pass
-their evals. Each row cites the on-disk artifact that backs it; re-run the
+Single checkable place confirming `jit-execution-lead` and `jit-planning-lead`
+pass their evals. Each row cites the on-disk artifact that backs it; re-run the
 procedure in [`skill-eval-adjudication.md`](skill-eval-adjudication.md) to refresh a
 verdict. This baseline is a record of what was run, not a reusable framework.
 

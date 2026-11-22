@@ -1,0 +1,24 @@
+{
+  "branch": "worktree-agent-9b7b3234",
+  "by": "auto:executor",
+  "command": "cd web && npm test -- --run && npm run lint && npm run build",
+  "commit": "d997793ff804279afb1805608455847e183cb44e",
+  "completed_at": "2026-11-22T16:36:34.921668806Z",
+  "duration_ms": 200,
+  "evaluation_stability": "stable",
+  "exit_code": 127,
+  "gate_key": "npm-ci",
+  "inputs_digest": "1cca55ad74d7e5fd92954553198f3510254c5c2ae69a0deb42d5d60df49740a0",
+  "issue_id": "9b7b3234-30f2-4cae-939d-c008f252a2c2",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "392a135a-70d6-4901-983a-e40f6b69c32c",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:36:34.720809805Z",
+  "status": "error",
+  "stderr": "npm notice run web@1.0.0 test\nnpm notice run vitest run --run\nsh: line 1: vitest: command not found\n",
+  "stdout": ""
+}

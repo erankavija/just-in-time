@@ -72,7 +72,6 @@ pub struct Issue {
 - [ ] Add `documents: Vec<DocumentReference>` field to `Issue`
 - [ ] Update Issue serialization/deserialization
 - [ ] Write unit tests for document reference model
-- [ ] Update migration for existing issues (empty documents vec)
 
 **Tests**: 5-10 new tests
 **Estimated**: 2-3 hours
@@ -120,14 +119,12 @@ jit validate docs <issue-id>
 
 **Actions:**
 - [ ] Create `validation` module
-- Superseded by @/charter/D-21: Git access goes through the storage-owned module that runs the git CLI.
 - [ ] Check if file exists at HEAD
 - [ ] Check if file existed at specific commit
 - [ ] Validate commit hash format and existence
 - [ ] Report validation errors with suggestions
 - [ ] Add to existing `jit validate` command
 
-**Dependencies (superseded by @/charter/D-21)**: The proposed `git2 = "0.18"` dependency is obsolete; git access goes through the storage-owned module that runs the git CLI.
 **Tests**: 15-20 tests (mocking git operations)
 **Estimated**: 6-8 hours
 
@@ -349,7 +346,6 @@ web/
 ### Backend
 - **Rust**: Core library (existing)
 - **Axum**: Web server framework
-- **Git access (superseded by @/charter/D-21)**: Historical access was planned through Git2; current access goes through the storage-owned module that runs the git CLI.
 - **Tantivy**: Full-text search
 - **Tower**: HTTP middleware
 
@@ -535,12 +531,10 @@ just-in-time/
 
 ## Questions for Consideration
 
-1. **Storage format**: Keep JSON files or migrate to SQLite for better query performance?
-2. **Git integration (superseded by @/charter/D-21)**: Git access goes through the storage-owned module that runs the git CLI.
-3. **Frontend hosting**: Separate web server or embed in Rust binary with `include_dir!`?
-4. **Authentication**: Add user authentication or rely on file system permissions?
-5. **Real-time updates**: Use WebSockets for live collaboration or poll periodically?
-6. **Deployment**: Self-hosted only or also offer SaaS version?
+1. **Frontend hosting**: Separate web server or embed in Rust binary with `include_dir!`?
+2. **Authentication**: Add user authentication or rely on file system permissions?
+3. **Real-time updates**: Use WebSockets for live collaboration or poll periodically?
+4. **Deployment**: Self-hosted only or also offer SaaS version?
 
 ---
 

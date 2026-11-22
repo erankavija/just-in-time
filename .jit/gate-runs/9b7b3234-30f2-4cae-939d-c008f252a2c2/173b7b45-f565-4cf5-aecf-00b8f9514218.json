@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-9b7b3234",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "d997793ff804279afb1805608455847e183cb44e",
+  "completed_at": "2026-11-22T16:40:06.146554022Z",
+  "duration_ms": 68687,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The issue-attributable documentation accurately and concisely describes current behavior; no documentation defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "9b7b3234-30f2-4cae-939d-c008f252a2c2",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "173b7b45-f565-4cf5-aecf-00b8f9514218",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:38:57.459440493Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "The configured hierarchy places `task` at the maximum level, and the resolved DAG shows no children. Attribution uses the individually inspected, rename-aware patches of `bd49e8e9` and `d997793f`, the two reachable commits tagged `jit:9b7b3234`. Uncommitted tracker changes were excluded.\n\nThe current documentation accurately replaces the claims-move procedure with lease reacquisition guidance, follows the D-30 ruling, removes the migration promise, and uses neutral examples. Affected links remain valid, and the guidance is discoverable and concise. No further adopter-facing update is required.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The issue-attributable documentation accurately and concisely describes current behavior; no documentation defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

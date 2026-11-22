@@ -81,61 +81,11 @@ repository's `.git/`. The
 owns the layout, and `jit worktree info` reports `control_plane` and
 `identity_file`.
 
-## Move Claims Left in the Code Repository
+## Claims after switching to a store repository
 
-Releases before `.jit/control/` kept this layout's claims state in the code
-repository's `.git/jit/` and each checkout's identity in its own Git
-directory. jit no longer reads that location, so its leases are invisible
-until moved. With no jit command running in any checkout, save these lines as
-`move-claims.sh` and run `sh move-claims.sh` from the primary checkout:
-
-```sh
-set -eu
-common="$(git rev-parse --path-format=absolute --git-common-dir)"
-legacy="$common/jit"
-control=.jit/control
-mkdir -p "$control/leases"
-if [ -d "$legacy/leases" ]; then
-    for lease in "$legacy"/leases/*.json; do
-        [ -e "$lease" ] || continue
-        target="$control/leases/${lease##*/}"
-        [ -e "$target" ] || cp -p "$lease" "$target"
-        cmp "$lease" "$target"
-    done
-fi
-legacy_seq=0
-if [ -e "$legacy/claims.seq" ]; then legacy_seq="$(cat "$legacy/claims.seq")"; fi
-store_seq=0
-if [ -e "$control/claims.seq" ]; then store_seq="$(cat "$control/claims.seq")"; fi
-printf '%s\n' "$(( legacy_seq > store_seq ? legacy_seq : store_seq ))" > "$control/claims.seq"
-[ "$(cat "$control/claims.seq")" -ge "$legacy_seq" ]
-if [ -e "$legacy/claims.jsonl" ]; then
-    touch "$control/claims.jsonl"
-    cat "$legacy/claims.jsonl" "$control/claims.jsonl" > "$control/claims.jsonl.new"
-    mv "$control/claims.jsonl.new" "$control/claims.jsonl"
-    head -c "$(wc -c < "$legacy/claims.jsonl")" "$control/claims.jsonl" | cmp - "$legacy/claims.jsonl"
-fi
-rm -rf "$legacy" "$common"/worktrees/*/jit
-```
-
-The script stops at the first failure and removes nothing before every check
-passes: each lease is copied unless `.jit/control/` already holds one for that
-issue and is then compared byte for byte with its source, so a lease that
-cannot be read or that differs from the store's stops the move. An unreadable
-or non-numeric `claims.seq` stops it too; the store's sequence is set to the
-greater of the two and checked to be no lower than the old one. The old claim
-log is placed before any new history and checked. Only then does the last line
-remove every jit file from the code repository's Git directories, the old
-identities included. After a stop, the old files are all still in place: fix
-the cause and run the script again.
-
-Each checkout receives a new worktree identity on first use, so a moved lease
-names an identity no checkout holds. The lease still binds its issue: `jit claim list` shows it, other agents cannot
-acquire the issue, and its agent can still heartbeat, renew, release it and
-write under it. Its agent's own `jit claim acquire` of the issue is refused
-until the lease ends; release it (`jit claim release <issue>`) and acquire
-again to record it under the checkout's new identity. A lease whose agent is
-gone ends with `jit claim force-evict <issue> --reason ...` or its expiry.
+Claims state left in the code repository's `.git/jit/` is abandoned. Agents
+re-acquire their leases in `.jit/control/`; each checkout receives a new
+identity on first use.
 
 ## Commit Store History
 
