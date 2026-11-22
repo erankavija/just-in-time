@@ -27591,3 +27591,5 @@
 {"id":"1b047225-c410-4a27-8067-020d7589e09e","issue_id":"f84a2163-6151-499a-9ce0-9767e166fc53","timestamp":"2026-11-22T14:56:09.309917790Z","type":"issue_completed"}
 {"from":"ready","id":"4f95bd4c-dd19-4ca6-8b96-e97dbf2d56fb","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T14:56:24.089057973Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:lead-cli-friction","id":"53610413-65ce-46da-ad97-c1620425b968","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T14:56:24.089057973Z","type":"issue_claimed"}
+{"id":"42549421-f2d4-4fb2-ba37-5f4e5260fdd4","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","priority":"normal","timestamp":"2026-11-22T15:03:16.280103431Z","title":"Superseded representations and the tests that pin them are removed","type":"issue_created"}
+{"fields":["dependencies"],"id":"c4152bfc-5185-44e3-962e-8ee98a4f4091","issue_id":"0735879a-ed40-450e-9959-5cfe80653745","timestamp":"2026-11-22T15:03:20.869101515Z","type":"issue_updated","updated_by":"dependency-add"}
