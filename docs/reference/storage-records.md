@@ -119,7 +119,8 @@ The example above carries every field. The **presence** column below says what
 the encoding does with a field that has no value: `always` fields are written on
 every record, `null when unset` fields keep their key, and `omitted when unset`
 fields drop out of the object entirely — so a reader must treat an absent key and
-a `null` one alike.
+a `null` one alike. Loading a record requires every `always` field; a record that
+omits one fails to load with a missing-field error.
 
 | Field | Presence | Meaning |
 | --- | --- | --- |

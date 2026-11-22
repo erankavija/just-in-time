@@ -20,7 +20,8 @@
 //!   [`VirtualPath::gate_run_record`](crate::repository_state::VirtualPath::gate_run_record),
 //!   shared by the repository-state finalizer and storage readers; the record's
 //!   example is a [`GateRunResult`] encoded by [`serialize_gate_run`]; each field's presence when unset is
-//!   read off that encoding.
+//!   read off that encoding, and rendering fails unless the schema derived from
+//!   the record requires exactly its `always` fields on load.
 //! - Verdict paths come from their `VirtualPath`
 //!   constructors, and their examples use the same serializers as their
 //!   finalizers. Their field rows are checked against schemas derived from their
@@ -43,6 +44,8 @@ use crate::repository_state::{
 };
 use anyhow::Result;
 use chrono::{DateTime, Utc};
+use serde_json::Value;
+use std::collections::BTreeSet;
 use std::path::Path;
 
 pub(crate) mod test_support {
@@ -505,6 +508,29 @@ fn field_presence() -> Result<Vec<(GateRunField, Presence)>> {
         .collect())
 }
 
+/// Fails unless the fields a gate-run record needs to load, read off the schema
+/// derived from its serde attributes, are exactly its `always` fields; the page
+/// states that equality.
+fn ensure_load_requires_always_fields(presence: &[(GateRunField, Presence)]) -> Result<()> {
+    let schema = serde_json::to_value(schemars::schema_for!(GateRunResult))?;
+    let required: BTreeSet<&str> = schema["required"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let always: BTreeSet<&str> = presence
+        .iter()
+        .filter(|(_, presence)| *presence == Presence::Always)
+        .map(|(field, _)| field.as_str())
+        .collect();
+    anyhow::ensure!(
+        required == always,
+        "gate-run fields required to load {required:?} differ from its always-written fields {always:?}"
+    );
+    Ok(())
+}
+
 /// The event-log sample block: one encoded record per listed tag.
 ///
 /// Each line is [`serialize_event`] of an [`Event`](crate::domain::Event) plus
@@ -574,7 +600,9 @@ pub fn render_reference_markdown() -> Result<String> {
     ]
     .join("\n");
 
-    let fields = field_presence()?
+    let presence = field_presence()?;
+    ensure_load_requires_always_fields(&presence)?;
+    let fields = presence
         .iter()
         .map(|(field, presence)| {
             format!(
@@ -661,7 +689,8 @@ pub fn render_reference_markdown() -> Result<String> {
          the encoding does with a field that has no value: `always` fields are written on\n\
          every record, `null when unset` fields keep their key, and `omitted when unset`\n\
          fields drop out of the object entirely — so a reader must treat an absent key and\n\
-         a `null` one alike.\n\
+         a `null` one alike. Loading a record requires every `always` field; a record that\n\
+         omits one fails to load with a missing-field error.\n\
          \n\
          | Field | Presence | Meaning |\n\
          | --- | --- | --- |\n\
