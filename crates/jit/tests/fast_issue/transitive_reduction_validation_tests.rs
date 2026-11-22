@@ -122,3 +122,27 @@ fn test_add_dependencies_skips_an_implied_edge_and_reports_its_path() {
     assert_eq!(h.get_issue(&a).dependencies, [b]);
     assert_eq!(h.storage.read_events().unwrap().len(), events_before);
 }
+
+/// An implied request leaves redundancy it did not cause in place: given
+/// `X → A → B → C` beside a pre-existing shortcut `X → C`, adding `A → C`
+/// succeeds and writes no record or event.
+#[test]
+fn test_add_dependencies_implied_request_leaves_preexisting_redundancy_unchanged() {
+    let h = TestHarness::new();
+    let [x, a, b, c] = ["X", "A", "B", "C"].map(|title| h.create_issue(title));
+    for (from, to) in [(&x, &a), (&a, &b), (&b, &c)] {
+        add_reducing_edge(&h.executor, from, to).unwrap();
+    }
+    let mut shortcut = h.get_issue(&x);
+    shortcut.dependencies.push(c.clone());
+    seed_memory_issue(&h.storage, &shortcut);
+    let snapshot =
+        || serde_json::to_vec(&(h.all_issues(), h.storage.read_events().unwrap())).unwrap();
+    let before = snapshot();
+
+    let result = add_reducing_edge(&h.executor, &a, &c).unwrap();
+
+    assert_eq!(result.implied.len(), 1);
+    assert!(result.added.is_empty() && result.reduced.is_empty());
+    assert_eq!(snapshot(), before);
+}
