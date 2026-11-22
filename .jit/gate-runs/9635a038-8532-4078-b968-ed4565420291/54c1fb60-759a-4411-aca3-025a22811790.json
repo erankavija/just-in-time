@@ -1,0 +1,41 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "0da38d987ab00825d445aa7a3a9a277c421cf4c2",
+  "completed_at": "2026-11-21T23:51:25.234008995Z",
+  "duration_ms": 128309,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/cli.rs",
+        "id": "F1",
+        "line": 2182,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/9635a038/requirement/REQ-02"
+        ],
+        "severity": "medium",
+        "summary": "The help regression guard skips joined examples beginning with backticks or an Examples: heading."
+      }
+    ],
+    "summary": "Current examples are separated, but the regression guard misses joined examples in existing formats, leaving REQ-02 unmet.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "9635a038-8532-4078-b968-ed4565420291",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "54c1fb60-759a-4411-aca3-025a22811790",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-21T23:49:16.924949844Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 3539 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a20083-a49e-74b2-8e76-14dc274b8d96\n--------\nuser\n--- 3526 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: jit:9635a038 — 506368ce, e6d5f6a4, 5704e0f0; individual patches inspected\nPolicy sources: AGENTS.md; no applicable subtree AGENTS.md\nResolved items: @/charter/D-18 → dev/vision/9db27a3a-charter.md; @/inv/{orthogonal-tests,essential-code-prose,semantic-test-assertions,shared-test-contracts,one-computation} → .jit/invariants.toml; @/issue/9635a038/requirement/{REQ-01,REQ-02,REQ-03} → issue description\nGate evidence: cargo-ci passed, exit 0, 2026-11-21T23:47:45.705506879+00:00; wrapper ancestry confirms coverage of all tagged commits; not rerun\nTruncation recovery: narrower patch ranges and relevant policy sections recovered; unrelated testing-guide sections excluded\n\n1. **F1 — medium; blocking; issue-impact:** The regression guard skips existing example formats ([cli.rs:2182](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/cli.rs:2182)). It checks only lines beginning with literal `jit `. Joining the two existing `issue status` examples produces a line beginning with a backtick, which the filter discards before assertion. Examples joined onto an `Examples:` heading are also skipped. A read-only, in-memory probe confirmed this omission. Current help separates these examples, but the required protection against recurrence is incomplete, violating REQ-02. Recognize example invocations across the formats used by the command tree.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Current examples are separated, but the regression guard misses joined examples in existing formats, leaving REQ-02 unmet.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The help regression guard skips joined examples beginning with backticks or an Examples: heading.\",\"file\":\"crates/jit/src/cli.rs\",\"line\":2182,\"references\":[\"@/issue/9635a038/requirement/REQ-02\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

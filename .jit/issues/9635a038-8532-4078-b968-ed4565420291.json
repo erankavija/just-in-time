@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "`--help` prints each command's example block as one run-on line, so the text an agent reads after a failed invocation shows no usable example.\n\n## Background\n\n`crates/jit/src/cli.rs` writes examples as consecutive `///   jit ...` doc-comment lines. clap reflows a doc comment's paragraph into one line unless the item preserves its line breaks, and no item in `cli.rs` does. `jit gate status --help` prints `jit gate status <ISSUE_ID> <GATE_KEY> jit gate status <ISSUE_ID> --gate <GATE_KEY>` on one line. The friction audit (investigation of epic a03fc676) counted 91 such example lines and found `--help` is the call agents make right after a failure.\n\n## Success Criteria\n\n- [hard] REQ-01: In the `--help` output of every command and subcommand, each example invocation written on its own source line is printed on its own line.\n- [hard] REQ-02: One test walks the whole command tree and fails when any help text contains two example invocations on one line, so a new command cannot regress.\n- [hard] REQ-03: Steward amendment 2026-11-22: each prose paragraph in help text still prints as one unbroken line, as it does today (clap's `wrap_help` feature is off and stays off); no manifest changes.\n\n## Notes\n\n- One mechanism for the whole tree is preferred over a per-item attribute repeated on every command (`@/charter/D-18`).\n- Found by the friction-audit lead.\n\n",
   "documents": [],
+  "done_at": "2026-11-22T00:23:08.187714414Z",
   "first_ready_at": "2026-11-21T23:32:45.050641727Z",
   "gates_required": [
     "cargo-ci",
@@ -13,9 +14,15 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "b03f3f65-96a3-4267-9cb1-18d77d4af029",
+      "run_id": "dbf9610a-7838-4e6c-9ac6-d8b8f21b6ebf",
       "status": "passed",
-      "updated_at": "2026-11-21T23:49:16.786238950Z",
+      "updated_at": "2026-11-22T00:20:46.968863262Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "28f771b4-5877-489f-a5ef-914439d60f22",
+      "status": "passed",
+      "updated_at": "2026-11-22T00:23:08.082494420Z",
       "updated_by": "auto:executor"
     }
   },
@@ -25,7 +32,7 @@
     "milestone:v1.0"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Help output prints each example invocation on its own line",
-  "updated_at": "2026-11-21T23:49:16.786238950Z"
+  "updated_at": "2026-11-22T00:23:08.187714414Z"
 }
