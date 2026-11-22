@@ -1445,6 +1445,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_get_gates_returns_ok_with_gate_list() {
+        let harness = jit::test_harness::TestHarness::new();
+        let key: jit::domain::identity::GateKey = "review".parse().unwrap();
+        jit::test_harness::declare_gate(
+            &harness.executor,
+            &key,
+            "Review",
+            jit::declarations::GateMode::Manual,
+            None,
+        );
+        let server = test_app(harness.executor);
+
+        let response = server.get("/gates").await;
+
+        response.assert_status_ok();
+        let gates: Vec<serde_json::Value> = response.json();
+        assert!(
+            gates
+                .iter()
+                .any(|gate| gate["key"] == "review" && gate["title"] == "Review"),
+            "the response contains the declared gate: {gates:?}"
+        );
+    }
+
+    #[tokio::test]
     async fn test_list_issues_applies_visibility_without_truncating_graph_capture() {
         let executor = memory_executor_declaring(
             InMemoryStorage::new(),

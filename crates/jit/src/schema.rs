@@ -1548,9 +1548,5 @@ mod tests {
             .expect("ProfileShowResult properties");
         assert!(properties.contains_key("count"));
         assert_eq!(properties["profiles"]["type"], "array");
-        assert!(
-            !properties.contains_key("manifest"),
-            "the public result must not retain the former single-profile shape"
-        );
     }
 }

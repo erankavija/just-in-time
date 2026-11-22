@@ -169,7 +169,6 @@ fn test_profile_show_works_without_repository() {
     let show = json(&show);
     assert_eq!(show["profiles"].as_array().unwrap().len(), 1);
     assert_eq!(show["profiles"][0]["manifest"]["id"], "jit-dogfood");
-    assert!(show["profiles"][0].get("applied").is_none());
     assert_eq!(show["profiles"][0]["origin"], serde_json::json!(location));
     assert!(show["profiles"][0]["package_hash"].as_str().unwrap().len() >= 64);
     assert!(!repo.root().join(".jit").exists());

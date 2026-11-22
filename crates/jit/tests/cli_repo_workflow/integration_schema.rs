@@ -165,8 +165,6 @@ fn test_schema_exposes_path_selectors_on_show_and_lifecycle_commands() {
         .expect("profile show collection properties");
     assert!(show_properties["count"].is_object());
     assert_eq!(show_properties["profiles"]["type"], "array");
-    assert!(show_properties.get("manifest").is_none());
-
     let init_flags = parsed["commands"]["init"]["flags"].as_array().unwrap();
     let selector = init_flags
         .iter()

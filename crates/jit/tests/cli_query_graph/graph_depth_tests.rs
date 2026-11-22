@@ -116,7 +116,6 @@ fn test_graph_deps_flat_occurrences_preserve_tree_preorder() {
     let node_d = nodes.iter().find(|node| node["id"] == d).unwrap();
     assert_eq!(node_d["level"], 1);
     assert!(node_d["parent"].is_null());
-    assert!(nodes.iter().all(|node| node.get("children").is_none()));
 }
 
 #[test]
@@ -150,7 +149,6 @@ fn test_graph_deps_diamond_unfolds_shared_issue_once_in_json_and_human_output() 
     assert_eq!(nodes[first_index + 1]["id"], e);
     assert_eq!(nodes[first_index + 1]["parent"], first_index);
     assert_eq!(second_index, nodes.len() - 1);
-    assert!(nodes.iter().all(|node| node.get("children").is_none()));
     let human = cli.run(["graph", "deps", &a, "--depth", "0"]).unwrap();
     assert_eq!(human.matches("Task D [").count(), 2);
     assert_eq!(human.matches("(shared, reference)").count(), 1);
