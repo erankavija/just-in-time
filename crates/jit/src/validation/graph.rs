@@ -37,7 +37,7 @@
 //! Evaluation is a deterministic function of the issue slice. The caller reads
 //! the store; nothing here touches the filesystem.
 
-use crate::domain::identity::GateKey;
+use crate::domain::identity::{is_short_id_match, GateKey};
 use std::collections::BTreeSet;
 
 use chrono::{DateTime, Utc};
@@ -76,8 +76,8 @@ use crate::validation::engine::Finding;
 ///   (the kind is ignored, D10 + f4b5e3f4 REQ-04). Project-scoped forms and
 ///   parse errors never credit.
 ///
-/// An unqualified `<namespace>:<id>` names no owner, so it credits nothing;
-/// validation reports it for migration.
+/// An unqualified `<namespace>:<id>` names no owner, so it credits nothing
+/// and validation reports it as unqualified.
 fn label_credits_id(label: &str, namespace: &str, id: &str, scope_id: &IssueId) -> bool {
     let Some(value) = label.strip_prefix(&format!("{namespace}:")) else {
         return false;
@@ -629,7 +629,7 @@ fn evaluate_label_coverage(
                                 &source.id,
                                 format!(
                                     "issue {} matched the rule but its '{ns}:{value}' container \
-                                     pointer is ambiguous (matches multiple issue ids by prefix)",
+                                     pointer is ambiguous (matches multiple issue short ids)",
                                     source.short_id()
                                 ),
                             )]
@@ -875,23 +875,17 @@ fn evaluate_label_reference(
 enum ContainerMatch<'a> {
     /// Exactly one issue resolved.
     Unique(&'a Issue),
-    /// The pointer is an id-prefix of more than one issue (ambiguous).
+    /// More than one issue has the pointer as its short id.
     Ambiguous,
     /// No issue in the slice matched the pointer.
     None,
 }
 
-/// Resolve a `container-from-label` value against the in-memory `issues` slice
-/// as an item address's issue segment
-/// ([`Scope::parse`](crate::domain::item::Scope::parse)). Two issues sharing a
-/// short id are ambiguous: the `brackets:<C-short-id>` convention must surface
-/// a collision, never silently resolve the first match.
+/// Resolve an exact short id, reporting collisions as ambiguous.
 fn resolve_container<'a>(value: &str, issues: IssueView<'a>) -> ContainerMatch<'a> {
-    let Ok(crate::domain::item::Scope::Issue(prefix)) = crate::domain::item::Scope::parse(value)
-    else {
-        return ContainerMatch::None;
-    };
-    let mut matches = issues.resolve_prefix(&prefix).into_iter();
+    let mut matches = issues
+        .issues()
+        .filter(|issue| is_short_id_match(value, &issue.id));
     match (matches.next(), matches.next()) {
         (Some(c), None) => ContainerMatch::Unique(c),
         (Some(_), Some(_)) => ContainerMatch::Ambiguous,
@@ -2183,123 +2177,81 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         assert_eq!(findings[0].subject, Some(breakdown_id));
     }
 
-    #[test]
-    fn test_container_indirection_resolves_short_id_label() {
-        // Project convention writes `brackets:<SHORT-ID>` (e.g. brackets:2fbd2a82),
-        // not the full UUID. The container must resolve from the short id and have
-        // its criteria evaluated -- not be reported as a missing-container config
-        // error.
-        let rule = rule_from(
-            "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
-             severity = \"error\"\nassert = { label-coverage = { \
-             child-link = \"dependencies\", container-from-label = \"brackets\" } }\n",
-        );
-        let mut container = initiative_with_criteria(&["REQ-01"]);
-        let impl_node = typed_issue("impl", 4, &[]); // does NOT satisfy REQ-01
-        let mut breakdown = issue("B", &["type:breakdown"]);
-        container.dependencies = vec![impl_node.id.clone()];
-        // SHORT id, per project convention -- not the full UUID.
-        breakdown
-            .labels
-            .push(format!("brackets:{}", container.short_id()));
+    proptest::proptest! {
+        #[test]
+        fn test_container_indirection_short_id_resolves_to_its_container(
+            seed in proptest::prelude::any::<u128>(),
+        ) {
+            let rule = rule_from(
+                "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
+                 severity = \"error\"\nassert = { label-coverage = { \
+                 container-from-label = \"brackets\" } }\n",
+            );
+            let mut container = initiative_with_criteria(&["REQ-01"]);
+            container.id = crate::test_utils::issue_id(seed);
+            let mut breakdown = issue("B", &["type:breakdown"]);
+            breakdown.id = crate::test_utils::issue_id(seed ^ 1);
+            breakdown.labels.push(format!("brackets:{}", container.short_id()));
+            let (container_id, breakdown_id) = (container.id.clone(), breakdown.id.clone());
 
-        let rules = vec![&rule];
-        let findings = evaluate_graph(
-            &rules,
-            &[container, impl_node, breakdown],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-            &HashMap::new(),
-        );
-        // Container criteria ARE evaluated (REQ-01 uncovered), not a config error.
-        assert_eq!(
-            findings.len(),
-            1,
-            "short-id label must resolve container and evaluate criteria: {findings:?}"
-        );
-        assert!(findings[0].finding.message.contains("REQ-01"));
-        assert!(
-            !findings[0].finding.message.contains("config error"),
-            "short-id label must not be a config error: {findings:?}"
-        );
-    }
+            let findings = evaluate_graph(
+                &[&rule],
+                &[container, breakdown],
+                &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
+                ContentFormat::Markdown,
+                fixed_now(),
+                &HashMap::new(),
+            );
+            proptest::prop_assert_eq!(findings.len(), 1, "{:?}", findings);
+            proptest::prop_assert!(!findings[0].is_config_error());
+            proptest::prop_assert_eq!(&findings[0].issue_id, &Some(container_id));
+            proptest::prop_assert_eq!(&findings[0].subject, &Some(breakdown_id));
+        }
 
-    #[test]
-    fn test_container_indirection_full_id_label_still_resolves() {
-        // Backward compatibility: a full-id brackets label still resolves, even
-        // though the convention (and `test_container_indirection_resolves_short_id_label`)
-        // is the short id. The resolver accepts both, so this guards the full-id path.
-        let rule = rule_from(
-            "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
-             severity = \"error\"\nassert = { label-coverage = { \
-             child-link = \"dependencies\", container-from-label = \"brackets\" } }\n",
-        );
-        let mut container = initiative_with_criteria(&["REQ-01"]);
-        let impl_node = typed_issue("impl", 4, &[]);
-        let mut breakdown = issue("B", &["type:breakdown"]);
-        container.dependencies = vec![impl_node.id.clone()];
-        breakdown.labels.push(format!("brackets:{}", container.id));
-
-        let rules = vec![&rule];
-        let findings = evaluate_graph(
-            &rules,
-            &[container, impl_node, breakdown],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-            &HashMap::new(),
-        );
-        assert_eq!(
-            findings.len(),
-            1,
-            "full-id label must still resolve: {findings:?}"
-        );
-        assert!(findings[0].finding.message.contains("REQ-01"));
-    }
-
-    #[test]
-    fn test_container_indirection_ambiguous_prefix_is_config_error() {
-        // A short pointer that is a prefix of two distinct issue ids is ambiguous
-        // and must surface as a config error, never a silent pass.
-        let rule = rule_from(
-            "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
-             severity = \"error\"\nassert = { label-coverage = { \
-             container-from-label = \"brackets\" } }\n",
-        );
-        let mut a = initiative_with_criteria(&["REQ-01"]);
-        let mut b = initiative_with_criteria(&["REQ-02"]);
-        // Force two ids sharing a common prefix that is neither a full nor a short
-        // id of either issue (so only the prefix branch matches, and matches both).
-        a.id = crate::test_utils::issue_id(0xabcd_1111);
-        b.id = crate::test_utils::issue_id(0xabcd_2222);
-        let mut breakdown = issue("B", &["type:breakdown"]);
-        breakdown.labels.push("brackets:abcd".to_string());
-
-        let rules = vec![&rule];
-        let findings = evaluate_graph(
-            &rules,
-            &[a, b, breakdown],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-            &HashMap::new(),
-        );
-        assert_eq!(findings.len(), 1, "ambiguous prefix: {findings:?}");
-        assert!(findings[0].finding.message.contains("config error"));
-        assert!(
-            findings[0].finding.message.contains("ambiguous"),
-            "ambiguity must be reported clearly: {findings:?}"
-        );
+        #[test]
+        fn test_container_indirection_other_length_values_are_unresolvable(
+            seed in proptest::prelude::any::<u128>(),
+        ) {
+            let rule = rule_from(
+                "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
+                 severity = \"error\"\nassert = { label-coverage = { \
+                 container-from-label = \"brackets\" } }\n",
+            );
+            let mut container = initiative_with_criteria(&["REQ-01"]);
+            container.id = crate::test_utils::issue_id(seed);
+            let mut breakdown = issue("B", &["type:breakdown"]);
+            breakdown.id = crate::test_utils::issue_id(seed ^ 1);
+            let evaluate = |value: &str| {
+                let mut breakdown = breakdown.clone();
+                breakdown.labels.push(format!("brackets:{value}"));
+                evaluate_graph(
+                    &[&rule],
+                    &[container.clone(), breakdown],
+                    &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
+                    ContentFormat::Markdown,
+                    fixed_now(),
+                    &HashMap::new(),
+                )
+            };
+            let missing = "missing";
+            let expected = evaluate(missing);
+            proptest::prop_assert_eq!(expected.len(), 1);
+            proptest::prop_assert!(expected[0].is_config_error());
+            for length in (0..=container.id.as_str().len())
+                .filter(|length| *length != crate::domain::SHORT_ID_LENGTH)
+            {
+                let value = &container.id.as_str()[..length];
+                let mut findings = evaluate(value);
+                proptest::prop_assert_eq!(findings.len(), 1, "value: {:?}", value);
+                findings[0].finding.message = findings[0].finding.message
+                    .replace(&format!("brackets:{value}'"), &format!("brackets:{missing}'"));
+                proptest::prop_assert_eq!(&findings, &expected, "value: {:?}", value);
+            }
+        }
     }
 
     #[test]
     fn test_container_indirection_exact_short_id_collision_is_ambiguous() {
-        // Two issues sharing the SAME 8-char short id is the worst case for the
-        // `brackets:<C-short-id>` convention: an exact short-id pointer matches
-        // both, so resolution must report ambiguity, never silently pick the
-        // first. (The prefix-ambiguity test above covers a shorter shared prefix;
-        // this guards the exact short-id branch specifically.)
         let rule = rule_from(
             "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
              severity = \"error\"\nassert = { label-coverage = { \
