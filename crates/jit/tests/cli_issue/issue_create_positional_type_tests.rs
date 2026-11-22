@@ -1,7 +1,7 @@
 //! TDD tests for REQ-01 (positional title) and REQ-02 (--type flag).
 //!
-//! REQ-01: `jit issue create "Title"` works with the title taken positionally;
-//!         `--title` / `-t` remain accepted.
+//! REQ-01: `jit issue create "Title"` accepts a positional title, and
+//!         `--title` / `-t` accept the flag forms.
 //! REQ-02: `issue create` and `issue update` accept `--type <kind>`, write a
 //!         `type:<kind>` label, and reject a kind not declared in config.
 
@@ -51,7 +51,6 @@ fn test_issue_commands_conflicting_explicit_type_errors_name_both_types() {
 // REQ-01: positional title
 // ---------------------------------------------------------------------------
 
-/// The canonical new form: `jit issue create "Title"` (no --title flag).
 #[test]
 fn test_create_positional_title_succeeds() {
     let taxonomy_repo = jit::test_taxonomy::setup_test_repo_with_taxonomy();
@@ -71,9 +70,8 @@ fn test_create_positional_title_succeeds() {
     assert_eq!(issue["title"].as_str().unwrap(), "Positional Title Here");
 }
 
-/// Legacy `--title` flag must still work.
 #[test]
-fn test_create_flag_title_still_works() {
+fn test_create_title_flag_succeeds() {
     let taxonomy_repo = jit::test_taxonomy::setup_test_repo_with_taxonomy();
     let repo = JitCli::with_repository(taxonomy_repo.temp);
     let out = repo
@@ -82,7 +80,7 @@ fn test_create_flag_title_still_works() {
         .unwrap();
     assert!(
         out.status.success(),
-        "--title flag should still work; stderr: {}",
+        "--title flag should succeed; stderr: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     let id = first_issue_id(&repo);
@@ -90,9 +88,8 @@ fn test_create_flag_title_still_works() {
     assert_eq!(issue["title"].as_str().unwrap(), "Flag Title");
 }
 
-/// Short `-t` alias must still work.
 #[test]
-fn test_create_short_t_title_still_works() {
+fn test_create_short_title_flag_succeeds() {
     let taxonomy_repo = jit::test_taxonomy::setup_test_repo_with_taxonomy();
     let repo = JitCli::with_repository(taxonomy_repo.temp);
     let out = repo
@@ -101,7 +98,7 @@ fn test_create_short_t_title_still_works() {
         .unwrap();
     assert!(
         out.status.success(),
-        "-t flag should still work; stderr: {}",
+        "-t title flag should succeed; stderr: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     let id = first_issue_id(&repo);

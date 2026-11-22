@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-e17c9607",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "1624e6edb2f4d95a169c385e61c486080418cd8a",
+  "completed_at": "2026-11-22T16:07:42.002463575Z",
+  "duration_ms": 52843,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The issue-scoped CLI reference updates accurately and concisely document dangling dependencies and their repair; no documentation findings.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "e17c9607-28bf-46f4-9d95-2e88b6e2ca4f",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "65b1f5c0-c7ae-4029-af2f-74f26ffc6769",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:06:49.158634310Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: the configured hierarchy places `task` at the maximum level, and the resolved DAG shows no children. I inspected the single reachable commit tagged `jit:e17c9607`, `1624e6ed`, individually with rename/copy detection.\n\nThe documentation impact is limited to `docs/reference/cli-commands.md:1028` and `:1669`. Both passages accurately describe missing targets caused by external edits or inconsistent merges, deletion’s dependency cleanup, and removal using stored dependency IDs. Their placement is discoverable and the prose is concise. Other changes affect internal comments and tests; no further adopter documentation update is required.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The issue-scoped CLI reference updates accurately and concisely document dangling dependencies and their repair; no documentation findings.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

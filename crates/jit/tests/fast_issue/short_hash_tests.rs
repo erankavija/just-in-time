@@ -186,8 +186,8 @@ fn test_cli_dep_rm_targets_resolve_short_prefixes() {
     assert_rejects_too_short_prefix(&cli, &["dep", "rm", from.as_str(), "{short}"]);
 }
 
-/// `dep rm` resolves a target prefix against the source's own stored edges, so
-/// an edge whose target names no issue is removable by short prefix.
+/// Externally edits the stored issue to add an absent target id, then verifies
+/// `dep rm` resolves its prefix against the source's stored edges.
 #[test]
 fn test_cli_dep_rm_removes_a_dangling_dependency_by_short_prefix() {
     let cli = JitCli::initialised().unwrap();

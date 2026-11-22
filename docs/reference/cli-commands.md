@@ -1027,9 +1027,9 @@ projection rules and their current members in
 
 **Dangling dependencies:** the response includes a `dangling_dependency_ids`
 array: the ids in the issue's stored `dependencies` whose target issue is
-absent from the repository. It is omitted when empty. Deleting an issue strips
-its id from every dependent, so a populated array marks stored dependencies
-that point at a missing target, keeping those ids visible alongside the
+absent from the repository. It is omitted when empty. A populated array
+identifies references left by externally edited issue data or a merge that left
+the repository inconsistent. The ids remain visible alongside the
 `dependencies` view.
 
 **Unmet dependencies:** the `issue show --json` object also carries an
@@ -1668,8 +1668,9 @@ before graph validation, so it wins the batch's exit code — while
 
 Remove one or more dependencies from an issue. Unlike `dep add`, each `TO_ID`
 is matched directly against `FROM_ID`'s own stored dependencies (by exact id or
-by a 4+ character prefix), not resolved through the repository-wide index —
-this keeps a dangling edge (whose target issue was deleted) removable.
+by a 4+ character prefix), not resolved through the repository-wide index.
+This lets users repair references left by externally edited issue data or a
+merge that left a target record absent.
 
 **Usage:**
 ```bash

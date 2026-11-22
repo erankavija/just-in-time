@@ -162,7 +162,7 @@ id = "base-package"
 version = ">=1.4.0, <2.0.0"
 
 [[incompatibility]]
-id = "legacy-package"
+id = "incompatible-package"
 version = ">=4.0.0"
 
 [[variable]]
@@ -178,7 +178,10 @@ env = "PROJECT_NAME"
         assert_eq!(model.compatible_jit.to_string(), ">=2.0.0, <3.0.0");
         assert_eq!(model.dependencies[0].id.as_str(), "base-package");
         assert_eq!(model.dependencies[0].version.to_string(), ">=1.4.0, <2.0.0");
-        assert_eq!(model.incompatibilities[0].id.as_str(), "legacy-package");
+        assert_eq!(
+            model.incompatibilities[0].id.as_str(),
+            "incompatible-package"
+        );
         assert_eq!(model.incompatibilities[0].version.to_string(), ">=4.0.0");
         assert_eq!(model.variables[0].name.as_str(), "PROJECT_NAME");
         assert_eq!(model.variables[0].default.as_deref(), Some("example"));

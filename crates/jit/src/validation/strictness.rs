@@ -46,8 +46,7 @@ impl Default for Strictness {
 }
 
 impl Strictness {
-    /// Level applied when `[validation]` omits `strictness`: the pre-strictness
-    /// block/allow behavior.
+    /// Level applied when `[validation]` omits `strictness`.
     pub const DEFAULT: Self = Self::Loose;
 
     /// Whether a violation from a rule with the given per-rule `enforce` flag and
@@ -59,7 +58,7 @@ impl Strictness {
     /// - [`Strictness::Strict`] blocks on any reported violation (a
     ///   [`Severity::Off`] rule reports nothing and so never reaches here).
     /// - [`Strictness::Loose`] blocks only when the rule enforces AND its
-    ///   severity is [`Severity::Error`], the exact pre-strictness rule.
+    ///   severity is [`Severity::Error`].
     /// - [`Strictness::Permissive`] never blocks.
     pub fn blocks(self, enforce: bool, severity: Severity) -> bool {
         match self {
@@ -78,8 +77,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_loose_matches_pre_strictness_rule() {
-        // Loose is the baseline: block IFF the rule enforces AND is error-severity.
+    fn test_loose_blocks_only_enforced_errors() {
         let s = Strictness::Loose;
         assert!(s.blocks(true, Severity::Error), "enforced error blocks");
         assert!(

@@ -152,7 +152,7 @@ mod tests {
             vec![
                 ("zeta.toml", file(toml_bytes(&presets[0]))),
                 ("alpha.toml", file(toml_bytes(&presets[1]))),
-                ("legacy.json", file(b"{}".to_vec())),
+                ("not-a-preset.json", file(b"{}".to_vec())),
                 ("notes.txt", file(b"not a preset".to_vec())),
             ],
         );

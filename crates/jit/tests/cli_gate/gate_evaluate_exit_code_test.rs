@@ -155,7 +155,6 @@ fn test_gate_evaluate_issue_not_found_reports_no_verdict() {
 
 #[test]
 fn test_gate_evaluate_invalid_id_prefix_reports_its_classified_code_in_json_and_human_modes() {
-    // Formerly reported as the GATE_ERROR fallback under --json only.
     let temp = JitCli::initialised().unwrap();
     let code = jit::output::ErrorCode::InvalidIdPrefix;
 

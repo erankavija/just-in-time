@@ -1,0 +1,53 @@
+{
+  "branch": "worktree-agent-e17c9607",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "1624e6edb2f4d95a169c385e61c486080418cd8a",
+  "completed_at": "2026-11-22T16:06:49.099607065Z",
+  "duration_ms": 157883,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/dependency.rs",
+        "id": "F1",
+        "line": 122,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/e17c9607/requirement/REQ-01"
+        ],
+        "severity": "medium",
+        "summary": "Raw-id removal API comments still justify absent targets through deletion, leaving REQ-01 incomplete."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/tests/cli_repo_workflow/claim_integration_tests.rs",
+        "id": "F2",
+        "line": 528,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/essential-code-prose"
+        ],
+        "severity": "medium",
+        "summary": "Replacement comments repeatedly restate adjacent assertions or test names; remove the redundant prose."
+      }
+    ],
+    "summary": "Raw-id removal documentation still cites deletion, and replacement comments repeatedly restate code.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "e17c9607-28bf-46f4-9d95-2e88b6e2ca4f",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "224aeac3-2881-4b58-bd69-995618b1e6cd",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:04:11.215832332Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 3694 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-e17c9607\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a20400-31ef-7320-b7cd-3eb77e05e715\n--------\nuser\n--- 3681 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:e17c9607` → `1624e6edb2f4d95a169c385e61c486080418cd8a`\nPolicy sources: `AGENTS.md`\nResolved items: `@/inv/canonical-cutover`, `@/inv/essential-code-prose`, `@/inv/orthogonal-tests`, `@/inv/semantic-test-assertions`, `@/inv/shared-test-contracts` → `.jit/invariants.toml`; `@/issue/ae92b6fe/requirement/REQ-07`, `@/issue/ae92b6fe/requirement/REQ-09`, `@/issue/ae92b6fe/requirement/REQ-13` → parent issue description; `@/issue/e17c9607/requirement/REQ-01`, `@/issue/e17c9607/requirement/REQ-04` → context issue description; `@/gate/cargo-ci`, `@/gate/jit-validate` → `.jit/gates.toml`\nGate evidence: cargo-ci failed (exit 75, 2026-11-22T16:04:09.665591647Z; environment-error convention, ancestry unavailable); doc-review pending (exit none, timestamp none); docs-mechanical passed (exit 0, 2026-11-22T16:04:10.090362133Z; covers attributable commit)\nTruncation recovery: recovered omitted `commands/issue.rs` lines 3220–3310 and `commands/test_helpers.rs` lines 445–476 through narrower reads\n\n1. **F1 — medium, blocking, issue-impact:** Raw-id removal documentation still cites deleted targets. `crates/jit/src/commands/dependency.rs:122` says “including deleted issues”; line 363 similarly justifies removal through deletion. Although untouched by the commit, these directly implicated API comments leave hard REQ-01 incomplete: normal deletion cascades dependency edges. Explain absent targets through external edits or merge damage instead. Reference: `@/issue/e17c9607/requirement/REQ-01`.\n\n2. **F2 — medium, blocking, issue-impact:** Replacement comments repeatedly restate adjacent code. Examples include `crates/jit/tests/cli_repo_workflow/claim_integration_tests.rs:528`, 848, and 1049; `crates/jit/src/validation/strictness.rs:81`; and `crates/jit/tests/cli_gate/gate_evaluate_exit_code_test.rs:158`. These repeat assertions or test names without explaining a non-obvious contract. Remove the redundant replacements; the recurring pattern violates `@/inv/essential-code-prose`.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Raw-id removal documentation still cites deletion, and replacement comments repeatedly restate code.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Raw-id removal API comments still justify absent targets through deletion, leaving REQ-01 incomplete.\",\"file\":\"crates/jit/src/commands/dependency.rs\",\"line\":122,\"references\":[\"@/issue/e17c9607/requirement/REQ-01\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Replacement comments repeatedly restate adjacent assertions or test names; remove the redundant prose.\",\"file\":\"crates/jit/tests/cli_repo_workflow/claim_integration_tests.rs\",\"line\":528,\"references\":[\"@/inv/essential-code-prose\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

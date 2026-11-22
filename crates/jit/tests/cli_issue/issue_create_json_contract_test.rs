@@ -3,7 +3,7 @@
 //! Success criteria (REQ-14):
 //! - `short_id` present and equal to the first 8 chars of `id`
 //! - `gates` is a per-gate array (each entry: `key`, `status`, `last_run_at`,
-//!   `exit_code`), not the legacy `gates_required`/`gates_status` map
+//!   `exit_code`); stored `gates_required` / `gates_status` are not view fields
 //! - `dependencies` is an array of enriched objects, not raw ID strings
 //! - `labels` is a JSON array
 //! - `findings` carries the findings creation returned
@@ -11,7 +11,7 @@
 use jit::test_cli::JitCli;
 
 // ---------------------------------------------------------------------------
-// REQ-14: short_id present, gates array, no legacy fields
+// REQ-14: short_id present, gates array, no stored gate fields in the view
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -61,14 +61,13 @@ mode = "manual"
     assert!(gate["last_run_at"].is_null(), "no run yet");
     assert!(gate["exit_code"].is_null(), "no run yet");
 
-    // Legacy fields must be absent.
     assert!(
         json.get("gates_required").is_none(),
-        "gates_required must not appear in create --json output"
+        "the stored required-gate field is not part of create --json output"
     );
     assert!(
         json.get("gates_status").is_none(),
-        "gates_status must not appear in create --json output"
+        "the stored gate-status field is not part of create --json output"
     );
 }
 
@@ -113,11 +112,11 @@ fn test_issue_create_json_dependencies_are_enriched_objects() {
     assert!(show.get("gates").is_some(), "show has gates");
     assert!(
         json.get("gates_required").is_none(),
-        "create has no gates_required"
+        "create presents gate state through gates"
     );
     assert!(
         show.get("gates_required").is_none(),
-        "show has no gates_required"
+        "show presents gate state through gates"
     );
 }
 
