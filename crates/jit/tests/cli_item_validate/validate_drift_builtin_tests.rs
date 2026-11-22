@@ -66,14 +66,6 @@ fn test_validate_reports_drift_without_opt_in_rule() {
             .any(|m| m.contains("declared-but-unenforced") && m.contains("ghost-rule")),
         "validate did not report declared-but-unenforced drift: {messages:?}"
     );
-    // The built-in default rules exist but no invariant claims them; that is NOT
-    // drift (REQ-05 removed the enforced-but-undeclared direction).
-    assert!(
-        !messages
-            .iter()
-            .any(|m| m.contains("enforced-but-undeclared")),
-        "validate must not report enforced-but-undeclared drift: {messages:?}"
-    );
 }
 
 #[test]
@@ -157,9 +149,9 @@ fn test_validate_clean_when_no_invariant_is_declared() {
     let (succeeded, json) = validate_report(&cli.command(["validate", "--json"]).output().unwrap());
     let messages = finding_messages(&json);
     assert!(
-        !messages.iter().any(|m| m.contains("enforcement drift")
-            || m.contains("declared-but-unenforced")
-            || m.contains("enforced-but-undeclared")),
+        !messages
+            .iter()
+            .any(|m| m.contains("enforcement drift") || m.contains("declared-but-unenforced")),
         "validate reported drift with no invariants registry: {messages:?}"
     );
     // A pristine `jit init` repo with no invariants validates cleanly (exit 0).

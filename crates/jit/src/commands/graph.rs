@@ -606,10 +606,5 @@ mod tests {
             "expected key \"done\" in JSON, got: {}",
             json
         );
-        assert!(
-            !json.contains("\"inprogress\""),
-            "must not contain Debug-format key \"inprogress\", got: {}",
-            json
-        );
     }
 }

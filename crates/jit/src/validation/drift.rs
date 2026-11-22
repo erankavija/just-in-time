@@ -239,8 +239,7 @@ mod tests {
 
     #[test]
     fn test_unclaimed_rules_and_gates_are_not_drift() {
-        // A rule and a gate that NO invariant claims must NOT produce any finding:
-        // the enforced-but-undeclared direction is gone (REQ-05).
+        // A rule and a gate that no invariant claims produce no finding.
         let r = reg(
             "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\nkind = \"enforced\"\n\
                      enforced-by = \"@/rule/rule-a\"\n",
