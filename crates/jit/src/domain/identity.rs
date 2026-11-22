@@ -407,6 +407,11 @@ impl fmt::Display for IssueIdPrefix {
     }
 }
 
+/// Whether `value` equals `id`'s canonical short id.
+pub fn is_short_id_match(value: &str, id: &IssueId) -> bool {
+    value == id.short_id()
+}
+
 fn normalise(id: &str) -> String {
     id.chars()
         .filter(|c| *c != '-')

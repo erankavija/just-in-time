@@ -108,13 +108,13 @@ fn arbitrary_case() -> impl Strategy<Value = Case> {
                     issue.dependencies = dependencies.iter().map(|&j| ids[j].clone()).collect();
                     issue.labels = vec![format!("type:{kind}"), format!("req:{}", i % 2)];
                     match pointer {
-                        0 => issue.labels.push(format!("brackets:{}", ids[nodes.len() - 1])),
-                        1 => issue.labels.push(format!("brackets:{}", ids[0])),
+                        0 => issue.labels.push(format!("brackets:{}", ids[nodes.len() - 1].short_id())),
+                        1 => issue.labels.push(format!("brackets:{}", ids[0].short_id())),
                         2 => issue.labels.push("brackets:a0000000".into()),
                         3 => issue.labels.push("brackets:ffffffff".into()),
                         4 => issue.labels.extend([
-                            format!("brackets:{}", ids[0]),
-                            format!("brackets:{}", ids[1]),
+                            format!("brackets:{}", ids[0].short_id()),
+                            format!("brackets:{}", ids[1].short_id()),
                         ]),
                         _ => {}
                     }
