@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:worker-f93f5bc4",
+  "claimed_at": "2026-11-22T15:53:37.231347231Z",
   "context": {},
   "created_at": "2026-11-22T15:49:31.482818305Z",
   "dependencies": [
@@ -28,7 +29,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "in_progress",
   "title": "Removed command surfaces leave no stub, hint branch, or absence test",
-  "updated_at": "2026-11-22T15:49:41.740350290Z"
+  "updated_at": "2026-11-22T15:53:37.231347231Z"
 }

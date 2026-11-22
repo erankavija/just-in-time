@@ -8,6 +8,7 @@
   ],
   "description": "After the plan-review checkpoint passes, decompose the plan for Superseded representations and the tests that pin them are removed (ae92b6fe) into well-ordered implementation issues.",
   "documents": [],
+  "done_at": "2026-11-22T15:53:24.326556483Z",
   "first_ready_at": "2026-11-22T15:48:55.197322775Z",
   "gates_required": [
     "coverage-preview",
@@ -15,14 +16,16 @@
   ],
   "gates_status": {
     "breakdown-review": {
-      "status": "pending",
-      "updated_at": "2026-11-22T15:04:05.901112174Z",
-      "updated_by": null
+      "run_id": "4fa83efb-3af5-41f2-974c-71065ea19ab8",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:53:24.243860258Z",
+      "updated_by": "auto:executor"
     },
     "coverage-preview": {
-      "status": "pending",
-      "updated_at": "2026-11-22T15:04:05.901112174Z",
-      "updated_by": null
+      "run_id": "09697a20-26ab-4ddd-abd0-f331a718af55",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:50:05.537157619Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "68682e8b-7045-4631-a5e2-9050ff1b085b",
@@ -35,7 +38,7 @@
     "brackets:ae92b6fe"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "breakdown: Superseded representations and the tests that pin them are removed",
-  "updated_at": "2026-11-22T15:49:31.303962303Z"
+  "updated_at": "2026-11-22T15:53:24.326556483Z"
 }

@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:worker-3e06a913",
+  "claimed_at": "2026-11-22T15:53:36.274584804Z",
   "context": {},
   "created_at": "2026-11-22T15:49:31.482818305Z",
   "dependencies": [
@@ -32,7 +33,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "in_progress",
   "title": "Issue and document-reference records state the current meaning of each absent field",
-  "updated_at": "2026-11-22T15:49:41.361170517Z"
+  "updated_at": "2026-11-22T15:53:36.274584804Z"
 }
