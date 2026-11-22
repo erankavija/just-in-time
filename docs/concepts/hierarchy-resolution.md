@@ -56,10 +56,9 @@ identically. A container that declares a direct dependency on a node it already
 reaches through one of its own children states nothing new, and that redundant
 edge earns it no claim on the node: the child stays the parent.
 
-This decouples resolution from edge hygiene. `jit dep add` rejects a redundant
-edge, or reduces it away, according to its policy, and `jit validate --fix`
-removes any that reach storage. Whether either has run yet cannot move a node's
-parent.
+This decouples resolution from edge hygiene. `jit dep add` removes the
+redundancy its edges cause, and `jit validate --fix` removes any other redundant
+edge in storage. Whether either has run yet cannot move a node's parent.
 
 ### Defined edge cases
 

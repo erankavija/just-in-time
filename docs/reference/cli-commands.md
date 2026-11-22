@@ -1581,7 +1581,7 @@ depend on each other.
 
 **Usage:**
 ```bash
-jit dep add <FROM_ID> <TO_ID>... [--reduce]
+jit dep add <FROM_ID> <TO_ID>...
 ```
 
 **Arguments:**
@@ -1590,17 +1590,16 @@ jit dep add <FROM_ID> <TO_ID>... [--reduce]
   rejected, or archived from one of those) first
 
 JIT resolves the targets, then checks them together before writing any changes.
-If an edge would close a cycle, is already implied by another path, or would
-make an existing direct edge redundant, the default policy rejects the batch
-with exit code `4`.
-The error names every rejected edge in request order. No edges or events are
-written for a rejected batch.
+If an edge would close a cycle, the batch is rejected with exit code `4`. The
+error names every rejected edge in request order, and no edges or events are
+written.
 
-With `--reduce`, JIT skips a requested edge already implied by another path.
-It adds a requested edge that shadows existing direct edges and drops those
-edges in the same operation. Both policies check only redundancy attributable
-to this call. `jit validate` reports unrelated pre-existing redundancy and
-`jit validate --fix` repairs it.
+The graph stays transitively reduced in the same step. A requested edge another
+path already implies is skipped and listed under `skipped`, with a `reason`
+naming that path. A requested edge that makes existing direct edges redundant is
+added, and those edges are removed and listed under `reduced` as `from`/`to`
+pairs. Only redundancy this call causes is removed: `jit validate` reports
+unrelated pre-existing redundancy and `jit validate --fix` repairs it.
 
 **Examples:**
 ```bash
@@ -1610,21 +1609,35 @@ jit dep add epic-123 task-456
 # Multiple dependencies in one call
 jit dep add epic-123 task-1 task-2 task-3
 
-# Given A → B and A → C, adding B → C would shadow A → C.
-jit dep add $B $C           # rejected
-jit dep add $B $C --reduce  # adds B → C and drops A → C
+# Given A → B and A → C, adding B → C makes A → C redundant.
+jit dep add $B $C  # adds B → C and removes A → C
 ```
+
+**JSON output (the `B → C` example):**
+```json
+{
+  "from_id": "<B>",
+  "added": ["<C>"],
+  "already_exist": [],
+  "skipped": [],
+  "reduced": [{ "from": "<A>", "to": "<C>" }],
+  "message": "Added 1 dependencies to issue <B>"
+}
+```
+
+Repeating `jit dep add $A $C` afterwards writes nothing and reports
+`"skipped": [{ "from": "<A>", "to": "<C>", "reason": "implied by <A> → <B> → <C>" }]`.
 
 **JSON error output (rejected batch):**
 ```json
 {
   "error": {
-    "code": "VALIDATION_FAILED",
-    "message": "Refusing to add dependency ...",
+    "code": "CYCLE_DETECTED",
+    "message": "Rejected 1 dependency edge for ...",
     "details": {
       "from_id": "epic-123",
       "rejected": [
-        { "from": "epic-123", "to": "task-2", "code": "VALIDATION_FAILED", "message": "..." }
+        { "from": "epic-123", "to": "task-2", "code": "CYCLE_DETECTED", "message": "..." }
       ]
     }
   }
@@ -1632,10 +1645,9 @@ jit dep add $B $C --reduce  # adds B → C and drops A → C
 ```
 
 A batch mixing an id-resolution failure (too-short/ambiguous prefix, not
-found) with a graph-validation failure (cycle, or a rejected redundant edge)
-exits with the resolution failure's code — resolution runs before graph
-validation, so it wins the batch's exit code — while `details.rejected` still
-lists every rejected edge.
+found) with a cycle exits with the resolution failure's code — resolution runs
+before graph validation, so it wins the batch's exit code — while
+`details.rejected` still lists every rejected edge.
 
 ### `jit dep rm`
 
@@ -2267,7 +2279,10 @@ jit apply plan epic-123 --json
 jit apply plan epic-123 --anchor container=epic-123 --force
 ```
 
-JSON returns the role-to-id map plus the created issues:
+JSON returns the role-to-id map plus the created issues. Template edges are
+written through the same rule as `jit dep add`: `skipped` lists each template
+edge the graph already implied, with the path, and `reduced` lists each existing
+edge a template edge made redundant and removed:
 
 ```json
 {
@@ -2277,6 +2292,8 @@ JSON returns the role-to-id map plus the created issues:
   "created_node_ids_by_role": { "planning": "<uuid>", "breakdown": "<uuid>" },
   "anchor_dependency_snapshots": {},
   "created_issues": { "planning": { "id": "<uuid>", "title": "..." } },
+  "skipped": [],
+  "reduced": [],
   "message": "Applied template 'plan' to epic-123"
 }
 ```
@@ -2286,7 +2303,10 @@ carries an advisory `upstream_move` report naming the container and, for each
 moved edge, the dependency, the receiving role, and its node; text output lists
 each moved dependency as now blocking that node. The moves are applied either
 way, so audit them: on a populated container they include its existing children.
-An empty container produces no report and no `upstream_move` key:
+When the container reaches the receiving node, as in `plan`, each moved edge is
+also listed under `reduced`: the edge the receiving node gains makes the
+container's direct edge redundant. An empty container
+produces no report and no `upstream_move` key:
 
 ```json
 {

@@ -72,8 +72,8 @@ defines another containment shape.
 For bracketed work, follow [bracket-spine.md](bracket-spine.md):
 
 - each manifest source depends on pre-created `B`;
-- `C` depends on each manifest sink via `jit dep add --reduce`, atomically
-  dropping the scaffold's redundant `C → B` anchor;
+- `C` depends on each manifest sink via `jit dep add`, which atomically
+  removes the scaffold's redundant `C → B` anchor;
 - each external dependency recorded for re-home on a semantic key is attached to
   that mapped issue;
 - no parent-centric containment edges are added.
