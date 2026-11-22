@@ -8,6 +8,7 @@
   ],
   "description": "`jit gate status <id>` refuses to run without a gate key, and its latest-run JSON is a bare run record while its history JSON is a list envelope. Agents fail on both. Without a key, the command must report every required gate, and the latest and history views must share one JSON shape.\n\n## Background\n\nAgent-session transcripts record 34 rejected `jit gate status <id>` calls in 28 sessions, 20 of them in November 2026. They also record 17 parse failures in 13 sessions where a script assumed the shape of the other view.\n\n- `resolve_gate_key` (`crates/jit/src/dispatch/mod.rs`) rejects a missing key. `gate evaluate` shares this helper. View selection lives in `crates/jit/src/dispatch/gate.rs`. The latest view renders one run summary plus a top-level `message`, and the history view renders `GateRunHistoryResponse`, the `{\"count\", \"message\", \"results\"}` list envelope (`crates/jit/src/output.rs`).\n- The latest run is the one the gate's state names. `get_last_gate_runs_for_issue` and `projected_gate_run` (`crates/jit/src/commands/gate_check.rs`) load it per key and distinguish a recorded run, a named run whose record is absent locally, and a gate that never ran. Chronological history cannot substitute for it: publication order can differ from start order, and reading history would scale with project history (`@/inv/history-independent-cost`).\n- `contrib/gates/ai-review-ancestry.py` reads root fields of keyed latest JSON, and `contrib/gates/test-ai-review.py` stubs that shape.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit gate status <id>` without a gate key exits 0 and reports, for each gate the issue requires in required order, the run its gate state names; an issue that requires no gates yields the empty list envelope.\n- [hard] REQ-02: With a gate key, the latest view reports that one gate in the same form.\n- [hard] REQ-03: The latest and history views serialize through one response type, the list envelope `{\"count\": N, \"results\": [...]}`. A recorded run is the run summary history emits, and a gate without a recorded run is an entry carrying its key and status, plus its run id when the gate state names a run whose record is absent.\n- [hard] REQ-04: The flat-output and findings views still require a gate key, and so does `gate evaluate`.\n- [hard] REQ-05: The AI-review ancestry script and its tests read the envelope, and `--help`, the CLI reference and the custom-gates guide describe the keyless view and the shared envelope.\n\n## Notes\n\n`contrib/gates/ai-review.sh` runs the ancestry script against whichever `jit` is on `PATH`, so the script and the binary change shape in one landing, and the script is verified against the new build.\n",
   "documents": [],
+  "done_at": "2026-11-22T13:22:25.760418336Z",
   "first_ready_at": "2026-11-21T23:44:10.426906126Z",
   "gates_required": [
     "cargo-ci",
@@ -17,27 +18,27 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "cd99964a-6b66-4a78-95eb-8891d89dab45",
+      "run_id": "bfec2aff-0d74-4ff7-ab40-462fbd507cd4",
       "status": "passed",
-      "updated_at": "2026-11-22T13:04:38.466612461Z",
+      "updated_at": "2026-11-22T13:18:43.721335996Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "2179d30a-2bc8-4898-b87d-902b74c70c5d",
-      "status": "failed",
-      "updated_at": "2026-11-22T13:08:32.045932246Z",
+      "run_id": "e12f25d5-8edc-485e-85f2-35c341cfc2df",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:21:30.883029702Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
-      "run_id": "c058419e-459f-4966-91d3-ff03ceb4b8cb",
-      "status": "failed",
-      "updated_at": "2026-11-22T13:09:47.093105784Z",
+      "run_id": "e7be92bd-307a-4421-8c50-585b15a16bc7",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:22:25.655770411Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "342660d9-5eff-444a-96af-6aec0de36104",
+      "run_id": "f5191184-b645-4f2e-9435-159d0ab91ba3",
       "status": "passed",
-      "updated_at": "2026-11-22T13:02:21.629754957Z",
+      "updated_at": "2026-11-22T13:17:04.233287952Z",
       "updated_by": "auto:executor"
     }
   },
@@ -55,7 +56,7 @@
     "satisfies:a03fc676/REQ-06"
   ],
   "priority": "high",
-  "state": "in_progress",
+  "state": "done",
   "title": "Gate status reports each required gate's latest run in the history envelope",
-  "updated_at": "2026-11-22T13:09:47.093105784Z"
+  "updated_at": "2026-11-22T13:22:25.760418336Z"
 }
