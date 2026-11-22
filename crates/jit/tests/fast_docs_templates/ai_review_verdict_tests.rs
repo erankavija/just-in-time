@@ -199,7 +199,7 @@ fn test_wrapper_contract_documents_optional_references_without_requiring_them() 
     assert!(contents.contains("\"references\":[\"<qualified-policy-id>\"]"));
     assert!(
         contents.contains("may be omitted"),
-        "legacy findings without references must remain valid"
+        "the wrapper must state that a finding may omit references"
     );
 }
 

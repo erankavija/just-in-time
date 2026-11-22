@@ -594,7 +594,7 @@ the slowest of the group, which repeats a failing gate to exercise history compa
 | Test | Warm (ms) |
 | --- | ---: |
 | `commands::gate_check::tests::test_run_history_is_compacted_to_one_latest_run` | 1,848 |
-| Latest unstructured gate-run history compaction | 547 |
+| `commands::gate_check::tests::test_check_gate_run_history_keeps_only_latest_plain_text_run_with_stdout` | 547 |
 | `commands::gate_check::tests::test_check_all_gates_respects_priority_order` | 541 |
 | `commands::gate_check::tests::test_check_all_gates_stable_sort_same_priority` | 537 |
 | `commands::gate_check::tests::test_check_gate_executes_again_after_declared_inputs_change` | 515 |

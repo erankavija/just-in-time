@@ -79,7 +79,7 @@ commit or task history, or runs longer than its contract needs is an
 issue-impact finding: blocking when the pattern recurs across the change,
 advisory for an isolated line.
 
-If `run_history` is non-empty, use its one latest run: structured findings, verdict, and metadata are authoritative; stdout exists only as a compatibility fallback for an unstructured legacy run. Verify that prior blocking findings have been addressed.
+If `run_history` is non-empty, use its one latest run: structured findings, verdict, and metadata are authoritative; a plain-text checker's run has no findings, and its stdout is its content. Verify that prior blocking findings have been addressed.
 
 ## Finding and verdict policy
 
