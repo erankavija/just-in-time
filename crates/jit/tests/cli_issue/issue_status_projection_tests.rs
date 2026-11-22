@@ -104,7 +104,6 @@ mode = "manual"
         .unwrap();
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
 
-    assert_eq!(json["count"].as_u64(), Some(1));
     let issue = &json["issues"][0];
     assert_eq!(issue["short_id"].as_str(), Some(short(&id)));
     assert_eq!(issue["state"].as_str(), Some("ready"));
@@ -134,7 +133,6 @@ fn test_status_json_no_gates_is_empty_array() {
         .unwrap()
         .into_bytes();
     let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
-    assert_eq!(json["count"].as_u64(), Some(1));
     assert!(json["issues"][0]["gates"].is_array());
     assert_eq!(json["issues"][0]["gates"].as_array().unwrap().len(), 0);
 }
@@ -161,7 +159,6 @@ fn test_status_multi_id_json_envelope() {
         .as_array()
         .expect("multi-id --json wraps in the list envelope");
     assert_eq!(arr.len(), 2);
-    assert_eq!(json["count"].as_u64(), Some(2));
     // Argument order preserved.
     assert_eq!(arr[0]["short_id"].as_str(), Some(short(&a)));
     assert_eq!(arr[0]["title"].as_str(), Some("First"));

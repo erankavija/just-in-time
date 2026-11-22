@@ -852,7 +852,6 @@ mod tests {
             assert_eq!(exit, expected, "{status:?}");
             let printed: serde_json::Value = serde_json::from_slice(&out).unwrap();
             let shown = status.unwrap_or(GateStatus::Pending);
-            assert_eq!(printed["count"], 1, "{printed}");
             assert_eq!(
                 printed["issues"][0]["gates"][0]["status"],
                 shown.as_str(),

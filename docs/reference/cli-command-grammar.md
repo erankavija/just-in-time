@@ -201,7 +201,7 @@ execution ÷ inspection partition is the contract the gate surface holds to.
 |------|----------------|
 | Noun/verb shape | All noun groups and bare verbs |
 | Positional subject vs flag modifier | Issue/gate/path/endpoint positionals; `--json`/filters as flags |
-| Positional list vs flag list | `gate add`, `dep add`, `issue show` (positional); `--label`/`--gate` (flag) |
+| Positional list vs flag list | `gate add`, `dep add`, `issue status` (positional); `--label`/`--gate` (flag) |
 | Issue-id acceptance | `issue show`, and every gate, claim, and doc issue-subject command accept and document full id / short id / prefix uniformly |
 | `-t` = `--title` | `issue create`, `issue update`; `doc add` uses `--label`, with `--doc-type` long-only |
 | `-s` = `--state` | `issue list`, `issue search`, `query *` |
