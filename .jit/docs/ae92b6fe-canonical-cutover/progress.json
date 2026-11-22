@@ -1,7 +1,7 @@
 {
   "epic_id": "ae92b6fe-db63-411a-a232-c3b3dc76a57c",
   "epic_short_id": "ae92b6fe",
-  "current_wave": 4,
+  "current_wave": 5,
   "waves": [
     {
       "wave_number": 1,
@@ -103,13 +103,30 @@
           "short_id": "f5c9711b",
           "key": "cutover-audit",
           "title": "Canonical-cutover audit records each site's final disposition",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "wave_number": 5,
+      "issues": [
+        {
+          "id": "147180f6-d5e5-4660-aafc-aaca32f2a71d",
+          "short_id": "147180f6",
+          "key": "removed-form-assertion-sweep",
+          "title": "Remaining removed-form test assertions and history comments are deleted",
           "status": "dispatched"
         }
       ]
     }
   ],
   "wave_rationale": "Wave 2 follows wave 1 on shared files (types.rs, graph.rs, .jit/issues, core-model.md, TESTING.md); scripts-docs-sweep waits for the D-30 ruling; unstructured wording depends on gate-run-required-fields; the audit depends on all.",
-  "created_during_execution": [],
+  "created_during_execution": [
+    {
+      "short_id": "147180f6",
+      "reason": "holistic-review run 1 failed: 5 blocking removed-form assertion sites + advisory history comments"
+    }
+  ],
   "escalations": [
     {
       "to": "steward",
@@ -222,6 +239,17 @@
       "model": "gpt-6.1-sol",
       "effort": "high",
       "reason": "audit synthesis across merged diffs; alternation after Claude/lead"
+    },
+    {
+      "short_id": "f5c9711b",
+      "vendor": "lead",
+      "reason": "resolved ND-1 (standards self-test fixture heading) and validated with merged-tree binary"
+    },
+    {
+      "short_id": "147180f6",
+      "vendor": "claude",
+      "model": "opus",
+      "reason": "repo-wide judgment sweep for removed-form assertions; alternation after Codex"
     }
   ],
   "surfaced_pitfalls": [
