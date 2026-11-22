@@ -525,7 +525,6 @@ fn test_claim_list_json_output() {
     assert!(list_output.status.success());
 
     let list_json: Value = serde_json::from_slice(&list_output.stdout).unwrap();
-    // The list response presents leases in its collection field.
     assert!(list_json["leases"].is_array());
 
     let leases = list_json["leases"].as_array().unwrap();
@@ -845,7 +844,6 @@ fn test_claim_renew_json_output() {
     assert!(renew_output.status.success());
 
     let renew_json: Value = serde_json::from_slice(&renew_output.stdout).unwrap();
-    // Renew returns the updated lease under `lease`.
     assert!(renew_json["lease"].is_object());
     assert_eq!(renew_json["lease"]["lease_id"], lease_id);
 }
@@ -1046,7 +1044,6 @@ fn test_claim_heartbeat_json_output() {
     assert!(heartbeat_output.status.success());
 
     let hb_json: Value = serde_json::from_slice(&heartbeat_output.stdout).unwrap();
-    // Heartbeat returns the lease ID and a status message.
     assert_eq!(hb_json["lease_id"], lease_id);
     assert!(hb_json["message"].is_string());
 }

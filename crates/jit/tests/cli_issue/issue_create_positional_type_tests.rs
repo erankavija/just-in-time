@@ -51,7 +51,6 @@ fn test_issue_commands_conflicting_explicit_type_errors_name_both_types() {
 // REQ-01: positional title
 // ---------------------------------------------------------------------------
 
-/// The positional form: `jit issue create "Title"`.
 #[test]
 fn test_create_positional_title_succeeds() {
     let taxonomy_repo = jit::test_taxonomy::setup_test_repo_with_taxonomy();
@@ -71,7 +70,6 @@ fn test_create_positional_title_succeeds() {
     assert_eq!(issue["title"].as_str().unwrap(), "Positional Title Here");
 }
 
-/// The `--title` flag form succeeds.
 #[test]
 fn test_create_title_flag_succeeds() {
     let taxonomy_repo = jit::test_taxonomy::setup_test_repo_with_taxonomy();
@@ -90,7 +88,6 @@ fn test_create_title_flag_succeeds() {
     assert_eq!(issue["title"].as_str().unwrap(), "Flag Title");
 }
 
-/// The short `-t` title flag succeeds.
 #[test]
 fn test_create_short_title_flag_succeeds() {
     let taxonomy_repo = jit::test_taxonomy::setup_test_repo_with_taxonomy();

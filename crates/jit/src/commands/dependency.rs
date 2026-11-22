@@ -119,7 +119,8 @@ impl<S: IssueStore> GraphOps<'_, S> {
         }
     }
 
-    /// Resolve targets against stored edges, including deleted issues. Repeated
+    /// Resolve requested prefixes against stored edges, including edges whose
+    /// target records are absent after an external edit or merge. Repeated
     /// targets match only edges no earlier target named; unmatched text is retained.
     pub fn remove_requested_dependencies(
         &self,
@@ -359,9 +360,10 @@ impl<S: IssueStore> CommandExecutor<S> {
 impl<S: IssueStore> GraphOps<'_, S> {
     /// Remove the stored dependencies `dep_ids` from `issue_id`.
     ///
-    /// Each id is compared exactly with `issue_id`'s own stored dependencies,
-    /// so an edge whose target was deleted is removable (jit:f847df3f). An id
-    /// not stored, or repeated after its removal, is reported as not found.
+    /// Each id is compared exactly with `issue_id`'s stored dependencies,
+    /// without resolving its target record. This lets callers remove edges
+    /// whose targets are absent after an external edit or merge. An id not
+    /// stored, or repeated after its removal, is reported as not found.
     pub fn remove_dependencies(
         &self,
         issue_id: &IssueId,

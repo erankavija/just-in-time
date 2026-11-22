@@ -78,7 +78,6 @@ mod tests {
 
     #[test]
     fn test_loose_blocks_only_enforced_errors() {
-        // Loose blocks only when enforcement is on and severity is Error.
         let s = Strictness::Loose;
         assert!(s.blocks(true, Severity::Error), "enforced error blocks");
         assert!(

@@ -166,7 +166,6 @@ impl IssueShowResponse {
             })
             .collect();
 
-        // Preserve stored dependency ids that have no enriched target.
         let resolved_ids: std::collections::HashSet<&IssueId> =
             enriched_deps.iter().map(|dep| &dep.id).collect();
         let dangling_dependency_ids: Vec<IssueId> = issue

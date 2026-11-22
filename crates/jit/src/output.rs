@@ -2030,8 +2030,6 @@ mod tests {
 
     #[test]
     fn test_show_response_exposes_gates_view_without_storage_fields() {
-        // Gate state is presented through `gates`; storage fields stay in the
-        // stored issue representation.
         let mut issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         issue.gates_required = vec!["tests".parse().unwrap()];
         let resp = IssueShowResponse::from_issue(issue, vec![], &[]);

@@ -61,7 +61,6 @@ mode = "manual"
     assert!(gate["last_run_at"].is_null(), "no run yet");
     assert!(gate["exit_code"].is_null(), "no run yet");
 
-    // Storage fields are not part of the issue view.
     assert!(
         json.get("gates_required").is_none(),
         "the stored required-gate field is not part of create --json output"

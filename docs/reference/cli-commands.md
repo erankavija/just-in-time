@@ -1027,10 +1027,10 @@ projection rules and their current members in
 
 **Dangling dependencies:** the response includes a `dangling_dependency_ids`
 array: the ids in the issue's stored `dependencies` whose target issue is
-absent from the repository. It is omitted when empty. Issue deletion removes
-its id from every dependent; a populated array therefore identifies references
-left by externally edited issue data or a merge that left the repository
-inconsistent. The ids remain visible alongside the `dependencies` view.
+absent from the repository. It is omitted when empty. A populated array
+identifies references left by externally edited issue data or a merge that left
+the repository inconsistent. The ids remain visible alongside the
+`dependencies` view.
 
 **Unmet dependencies:** the `issue show --json` object also carries an
 `unmet_dependencies` array: the subset of `dependencies` that are not yet **met**.
