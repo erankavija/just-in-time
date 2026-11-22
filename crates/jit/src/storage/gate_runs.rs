@@ -125,91 +125,44 @@ mod tests {
     }
 
     #[test]
-    fn test_load_gate_run_without_findings_field_defaults_to_none() {
-        // A run recorded before the findings field existed must still load: the
-        // serde default fills `findings` with None rather than erroring.
-        let legacy = serde_json::json!({
-            "schema_version": 1,
-            "run_id": crate::test_utils::gate_run_id(3),
-            "gate_key": "tests",
-            "stage": "postcheck",
-            "issue_id": crate::test_utils::issue_id(1),
-            "commit": null,
-            "branch": null,
-            "status": "passed",
-            "started_at": Utc::now().to_rfc3339(),
-            "completed_at": null,
-            "duration_ms": null,
-            "exit_code": 0,
-            "stdout": "ok",
-            "stderr": "",
-            "command": "true",
-            "by": null,
-            "message": null
-        });
-        let loaded: GateRunResult = serde_json::from_value(legacy).unwrap();
+    fn test_load_gate_run_from_plain_text_checker_has_no_findings() {
+        let (temp, storage) = crate::test_utils::setup_test_repo().unwrap();
+        let run = GateRunResult {
+            stdout: "ok".to_string(),
+            findings: None,
+            ..GateRunResult::attestation(
+                &crate::test_utils::gate_run_id(3),
+                &crate::test_utils::issue_id(53),
+                &"tests".parse().unwrap(),
+                GateStage::Postcheck,
+                crate::domain::GateStatus::Passed,
+                None,
+            )
+        };
+        let issue_id = run.issue_id.clone();
+        let run_id = record_gate_run(&temp, &storage, run, 3);
+
+        let loaded = storage.load_gate_run_result(&issue_id, &run_id).unwrap();
+
         assert!(loaded.findings.is_none());
     }
 
-    /// A run recorded while gate runs carried the retired `tree_dirty` key still
-    /// loads; the key is ignored.
     #[test]
-    fn test_load_gate_run_ignores_retired_tree_dirty_key() {
-        let base = serde_json::json!({
-            "schema_version": 1,
-            "run_id": crate::test_utils::gate_run_id(4),
-            "gate_key": "tests",
-            "stage": "postcheck",
-            "issue_id": crate::test_utils::issue_id(1),
-            "commit": "abc123",
-            "branch": "main",
-            "status": "passed",
-            "started_at": Utc::now().to_rfc3339(),
-            "completed_at": null,
-            "duration_ms": null,
-            "exit_code": 0,
-            "stdout": "ok",
-            "stderr": "",
-            "command": "true",
-            "by": null,
-            "message": null,
-            "tree_dirty": true
-        });
+    fn test_load_gate_run_ignores_unknown_key() {
+        let run = GateRunResult::attestation(
+            &crate::test_utils::gate_run_id(4),
+            &crate::test_utils::issue_id(1),
+            &"tests".parse().unwrap(),
+            GateStage::Postcheck,
+            crate::domain::GateStatus::Passed,
+            None,
+        );
+        let mut encoded = serde_json::to_value(&run).unwrap();
+        encoded["key_no_reader_knows"] = serde_json::Value::Bool(true);
 
-        let loaded: GateRunResult = serde_json::from_value(base).unwrap();
-        assert_eq!(loaded.run_id, crate::test_utils::gate_run_id(4));
-    }
+        let loaded: GateRunResult = serde_json::from_value(encoded).unwrap();
 
-    #[test]
-    fn test_load_legacy_gate_finding_without_references_defaults_empty() {
-        let legacy = serde_json::json!({
-            "schema_version": 1,
-            "run_id": crate::test_utils::gate_run_id(5),
-            "gate_key": "review",
-            "stage": "postcheck",
-            "issue_id": crate::test_utils::issue_id(1),
-            "commit": null,
-            "branch": null,
-            "status": "failed",
-            "started_at": Utc::now().to_rfc3339(),
-            "completed_at": null,
-            "duration_ms": null,
-            "exit_code": 1,
-            "stdout": "review",
-            "stderr": "",
-            "command": "review",
-            "by": null,
-            "message": null,
-            "findings": {
-                "verdict": "fail",
-                "summary": "one defect",
-                "findings": [{"id": "F1", "severity": "high", "summary": "legacy"}]
-            }
-        });
-
-        let loaded: GateRunResult = serde_json::from_value(legacy).unwrap();
-
-        assert!(loaded.findings.unwrap().findings[0].references.is_empty());
+        assert_eq!(loaded, run);
     }
 
     #[test]

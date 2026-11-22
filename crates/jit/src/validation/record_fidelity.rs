@@ -95,9 +95,7 @@ fn issue_drift(issue: &Issue, value: &Value) -> Result<Option<String>> {
         .then(|| "re-serializing changes the record".to_string()))
 }
 
-/// A record names the issue and run its path names. One carrying the current
-/// key set reproduces byte for byte; one written under an earlier schema keeps
-/// its identity fields.
+/// A record names the issue and run its path names and reproduces byte for byte.
 fn gate_run_drift(issue: &IssueId, id: &GateRunId, bytes: &[u8]) -> Result<Option<String>> {
     let run: GateRunResult = serde_json::from_slice(bytes)?;
     if run.issue_id != *issue {
@@ -106,23 +104,7 @@ fn gate_run_drift(issue: &IssueId, id: &GateRunId, bytes: &[u8]) -> Result<Optio
     if run.run_id != *id {
         return Ok(Some(format!("holds run id '{}'", run.run_id)));
     }
-    let written = serialize_gate_run(&run)?;
-    let raw: Value = serde_json::from_slice(bytes)?;
-    let decoded: Value = serde_json::from_slice(&written)?;
-    let keys = |value: &Value| {
-        value
-            .as_object()
-            .map(|object| object.keys().cloned().collect::<Vec<_>>())
-    };
-    let lost = ["issue_id", "run_id", "gate_key"]
-        .into_iter()
-        .chain(raw["origin"].is_object().then_some("origin"))
-        .find(|field| decoded[field] != raw[field]);
-    Ok(match lost {
-        Some(field) => Some(format!("re-serializing changes '{field}'")),
-        None => (keys(&decoded) == keys(&raw) && written != bytes)
-            .then(|| "stored bytes are not canonical".to_string()),
-    })
+    Ok((serialize_gate_run(&run)? != bytes).then(|| "stored bytes are not canonical".to_string()))
 }
 
 fn verdict_drift(bytes: &[u8]) -> Result<Option<String>> {
@@ -282,32 +264,18 @@ mod tests {
     }
 
     #[test]
-    fn test_gate_run_drift_exempts_an_earlier_schema_from_bytes_but_not_identity() {
-        let id = crate::test_utils::gate_run_id(1);
-        let mut raw: Value = serde_json::from_slice(&run_bytes(&id)).unwrap();
-        raw["retired_key"] = Value::Bool(true);
-        assert_eq!(
-            gate_run_drift(&run_issue(), &id, &serde_json::to_vec(&raw).unwrap()).unwrap(),
-            None
-        );
-
-        raw["origin"] = serde_json::json!({ "kind": "not-a-recorded-origin" });
-        let lost = gate_run_drift(&run_issue(), &id, &serde_json::to_vec(&raw).unwrap());
-        assert!(!matches!(lost, Ok(None)));
-    }
-
-    #[test]
-    fn test_gate_run_drift_holds_current_keys_to_canonical_bytes() {
+    fn test_gate_run_drift_holds_every_record_to_canonical_bytes() {
         let id = crate::test_utils::gate_run_id(1);
         let canonical = run_bytes(&id);
         assert_eq!(gate_run_drift(&run_issue(), &id, &canonical).unwrap(), None);
 
-        let raw: Value = serde_json::from_slice(&canonical).unwrap();
-        assert!(
-            gate_run_drift(&run_issue(), &id, &serde_json::to_vec(&raw).unwrap())
-                .unwrap()
-                .is_some()
-        );
+        let mut raw: Value = serde_json::from_slice(&canonical).unwrap();
+        let compact = serde_json::to_vec(&raw).unwrap();
+        raw["key_no_reader_knows"] = Value::Bool(true);
+        let extended = canonical_json(&raw, true).unwrap();
+        assert!([compact, extended]
+            .iter()
+            .all(|bytes| gate_run_drift(&run_issue(), &id, bytes).unwrap().is_some()));
     }
 
     fn directory_entry() -> RepositoryEntry {
