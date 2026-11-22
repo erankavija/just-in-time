@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "a4204748-5e93-41eb-a41e-6c8800d127fa",
+      "status": "failed",
+      "updated_at": "2026-11-22T16:11:56.090035839Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "62c88630-3d08-4607-b8c6-c63eae4fc3de",
+      "status": "failed",
+      "updated_at": "2026-11-22T16:16:02.566352341Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "7c22ebae-aa63-4388-b195-0940318cecb4",
+      "status": "failed",
+      "updated_at": "2026-11-22T16:16:49.419450974Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "1b7be9c1-01d7-4e5f-92a3-506e3f298fce",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:11:57.874174567Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "f93f5bc4-596e-45e1-840f-932ea63496e2",
   "labels": [
     "type:task",
@@ -31,5 +56,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Removed command surfaces leave no stub, hint branch, or absence test",
-  "updated_at": "2026-11-22T15:53:37.231347231Z"
+  "updated_at": "2026-11-22T16:16:49.419450974Z"
 }
