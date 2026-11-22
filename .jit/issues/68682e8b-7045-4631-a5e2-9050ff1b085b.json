@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:planning-lead-ae92b6fe",
+  "claimed_at": "2026-11-22T15:49:31.303962303Z",
   "context": {},
   "created_at": "2026-11-22T15:04:05.901112174Z",
   "dependencies": [
@@ -7,6 +8,7 @@
   ],
   "description": "After the plan-review checkpoint passes, decompose the plan for Superseded representations and the tests that pin them are removed (ae92b6fe) into well-ordered implementation issues.",
   "documents": [],
+  "first_ready_at": "2026-11-22T15:48:55.197322775Z",
   "gates_required": [
     "coverage-preview",
     "breakdown-review"
@@ -33,7 +35,7 @@
     "brackets:ae92b6fe"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "in_progress",
   "title": "breakdown: Superseded representations and the tests that pin them are removed",
-  "updated_at": "2026-11-22T15:04:05.901112174Z"
+  "updated_at": "2026-11-22T15:49:31.303962303Z"
 }

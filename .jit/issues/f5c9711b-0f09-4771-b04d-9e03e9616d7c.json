@@ -1,0 +1,41 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-22T15:49:31.482818305Z",
+  "dependencies": [
+    "125fe588-2aad-4de0-a526-193de6c5d65d",
+    "3e06a913-187b-4e83-b6f2-0be88fdd58cd",
+    "4b83b804-989a-4de6-b991-0fe9d9a2331d",
+    "52de26ed-c42e-4dac-a721-12a419e3c1d0",
+    "87866586-9512-4d30-8474-e83cad0f25df",
+    "9b7b3234-30f2-4cae-939d-c008f252a2c2",
+    "ac83353e-7b7e-4b1f-8a3c-153eb2edbc16",
+    "e17c9607-28bf-46f4-9d95-2e88b6e2ca4f",
+    "f3563b3c-c811-4412-97e3-dcd3b56e1f4b",
+    "f93f5bc4-596e-45e1-840f-932ea63496e2"
+  ],
+  "description": "The canonical cutover removes accepted, tested, and documented superseded representations across the repository. An audit document records each site with its final disposition, the methods that found the sites, and every remaining occurrence of the cutover's watch words, checked against the merged result.\n\n## Background\n\n- The cutover's investigation (`.jit/docs/ae92b6fe-canonical-cutover/investigation.md`) inventories each site found before the work, with a proposed disposition and the method that found it: keyword sweep, serde-structure reading, parsing branches that accept two forms, a test-name and fixture sweep, web UI types read against the serializers, and a data scan of this repository's store.\n- The seed findings of the cutover are the two timestamp migration scripts, the superseded-shape tests in `crates/jit/src/domain/types.rs` and `crates/jit/src/storage/gate_runs.rs`, the full-id container-label test in `crates/jit/src/validation/graph.rs`, the planning-only bracket branch in `crates/jit/src/commands/template.rs`, and the backward-compatibility fixture wording in `crates/jit/src/commands/test_helpers.rs`.\n- Archived documents, excluded from the word sweep, are this repository's tracker store (issue descriptions in `.jit/issues`, issue documents under `.jit/docs`, `.jit/gate-runs`, and the append-only `.jit/events.jsonl`), `dev/unowned/archive`, and the raw logs in `dev/benchmarks`. Git history and the changelog are excluded as well.\n\n## Success Criteria\n\n- [hard] REQ-01: `.jit/docs/ae92b6fe-canonical-cutover/audit.md` lists each site in the Rust workspace, web UI, scripts, gate prompts, profile packages, and documentation that accepted, tested, or described a superseded representation, with its final disposition and the change that delivered it, and it covers each seed finding.\n- [hard] REQ-02: The audit states each method used and names the sites that methods other than the keyword sweep found.\n- [hard] REQ-03: The sweep for \"legacy\", \"backward compatibility\", and \"compatibility fallback\", re-run on the merged result outside the excluded classes, finds only occurrences that name a current, documented concept, and the audit lists each one with its reason.\n- [hard] REQ-04: A store scan on the merged result finds none of the following, and the audit records the count of each check: a gate-run record outside `verdicts/` that lacks `origin` or `evaluation_stability`, carries a key the writer does not emit, or is not byte-equal to writer output; a `.md` document reference without `format`; a `##`-or-deeper issue heading whose text, case-insensitively, ends in `criteria` or equals `definition of done`, other than `## Success Criteria`; a lifecycle timestamp absent where the field's rustdoc says current writers set it.\n- [hard] REQ-05: The store loads, and whole-repository validation passes on the merged result.\n",
+  "documents": [],
+  "gates_required": [
+    "doc-review",
+    "docs-mechanical",
+    "repo-validate"
+  ],
+  "gates_status": {},
+  "id": "f5c9711b-0f09-4771-b04d-9e03e9616d7c",
+  "labels": [
+    "type:task",
+    "epic:canonical-cutover",
+    "milestone:v1.1",
+    "per:@/inv/canonical-cutover",
+    "component:docs",
+    "component:testing",
+    "satisfies:ae92b6fe/REQ-01",
+    "satisfies:ae92b6fe/REQ-12",
+    "satisfies:ae92b6fe/REQ-13"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Canonical-cutover audit records each site's final disposition",
+  "updated_at": "2026-11-22T15:49:31.482818305Z"
+}

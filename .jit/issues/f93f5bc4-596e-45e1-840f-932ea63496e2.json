@@ -1,0 +1,34 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-22T15:49:31.482818305Z",
+  "dependencies": [
+    "68682e8b-7045-4631-a5e2-9050ff1b085b"
+  ],
+  "description": "Two removed inputs still have dedicated code that answers them, and several tests assert that removed commands, routes, flags, and response keys fail or are absent. Removed forms are deleted together with their guards, so the code and tests describe only the current surface.\n\n## Background\n\n- `crates/jit/src/cli.rs` declares a hidden `--divergence` flag on validation, and `crates/jit/src/dispatch/validate.rs` answers it with an error and a hint naming its replacement. `crates/jit/tests/cli_repo_workflow/worktree_cli_tests.rs` exercises it.\n- `ProfileSelectorError::TaggedSelector` (`crates/jit/src/commands/profile.rs`) rejects the retired `id:` and `path:` profile selector tags with a dedicated message. A unit test in `profile.rs` and a test in `crates/jit/tests/cli_repo_workflow/profile_cli_tests.rs` pin it. Without the branch, tagged input reaches the generic selector path; for `id:x` that is a missing-directory error.\n- Tests that assert a removed form fails through generic paths: the superseded positional and `--from` profile surface in `profile_cli_tests.rs`, `crates/jit/tests/cli_issue/removed_commands_tests.rs`, the removed-command check in `crates/jit/tests/fast_docs_templates/schema_tests.rs`, a removed-route test in `crates/server/src/routes.rs`, and the assertion in `crates/jit/tests/cli_issue/recover_command_tests.rs` that the superseded `transactions_recovered` key is absent.\n- `crates/jit/src/schema.rs` has a test that requires `validate --divergence` to be clap-hidden in order to prove that hidden items stay out of the schema, and a test asserting the schema has no property of the removed `GraphDepsResponse`.\n- `crates/jit/tests/cli_repo_workflow/profile_acceptance_tests.rs` asserts that the release workflow invokes none of the removed `profile list|validate|reconfigure|upgrade` subcommands and reads no removed top-level dry-run `status`, beside positive checks of the current workflow.\n- The keyword-and-structure audit found the sites above but not every one: a sweep of test sources for assertions naming a removed, retired, superseded, or no-longer-present command, flag, route, response type, response key, or selector finds the rest.\n- `crates/jit/tests/scratch_build/repository_state_cutover_tests.rs` asserts that the profile resolution error type names none of the retired terms `embedded`, `compiled`, or `provenance` (`retired_error_terms`), and its module doc describes the file as guarding against deleted modules and wrappers.\n- A test that asserts a removed form fails is deleted. A current property that such a test solely owns survives in a test named for, and asserting, that property.\n\n## Success Criteria\n\n- [hard] REQ-01: The hidden divergence flag and its handler are gone, and the argument parser rejects the flag with its generic unknown-argument error.\n- [hard] REQ-02: `TaggedSelector` and its branch are gone, and tagged selector input reaches the generic selector path.\n- [hard] REQ-03: No test in the Rust workspace asserts that a removed command, subcommand, route, flag, response type, response key, or selector form fails or is absent; the tests and assertions listed above, and any the sweep finds, are deleted.\n- [hard] REQ-08: The schema's hidden-item exclusion stays tested against a hidden argument declared by the test itself, without depending on a removed flag.\n- [hard] REQ-04: A current property one of those tests solely owned is asserted by a test named for that property.\n- [hard] REQ-05: No help text or schema output lists the removed flag, and no message text in jit's source names the removed flag or the retired selector tags.\n- [hard] REQ-06: The `retired_error_terms` absence assertions are deleted, and the cutover test module doc states the current properties its remaining tests assert.\n- [hard] REQ-07: No module declaration names a deleted test file.\n\n## Notes\n\nThe worker records each swept site and its disposition in the change description, so the epic audit can list it. Concurrent CLI-friction work also edits `crates/jit/src/cli.rs`. Expect to rebase over it; the two changes touch different behaviour.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-22T15:49:31.482818305Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "doc-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {},
+  "id": "f93f5bc4-596e-45e1-840f-932ea63496e2",
+  "labels": [
+    "type:task",
+    "epic:canonical-cutover",
+    "milestone:v1.1",
+    "per:@/inv/canonical-cutover",
+    "component:cli",
+    "component:server",
+    "component:testing",
+    "satisfies:ae92b6fe/REQ-02",
+    "satisfies:ae92b6fe/REQ-13"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Removed command surfaces leave no stub, hint branch, or absence test",
+  "updated_at": "2026-11-22T15:49:41.740350290Z"
+}

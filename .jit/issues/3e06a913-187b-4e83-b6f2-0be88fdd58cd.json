@@ -1,0 +1,38 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-22T15:49:31.482818305Z",
+  "dependencies": [
+    "68682e8b-7045-4631-a5e2-9050ff1b085b"
+  ],
+  "description": "The issue record and the document reference keep tests and rustdoc that justify optional fields by records written before those fields existed. Each remaining optional field must document what its absence means today, and a stored record whose absence no current writer produces must be rewritten to the canonical shape.\n\n## Background\n\n- `crates/jit/src/domain/types.rs` holds three tests that load superseded shapes: `test_old_issue_file_without_timestamps_loads_and_roundtrips`, `test_issue_loads_legacy_offset_timestamp`, and `test_document_reference_backward_compatibility`. The offset test pins the RFC 3339 parser; no jit code special-cases a `+00:00` offset.\n- The rustdoc of `first_ready_at`, `claimed_at`, and `done_at` justifies absence by issues \"predating this field\" and says old issue files round-trip unchanged. The `content_format` rustdoc says existing files without the field are not rewritten. `DocumentReference.format` states no meaning for its absence. The rustdoc of the issue `description` field says \"acceptance criteria\".\n- The lifecycle timestamps stay optional; absence means the issue has not reached that milestone. Which absences a current writer can produce is not yet verified. In this repository's store, issue `0ab468ba` is done and carries none of the three timestamps, 158 done issues lack `first_ready_at`, and 122 claimed-or-later issues lack `claimed_at`.\n- Absence of `content_format` means the issue inherits the configured default (`[validation].content_format`). Absence of `DocumentReference.format` means no format adapter recognised the file (`crates/jit/src/commands/document.rs`). Of the 56 stored document references without `format`, 23 point at `.md` files that detection types as markdown; the other 33 point at files no adapter recognises.\n- `docs/reference/storage-format.md` describes the issue and document-reference fields, and its Compatibility paragraph justifies read tolerance by records that older binaries wrote. Ignoring unknown keys on read is cross-version behaviour and stays.\n\n## Success Criteria\n\n- [hard] REQ-01: The three superseded-shape tests in `domain/types.rs` are deleted; a current property one of them solely owns survives in a test named for, and asserting, that property.\n- [hard] REQ-02: The rustdoc of `first_ready_at`, `claimed_at`, `done_at`, `content_format`, and `DocumentReference.format` states the current meaning of the field's absence and mentions no earlier record, field history, or migration; for each lifecycle timestamp it names the states in which current writers leave it unset.\n- [hard] REQ-03: The rustdoc of the issue `description` field says \"success criteria\".\n- [hard] REQ-04: Each stored issue whose lifecycle-timestamp absence no current writer produces carries the value its event log records, and each stored `.md` document reference carries the format that detection yields.\n- [hard] REQ-05: The storage-format reference describes the issue and document-reference fields by their current meaning, and its compatibility paragraph keeps unknown-key tolerance without justifying it by old records.\n- [hard] REQ-06: The store loads, and whole-repository validation passes on the rewritten records.\n\n## Notes\n\nStored records are rewritten by one-off tooling kept outside the repository, so no committed script converts stored data. The tooling reproduces the writer's serialization, so record fidelity holds on every rewritten file. It runs against this change's own worktree data root while no jit process writes to it, re-checks each file's bytes before replacing it, writes each file atomically (temporary file, then rename), and ends with whole-repository validation. Rewritten tracker files land apart from code changes, and only after a rebase onto current main with the tooling re-run for any record added since. A stored record whose absence no current writer produces, and whose event log holds no value for it, is reported as a blocking finding instead of receiving an invented value.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-22T15:49:31.482818305Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "doc-review",
+    "docs-mechanical",
+    "repo-validate"
+  ],
+  "gates_status": {},
+  "id": "3e06a913-187b-4e83-b6f2-0be88fdd58cd",
+  "labels": [
+    "type:task",
+    "epic:canonical-cutover",
+    "milestone:v1.1",
+    "per:@/inv/canonical-cutover",
+    "component:core",
+    "component:storage",
+    "component:docs",
+    "satisfies:ae92b6fe/REQ-02",
+    "satisfies:ae92b6fe/REQ-03",
+    "satisfies:ae92b6fe/REQ-11",
+    "satisfies:ae92b6fe/REQ-12",
+    "satisfies:ae92b6fe/REQ-13"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Issue and document-reference records state the current meaning of each absent field",
+  "updated_at": "2026-11-22T15:49:41.361170517Z"
+}

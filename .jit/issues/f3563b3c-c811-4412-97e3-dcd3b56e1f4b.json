@@ -1,0 +1,36 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-22T15:49:31.482818305Z",
+  "dependencies": [
+    "68682e8b-7045-4631-a5e2-9050ff1b085b"
+  ],
+  "description": "The content standards tell tooling to accept Acceptance Criteria and Definition of Done as criteria headings, two standards scripts do accept them, and 54 stored issues use `## Acceptance Criteria`. `## Success Criteria` becomes the one criteria heading in the standards, the tooling, the docs, and the store.\n\n## Background\n\n- `.jit/reference/content-standards.md` says tooling should accept lowercase `criteria` plus Acceptance Criteria and Definition of Done, and calls them legacy variants. The dogfood profile ships this file from that path as a live asset, so the path is its source.\n- The Rust document parser finds the criteria section by the `success_criteria` slug derived from heading text (`crates/jit/src/document/parser/markdown.rs`, `crates/jit/src/document/parser/xml.rs`) and maps no alternative heading.\n- `.agents/skills/jit-project-lead/scripts/standards-scan.sh` and `standards-fix.sh` both treat `acceptance criteria`, `definition of done`, and a bare `criteria` heading as the criteria section. Their self-tests, `test-standards-scan.sh` and `test-standards-fix.sh`, have no case for these headings.\n- `docs/concepts/core-model.md` lists \"Acceptance criteria\" as a part of an issue and shows an example body headed `## Acceptance Criteria`.\n- This repository's store holds 54 issues headed `## Acceptance Criteria`, 4 of them with lowercase `criteria`, all done. None is a container-label target, carries `[hard] REQ-` markers, or also has `## Success Criteria`.\n\n## Success Criteria\n\n- [hard] REQ-01: The content standards name `## Success Criteria` as the only criteria heading, and the paragraph on alternative headings is gone.\n- [hard] REQ-02: The standards scan and fix scripts recognise the criteria section by the Success Criteria heading alone, under the parser's slug rule, and each self-test has a case showing that an Acceptance Criteria heading does not count as the criteria section.\n- [hard] REQ-03: The core-model concept page names success criteria, and its example uses `## Success Criteria`.\n- [hard] REQ-04: No stored issue in this repository has a `##`-or-deeper issue heading whose text, case-insensitively, ends in `criteria` or equals `definition of done`, other than `## Success Criteria`, and each rewritten issue differs from its previous content only in that heading line.\n- [hard] REQ-05: No profile package ships a copy of the content standards that carries the alternative-heading rule.\n- [hard] REQ-06: The store loads, and whole-repository validation passes.\n\n## Notes\n\nStored records are rewritten by one-off tooling kept outside the repository, so no committed script converts stored data. The tooling reproduces the writer's serialization, so record fidelity holds on every rewritten file. It runs against this change's own worktree data root while no jit process writes to it, re-checks each file's bytes before replacing it, writes each file atomically (temporary file, then rename), and ends with whole-repository validation. Rewritten tracker files land apart from code changes, and only after a rebase onto current main with the tooling re-run for any record added since.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-22T15:49:31.482818305Z",
+  "gates_required": [
+    "code-review",
+    "doc-review",
+    "docs-mechanical",
+    "standards-scan-test",
+    "standards-fix-test",
+    "repo-validate"
+  ],
+  "gates_status": {},
+  "id": "f3563b3c-c811-4412-97e3-dcd3b56e1f4b",
+  "labels": [
+    "type:task",
+    "epic:canonical-cutover",
+    "milestone:v1.1",
+    "per:@/inv/canonical-cutover",
+    "component:docs",
+    "component:tooling",
+    "satisfies:ae92b6fe/REQ-11",
+    "satisfies:ae92b6fe/REQ-12",
+    "satisfies:ae92b6fe/REQ-13"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Success Criteria is the only criteria heading",
+  "updated_at": "2026-11-22T15:49:42.115444270Z"
+}
