@@ -61,7 +61,7 @@ Short, descriptive summary of the work (single line):
 Markdown-formatted detailed explanation including:
 - **What**: Specific work to be done
 - **Why**: Context and motivation
-- **Acceptance criteria**: How to know it's complete
+- **Success criteria**: How to know it's complete
 - **Notes**: Any additional context, links, or constraints
 
 **Example:**
@@ -74,7 +74,7 @@ intended destination.
 Store the intended URL in session before redirecting to login page.
 After successful auth, redirect to stored URL or default to /home.
 
-## Acceptance Criteria
+## Success Criteria
 - Pre-login URL captured in session
 - Post-login redirect uses stored URL
 - Falls back to /home if no stored URL

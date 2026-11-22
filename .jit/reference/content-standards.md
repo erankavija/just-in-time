@@ -180,8 +180,3 @@ These are JIT CLI / tooling quirks worth knowing while writing or editing issues
   succeeded alone — and the error names every rejected edge, not only the first.
 - **`jit issue update --label` appends; it does not replace.** To rename a label,
   pair it with `--remove-label`: `jit issue update <id> --label new --remove-label old`.
-- **Strategic-heading matching is case-tolerant.** Tooling that scans for
-  `## Success Criteria` should also accept lowercase `criteria`, plus the equivalents
-  Acceptance Criteria and Definition of Done.
-  Authors of new issues use the canonical capitalization; tooling stays robust to
-  legacy variants.

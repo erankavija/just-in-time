@@ -218,12 +218,13 @@ BEGIN { fence = 0; mfence = 0; in_sc = 0; sc_seen = 0; first_seen = 0
         if (tk == "issue" && line ~ /^#{2,}[[:space:]]*([Dd]epends[[:space:]]+[Oo]n|[Dd]ependencies|[Cc]hildren)[[:space:]]*$/)
             emit("STD-ANTIPATTERN-SECTION", "mechanical", ln, line)
 
-        # Success Criteria section tracking (case-tolerant + legacy variants).
+        # Success Criteria section: the heading whose parser slug is `success_criteria`.
         if (line ~ /^#{2,}[[:space:]]/) {
             h = tolower(line)
             sub(/^#+[[:space:]]*/, "", h)
-            sub(/[[:space:]]+$/, "", h)
-            if (h ~ /(success[[:space:]]+criteria|acceptance[[:space:]]+criteria|definition[[:space:]]+of[[:space:]]+done)$/ || h == "criteria") {
+            gsub(/[^[:alnum:]]+/, "_", h)
+            gsub(/^_+|_+$/, "", h)
+            if (h == "success_criteria") {
                 sc_seen = 1; in_sc = 1
             } else {
                 in_sc = 0

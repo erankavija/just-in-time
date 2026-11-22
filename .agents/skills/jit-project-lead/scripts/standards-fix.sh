@@ -205,8 +205,9 @@ END {
         l = lines[i]
         if (l ~ /^(```|~~~)/) fence = !fence
         if (!fence && l ~ /^#{2,}[[:space:]]/) {
-            h = tolower(l); sub(/^#+[[:space:]]*/, "", h); sub(/[[:space:]]+$/, "", h)
-            if (h ~ /(success[[:space:]]+criteria|acceptance[[:space:]]+criteria|definition[[:space:]]+of[[:space:]]+done)$/ || h == "criteria")
+            h = tolower(l); sub(/^#+[[:space:]]*/, "", h)
+            gsub(/[^[:alnum:]]+/, "_", h); gsub(/^_+|_+$/, "", h)
+            if (h == "success_criteria")
                 in_sc = 1
             else
                 in_sc = 0

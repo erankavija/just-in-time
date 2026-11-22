@@ -74,6 +74,10 @@ UNMARK="$(mk "Unmarked criteria issue" $'A summary here.\n\n## Success Criteria\
 # 4. Embedded-id title + no Success Criteria -> TITLE + SC-MISSING fixes.
 BADTITLE="$(mk "abc1234/S0: embedded id title" "A description with no success criteria section." --force)"
 
+# 4b. An Acceptance Criteria heading is not the criteria section: the fixer
+#     appends a Success Criteria heading and leaves the old bullets unmarked.
+ACCEPT="$(mk "Acceptance heading issue" $'A summary line.\n\n## Acceptance Criteria\n\n- Returns the value without any criticality marker.' --force)"
+
 # 5. Description heading levels: an H1 and a too-deep heading -> HEADING fixes.
 HEADINGS="$(mk "Heading level issue" $'A summary line.\n\n# Wrong top-level heading\n\nSome context under it.\n\n## Success Criteria\n\n- [hard] REQ-01: Returns the value for a valid input.\n\n#### Too deep heading\n\nTrailing prose.' --force)"
 
@@ -164,6 +168,10 @@ assert_scan_present() { # desc RULE TARGET FILE
     local n; n="$(scan_count "$2" "$3" "$4")"
     if [[ "$n" -ge 1 ]]; then pass "$1"; else fail "$1 (expected >=1 ${2} on ${3}, got $n)"; fi
 }
+assert_report_none() { # desc RULE TARGET
+    local n; n="$(jq -c --arg r "$2" --arg t "$3" 'select(.rule==$r and .target==$t)' "$REPORT" 2>/dev/null | wc -l | tr -d ' ')"
+    if [[ "$n" -eq 0 ]]; then pass "$1"; else fail "$1 (expected 0 ${2} records on ${3}, got $n)"; fi
+}
 assert_report() { # desc RULE TARGET ACTION [min]
     local n min; n="$(report_count "$2" "$3" "$4")"; min="${5:-1}"
     if [[ "$n" -ge "$min" ]]; then pass "$1"; else fail "$1 (expected >=${min} ${4} ${2} on ${3}, got $n)"; fi
@@ -191,6 +199,11 @@ assert_scan_present "sanity: leading position-code flagged before" STD-TITLE-EMB
 assert_scan_absent  "REQ-02: leading position-code TITLE gone after" STD-TITLE-EMBEDDED-ID "$LEADPOS" "$AFTER"
 assert_scan_absent  "mid-title position code never flagged"   STD-TITLE-EMBEDDED-ID "$MIDPOS" "$BEFORE"
 assert_scan_absent  "REQ-02: SC-MISSING gone after"           STD-SC-MISSING "$BADTITLE" "$AFTER"
+assert_scan_present "sanity: Acceptance Criteria heading flagged SC-MISSING before" STD-SC-MISSING "$ACCEPT" "$BEFORE"
+assert_scan_absent  "Acceptance Criteria heading gets a Success Criteria heading" STD-SC-MISSING "$ACCEPT" "$AFTER"
+assert_report "Acceptance Criteria heading records SC-MISSING fix" STD-SC-MISSING "$ACCEPT" applied
+assert_scan_absent  "Acceptance Criteria bullets never fixed as criteria" STD-CRIT-UNMARKED "$ACCEPT" "$BEFORE"
+assert_report_none "Acceptance Criteria bullets get no UNMARKED fix" STD-CRIT-UNMARKED "$ACCEPT"
 assert_scan_absent  "REQ-02: HEADING-H1 gone after"           STD-HEADING-H1 "$HEADINGS" "$AFTER"
 assert_scan_absent  "REQ-02: HEADING-DEEP gone after"         STD-HEADING-DEEP "$HEADINGS" "$AFTER"
 assert_scan_absent  "REQ-02: ANTIPATTERN-SECTION gone after"  STD-ANTIPATTERN-SECTION "$ANTI" "$AFTER"
