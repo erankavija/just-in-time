@@ -1,0 +1,24 @@
+{
+  "branch": "worktree-agent-e17c9607",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "1624e6edb2f4d95a169c385e61c486080418cd8a",
+  "completed_at": "2026-11-22T16:04:09.966028369Z",
+  "duration_ms": 300,
+  "evaluation_stability": "stable",
+  "exit_code": 75,
+  "gate_key": "cargo-ci",
+  "inputs_digest": "61ed62eb696a7571d7400ae6d4d18e2fc311662b47b64bdf0641cd757aed4286",
+  "issue_id": "e17c9607-28bf-46f4-9d95-2e88b6e2ca4f",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "920e59df-b9bd-4829-b9fa-6a056157727d",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:04:09.665591647Z",
+  "status": "error",
+  "stderr": "",
+  "stdout": "cargo-ci: infrastructure fault (exit 75): compiler wrapper 'sccache' cannot compile an empty crate; no step ran\n    Checking cargo-ci-wrapper-probe v0.0.0 (/tmp/lead-worker-tmp/home/vkaskivuo/Projects/just-in-time/agent-e17c9607/tmp.MNndPwxyVG/tmp/tmp.jdNEVJ8BBd)\n     Running `/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-e17c9607/scripts/caller-tmpdir-wrapper.sh /home/vkaskivuo/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc --crate-name cargo_ci_wrapper_probe --edition=2021 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata -C embed-bitcode=no -C debuginfo=2 --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=8bafe1f8f9b46feb -C extra-filename=-f8cc2c9dcab5b726 --out-dir /tmp/lead-worker-tmp/home/vkaskivuo/Projects/just-in-time/agent-e17c9607/tmp.MNndPwxyVG/tmp/tmp.jdNEVJ8BBd/target/debug/deps -L dependency=/tmp/lead-worker-tmp/home/vkaskivuo/Projects/just-in-time/agent-e17c9607/tmp.MNndPwxyVG/tmp/tmp.jdNEVJ8BBd/target/debug/deps`\nsccache: encountered fatal error\nsccache: error: Failed to create temp dir\nsccache: caused by: Failed to create temp dir\nsccache: caused by: No such file or directory (os error 2) at path \"/tmp/lead-worker-tmp/home/vkaskivuo/Projects/just-in-time/agent-d78bd456/sccachemh9vwl\"\nerror: could not compile `cargo-ci-wrapper-probe` (lib)\n\nCaused by:\n  process didn't exit successfully: `/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-e17c9607/scripts/caller-tmpdir-wrapper.sh /home/vkaskivuo/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc --crate-name cargo_ci_wrapper_probe --edition=2021 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata -C embed-bitcode=no -C debuginfo=2 --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=8bafe1f8f9b46feb -C extra-filename=-f8cc2c9dcab5b726 --out-dir /tmp/lead-worker-tmp/home/vkaskivuo/Projects/just-in-time/agent-e17c9607/tmp.MNndPwxyVG/tmp/tmp.jdNEVJ8BBd/target/debug/deps -L dependency=/tmp/lead-worker-tmp/home/vkaskivuo/Projects/just-in-time/agent-e17c9607/tmp.MNndPwxyVG/tmp/tmp.jdNEVJ8BBd/target/debug/deps` (exit status: 254)\n       Repair the wrapper and retry: a shared daemon may need stopping\n       (e.g. sccache --stop-server), and CARGO_CI_NO_SCCACHE=1 bypasses sccache.\n"
+}

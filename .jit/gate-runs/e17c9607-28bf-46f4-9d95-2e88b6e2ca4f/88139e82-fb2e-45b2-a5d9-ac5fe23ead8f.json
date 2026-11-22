@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-e17c9607",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "fa843f88ff4d5a4cf7f8035a6f361a7f361744cd",
+  "completed_at": "2026-11-22T16:18:15.945046772Z",
+  "duration_ms": 133983,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All five hard criteria are satisfied; prior blocking findings F1 and F2 are addressed.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "e17c9607-28bf-46f4-9d95-2e88b6e2ca4f",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "88139e82-fb2e-45b2-a5d9-ac5fe23ead8f",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:16:01.961455785Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:e17c9607` — `1624e6edb2f4d95a169c385e61c486080418cd8a`, `fa843f88ff4d5a4cf7f8035a6f361a7f361744cd`; individual patches inspected; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`, `.jit/config.toml`.\nResolved items: `@/inv/canonical-cutover`, `@/inv/essential-code-prose`, `@/inv/orthogonal-tests`, `@/inv/semantic-test-assertions`, `@/inv/shared-test-contracts` → `.jit/invariants.toml`; `@/issue/e17c9607/requirement/REQ-01`, `@/issue/e17c9607/requirement/REQ-02`, `@/issue/e17c9607/requirement/REQ-03`, `@/issue/e17c9607/requirement/REQ-04`, `@/issue/e17c9607/requirement/REQ-05` → context issue description; `@/issue/ae92b6fe/requirement/REQ-07`, `@/issue/ae92b6fe/requirement/REQ-09`, `@/issue/ae92b6fe/requirement/REQ-13` → parent issue description; `@/gate/cargo-ci`, `@/gate/doc-review`, `@/gate/docs-mechanical` → `.jit/gates.toml`.\nGate evidence: cargo-ci passed, exit 0 (2026-11-22T16:13:38.198862150+00:00), covers both commits; doc-review passed, exit 0 (2026-11-22T16:06:49.158634310+00:00), covers only `1624e6ed`; docs-mechanical passed, exit 0 (2026-11-22T16:16:00.835696947+00:00), covers both commits.\nTruncation recovery: narrower commit/path patches and line-range reads recovered all relevant omitted output.\n\nNo findings. REQ-01–REQ-05 are satisfied. Prior F1 is addressed in `crates/jit/src/commands/dependency.rs:122` and `:363`; prior F2’s redundant replacement comments were removed. The later documentation edits were inspected directly. Command behavior is unchanged.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All five hard criteria are satisfied; prior blocking findings F1 and F2 are addressed.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

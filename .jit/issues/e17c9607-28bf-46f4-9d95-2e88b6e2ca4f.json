@@ -8,6 +8,7 @@
   ],
   "description": "The dangling-dependency report and removal of a dependency by its raw stored id are justified in code and docs by legacy data or by issue deletion, and several fixtures and tests describe themselves by superseded behaviour. Both features stay; their prose and tests must rest on current behaviour alone.\n\n## Background\n\n- Issue JSON reports a dependency whose target is not in the store, and a dependency can be removed by its raw stored id. Both exist because a git-versioned store can be edited by hand or damaged by a merge. Issue deletion cascades to dependency edges, so deletion never leaves one dangling.\n- Comments in `crates/jit/src/commands/issue.rs` and `crates/jit/src/output.rs` justify both features by legacy data, and `docs/reference/cli-commands.md` explains a dangling edge as one whose target issue was deleted.\n- A unit test in `commands/issue.rs` builds the dangling state by seeding through storage, a test in `output.rs` builds the response value directly, and `crates/jit/tests/fast_issue/short_hash_tests.rs` hand-edits the stored issue file.\n- `crates/jit/src/commands/test_helpers.rs` documents `setup()`, which runs with lease enforcement `off`, as existing \"for backward compatibility tests\".\n- Names that refer to superseded behaviour: `test_loose_matches_pre_strictness_rule` (`crates/jit/src/validation/strictness.rs`), the `legacy.json` fixture in `crates/jit/src/gate_presets/catalog.rs`, and the `legacy-package` fixture id in `crates/jit/src/profile/wire.rs`.\n- Test wording that describes superseded behaviour: `crates/jit/tests/cli_issue/issue_create_json_contract_test.rs` and `output.rs` call `gates_required` and `gates_status` \"legacy fields\", although they are the current storage names that the issue view presents as `gates`. `crates/jit/tests/cli_issue/issue_create_positional_type_tests.rs` calls the declared `--title` input form legacy. `crates/jit/tests/cli_gate/gate_evaluate_exit_code_test.rs` and `crates/jit/tests/cli_repo_workflow/claim_integration_tests.rs` describe what output formerly contained.\n\n## Success Criteria\n\n- [hard] REQ-01: Code comments and the CLI reference justify the dangling-dependency report and raw-id dependency removal by externally edited or merge-damaged store data alone.\n- [hard] REQ-02: Each test that needs a dangling dependency builds it as an external edit of a stored issue file, or through a harness-level write that bypasses the command layer, with that choice stated in the test's doc comment.\n- [hard] REQ-03: The default executor fixture's documentation states that it runs with lease enforcement off and serves tests that do not exercise enforcement.\n- [hard] REQ-04: The listed test names, fixture filenames, fixture ids, comments, and assertion messages state current properties, and the tests of both declared title input forms and of the `gates` view contract remain.\n- [hard] REQ-05: Command behaviour is unchanged.\n\n## Notes\n\nConcurrent CLI-friction work also edits `crates/jit/src/output.rs`, the dependency commands in `crates/jit/src/commands/issue.rs`, and `docs/reference/cli-commands.md`. Expect to rebase over it; the two changes touch different behaviour.\n",
   "documents": [],
+  "done_at": "2026-11-22T16:18:16.052698085Z",
   "first_ready_at": "2026-11-22T15:49:31.482818305Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "06309b25-4fde-4850-ba96-afa6fce6a97a",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:16:00.637666321Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "88139e82-fb2e-45b2-a5d9-ac5fe23ead8f",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:18:15.948102029Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "5dad2555-a105-4779-9a12-dcf395c566a1",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:18:58.164546271Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "6d9f3cbf-8c80-4f1d-9aa5-ff5bff9649e4",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:16:01.839427879Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "e17c9607-28bf-46f4-9d95-2e88b6e2ca4f",
   "labels": [
     "type:task",
@@ -31,7 +57,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Dangling dependencies and test fixtures are documented by current behaviour",
-  "updated_at": "2026-11-22T15:53:37.878208045Z"
+  "updated_at": "2026-11-22T16:18:58.164546271Z"
 }
