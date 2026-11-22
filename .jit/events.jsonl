@@ -27756,3 +27756,11 @@
 {"gate_key":"docs-mechanical","id":"4de5451f-3923-46d2-8e4c-18a7730795a8","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:11:57.874174567Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"code-review","id":"59555470-6b22-4d16-aefb-91ef396f1ced","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:16:02.566352341Z","type":"gate_failed","updated_by":"auto:executor"}
 {"gate_key":"doc-review","id":"a65579b6-7946-4fe6-a6c0-83175b0969dd","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:16:49.419450974Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"27a961e6-9de2-4b58-8ce2-a2ff774866a1","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:31:10.532232511Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"docs-mechanical","id":"a7c42e3c-20f0-4911-bb83-0088710a67ce","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:31:11.846863837Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"d349db0a-4014-47a9-a4a9-ad5b3a01df10","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:34:43.657409591Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"doc-review","id":"5b26f314-a300-4cb9-8d71-80daf2d925d0","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:35:36.527156881Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"4306e5d1-ef3d-42ce-ae9f-52ddef5aee68","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:37:20.120693422Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"480adce9-1f66-42cf-92c5-9154aae5078a","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:40:30.351354872Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"8b054cff-dcf3-4f65-9228-92772dc8fe64","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:40:30.462964105Z","to":"done","type":"issue_state_changed"}
+{"id":"011e460d-faef-48af-b71f-c4818410cf11","issue_id":"f93f5bc4-596e-45e1-840f-932ea63496e2","timestamp":"2026-11-22T16:40:30.462964105Z","type":"issue_completed"}
