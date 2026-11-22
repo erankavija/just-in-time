@@ -24,7 +24,7 @@ are §4 to §7. `DEC-n` are the decisions below.
 | Criterion | Approach | Evidence / open gap |
 |---|---|---|
 | REQ-01 | The audit terminal writes `audit.md` from the investigation inventory and the merged tree. | INV Methods, INV-2 |
-| REQ-02 | `superseded-test-deletion`, applied by each terminal to the tests of its own module. | INV-2.1 to INV-2.6 |
+| REQ-02 | `superseded-test-deletion`, applied by each terminal to the tests of its own module, including removal of the module declaration of a deleted test file. | INV-2.1 to INV-2.6, INV-2.9 |
 | REQ-03 | `current-absence-docs`. `origin` and `evaluation_stability` become required (DEC-2). Lifecycle timestamps, `content_format`, and `format` stay optional (DEC-4). | INV-2.1 to INV-2.3, INV-5 |
 | REQ-04 | `short-id-container-match` | INV-1 claim 4, DEC-1 |
 | REQ-05 | The P-only branch is deleted with no replacement check (DEC-7). | INV-2.5 |
@@ -68,8 +68,13 @@ committed script converts stored data (REQ-06). It reproduces the writer's
 serialization byte for byte, so record fidelity in `jit validate` passes on every
 rewritten file. Rewritten values are the ones the old decode assigned, or the ones
 the event log or format detection yields. A value no source yields is a blocking
-finding and is never invented. Rewritten tracker files land in a tracker-only
-commit apart from code (DEC-12).
+finding and is never invented. The tooling runs against the terminal's own
+worktree data root while no jit process writes to it. It re-checks each file's
+bytes before replacing it, writes each file atomically (temporary file, then
+rename), and ends with whole-repository `jit validate`. Rewritten tracker files
+land in a tracker-only commit apart from code, and that commit lands only after a
+rebase onto current main, with the tooling re-run for any record added since
+(DEC-12).
 
 ### `current-prose` [plan-fixed] — Prose describes current behaviour
 
@@ -143,16 +148,16 @@ flowchart LR
 | DEC-2: gate-run fields (N2) | Chosen: `origin` and `evaluation_stability` become required, the record-fidelity earlier-schema exemption and its test are deleted, and stored runs are rewritten to canonical bytes, with the former default written explicitly and `tree_dirty` dropped. Rejected: ruling a current meaning for their absence, which no writer produces. |
 | DEC-3: unknown keys (N3) | Ignoring unknown keys on read (`IssueWire`, `GateRunResult`) is cross-version behaviour and out of scope. Only prose that justifies it by old records changes. |
 | DEC-4: lifecycle timestamps and formats (N4) | The three timestamps stay optional. The worker verifies which absences current writers produce. A record no current writer produces, such as `0ab468ba`, is rewritten from the event log. `.md` references without `format` take the detected format. `content_format` absence means the configured default; `format` absence means no adapter recognised the file. |
-| DEC-5: negative guards (N5) | Owner ruling: every test asserting that a removed form fails is deleted, and a current property it solely owns survives under a current name (`superseded-test-deletion`). |
+| DEC-5: negative guards (N5) | Owner ruling: every test asserting that a removed form fails or is absent is deleted, and a current property it solely owns survives under a current name (`superseded-test-deletion`). This covers the projection test's removed metadata-form assertions, the cutover test's retired profile-error terms, and the policy-phrase `forbid` entries that exist only to keep a removed rule or form out of the docs. |
 | DEC-6: item repair hint (N6) | The repair hint for `@/issue/<ref>/<self-id>` is current error help. Concurrent epic a03fc676 owns it; it and its tests stay. |
 | DEC-7: P-only bracket (N7) | The branch and its test are deleted, and no replacement check is added. A planning-typed dependency takes the generic upstream move. The resulting second planning node is accepted. |
 | DEC-8: hidden stubs (N8) | The `--divergence` stub and `TaggedSelector` are deleted with their tests. Only the error text for those inputs changes. |
 | DEC-9: dual input forms (N9) | The declared positional-or-flag forms stay, and only the word "legacy" changes. |
 | DEC-10: claims-move procedure (N10) | **Pending steward ruling** on the conflict with charter D-30. Assumed: delete the procedure and amend D-30. This lives in the docs-sweep terminal alone, and its Notes give the alternative criterion, so a different ruling changes only that terminal. |
 | DEC-11: archived documents (N11) | The tracker store (`.jit/issues` descriptions, `.jit/docs`, `.jit/gate-runs`, `.jit/events.jsonl`), `dev/unowned/archive`, and `dev/benchmarks` raw logs count as archived documents for REQ-13. REQ-11 still rewrites the 54 stored `## Acceptance Criteria` headings. |
-| DEC-12: store rewrite tooling | Rewrites use one-off tooling outside the repository that reproduces the writer's serialization (`store-canonical-rewrite`), and land in tracker-only commits. |
+| DEC-12: store rewrite tooling | Rewrites use one-off tooling outside the repository that reproduces the writer's serialization. It runs on the terminal's own worktree data root with no concurrent jit writer, re-checks bytes before each replacement, writes atomically, and ends with whole-repository validation. Its tracker-only commit lands after a rebase onto current main, with the tooling re-run for records added since (`store-canonical-rewrite`). |
 | Decomposition | The lead's twelve-terminal shape is kept. Each terminal is one module family or document set that one worker delivers in one cycle. The gate-run wording terminal depends on the gate-run fields terminal because both edit `GateRunResult` in `domain/types.rs`. The audit's dependency on the gate-run fields terminal is implied through that edge, which keeps the graph reduced. |
-| Gates beyond the defaults | The three store-rewriting terminals and the audit also carry `repo-validate`, because REQ-12 requires whole-repository validation after each rewrite. The criteria-heading terminal carries no `cargo-ci` (no Rust changes) and carries both standards self-test gates, because it edits both standards scripts. |
+| Gates beyond the defaults | The three store-rewriting terminals and the audit also carry `repo-validate`, because REQ-12 requires whole-repository validation after each rewrite. The criteria-heading terminal carries no `cargo-ci` (no Rust changes) and carries both standards self-test gates, because it edits both standards scripts. The docs-sweep terminal carries `npm-ci` for its web UI comment. |
 | Rebase risk with epic a03fc676 | That epic edits `cli.rs`, `output.rs`, `commands/gate_check.rs`, `commands/item.rs`, `commands/template.rs`, the dependency commands, and `docs/reference/cli-commands.md`. The affected terminals (gate-run wording, template branch, removed surfaces, item guards, dangling dependencies) state this in their Notes. Edits here are deletions and wording, so conflicts are textual. |
 | Adopter stores | Requiring the gate-run fields and dropping the fidelity exemption makes any store holding older runs fail to load. This is accepted under `@/inv/canonical-cutover`; no migration is shipped. |
 | Underivable store values | If a record lacks a value that no current writer omits and its event log holds none, the terminal stops and escalates instead of inventing one (`store-canonical-rewrite`). |

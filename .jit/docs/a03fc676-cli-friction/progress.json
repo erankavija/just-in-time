@@ -54,7 +54,7 @@
           "id": "ee24f130-1bfb-4042-b226-e10d24a7b00a",
           "short_id": "ee24f130",
           "title": "Batch creation writes its edges under the dependency-add rule",
-          "status": "in_progress",
+          "status": "done",
           "worker": "claude sonnet: narrow, consumes edge-write-rule"
         }
       ]
@@ -65,12 +65,14 @@
   "rework_counts": {
     "108d717f": 1,
     "27edc1be": 2,
-    "f84a2163": 1
+    "f84a2163": 1,
+    "ee24f130": 2
   },
   "surfaced_pitfalls": [],
   "started_at": "2026-11-22T12:50:16Z",
   "notes": [
     "Gate evaluations in a worker worktree write that worktree store; commit it on the branch as a chore(jit:<id>) commit before land.sh, which syncs only the invoking checkout store.",
     "Prior session wip branches archived as wip-archive/38269d11 and wip-archive/108d717f; their diffs seeded the wave-1 workers."
-  ]
+  ],
+  "completed_children_at": "2026-11-22T15:36:22Z"
 }
