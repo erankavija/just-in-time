@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "f3783539-028f-4adf-bae4-57e7b572cd75",
+      "status": "passed",
+      "updated_at": "2026-11-22T20:05:28.200258590Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "a27e2ff9-2707-4dec-8843-9d70f76be1f0",
+      "status": "failed",
+      "updated_at": "2026-11-22T20:10:40.728808737Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "5c394fc1-afb1-40ec-9c3a-f8da807b7c5c",
+      "status": "passed",
+      "updated_at": "2026-11-22T20:11:30.911231620Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "3ca22dc6-08e2-4b7c-a7df-6dddf4d1964f",
+      "status": "passed",
+      "updated_at": "2026-11-22T20:05:29.320118778Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "147180f6-d5e5-4660-aafc-aaca32f2a71d",
   "labels": [
     "epic:canonical-cutover",
@@ -30,5 +55,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Remaining removed-form test assertions and history comments are deleted",
-  "updated_at": "2026-11-22T19:43:18.056859510Z"
+  "updated_at": "2026-11-22T20:11:30.911231620Z"
 }

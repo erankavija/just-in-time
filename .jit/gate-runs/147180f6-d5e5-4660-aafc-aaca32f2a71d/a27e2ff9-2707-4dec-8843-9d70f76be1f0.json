@@ -1,0 +1,54 @@
+{
+  "branch": "worktree-agent-147180f6",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "d0031f0662d5ad599a6be63cf56cdd7c5e68bd7c",
+  "completed_at": "2026-11-22T20:10:40.725761750Z",
+  "duration_ms": 311280,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/tests/fast_docs_templates/template_apply_tests.rs",
+        "id": "F1",
+        "line": 265,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/147180f6/requirement/REQ-01"
+        ],
+        "severity": "medium",
+        "summary": "The template document-location test still excludes the superseded ID-prefixed plan filename; delete that assertion and retain the positive current-path check."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/graph.rs",
+        "id": "F2",
+        "line": 585,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/147180f6/requirement/REQ-03",
+          "@/invariant/essential-code-prose"
+        ],
+        "severity": "medium",
+        "summary": "History comments remain at commands/graph.rs:585, schema.rs:950, tests/fast_docs_templates/template_apply_atomicity_tests.rs:6, and tests/cli_query_graph/scope_validation_tests.rs:720; rewrite them as current contracts."
+      }
+    ],
+    "summary": "Prior blockers are addressed, but a removed-filename absence assertion and recurring history comments remain.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "147180f6-d5e5-4660-aafc-aaca32f2a71d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "a27e2ff9-2707-4dec-8843-9d70f76be1f0",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T20:05:29.445734920Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 9037 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-147180f6\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a204dd-1d83-7ae1-adea-893d6551189b\n--------\nuser\n--- 9024 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: jit:147180f6 — 343e0421b, ede608142, 16caf7918, 5751edb24, c97ffb205, d0031f066\nPolicy sources: AGENTS.md\nResolved items: @/invariant/canonical-cutover, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/semantic-test-assertions, @/invariant/shared-test-contracts, @/invariant/architecture-dependency-direction, @/invariant/single-source-prose → .jit/invariants.toml; @/gate/jit-validate → .jit/gates.toml; @/issue/147180f6/requirement/REQ-01, @/issue/147180f6/requirement/REQ-02, @/issue/147180f6/requirement/REQ-03, @/issue/147180f6/requirement/REQ-04 → context issue description; @/issue/ae92b6fe/requirement/REQ-01, @/issue/ae92b6fe/requirement/REQ-02, @/issue/ae92b6fe/requirement/REQ-13 → parent issue description\nGate evidence: cargo-ci passed/0, 20:04:09Z (covers all six commits); doc-review passed/0, 20:01:50Z (excludes c97ffb205 and d0031f066); docs-mechanical passed/0, 20:05:28Z (covers all six); prior code-review failed/1, its two blocking findings addressed\nTruncation recovery: Recovered patches by commit/path, audit by line range, and searches by subtree/pattern; discarded unrelated compiler-wrapper and generic Rust path-annotation matches.\n\n1. **F1 — medium, blocking, issue-impact:** [template_apply_tests.rs:265](/mnt/nvme/jit/agents/worktrees/agent-147180f6/crates/jit/tests/fast_docs_templates/template_apply_tests.rs:265) still asserts absence of the superseded ID-prefixed `*-plan.md` filename. This is another removed-path assertion covered by REQ-01. Delete that negative assertion; the positive `{directory}/plan.md` assertion at line 256 already preserves current location coverage.\n\n2. **F2 — medium, blocking, issue-impact:** The history-comment cleanup remains incomplete across several sites: `crates/jit/src/commands/graph.rs:585` names the superseded `inprogress` spelling; `crates/jit/src/schema.rs:950` recounts the historically omitted state; `crates/jit/tests/fast_docs_templates/template_apply_atomicity_tests.rs:6` describes superseded per-record writes; and `crates/jit/tests/cli_query_graph/scope_validation_tests.rs:720` names the retired ambient-read path. Rewrite these recurring historical explanations as current contracts, consistent with REQ-03 and `@/invariant/essential-code-prose`.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Prior blockers are addressed, but a removed-filename absence assertion and recurring history comments remain.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The template document-location test still excludes the superseded ID-prefixed plan filename; delete that assertion and retain the positive current-path check.\",\"file\":\"crates/jit/tests/fast_docs_templates/template_apply_tests.rs\",\"line\":265,\"references\":[\"@/issue/147180f6/requirement/REQ-01\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"History comments remain at commands/graph.rs:585, schema.rs:950, tests/fast_docs_templates/template_apply_atomicity_tests.rs:6, and tests/cli_query_graph/scope_validation_tests.rs:720; rewrite them as current contracts.\",\"file\":\"crates/jit/src/commands/graph.rs\",\"line\":585,\"references\":[\"@/issue/147180f6/requirement/REQ-03\",\"@/invariant/essential-code-prose\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
