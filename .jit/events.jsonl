@@ -27591,3 +27591,7 @@
 {"id":"1b047225-c410-4a27-8067-020d7589e09e","issue_id":"f84a2163-6151-499a-9ce0-9767e166fc53","timestamp":"2026-11-22T14:56:09.309917790Z","type":"issue_completed"}
 {"from":"ready","id":"4f95bd4c-dd19-4ca6-8b96-e97dbf2d56fb","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T14:56:24.089057973Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:lead-cli-friction","id":"53610413-65ce-46da-ad97-c1620425b968","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T14:56:24.089057973Z","type":"issue_claimed"}
+{"gate_key":"docs-mechanical","id":"df1e9f77-f2ba-43cf-8601-24f13ecc4bad","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T15:07:08.478229577Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"edabf2d4-36c1-4141-81b8-a6e599333cd9","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T15:07:08.983497759Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"dd70b401-580c-420c-871e-ec3accf829d5","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T15:11:36.824660637Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"doc-review","id":"5f2e5eda-a146-4b82-a30b-66adfca3f20b","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T15:12:32.804633408Z","type":"gate_passed","updated_by":"auto:executor"}

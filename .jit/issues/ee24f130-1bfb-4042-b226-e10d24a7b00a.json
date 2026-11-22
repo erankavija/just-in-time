@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "0a2e268e-24c4-4641-9b37-4d6f6792e032",
+      "status": "failed",
+      "updated_at": "2026-11-22T15:07:08.983497759Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "07159089-7038-4564-9455-42b7461b5f48",
+      "status": "failed",
+      "updated_at": "2026-11-22T15:11:36.824660637Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "79d84224-5606-46b9-af87-ac06c996ecb3",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:12:32.804633408Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "ae595730-6ae9-4e72-9006-d15e6e045c4e",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:07:08.478229577Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "ee24f130-1bfb-4042-b226-e10d24a7b00a",
   "labels": [
     "type:task",
@@ -30,5 +55,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Batch creation writes its edges under the dependency-add rule",
-  "updated_at": "2026-11-22T14:56:24.089057973Z"
+  "updated_at": "2026-11-22T15:12:32.804633408Z"
 }
