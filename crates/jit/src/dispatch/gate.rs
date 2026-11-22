@@ -5,8 +5,7 @@ use super::{
     HandlerResult, HandlerStore, Outcome,
 };
 use crate::cli::GateCommands;
-use crate::commands::GateStatusArgumentsTransposedError;
-use crate::commands::NamedGateRun;
+use crate::commands::{GateRunProjection, GateStatusArgumentsTransposedError, NamedGateRun};
 use crate::domain::identity::{GateKey, GateRunId, IssueId};
 use crate::domain::{GateRunStatus, GateStatus};
 use crate::errors::InvalidArgumentError;
@@ -15,7 +14,6 @@ use crate::output::gate::{
     GateRunEntry, GateStatusOutput,
 };
 use crate::output::{GateFindingsResponse, GateFlatReportResponse, GateRunHistoryResponse};
-use std::collections::HashMap;
 use std::str::FromStr;
 
 fn add<S: HandlerStore>(
@@ -197,31 +195,24 @@ fn gate_status<S: HandlerStore>(
         Some(key) => resolve_status_issue(ctx, &id, key)?,
         None => resolve_issue(ctx.executor, &id)?,
     };
-    let issue = ctx.executor.issues().show_issue(&issue_id)?;
-    let selected = key
-        .map(|key| key.parse::<GateKey>().map(|key| vec![key]))
-        .transpose()?
-        .unwrap_or_else(|| issue.gates_required.clone());
-    let latest = gates.get_last_gate_runs_for_issue(&issue_id)?;
-    let mut recorded: HashMap<_, _> = latest
-        .recorded
+    let key = key.map(|key| key.parse::<GateKey>()).transpose()?;
+    let runs = gates
+        .get_selected_gate_runs(&issue_id, key.as_ref())?
         .into_iter()
-        .map(|run| (run.gate_key.clone(), GateRunEntry::recorded(&run)))
-        .collect();
-    let mut absent: HashMap<_, _> = latest.absent.into_iter().collect();
-    let runs = selected
-        .into_iter()
-        .map(|key| {
-            recorded
-                .remove(&key)
-                .unwrap_or_else(|| GateRunEntry::Unrecorded {
-                    status: issue
-                        .gates_status
-                        .get(&key)
-                        .map_or(GateStatus::Pending, |state| state.status),
-                    run_id: absent.remove(&key),
+        .map(|(key, projection)| match projection {
+            GateRunProjection::Named(NamedGateRun::Recorded(run)) => GateRunEntry::recorded(&run),
+            GateRunProjection::Named(NamedGateRun::Absent { run_id, status }) => {
+                GateRunEntry::Unrecorded {
                     key,
-                })
+                    status,
+                    run_id: Some(run_id),
+                }
+            }
+            GateRunProjection::NeverRun(status) => GateRunEntry::Unrecorded {
+                key,
+                status,
+                run_id: None,
+            },
         })
         .collect();
     Ok(gate_runs(issue_id, runs))
@@ -440,6 +431,39 @@ mod tests {
                 {"key": "absent", "status": "failed", "run_id": absent},
             ])
         );
+    }
+
+    #[test]
+    fn test_dispatch_status_with_a_key_does_not_read_an_unselected_gate_record() {
+        let (executor, id) = requiring_manual_gate();
+        let mut issue = executor.issues().show_issue(&id.parse().unwrap()).unwrap();
+        let other: GateKey = "other".parse().unwrap();
+        let run_id = crate::test_utils::gate_run_id(201);
+        executor.storage().add_data_file(
+            crate::repository_state::VirtualPath::gate_run_record(&issue.id, &run_id)
+                .relative()
+                .as_path(),
+            "malformed record",
+        );
+        issue.gates_required.push(other.clone());
+        issue.gates_status.insert(
+            other,
+            crate::domain::GateState {
+                status: GateStatus::Failed,
+                run_id: Some(run_id),
+                updated_by: None,
+                updated_at: issue.updated_at,
+            },
+        );
+        seed_issue(executor.storage(), issue);
+
+        let (_, printed) = run(&executor, status_args(&id, Some("tests"))).unwrap();
+
+        assert_eq!(
+            printed["results"],
+            serde_json::json!([{"key": "tests", "status": "pending"}])
+        );
+        assert!(run(&executor, status_args(&id, Some("other"))).is_err());
     }
 
     #[test]

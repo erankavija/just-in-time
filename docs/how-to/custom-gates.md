@@ -38,6 +38,10 @@ jit gate add $ISSUE code-review
 jit gate evaluate $ISSUE code-review --by "human:reviewer"
 ```
 
+Run `jit gate status $ISSUE --json` to inspect every required gate. Latest and
+history views share the `count`, `message`, and `results` envelope; see the
+[gate status reference](../reference/cli-commands.md#jit-gate-status).
+
 **Use manual gates for:**
 - Code reviews
 - Design approvals
@@ -248,15 +252,6 @@ distinction:
   }]
 }
 ```
-
-Omit the key (`jit gate status <issue> --json`) to inspect every required gate
-in required order. Latest and history (`--all` / `--limit`) share the
-`{"count": N, "message": "...", "results": [...]}` envelope. An entry without a
-recorded run carries `key` and `status`, plus `run_id` when the state names an
-absent record. Keyless latest with no required gates yields empty `results`.
-Flat-output and findings views still require a key. See the
-[gate status reference](../reference/cli-commands.md#jit-gate-status)
-for the full inspection contract.
 
 A run that executed its own checker reports `{"derivation": "executed"}`. The
 report text and findings behind a reused verdict live at the named source run.

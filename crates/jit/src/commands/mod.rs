@@ -79,7 +79,7 @@ pub use gate::{
     GateNotRequiredError, GateOps, GatePassFailed, GatePassOutcome,
     GateStatusArgumentsTransposedError, ManualGateAttestationRequiredError,
 };
-pub use gate_check::{LatestGateRuns, NamedGateRun, VerdictSource};
+pub use gate_check::{GateRunProjection, LatestGateRuns, NamedGateRun, VerdictSource};
 pub use graph::GraphOps;
 pub use graph::{
     DependencyOccurrence, DependencySummary, DependencyTreeScope, DivergenceResponse,
