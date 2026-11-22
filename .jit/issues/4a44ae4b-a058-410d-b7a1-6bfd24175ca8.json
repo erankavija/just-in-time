@@ -28,15 +28,16 @@
       "path": ".jit/docs/ae92b6fe-canonical-cutover/investigation.md"
     }
   ],
+  "done_at": "2026-11-22T15:48:55.197322775Z",
   "first_ready_at": "2026-11-22T15:04:05.901112174Z",
   "gates_required": [
     "plan-review"
   ],
   "gates_status": {
     "plan-review": {
-      "run_id": "bde33c7e-ac3f-4883-90fb-5b649a529804",
-      "status": "failed",
-      "updated_at": "2026-11-22T15:44:48.196598890Z",
+      "run_id": "183560c2-1c0c-4ad2-8ead-66f4afeead39",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:48:55.108677518Z",
       "updated_by": "auto:executor"
     }
   },
@@ -49,7 +50,7 @@
     "type:planning"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "planning: Superseded representations and the tests that pin them are removed",
-  "updated_at": "2026-11-22T15:44:48.196598890Z"
+  "updated_at": "2026-11-22T15:48:55.197322775Z"
 }

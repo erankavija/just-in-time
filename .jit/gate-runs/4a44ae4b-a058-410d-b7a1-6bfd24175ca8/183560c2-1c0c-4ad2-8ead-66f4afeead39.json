@@ -1,0 +1,54 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "9eb19fef6d93f3e6257f079e58b32ec088e166ed",
+  "completed_at": "2026-11-22T15:48:55.103612160Z",
+  "duration_ms": 178026,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "advisory",
+        "file": ".jit/docs/ae92b6fe-canonical-cutover/plan.md",
+        "id": "F3",
+        "line": 156,
+        "origin": "issue-impact",
+        "references": [
+          "@/charter/D-30",
+          "@/issue/ae92b6fe/requirement/REQ-06"
+        ],
+        "severity": "low",
+        "summary": "Replace DEC-10 and scripts-docs-sweep's conditional Notes with the container's settled removal outcome; the prior advisory remains unresolved."
+      },
+      {
+        "disposition": "advisory",
+        "file": ".jit/docs/ae92b6fe-canonical-cutover/breakdown.json",
+        "id": "F4",
+        "line": 119,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/single-source-prose"
+        ],
+        "severity": "low",
+        "summary": "Replace the gate-run task's generated-reference destination and footprint with docs/reference/storage-records.md, the named generator's actual target."
+      }
+    ],
+    "summary": "Twelve tasks, unchanged from the prior round, pass all required validation; prior blockers are resolved and two advisory inconsistencies remain.",
+    "verdict": "pass"
+  },
+  "gate_key": "plan-review",
+  "issue_id": "4a44ae4b-a058-410d-b7a1-6bfd24175ca8",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "183560c2-1c0c-4ad2-8ead-66f4afeead39",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T15:45:57.077064595Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Manifest: **12 issues; change from prior round: 0**.\n\nAll required checks pass: manifest validation with warnings denied and all 13 container criteria required, renderer `--check`, and native batch-create dry-run. No cycles, coverage gaps, sizing warnings, or contract-producer errors remain. Both prior blocking findings are resolved in `removed-surface-guards`.\n\nAll 11 dependency edges are valid. Footprint overlaps concern disjoint edits except the explicitly ordered gate-run changes. The audit transitively follows every implementation task.\n\n| Key | Coherent change | Observable test boundary | Footprint credible | One focused implementation/review cycle | Not a chain link | Result |\n|---|---|---|---|---|---|---|\n| issue-record-absence-meanings | Issue records | Domain tests and store validation | Yes; rewrite uncertainty disclosed | Yes | Yes | Pass |\n| gate-run-required-fields | Gate-run cutover | Decode and fidelity tests | Yes; reference correction below | Yes | Yes | Pass |\n| unstructured-gate-run-wording | Checker-context prose | Existing compaction tests | Yes | Yes | Yes | Pass |\n| container-label-short-id | Container resolution | Graph tests and proptests | Yes | Yes | Yes | Pass |\n| template-bracket-branch-removal | Template branch removal | Template tests | Yes | Yes | Yes | Pass |\n| removed-surface-guards | Retired surface removal | Schema, CLI, and route tests | Yes | Yes | Yes | Pass |\n| item-address-guard-tests | Address test cleanup | Item and drift tests | Yes | Yes | Yes | Pass |\n| rule-prose-current | Rule prose cleanup | Unchanged validation output | Yes | Yes | Yes | Pass |\n| dangling-dependency-fixture-prose | Current fixture semantics | Command, output, and CLI tests | Yes | Yes | Yes | Pass |\n| single-criteria-heading | Heading cutover | Standards self-tests and store scan | Yes | Yes | Yes | Pass |\n| scripts-docs-sweep | Script and documentation cleanup | Documentation checks | Yes; uncertainty disclosed | Yes | Yes | Pass |\n| cutover-audit | Final audit artifact | Merged-tree scans and validation | Yes; created path declared | Yes | Yes | Pass |\n\n1. **F3 — advisory; origin: issue-impact; severity: low.** The prior advisory remains unresolved: [plan.md:156](/home/vkaskivuo/Projects/just-in-time/.jit/docs/ae92b6fe-canonical-cutover/plan.md:156) and the `scripts-docs-sweep` Notes still offer a pending ruling and migration-boundary alternative. The container already settles removal without a migration boundary. [Charter D-30](/home/vkaskivuo/Projects/just-in-time/dev/vision/9db27a3a-charter.md:580) explains the prose that needs amendment. **Correction:** replace DEC-10 and the existing task’s conditional Notes with the settled outcome: delete the procedure, amend D-30’s procedure mandate, and render its projections. Keep this work in the same task. This remains advisory under the prior-round policy. References: `@/charter/D-30`, `@/issue/ae92b6fe/requirement/REQ-06`.\n\n2. **F4 — advisory; origin: issue-impact; severity: low.** The gate-run task identifies `storage-format.md` as the generated gate-run table’s destination in its description and [footprint:119](/home/vkaskivuo/Projects/just-in-time/.jit/docs/ae92b6fe-canonical-cutover/breakdown.json:119). The named [generator:7](/home/vkaskivuo/Projects/just-in-time/scripts/generate-storage-records-reference.sh:7) actually targets `docs/reference/storage-records.md`. **Correction:** replace the gate-run-specific destination references and footprint entry with `storage-records.md`, including the corresponding investigation references. The generator is correctly named, and this mismatch existed unchanged in the previously reviewed revision, so it is advisory. Reference: `@/inv/single-source-prose`.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"Twelve tasks, unchanged from the prior round, pass all required validation; prior blockers are resolved and two advisory inconsistencies remain.\",\"findings\":[{\"id\":\"F3\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"Replace DEC-10 and scripts-docs-sweep's conditional Notes with the container's settled removal outcome; the prior advisory remains unresolved.\",\"file\":\".jit/docs/ae92b6fe-canonical-cutover/plan.md\",\"line\":156,\"references\":[\"@/charter/D-30\",\"@/issue/ae92b6fe/requirement/REQ-06\"]},{\"id\":\"F4\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"Replace the gate-run task's generated-reference destination and footprint with docs/reference/storage-records.md, the named generator's actual target.\",\"file\":\".jit/docs/ae92b6fe-canonical-cutover/breakdown.json\",\"line\":119,\"references\":[\"@/inv/single-source-prose\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
