@@ -1,7 +1,7 @@
 {
   "epic_id": "a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc",
   "epic_short_id": "a03fc676",
-  "current_wave": 3,
+  "current_wave": 4,
   "sequencing_note": "gate, issue, dep and batch tasks all edit crates/jit/src/cli.rs, output.rs and docs/reference/cli-commands.md, so they run in sequence; the item task overlaps only the dep task (errors.rs).",
   "waves": [
     {
@@ -42,7 +42,7 @@
           "id": "f84a2163-6151-499a-9ce0-9767e166fc53",
           "short_id": "f84a2163",
           "title": "Issue show and issue status keep one JSON shape for any id count",
-          "status": "in_progress",
+          "status": "done",
           "worker": "codex gpt-6-luna xhigh: well-specified"
         }
       ]
@@ -54,7 +54,7 @@
           "id": "ee24f130-1bfb-4042-b226-e10d24a7b00a",
           "short_id": "ee24f130",
           "title": "Batch creation writes its edges under the dependency-add rule",
-          "status": "pending",
+          "status": "in_progress",
           "worker": "claude sonnet: narrow, consumes edge-write-rule"
         }
       ]
@@ -64,7 +64,8 @@
   "escalations": [],
   "rework_counts": {
     "108d717f": 1,
-    "27edc1be": 2
+    "27edc1be": 2,
+    "f84a2163": 1
   },
   "surfaced_pitfalls": [],
   "started_at": "2026-11-22T12:50:16Z",

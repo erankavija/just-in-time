@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:lead-cli-friction",
+  "claimed_at": "2026-11-22T14:56:24.089057973Z",
   "context": {},
   "created_at": "2026-11-21T23:44:10.426906126Z",
   "dependencies": [
@@ -27,7 +28,7 @@
     "satisfies:a03fc676/REQ-05"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Batch creation writes its edges under the dependency-add rule",
-  "updated_at": "2026-11-22T14:16:10.053481395Z"
+  "updated_at": "2026-11-22T14:56:24.089057973Z"
 }
