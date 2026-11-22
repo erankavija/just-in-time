@@ -23,7 +23,9 @@ The keyword sweep missed these sites, which the other methods found:
 - the `--profile id:`/`path:` selector branch (B);
 - the hidden `jit validate --divergence` stub (B);
 - the item-address repair hint for a kindless issue address (B);
-- the 54 stored `## Acceptance Criteria` issues (D).
+- the 54 stored `## Acceptance Criteria` issues (D);
+- the retired profile-error terms in `repository_state_cutover_tests.rs` (T);
+- the `forbid` entries in `scripts/docs-policy-phrases.toml` (T).
 
 ## 1. Claim classification
 
@@ -91,6 +93,7 @@ Dispositions: **DT** delete test · **RF** require field · **DB** delete branch
 | `gate_check.rs:7005` `test_check_gate_run_history_keeps_only_latest_legacy_run` | current behaviour, legacy name | K,T | rename; update `dev/TESTING.md:597` | 08 |
 | `contrib/gates/code-review-prompt.md:82` | "compatibility fallback for an unstructured legacy run" | K | RP | 08 |
 | `docs/how-to/custom-gates.md:716-717` | "Legacy unstructured runs retain stdout" | K | RP | 08 |
+| `docs/how-to/custom-gates.md:553-555` | justifies optional `references` by "existing checkers and stored findings remain compatible" | K | RP: `references` is optional, with no compatibility justification | 08,13 |
 | `tests/fast_docs_templates/ai_review_verdict_tests.rs:202` | assertion message "legacy findings without references must remain valid"; the property (wrapper documents `references` as optional) is current | K | RP message | 02,13 |
 | `storage/redo_record.rs:547-554` `test_parse_rejects_unbound_pre_cutover_format` | format-version guard (`FORMAT_VERSION = 2`, `redo_record.rs:28,299-300`) | T | OOS (versioning); optional rename | — |
 | `storage/json.rs:3088-3103` older index schema refused | repository-format guard | K | OOS | — |
@@ -117,6 +120,7 @@ Dispositions: **DT** delete test · **RF** require field · **DB** delete branch
 | `tests/cli_query_graph/label_constraints_tests.rs:1-6` | module doc "after the backward-compat hard removal" | K | RP | 10,13 |
 | `tests/cli_item_validate/validate_cli_rule_tests.rs:398` | "id + legacy flags must be rejected" | K | RP | 13 |
 | `validation/drift.rs:328-368` `test_legacy_bare_name_binding_is_rejected`, `test_legacy_colon_form_binding_is_rejected` | superseded `enforced-by` forms are unresolved (generic path, no branch) | K,T | DT (owner ruling), N5 | 02 |
+| `repository_state/rules_gates_projection.rs:340-342` | comment "The legacy key/value metadata form is gone", then assertions that `severity:`/`enforce:` are absent from the projection | K,T | RP the comment; DT the absence assertions (N5) | 02,10,13 |
 
 ### 2.5 Templates and brackets
 
@@ -139,6 +143,8 @@ Dispositions: **DT** delete test · **RF** require field · **DB** delete branch
 | `tests/cli_repo_workflow/profile_cli_tests.rs:252-284` | superseded positional/`--from` surface rejected (generic clap) | T | DT (N5) | 02 |
 | `tests/cli_issue/removed_commands_tests.rs:1-39`, `tests/fast_docs_templates/schema_tests.rs:137-160`, `crates/server/src/routes.rs:1447-1463` | removed commands/routes are absent | T | DT (N5) | 02 |
 | `tests/cli_issue/recover_command_tests.rs:123-127` | asserts superseded key `transactions_recovered` absent | T | delete assertion (N5) | 02 |
+| `tests/cli_issue/mod.rs:31` `mod removed_commands_tests;` | declares the file deleted above | T | delete with the file | 02 |
+| `tests/scratch_build/repository_state_cutover_tests.rs:202-208` `retired_error_terms`; module doc `:1-9` | asserts the profile resolution error names no retired term (`embedded`, `compiled`, `provenance`); the doc frames the file as guarding deleted modules and wrappers | T | DT the absence assertions (N5); RP the module doc to the current properties | 02,13 |
 | `tests/cli_issue/issue_create_json_contract_test.rs:6,14,64`, `output.rs:2027-2040` | "legacy fields" `gates_required`/`gates_status` absent from show/create JSON. Those are the current **storage** names; the view uses `gates` | K | RP (call them storage fields); tests K (current view contract) | 13 |
 | `tests/cli_issue/issue_create_positional_type_tests.rs:74-108` | "Legacy `--title` flag"; `cli.rs:548-562` declares positional and `-t/--title` as alternatives | K | RP; K both forms (declared input), N9 | 13 |
 | `tests/cli_gate/gate_key_flag_test.rs:17,145`; `cli.rs:1086-1131,1215-1219` | positional and `--gate` forms | B | K (declared input), N9 | — |
@@ -164,7 +170,7 @@ Dispositions: **DT** delete test · **RF** require field · **DB** delete branch
 | `.agents/skills/jit-project-lead/scripts/standards-scan.sh:221-226` | accepts `acceptance criteria` / `definition of done` | K,B | DB (match `success criteria` only); its self-test `test-standards-scan.sh` has no case for the alternatives | 11 |
 | `docs/how-to/separate-store-repository.md:84-139` | inline `move-claims.sh` moving claims from `<git-common-dir>/jit/` to `.jit/control/` (superseded layout) | K | decision N10 (charter `dev/vision/9db27a3a-charter.md:591-594` mandates this procedure) | 06 |
 | `profiles/jit-dogfood`, `profiles/jit-default` | no superseded-shape acceptance found; `canonical-cutover` invariant text at `profiles/jit-dogfood/manifest.toml:414` | K | K | — |
-| `.agents/skills/jit-planning-lead/evals/evals.json:46,53,55` | eval scenario subject ("legacy result envelope") | K | K (scenario content, not a statement about jit) | 13 |
+| `.agents/skills/jit-planning-lead/evals/evals.json:46,53,55` | eval scenario subject ("legacy result envelope") | K | RP: state the same scenario without "legacy" | 13 |
 
 ### 2.9 Documentation and gate prompts
 
@@ -186,6 +192,7 @@ Dispositions: **DT** delete test · **RF** require field · **DB** delete branch
 | `dev/vision/knowledge-management-vision.md:75,123,130,352,539` | superseded migration/git2 notes | K | RP | 13 |
 | `dev/eval/lead-skills-eval-baseline.md:3-4`, `dev/TESTING.md:237,424` | "formerly", "migrated CLI tests", "predates the redo-record cutover" | K | RP | 13 |
 | `web/src/test/graphNode.ts:9-10` | "the client-side resolver the web UI stopped carrying" | K,W | RP | 13 |
+| `scripts/docs-policy-phrases.toml` `forbid` entries and header (`:4-6`) | phrases the docs check forbids; the header calls `forbid` "a rule this repository removed" | T | DT each entry that exists only to keep a removed rule or form out of the docs (N5); K entries that encode current documentation style; RP the header | 02,13 |
 | `config.rs:17`, `types.rs:2776`, `storage/worktree_identity.rs:35`, `storage/claim_coordinator.rs:144` | "Schema version for migrations / future compatibility" | K | OOS (schema-version fields); optional RP of "migrations" | — |
 
 ### 2.10 Web UI
@@ -194,7 +201,7 @@ No branch in `web/src` accepts a superseded server shape: no two-field-name fall
 
 ### 2.11 Remaining occurrences of the REQ-13 words
 
-Live tree, excluding CHANGELOG, `dev/unowned/archive`, `dev/benchmarks`, `.jit/docs`, `.jit/gate-runs`, `.jit/events.jsonl`, and `.jit/issues`: 87 lines. Every one appears in the tables above, except these:
+Live tree, excluding CHANGELOG, `dev/unowned/archive`, `dev/benchmarks`, `.jit/docs`, `.jit/gate-runs`, `.jit/events.jsonl`, and `.jit/issues`: 87 lines. Every one appears in the tables above or in the table below.
 
 | Site | Disposition |
 |---|---|
