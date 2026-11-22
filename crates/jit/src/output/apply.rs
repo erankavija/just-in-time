@@ -1,5 +1,6 @@
 //! Human rendering of the `jit apply` response.
 
+use super::dep::render_reduction;
 use super::{HumanRender, OutputMode, TemplateApplyResponse};
 use crate::commands::UpstreamMoveReport;
 
@@ -23,7 +24,9 @@ impl HumanRender for TemplateApplyResponse {
             .as_ref()
             .map(render_upstream_move)
             .unwrap_or_default();
-        format!("{}: {roles}\n{moved}", self.message())
+        let mut text = format!("{}: {roles}\n{moved}", self.message());
+        render_reduction(&mut text, &self.skipped, &self.reduced);
+        text
     }
 }
 
@@ -48,7 +51,8 @@ fn render_upstream_move(report: &UpstreamMoveReport) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::UpstreamMove;
+    use crate::commands::{DependencyEdge, UpstreamMove};
+    use crate::output::SkippedDependency;
     use crate::test_utils::issue_id;
 
     fn mode(quiet: bool) -> OutputMode {
@@ -64,6 +68,8 @@ mod tests {
             anchor_dependency_snapshots: Default::default(),
             created_issues: Default::default(),
             upstream_move: None,
+            skipped: Vec::new(),
+            reduced: Vec::new(),
         }
     }
 
@@ -124,5 +130,28 @@ mod tests {
             "{} now blocks {} {}",
             moved.dependency, moved.role, moved.node
         ))));
+    }
+
+    #[test]
+    fn test_render_human_names_each_skipped_and_reduced_edge() {
+        let mut response = response();
+        let edge = |from, to| DependencyEdge {
+            from: issue_id(from),
+            to: issue_id(to),
+        };
+        response.skipped = vec![SkippedDependency {
+            from: issue_id(1),
+            to: issue_id(3),
+            reason: "implied by a path".to_owned(),
+        }];
+        response.reduced = vec![edge(2, 3)];
+
+        let rendered = response.render_human(mode(false));
+        assert!(rendered.contains(&format!(
+            "{} → {}: implied by a path",
+            issue_id(1),
+            issue_id(3)
+        )));
+        assert!(rendered.contains(&format!("{} → {}", issue_id(2), issue_id(3))));
     }
 }

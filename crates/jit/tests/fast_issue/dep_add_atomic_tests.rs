@@ -1,107 +1,48 @@
 //! Tests for atomic variadic `jit dep add` (jit:c8518f2a).
 //!
-//! `add_dependencies_with_policy` validates every requested edge against the
-//! would-be-final graph — every edge of the call applied at once — before
-//! writing anything. A batch with any rejected edge leaves the dependency set
-//! and the event log completely unchanged (REQ-01, REQ-03), and the resulting
-//! error names every rejected edge, not only the first (REQ-02).
+//! `add_dependencies` validates every requested edge against the would-be-final
+//! graph before writing anything. A batch with any rejected edge leaves the
+//! dependency set and the event log unchanged, and the error names every
+//! rejected edge in request order.
 use jit::errors::DependencyBatchRejectedError;
 use jit::storage::IssueStore;
 use jit::test_harness::TestHarness;
 use jit::test_utils::add_reducing_edge;
 use jit::test_utils::issue_id;
 
-/// REQ-01 / REQ-03: `dep add A D C` where D is a valid new edge and C is
-/// self-redundant (already reachable through A's other dependencies) rejects
-/// the WHOLE batch — D must not be added — and logs no event for either edge.
+/// A cycle among the targets rejects the whole batch: neither a valid sibling
+/// nor a sibling that would reduce an existing edge is written, the shadowed
+/// edge stays, and no event is logged.
 #[test]
-fn test_self_redundant_sibling_blocks_valid_edge_and_logs_nothing() {
+fn test_add_dependencies_cycle_rejects_valid_and_reducing_siblings_atomically() {
     let h = TestHarness::new();
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-    let d = h.create_issue("D");
-
-    // A already reaches C via A -> B -> C, so a direct A -> C is self-redundant.
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-
+    let [x, y, z, w, cycle] = ["X", "Y", "Z", "W", "Cycle"].map(|name| h.create_issue(name));
+    add_reducing_edge(&h.executor, &x, &y).unwrap();
+    add_reducing_edge(&h.executor, &x, &z).unwrap();
+    add_reducing_edge(&h.executor, &cycle, &x).unwrap();
     let events_before = h.storage.read_events().unwrap().len();
 
-    let result = h.executor.graph().add_dependencies_with_policy(
-        &a,
-        &[d.clone(), c.clone()],
-        jit::commands::RedundancyPolicy::Reject,
-    );
+    // Y -> Z would remove X -> Z, Y -> W is valid, and Y -> Cycle closes
+    // Y <- X <- Cycle.
+    let error = h
+        .executor
+        .graph()
+        .add_dependencies(&y, &[z.clone(), w, cycle.clone()])
+        .expect_err("the cycle must reject the batch");
 
-    let err = result.expect_err("a self-redundant sibling must reject the whole batch");
-    let batch = err
+    let named = error
         .downcast_ref::<DependencyBatchRejectedError>()
-        .expect("must be a typed DependencyBatchRejectedError");
-    assert_eq!(batch.rejected().len(), 1, "only C is rejected, not D");
-    assert_eq!(batch.rejected()[0].0, c.as_str());
-
-    // D — perfectly valid on its own — was NOT added.
-    let loaded_a = h.storage.load_issue(&a).unwrap();
-    assert!(
-        !loaded_a.dependencies.contains(&d),
-        "the valid sibling edge must not be persisted when another edge is rejected"
-    );
-    assert!(!loaded_a.dependencies.contains(&c));
-    assert_eq!(loaded_a.dependencies, vec![b.clone()]);
-
-    // No event was logged for either edge (REQ-03).
-    let events_after = h.storage.read_events().unwrap();
-    assert_eq!(
-        events_after.len(),
-        events_before,
-        "a rejected batch must not append any event"
-    );
-}
-
-/// REQ-02: a batch with TWO independently-invalid edges (different reasons)
-/// names both in the error, not only the first.
-#[test]
-fn test_multiple_invalid_edges_are_all_named() {
-    let h = TestHarness::new();
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-
-    // Pre-existing B -> C: a fresh A -> C is self-redundant only once A -> B
-    // is also requested, but here we pair it with an entirely different
-    // failure class (an unresolvable id) to prove both get named.
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-    let absent = issue_id(1);
-
-    let result = h.executor.graph().add_dependencies_with_policy(
-        &a,
-        &[b.clone(), c.clone(), absent.clone()],
-        jit::commands::RedundancyPolicy::Reject,
-    );
-
-    let err = result.expect_err("multiple invalid edges must reject the batch");
-    let batch = err
-        .downcast_ref::<DependencyBatchRejectedError>()
-        .expect("must be a typed DependencyBatchRejectedError");
-
-    let named: Vec<&str> = batch.rejected().iter().map(|(to, _)| to.as_str()).collect();
-    assert!(
-        named.contains(&absent.as_str()),
-        "the unresolvable id must be named: {named:?}"
-    );
-    assert!(
-        named.contains(&c.as_str()),
-        "the redundant edge must ALSO be named, not just the first failure: {named:?}"
-    );
-    assert!(
-        batch.rejected().len() >= 2,
-        "expected at least two distinct rejected edges, got {named:?}"
-    );
-
-    // Nothing persisted.
-    let loaded_a = h.storage.load_issue(&a).unwrap();
-    assert!(loaded_a.dependencies.is_empty());
+        .expect("must be a typed DependencyBatchRejectedError")
+        .rejected()
+        .iter()
+        .map(|(target, _)| target.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(named, [cycle.to_string()]);
+    assert!(h.get_issue(&y).dependencies.is_empty());
+    assert!([y, z]
+        .iter()
+        .all(|id| h.get_issue(&x).dependencies.contains(id)));
+    assert_eq!(h.storage.read_events().unwrap().len(), events_before);
 }
 
 /// Rejections are rendered in request order, not grouped by the validation
@@ -119,11 +60,7 @@ fn test_mixed_batch_rejections_preserve_request_order() {
     let error = h
         .executor
         .graph()
-        .add_dependencies_with_policy(
-            &a,
-            &[cycle_target.clone(), absent.clone()],
-            jit::commands::RedundancyPolicy::Reject,
-        )
+        .add_dependencies(&a, &[cycle_target.clone(), absent.clone()])
         .expect_err("both the earlier cycle and later unresolved id must reject the batch");
     let rejected = error
         .downcast_ref::<DependencyBatchRejectedError>()
@@ -136,162 +73,20 @@ fn test_mixed_batch_rejections_preserve_request_order() {
     assert_eq!(rejected, vec![cycle_target.as_str(), absent.as_str()]);
 }
 
-/// REQ-02 precision: a shadow-type redundancy must be attributed ONLY to the
-/// specific edge responsible, never to an innocent sibling in the same batch.
-/// Existing X -> Y and X -> Z; `dep add Y Z W` adds Y -> Z (shadows the
-/// pre-existing X -> Z, since X now reaches Z via X -> Y -> Z) and Y -> W (an
-/// entirely unrelated, perfectly valid edge with no shadow of its own). The
-/// whole batch is still rejected (all-or-nothing: W does not get applied
-/// either), but `rejected()` must name ONLY Z, not W.
 #[test]
-fn test_shadow_redundancy_attributed_only_to_responsible_edge_not_innocent_sibling() {
+fn test_add_dependencies_leaves_unrelated_redundancy_for_validate() {
     let h = TestHarness::new();
-    let x = h.create_issue("X");
-    let y = h.create_issue("Y");
-    let z = h.create_issue("Z");
-    let w = h.create_issue("W");
-
-    add_reducing_edge(&h.executor, &x, &y).unwrap();
-    add_reducing_edge(&h.executor, &x, &z).unwrap();
-
-    let result = h.executor.graph().add_dependencies_with_policy(
-        &y,
-        &[z.clone(), w.clone()],
-        jit::commands::RedundancyPolicy::Reject,
-    );
-
-    let err = result.expect_err("Y -> Z shadows the pre-existing X -> Z edge");
-    let batch = err
-        .downcast_ref::<DependencyBatchRejectedError>()
-        .expect("must be a typed DependencyBatchRejectedError");
-
-    let named: Vec<&str> = batch.rejected().iter().map(|(to, _)| to.as_str()).collect();
-    assert_eq!(
-        named,
-        vec![z.as_str()],
-        "only the responsible edge (Z) may be named; the innocent sibling (W) must NOT appear: {named:?}"
-    );
-
-    // All-or-nothing: W was not applied either, even though it has no shadow
-    // of its own.
-    let loaded_y = h.storage.load_issue(&y).unwrap();
-    assert!(
-        loaded_y.dependencies.is_empty(),
-        "W must not be persisted when its sibling Z is rejected"
-    );
-}
-
-/// REQ-02: a cycle-failing edge must NOT suppress redundancy analysis for its
-/// siblings. Existing A -> B -> C and D -> A; `dep add A D C` tries to add
-/// A -> D (cycle: D already depends on A) and A -> C (self-redundant: A
-/// already reaches C via A -> B). Both must be named, not just the cycle.
-#[test]
-fn test_cycle_failure_does_not_suppress_sibling_redundancy_check() {
-    let h = TestHarness::new();
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-    let d = h.create_issue("D");
-
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-    add_reducing_edge(&h.executor, &d, &a).unwrap();
-
-    let result = h.executor.graph().add_dependencies_with_policy(
-        &a,
-        &[d.clone(), c.clone()],
-        jit::commands::RedundancyPolicy::Reject,
-    );
-
-    let err = result.expect_err("a cycle-failing edge must not mask a sibling's redundancy");
-    let batch = err
-        .downcast_ref::<DependencyBatchRejectedError>()
-        .expect("must be a typed DependencyBatchRejectedError");
-
-    let named: Vec<&str> = batch.rejected().iter().map(|(to, _)| to.as_str()).collect();
-    assert!(
-        named.contains(&d.as_str()),
-        "the cycle edge (D) must be named: {named:?}"
-    );
-    assert!(
-        named.contains(&c.as_str()),
-        "the redundant edge (C) must ALSO be named, not suppressed by the cycle: {named:?}"
-    );
-    assert_eq!(
-        named.len(),
-        2,
-        "exactly these two edges are rejected: {named:?}"
-    );
-
-    // All-or-nothing: nothing persisted.
-    let loaded_a = h.storage.load_issue(&a).unwrap();
-    assert_eq!(loaded_a.dependencies, vec![b.clone()]);
-}
-
-/// REQ-02 (no false positives): when the ONLY failure in a batch is a cycle,
-/// the redundancy pass for the other, perfectly valid sibling edge still runs
-/// and finds nothing — the valid edge must not be spuriously rejected.
-#[test]
-fn test_cycle_only_failure_runs_redundancy_pass_without_spurious_rejection() {
-    let h = TestHarness::new();
-    let a = h.create_issue("A");
-    let b = h.create_issue("B");
-    let c = h.create_issue("C");
-    let d = h.create_issue("D");
-    let e = h.create_issue("E");
-
-    add_reducing_edge(&h.executor, &a, &b).unwrap();
-    add_reducing_edge(&h.executor, &b, &c).unwrap();
-    add_reducing_edge(&h.executor, &d, &a).unwrap();
-
-    // D -> A would cycle (D already depends on A); E is a fresh, unrelated
-    // issue with no redundancy of its own.
-    let result = h.executor.graph().add_dependencies_with_policy(
-        &a,
-        &[d.clone(), e.clone()],
-        jit::commands::RedundancyPolicy::Reject,
-    );
-
-    let err = result.expect_err("the cycle edge must still fail the batch");
-    let batch = err
-        .downcast_ref::<DependencyBatchRejectedError>()
-        .expect("must be a typed DependencyBatchRejectedError");
-
-    let named: Vec<&str> = batch.rejected().iter().map(|(to, _)| to.as_str()).collect();
-    assert_eq!(
-        named,
-        vec![d.as_str()],
-        "only the cycle edge (D) is rejected; the valid sibling (E) must not be spuriously flagged: {named:?}"
-    );
-
-    let loaded_a = h.storage.load_issue(&a).unwrap();
-    assert_eq!(loaded_a.dependencies, vec![b.clone()]);
-}
-
-#[test]
-fn test_dependency_add_leaves_unrelated_redundancy_for_validate() {
-    use jit::commands::RedundancyPolicy;
-
-    let h = TestHarness::new();
-    let [a, b, c, source, first, second] =
-        ["A", "B", "C", "Source", "First", "Second"].map(|name| h.create_issue(name));
+    let [a, b, c, source, target] =
+        ["A", "B", "C", "Source", "Target"].map(|name| h.create_issue(name));
     add_reducing_edge(&h.executor, &a, &b).unwrap();
     add_reducing_edge(&h.executor, &b, &c).unwrap();
     let mut unreduced = h.get_issue(&a);
     unreduced.dependencies.push(c.clone());
     jit::test_harness::seed_memory_issue(&h.storage, &unreduced);
 
-    for (target, policy) in [
-        (first, RedundancyPolicy::Reject),
-        (second, RedundancyPolicy::Reduce),
-    ] {
-        let result = h
-            .executor
-            .graph()
-            .add_dependencies_with_policy(&source, std::slice::from_ref(&target), policy)
-            .unwrap();
-        assert_eq!(result.added, [target]);
-    }
+    let result = add_reducing_edge(&h.executor, &source, &target).unwrap();
+    assert_eq!(result.added, [target]);
+    assert!(result.reduced.is_empty());
 
     assert_eq!(h.get_issue(&a).dependencies, unreduced.dependencies);
     let violation = h
@@ -313,7 +108,7 @@ fn test_dependency_add_leaves_unrelated_redundancy_for_validate() {
 /// REQ-01/02/03 all-valid batch: every edge applies, exactly one
 /// `issue_updated` event covers the whole batch (not one per edge).
 #[test]
-fn test_all_valid_batch_applies_everything_with_one_event() {
+fn test_add_dependencies_all_valid_batch_applies_everything_with_one_event() {
     let h = TestHarness::new();
     let a = h.create_issue("A");
     let b = h.create_issue("B");
@@ -324,11 +119,7 @@ fn test_all_valid_batch_applies_everything_with_one_event() {
     let result = h
         .executor
         .graph()
-        .add_dependencies_with_policy(
-            &a,
-            &[b.clone(), c.clone()],
-            jit::commands::RedundancyPolicy::Reduce,
-        )
+        .add_dependencies(&a, &[b.clone(), c.clone()])
         .unwrap();
     assert_eq!(result.added.len(), 2);
 
@@ -361,11 +152,10 @@ fn test_all_valid_batch_applies_everything_with_one_event() {
         .all(|e| e.issue_id().map(|id| id.as_str()) == Some(a.as_str())));
 }
 
-/// `--reduce` interplay: a batch mixing a valid edge with a self-redundant
-/// one succeeds as a whole under `RedundancyPolicy::Reduce` — the valid edge
-/// is added, the redundant one is silently skipped (not an error).
+/// A batch mixing a valid edge with an implied one succeeds as a whole: the
+/// valid edge is added and the implied one is skipped.
 #[test]
-fn test_reduce_policy_variadic_skips_redundant_and_adds_valid() {
+fn test_add_dependencies_batch_adds_valid_edge_and_skips_implied_sibling() {
     let h = TestHarness::new();
     let a = h.create_issue("A");
     let b = h.create_issue("B");
@@ -380,16 +170,12 @@ fn test_reduce_policy_variadic_skips_redundant_and_adds_valid() {
     let result = h
         .executor
         .graph()
-        .add_dependencies_with_policy(
-            &a,
-            &[d.clone(), c.clone()],
-            jit::commands::RedundancyPolicy::Reduce,
-        )
-        .expect("--reduce must let the valid sibling through");
+        .add_dependencies(&a, &[d.clone(), c.clone()])
+        .expect("an implied sibling must not reject the batch");
 
     assert_eq!(result.added, vec![d.clone()]);
-    assert_eq!(result.skipped.len(), 1);
-    assert_eq!(result.skipped[0].0, c);
+    assert_eq!(result.implied.len(), 1);
+    assert_eq!(result.implied[0].edge.to, c);
 
     let loaded_a = h.storage.load_issue(&a).unwrap();
     assert!(loaded_a.dependencies.contains(&d));
@@ -399,11 +185,10 @@ fn test_reduce_policy_variadic_skips_redundant_and_adds_valid() {
     assert!(h.executor.validation().validate_silent().is_ok());
 }
 
-/// `--reduce` interplay: a batch shadowing a PRE-EXISTING edge on another
-/// issue still succeeds under `Reduce`, dropping the shadowed edge as a
-/// `dependency_reduced` event on that OTHER issue.
+/// An add that shadows an edge on another issue drops that edge and logs a
+/// `dependency_reduced` event on that other issue.
 #[test]
-fn test_reduce_policy_drops_shadowed_edge_on_other_issue() {
+fn test_add_dependencies_logs_dependency_reduced_on_the_other_issue() {
     let h = TestHarness::new();
     let x = h.create_issue("X");
     let y = h.create_issue("Y");
@@ -414,7 +199,7 @@ fn test_reduce_policy_drops_shadowed_edge_on_other_issue() {
 
     // Y -> Z makes the pre-existing X -> Z redundant (X reaches Z via X->Y->Z).
     let result = add_reducing_edge(&h.executor, &y, &z)
-        .expect("--reduce must succeed and drop the shadowed edge");
+        .expect("the add must succeed and drop the shadowed edge");
     assert_eq!(result.added, vec![z.clone()]);
 
     let loaded_x = h.storage.load_issue(&x).unwrap();

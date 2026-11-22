@@ -6,7 +6,7 @@
 //! type implementing the `GraphNode` trait. This allows the same DAG algorithms
 //! to be used for issues, tasks, packages, or any other dependency relationships.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{hash_map::Entry, HashMap, HashSet, VecDeque};
 use std::convert::Infallible;
 use std::hash::Hash;
 use thiserror::Error;
@@ -128,8 +128,9 @@ where
 /// Redundancy attributable to one requested edge in a batch with a common source.
 #[derive(Debug)]
 pub(crate) struct DependencyAddEffect<Id> {
-    /// Another path reaches the requested target in the final graph.
-    pub implied: bool,
+    /// A path from the source to the requested target in the final graph,
+    /// other than the requested edge; `None` when the edge is not implied.
+    pub implied_by: Option<Vec<Id>>,
     /// Existing direct edges bypassed through this target.
     pub shadowed: Vec<(Id, Id)>,
 }
@@ -153,20 +154,37 @@ where
     if targets.is_empty() {
         return Vec::new();
     }
-    let requested: HashSet<_> = targets.iter().copied().collect();
-    let descendants = breadth_first_walk(
-        [source],
+    // A path longer than one edge from the source in the final graph starts at a
+    // dependency of one of the source's final direct dependencies.
+    let mut via = HashMap::new();
+    let mut seeds = Vec::new();
+    for direct in dependencies(source)
+        .into_iter()
+        .chain(targets.iter().copied())
+    {
+        for next in dependencies(direct) {
+            if let Entry::Vacant(entry) = via.entry(next) {
+                entry.insert(direct);
+                seeds.push(next);
+            }
+        }
+    }
+    let beyond = breadth_first_walk(
+        seeds,
         0,
         |id| Ok::<_, Infallible>(dependencies(id)),
         |_| true,
     )
     .unwrap_or_else(|never| match never {});
-    let mut implied: HashSet<_> = descendants
-        .reached
-        .into_iter()
-        .map(|(id, _)| id)
-        .filter(|id| requested.contains(id))
-        .collect();
+    let implied_by = |target: &'a Id| {
+        let mut path = vec![target];
+        while let Some(&previous) = beyond.predecessors.get(path[path.len() - 1]) {
+            path.push(previous);
+        }
+        let direct = via.get(path[path.len() - 1])?;
+        path.extend([*direct, source]);
+        Some(path.into_iter().rev().cloned().collect())
+    };
 
     // Index the existing edges that a path through the source could bypass.
     let ancestors = breadth_first_walk(
@@ -187,9 +205,6 @@ where
         .map(|&target| {
             let mut shadowed = Vec::new();
             for endpoint in dependency_add_order(source, target, &dependencies)? {
-                if endpoint != target && requested.contains(endpoint) {
-                    implied.insert(endpoint);
-                }
                 if let Some(parents) = parents_by_target.get(endpoint) {
                     shadowed.extend(
                         parents
@@ -206,7 +221,7 @@ where
         .zip(shadows)
         .map(|(target, shadowed)| {
             shadowed.map(|shadowed| DependencyAddEffect {
-                implied: implied.contains(target),
+                implied_by: implied_by(target),
                 shadowed,
             })
         })
@@ -1133,8 +1148,20 @@ mod tests {
             for (target, effect) in targets.iter().zip(effects) {
                 let effect = effect.unwrap();
                 let requested_edge = (u.id.clone(), (*target).clone());
-                prop_assert_eq!(effect.implied, redundant.contains(&requested_edge));
-                if effect.implied {
+                prop_assert_eq!(
+                    effect.implied_by.is_some(),
+                    redundant.contains(&requested_edge)
+                );
+                if let Some(path) = &effect.implied_by {
+                    let final_edge = |from: &String, to: &String| {
+                        final_nodes
+                            .iter()
+                            .any(|node| &node.id == from && node.deps.contains(to))
+                    };
+                    prop_assert!(path.len() > 2);
+                    prop_assert_eq!(path.first(), Some(&u.id));
+                    prop_assert_eq!(path.last(), Some(*target));
+                    prop_assert!(path.windows(2).all(|step| final_edge(&step[0], &step[1])));
                     found.insert(requested_edge);
                 }
                 let closure: HashSet<_> = graph

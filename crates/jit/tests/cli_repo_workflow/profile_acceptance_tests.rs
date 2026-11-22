@@ -609,14 +609,7 @@ fn test_offline_public_cli_profile_reaches_implementation_ready_breakdown() {
     );
     success_json_with_path(
         &repo,
-        &[
-            "dep",
-            "add",
-            container_id,
-            implementation_id,
-            "--reduce",
-            "--json",
-        ],
+        &["dep", "add", container_id, implementation_id, "--json"],
         path,
     );
 

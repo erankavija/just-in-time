@@ -69,7 +69,7 @@ counterexample across generated inputs.
 | `crates/jit/src/graph/mod.rs` (`tests`) | Expansion unfolds each node once, at its shortest distance from the root, with every other occurrence a childless reference, on arbitrary DAGs and depth bounds |
 | `crates/jit/src/graph/mod.rs` (`traversal_tests`) | The breadth-first walk matches reference distances in both directions |
 | `crates/jit/src/graph/mod.rs` (`reduction_tests`) | Transitive reduction preserves reachability and equals the minimal pairwise reduction |
-| `crates/jit/src/graph/mod.rs` (`dependency_add_tests`) | A dependency request's redundancy and shadowed edges match a whole-graph check |
+| `crates/jit/src/graph/mod.rs` (`dependency_add_tests`) | A dependency request's implying path and shadowed edges match a whole-graph check |
 | `crates/jit/src/graph/cycle.rs` | The detector orders a seed set or reports a real cycle it reaches; dependency ranks follow the longest-path definition |
 | `crates/jit/src/graph/hierarchy.rs` | Resolution invariants hold on arbitrary DAGs; resolution ignores redundant edges; resolution is order-invariant |
 | `crates/jit/src/storage/claim_coordinator_proptests.rs` | Lease counts stay consistent; sequence numbers increase monotonically; concurrent claims stay exclusive; staleness and recovery agree |

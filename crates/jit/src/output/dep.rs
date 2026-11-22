@@ -1,6 +1,7 @@
 //! Success payloads for dependency edits.
 
 use super::{HumanRender, OutputMode};
+use crate::commands::{DependencyEdge, ImpliedDependency};
 use crate::domain::identity::IssueId;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -25,12 +26,62 @@ fn dependency_count(verb: &str, count: usize) -> String {
     )
 }
 
+/// A requested edge left unwritten because the graph already implies it.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SkippedDependency {
+    pub from: IssueId,
+    pub to: IssueId,
+    /// Names the dependency path that implies the edge.
+    pub reason: String,
+}
+
+impl From<ImpliedDependency> for SkippedDependency {
+    fn from(implied: ImpliedDependency) -> Self {
+        let path = implied
+            .path
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(" → ");
+        Self {
+            from: implied.edge.from,
+            to: implied.edge.to,
+            reason: format!("implied by {path}"),
+        }
+    }
+}
+
+/// The skipped and reduced sections an edge-writing command reports.
+pub(super) fn render_reduction(
+    text: &mut String,
+    skipped: &[SkippedDependency],
+    reduced: &[DependencyEdge],
+) {
+    section(
+        text,
+        Some(format!("Skipped ({}):", skipped.len())),
+        skipped
+            .iter()
+            .map(|skip| format!("{} → {}: {}", skip.from, skip.to, skip.reason)),
+    );
+    section(
+        text,
+        Some(format!("Removed redundant ({}):", reduced.len())),
+        reduced
+            .iter()
+            .map(|edge| format!("{} → {}", edge.from, edge.to)),
+    );
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct DependencyAddResponse {
     pub from_id: IssueId,
     pub added: Vec<IssueId>,
     pub already_exist: Vec<IssueId>,
-    pub skipped: Vec<(IssueId, String)>,
+    /// Requested edges the graph already implies.
+    pub skipped: Vec<SkippedDependency>,
+    /// Existing edges the added edges made redundant, removed in the same publication.
+    pub reduced: Vec<DependencyEdge>,
 }
 
 impl HumanRender for DependencyAddResponse {
@@ -48,13 +99,7 @@ impl HumanRender for DependencyAddResponse {
             Some(format!("Already exist ({}):", self.already_exist.len())),
             self.already_exist.iter().map(ToString::to_string),
         );
-        section(
-            &mut text,
-            Some(format!("Skipped ({}):", self.skipped.len())),
-            self.skipped
-                .iter()
-                .map(|(id, reason)| format!("{id}: {reason}")),
-        );
+        render_reduction(&mut text, &self.skipped, &self.reduced);
         text
     }
 }
@@ -95,10 +140,18 @@ mod tests {
             from_id: from_id.clone(),
             added: vec![target.clone()],
             already_exist: vec![target.clone()],
-            skipped: vec![(target.clone(), "redundant".to_owned())],
+            skipped: vec![SkippedDependency {
+                from: from_id.clone(),
+                to: target.clone(),
+                reason: "implied".to_owned(),
+            }],
+            reduced: vec![DependencyEdge {
+                from: target.clone(),
+                to: from_id.clone(),
+            }],
         };
         let details = format!(
-            "  • {from_id} → {target}\nAlready exist (1):\n  • {target}\nSkipped (1):\n  • {target}: redundant\n"
+            "  • {from_id} → {target}\nAlready exist (1):\n  • {target}\nSkipped (1):\n  • {from_id} → {target}: implied\nRemoved redundant (1):\n  • {target} → {from_id}\n"
         );
         assert_eq!(
             response.render_human(OutputMode::default()),
@@ -115,6 +168,7 @@ mod tests {
             added: vec![target.clone(), target],
             already_exist: Vec::new(),
             skipped: Vec::new(),
+            reduced: Vec::new(),
             ..response
         };
         assert!(multiple
@@ -125,6 +179,21 @@ mod tests {
             ..multiple
         };
         assert!(empty.render_human(OutputMode::default()).is_empty());
+    }
+
+    #[test]
+    fn test_skipped_dependency_from_implied_names_the_implying_path() {
+        let [from, via, to] = [1, 2, 3].map(crate::test_utils::issue_id);
+        let skipped = SkippedDependency::from(ImpliedDependency {
+            edge: DependencyEdge {
+                from: from.clone(),
+                to: to.clone(),
+            },
+            path: vec![from.clone(), via.clone(), to.clone()],
+        });
+
+        assert_eq!((&skipped.from, &skipped.to), (&from, &to));
+        assert!(skipped.reason.contains(&format!("{from} → {via} → {to}")));
     }
 
     #[test]

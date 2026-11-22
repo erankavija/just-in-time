@@ -104,6 +104,10 @@ pub struct TemplateApplyResult {
     /// `--force` refresh, which replays no transform).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub upstream_move: Option<UpstreamMoveReport>,
+    /// Template edges the graph already implied, left unwritten.
+    pub implied: Vec<super::ImpliedDependency>,
+    /// Existing edges the template's edges made redundant, removed in the same publication.
+    pub reduced: Vec<super::DependencyEdge>,
 }
 
 /// The dependencies a fresh application moved off a populated container.
@@ -398,6 +402,8 @@ struct FreshTemplateDerivation {
     created_order: Vec<IssueId>,
     lease_targets: Vec<IssueId>,
     error_after_apply: Option<crate::errors::TransitionBlockedError>,
+    /// What the template's edge writes skipped and reduced, in write order.
+    edge_report: super::dependency::DependenciesAddResult,
 }
 
 fn template_fixed_paths() -> Vec<VirtualPath> {
@@ -701,6 +707,7 @@ fn derive_template_apply(
             created_order,
             lease_targets,
             error_after_apply,
+            edge_report,
         },
         upstream_move,
     ) = if let Some(breakdown_id) = existing_breakdown {
@@ -724,6 +731,7 @@ fn derive_template_apply(
                 created_order: Vec::new(),
                 lease_targets: Vec::new(),
                 error_after_apply: None,
+                edge_report: Default::default(),
             },
             None,
         )
@@ -798,6 +806,8 @@ fn derive_template_apply(
             created_issues: BTreeMap::new(),
             anchor_dependency_snapshots,
             upstream_move,
+            implied: edge_report.implied,
+            reduced: edge_report.reduced,
         },
         intents,
         lease_targets,
@@ -938,6 +948,7 @@ fn derive_fresh_template(
     prevalidate_captured_delta(template, delta, base.view())?;
     let mut candidate = IssueIndex::over(base.view());
     let mut lease_targets = Vec::new();
+    let mut edge_report = super::dependency::DependenciesAddResult::default();
 
     for (planned, id) in delta.creates.iter().zip(&created_order) {
         let mut issue = project_planned_issue(planned, id.clone());
@@ -966,13 +977,15 @@ fn derive_fresh_template(
     }
 
     for edge in &delta.add_edges {
-        add_captured_template_edge(
+        let written = add_captured_template_edge(
             &mut candidate,
             &resolve_endpoint(&edge.dependent, &created)?,
             &resolve_endpoint(&edge.dependency, &created)?,
             events,
             &mut lease_targets,
         )?;
+        edge_report.implied.extend(written.implied);
+        edge_report.reduced.extend(written.reduced);
     }
     for edge in &delta.remove_edges {
         remove_captured_template_edge(
@@ -1053,6 +1066,7 @@ fn derive_fresh_template(
         created_order,
         lease_targets,
         error_after_apply: readiness.error_after_apply,
+        edge_report,
     })
 }
 
@@ -1136,7 +1150,7 @@ fn add_captured_template_edge(
     to: &IssueId,
     events: &mut Vec<(u8, EventBody)>,
     lease_targets: &mut Vec<IssueId>,
-) -> Result<()> {
+) -> Result<super::dependency::DependenciesAddResult> {
     lease_targets.push(from.clone());
     let source = issues
         .get(from)
@@ -1145,7 +1159,6 @@ fn add_captured_template_edge(
         issues.view(),
         source,
         std::slice::from_ref(to),
-        RedundancyPolicy::Reduce,
     )?;
     if edits.result.already_exist.is_empty() {
         events.push((2, super::dependency::dependency_add_event(from)));
@@ -1157,7 +1170,7 @@ fn add_captured_template_edge(
             super::dependency::order_dependency_ids(&mut changed.dependencies);
         }
         issues.replace(changed);
-    } else if !edits.result.skipped.is_empty() && !source.dependencies.is_sorted() {
+    } else if !edits.result.implied.is_empty() && !source.dependencies.is_sorted() {
         let mut changed = source.clone();
         super::dependency::order_dependency_ids(&mut changed.dependencies);
         issues.replace(changed);
@@ -1172,7 +1185,7 @@ fn add_captured_template_edge(
         }
         (phase, event)
     }));
-    Ok(())
+    Ok(edits.result)
 }
 
 fn remove_captured_template_edge(

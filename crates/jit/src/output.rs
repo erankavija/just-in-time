@@ -44,7 +44,7 @@ pub use claim::{
     ClaimAcquireResponse, ClaimForceEvictResponse, ClaimHeartbeatResponse, ClaimReleaseResponse,
     ClaimRenewResponse, LeaseListResponse, LeasesKey, RecoverResponse,
 };
-pub use dep::{DependencyAddResponse, DependencyRemoveResponse};
+pub use dep::{DependencyAddResponse, DependencyRemoveResponse, SkippedDependency};
 pub(crate) use emit::status_after;
 pub use emit::{emit_failure, emit_outcome, HumanRender, Report, Response, SummaryLine};
 pub use issue::{
@@ -1050,6 +1050,10 @@ pub struct TemplateApplyResponse {
     /// when nothing moved.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub upstream_move: Option<UpstreamMoveReport>,
+    /// Template edges the graph already implied, left unwritten.
+    pub skipped: Vec<SkippedDependency>,
+    /// Existing edges the template's edges made redundant, removed in the same publication.
+    pub reduced: Vec<crate::commands::DependencyEdge>,
 }
 
 impl TemplateApplyResponse {

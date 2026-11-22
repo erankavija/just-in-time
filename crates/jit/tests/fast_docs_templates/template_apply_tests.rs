@@ -2,7 +2,7 @@
 //! validate, snapshot, instantiate (jit:14137e1a), plus edge wiring + the
 //! `move-upstream-to-role` transform (jit:73e5e853).
 //!
-//! These exercise the real `create_issue` + gate-preset + `add_dependencies_with_policy` +
+//! These exercise the real `create_issue` + gate-preset + `add_dependencies` +
 //! storage path through the in-process `TestHarness` (InMemoryStorage), which is
 //! fully isolated from the production `.jit/`. The template is authored in-test
 //! via `TemplateRegistry::from_toml_str` and passed explicitly to
@@ -15,6 +15,7 @@
 //! reduced spine C→B→P→upstream.
 
 use jit::commands::test_helpers::ExecutorTestAccess;
+use jit::commands::DependencyEdge;
 use jit::declarations::{GateChecker, GateMode};
 use jit::domain::identity::IssueId;
 use jit::domain::Priority;
@@ -1740,6 +1741,70 @@ fn test_apply_template_returns_created_issues_by_role() {
     }
 }
 
+/// Template edge writes go through the shared dependency-add derivation: an
+/// implied template edge is reported with its path, and an existing edge a
+/// template edge makes redundant is reported as removed.
+#[test]
+fn test_apply_template_reports_implied_and_reduced_edges() {
+    let toml = r#"
+[[template]]
+name        = "chain"
+applies_to  = ["epic"]
+  [[template.anchors]]
+  name = "container"
+  [[template.nodes]]
+  role        = "planning"
+  type        = "planning"
+  description = "Plan {container.title}."
+  [[template.nodes]]
+  role        = "breakdown"
+  type        = "breakdown"
+  labels      = ["brackets:{container.short_id}"]
+  description = "Break down {container.title}."
+  depends_on  = ["planning"]
+  [[template.anchor_edges]]
+  from = "container"
+  to   = "breakdown"
+  [[template.anchor_edges]]
+  from = "container"
+  to   = "planning"
+  [[template.transforms]]
+  kind = "move-upstream-to-role"
+  role = "planning"
+"#;
+    let template = TemplateRegistry::from_toml_str(toml, &HIERARCHY)
+        .unwrap()
+        .get("chain")
+        .unwrap()
+        .clone();
+    let h = TestHarness::new();
+    let upstream = h.create_issue("Upstream");
+    let epic = create_epic(&h, "Chain epic");
+    add_reducing_edge(&h.executor, &epic, &upstream).unwrap();
+
+    let (result, _) = h
+        .executor
+        .templates()
+        .apply_template_with(&template, &epic, &container_binding(&epic), false)
+        .unwrap();
+
+    let planning = result.created_node_ids_by_role["planning"].clone();
+    let breakdown = result.created_node_ids_by_role["breakdown"].clone();
+    let [implied] = result.implied.as_slice() else {
+        panic!("expected one implied edge: {:?}", result.implied);
+    };
+    assert_eq!((&implied.edge.from, &implied.edge.to), (&epic, &planning));
+    assert_eq!(implied.path, [epic.clone(), breakdown.clone(), planning]);
+    assert_eq!(
+        result.reduced,
+        [DependencyEdge {
+            from: epic.clone(),
+            to: upstream
+        }]
+    );
+    assert_eq!(h.get_issue(&epic).dependencies, [breakdown]);
+}
+
 // === TSTA-02: the JSON apply-result output ===
 
 #[test]
@@ -1817,6 +1882,8 @@ fn test_apply_result_serializes_to_expected_json_shape() {
             "anchor_bindings",
             "anchor_dependency_snapshots",
             "created_node_ids_by_role",
+            "implied",
+            "reduced",
             "template",
             "upstream_move",
         ]

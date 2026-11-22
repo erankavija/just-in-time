@@ -361,11 +361,7 @@ impl<S: IssueStore> GraphOps<'_, S> {
     /// let task = new("Task", vec![format!("type:{}", taxonomy.type_at_level(4))]);
     /// executor
     ///     .graph()
-    ///     .add_dependencies_with_policy(
-    ///         &epic,
-    ///         std::slice::from_ref(&task),
-    ///         jit::commands::RedundancyPolicy::Reduce,
-    ///     )
+    ///     .add_dependencies(&epic, std::slice::from_ref(&task))
     ///     .unwrap();
     ///
     /// let response = executor.graph().resolve_hierarchy_tree(None).unwrap();

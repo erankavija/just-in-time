@@ -27,9 +27,9 @@
 //! resolved fact is a function of the **reachability relation** alone. Two edge
 //! sets with the same reachability, a graph and any transitively-redundant
 //! superset of it, resolve identically. This decouples resolution from edge
-//! hygiene: `jit dep add` rejects or reduces away a redundant edge by policy and
-//! `jit validate --fix` removes any that reach storage, and whether either has
-//! run yet cannot move a node's parent.
+//! hygiene: `jit dep add` removes the redundancy its edges cause and
+//! `jit validate --fix` removes any other redundant edge in storage, and whether
+//! either has run yet cannot move a node's parent.
 //!
 //! The reduction is internal. A caller's stored `dependencies` are read, never
 //! rewritten.

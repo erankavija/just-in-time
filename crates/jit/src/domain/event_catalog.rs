@@ -116,8 +116,8 @@ impl EventTag {
                 "An issue's fields were updated; the record names the changed fields."
             }
             EventTag::DependencyReduced => {
-                "`jit validate --fix` removed the issue's redundant (transitively implied) \
-                 dependency edges."
+                "A dependency addition or `jit validate --fix` removed the issue's redundant \
+                 (transitively implied) dependency edges."
             }
             EventTag::LocalRuleBypassed => {
                 "`--force` overrode an enforcing validation rule's error finding on an issue \

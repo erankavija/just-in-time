@@ -504,57 +504,12 @@ impl RequiresGitError {
     }
 }
 
-/// A `jit dep add` rejected because the edge would break transitive reduction.
-///
-/// Cycle detection is a write-time guard (@/inv/dag-acyclic); this error makes the
-/// transitive-reduction property a write-time guard too. `jit dep add` refuses,
-/// by default, any edge that shadows an existing direct edge or is itself already
-/// reachable through other dependencies — the exact property `jit validate`
-/// enforces — so a silent write can no longer resurface as a distant validation
-/// error. Downcastable in `output::failure::classify` (→ `ExitCode::ValidationFailed`,
-/// exit 4), matching both cycle detection and the read-time validator. Re-run
-/// `jit dep add --reduce` to drop the now-redundant edge(s) in the same operation.
-#[derive(Debug, Clone, thiserror::Error)]
-#[error("{message}")]
-pub struct RedundantDependencyError {
-    message: String,
-}
-
-impl RedundantDependencyError {
-    /// Build a [`RedundantDependencyError`] for an `attempted = (from, to)` edge
-    /// that would leave `redundant_edges` (each a `(from, to)` pair) redundant.
-    /// When the attempted edge is itself the redundant one it appears in
-    /// `redundant_edges`. Ids are shortened with `short_id()` in the message.
-    pub fn new(attempted: (IssueId, IssueId), redundant_edges: Vec<(IssueId, IssueId)>) -> Self {
-        let (from, to) = (attempted.0.short_id(), attempted.1.short_id());
-        let pairs = redundant_edges
-            .iter()
-            .map(|(f, t)| format!("{}→{}", f.short_id(), t.short_id()))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let message = format!(
-            "Refusing to add dependency {from}→{to}: it would leave the graph not \
-             transitively reduced. Redundant edge(s): {pairs}. Re-run with \
-             `jit dep add --reduce` to drop the now-redundant edge(s) in the same \
-             operation, or run `jit validate --fix`."
-        );
-        Self { message }
-    }
-
-    /// The user-facing rejection message.
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
 /// A `jit dep add` batch where at least one requested edge failed validation.
 ///
-/// [`add_dependencies_with_policy`](crate::commands::GraphOps::add_dependencies_with_policy)
+/// [`add_dependencies`](crate::commands::GraphOps::add_dependencies)
 /// validates every requested edge against the would-be-final graph BEFORE
-/// writing anything: id resolution (ambiguous or not found) and graph
-/// validation (cycle detection, and — under
-/// [`RedundancyPolicy::Reject`](crate::commands::RedundancyPolicy::Reject) —
-/// the transitive-reduction check) both run for every edge first. If any edge
+/// writing anything: id resolution (ambiguous or not found) and cycle
+/// detection both run for every edge first. If any edge
 /// fails either check, this error is returned and NONE of the batch's edges
 /// are applied and no event is logged for any of them (jit:c8518f2a, REQ-01).
 /// Every rejected edge is named, not only the first (REQ-02). The CLI raises
