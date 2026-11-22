@@ -390,8 +390,8 @@ reinterpretation path. It then:
 1. creates every implementation issue and intra-manifest edge in one
    `jit issue batch-create` call, using its returned semantic key→id map;
 2. wires the **spine** — entry impl issues depend on `B` (sources), and the impl
-   sinks are what `C` depends on, added with `jit dep add --reduce <C> <sinks...>`
-   (also when wiring by hand), which drops the `C → B` anchor edge those sink edges
+   sinks are what `C` depends on, added with `jit dep add <C> <sinks...>`
+   (also when wiring by hand), which removes the `C → B` anchor edge those sink edges
    make redundant — yielding `C → impl → B → P`;
 3. re-homes recorded external dependencies through the key→id map, verifies
    issues and edges against the manifest, then runs `B`'s gates.

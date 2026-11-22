@@ -260,11 +260,7 @@ fn test_add_multiple_dependencies() {
     let result = h
         .executor
         .graph()
-        .add_dependencies_with_policy(
-            &from,
-            &[to1.clone(), to2.clone(), to3.clone()],
-            jit::commands::RedundancyPolicy::Reduce,
-        )
+        .add_dependencies(&from, &[to1.clone(), to2.clone(), to3.clone()])
         .unwrap();
 
     assert_eq!(result.added.len(), 3);
@@ -290,11 +286,7 @@ fn test_add_dependencies_some_already_exist() {
     let result = h
         .executor
         .graph()
-        .add_dependencies_with_policy(
-            &from,
-            &[to1.clone(), to2.clone()],
-            jit::commands::RedundancyPolicy::Reduce,
-        )
+        .add_dependencies(&from, &[to1.clone(), to2.clone()])
         .unwrap();
 
     assert_eq!(result.added.len(), 1); // to2
@@ -311,11 +303,10 @@ fn test_add_dependencies_atomic_failure_nonexistent() {
     let to1 = h.create_issue("Dep 1");
     let absent = issue_id(1);
 
-    let result = h.executor.graph().add_dependencies_with_policy(
-        &from,
-        &[to1.clone(), absent.clone()],
-        jit::commands::RedundancyPolicy::Reduce,
-    );
+    let result = h
+        .executor
+        .graph()
+        .add_dependencies(&from, &[to1.clone(), absent.clone()]);
 
     let err = result.expect_err("an unresolvable target must fail the whole batch");
     let batch = err
@@ -355,11 +346,7 @@ fn test_remove_multiple_dependencies() {
     // Add three dependencies
     h.executor
         .graph()
-        .add_dependencies_with_policy(
-            &from,
-            &[to1.clone(), to2.clone(), to3.clone()],
-            jit::commands::RedundancyPolicy::Reduce,
-        )
+        .add_dependencies(&from, &[to1.clone(), to2.clone(), to3.clone()])
         .unwrap();
 
     // Remove two
@@ -411,11 +398,7 @@ fn test_add_dependencies_empty_list_error() {
     let h = TestHarness::new();
     let issue_id = h.create_issue("Test Issue");
 
-    let result = h.executor.graph().add_dependencies_with_policy(
-        &issue_id,
-        &[],
-        jit::commands::RedundancyPolicy::Reduce,
-    );
+    let result = h.executor.graph().add_dependencies(&issue_id, &[]);
     assert!(result.is_err());
     assert!(result.unwrap_err().to_string().contains("at least one"));
 }

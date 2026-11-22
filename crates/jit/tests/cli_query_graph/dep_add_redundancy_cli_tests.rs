@@ -1,150 +1,55 @@
-//! CLI-level tests for the `jit dep add` write-time redundancy guard (jit:7a50e021).
-//!
-//! Verifies a redundant add is rejected with a nonzero exit by default, and `--reduce` makes it succeed while leaving `jit validate`
-//! clean.
+//! CLI-level tests for `jit dep add`: the reduction report, request
+//! resolution, and batch rejection boundaries.
 
 use jit::test_cli::{seed_ambiguous_prefix, JitCli};
 use jit::test_taxonomy::setup_test_repo_with_taxonomy;
+use serde_json::json;
 
-/// REQ-01: a redundant `jit dep add` exits nonzero and names the offending pair.
+/// An edge that makes an existing edge redundant exits 0 and reports the
+/// removed edge as a source and target pair in JSON and human output.
 #[test]
-fn test_cli_dep_add_redundant_edge_rejected_nonzero() {
+fn test_cli_dep_add_reports_each_removed_edge_in_json_and_human_output() {
     let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let x = cli.create_issue(["-t", "X"]).unwrap();
-    let y = cli.create_issue(["-t", "Y"]).unwrap();
-    let z = cli.create_issue(["-t", "Z"]).unwrap();
+    let [x, y, z, p, q, r] =
+        ["X", "Y", "Z", "P", "Q", "R"].map(|title| cli.create_issue(["-t", title]).unwrap());
+    for (from, to) in [(&x, &y), (&x, &z), (&p, &q), (&p, &r)] {
+        cli.run(["dep", "add", from, to]).unwrap();
+    }
 
-    cli.run(["dep", "add", &x, &y]).unwrap();
-    cli.run(["dep", "add", &x, &z]).unwrap();
+    let json = cli.run_json(["dep", "add", &y, &z]).unwrap();
+    assert_eq!(json["reduced"], json!([{ "from": x, "to": z }]));
 
-    // Adding Y → Z makes the pre-existing X → Z redundant: rejected, nonzero.
-    let out = cli.command(["dep", "add", &y, &z]).output().unwrap();
-    assert!(!out.status.success(), "redundant add must exit nonzero");
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains(&x[..8]) && stderr.contains(&z[..8]),
-        "error must name the shadowed edge X→Z, got: {stderr}"
-    );
-
-    // The write did not happen: validate is still clean.
-    let val = cli.command(["validate"]).output().unwrap();
-    assert!(
-        val.status.success(),
-        "no partial write should have occurred"
-    );
+    let human = cli.run(["dep", "add", &q, &r]).unwrap();
+    assert!(human.contains(&format!("{p} → {r}")), "{human}");
 }
 
-/// REQ-01 (JSON): the rejection surfaces as a VALIDATION_FAILED JSON error.
+/// A requested edge the graph already implies exits 0 and is reported with
+/// the dependency path that implies it.
 #[test]
-fn test_cli_dep_add_redundant_edge_json_error() {
+fn test_cli_dep_add_reports_an_implied_edge_with_its_path() {
     let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let x = cli.create_issue(["-t", "X"]).unwrap();
-    let y = cli.create_issue(["-t", "Y"]).unwrap();
-    let z = cli.create_issue(["-t", "Z"]).unwrap();
-
-    cli.run(["dep", "add", &x, &y]).unwrap();
-    cli.run(["dep", "add", &x, &z]).unwrap();
-
-    let out = cli
-        .command(["dep", "add", &y, &z, "--json"])
-        .output()
-        .unwrap();
-    assert!(!out.status.success());
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(
-        stdout.contains("VALIDATION_FAILED"),
-        "json error must carry VALIDATION_FAILED, got: {stdout}"
-    );
-}
-
-/// REQ-02 / REQ-03: `--reduce` succeeds (exit 0), drops the shadowed edge, and
-/// leaves `jit validate` clean.
-#[test]
-fn test_cli_dep_add_reduce_succeeds_and_validate_clean() {
-    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let x = cli.create_issue(["-t", "X"]).unwrap();
-    let y = cli.create_issue(["-t", "Y"]).unwrap();
-    let z = cli.create_issue(["-t", "Z"]).unwrap();
-
-    cli.run(["dep", "add", &x, &y]).unwrap();
-    cli.run(["dep", "add", &x, &z]).unwrap();
-
-    let out = cli
-        .command(["dep", "add", &y, &z, "--reduce"])
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "--reduce add must succeed");
-
-    let val = cli.command(["validate"]).output().unwrap();
-    assert!(
-        val.status.success(),
-        "validate must be clean after --reduce add: {}",
-        String::from_utf8_lossy(&val.stderr)
-    );
-}
-
-/// jit:c8518f2a REQ-01 (variadic): a redundant edge among several targets
-/// fails the whole `jit dep add` atomically — the sibling edge that would
-/// have succeeded on its own must NOT be persisted either. This is the
-/// combination case: A -> C is only redundant once A -> B is ALSO in this
-/// same call (neither edge is redundant on its own against the pre-existing
-/// graph), so the would-be-final-graph check must consider both edges
-/// together, not one at a time.
-#[test]
-fn test_cli_dep_add_variadic_redundant_among_valid_exits_nonzero() {
-    let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let a = cli.create_issue(["-t", "A"]).unwrap();
-    let b = cli.create_issue(["-t", "B"]).unwrap();
-    let c = cli.create_issue(["-t", "C"]).unwrap();
-
-    // Pre-existing B -> C, so a later A -> C is redundant once A -> B is added.
+    let [a, b, c] = ["A", "B", "C"].map(|title| cli.create_issue(["-t", title]).unwrap());
+    cli.run(["dep", "add", &a, &b]).unwrap();
     cli.run(["dep", "add", &b, &c]).unwrap();
+    let path = format!("{a} → {b} → {c}");
 
-    // Variadic: A -> B (valid alone) and A -> C (redundant only in
-    // combination with A -> B).
-    let out = cli.command(["dep", "add", &a, &b, &c]).output().unwrap();
+    let json = cli.run_json(["dep", "add", &a, &c]).unwrap();
+    let [skipped] = json["skipped"].as_array().unwrap().as_slice() else {
+        panic!("expected one skipped edge: {json}");
+    };
+    assert_eq!((&skipped["from"], &skipped["to"]), (&json!(a), &json!(c)));
     assert!(
-        !out.status.success(),
-        "a redundant edge among the targets must fail the command; stdout={} stderr={}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
+        skipped["reason"].as_str().unwrap().contains(&path),
+        "{json}"
     );
 
-    // All-or-nothing: A -> B must NOT have been persisted either, even though
-    // it would have succeeded on its own.
-    let show = cli
-        .command(["issue", "show", &a, "--json"])
-        .output()
-        .unwrap();
-    assert!(show.status.success());
-    let json: serde_json::Value = serde_json::from_slice(&show.stdout).unwrap();
-    let deps = json["dependencies"].as_array().unwrap();
-    assert!(
-        deps.is_empty(),
-        "no edge should have been added when a sibling edge is rejected: {:?}",
-        deps
-    );
-
-    // Nothing was written, so the pre-existing B -> C edge is exactly as it
-    // was: still direct, not shadowed by any A edge.
-    let show_b = cli
-        .command(["issue", "show", &b, "--json"])
-        .output()
-        .unwrap();
-    assert!(show_b.status.success());
-    let json_b: serde_json::Value = serde_json::from_slice(&show_b.stdout).unwrap();
-    let deps_b: Vec<&str> = json_b["dependencies"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|d| d["id"].as_str().unwrap())
-        .collect();
-    assert_eq!(deps_b, vec![c.as_str()]);
+    let human = cli.run(["dep", "add", &a, &c]).unwrap();
+    assert!(human.contains(&path), "{human}");
 }
 
-/// A batch mixing an id naming no issue with a self-redundant edge is rejected
-/// when the CLI resolves its targets, before graph validation: it exits with
-/// the not-found code (3), names only the unresolved id, and writes nothing.
+/// A batch mixing an id naming no issue with an implied edge is rejected when
+/// the CLI resolves its targets, before graph validation: it exits with the
+/// not-found code (3), names only the unresolved id, and writes nothing.
 #[test]
 fn test_cli_dep_add_unresolved_target_rejects_batch_before_graph_validation() {
     let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
@@ -152,7 +57,7 @@ fn test_cli_dep_add_unresolved_target_rejects_batch_before_graph_validation() {
     let b = cli.create_issue(["-t", "B"]).unwrap();
     let c = cli.create_issue(["-t", "C"]).unwrap();
 
-    // A -> B -> C exist, so a direct A -> C is self-redundant.
+    // A -> B -> C exist, so a direct A -> C is implied.
     cli.run(["dep", "add", &a, &b]).unwrap();
     cli.run(["dep", "add", &b, &c]).unwrap();
 
@@ -200,61 +105,39 @@ fn test_cli_dep_add_unresolved_target_rejects_batch_before_graph_validation() {
     assert_eq!(deps, vec![b.as_str()]);
 }
 
-/// jit:c8518f2a (round 2): a cycle-failing edge must not suppress redundancy
-/// analysis for a sibling in the same batch. Existing A -> B -> C and D -> A;
-/// `dep add A D C` tries A -> D (cycle) and A -> C (self-redundant via
-/// A -> B -> C). Both must be named, in both text and --json forms.
+/// A cycle among the targets rejects the batch beside an implied sibling: the
+/// text and JSON forms name only the cycle edge, with its cycle.
 #[test]
-fn test_cli_dep_add_cycle_failure_does_not_suppress_sibling_redundancy() {
+fn test_cli_dep_add_cycle_rejection_names_only_the_cycle_edge() {
     let cli = JitCli::with_repository(setup_test_repo_with_taxonomy().temp);
-    let a = cli.create_issue(["-t", "A"]).unwrap();
-    let b = cli.create_issue(["-t", "B"]).unwrap();
-    let c = cli.create_issue(["-t", "C"]).unwrap();
-    let d = cli.create_issue(["-t", "D"]).unwrap();
-
+    let [a, b, c, d] = ["A", "B", "C", "D"].map(|title| cli.create_issue(["-t", title]).unwrap());
     cli.run(["dep", "add", &a, &b]).unwrap();
     cli.run(["dep", "add", &b, &c]).unwrap();
     cli.run(["dep", "add", &d, &a]).unwrap();
+    // The edge check searches from D, so the cycle A -> D closes reads D, A, D.
+    let cycle_message = format!("Dependency cycle: {d} → {a} → {d}");
 
-    // Text mode: both edges named.
     let out = cli.command(["dep", "add", &a, &d, &c]).output().unwrap();
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
-    // The edge check searches from D, so the cycle A -> D closes reads D, A, D.
-    let cycle_message = format!("Dependency cycle: {d} → {a} → {d}");
-    assert!(
-        stderr.contains(&cycle_message),
-        "the cycle edge (D) must name its cycle: {stderr}"
-    );
-    assert!(
-        stderr.contains(&c[..8]),
-        "the redundant edge (C) must ALSO be named, not suppressed by the cycle: {stderr}"
-    );
+    assert!(stderr.contains(&cycle_message), "{stderr}");
 
-    // JSON mode: both edges present in details.rejected with their own codes.
     let out_json = cli
         .command(["dep", "add", &a, &d, &c, "--json"])
         .output()
         .unwrap();
     assert!(!out_json.status.success());
     let json: serde_json::Value = serde_json::from_slice(&out_json.stdout).unwrap();
-
-    let rejected = json["error"]["details"]["rejected"].as_array().unwrap();
-    assert_eq!(rejected.len(), 2, "both edges must be named: {rejected:?}");
-    let by_to: std::collections::HashMap<&str, (&str, &str)> = rejected
-        .iter()
-        .map(|r| {
-            (
-                r["to"].as_str().unwrap(),
-                (r["code"].as_str().unwrap(), r["message"].as_str().unwrap()),
-            )
-        })
-        .collect();
-    assert_eq!(
-        by_to.get(d.as_str()),
-        Some(&("CYCLE_DETECTED", cycle_message.as_str()))
-    );
-    assert_eq!(by_to[c.as_str()].0, "VALIDATION_FAILED");
+    let [rejected] = json["error"]["details"]["rejected"]
+        .as_array()
+        .unwrap()
+        .as_slice()
+    else {
+        panic!("only the cycle edge is rejected: {json}");
+    };
+    assert_eq!(rejected["to"], d);
+    assert_eq!(rejected["code"], "CYCLE_DETECTED");
+    assert_eq!(rejected["message"], cycle_message);
 }
 
 /// A too-short id prefix in either `dep add` position is refused as an invalid

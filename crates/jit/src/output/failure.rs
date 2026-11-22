@@ -374,9 +374,6 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         .downcast_ref::<crate::errors::ValidationFailedError>()
         .is_some()
         || error
-            .downcast_ref::<crate::errors::RedundantDependencyError>()
-            .is_some()
-        || error
             .downcast_ref::<crate::repository_state::ProjectionError>()
             .is_some()
         || error
@@ -736,8 +733,7 @@ where
 
 /// Pick the dominant exit code across every rejected edge of a `jit dep add`
 /// batch (jit:c8518f2a). Resolution failures (bad/ambiguous id prefix, not
-/// found — exit 2/3) always win over graph-validation failures (cycle, or a
-/// rejected redundant edge — exit 4): resolution runs before graph
+/// found — exit 2/3) always win over a cycle (exit 4): resolution runs before graph
 /// validation, so a resolution failure blocks that edge from ever reaching
 /// graph validation and takes precedence when a batch mixes both classes.
 /// Ties within the winning class are broken by request order (the first
@@ -947,20 +943,6 @@ mod exit_code_projection_tests {
                         crate::test_utils::issue_id(1),
                     ],
                 }
-                .into(),
-                4,
-            ),
-            (
-                crate::errors::RedundantDependencyError::new(
-                    (
-                        crate::test_utils::issue_id(1),
-                        crate::test_utils::issue_id(2),
-                    ),
-                    vec![(
-                        crate::test_utils::issue_id(1),
-                        crate::test_utils::issue_id(3),
-                    )],
-                )
                 .into(),
                 4,
             ),

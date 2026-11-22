@@ -75,7 +75,7 @@ jit issue status $EPIC $TASK2        # one line each: state, gates, unmet deps
 jit query count --by state --container $EPIC             # counts by state, done/total
 ```
 
-Ordering between siblings is also a dependency edge: `jit dep add $TASK2 $TASK1 --reduce`. Edge operations are atomic and reject, or under `--reduce` repair, the redundancy they cause. Here `--reduce` drops the epic's now-shortcut edge to `$TASK1` in the same step.
+Ordering between siblings is also a dependency edge: `jit dep add $TASK2 $TASK1`. Edge operations are atomic and keep the graph transitively reduced: here the add removes the epic's now-shortcut edge to `$TASK1` in the same step and reports the removed edge.
 
 Applying a profile reads its package from a directory inside the repository and
 needs no Git repository or network access. Plain `jit init` remains the
@@ -131,7 +131,7 @@ jit graph tree --json             # resolved parent/children/cluster per node
 jit query blocked                 # what is blocked, and why
 ```
 
-Cycles are rejected up front, redundant edges are refused (or reduced with `--reduce`), and `jit query divergence` reports any membership label that the DAG does not back.
+Cycles are rejected up front, each edge addition removes the redundancy it causes and reports what it removed, and `jit query divergence` reports any membership label that the DAG does not back.
 
 ### Quality Gates Enforce Standards
 

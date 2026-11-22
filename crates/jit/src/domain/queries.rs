@@ -505,6 +505,20 @@ impl<'a> IssueView<'a> {
         )
     }
 
+    /// A path longer than one edge from `source` to `target`, over present edges.
+    pub(crate) fn implying_path<'s>(
+        &self,
+        source: &'s IssueId,
+        target: &'s IssueId,
+    ) -> Option<Vec<IssueId>>
+    where
+        'a: 's,
+    {
+        crate::graph::implying_path(source, target, |id| {
+            self.present_dependencies(id).collect::<Vec<_>>()
+        })
+    }
+
     /// The issues `prefix` names, in id order.
     pub fn resolve_prefix(&self, prefix: &IssueIdPrefix) -> Vec<&'a Issue> {
         self.index

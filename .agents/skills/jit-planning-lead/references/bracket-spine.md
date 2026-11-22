@@ -6,8 +6,9 @@ result's key→UUID map:
 1. Compute sources from `M`: entries with empty `depends_on`. Add each mapped
    source's dependency on `B`.
 2. Compute sinks: keys no entry names in `depends_on`. Add dependencies from `C`
-   to each mapped sink with `jit dep add --reduce <C> <sink...>` so the same
-   operation drops the scaffold's now-redundant `C → B` anchor.
+   to each mapped sink with `jit dep add <C> <sink...>`; the same operation
+   removes the scaffold's now-redundant `C → B` anchor and reports it under
+   `reduced`.
 3. For every plan Decision that re-homes an external dependency to a semantic
    manifest key, add that external edge to the mapped UUID.
 4. Add no other edges. Intra-manifest edges were published by batch-create.

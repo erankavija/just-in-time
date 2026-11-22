@@ -3,10 +3,10 @@
 use super::*;
 use crate::domain::identity::{IssueId, IssueIdPrefix};
 use crate::domain::queries::{IssueIndex, IssueView};
-use crate::errors::{DependencyBatchRejectedError, RedundantDependencyError};
+use crate::errors::DependencyBatchRejectedError;
 use crate::repository_state::{finalize, MutationIntent};
 use crate::storage::IssueNotFoundError;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// A dependency mutation over resolved issue identities.
 #[derive(Clone)]
@@ -14,7 +14,6 @@ enum CapturedDependencyMutation {
     Batch {
         issue_id: IssueId,
         dependency_ids: Vec<IssueId>,
-        policy: RedundancyPolicy,
     },
     RemoveSingle {
         issue_id: IssueId,
@@ -38,18 +37,34 @@ struct DerivedDependencyMutation {
     error_after_apply: Option<crate::errors::TransitionBlockedError>,
 }
 
+/// A dependency edge: `from` depends on `to`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, schemars::JsonSchema)]
+pub struct DependencyEdge {
+    pub from: IssueId,
+    pub to: IssueId,
+}
+
+/// A requested edge the graph already implies, left unwritten.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ImpliedDependency {
+    pub edge: DependencyEdge,
+    /// The dependency path from `edge.from` to `edge.to` that implies the edge.
+    pub path: Vec<IssueId>,
+}
+
 /// Result of adding multiple dependencies.
 ///
-/// All-or-nothing (jit:c8518f2a): [`add_dependencies_with_policy`](GraphOps::add_dependencies_with_policy)
-/// returns this only when every requested edge validated. A batch with any
-/// rejected edge instead returns `Err(`[`DependencyBatchRejectedError`]`)` and
-/// leaves the dependency set — and the event log — completely unchanged, so
-/// there is no per-batch `errors` field to populate here.
-#[derive(Debug, Serialize)]
+/// [`add_dependencies`](GraphOps::add_dependencies) returns this only when every
+/// requested edge validated. A batch with any rejected edge instead returns
+/// `Err(`[`DependencyBatchRejectedError`]`)` and publishes nothing.
+#[derive(Debug, Default, Serialize)]
 pub struct DependenciesAddResult {
     pub added: Vec<IssueId>,
     pub already_exist: Vec<IssueId>,
-    pub skipped: Vec<(IssueId, String)>, // (id, reason)
+    /// Requested edges the graph already implies.
+    pub implied: Vec<ImpliedDependency>,
+    /// Existing edges the added edges made redundant, removed in the same publication.
+    pub reduced: Vec<DependencyEdge>,
     #[serde(skip)]
     pub warnings: Vec<String>,
 }
@@ -69,7 +84,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
         &self,
         from_id: &IssueId,
         requested: &[String],
-        policy: RedundancyPolicy,
     ) -> Result<DependenciesAddResult>
     where
         S: crate::storage::RepositoryStateStore,
@@ -84,7 +98,7 @@ impl<S: IssueStore> GraphOps<'_, S> {
                 .into_iter()
                 .map(|(_, result)| result)
                 .collect::<Result<Vec<_>>>()?;
-            self.add_dependencies_with_policy(from_id, &resolved, policy)
+            self.add_dependencies(from_id, &resolved)
         } else {
             Err(crate::errors::DependencyBatchRejectedError::new(
                 from_id.clone(),
@@ -153,15 +167,16 @@ impl<S: IssueStore> GraphOps<'_, S> {
         }
     }
 
-    /// Add multiple dependencies under an explicit [`RedundancyPolicy`], atomically.
+    /// Add multiple dependencies atomically, keeping the graph transitively reduced.
     ///
     /// Validates the requested edges together. Any rejection names all
     /// offending targets in request order and publishes no records or events.
-    pub fn add_dependencies_with_policy(
+    /// Implied requests are skipped, and existing edges the added edges bypass
+    /// are removed in the same publication.
+    pub fn add_dependencies(
         &self,
         issue_id: &IssueId,
         dep_ids: &[IssueId],
-        policy: RedundancyPolicy,
     ) -> Result<DependenciesAddResult>
     where
         S: crate::storage::RepositoryStateStore,
@@ -174,7 +189,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
             .publish_captured_dependency_mutation(CapturedDependencyMutation::Batch {
                 issue_id: issue_id.clone(),
                 dependency_ids: dep_ids.to_vec(),
-                policy,
             })? {
             CapturedDependencyOutcome::Batch(result) => Ok(result),
             _ => unreachable!("batch dependency request returns a batch outcome"),
@@ -216,7 +230,6 @@ impl<S: IssueStore> CommandExecutor<S> {
             let CapturedDependencyMutation::Batch {
                 issue_id,
                 dependency_ids,
-                policy,
             } = &request
             else {
                 unreachable!("removals use the captured removal coordinator");
@@ -237,7 +250,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                 claims_guard.as_ref(),
             )?;
             let mut derived =
-                derive_batch_dependency_add(index.view(), source, dependency_ids, *policy, &graph)?;
+                derive_batch_dependency_add(index.view(), source, dependency_ids, &graph)?;
             if let CapturedDependencyOutcome::Batch(result) = &mut derived.outcome {
                 result.warnings = warnings;
             }
@@ -463,7 +476,6 @@ fn derive_batch_dependency_add(
     view: IssueView<'_>,
     source: &Issue,
     dependency_ids: &[IssueId],
-    policy: RedundancyPolicy,
     graph: &super::CapturedGraphEvidence<'_>,
 ) -> Result<DerivedDependencyMutation> {
     let DependencyEdits {
@@ -471,7 +483,7 @@ fn derive_batch_dependency_add(
         source: changed_source,
         mut reduced,
         mut events,
-    } = derive_dependency_edits(view, source, dependency_ids, policy)?;
+    } = derive_dependency_edits(view, source, dependency_ids)?;
     if let Some(mut issue) = changed_source {
         order_dependency_ids(&mut issue.dependencies);
         events.push((2, dependency_add_event(&issue.id)));
@@ -501,25 +513,29 @@ fn derive_batch_dependency_add(
     })
 }
 
-pub(super) struct DependencyEdits {
-    pub(super) result: DependenciesAddResult,
-    pub(super) source: Option<Issue>,
-    pub(super) reduced: Vec<Issue>,
-    pub(super) events: Vec<(u8, EventBody)>,
+/// The one derivation of a dependency add, shared by every edge writer.
+///
+/// `result` reports the request; `source` is the changed source record, and
+/// `reduced` the other records whose shadowed edges were dropped, with their
+/// `events`.
+pub(crate) struct DependencyEdits {
+    pub(crate) result: DependenciesAddResult,
+    pub(crate) source: Option<Issue>,
+    pub(crate) reduced: Vec<Issue>,
+    pub(crate) events: Vec<(u8, EventBody)>,
 }
 
-pub(super) fn derive_dependency_edits(
+/// Derive the edits that add `dependency_ids` to `source` and keep the graph
+/// transitively reduced: implied requests are skipped with their implying path,
+/// and existing edges the new edges bypass are removed. Redundancy the request
+/// did not cause is left in place. A missing target or a cycle rejects the
+/// whole request.
+pub(crate) fn derive_dependency_edits(
     view: IssueView<'_>,
     source: &Issue,
     dependency_ids: &[IssueId],
-    policy: RedundancyPolicy,
 ) -> Result<DependencyEdits> {
-    let mut result = DependenciesAddResult {
-        added: Vec::new(),
-        already_exist: Vec::new(),
-        skipped: Vec::new(),
-        warnings: Vec::new(),
-    };
+    let mut result = DependenciesAddResult::default();
     let mut seen: HashSet<_> = source.dependencies.iter().collect();
     let mut targets = Vec::new();
     let mut rejected = HashMap::new();
@@ -535,33 +551,22 @@ pub(super) fn derive_dependency_edits(
 
     let requested: Vec<_> = targets.iter().map(|(_, id)| *id).collect();
     let effects = view.dependency_add_effects(&source.id, &requested);
-    let mut removals = HashMap::<IssueId, HashSet<IssueId>>::new();
+    let mut removals = BTreeMap::<IssueId, BTreeSet<IssueId>>::new();
     for ((ordinal, id), effect) in targets.into_iter().zip(effects) {
         match effect {
             Err(error) => {
                 rejected.insert(ordinal, error.into());
             }
-            Ok(mut effect)
-                if policy == RedundancyPolicy::Reject
-                    && (effect.implied || !effect.shadowed.is_empty()) =>
-            {
-                let edge = (source.id.clone(), id.clone());
-                if effect.implied {
-                    effect.shadowed.push(edge.clone());
-                }
-                rejected.insert(
-                    ordinal,
-                    RedundantDependencyError::new(edge, effect.shadowed).into(),
-                );
-            }
             Ok(effect) => {
-                if effect.implied {
-                    result.skipped.push((
-                        id.clone(),
-                        "transitive (already reachable via other dependencies)".to_string(),
-                    ));
-                } else {
-                    result.added.push(id.clone());
+                match effect.implied_by {
+                    Some(path) => result.implied.push(ImpliedDependency {
+                        edge: DependencyEdge {
+                            from: source.id.clone(),
+                            to: id.clone(),
+                        },
+                        path,
+                    }),
+                    None => result.added.push(id.clone()),
                 }
                 for (from, to) in effect.shadowed {
                     removals.entry(from).or_default().insert(to);
@@ -582,6 +587,15 @@ pub(super) fn derive_dependency_edits(
         )
         .into());
     }
+    result.reduced = removals
+        .iter()
+        .flat_map(|(from, targets)| {
+            targets.iter().map(|to| DependencyEdge {
+                from: from.clone(),
+                to: to.clone(),
+            })
+        })
+        .collect();
 
     let mut reduced = Vec::new();
     let mut events = Vec::new();
@@ -641,7 +655,7 @@ pub(super) fn dependency_add_event(id: &IssueId) -> EventBody {
     )
 }
 
-fn drop_shadowed_dependencies(issue: &mut Issue, shadowed: &HashSet<IssueId>) -> EventBody {
+fn drop_shadowed_dependencies(issue: &mut Issue, shadowed: &BTreeSet<IssueId>) -> EventBody {
     let old_count = issue.dependencies.len();
     let mut removed = Vec::new();
     issue.dependencies.retain(|id| {
@@ -725,7 +739,7 @@ mod captured_tests {
     }
 
     #[test]
-    fn test_add_dependencies_with_policy_strict_refuses_foreign_lease_and_allows_unleased_issue() {
+    fn test_add_dependencies_strict_refuses_foreign_lease_and_allows_unleased_issue() {
         use crate::commands::test_helpers::{
             plant_foreign_lease, seed_issue, setup_coordinated_with_enforcement,
         };
@@ -754,10 +768,9 @@ mod captured_tests {
 
         let error = executor
             .graph()
-            .add_dependencies_with_policy(
+            .add_dependencies(
                 &leased_source_id,
                 std::slice::from_ref(&leased_dependency_id),
-                RedundancyPolicy::Reduce,
             )
             .unwrap_err();
 

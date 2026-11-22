@@ -996,6 +996,10 @@ pub enum DepCommands {
     /// FROM and TO can be any issues. Work flows from TO (upstream) into FROM (downstream).
     /// Dependencies are orthogonal to labels - issues don't need matching labels to depend on each other.
     ///
+    /// The graph stays transitively reduced: a requested edge another path already
+    /// implies is skipped and reported with that path, and existing edges the new
+    /// edges make redundant are removed in the same step and reported.
+    ///
     /// Examples:
     ///
     ///   jit dep add epic-123 task-456           # Single dependency
@@ -1008,10 +1012,6 @@ pub enum DepCommands {
         /// The blocking issue(s) that must become effectively terminal first
         #[arg(required = true)]
         to_ids: Vec<String>,
-
-        /// Skip implied requests and drop existing edges the added dependencies bypass.
-        #[arg(long)]
-        reduce: bool,
     },
 
     /// Remove a dependency

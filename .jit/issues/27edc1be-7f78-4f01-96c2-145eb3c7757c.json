@@ -8,6 +8,7 @@
   ],
   "description": "`jit dep add` refuses an edge that would make an existing edge redundant unless `--reduce` is passed, and agents add that flag only after the refusal. Adding an edge must keep the graph transitively reduced in one step and report what it removed.\n\n## Background\n\nAgent-session transcripts record 21 refused `dep add` calls in 19 sessions, 16 of them in November 2026. Nearly all were refused because the new edge shadowed an existing one, and the agent repeated the call with `--reduce`.\n\n- `crates/jit/src/dispatch/dep.rs` maps `--reduce` onto a policy enum (`crates/jit/src/commands/mod.rs`). `crates/jit/src/commands/dependency.rs` rejects under the default policy and drops the shadowed edges under the reducing policy. Template application (`crates/jit/src/commands/template.rs`) and the shared test helper already use the reducing policy, and `TemplateApplyResponse` (declared in `crates/jit/src/output.rs`, rendered in `crates/jit/src/output/apply.rs`) reports none of its reductions.\n- `dependency_add_effects` (`crates/jit/src/graph/mod.rs`) separates an implied requested edge from the existing edges it shadows, and runs the cycle check first. `derive_dependency_edits` computes the shadowed pairs, but `DependenciesAddResult` and `DependencyAddResponse` (`crates/jit/src/output/dep.rs`) discard them.\n- Redundancy the request did not cause is retained, and `jit validate --fix` still repairs it.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit dep add` with an edge that makes existing edges redundant adds the edge, removes those edges in the same publication, and exits 0.\n- [hard] REQ-02: Human and JSON output report every removed edge as a source and target pair.\n- [hard] REQ-03: A requested edge the graph already implies changes nothing, exits 0, and is reported with the dependency path that implies it.\n- [hard] REQ-04: Template application reports the edges it removed and the implied edges with their paths in its human and JSON output, from the same derivation.\n- [hard] REQ-05: The `--reduce` flag, the rejecting policy and its error type no longer exist; `jit dep add` and template application share one add-dependency derivation, and cycle rejection remains atomic.\n- [hard] REQ-06: The agent skills, content standards, README and documentation describe the single behaviour, and none mentions `--reduce`.\n\n",
   "documents": [],
+  "done_at": "2026-11-22T14:16:10.053481395Z",
   "first_ready_at": "2026-11-21T23:44:10.426906126Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "f1c61871-e673-4b30-be38-84f60aa0be18",
+      "status": "passed",
+      "updated_at": "2026-11-22T14:12:50.302739814Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "208a4668-d1c4-4ff6-bf95-1365ef882d3d",
+      "status": "passed",
+      "updated_at": "2026-11-22T14:16:09.948767733Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "4c1bd18a-b329-4935-bab2-2ea3fcd00943",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:53:32.995548533Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "74cd63e8-d264-40d1-ba22-c4c374e4c82a",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:45:28.775704982Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "27edc1be-7f78-4f01-96c2-145eb3c7757c",
   "labels": [
     "type:task",
@@ -28,7 +54,7 @@
     "satisfies:a03fc676/REQ-06"
   ],
   "priority": "high",
-  "state": "in_progress",
+  "state": "done",
   "title": "Dependency add keeps the graph reduced and reports the edges it removes",
-  "updated_at": "2026-11-22T13:27:28.816104220Z"
+  "updated_at": "2026-11-22T14:16:10.053481395Z"
 }

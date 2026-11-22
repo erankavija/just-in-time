@@ -89,7 +89,7 @@ graph LR
 After plan review, breakdown feeds the linked manifest directly to one native
 batch-create call, then uses its key→id map only for external wiring. Entry impl
 issues depend on `B`, impl sinks become what `C` depends on, and the
-`jit dep add --reduce` that adds `C → sinks` drops the `C → B` anchor those edges
+`jit dep add` that adds `C → sinks` removes the `C → B` anchor those edges
 make redundant, yielding `C → impl → B → P`:
 
 ```mermaid
@@ -121,24 +121,24 @@ they become approval evidence only after the repository installs real reviewers.
 
 ### Edge geometry
 
-Dependency addition rejects, or under `jit dep add --reduce` repairs, only the
-redundancy its requested edges cause; redundancy it did not cause stays until
-`jit validate` reports it and `jit validate --fix` repairs it (see
+Dependency addition repairs only the redundancy its requested edges cause;
+redundancy it did not cause stays until `jit validate` reports it and
+`jit validate --fix` repairs it (see
 [the transitive-reduction guarantee](guarantees.md#dag-property)). The bracket's
-edges are added through that rule: template application applies the `--reduce`
-policy, and breakdown adds its edges with `jit dep add --reduce`. On a repository
-that `jit validate` passes, the spine edges therefore stay reduced:
+edges are added through that rule, by template application and by breakdown's
+`jit dep add`. On a repository that `jit validate` passes, the spine edges
+therefore stay reduced:
 
 - **`C` → impl: sinks only.** Only the impl issues immediately before container
   completion carry an edge to `C`. A requested `C → (non-sink)` edge is implied
-  by a sink edge, so it is rejected, or skipped under `--reduce`.
+  by a sink edge, so it is skipped and reported with that path.
 - **impl → `B`: sources only.** Only entry impl issues (those with no
   intra-subgraph predecessor) depend on `B`; internal chains carry the rest. This
   transitively gates *all* impl work behind the breakdown checkpoints.
 - **The `C → B` anchor edge disappears after breakdown.** `jit apply plan` wires
   a direct `C → B` edge at scaffold time. Once breakdown splices the impl subgraph
-  in (`C → impl → B`), the `jit dep add --reduce <C> <sinks...>` that adds the
-  sink edges drops that direct edge, which those edges make redundant, leaving the
+  in (`C → impl → B`), the `jit dep add <C> <sinks...>` that adds the
+  sink edges removes that direct edge, which those edges make redundant, leaving the
   spine `C → impl → B → P`. There is never a direct
   `C → P` edge.
 - **`B → P`.** The breakdown depends on the plan (breakdown after the

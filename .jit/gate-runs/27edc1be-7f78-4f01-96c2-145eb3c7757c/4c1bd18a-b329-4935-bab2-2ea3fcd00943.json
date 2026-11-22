@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-27edc1be",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "e810715c2eb4ace6060dfbb4b6e9b47918052a53",
+  "completed_at": "2026-11-22T13:53:32.992490885Z",
+  "duration_ms": 92623,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "Issue-scoped documentation accurately and discoverably covers automatic dependency reduction, implied paths, and template reporting; no findings.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "27edc1be-7f78-4f01-96c2-145eb3c7757c",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "4c1bd18a-b329-4935-bab2-2ea3fcd00943",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T13:52:00.369298068Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "The configured hierarchy classifies `task` at the maximum level, and the resolved DAG shows no children. Attribution uses the individually inspected, rename-aware patches for all three reachable `jit:27edc1be` commits: `26c765d5`, `b0150948`, and `e810715c`. Uncommitted tracker changes were excluded.\n\nThe current documentation covers automatic redundant-edge removal, implied requests and their paths, atomic cycle rejection, and template reporting. Coverage is discoverable through the README, dependency how-to, guarantees, and CLI reference. No obsolete `--reduce` references remain in the adopter-facing surface. No blocking or advisory findings were identified.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"Issue-scoped documentation accurately and discoverably covers automatic dependency reduction, implied paths, and template reporting; no findings.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

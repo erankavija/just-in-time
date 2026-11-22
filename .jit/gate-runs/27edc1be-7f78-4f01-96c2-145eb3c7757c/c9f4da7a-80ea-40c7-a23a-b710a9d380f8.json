@@ -1,0 +1,53 @@
+{
+  "branch": "worktree-agent-27edc1be",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "17c555324c7cc66883e63cdb82e86f5efe56c84b",
+  "completed_at": "2026-11-22T14:04:52.901490548Z",
+  "duration_ms": 271195,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/template.rs",
+        "id": "F1",
+        "line": 987,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/27edc1be/requirement/REQ-04"
+        ],
+        "severity": "medium",
+        "summary": "Template implication paths are retained even when later template edges remove an edge in the reported path."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/graph/mod.rs",
+        "id": "F2",
+        "line": 1288,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/orthogonal-tests"
+        ],
+        "severity": "low",
+        "summary": "The new published-path regression test duplicates the property already checked by the existing dependency-add property owner."
+      }
+    ],
+    "summary": "Template implication paths can become invalid during subsequent reductions, and a new regression test duplicates an existing property owner.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "27edc1be-7f78-4f01-96c2-145eb3c7757c",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "c9f4da7a-80ea-40c7-a23a-b710a9d380f8",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T14:00:21.705875926Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 7909 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-27edc1be\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a2038e-d469-7930-a8f5-2e960fe63179\n--------\nuser\n--- 7896 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:27edc1be` — `26c765d`, `b015094`, `e810715`, `33ebd4c`, `17c5553`; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`.\nResolved items: `.jit/invariants.toml` → @/inv/dag-acyclic, @/inv/atomic-writes, @/inv/derived-state-coherence, @/inv/canonical-cutover, @/inv/architecture-dependency-direction, @/inv/semantic-types, @/inv/one-computation, @/inv/essential-code-prose, @/inv/orthogonal-tests, @/inv/shared-test-contracts, @/inv/semantic-test-assertions, @/inv/convention-convergence, @/inv/domain-agnostic; `dev/vision/9db27a3a-charter.md` → @/charter/D-18, @/charter/D-20; `.jit/gates.toml` → @/gate/jit-validate; issue descriptions → @/issue/27edc1be/requirement/REQ-01, @/issue/27edc1be/requirement/REQ-02, @/issue/27edc1be/requirement/REQ-03, @/issue/27edc1be/requirement/REQ-04, @/issue/27edc1be/requirement/REQ-05, @/issue/27edc1be/requirement/REQ-06, @/issue/a03fc676/requirement/REQ-05, @/issue/a03fc676/requirement/REQ-06.\nGate evidence: cargo-ci passed (exit 0, 13:58:38 UTC), covering all tagged commits; doc-review passed (exit 0, 13:52:00 UTC) and docs-mechanical passed (exit 0, 13:45:27 UTC), covering through `e810715`; latest prior code-review failed (exit 1). Prior F1/F2 are addressed for dependency-add batches. Passing gates were not rerun.\nTruncation recovery: initial grouped output recovered through narrower policy, issue-source, and per-commit/path reads; historical stderr omissions excluded because structured findings govern.\n\n1. **F1 — medium, blocking, issue-impact:** Template implication paths can reference edges absent from the published graph. [template.rs:987](/mnt/nvme/jit/agents/worktrees/agent-27edc1be/crates/jit/src/commands/template.rs:987) saves each path before subsequent template edges finish reducing the graph. With internal edges `R→B→P` and anchor edges declared as `C→B`, `C→P`, `C→R`, it reports `C→B→P` for the skipped `C→P`, then removes `C→B`. The published path is `C→R→B→P`, so both human and JSON reports contain an invalid witness. Finalize implication paths against the completed template candidate using the shared derivation. Reference: @/issue/27edc1be/requirement/REQ-04.\n\n2. **F2 — low, blocking, issue-impact:** The new regression test at [graph/mod.rs:1288](/mnt/nvme/jit/agents/worktrees/agent-27edc1be/crates/jit/src/graph/mod.rs:1288) independently re-proves the published-path property already owned by `test_dependency_add_matches_whole_graph_redundancy_and_exact_shadow_attribution`, whose helper checks every path against published edges at lines 1244–1251. Incorporate this chain and request permutation into that owning test’s cases instead of maintaining a separate assertion of the same property. Reference: @/inv/orthogonal-tests.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Template implication paths can become invalid during subsequent reductions, and a new regression test duplicates an existing property owner.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Template implication paths are retained even when later template edges remove an edge in the reported path.\",\"file\":\"crates/jit/src/commands/template.rs\",\"line\":987,\"references\":[\"@/issue/27edc1be/requirement/REQ-04\"]},{\"id\":\"F2\",\"severity\":\"low\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The new published-path regression test duplicates the property already checked by the existing dependency-add property owner.\",\"file\":\"crates/jit/src/graph/mod.rs\",\"line\":1288,\"references\":[\"@/inv/orthogonal-tests\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

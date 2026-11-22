@@ -6,7 +6,7 @@
 //! type implementing the `GraphNode` trait. This allows the same DAG algorithms
 //! to be used for issues, tasks, packages, or any other dependency relationships.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{hash_map::Entry, HashMap, HashSet, VecDeque};
 use std::convert::Infallible;
 use std::hash::Hash;
 use thiserror::Error;
@@ -128,14 +128,82 @@ where
 /// Redundancy attributable to one requested edge in a batch with a common source.
 #[derive(Debug)]
 pub(crate) struct DependencyAddEffect<Id> {
-    /// Another path reaches the requested target in the final graph.
-    pub implied: bool,
-    /// Existing direct edges bypassed through this target.
+    /// A path from the source to the requested target through edges the
+    /// published graph keeps; `None` when the edge is not implied.
+    pub implied_by: Option<Vec<Id>>,
+    /// Existing direct edges bypassed through this target; empty for an
+    /// implied target, which writes nothing.
     pub shadowed: Vec<(Id, Id)>,
 }
 
 /// The effect of a cycle-valid edge, or the error for that edge.
 pub(crate) type DependencyAddResult<Id> = Result<DependencyAddEffect<Id>, GraphError<Id>>;
+
+/// The nodes reached by more than one edge from a node with direct
+/// dependencies `direct`, each walk seed mapped to the direct dependency it
+/// leaves from.
+struct WalkBeyond<'a, Id> {
+    via: HashMap<&'a Id, &'a Id>,
+    walk: BreadthFirstWalk<&'a Id>,
+}
+
+impl<'a, Id: Eq + Hash> WalkBeyond<'a, Id> {
+    fn new<F>(direct: impl IntoIterator<Item = &'a Id>, dependencies: &impl Fn(&Id) -> F) -> Self
+    where
+        F: IntoIterator<Item = &'a Id>,
+    {
+        let mut via = HashMap::new();
+        let mut seeds = Vec::new();
+        for direct in direct {
+            for next in dependencies(direct) {
+                if let Entry::Vacant(entry) = via.entry(next) {
+                    entry.insert(direct);
+                    seeds.push(next);
+                }
+            }
+        }
+        let walk = breadth_first_walk(
+            seeds,
+            0,
+            |id| Ok::<_, Infallible>(dependencies(id)),
+            |_| true,
+        )
+        .unwrap_or_else(|never| match never {});
+        Self { via, walk }
+    }
+
+    fn reaches(&self, target: &Id) -> bool {
+        self.via.contains_key(target) || self.walk.predecessors.contains_key(target)
+    }
+
+    /// The walk's path from `source` to `target`, when the walk reached it.
+    fn path(&self, source: &'a Id, target: &'a Id) -> Option<Vec<Id>>
+    where
+        Id: Clone,
+    {
+        let mut path = vec![target];
+        while let Some(&previous) = self.walk.predecessors.get(path[path.len() - 1]) {
+            path.push(previous);
+        }
+        let direct = self.via.get(path[path.len() - 1])?;
+        path.extend([*direct, source]);
+        Some(path.into_iter().rev().cloned().collect())
+    }
+}
+
+/// A path longer than one edge from `source` to `target`: the witness that the
+/// graph implies the edge `source -> target`.
+pub(crate) fn implying_path<'a, Id, F>(
+    source: &'a Id,
+    target: &'a Id,
+    dependencies: impl Fn(&Id) -> F,
+) -> Option<Vec<Id>>
+where
+    Id: Clone + Eq + Hash,
+    F: IntoIterator<Item = &'a Id>,
+{
+    WalkBeyond::new(dependencies(source), &dependencies).path(source, target)
+}
 
 /// Effects in request order, over present adjacency in both directions.
 /// Targets must be distinct new edges with present endpoints.
@@ -153,19 +221,17 @@ where
     if targets.is_empty() {
         return Vec::new();
     }
-    let requested: HashSet<_> = targets.iter().copied().collect();
-    let descendants = breadth_first_walk(
-        [source],
-        0,
-        |id| Ok::<_, Infallible>(dependencies(id)),
-        |_| true,
-    )
-    .unwrap_or_else(|never| match never {});
-    let mut implied: HashSet<_> = descendants
-        .reached
-        .into_iter()
-        .map(|(id, _)| id)
-        .filter(|id| requested.contains(id))
+    // A target is implied when a path longer than one edge reaches it in the
+    // candidate graph, which holds every requested edge.
+    let candidate = WalkBeyond::new(
+        dependencies(source)
+            .into_iter()
+            .chain(targets.iter().copied()),
+        &dependencies,
+    );
+    let implied: Vec<bool> = targets
+        .iter()
+        .map(|target| candidate.reaches(target))
         .collect();
 
     // Index the existing edges that a path through the source could bypass.
@@ -184,29 +250,55 @@ where
     }
     let shadows: Vec<_> = targets
         .iter()
-        .map(|&target| {
-            let mut shadowed = Vec::new();
-            for endpoint in dependency_add_order(source, target, &dependencies)? {
-                if endpoint != target && requested.contains(endpoint) {
-                    implied.insert(endpoint);
-                }
-                if let Some(parents) = parents_by_target.get(endpoint) {
-                    shadowed.extend(
-                        parents
-                            .iter()
-                            .map(|&parent| (parent.clone(), endpoint.clone())),
-                    );
-                }
-            }
-            Ok(shadowed)
+        .zip(&implied)
+        .map(|(&target, &implied)| {
+            let closure = dependency_add_order(source, target, &dependencies)?;
+            Ok(if implied {
+                Vec::new()
+            } else {
+                closure
+                    .into_iter()
+                    .flat_map(|endpoint| {
+                        parents_by_target
+                            .get(endpoint)
+                            .into_iter()
+                            .flatten()
+                            .map(|&parent| (parent.clone(), endpoint.clone()))
+                    })
+                    .collect()
+            })
         })
         .collect();
+
+    // Every implied target stays reachable through the source's surviving and
+    // added direct dependencies, so its path is drawn from those alone.
+    let dropped: HashSet<&Id> = shadows
+        .iter()
+        .flatten()
+        .flatten()
+        .filter(|(from, _)| from == source)
+        .map(|(_, to)| to)
+        .collect();
+    let published = WalkBeyond::new(
+        dependencies(source)
+            .into_iter()
+            .filter(|direct| !dropped.contains(direct))
+            .chain(
+                targets
+                    .iter()
+                    .zip(&implied)
+                    .filter(|(_, implied)| !**implied)
+                    .map(|(target, _)| *target),
+            ),
+        &dependencies,
+    );
     targets
         .iter()
+        .zip(implied)
         .zip(shadows)
-        .map(|(target, shadowed)| {
+        .map(|((target, implied), shadowed)| {
             shadowed.map(|shadowed| DependencyAddEffect {
-                implied: implied.contains(target),
+                implied_by: implied.then(|| published.path(source, target)).flatten(),
                 shadowed,
             })
         })
@@ -1127,15 +1219,52 @@ mod tests {
                 .unwrap()
                 .map(|(from, to)| (from.id.clone(), to.id.clone()))
                 .collect();
-            let mut found = HashSet::new();
-            let effects = effects(&graph, &u.id, &targets);
+            let effects: Vec<_> = effects(&graph, &u.id, &targets)
+                .into_iter()
+                .map(Result::unwrap)
+                .collect();
             prop_assert_eq!(effects.len(), targets.len());
+            // The published graph: added targets written, every shadowed edge dropped.
+            let shadowed: HashSet<_> = effects
+                .iter()
+                .flat_map(|effect| effect.shadowed.iter().cloned())
+                .collect();
+            let mut published = reduced.clone();
+            published[source].deps.extend(
+                targets
+                    .iter()
+                    .zip(&effects)
+                    .filter(|(_, effect)| effect.implied_by.is_none())
+                    .map(|(target, _)| (*target).clone()),
+            );
+            for node in &mut published {
+                node.deps
+                    .retain(|to| !shadowed.contains(&(node.id.clone(), to.clone())));
+            }
+            let published_edge = |from: &String, to: &String| {
+                published
+                    .iter()
+                    .any(|node| &node.id == from && node.deps.contains(to))
+            };
+            let published_graph = DependencyGraph::new(&published.iter().collect::<Vec<_>>());
+            prop_assert_eq!(published_graph.find_redundant_edges().unwrap().count(), 0);
+            let mut found = HashSet::new();
             for (target, effect) in targets.iter().zip(effects) {
-                let effect = effect.unwrap();
                 let requested_edge = (u.id.clone(), (*target).clone());
-                prop_assert_eq!(effect.implied, redundant.contains(&requested_edge));
-                if effect.implied {
+                prop_assert_eq!(
+                    effect.implied_by.is_some(),
+                    redundant.contains(&requested_edge)
+                );
+                if let Some(path) = &effect.implied_by {
+                    prop_assert!(path.len() > 2);
+                    prop_assert_eq!(path.first(), Some(&u.id));
+                    prop_assert_eq!(path.last(), Some(*target));
+                    prop_assert!(path
+                        .windows(2)
+                        .all(|step| published_edge(&step[0], &step[1])));
+                    prop_assert!(effect.shadowed.is_empty());
                     found.insert(requested_edge);
+                    continue;
                 }
                 let closure: HashSet<_> = graph
                     .get_transitive_dependencies(target)
@@ -1158,18 +1287,21 @@ mod tests {
             Ok(())
         }
 
-        /// Counterexamples to an implementation that ignores the source's
-        /// descendants, as `(masks, source, requested)` over two reduced graphs:
-        /// `u -> a -> b -> v` beside `p -> c -> d -> q` makes `u -> v` redundant;
-        /// `u -> a -> d -> q` beside `p -> c -> b -> v` leaves it valid.
-        const SINK_PATH_CASES: [([u32; 8], usize, u32); 2] = [
-            ([0, 1, 2, 0, 8, 16, 32, 4], 7, 1),
-            ([0, 1, 2, 4, 0, 16, 32, 64], 7, 1),
+        /// Counterexamples, as `(masks, source, requested)` over reduced graphs.
+        /// To ignoring the source's descendants: `u -> a -> b -> v` beside
+        /// `p -> c -> d -> q` makes `u -> v` redundant; `u -> a -> d -> q` beside
+        /// `p -> c -> b -> v` leaves it valid. To drawing a path through a skipped
+        /// request: given `b -> c -> d`, the batch `s -> d, c, b` writes only
+        /// `s -> b`, so both implying paths run through it.
+        const COUNTEREXAMPLES: [(&[u32], usize, u32); 3] = [
+            (&[0, 1, 2, 0, 8, 16, 32, 4], 7, 1),
+            (&[0, 1, 2, 4, 0, 16, 32, 64], 7, 1),
+            (&[0, 1, 2, 0], 3, 7),
         ];
 
         #[test]
         fn test_dependency_add_matches_whole_graph_redundancy_and_exact_shadow_attribution() {
-            SINK_PATH_CASES
+            COUNTEREXAMPLES
                 .iter()
                 .try_for_each(|(masks, source, requested)| {
                     check_request(masks, *source, *requested)

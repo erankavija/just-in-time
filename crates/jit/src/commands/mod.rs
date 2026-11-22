@@ -73,6 +73,7 @@ pub use bulk_update::{BulkUpdateResult, UpdateOperations};
 pub use claim::ClaimOps;
 pub(crate) use config::configuration_error;
 pub use config::{resolve_dotted_key, ConfigGetOutcome, ConfigKeyError, ConfigOps};
+pub use dependency::{DependencyEdge, ImpliedDependency};
 pub use document::DocumentDirectoryResponse;
 pub use document::DocumentOps;
 pub use gate::{
@@ -2381,21 +2382,6 @@ pub struct DocumentAddResult {
 pub struct DocumentRemoveResult {
     pub issue_id: IssueId,
     pub path: String,
-}
-
-/// How `jit dep add` treats an edge that would break transitive reduction.
-///
-/// Cycle detection is a write-time guard (@/inv/dag-acyclic); this policy makes the
-/// transitive-reduction property a write-time guard too, closing the asymmetry
-/// where a redundant edge was written silently and only rejected at a later
-/// `jit validate`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum RedundancyPolicy {
-    /// Reject the add, naming the offending edge pair (nonzero exit). Default.
-    #[default]
-    Reject,
-    /// Skip implied requests and drop existing edges the new paths bypass.
-    Reduce,
 }
 
 /// Outcome of the unified write-time validation pass.

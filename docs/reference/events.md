@@ -31,7 +31,7 @@ Filtering the log by `issue_id` therefore never returns them.
 | `issue_completed` | issue | yes | An issue was completed. |
 | `issue_deleted` | issue | yes | An issue was permanently deleted. |
 | `issue_updated` | issue | yes | An issue's fields were updated; the record names the changed fields. |
-| `dependency_reduced` | issue | yes | `jit validate --fix` removed the issue's redundant (transitively implied) dependency edges. |
+| `dependency_reduced` | issue | yes | A dependency addition or `jit validate --fix` removed the issue's redundant (transitively implied) dependency edges. |
 | `local_rule_bypassed` | issue | yes | `--force` overrode an enforcing validation rule's error finding on an issue write; one record per bypassed rule. |
 | `transition_blocked` | issue | yes | An enforcing graph rule refused a state transition; the record carries the target state and the rule. |
 | `graph_rule_bypassed` | issue | yes | `--force` overrode an enforcing graph rule's error finding at a state transition; one record per bypassed rule. |

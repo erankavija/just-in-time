@@ -39,6 +39,8 @@ fn apply<S: HandlerStore>(
         anchor_dependency_snapshots: result.anchor_dependency_snapshots,
         created_issues: result.created_issues,
         upstream_move: result.upstream_move,
+        skipped: result.implied.into_iter().map(Into::into).collect(),
+        reduced: result.reduced,
     };
     let message = response.message();
     Ok(Outcome::success_with(response, message).with_warnings(warnings))

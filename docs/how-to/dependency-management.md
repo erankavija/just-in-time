@@ -554,26 +554,26 @@ The direct edge from A to C is dropped. C stays reachable from A through B.
 
 ### Redundant Edges
 
-`jit dep add` checks the requested edges together. By default it rejects the
-whole call if another path already implies a requested edge or if adding one
-would make an existing direct edge redundant.
+`jit dep add` checks the requested edges together and keeps the graph
+transitively reduced in the same step.
 
-With `--reduce`, JIT skips an already implied request. For example, given
+A request another path already implies writes nothing; JIT reports it as
+skipped with the implying path. For example, given
 Testing → Implementation → Design, Testing already depends on Design.
 
 ```bash
-jit dep add $TESTING $DESIGN --reduce  # skips the implied edge
+jit dep add $TESTING $DESIGN  # skipped: implied by Testing → Implementation → Design
 ```
 
 If a requested edge shadows an existing direct edge, JIT adds the requested
-edge and drops the shadowed edge. For example, suppose Testing depends
-directly on both Implementation and Design.
+edge, removes the shadowed edge, and reports the removed pair. For example,
+suppose Testing depends directly on both Implementation and Design.
 
 ```bash
-jit dep add $IMPLEMENTATION $DESIGN --reduce  # adds this edge and drops Testing → Design
+jit dep add $IMPLEMENTATION $DESIGN  # adds this edge and removes Testing → Design
 ```
 
-The check covers only redundancy caused by this call. `jit validate` reports
+The repair covers only redundancy caused by this call. `jit validate` reports
 pre-existing redundant edges elsewhere in the graph, and `jit validate --fix`
 removes them. Dropping a redundant edge preserves reachability. To document
 that a parent needs all its children, use its description or labels.
