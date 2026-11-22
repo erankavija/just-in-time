@@ -1119,9 +1119,8 @@ mod tests {
     fn test_show_item_named_project_other_name_is_not_resolvable() {
         // REQ-03 (task a1b6b3da): a named-project address naming a project OTHER
         // than the locally declared one is syntactically valid but not
-        // resolvable — the stopgap "not yet supported" error is replaced by
-        // `ItemError::NotResolvable`, which names the unresolvable project and
-        // states resolution is local-only.
+        // resolvable: the error is `ItemError::NotResolvable`, which names the
+        // unresolvable project and states resolution is local-only.
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(
             &storage,
@@ -1504,8 +1503,7 @@ kind = \"advisory\"
         assert_eq!(shown.issue_title, None);
     }
 
-    /// A single migrated colon-free rule entry (`name`, no `default:`-style
-    /// prefix): a valid `.jit/rules.toml` row, since the command parses the
+    /// A single colon-free rule entry (`name`): a valid `.jit/rules.toml` row, since the command parses the
     /// declarations it reads.
     const ONE_RULE: &str = "\
 [[rules]]
@@ -1518,7 +1516,7 @@ assert = { require-section = { heading = \"Goals\" } }
 
     #[test]
     fn test_show_item_resolves_rule_by_qualified_id() {
-        // REQ-03 (cdc33a0f): the generic resolver returns a migrated colon-free
+        // REQ-03 (cdc33a0f): the generic resolver returns a colon-free
         // rule id (e.g. `coverage-preview`) as a project-scope `rule` item via
         // the kind-segmented `@/rule/<self-id>` address (story 71ebd1e8 REQ-01),
         // mirroring the invariant kind's resolution path above but sourced from

@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "e133acd9-9587-4497-bc11-a90eda79edc8",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:03:15.739638669Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "048512df-3ec7-4c0d-b3d7-92bcac0e8e05",
+      "status": "failed",
+      "updated_at": "2026-11-22T16:05:31.813666067Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "dd986588-b557-4437-8f97-d647b81dbdd0",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:05:55.096483851Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "4335ff22-2d2e-401b-bf21-c65315ee9003",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:03:16.951031280Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "ac83353e-7b7e-4b1f-8a3c-153eb2edbc16",
   "labels": [
     "type:task",
@@ -31,5 +56,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Item-address and binding tests assert current forms only",
-  "updated_at": "2026-11-22T15:53:37.554291086Z"
+  "updated_at": "2026-11-22T16:05:55.096483851Z"
 }

@@ -2043,7 +2043,7 @@ mod tests {
 
     #[test]
     fn test_index_items_cross_kind_same_self_id_coexists() {
-        // REQ-01: two DIFFERENT kinds minting the same self-id now coexist as two
+        // REQ-01: two DIFFERENT kinds minting the same self-id coexist as two
         // distinct items — uniqueness is keyed on (self_id, kind), not self_id
         // alone, so this is not a collision.
         let other = ItemKind::from_config(
@@ -2306,9 +2306,8 @@ mod tests {
     fn test_invariant_kind_routes_through_toml_descriptor() {
         // REQ-03: the canonical `invariant` kind carries a toml `source` descriptor
         // naming `.jit/invariants.toml`, so it routes through the GENERIC
-        // registry-first path with no reserved-name branch. The descriptor maps
-        // `id`/`statement` and NO link-fields (so each item's links stay empty,
-        // matching the prior typed projection byte-for-byte).
+        // registry-first path. The descriptor maps `id`/`statement` and NO
+        // link-fields, so each item's links stay empty.
         let inv = invariant_kind();
         assert_eq!(inv.name(), "invariant");
         assert_eq!(inv.kind_scope(), KindScope::Project);
