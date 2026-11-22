@@ -83,6 +83,11 @@
       "to": "steward just-in-time-f3",
       "what": "holistic-review F1: investigation frequency evidence lacks a classification ledger",
       "status": "resolved: steward chose option 2 (reword); wording applied in e7ddfa040"
+    },
+    {
+      "to": "steward just-in-time-f3",
+      "what": "holistic-review F1 round 2: reviewer requires a recorded decision accepting the ledger gap",
+      "status": "resolved: owner decided to accept the gap; recorded as @/issue/a03fc676/decision/D-01"
     }
   ],
   "rework_counts": {

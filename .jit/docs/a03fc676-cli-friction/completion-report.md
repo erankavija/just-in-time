@@ -30,7 +30,8 @@ was added, and `dep add --reduce` was removed.
 
 ### Escalations
 
-- **holistic-review F1, round 1:** the investigation's per-cause counts had no preserved classification ledger. The steward chose to reword rather than rebuild or commit transcript-derived records. `investigation.md` and the epic Background now state that the counts come from one unpreserved LLM classification run, and that the candidate extraction and the replay are the reproducible evidence. The counts and criteria are unchanged.
+- **holistic-review F1, round 1:** the investigation's per-cause counts had no preserved classification ledger. The steward ruled to reword the frequency claims rather than rebuild or commit transcript-derived records. `investigation.md` and the epic Background now state that the counts come from one unpreserved LLM classification run, and that the candidate extraction and the replay are the reproducible evidence. The counts and criteria are unchanged.
+- **holistic-review F1, round 2:** the reviewer required a recorded decision accepting the gap. The project owner decided to accept it, and the steward relayed that decision. It is recorded as `@/issue/a03fc676/decision/D-01`. Follow-up fe2ae24c recomputes the November baseline with a preserved detector.
 
 ### Issues Discovered During Execution
 

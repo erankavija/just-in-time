@@ -27804,3 +27804,4 @@
 {"gate_key":"doc-review","id":"b645d7b6-e3f7-455a-acd6-2ebc9f9382c6","issue_id":"87866586-9512-4d30-8474-e83cad0f25df","timestamp":"2026-11-22T17:00:56.257831843Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"9dc39251-5294-418f-a10b-a8d66409e327","issue_id":"87866586-9512-4d30-8474-e83cad0f25df","timestamp":"2026-11-22T17:00:56.367675616Z","to":"done","type":"issue_state_changed"}
 {"id":"e7bfba88-6af9-440b-a783-cb3e2f73a580","issue_id":"87866586-9512-4d30-8474-e83cad0f25df","timestamp":"2026-11-22T17:00:56.367675616Z","type":"issue_completed"}
+{"fields":["description"],"id":"863a604a-154a-4a4c-b6cc-37bbd27c1531","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-22T19:08:12.013316258Z","type":"issue_updated","updated_by":"issue-update"}
