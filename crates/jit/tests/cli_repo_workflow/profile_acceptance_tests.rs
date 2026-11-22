@@ -712,7 +712,10 @@ fn test_public_profile_schema_states_the_shipped_lifecycle_surface() {
         .unwrap()
         .contains("multi-target redo record"));
     for name in ["add", "apply", "diff", "pack", "show"] {
-        assert!(commands.contains_key(name), "profile command {name} is available");
+        assert!(
+            commands.contains_key(name),
+            "profile command {name} is available"
+        );
     }
     // Pack and add move a package between repositories, so each takes the
     // package location it works from and the archive it works through.

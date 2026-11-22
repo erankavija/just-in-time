@@ -1152,8 +1152,7 @@ mod tests {
             .as_ref()
             .expect("graph deps should have output schema");
         assert_eq!(
-            output.success,
-            "GraphDepsTreeResponse",
+            output.success, "GraphDepsTreeResponse",
             "graph deps schema should reference its emitted response type"
         );
 
