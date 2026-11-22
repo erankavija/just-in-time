@@ -8,6 +8,7 @@
   ],
   "description": "Tests in the item-address and drift modules assert that superseded binding and address forms are rejected, and comments in the item modules narrate retired paths. These tests and comments go or are restated as the current property, so the item code describes one address grammar.\n\n## Background\n\n- `crates/jit/src/validation/drift.rs` holds `test_legacy_bare_name_binding_is_rejected` and `test_legacy_colon_form_binding_is_rejected`. The superseded `enforced-by` binding forms fail through the generic unresolved path; no branch exists for them.\n- `crates/jit/src/commands/item.rs` holds `test_show_item_named_project_two_segment_form_is_not_legacy_project` and tests whose comments say a \"legacy kind-agnostic arm is gone\" or a form is \"no longer reserved\". `crates/jit/src/domain/item.rs` and `crates/jit/tests/cli_item_validate/item_cli_tests.rs` carry tests of the same kind. Some of these also own a current property, such as an `@name/<self-id>` address reporting an invalid address.\n- Comments in `commands/item.rs` mention retiring the legacy kind-agnostic path and the legacy project form. `domain/item.rs` states \"no backward-compat layer\" in three places.\n- The repair hint `RepairTarget::IssueSelfId` in `commands/item.rs`, which answers an issue address written without its kind segment, is current error help and stays with its tests.\n- A test that asserts a removed form fails is deleted. A current property that such a test solely owns survives in a test named for, and asserting, that property.\n\n## Success Criteria\n\n- [hard] REQ-01: The two drift binding tests are deleted.\n- [hard] REQ-02: Item tests whose only assertion is that a removed address form or resolver arm is rejected or absent are deleted, and a test that owns a current property carries a name and message stating that property.\n- [hard] REQ-03: Comments and rustdoc in the item command and domain modules describe the current single-form design with no reference to retired paths or a compatibility layer.\n- [hard] REQ-04: The kindless-issue-address repair hint and its tests are unchanged.\n\n## Notes\n\nConcurrent CLI-friction work also edits `crates/jit/src/commands/item.rs`, including the item-address error messages around the repair hint. Expect to rebase over it; the two changes touch different behaviour.\n",
   "documents": [],
+  "done_at": "2026-11-22T16:12:41.470253464Z",
   "first_ready_at": "2026-11-22T15:49:31.482818305Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "2979b701-5fb7-4101-bce6-9a41991b206d",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:10:48.730478653Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "32761ee0-2171-4cb2-8534-75f6e1de045f",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:12:41.301909725Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "dd986588-b557-4437-8f97-d647b81dbdd0",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:05:55.096483851Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "4335ff22-2d2e-401b-bf21-c65315ee9003",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:03:16.951031280Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "ac83353e-7b7e-4b1f-8a3c-153eb2edbc16",
   "labels": [
     "type:task",
@@ -29,7 +55,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Item-address and binding tests assert current forms only",
-  "updated_at": "2026-11-22T15:53:37.554291086Z"
+  "updated_at": "2026-11-22T16:12:41.470253464Z"
 }
