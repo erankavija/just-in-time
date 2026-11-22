@@ -1,0 +1,59 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "afc5c21e200283f116d823d3cc33be7fb38dfbf3",
+  "completed_at": "2026-11-22T15:40:23.360985862Z",
+  "duration_ms": 232724,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": ".jit/docs/a03fc676-cli-friction/investigation.md",
+        "id": "F1",
+        "line": 24,
+        "origin": "issue-impact",
+        "severity": "high",
+        "summary": "The investigation's corpus and frequency totals lack classified records and a reproducible aggregation procedure."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/dependency.rs",
+        "id": "F2",
+        "line": 688,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/a03fc676/requirement/REQ-05"
+        ],
+        "severity": "medium",
+        "summary": "Skipped implied template edges still emit dependency-add events and can reorder source dependencies, violating the shared no-change rule."
+      },
+      {
+        "disposition": "advisory",
+        "file": ".jit/docs/a03fc676-cli-friction/completion-report.md",
+        "id": "F3",
+        "line": 18,
+        "origin": "issue-impact",
+        "severity": "low",
+        "summary": "The completion report claims every writer emits reduced edges although batch creation has no reduced list."
+      }
+    ],
+    "summary": "Implied template edges still mutate repository data, and the frequency-based scope lacks auditable measurement evidence.",
+    "verdict": "fail"
+  },
+  "gate_key": "holistic-review",
+  "issue_id": "a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "fa6c285c-e119-44a5-82ef-d7394f91bf25",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T15:36:30.636250231Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 10092 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a203e6-db49-7d81-9ceb-4dba1143e1be\n--------\nuser\n--- 10079 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "1. **F1 — High, blocking: Frequency claims lack reproducible evidence.** [investigation.md:24](/home/vkaskivuo/Projects/just-in-time/.jit/docs/a03fc676-cli-friction/investigation.md:24) claims 1,033 failures across 736 transcripts and ranks the selected causes at 44/20/18/16 November sessions. The linked evidence contains an extractor and behavior replay, but no corpus manifest, classified records, or aggregation command. The replay establishes historical failures, not their frequencies. Preserve an auditable classification ledger and aggregation procedure; the claimed “highest-frequency” basis is currently unsubstantiated.\n\n2. **F2 — Medium, blocking: Template application violates REQ-05’s implied-edge no-change rule.** [dependency.rs:688](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/commands/dependency.rs:688) records a dependency-add event whenever `already_exist` is empty, including when the requested edge is implied and skipped. Lines 696–699 also reorder an unsorted source’s dependencies for an implied request. [Template application invokes this helper](/home/vkaskivuo/Projects/just-in-time/crates/jit/src/commands/template.rs:983) and publishes its events and changed records. Consequently, skipped template edges can mutate repository data, unlike skipped `dep add` requests. Emit events and change dependency ordering only for actual edits. This leaves `@/issue/a03fc676/requirement/REQ-05` unmet.\n\n3. **F3 — Low, advisory: The completion report misstates batch output.** [completion-report.md:18](/home/vkaskivuo/Projects/just-in-time/.jit/docs/a03fc676-cli-friction/completion-report.md:18) says each writer reports removed edges under `reduced`, while line 28 correctly says batch creation has no `reduced` list. Describe batch creation’s `skipped` report separately so the completion claim matches the delivered response.\n\nTotal findings: 3\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Implied template edges still mutate repository data, and the frequency-based scope lacks auditable measurement evidence.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The investigation's corpus and frequency totals lack classified records and a reproducible aggregation procedure.\",\"file\":\".jit/docs/a03fc676-cli-friction/investigation.md\",\"line\":24},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Skipped implied template edges still emit dependency-add events and can reorder source dependencies, violating the shared no-change rule.\",\"file\":\"crates/jit/src/commands/dependency.rs\",\"line\":688,\"references\":[\"@/issue/a03fc676/requirement/REQ-05\"]},{\"id\":\"F3\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"The completion report claims every writer emits reduced edges although batch creation has no reduced list.\",\"file\":\".jit/docs/a03fc676-cli-friction/completion-report.md\",\"line\":18}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

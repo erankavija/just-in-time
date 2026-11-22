@@ -1,0 +1,30 @@
+{
+  "assignee": "agent:lead-cli-friction",
+  "claimed_at": "2026-11-22T15:41:27.090004719Z",
+  "context": {},
+  "created_at": "2026-11-22T15:40:56.942429660Z",
+  "dependencies": [],
+  "description": "Template application records a dependency-add event and can reorder its source's dependency list for a template edge it skips as implied, so a skipped template edge changes repository data while a skipped `jit dep add` request changes nothing. Every edge writer must leave data unchanged for an implied edge.\n\n## Background\n\n- `add_candidate_edge` (`crates/jit/src/commands/dependency.rs`), which template application and batch creation share, pushes a dependency-add event whenever `already_exist` is empty, including when the requested edge is implied and skipped, and rewrites an unsorted source's dependency order for an implied request.\n- `jit dep add` already leaves the store byte-for-byte unchanged for an implied request; template application and batch creation must match it.\n\n## Success Criteria\n\n- [hard] REQ-01: A template edge or batch edge that the graph already implies adds no event and changes no record; the source's dependency list keeps its stored order.\n- [hard] REQ-02: Events and dependency-order normalization are produced only for edges actually added or removed.\n- [hard] REQ-03: A test applies a template whose edge is implied over a source with an unsorted dependency list and asserts that the source record and the event log are unchanged by that edge.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-22T15:40:56.942429660Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "doc-review",
+    "docs-mechanical"
+  ],
+  "gates_status": {},
+  "id": "d78bd456-896a-4700-b818-1996df2da1b8",
+  "labels": [
+    "type:task",
+    "epic:cli-friction",
+    "milestone:v1.1",
+    "component:core",
+    "per:@/charter/D-20",
+    "satisfies:a03fc676/REQ-05"
+  ],
+  "priority": "normal",
+  "state": "in_progress",
+  "title": "Skipped implied template edges change no repository data",
+  "updated_at": "2026-11-22T15:41:27.090004719Z"
+}

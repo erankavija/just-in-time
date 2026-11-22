@@ -1,7 +1,7 @@
 {
   "epic_id": "a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc",
   "epic_short_id": "a03fc676",
-  "current_wave": 4,
+  "current_wave": 5,
   "sequencing_note": "gate, issue, dep and batch tasks all edit crates/jit/src/cli.rs, output.rs and docs/reference/cli-commands.md, so they run in sequence; the item task overlaps only the dep task (errors.rs).",
   "waves": [
     {
@@ -58,10 +58,33 @@
           "worker": "claude sonnet: narrow, consumes edge-write-rule"
         }
       ]
+    },
+    {
+      "wave_number": 5,
+      "issues": [
+        {
+          "id": "d78bd456-896a-4700-b818-1996df2da1b8",
+          "short_id": "d78bd456",
+          "title": "Skipped implied template edges change no repository data",
+          "status": "in_progress",
+          "worker": "codex gpt-6-luna xhigh: narrow remediation"
+        }
+      ]
     }
   ],
-  "created_during_execution": [],
-  "escalations": [],
+  "created_during_execution": [
+    {
+      "short_id": "d78bd456",
+      "reason": "holistic-review F2 on the epic: implied template edges still emitted events"
+    }
+  ],
+  "escalations": [
+    {
+      "to": "steward just-in-time-f3",
+      "what": "holistic-review F1: investigation frequency evidence lacks a classification ledger",
+      "status": "open"
+    }
+  ],
   "rework_counts": {
     "108d717f": 1,
     "27edc1be": 2,

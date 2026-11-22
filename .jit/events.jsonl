@@ -27616,3 +27616,9 @@
 {"gate_key":"code-review","id":"42194683-5575-4828-865e-f96d9b1c4b3f","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T15:30:54.944716002Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"dc8760f7-2d49-4f82-bbbf-e2d300a3f2d6","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T15:30:55.049410048Z","to":"done","type":"issue_state_changed"}
 {"id":"41b2e5d4-c683-4233-bc47-307589f9baa9","issue_id":"ee24f130-1bfb-4042-b226-e10d24a7b00a","timestamp":"2026-11-22T15:30:55.049410048Z","type":"issue_completed"}
+{"gate_key":"repo-validate","id":"d5ee39a4-4d63-42d5-9532-858fc4126f52","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-22T15:36:30.534566823Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"holistic-review","id":"c3ce7e93-0996-4482-95b8-ea44063bba38","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-22T15:40:23.371240688Z","type":"gate_failed","updated_by":"auto:executor"}
+{"id":"ccfe5659-78f6-4d7a-8deb-f6a2708f2a97","issue_id":"d78bd456-896a-4700-b818-1996df2da1b8","priority":"normal","timestamp":"2026-11-22T15:40:56.942429660Z","title":"Skipped implied template edges change no repository data","type":"issue_created"}
+{"fields":["dependencies"],"id":"2d4eed05-141c-409e-a113-1ccfb956be48","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-22T15:41:02.639404559Z","type":"issue_updated","updated_by":"dependency-add"}
+{"from":"ready","id":"9a6d42ed-77dc-4dea-8be0-46667810a654","issue_id":"d78bd456-896a-4700-b818-1996df2da1b8","timestamp":"2026-11-22T15:41:27.090004719Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:lead-cli-friction","id":"ab099594-48e0-42ee-b9ea-d5e8fa76deb4","issue_id":"d78bd456-896a-4700-b818-1996df2da1b8","timestamp":"2026-11-22T15:41:27.090004719Z","type":"issue_claimed"}
