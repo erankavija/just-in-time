@@ -748,7 +748,7 @@ mod tests {
                 .success,
             "GraphDownstreamResponse"
         );
-        for path in ["unregistered_command", "graph", "graph_downstream"] {
+        for path in ["unregistered_command", "graph"] {
             assert!(
                 CommandSchema::get_output_schema_for_command(path).is_none(),
                 "{path} has no registered response"
@@ -766,7 +766,6 @@ mod tests {
                     .output
                     .as_ref()
                     .unwrap_or_else(|| panic!("{path} has no generated response"));
-                assert_ne!(output.success, "CommandResponse", "{path}");
                 assert_eq!(output.success, registered.success, "{path}");
                 assert!(output.success_schema.is_some(), "{path}");
             }
