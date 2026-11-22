@@ -16,7 +16,38 @@
     "docs-mechanical",
     "repo-validate"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "c33d5240-9fb3-4fb9-a989-5295cd5429cc",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:13:56.684613306Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "9130d887-ba2e-4c2c-8379-4fde2b6ec67c",
+      "status": "failed",
+      "updated_at": "2026-11-22T16:16:44.733792585Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "37dd231d-c854-4080-8eea-bd37a19a6e4a",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:21:24.246234042Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "190cf063-d109-4b66-abcd-812115b6897c",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:11:15.278684411Z",
+      "updated_by": "auto:executor"
+    },
+    "repo-validate": {
+      "run_id": "9a3005a3-d9c3-4a88-b25e-277a0a77d3c4",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:11:14.057476747Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "3e06a913-187b-4e83-b6f2-0be88fdd58cd",
   "labels": [
     "type:task",
@@ -35,5 +66,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Issue and document-reference records state the current meaning of each absent field",
-  "updated_at": "2026-11-22T15:53:36.274584804Z"
+  "updated_at": "2026-11-22T16:21:24.246234042Z"
 }

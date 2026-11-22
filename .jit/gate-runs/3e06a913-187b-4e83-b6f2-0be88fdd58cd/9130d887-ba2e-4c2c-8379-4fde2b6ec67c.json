@@ -1,0 +1,41 @@
+{
+  "branch": "worktree-agent-3e06a913",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "9bad8ae42e7f3760575ddb3e50543828f1991701",
+  "completed_at": "2026-11-22T16:16:44.730726408Z",
+  "duration_ms": 167916,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": ".jit/issues/0af646d5-1adc-4518-8697-b36eefdeba40.json",
+        "id": "F1",
+        "line": 3,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/3e06a913/requirement/REQ-04"
+        ],
+        "severity": "medium",
+        "summary": "Twenty-one claimed_at values substitute state-transition timestamps for unrecorded first-assignment times; recover assignment evidence or report the missing values as unresolved."
+      }
+    ],
+    "summary": "Twenty-one claimed_at backfills lack assignment evidence and violate REQ-04.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "3e06a913-187b-4e83-b6f2-0be88fdd58cd",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "9130d887-ba2e-4c2c-8379-4fde2b6ec67c",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:13:56.813920599Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 3444 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-3e06a913\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a20409-216d-7891-a212-55614e4c5abe\n--------\nuser\n--- 3431 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:3e06a913` commits `a0993d148326bfd60e74c5a52c5459fac87fa47a`, `9bad8ae42e7f3760575ddb3e50543828f1991701`\nPolicy sources: `AGENTS.md`\nResolved items: @/inv/canonical-cutover, @/inv/orthogonal-tests, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/essential-code-prose, @/inv/atomic-writes, @/inv/derived-state-coherence, @/inv/gate-semantics → `.jit/invariants.toml`; @/gate/jit-validate, @/gate/repo-validate → `.jit/gates.toml`; @/issue/ae92b6fe/requirement/REQ-02, @/issue/ae92b6fe/requirement/REQ-03, @/issue/ae92b6fe/requirement/REQ-11, @/issue/ae92b6fe/requirement/REQ-12, @/issue/ae92b6fe/requirement/REQ-13 → `.jit/issues/ae92b6fe-db63-411a-a232-c3b3dc76a57c.json`; @/issue/3e06a913/requirement/REQ-04 → context issue description\nGate evidence: cargo-ci passed (exit 0, 2026-11-22T16:11:15.496860134Z); docs-mechanical passed (exit 0, 2026-11-22T16:11:14.274516854Z); repo-validate passed (exit 0, 2026-11-22T16:11:11.052586988Z); doc-review pending (exit none, timestamp none). Supplied ancestry confirms all three passing runs cover both commits.\nTruncation recovery: Re-read `9bad8ae` patches separately for issue filenames beginning 0–2 and 3–4; recovered `storage-format.md` lines 260–292.\n\n1. **F1 — medium, blocking, issue-impact:** Twenty-one `claimed_at` backfills substitute state-transition times for unrecorded assignment times. For example, `.jit/issues/0af646d5-1adc-4518-8697-b36eefdeba40.json:3` uses a Ready → Backlog event; `.jit/issues/304573c5-e65e-47e8-923a-f446da8ff6fb.json:3` uses Ready → Done. Neither issue has an assignment event. State changes do not establish first assignment, so these values violate REQ-04 and the explicit instruction to report missing evidence instead of inventing timestamps. Recover actual assignment evidence or report those records as unresolved.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Twenty-one claimed_at backfills lack assignment evidence and violate REQ-04.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Twenty-one claimed_at values substitute state-transition timestamps for unrecorded first-assignment times; recover assignment evidence or report the missing values as unresolved.\",\"file\":\".jit/issues/0af646d5-1adc-4518-8697-b36eefdeba40.json\",\"line\":3,\"references\":[\"@/issue/3e06a913/requirement/REQ-04\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
