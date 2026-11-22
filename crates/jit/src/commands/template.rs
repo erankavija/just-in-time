@@ -978,12 +978,13 @@ fn derive_fresh_template(
     }
 
     for edge in &delta.add_edges {
-        let written = add_captured_template_edge(
+        let from = resolve_endpoint(&edge.dependent, &created)?;
+        lease_targets.push(from.clone());
+        let written = super::dependency::add_candidate_edge(
             &mut candidate,
-            &resolve_endpoint(&edge.dependent, &created)?,
+            &from,
             &resolve_endpoint(&edge.dependency, &created)?,
             events,
-            &mut lease_targets,
         )?;
         implied.extend(written.implied.into_iter().map(|implied| implied.edge));
         reduced.extend(written.reduced);
@@ -997,7 +998,8 @@ fn derive_fresh_template(
             &mut lease_targets,
         )?;
     }
-    let edge_report = report_template_edges(base.view(), candidate.view(), implied, reduced)?;
+    let edge_report =
+        super::dependency::report_edge_writes(base.view(), candidate.view(), implied, reduced)?;
     for attachment in &delta.anchor_gates {
         let mut issue = candidate
             .get(&attachment.anchor_issue_id)
@@ -1144,88 +1146,6 @@ fn attach_captured_gates(
         }
     }
     Ok(())
-}
-
-/// The edge report of a completed application, stated over the published
-/// graph: each implied edge still unwritten, with its implying path there, and
-/// each edge present before the application that a reduction removed.
-fn report_template_edges(
-    before: IssueView<'_>,
-    after: IssueView<'_>,
-    implied: Vec<super::DependencyEdge>,
-    reduced: BTreeSet<super::DependencyEdge>,
-) -> Result<super::dependency::DependenciesAddResult> {
-    let has_edge = |view: IssueView<'_>, edge: &super::DependencyEdge| {
-        view.present_dependencies(&edge.from)
-            .any(|to| to == &edge.to)
-    };
-    let mut seen = BTreeSet::new();
-    let implied = implied
-        .into_iter()
-        .filter(|edge| !has_edge(after, edge) && seen.insert(edge.clone()))
-        .map(|edge| {
-            let path = after.implying_path(&edge.from, &edge.to).ok_or_else(|| {
-                anyhow!(
-                    "internal error: skipped template edge {} → {} is not implied by the applied graph",
-                    edge.from,
-                    edge.to
-                )
-            })?;
-            Ok(super::ImpliedDependency { edge, path })
-        })
-        .collect::<Result<_>>()?;
-    Ok(super::dependency::DependenciesAddResult {
-        implied,
-        reduced: reduced
-            .into_iter()
-            .filter(|edge| has_edge(before, edge) && !has_edge(after, edge))
-            .collect(),
-        ..Default::default()
-    })
-}
-
-fn add_captured_template_edge(
-    issues: &mut IssueIndex<'_>,
-    from: &IssueId,
-    to: &IssueId,
-    events: &mut Vec<(u8, EventBody)>,
-    lease_targets: &mut Vec<IssueId>,
-) -> Result<super::dependency::DependenciesAddResult> {
-    lease_targets.push(from.clone());
-    let source = issues
-        .get(from)
-        .ok_or_else(|| IssueNotFoundError::new(from.clone()))?;
-    let edits = super::dependency::derive_dependency_edits(
-        issues.view(),
-        source,
-        std::slice::from_ref(to),
-    )?;
-    if edits.result.already_exist.is_empty() {
-        events.push((2, super::dependency::dependency_add_event(from)));
-    }
-    // A template appends a new edge in declaration order. On reduction it
-    // publishes the surviving ids and the removed ids in id order.
-    if let Some(mut changed) = edits.source {
-        if changed.dependencies.len() < source.dependencies.len() + edits.result.added.len() {
-            super::dependency::order_dependency_ids(&mut changed.dependencies);
-        }
-        issues.replace(changed);
-    } else if !edits.result.implied.is_empty() && !source.dependencies.is_sorted() {
-        let mut changed = source.clone();
-        super::dependency::order_dependency_ids(&mut changed.dependencies);
-        issues.replace(changed);
-    }
-    for mut issue in edits.reduced {
-        super::dependency::order_dependency_ids(&mut issue.dependencies);
-        issues.replace(issue);
-    }
-    events.extend(edits.events.into_iter().map(|(phase, mut event)| {
-        if let EventBody::DependencyReduced { removed_deps, .. } = &mut event {
-            super::dependency::order_dependency_ids(removed_deps);
-        }
-        (phase, event)
-    }));
-    Ok(edits.result)
 }
 
 fn remove_captured_template_edge(

@@ -7,7 +7,9 @@ use super::{
     IssueSearchResponse, IssueShowResponse, IssueShowSummaryResponse, IssueStatusListResponse,
     IssueStatusResponse, IssueUpdateResponse, ListedIssue, OutputMode,
 };
-use crate::commands::{BatchCreateOutcome, BatchDryRunOutcome, BulkUpdateResult, ItemShowResult};
+use crate::commands::{
+    BatchCreateOutcome, BatchDryRunOutcome, BatchSkippedEdge, BulkUpdateResult, ItemShowResult,
+};
 use crate::domain::identity::IssueId;
 use crate::domain::queries::BlockingReason;
 use crate::domain::{Issue, MinimalBlockedIssue, MinimalIssue};
@@ -431,6 +433,8 @@ pub enum IssueBatchCreateOutput {
 pub struct BatchCreateResponse {
     /// Each entry's symbolic key mapped to its created issue's full id.
     pub ids: BTreeMap<String, IssueId>,
+    /// Stated edges left unwritten because another path implies them.
+    pub skipped: Vec<BatchSkippedEdge>,
     /// Advice when an entry omitted an optional input, such as a slug.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
@@ -450,24 +454,40 @@ impl From<BatchCreateOutcome> for BatchCreateResponse {
     fn from(outcome: BatchCreateOutcome) -> Self {
         Self {
             ids: outcome.key_to_id.iter().cloned().collect(),
+            skipped: outcome.skipped,
             hint: None,
             in_input_order: outcome.key_to_id,
         }
     }
 }
 
+fn render_skipped_edges(text: &mut String, skipped: &[BatchSkippedEdge]) {
+    super::dep::render_skipped(
+        text,
+        skipped
+            .iter()
+            .map(|skip| format!("{} → {}: {}", skip.from, skip.to, skip.reason)),
+    );
+}
+
 impl HumanRender for IssueBatchCreateOutput {
     fn render_human(&self, mode: OutputMode) -> String {
         match self {
-            Self::DryRun(outcome) => format!(
-                "Valid batch: {} issue(s), {} dependency edge(s); no changes made.\n",
-                outcome.issue_count, outcome.dependency_count
-            ),
+            Self::DryRun(outcome) => {
+                let mut text = format!(
+                    "Valid batch: {} issue(s), {} dependency edge(s); no changes made.\n",
+                    outcome.issue_count, outcome.dependency_count
+                );
+                render_skipped_edges(&mut text, &outcome.skipped);
+                text
+            }
             Self::Created(created) => {
-                created.in_input_order.iter().fold(
+                let mut text = created.in_input_order.iter().fold(
                     confirmation(format!("Created {} issue(s):", created.ids.len()), mode),
                     |text, (key, id)| text + &format!("  {key} -> {id}\n"),
-                ) + &render_hint(created.hint.as_deref())
+                );
+                render_skipped_edges(&mut text, &created.skipped);
+                text + &render_hint(created.hint.as_deref())
             }
         }
     }

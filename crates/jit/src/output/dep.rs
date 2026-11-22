@@ -37,18 +37,17 @@ pub struct SkippedDependency {
 
 impl From<ImpliedDependency> for SkippedDependency {
     fn from(implied: ImpliedDependency) -> Self {
-        let path = implied
-            .path
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(" → ");
         Self {
+            reason: implied.reason_with(ToString::to_string),
             from: implied.edge.from,
             to: implied.edge.to,
-            reason: format!("implied by {path}"),
         }
     }
+}
+
+/// The skipped section of an edge-writing command's report.
+pub(super) fn render_skipped(text: &mut String, skipped: impl ExactSizeIterator<Item = String>) {
+    section(text, Some(format!("Skipped ({}):", skipped.len())), skipped);
 }
 
 /// The skipped and reduced sections an edge-writing command reports.
@@ -57,9 +56,8 @@ pub(super) fn render_reduction(
     skipped: &[SkippedDependency],
     reduced: &[DependencyEdge],
 ) {
-    section(
+    render_skipped(
         text,
-        Some(format!("Skipped ({}):", skipped.len())),
         skipped
             .iter()
             .map(|skip| format!("{} → {}: {}", skip.from, skip.to, skip.reason)),
