@@ -27786,3 +27786,5 @@
 {"from":"in_progress","id":"63faae18-52ff-456b-9464-52f3799a06e7","issue_id":"4d23b916-a2cb-4007-b6cd-d85cc487f221","timestamp":"2026-11-22T16:51:37.660008690Z","to":"done","type":"issue_state_changed"}
 {"from":"backlog","id":"b0cc16ba-1d5a-4660-9e02-b3c3edcf3e98","issue_id":"87866586-9512-4d30-8474-e83cad0f25df","timestamp":"2026-11-22T16:51:37.660008690Z","to":"ready","type":"issue_state_changed"}
 {"id":"23b81421-8981-4622-a463-502366828dc5","issue_id":"4d23b916-a2cb-4007-b6cd-d85cc487f221","timestamp":"2026-11-22T16:51:37.660008690Z","type":"issue_completed"}
+{"from":"ready","id":"a00cbf82-76a5-4fba-95b3-444638f5251e","issue_id":"87866586-9512-4d30-8474-e83cad0f25df","timestamp":"2026-11-22T16:52:36.001377782Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:worker-87866586","id":"232af43e-043d-4be5-9e35-002fdc8d8ea8","issue_id":"87866586-9512-4d30-8474-e83cad0f25df","timestamp":"2026-11-22T16:52:36.001377782Z","type":"issue_claimed"}

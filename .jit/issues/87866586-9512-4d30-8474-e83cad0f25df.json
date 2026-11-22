@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:worker-87866586",
+  "claimed_at": "2026-11-22T16:52:36.001377782Z",
   "context": {},
   "created_at": "2026-11-22T15:49:31.482818305Z",
   "dependencies": [
@@ -27,7 +28,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Gate runs without structured findings are described as a supported shape",
-  "updated_at": "2026-11-22T16:51:37.660008690Z"
+  "updated_at": "2026-11-22T16:52:36.001377782Z"
 }
