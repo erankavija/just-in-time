@@ -8,6 +8,7 @@
   ],
   "description": "Rule declarations and default rules are current mechanism, but their comments describe them as mirroring removed checks, preserving earlier wording, or keeping existing repositories valid. The prose must state what each rule checks today while behaviour and finding messages stay unchanged.\n\n## Background\n\n- `crates/jit/src/repository_state/default_rules.rs` describes the default rules relative to a removed backward-compatibility layer and to checks dropped with it, in its module doc and several rule comments.\n- `crates/jit/src/declarations/rules.rs` has comments that relate declarations to legacy checks and one that says a choice keeps existing repositories valid.\n- A comment near the label-constraint finding in `crates/jit/src/validation/graph.rs` says it preserves the legacy wording.\n- The module doc of `crates/jit/tests/cli_query_graph/label_constraints_tests.rs` refers to the backward-compatibility removal, and an assertion message in `crates/jit/tests/cli_item_validate/validate_cli_rule_tests.rs` refers to legacy flags.\n- A test in `crates/jit/src/repository_state/rules_gates_projection.rs` comments that \"the legacy key/value metadata form is gone\" and then asserts that the rendered projection contains no `severity:` or `enforce:` text, the removed form.\n- Rule definitions, defaults, and finding messages are current behaviour; only prose and those absence assertions change. A test that asserts a removed form is absent is deleted.\n\n## Success Criteria\n\n- [hard] REQ-01: Comments and rustdoc in the default rules, rule declarations, and validation graph describe what each rule checks and why, with no reference to a superseded check, earlier wording, issue history, or existing repositories staying valid.\n- [hard] REQ-02: The label-constraint test module doc and the validate-rule assertion message state the property each checks.\n- [hard] REQ-03: The rules-and-gates projection test carries no comment about the removed metadata form, and its `severity:`/`enforce:` absence assertions are deleted.\n- [hard] REQ-04: No rule definition, default, or finding message changes, and `jit validate` output for this repository is byte-identical before and after the change.\n",
   "documents": [],
+  "done_at": "2026-11-22T16:52:54.566648421Z",
   "first_ready_at": "2026-11-22T15:49:31.482818305Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "9731b506-fac3-4457-8f07-0fff80f1d2c0",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:50:13.418782867Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "2845e6c2-d782-4ed7-b370-26b8c6440efe",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:52:54.454433842Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "d77ced1f-b05b-472c-8d13-bde306915619",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:36:22.640747984Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "42c8633a-48d0-4305-9661-3a6b7ac02032",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:33:58.689209856Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "4b83b804-989a-4de6-b991-0fe9d9a2331d",
   "labels": [
     "type:task",
@@ -27,7 +53,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Rule declarations and default rules describe what each rule does today",
-  "updated_at": "2026-11-22T16:18:42.977271317Z"
+  "updated_at": "2026-11-22T16:52:54.566648421Z"
 }
