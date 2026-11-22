@@ -173,8 +173,7 @@ $ jit item show @/inv/dag-acyclic --json | jq -r .item.qualified_id
 | An unresolvable issue reference, or an ambiguous id prefix | The standard issue-id resolution error |
 
 A failure for one of the following inputs also names the addresses that resolve.
-Each suggestion is the qualified id of an indexed item, so it resolves as given.
-When no indexed item matches, the message states that no matching item exists.
+When no item matches, the message states that no matching item exists.
 
 | Input | Suggestion |
 |-------|------------|
