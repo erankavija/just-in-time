@@ -6,19 +6,33 @@
   "dependencies": [],
   "description": "A label change that adds a breakable type to a slugless issue is accepted when the issue already carries another type label, so a breakable container can exist without a slug.\n\n## Background\n\nReproduced on main in a scratch repository from `jit init` plus `types = { bundle = 1, action = 2 }` and a template with `applies_to = [\"bundle\"]`, where the `type` namespace is not declared unique:\n\n- `jit issue update <id> --type bundle` on a slugless `type:action` issue fails with \"issue of breakable type 'bundle' has no slug\".\n- `jit issue update <id> --label type:bundle` on the same issue succeeds and leaves `type:action` and `type:bundle`, with no slug. The filtered form `jit issue update --filter \"label:type:action\" --label type:bundle` does the same.\n\nThe single-issue and filtered paths share one derivation. The gap is in the slug rule: its trigger and its check read one type label (`type_label_value`, the first), so a breakable type added as a second label is never checked. A repository that declares `type` unique refuses the second label earlier and does not show the defect.\n\n## Success Criteria\n\n- [hard] REQ-01: A change that adds a breakable type to a slugless issue is refused on the single-issue and the filtered path, whichever option supplies the label and whether or not the `type` namespace is declared unique.\n- [hard] REQ-02: The fix is in the one rule: `validate_container_slug` considers every type label the issue would carry, and the derivation runs it when the set of type labels changes. No path gains a check of its own (`@/charter/D-20`).\n- [hard] REQ-03: A refusal on the filtered path carries the single-issue path's error text, is reported in `errors` and writes nothing for that issue; the other matched issues publish as the bulk contract states.\n- [hard] REQ-04: One test runs the same refused changes through both paths and asserts the same error and an unchanged refused issue (`@/inv/orthogonal-tests`).\n- [hard] REQ-05: A change that every matched issue accepts behaves as before.\n\n## Notes\n\n- Whether an issue may carry two type labels is the repository's namespace configuration (`@/inv/domain-agnostic`); this task changes the slug rule only.\n- Steward amendment 2026-11-22: the issue as first filed blamed the filtered path. The graph lead's verification showed both paths share the derivation and both show the defect.\n",
   "documents": [],
+  "done_at": "2026-11-22T00:19:21.216238570Z",
   "first_ready_at": "2026-11-21T23:41:34.860571939Z",
   "gates_required": [
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "3af68e87-85be-4ab0-8a84-02a81db8031a",
+      "status": "passed",
+      "updated_at": "2026-11-22T00:16:45.805705571Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "84e23f3d-f12b-4f88-b8f1-5c6a3bf8de1c",
+      "status": "passed",
+      "updated_at": "2026-11-22T00:19:21.111079306Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "a450fe06-4f99-439b-b5e3-2450034f5f6c",
   "labels": [
     "type:bug",
     "milestone:v1.0"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "A breakable type added as a label to a slugless issue is refused",
-  "updated_at": "2026-11-22T00:00:45.494256145Z"
+  "updated_at": "2026-11-22T00:19:21.216238570Z"
 }
