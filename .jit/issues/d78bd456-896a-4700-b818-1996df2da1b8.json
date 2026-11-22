@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "Template application records a dependency-add event and can reorder its source's dependency list for a template edge it skips as implied, so a skipped template edge changes repository data while a skipped `jit dep add` request changes nothing. Every edge writer must leave data unchanged for an implied edge.\n\n## Background\n\n- `add_candidate_edge` (`crates/jit/src/commands/dependency.rs`), which template application and batch creation share, pushes a dependency-add event whenever `already_exist` is empty, including when the requested edge is implied and skipped, and rewrites an unsorted source's dependency order for an implied request.\n- `jit dep add` already leaves the store byte-for-byte unchanged for an implied request; template application and batch creation must match it.\n\n## Success Criteria\n\n- [hard] REQ-01: A template edge or batch edge that the graph already implies adds no event and changes no record; the source's dependency list keeps its stored order.\n- [hard] REQ-02: Events and dependency-order normalization are produced only for edges actually added or removed.\n- [hard] REQ-03: A test applies a template whose edge is implied over a source with an unsorted dependency list and asserts that the source record and the event log are unchanged by that edge.\n",
   "documents": [],
+  "done_at": "2026-11-22T15:56:44.208755885Z",
   "first_ready_at": "2026-11-22T15:40:56.942429660Z",
   "gates_required": [
     "cargo-ci",
@@ -13,7 +14,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "59422687-5809-4a12-8f99-7e9ebc24b983",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:54:51.860007780Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "1a1d2833-a094-40dc-a889-67024df22fa7",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:56:10.654845103Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "bc307a93-5fcd-48c9-b8e9-f0380734c5d3",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:56:44.016415868Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "fd2056b9-9a9b-4bad-b79c-98c7f2ca8b28",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:52:32.718303351Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "d78bd456-896a-4700-b818-1996df2da1b8",
   "labels": [
     "type:task",
@@ -24,7 +50,7 @@
     "satisfies:a03fc676/REQ-05"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Skipped implied template edges change no repository data",
-  "updated_at": "2026-11-22T15:41:27.090004719Z"
+  "updated_at": "2026-11-22T15:56:44.208755885Z"
 }
