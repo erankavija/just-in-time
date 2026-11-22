@@ -24,6 +24,5 @@
   "started_at": "2026-09-21T19:49:59.294477612Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: leaf task with no resolved children. Reviewed tagged commits `9dfc313a` and `972e1062` separately; their adopter-facing footprint is the registry update and its rendered rules-and-gates projection.\n\nThe updated scope accurately names the live redo-record publication/replay mechanism, preserves the remaining scope, and is concise and discoverable in the canonical generated reference.\n\nNo findings.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The security-review scope and its canonical rendered reference accurately and concisely name redo-record publication and replay.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: leaf task with no resolved children. Reviewed tagged commits `9dfc313a` and `972e1062` separately; their adopter-facing footprint is the registry update and its rendered rules-and-gates projection.\n\nThe updated scope accurately names the live redo-record publication/replay mechanism, preserves the remaining scope, and is concise and discoverable in the canonical generated reference.\n\nNo findings.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The security-review scope and its canonical rendered reference accurately and concisely name redo-record publication and replay.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

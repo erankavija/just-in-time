@@ -5,6 +5,7 @@
   "commit": "e6d16847f72e85a66e2a88d8f13203f45a49e573",
   "completed_at": "2026-08-03T21:55:35.123987559Z",
   "duration_ms": 2759,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "gate_key": "repo-validate",
   "issue_id": "f3f7de97-7315-4780-8389-9c857da29239",
@@ -18,6 +19,5 @@
   "started_at": "2026-08-03T21:55:32.364158548Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "✓ Repository validation passed\n",
-  "tree_dirty": true
+  "stdout": "✓ Repository validation passed\n"
 }

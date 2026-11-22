@@ -20,6 +20,5 @@
   "started_at": "2026-10-21T06:09:55.626414407Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "  ✓ fmt: ok (1666 ms)\n  ✓ clippy: ok (213 ms)\n  ✓ suite-build: built in 525 ms, warmed 17 executables (2048051104 bytes) in 74 ms (602 ms)\n  ✓ test: 4748 passed, 0 failed, 0 skipped (16855 ms)\n  ✓ doctest: 63 passed, 0 failed, 0 ignored (4797 ms)\n  ✓ suite-clock: 21670 ms\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (7 ms)\n  ✓ budget: integration-targets=10/12 active-executables=14 bytes=1719485984/2147483648 profile=line-tables-only dep-features=pruned suite-duration=21670ms (82 ms)\n\n",
-  "tree_dirty": true
+  "stdout": "  ✓ fmt: ok (1666 ms)\n  ✓ clippy: ok (213 ms)\n  ✓ suite-build: built in 525 ms, warmed 17 executables (2048051104 bytes) in 74 ms (602 ms)\n  ✓ test: 4748 passed, 0 failed, 0 skipped (16855 ms)\n  ✓ doctest: 63 passed, 0 failed, 0 ignored (4797 ms)\n  ✓ suite-clock: 21670 ms\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (7 ms)\n  ✓ budget: integration-targets=10/12 active-executables=14 bytes=1719485984/2147483648 profile=line-tables-only dep-features=pruned suite-duration=21670ms (82 ms)\n\n"
 }

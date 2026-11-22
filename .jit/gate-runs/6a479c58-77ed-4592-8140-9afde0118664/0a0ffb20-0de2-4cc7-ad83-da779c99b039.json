@@ -5,6 +5,7 @@
   "commit": "a96a5c96a4ab361846952afca16a9922a1b05a2d",
   "completed_at": "2026-08-11T06:48:29.353710724Z",
   "duration_ms": 142,
+  "evaluation_stability": "stable",
   "exit_code": 1,
   "gate_key": "cargo-ci",
   "inputs_digest": "99203965a59311971ebfa5d3be016bc509513120709c77aa805bbafdebe6ca1f",
@@ -19,6 +20,5 @@
   "started_at": "2026-08-11T06:48:29.211698733Z",
   "status": "failed",
   "stderr": "",
-  "stdout": "--- incremental-preflight output ---\nnon-empty incremental directories under /home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-6a479c58/target:\n/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-6a479c58/target/debug/incremental\n  ✗ incremental-preflight: FAILED (exit 1)\n\n",
-  "tree_dirty": false
+  "stdout": "--- incremental-preflight output ---\nnon-empty incremental directories under /home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-6a479c58/target:\n/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-6a479c58/target/debug/incremental\n  ✗ incremental-preflight: FAILED (exit 1)\n\n"
 }

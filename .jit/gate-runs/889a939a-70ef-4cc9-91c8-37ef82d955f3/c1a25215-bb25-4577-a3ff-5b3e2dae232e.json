@@ -5,6 +5,7 @@
   "commit": "9bf34bc0b96d3abcdeb617e4ffe20355761e445e",
   "completed_at": "2026-08-02T12:54:57.523542137Z",
   "duration_ms": 167228,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "findings": {
     "findings": [],
@@ -23,6 +24,5 @@
   "started_at": "2026-08-02T12:52:10.294888152Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: a9605739 and merge 4b7b9c8d (both `jit:889a939a`)\nPolicy sources: AGENTS.md\nResolved items: @/invariant/shared-test-contracts (.jit/invariants.toml); @/issue/e204e63d/decision/D-13 (issue markdown); @/gate/cargo-ci (.jit/gates.toml)\nGate evidence: cargo-ci passed, exit code none, 2026-08-02T12:52:09.558220517+00:00\nTruncation recovery: recovered the initially truncated multi-commit patch with bounded zero-context reads for a9605739 and 4b7b9c8d\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All five hard criteria are satisfied; archive tests use the shared taxonomy declaration and recorded Rust CI passed.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: a9605739 and merge 4b7b9c8d (both `jit:889a939a`)\nPolicy sources: AGENTS.md\nResolved items: @/invariant/shared-test-contracts (.jit/invariants.toml); @/issue/e204e63d/decision/D-13 (issue markdown); @/gate/cargo-ci (.jit/gates.toml)\nGate evidence: cargo-ci passed, exit code none, 2026-08-02T12:52:09.558220517+00:00\nTruncation recovery: recovered the initially truncated multi-commit patch with bounded zero-context reads for a9605739 and 4b7b9c8d\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All five hard criteria are satisfied; archive tests use the shared taxonomy declaration and recorded Rust CI passed.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

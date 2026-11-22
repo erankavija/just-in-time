@@ -5,6 +5,7 @@
   "commit": null,
   "completed_at": "2026-08-31T19:28:34.000996982Z",
   "duration_ms": 0,
+  "evaluation_stability": "stable",
   "exit_code": null,
   "gate_key": "npm-ci",
   "inputs_digest": "05919ad1fe6935e2820e89ef3f011030270b21fb095a546b5a5c5750ce89e7d3",
@@ -21,6 +22,5 @@
   "started_at": "2026-08-31T19:28:34.000996982Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "",
-  "tree_dirty": null
+  "stdout": ""
 }

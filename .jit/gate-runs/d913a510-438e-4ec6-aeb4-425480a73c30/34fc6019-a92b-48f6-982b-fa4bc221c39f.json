@@ -5,6 +5,7 @@
   "commit": "0c51340b65ec7441751a08125146a561ab3bbaa7",
   "completed_at": "2026-08-03T18:24:36.976257333Z",
   "duration_ms": 148258,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "findings": {
     "findings": [],
@@ -23,6 +24,5 @@
   "started_at": "2026-08-03T18:22:08.717646357Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: 642966c6, 0c51340b (`jit:d913a510`)\nPolicy sources: AGENTS.md; .jit/config.toml; .jit/invariants.toml; .jit/gates.toml\nResolved items: @/invariant/canonical-cutover (.jit/invariants.toml); @/invariant/semantic-types (.jit/invariants.toml); @/gate/cargo-ci (.jit/gates.toml)\nGate evidence: cargo-ci passed (exit code none); code-review pending (exit code none)\nTruncation recovery: narrowed live-code, bridge, and adopter-documentation legacy-term scans after excluding historical artifacts and stored gate output\n\nNo findings.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The attributable vocabulary and help refactor satisfies all hard criteria; no findings.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: 642966c6, 0c51340b (`jit:d913a510`)\nPolicy sources: AGENTS.md; .jit/config.toml; .jit/invariants.toml; .jit/gates.toml\nResolved items: @/invariant/canonical-cutover (.jit/invariants.toml); @/invariant/semantic-types (.jit/invariants.toml); @/gate/cargo-ci (.jit/gates.toml)\nGate evidence: cargo-ci passed (exit code none); code-review pending (exit code none)\nTruncation recovery: narrowed live-code, bridge, and adopter-documentation legacy-term scans after excluding historical artifacts and stored gate output\n\nNo findings.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The attributable vocabulary and help refactor satisfies all hard criteria; no findings.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

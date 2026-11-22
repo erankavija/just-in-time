@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "f4a366aa-2900-4a8e-9ade-09f83d054943",
-  "gate_key": "coverage-preview",
-  "stage": "postcheck",
-  "issue_id": "923e42fb-42fb-4457-acff-b4891480c778",
-  "commit": "fc8e9ba55e7fa95ac40b516ab5a279a58db3c844",
   "branch": "main",
-  "status": "passed",
-  "started_at": "2026-07-01T23:20:06.906715850Z",
+  "by": "auto:executor",
+  "command": "./scripts/coverage-preview.sh",
+  "commit": "fc8e9ba55e7fa95ac40b516ab5a279a58db3c844",
   "completed_at": "2026-07-01T23:20:07.009473155Z",
   "duration_ms": 102,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "✓ Scope validation passed\n",
+  "gate_key": "coverage-preview",
+  "issue_id": "923e42fb-42fb-4457-acff-b4891480c778",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "f4a366aa-2900-4a8e-9ade-09f83d054943",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-07-01T23:20:06.906715850Z",
+  "status": "passed",
   "stderr": "",
-  "command": "./scripts/coverage-preview.sh",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "✓ Scope validation passed\n"
 }

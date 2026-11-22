@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "810447ee-a6a1-4f2a-816b-9f874d0ff237",
-  "gate_key": "clippy",
-  "stage": "postcheck",
-  "issue_id": "34f45da2-2dbc-4ba4-b9a8-40fd79526931",
-  "commit": "eb10c3f8888440916dca182dcb4e04cbdc2cc450",
   "branch": "main",
-  "status": "passed",
-  "started_at": "2026-05-14T22:22:29.193539418Z",
+  "by": "auto:executor",
+  "command": "cargo clippy --lib -- -D warnings",
+  "commit": "eb10c3f8888440916dca182dcb4e04cbdc2cc450",
   "completed_at": "2026-05-14T22:22:32.398829335Z",
   "duration_ms": 3205,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ clippy: ok\n\n",
+  "gate_key": "clippy",
+  "issue_id": "34f45da2-2dbc-4ba4-b9a8-40fd79526931",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "810447ee-a6a1-4f2a-816b-9f874d0ff237",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-05-14T22:22:29.193539418Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo clippy --lib -- -D warnings",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ clippy: ok\n\n"
 }

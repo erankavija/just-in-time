@@ -24,6 +24,5 @@
   "started_at": "2026-09-21T20:53:34.353910975Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution used the story plus all 17 delivered DAG-resolved task descendants. I inspected their individually tagged commits with rename detection; every included issue had tagged commits, so no fallback attribution was needed. The current tree confirms the combined redo-record contract across storage, recovery, profiles, gate scope, and backups.\n\n1. No findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"Combined redo-record documentation accurately covers publication, recovery, storage, profiles, gate scope, and backup handling.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": false
+  "stdout": "Attribution used the story plus all 17 delivered DAG-resolved task descendants. I inspected their individually tagged commits with rename detection; every included issue had tagged commits, so no fallback attribution was needed. The current tree confirms the combined redo-record contract across storage, recovery, profiles, gate scope, and backups.\n\n1. No findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"Combined redo-record documentation accurately covers publication, recovery, storage, profiles, gate scope, and backup handling.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "19bf4c60-9d12-4d46-8dfc-cc15aa981969",
-  "gate_key": "tests",
-  "stage": "postcheck",
-  "issue_id": "b31a81be-94c6-4887-84b5-bc8f8864870d",
-  "commit": "7eb6d7a550da04eccb397f3b64eb92691cf9548e",
   "branch": "agents/claim-acquire",
-  "status": "passed",
-  "started_at": "2026-01-07T18:55:51.303523039Z",
+  "by": "auto:executor",
+  "command": "cargo test --lib",
+  "commit": "7eb6d7a550da04eccb397f3b64eb92691cf9548e",
   "completed_at": "2026-01-07T18:55:53.910283835Z",
   "duration_ms": 2606,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ test: 399 passed, 0 failed, 0 ignored\n\n",
+  "gate_key": "tests",
+  "issue_id": "b31a81be-94c6-4887-84b5-bc8f8864870d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "19bf4c60-9d12-4d46-8dfc-cc15aa981969",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-01-07T18:55:51.303523039Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo test --lib",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ test: 399 passed, 0 failed, 0 ignored\n\n"
 }

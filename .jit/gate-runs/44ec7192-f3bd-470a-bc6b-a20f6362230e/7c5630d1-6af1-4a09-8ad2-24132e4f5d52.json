@@ -5,6 +5,7 @@
   "commit": "1a6f8416d57bf43abdcb735967d5e2b5d1380dfa",
   "completed_at": "2026-08-10T09:21:46.385441567Z",
   "duration_ms": 171391,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "findings": {
     "findings": [],
@@ -23,6 +24,5 @@
   "started_at": "2026-08-10T09:18:54.994159092Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: 70d474ec, 6599031a, 1a6f8416\nPolicy sources: AGENTS.md\nResolved items: @/charter/D-8 (dev/vision/9db27a3a-charter.md); @/issue/c639cfb5/requirement/REQ-07 (.jit/issues/c639cfb5-8356-4c54-b45c-860064432560.json)\nGate evidence: cargo-ci passed (exit 0, 2026-08-10T09:09:23Z); code-review current run\nTruncation recovery: narrowed profile, initialization, tests, and merge-parent diffs; abandoned unrelated historical .jit search output outside this issue’s impact cone\n\nNo findings.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The attributable implementation satisfies the three-way safe-change criteria with focused coverage and aggregate transactional integration.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: 70d474ec, 6599031a, 1a6f8416\nPolicy sources: AGENTS.md\nResolved items: @/charter/D-8 (dev/vision/9db27a3a-charter.md); @/issue/c639cfb5/requirement/REQ-07 (.jit/issues/c639cfb5-8356-4c54-b45c-860064432560.json)\nGate evidence: cargo-ci passed (exit 0, 2026-08-10T09:09:23Z); code-review current run\nTruncation recovery: narrowed profile, initialization, tests, and merge-parent diffs; abandoned unrelated historical .jit search output outside this issue’s impact cone\n\nNo findings.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The attributable implementation satisfies the three-way safe-change criteria with focused coverage and aggregate transactional integration.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

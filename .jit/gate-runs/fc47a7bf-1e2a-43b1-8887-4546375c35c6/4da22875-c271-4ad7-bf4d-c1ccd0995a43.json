@@ -5,6 +5,7 @@
   "commit": "7e7103f992e3fa24728e8febe42cf0311b6b30c0",
   "completed_at": "2026-08-09T14:00:24.627769322Z",
   "duration_ms": 541129,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "gate_key": "cargo-ci",
   "inputs_digest": "0599d7bffd7a6ffcaf9c60904db065eaef711ec2243c53302fb046f4c35d7014",
@@ -19,6 +20,5 @@
   "started_at": "2026-08-09T13:51:23.498358494Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "  ✓ incremental-preflight: ok\n  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 4435 passed, 0 failed, 10 ignored\n  ✓ provenance: 3 passed, 0 failed, 0 ignored (provenance-fixture: files=1522 bytes=28804485)\n  ✓ budget: integration-targets=11/12 active-executables=15 bytes=1490803520/2147483648 profile=line-tables-only incremental=disabled dep-features=pruned\n  ✓ incremental-state: ok\n\n",
-  "tree_dirty": true
+  "stdout": "  ✓ incremental-preflight: ok\n  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 4435 passed, 0 failed, 10 ignored\n  ✓ provenance: 3 passed, 0 failed, 0 ignored (provenance-fixture: files=1522 bytes=28804485)\n  ✓ budget: integration-targets=11/12 active-executables=15 bytes=1490803520/2147483648 profile=line-tables-only incremental=disabled dep-features=pruned\n  ✓ incremental-state: ok\n\n"
 }

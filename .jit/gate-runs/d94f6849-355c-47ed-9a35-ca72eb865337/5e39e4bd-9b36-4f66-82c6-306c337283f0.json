@@ -5,6 +5,7 @@
   "commit": "0c51340b65ec7441751a08125146a561ab3bbaa7",
   "completed_at": "2026-08-03T18:22:06.772825247Z",
   "duration_ms": 140746,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "findings": {
     "findings": [],
@@ -23,6 +24,5 @@
   "started_at": "2026-08-03T18:19:46.026764141Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: `f2172848`, merged by `dd5d37aa`\nPolicy sources: `AGENTS.md`\nResolved items: `@/invariant/canonical-cutover` (`.jit/invariants.toml`); `@/issue/e204e63d/requirement/REQ-03` and `@/issue/e204e63d/decision/D-2` (issue source)\nGate evidence: `cargo-ci` passed (exit code unavailable); `code-review` pending\nTruncation recovery: narrowed tagged patches, current assembly/model/test ranges, and issue sources; direct reads replaced an index-lock-refused item search\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The attributed removal preserves the package assembly, executable-mode, and declared-content contracts.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: `f2172848`, merged by `dd5d37aa`\nPolicy sources: `AGENTS.md`\nResolved items: `@/invariant/canonical-cutover` (`.jit/invariants.toml`); `@/issue/e204e63d/requirement/REQ-03` and `@/issue/e204e63d/decision/D-2` (issue source)\nGate evidence: `cargo-ci` passed (exit code unavailable); `code-review` pending\nTruncation recovery: narrowed tagged patches, current assembly/model/test ranges, and issue sources; direct reads replaced an index-lock-refused item search\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The attributed removal preserves the package assembly, executable-mode, and declared-content contracts.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

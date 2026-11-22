@@ -32,6 +32,5 @@
   "started_at": "2026-10-21T05:34:08.687593254Z",
   "status": "failed",
   "stderr": "",
-  "stdout": "Built-in validation failed with 1 finding(s)\nERROR [F1] [coverage-preview] configured rule 'coverage-preview' does not match selected issue 31b4f30e",
-  "tree_dirty": null
+  "stdout": "Built-in validation failed with 1 finding(s)\nERROR [F1] [coverage-preview] configured rule 'coverage-preview' does not match selected issue 31b4f30e"
 }

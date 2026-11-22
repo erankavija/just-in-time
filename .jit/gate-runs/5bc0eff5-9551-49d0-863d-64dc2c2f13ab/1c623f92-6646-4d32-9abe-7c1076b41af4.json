@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "1c623f92-6646-4d32-9abe-7c1076b41af4",
-  "gate_key": "fmt",
-  "stage": "postcheck",
-  "issue_id": "5bc0eff5-9551-49d0-863d-64dc2c2f13ab",
-  "commit": "64343f3c3f34e4fecdd47e51be66def57f057d29",
   "branch": "feature/worktree-parallel-work",
-  "status": "passed",
-  "started_at": "2026-01-07T18:52:14.948467380Z",
+  "by": "auto:executor",
+  "command": "cargo fmt -- --check",
+  "commit": "64343f3c3f34e4fecdd47e51be66def57f057d29",
   "completed_at": "2026-01-07T18:52:15.351052145Z",
   "duration_ms": 402,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "",
+  "gate_key": "fmt",
+  "issue_id": "5bc0eff5-9551-49d0-863d-64dc2c2f13ab",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "1c623f92-6646-4d32-9abe-7c1076b41af4",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-01-07T18:52:14.948467380Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo fmt -- --check",
-  "by": "auto:executor",
-  "message": null
+  "stdout": ""
 }

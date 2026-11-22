@@ -5,6 +5,7 @@
   "commit": "e9b14468fc93830dc81341a4512be4eddd63ec28",
   "completed_at": "2026-08-03T19:09:12.219902734Z",
   "duration_ms": 112483,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "findings": {
     "findings": [],
@@ -23,6 +24,5 @@
   "started_at": "2026-08-03T19:07:19.735909611Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: `55ecf5c8` and merge `2bc5eccc` (`jit:62ef09b6`); union: `docs/reference/cli-commands.md`\nPolicy sources: `AGENTS.md`\nResolved items: `@/charter/D-13` — `dev/vision/9db27a3a-charter.md`; `@/invariant/canonical-cutover` — `.jit/invariants.toml`\nGate evidence: `docs-mechanical` passed (exit 0, 2026-08-03T19:05:51Z); `doc-review` passed (exit 0, 2026-08-03T19:06:03Z)\nTruncation recovery: none\n\n1. No findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The attributable command-reference update matches the current profile command help, removes embedded-package vocabulary, and recorded documentation gates pass.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: `55ecf5c8` and merge `2bc5eccc` (`jit:62ef09b6`); union: `docs/reference/cli-commands.md`\nPolicy sources: `AGENTS.md`\nResolved items: `@/charter/D-13` — `dev/vision/9db27a3a-charter.md`; `@/invariant/canonical-cutover` — `.jit/invariants.toml`\nGate evidence: `docs-mechanical` passed (exit 0, 2026-08-03T19:05:51Z); `doc-review` passed (exit 0, 2026-08-03T19:06:03Z)\nTruncation recovery: none\n\n1. No findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The attributable command-reference update matches the current profile command help, removes embedded-package vocabulary, and recorded documentation gates pass.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

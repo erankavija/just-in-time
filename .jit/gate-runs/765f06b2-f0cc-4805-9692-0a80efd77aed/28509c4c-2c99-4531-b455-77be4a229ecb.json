@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "28509c4c-2c99-4531-b455-77be4a229ecb",
-  "gate_key": "clippy",
-  "stage": "postcheck",
-  "issue_id": "765f06b2-f0cc-4805-9692-0a80efd77aed",
-  "commit": "889efc401186a805351d985509c405a453a25d37",
   "branch": "feature/worktree-parallel-work",
-  "status": "passed",
-  "started_at": "2026-02-02T17:03:26.507464171Z",
+  "by": "auto:executor",
+  "command": "cargo clippy --lib -- -D warnings",
+  "commit": "889efc401186a805351d985509c405a453a25d37",
   "completed_at": "2026-02-02T17:03:31.013474950Z",
   "duration_ms": 4506,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ clippy: ok\n\n",
+  "gate_key": "clippy",
+  "issue_id": "765f06b2-f0cc-4805-9692-0a80efd77aed",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "28509c4c-2c99-4531-b455-77be4a229ecb",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-02-02T17:03:26.507464171Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo clippy --lib -- -D warnings",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ clippy: ok\n\n"
 }

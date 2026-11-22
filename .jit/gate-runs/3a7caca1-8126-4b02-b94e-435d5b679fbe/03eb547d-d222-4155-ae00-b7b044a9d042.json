@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "03eb547d-d222-4155-ae00-b7b044a9d042",
-  "gate_key": "tests",
-  "stage": "postcheck",
-  "issue_id": "3a7caca1-8126-4b02-b94e-435d5b679fbe",
-  "commit": "08296e6a1d29c497b517f5bb79e94e8fc3c09f8b",
   "branch": "main",
-  "status": "passed",
-  "started_at": "2026-03-10T19:35:14.585247946Z",
+  "by": "auto:executor",
+  "command": "cargo test --lib",
+  "commit": "08296e6a1d29c497b517f5bb79e94e8fc3c09f8b",
   "completed_at": "2026-03-10T19:35:38.904309964Z",
   "duration_ms": 24319,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ test: 692 passed, 0 failed, 0 ignored\n\n",
+  "gate_key": "tests",
+  "issue_id": "3a7caca1-8126-4b02-b94e-435d5b679fbe",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "03eb547d-d222-4155-ae00-b7b044a9d042",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-03-10T19:35:14.585247946Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo test --lib",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ test: 692 passed, 0 failed, 0 ignored\n\n"
 }

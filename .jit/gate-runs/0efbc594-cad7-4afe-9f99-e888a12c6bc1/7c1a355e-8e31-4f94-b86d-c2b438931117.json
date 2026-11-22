@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "7c1a355e-8e31-4f94-b86d-c2b438931117",
-  "gate_key": "repo-validate",
-  "stage": "postcheck",
-  "issue_id": "0efbc594-cad7-4afe-9f99-e888a12c6bc1",
-  "commit": "4848985bdb7590a0256bd54e4ce8d82d4a201c7d",
   "branch": "main",
-  "status": "passed",
-  "started_at": "2026-07-03T11:03:51.171808526Z",
+  "by": "auto:executor",
+  "command": "jit validate",
+  "commit": "4848985bdb7590a0256bd54e4ce8d82d4a201c7d",
   "completed_at": "2026-07-03T11:03:51.374398473Z",
   "duration_ms": 202,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "✓ Repository validation passed\n",
+  "gate_key": "repo-validate",
+  "issue_id": "0efbc594-cad7-4afe-9f99-e888a12c6bc1",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "7c1a355e-8e31-4f94-b86d-c2b438931117",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-07-03T11:03:51.171808526Z",
+  "status": "passed",
   "stderr": "",
-  "command": "jit validate",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "✓ Repository validation passed\n"
 }

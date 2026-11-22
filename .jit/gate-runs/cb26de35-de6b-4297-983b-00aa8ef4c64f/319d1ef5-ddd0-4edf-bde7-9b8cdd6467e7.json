@@ -5,6 +5,7 @@
   "commit": "7e7a79d2abd198f76f6ced3b1feaa9a01eabce5b",
   "completed_at": "2026-08-13T16:48:17.589305830Z",
   "duration_ms": 27391,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "gate_key": "cargo-ci",
   "inputs_digest": "aeb10934c3a43b7040765ca53b773dade6558da62853b916e8726a489daa6a65",
@@ -19,6 +20,5 @@
   "started_at": "2026-08-13T16:47:50.198183533Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "  ✓ incremental-baseline: 57 entries already present under /home/vkaskivuo/Projects/just-in-time/target, none of them this run's (150 ms)\n  ✓ fmt: ok (1581 ms)\n  ✓ clippy: ok (225 ms)\n  ✓ suite-build: built in 511 ms, warmed 17 executables (1926642384 bytes) in 65 ms (580 ms)\n  ✓ test: 4535 passed, 0 failed, 7 skipped (18992 ms)\n  ✓ doctest: 63 passed, 0 failed, 0 ignored (5411 ms)\n  ✓ suite-clock: 24423 ms\n  ✓ budget: integration-targets=10/12 active-executables=14 bytes=1601581888/2147483648 profile=line-tables-only incremental=disabled dep-features=pruned suite-duration=24423ms (89 ms)\n  ✓ incremental-state: ban in force (CARGO_INCREMENTAL=0), nothing appeared under /home/vkaskivuo/Projects/just-in-time/target during this run (57 pre-existing entries ignored) (149 ms)\n\n",
-  "tree_dirty": true
+  "stdout": "  ✓ incremental-baseline: 57 entries already present under /home/vkaskivuo/Projects/just-in-time/target, none of them this run's (150 ms)\n  ✓ fmt: ok (1581 ms)\n  ✓ clippy: ok (225 ms)\n  ✓ suite-build: built in 511 ms, warmed 17 executables (1926642384 bytes) in 65 ms (580 ms)\n  ✓ test: 4535 passed, 0 failed, 7 skipped (18992 ms)\n  ✓ doctest: 63 passed, 0 failed, 0 ignored (5411 ms)\n  ✓ suite-clock: 24423 ms\n  ✓ budget: integration-targets=10/12 active-executables=14 bytes=1601581888/2147483648 profile=line-tables-only incremental=disabled dep-features=pruned suite-duration=24423ms (89 ms)\n  ✓ incremental-state: ban in force (CARGO_INCREMENTAL=0), nothing appeared under /home/vkaskivuo/Projects/just-in-time/target during this run (57 pre-existing entries ignored) (149 ms)\n\n"
 }

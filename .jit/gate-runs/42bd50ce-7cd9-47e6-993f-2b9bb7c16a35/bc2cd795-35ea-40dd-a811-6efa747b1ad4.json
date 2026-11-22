@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "bc2cd795-35ea-40dd-a811-6efa747b1ad4",
-  "gate_key": "cargo-ci",
-  "stage": "postcheck",
-  "issue_id": "42bd50ce-7cd9-47e6-993f-2b9bb7c16a35",
-  "commit": "e9b6f7b4a5c2b85e05ea2912bbb896afc747fc68",
   "branch": "main",
-  "status": "passed",
-  "started_at": "2026-04-23T22:01:43.108452901Z",
+  "by": "auto:executor",
+  "command": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
+  "commit": "e9b6f7b4a5c2b85e05ea2912bbb896afc747fc68",
   "completed_at": "2026-04-23T22:02:15.167780164Z",
   "duration_ms": 32059,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 1344 passed, 0 failed, 7 ignored\n\n",
+  "gate_key": "cargo-ci",
+  "issue_id": "42bd50ce-7cd9-47e6-993f-2b9bb7c16a35",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "bc2cd795-35ea-40dd-a811-6efa747b1ad4",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-04-23T22:01:43.108452901Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 1344 passed, 0 failed, 7 ignored\n\n"
 }

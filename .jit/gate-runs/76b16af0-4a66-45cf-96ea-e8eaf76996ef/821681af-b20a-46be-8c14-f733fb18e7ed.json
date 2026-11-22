@@ -5,6 +5,7 @@
   "commit": null,
   "completed_at": "2026-08-02T12:38:04.709535372Z",
   "duration_ms": 0,
+  "evaluation_stability": "stable",
   "exit_code": null,
   "gate_key": "cargo-ci",
   "inputs_digest": "5845fa3668868100f873a712f90263c8a96ecf5c7235f0498a71ee79b6466ff4",
@@ -21,6 +22,5 @@
   "started_at": "2026-08-02T12:38:04.709535372Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "",
-  "tree_dirty": null
+  "stdout": ""
 }

@@ -5,6 +5,7 @@
   "commit": "daddf47baab4b4f6f1e6549f2320e3b6227b9e0e",
   "completed_at": "2026-08-03T08:24:28.818956284Z",
   "duration_ms": 2549,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "gate_key": "jit-validate",
   "issue_id": "93fef456-ac33-4525-bbe4-3a170de0b253",
@@ -18,6 +19,5 @@
   "started_at": "2026-08-03T08:24:26.269143800Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "✓ Issue validation passed\n",
-  "tree_dirty": true
+  "stdout": "✓ Issue validation passed\n"
 }
