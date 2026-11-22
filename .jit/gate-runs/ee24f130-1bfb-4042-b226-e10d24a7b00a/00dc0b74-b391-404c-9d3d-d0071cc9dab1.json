@@ -1,0 +1,24 @@
+{
+  "branch": "worktree-agent-ee24f130",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "9602a18922e6ad516cd8b7a73ee634d65df4b65c",
+  "completed_at": "2026-11-22T15:19:01.431566923Z",
+  "duration_ms": 132625,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "gate_key": "cargo-ci",
+  "inputs_digest": "86b4ef0a3a193a05b4b6104eb4a3cd3c2daed641439c503bd738381a79076617",
+  "issue_id": "ee24f130-1bfb-4042-b226-e10d24a7b00a",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "00dc0b74-b391-404c-9d3d-d0071cc9dab1",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T15:16:48.806070947Z",
+  "status": "failed",
+  "stderr": "",
+  "stdout": "--- clippy diagnostics ---\nwarning: jit-server@1.0.0: web/dist/index.html not found — the jit-server binary will not include usable web assets. Run 'cd web && npm run build' first, then rebuild.\nerror: internal compiler error: /rustc-dev/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/compiler/rustc_borrowck/src/universal_regions.rs:935:36: cannot convert `'de/#0` to a region vid\nerror: could not compile `jit` (lib test)\n        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed\n        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_kills_a_group_still_alive_after_the_grace_period\n  ✓ fmt: ok (1502 ms)\n  ✗ clippy: FAILED (exit 101) (24088 ms)\n  ✓ suite-build: built in 85967 ms (85969 ms)\n  ✓ test: 4583 passed, 0 failed, 0 skipped (17720 ms)\n  ✓ doctest: 22 passed, 0 failed, 0 ignored (2605 ms)\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (8 ms)\n  ✓ budget: integration-targets=3/3 active-executables=7 bytes=591131696/740294656 profile=line-tables-only dep-features=pruned main-rs-lines=37/40 (174 ms)\n\ncargo-ci: verdict (exit 1): step 'clippy' failed on repository content\n"
+}

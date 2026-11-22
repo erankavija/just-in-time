@@ -65,7 +65,7 @@ pub mod worktree;
 pub mod test_helpers;
 
 pub use batch_create::{
-    BatchCreateOutcome, BatchDryRunOutcome, BatchIssueDef, BatchValidationError,
+    BatchCreateOutcome, BatchDryRunOutcome, BatchIssueDef, BatchSkippedEdge, BatchValidationError,
     BatchValidationProblem,
 };
 pub use bootstrap::{open_repository, OpenedRepository, RepositoryInvocation};

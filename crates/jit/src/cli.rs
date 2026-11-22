@@ -632,7 +632,10 @@ pub enum IssueCommands {
     /// type/label/gate validity, priority parse). On any validation failure it
     /// creates ZERO issues and exits 2, listing every offending entry. On success
     /// it atomically publishes all issues and edges and returns a `{key: id}` map.
-    /// `--dry-run` executes the same validation without ids, writes, or events.
+    /// Edges are written as `jit dep add` writes them: a `depends_on` edge that
+    /// other edges imply is not stored and is reported under `skipped` with its
+    /// implying path. `--dry-run` executes the same validation and edge
+    /// derivation without ids, writes, or events.
     ///
     /// Schema (array of objects):
     ///   key         (required) symbolic key, unique within the file

@@ -898,19 +898,28 @@ value, before any validation runs; nothing is created.
 On success, issues, events, and dependency edges publish as one
 redo record.
 
-**Dry-run.** `--dry-run` performs the same native validation and preserves exit
-code `2` for validation errors, but allocates no ids and writes no issues,
-events, or edges. Human output reports counts. JSON returns:
+**Edge reduction.** Edges are written under the rule [`jit dep add`](#jit-dep-add)
+applies, so the stored graph stays transitively reduced. A `depends_on` edge that
+other edges in the file imply is not stored, whatever its position in the file,
+and the result lists it under `skipped` with the path that implies it, named by
+entry keys. A file with no such edge stores exactly the edges it states.
+
+**Dry-run.** `--dry-run` performs the same native validation and edge derivation
+and preserves exit code `2` for validation errors, but allocates no ids and
+writes no issues, events, or edges. Human output reports counts and skipped
+edges. JSON returns the same `skipped` list creation would; `dependency_count`
+counts the edges the file states:
 
 ```json
-{"valid":true,"dry_run":true,"issue_count":3,"dependency_count":2,"keys":["spec","impl","test"]}
+{"valid":true,"dry_run":true,"issue_count":3,"dependency_count":2,"keys":["spec","impl","test"],"skipped":[]}
 ```
 
 **Output.** On success the command returns the `{key: full_id}` map. With
 `--json` the success envelope carries it as `ids`, mapping each symbolic key to
-the created issue's full id. Human output lists each `key -> id`. When an entry
-carries no `slug`, JSON adds a `hint` naming the field and human output ends
-with a `Hint:` line.
+the created issue's full id, and `skipped` lists each unstored edge as
+`{from, to, reason}`. Human output lists each `key -> id`, then a `Skipped`
+section. When an entry carries no `slug`, JSON adds a `hint` naming the field
+and human output ends with a `Hint:` line.
 
 ```json
 {
@@ -918,8 +927,16 @@ with a `Hint:` line.
     "impl": "54a9f64c-7117-483e-b59d-3ccc16c5b55e",
     "spec": "48453126-9f6b-4f7a-a5a6-cb30ef833f92"
   },
+  "skipped": [],
   "message": "Created 2 issue(s)"
 }
+```
+
+With `depends_on` edges `test → impl`, `impl → spec`, and `test → spec`, the
+last is not stored:
+
+```json
+"skipped": [{ "from": "test", "to": "spec", "reason": "implied by test → impl → spec" }]
 ```
 
 ### Searching Issues (`jit issue search`)

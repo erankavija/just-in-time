@@ -52,6 +52,14 @@ pub struct ImpliedDependency {
     pub path: Vec<IssueId>,
 }
 
+impl ImpliedDependency {
+    /// The reason an edge was skipped, naming `path` with each id as `name` renders it.
+    pub fn reason_with<T: std::fmt::Display>(&self, name: impl Fn(&IssueId) -> T) -> String {
+        let path: Vec<_> = self.path.iter().map(|id| name(id).to_string()).collect();
+        format!("implied by {}", path.join(" → "))
+    }
+}
+
 /// Result of adding multiple dependencies.
 ///
 /// [`add_dependencies`](GraphOps::add_dependencies) returns this only when every
@@ -624,6 +632,83 @@ pub(crate) fn derive_dependency_edits(
         reduced,
         events,
     })
+}
+
+/// The edge report of a completed multi-edge write, stated over the published
+/// graph: each implied edge still unwritten, with its implying path there, and
+/// each edge present before the write that a reduction removed.
+pub(super) fn report_edge_writes(
+    before: IssueView<'_>,
+    after: IssueView<'_>,
+    implied: Vec<DependencyEdge>,
+    reduced: BTreeSet<DependencyEdge>,
+) -> Result<DependenciesAddResult> {
+    let has_edge = |view: IssueView<'_>, edge: &DependencyEdge| {
+        view.present_dependencies(&edge.from)
+            .any(|to| to == &edge.to)
+    };
+    let mut seen = BTreeSet::new();
+    let implied = implied
+        .into_iter()
+        .filter(|edge| !has_edge(after, edge) && seen.insert(edge.clone()))
+        .map(|edge| {
+            let path = after.implying_path(&edge.from, &edge.to).ok_or_else(|| {
+                anyhow!(
+                    "internal error: skipped edge {} → {} is not implied by the written graph",
+                    edge.from,
+                    edge.to
+                )
+            })?;
+            Ok(ImpliedDependency { edge, path })
+        })
+        .collect::<Result<_>>()?;
+    Ok(DependenciesAddResult {
+        implied,
+        reduced: reduced
+            .into_iter()
+            .filter(|edge| has_edge(before, edge) && !has_edge(after, edge))
+            .collect(),
+        ..Default::default()
+    })
+}
+
+/// Add `from → to` to a candidate graph through [`derive_dependency_edits`],
+/// recording its events. A new edge keeps declaration order; a reduction
+/// publishes the surviving ids and the removed ids in id order.
+pub(super) fn add_candidate_edge(
+    issues: &mut IssueIndex<'_>,
+    from: &IssueId,
+    to: &IssueId,
+    events: &mut Vec<(u8, EventBody)>,
+) -> Result<DependenciesAddResult> {
+    let source = issues
+        .get(from)
+        .ok_or_else(|| IssueNotFoundError::new(from.clone()))?;
+    let edits = derive_dependency_edits(issues.view(), source, std::slice::from_ref(to))?;
+    if edits.result.already_exist.is_empty() {
+        events.push((2, dependency_add_event(from)));
+    }
+    if let Some(mut changed) = edits.source {
+        if changed.dependencies.len() < source.dependencies.len() + edits.result.added.len() {
+            order_dependency_ids(&mut changed.dependencies);
+        }
+        issues.replace(changed);
+    } else if !edits.result.implied.is_empty() && !source.dependencies.is_sorted() {
+        let mut changed = source.clone();
+        order_dependency_ids(&mut changed.dependencies);
+        issues.replace(changed);
+    }
+    for mut issue in edits.reduced {
+        order_dependency_ids(&mut issue.dependencies);
+        issues.replace(issue);
+    }
+    events.extend(edits.events.into_iter().map(|(phase, mut event)| {
+        if let EventBody::DependencyReduced { removed_deps, .. } = &mut event {
+            order_dependency_ids(removed_deps);
+        }
+        (phase, event)
+    }));
+    Ok(edits.result)
 }
 
 /// Restore persisted dependency order in linear time.

@@ -18,9 +18,11 @@
 //!   derived readiness; the finalizer publishes issues and audit events in one
 //!   recoverable repository delta.
 
+use super::dependency::{add_candidate_edge, report_edge_writes};
 use super::*;
 use crate::domain::identity::GateKey;
-use std::collections::{HashMap, HashSet};
+use crate::domain::queries::IssueIndex;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use thiserror::Error;
 
 /// One issue definition in a batch-create file.
@@ -195,12 +197,23 @@ impl std::fmt::Display for BatchValidationError {
     }
 }
 
+/// A stated `depends_on` edge the final graph implies through other edges,
+/// left unwritten. Endpoints are entry keys; `reason` names the implying path.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+pub struct BatchSkippedEdge {
+    pub from: String,
+    pub to: String,
+    pub reason: String,
+}
+
 /// Successful outcome of a batch create: the symbolic `key` to created issue id
 /// map, in input order.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct BatchCreateOutcome {
     /// `{key: full_id}` pairs in the order the entries appeared in the file.
     pub key_to_id: Vec<(String, IssueId)>,
+    /// Stated edges left unwritten because another path implies them.
+    pub skipped: Vec<BatchSkippedEdge>,
 }
 
 /// Successful validation-only result for `batch-create --dry-run`.
@@ -216,6 +229,8 @@ pub struct BatchDryRunOutcome {
     pub dependency_count: usize,
     /// Semantic keys in input order.
     pub keys: Vec<String>,
+    /// Stated edges creation would leave unwritten because another path implies them.
+    pub skipped: Vec<BatchSkippedEdge>,
 }
 
 impl BatchCreateOutcome {
@@ -231,7 +246,9 @@ impl<S: IssueStore> IssueOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        let problems = self.collect_batch_problems(defs)?;
+        let BatchPlan {
+            problems, skipped, ..
+        } = self.plan_batch(defs)?;
         if !problems.is_empty() {
             return Err(BatchValidationError { problems }.into());
         }
@@ -241,6 +258,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
             issue_count: defs.len(),
             dependency_count: defs.iter().map(|def| def.depends_on.len()).sum(),
             keys: defs.iter().map(|def| def.key.clone()).collect(),
+            skipped,
         })
     }
 
@@ -252,7 +270,10 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// validity) BEFORE any write. On any validation failure it
     /// returns a [`BatchValidationError`] enumerating every offender and creates
     /// ZERO issues. On success it finalizes every issue and dependency edge into
-    /// one recoverable delta, returning the `{key: id}` map.
+    /// one recoverable delta, returning the `{key: id}` map. Edges are written
+    /// through the derivation `jit dep add` uses, so a stated edge another path
+    /// implies is left unwritten and reported in
+    /// [`skipped`](BatchCreateOutcome::skipped).
     ///
     /// # Examples
     ///
@@ -321,25 +342,27 @@ impl<S: IssueStore> IssueOps<'_, S> {
                 else {
                     return Ok(SessionStep::Retry);
                 };
-                let declarations = base.declarations()?;
-                let problems = Self::collect_batch_problems_from_declarations(
+                let BatchPlan {
+                    problems,
+                    drafts,
+                    skipped,
+                } = Self::plan_batch_from_declarations(
                     &defs,
                     &created_issue_ids,
-                    declarations,
+                    base.declarations()?,
                     &base.issues,
                 )?;
                 if !problems.is_empty() {
                     return Err(BatchValidationError { problems }.into());
                 }
-                let drafts =
-                    Self::batch_drafts(&defs, &created_issue_ids, declarations, &base.issues)?
-                        .into_iter()
-                        .map(|draft| {
-                            draft.map_err(|_| {
-                                anyhow!("validated batch contains an unresolved label key")
-                            })
+                let drafts = drafts
+                    .into_iter()
+                    .map(|draft| {
+                        draft.map_err(|_| {
+                            anyhow!("validated batch contains an unresolved label key")
                         })
-                        .collect::<Result<Vec<_>>>()?;
+                    })
+                    .collect::<Result<Vec<_>>>()?;
                 let intents = [MutationIntent::CreateIssueBatch { drafts }];
                 let plan = finalize(&layout, &base.image, &context, &intents, None)?;
                 Ok(SessionStep::Apply(
@@ -350,23 +373,25 @@ impl<S: IssueStore> IssueOps<'_, S> {
                             .map(|def| def.key.clone())
                             .zip(created_issue_ids.iter().cloned())
                             .collect(),
+                        skipped,
                     },
                 ))
             },
         )
     }
 
-    /// Collect EVERY pre-validation problem for a batch (does not stop at the
-    /// first). Returns an empty vec when the whole batch is valid.
+    /// Plan a batch: collect EVERY pre-validation problem (does not stop at the
+    /// first; empty when the whole batch is valid) together with the drafts and
+    /// skipped edges of the one edge derivation.
     ///
     /// Reads the gate registry and config (type hierarchy) once for the batch.
     /// Each entry is validated as the issue with its position's id in `ids`.
-    fn collect_batch_problems_from_declarations(
+    fn plan_batch_from_declarations(
         defs: &[BatchIssueDef],
         ids: &[IssueId],
         declarations: &crate::repository_state::CapturedRepositoryDeclarations,
         issues: &[Issue],
-    ) -> Result<Vec<BatchValidationProblem>> {
+    ) -> Result<BatchPlan> {
         let mut problems = Vec::new();
 
         // 1. Duplicate keys (each duplicated key reported once).
@@ -383,26 +408,43 @@ impl<S: IssueStore> IssueOps<'_, S> {
         // The set of defined keys, for resolving `depends_on` references.
         let defined: HashSet<&str> = defs.iter().map(|d| d.key.as_str()).collect();
 
-        // 2a. Unknown keys referenced by coverage-credit labels. Each known key
-        //     resolves to its entry's short id, so write validation below sees the
-        //     final label shape.
-        let drafts: Vec<Option<Issue>> = Self::batch_drafts(defs, ids, declarations, issues)?
-            .into_iter()
-            .zip(defs)
-            .map(|(draft, def)| {
-                draft
-                    .map_err(|unknown| {
-                        problems.extend(unknown.into_iter().map(|(label, missing)| {
-                            BatchValidationProblem::UnknownLabelKey {
-                                key: def.key.clone(),
-                                label,
-                                missing,
-                            }
-                        }))
-                    })
-                    .ok()
+        // 3. Cycle detection over the symbolic graph (only over edges whose
+        //    endpoints are both defined, so missing-ref problems aren't
+        //    double-reported as cycles).
+        let adjacency: Vec<(&str, Vec<&str>)> = defs
+            .iter()
+            .map(|def| {
+                let edges = def.depends_on.iter().map(String::as_str).collect();
+                (def.key.as_str(), edges)
             })
             .collect();
+        let acyclic = match crate::graph::keyed_topological_order(&adjacency) {
+            Ok(_) => true,
+            Err(cycle) => {
+                problems.push(BatchValidationProblem::Cycle {
+                    keys: cycle.into_iter().map(str::to_string).collect(),
+                });
+                false
+            }
+        };
+
+        // 2a. Unknown keys referenced by coverage-credit labels. Each known key
+        //     resolves to its entry's short id, so write validation below sees the
+        //     final label shape. A cyclic batch is rejected, so its drafts keep
+        //     the stated edges.
+        let BatchDrafts { drafts, implied } =
+            Self::batch_drafts(defs, ids, declarations, issues, acyclic)?;
+        for (draft, def) in drafts.iter().zip(defs) {
+            if let Err(unknown) = draft {
+                problems.extend(unknown.iter().map(|(label, missing)| {
+                    BatchValidationProblem::UnknownLabelKey {
+                        key: def.key.clone(),
+                        label: label.clone(),
+                        missing: missing.clone(),
+                    }
+                }));
+            }
+        }
 
         // 2b. Unknown `depends_on` references.
         for def in defs {
@@ -414,22 +456,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
                     });
                 }
             }
-        }
-
-        // 3. Cycle detection over the symbolic graph (only over edges whose
-        //    endpoints are both defined, so missing-ref problems aren't
-        //    double-reported as cycles).
-        let adjacency: Vec<(&str, Vec<&str>)> = defs
-            .iter()
-            .map(|def| {
-                let edges = def.depends_on.iter().map(String::as_str).collect();
-                (def.key.as_str(), edges)
-            })
-            .collect();
-        if let Err(cycle) = crate::graph::keyed_topological_order(&adjacency) {
-            problems.push(BatchValidationProblem::Cycle {
-                keys: cycle.into_iter().map(str::to_string).collect(),
-            });
         }
 
         // 4-7. Per-entry field validity: type, gates, and the
@@ -447,7 +473,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
             });
         let gate_registry = declarations.gates();
 
-        for (def, draft) in defs.iter().zip(drafts) {
+        for (def, draft) in defs.iter().zip(&drafts) {
             // Type validity: only enforced when the project configures a type
             // hierarchy; an empty set means any type is accepted. (The write-time
             // `type-hierarchy-known` rule (origin = "default") only WARNS, so this
@@ -478,11 +504,11 @@ impl<S: IssueStore> IssueOps<'_, S> {
             // publication, so all entry-attributed problems are reported together.
             // This derivation does not save; a blocking finding is returned as an
             // error whose message we attribute to this entry's key.
-            let Some(candidate) = draft else {
+            let Ok(candidate) = draft else {
                 continue;
             };
             if let Err(error) = crate::domain::issue_documents::validate_container_slug(
-                &candidate,
+                candidate,
                 &declarations.config().templates,
             ) {
                 problems.push(BatchValidationProblem::MissingSlug {
@@ -490,7 +516,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
                     issue_type: error.issue_type,
                 });
             }
-            if let Err(err) = derive_write_validation(&candidate, declarations, false) {
+            if let Err(err) = derive_write_validation(candidate, declarations, false) {
                 problems.push(BatchValidationProblem::WriteValidation {
                     key: def.key.clone(),
                     message: err.to_string(),
@@ -498,18 +524,41 @@ impl<S: IssueStore> IssueOps<'_, S> {
             }
         }
 
-        Ok(problems)
+        let key_of = ids
+            .iter()
+            .zip(defs)
+            .map(|(id, def)| (id, def.key.as_str()))
+            .collect::<HashMap<_, _>>();
+        let name = |id: &IssueId| key_of.get(id).copied().unwrap_or_default().to_string();
+        let skipped = implied
+            .iter()
+            .map(|implied| BatchSkippedEdge {
+                from: name(&implied.edge.from),
+                to: name(&implied.edge.to),
+                reason: implied.reason_with(name),
+            })
+            .collect();
+        Ok(BatchPlan {
+            problems,
+            drafts,
+            skipped,
+        })
     }
 
     /// Each entry's draft at its position's id in `ids`, or the label key
-    /// references it leaves unresolved. Readiness is derived over `issues` plus
-    /// the drafts, so write validation sees the persisted shape.
+    /// references it leaves unresolved, with the stated edges the graph implies.
+    ///
+    /// Edges go through the one dependency-add derivation over a candidate graph
+    /// of `issues` plus the drafts (skipped when the batch is not `acyclic`, which
+    /// the caller rejects). Readiness is derived over the written graph, so write
+    /// validation sees the persisted shape.
     fn batch_drafts(
         defs: &[BatchIssueDef],
         ids: &[IssueId],
         declarations: &crate::repository_state::CapturedRepositoryDeclarations,
         issues: &[Issue],
-    ) -> Result<Vec<BatchDraft>> {
+        acyclic: bool,
+    ) -> Result<BatchDrafts> {
         let credit = Self::batch_credit_namespaces(declarations)?;
         let issue_ids = defs
             .iter()
@@ -522,24 +571,86 @@ impl<S: IssueStore> IssueOps<'_, S> {
             .map(|(def, id)| {
                 let labels =
                     resolve_labels(def, &credit, |key| issue_ids.get(key).copied().cloned())?;
-                let mut draft = Self::batch_candidate_issue(
+                Ok(Self::batch_candidate_issue(
                     &BatchIssueDef {
                         labels,
                         ..def.clone()
                     },
                     id.clone(),
                     declarations.config(),
-                );
-                draft.dependencies = def
-                    .depends_on
+                ))
+            })
+            .collect::<Vec<BatchDraft>>();
+        let resolved = drafts
+            .iter()
+            .flatten()
+            .map(|draft| &draft.id)
+            .collect::<HashSet<_>>();
+        let stated = defs
+            .iter()
+            .zip(ids)
+            .filter(|(_, id)| resolved.contains(id))
+            .flat_map(|(def, id)| {
+                def.depends_on
                     .iter()
-                    .filter_map(|key| issue_ids.get(key.as_str()).copied().cloned())
-                    .collect();
-                draft.dependencies.sort();
-                draft.dependencies.dedup();
-                Ok(draft)
+                    .filter_map(|key| issue_ids.get(key.as_str()).copied())
+                    .filter(|to| resolved.contains(to))
+                    .map(|to| DependencyEdge {
+                        from: id.clone(),
+                        to: to.clone(),
+                    })
             })
             .collect::<Vec<_>>();
+        let base = IssueIndex::new(issues);
+        let mut candidate = IssueIndex::over(base.view());
+        drafts
+            .iter()
+            .flatten()
+            .for_each(|draft| candidate.replace(draft.clone()));
+        let mut implied = Vec::new();
+        if acyclic {
+            let mut events = Vec::new();
+            for edge in &stated {
+                add_candidate_edge(&mut candidate, &edge.from, &edge.to, &mut events)?;
+            }
+            // Implying paths follow entry order, so they never depend on the ids
+            // generated for the entries.
+            let position = ids
+                .iter()
+                .enumerate()
+                .map(|(index, id)| (id, index))
+                .collect::<HashMap<_, _>>();
+            for draft in drafts.iter().flatten() {
+                if let Some(written) = candidate.get(&draft.id) {
+                    let mut written = written.clone();
+                    written
+                        .dependencies
+                        .sort_by_key(|dependency| position.get(dependency).copied());
+                    candidate.replace(written);
+                }
+            }
+            implied =
+                report_edge_writes(base.view(), candidate.view(), stated, BTreeSet::new())?.implied;
+            for draft in drafts.iter_mut().flatten() {
+                draft.dependencies = candidate
+                    .get(&draft.id)
+                    .map(|written| written.dependencies.clone())
+                    .unwrap_or_default();
+                draft.dependencies.sort();
+            }
+        } else {
+            for (def, draft) in defs.iter().zip(&mut drafts) {
+                if let Ok(draft) = draft {
+                    draft.dependencies = def
+                        .depends_on
+                        .iter()
+                        .filter_map(|key| issue_ids.get(key.as_str()).copied().cloned())
+                        .collect();
+                    draft.dependencies.sort();
+                    draft.dependencies.dedup();
+                }
+            }
+        }
         let projected = issues
             .iter()
             .cloned()
@@ -554,7 +665,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
             .flatten()
             .filter(|draft| promoted.contains(&draft.id))
             .for_each(|draft| draft.state = State::Ready);
-        Ok(drafts)
+        Ok(BatchDrafts { drafts, implied })
     }
 
     /// Build the `Backlog` candidate [`Issue`] for an entry as
@@ -606,7 +717,18 @@ impl<S: IssueStore> IssueOps<'_, S> {
         ))
     }
 
-    fn collect_batch_problems(&self, defs: &[BatchIssueDef]) -> Result<Vec<BatchValidationProblem>>
+    fn plan_batch(&self, defs: &[BatchIssueDef]) -> Result<BatchPlan>
+    where
+        S: crate::storage::RepositoryStateStore,
+    {
+        let ids = batch_issue_ids(
+            &crate::repository_state::MutationContext::preview(),
+            defs.len(),
+        );
+        self.plan_batch_with_ids(defs, &ids)
+    }
+
+    fn plan_batch_with_ids(&self, defs: &[BatchIssueDef], ids: &[IssueId]) -> Result<BatchPlan>
     where
         S: crate::storage::RepositoryStateStore,
     {
@@ -619,13 +741,9 @@ impl<S: IssueStore> IssueOps<'_, S> {
                 let Some(base) = self.exec.capture_mutation_base(session, &[], &[])? else {
                     return Ok(None);
                 };
-                let ids = batch_issue_ids(
-                    &crate::repository_state::MutationContext::preview(),
-                    defs.len(),
-                );
-                Ok(Some(Self::collect_batch_problems_from_declarations(
+                Ok(Some(Self::plan_batch_from_declarations(
                     defs,
-                    &ids,
+                    ids,
                     base.declarations()?,
                     &base.issues,
                 )?))
@@ -637,6 +755,19 @@ impl<S: IssueStore> IssueOps<'_, S> {
 /// An entry's draft, or the `(label, missing key)` references it leaves
 /// unresolved.
 type BatchDraft = std::result::Result<Issue, Vec<(String, String)>>;
+
+/// The drafts of a batch and the stated edges its graph implies.
+struct BatchDrafts {
+    drafts: Vec<BatchDraft>,
+    implied: Vec<ImpliedDependency>,
+}
+
+/// A batch's pre-validation problems with what creation would write.
+struct BatchPlan {
+    problems: Vec<BatchValidationProblem>,
+    drafts: Vec<BatchDraft>,
+    skipped: Vec<BatchSkippedEdge>,
+}
 
 /// The ids `context` derives for a batch of `count` created issues, in entry
 /// order.
@@ -737,7 +868,7 @@ mod tests {
             },
         );
         let defs = vec![def("a", &[]), def("a", &[])];
-        let problems = exec.issues().collect_batch_problems(&defs).unwrap();
+        let problems = exec.issues().plan_batch(&defs).unwrap().problems;
         assert!(problems
             .iter()
             .any(|p| matches!(p, BatchValidationProblem::DuplicateKey { key } if key == "a")));
@@ -757,7 +888,7 @@ mod tests {
             },
         );
         let defs = vec![def("a", &["ghost"])];
-        let problems = exec.issues().collect_batch_problems(&defs).unwrap();
+        let problems = exec.issues().plan_batch(&defs).unwrap().problems;
         assert!(problems.iter().any(|p| matches!(
             p,
             BatchValidationProblem::UnknownDependency { key, missing }
@@ -783,7 +914,7 @@ mod tests {
         );
         let mut d = def("a", &[]);
         d.labels = vec!["NoColon".to_string()];
-        let problems = exec.issues().collect_batch_problems(&[d]).unwrap();
+        let problems = exec.issues().plan_batch(&[d]).unwrap().problems;
         assert!(problems.iter().any(
             |p| matches!(p, BatchValidationProblem::WriteValidation { key, .. } if key == "a")
         ));
@@ -813,7 +944,7 @@ mod tests {
         let mut d = def("bad", &[]);
         d.r#type = Some(taxonomy.type_at_level(4).to_string());
         d.labels = vec![format!("type:{}", taxonomy.type_at_level(3))];
-        let problems = exec.issues().collect_batch_problems(&[d]).unwrap();
+        let problems = exec.issues().plan_batch(&[d]).unwrap().problems;
         assert!(problems.iter().any(
             |p| matches!(p, BatchValidationProblem::WriteValidation { key, .. } if key == "bad")
         ));
@@ -834,7 +965,7 @@ mod tests {
         );
         let mut d = def("a", &[]);
         d.gates = vec!["nonexistent-gate".parse().unwrap()];
-        let problems = exec.issues().collect_batch_problems(&[d]).unwrap();
+        let problems = exec.issues().plan_batch(&[d]).unwrap().problems;
         assert!(problems
             .iter()
             .any(|p| matches!(p, BatchValidationProblem::UnknownGate { .. })));
@@ -857,7 +988,7 @@ mod tests {
         );
         let mut d = def("a", &[]);
         d.r#type = Some("widget".to_string());
-        let problems = exec.issues().collect_batch_problems(&[d]).unwrap();
+        let problems = exec.issues().plan_batch(&[d]).unwrap().problems;
         assert!(problems.iter().any(
             |p| matches!(p, BatchValidationProblem::UnknownType { value, .. } if value == "widget")
         ));
@@ -877,11 +1008,7 @@ mod tests {
             },
         );
         let defs = vec![def("a", &["b"]), def("b", &[])];
-        assert!(exec
-            .issues()
-            .collect_batch_problems(&defs)
-            .unwrap()
-            .is_empty());
+        assert!(exec.issues().plan_batch(&defs).unwrap().problems.is_empty());
     }
 
     #[test]
@@ -911,6 +1038,110 @@ mod tests {
     }
 
     #[test]
+    fn test_batch_create_from_json_leaves_unwritten_an_edge_a_later_entry_path_implies() {
+        let config = format!(
+            "[worktree]\nenforce_leases = \"off\"\n\n{}",
+            crate::test_taxonomy::test_taxonomy().config_fragment()
+        );
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            InMemoryStorage::new(),
+            crate::commands::test_helpers::MemoryDeclarations {
+                config: Some(&config),
+                ..Default::default()
+            },
+        );
+        let defs = vec![def("a", &["c", "b"]), def("b", &["c"]), def("c", &[])];
+
+        let outcome = exec.issues().batch_create_from_json(defs).unwrap();
+
+        let ids = outcome.as_map();
+        let stored = exec.storage().load_issue(&ids["a"]).unwrap().dependencies;
+        assert_eq!(stored, vec![ids["b"].clone()]);
+        assert_eq!(
+            outcome.skipped,
+            vec![BatchSkippedEdge {
+                from: "a".into(),
+                to: "c".into(),
+                reason: "implied by a → b → c".into(),
+            }]
+        );
+    }
+
+    #[test]
+    fn test_plan_batch_skipped_paths_are_independent_of_the_generated_ids() {
+        let config = format!(
+            "[worktree]\nenforce_leases = \"off\"\n\n{}",
+            crate::test_taxonomy::test_taxonomy().config_fragment()
+        );
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            InMemoryStorage::new(),
+            crate::commands::test_helpers::MemoryDeclarations {
+                config: Some(&config),
+                ..Default::default()
+            },
+        );
+        let defs = vec![
+            def("top", &["base", "left", "right"]),
+            def("left", &["base"]),
+            def("right", &["base"]),
+            def("base", &[]),
+        ];
+        let ascending = batch_issue_ids(&crate::repository_state::MutationContext::preview(), 4);
+        let mut descending = ascending.clone();
+        descending.reverse();
+
+        let skipped = |ids: &[IssueId]| {
+            exec.issues()
+                .plan_batch_with_ids(&defs, ids)
+                .unwrap()
+                .skipped
+        };
+
+        let by_ascending_ids = skipped(&ascending);
+        assert_eq!(by_ascending_ids.len(), 1);
+        assert_eq!(by_ascending_ids, skipped(&descending));
+    }
+
+    #[test]
+    fn test_batch_create_from_json_without_redundant_edges_stores_exactly_the_stated_edges() {
+        let config = format!(
+            "[worktree]\nenforce_leases = \"off\"\n\n{}",
+            crate::test_taxonomy::test_taxonomy().config_fragment()
+        );
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            InMemoryStorage::new(),
+            crate::commands::test_helpers::MemoryDeclarations {
+                config: Some(&config),
+                ..Default::default()
+            },
+        );
+        let defs = vec![
+            def("top", &["left", "right"]),
+            def("left", &["base"]),
+            def("right", &["base"]),
+            def("base", &[]),
+        ];
+
+        let outcome = exec.issues().batch_create_from_json(defs).unwrap();
+
+        let ids = outcome.as_map();
+        let stored = |key: &str| {
+            let mut dependencies = exec.storage().load_issue(&ids[key]).unwrap().dependencies;
+            dependencies.sort();
+            dependencies
+        };
+        let expected = |keys: &[&str]| {
+            let mut ids: Vec<_> = keys.iter().map(|key| ids[*key].clone()).collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(stored("top"), expected(&["left", "right"]));
+        assert_eq!(stored("left"), expected(&["base"]));
+        assert_eq!(stored("right"), expected(&["base"]));
+        assert!(outcome.skipped.is_empty());
+    }
+
+    #[test]
     fn test_validate_batch_from_json_has_no_issue_or_event_side_effects() {
         let config = format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
@@ -935,6 +1166,7 @@ mod tests {
                 issue_count: 2,
                 dependency_count: 1,
                 keys: vec!["spec".into(), "impl".into()],
+                skipped: Vec::new(),
             }
         );
         assert!(exec.storage().list_issues().unwrap().is_empty());
@@ -1001,8 +1233,9 @@ mod tests {
                 },
             )
             .issues()
-            .collect_batch_problems(&case.issues)
+            .plan_batch(&case.issues)
             .unwrap()
+            .problems
             .into_iter()
             .filter_map(|problem| match problem {
                 BatchValidationProblem::DuplicateKey { .. } => Some("duplicate-key"),
@@ -1177,5 +1410,29 @@ mod tests {
             .to_string();
         assert!(cycle.contains("cycle") && cycle.contains('a') && cycle.contains('b'));
         assert_eq!(exec.storage().list_issues().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn test_batch_create_from_json_cycle_beside_a_redundant_edge_creates_nothing() {
+        let config = format!(
+            "[worktree]\nenforce_leases = \"off\"\n\n{}",
+            crate::test_taxonomy::test_taxonomy().config_fragment()
+        );
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            InMemoryStorage::new(),
+            crate::commands::test_helpers::MemoryDeclarations {
+                config: Some(&config),
+                ..Default::default()
+            },
+        );
+        let defs = vec![def("a", &["b", "c"]), def("b", &["c"]), def("c", &["a"])];
+
+        let err = exec.issues().batch_create_from_json(defs).unwrap_err();
+
+        let problems = &err.downcast_ref::<BatchValidationError>().unwrap().problems;
+        assert!(problems
+            .iter()
+            .any(|problem| matches!(problem, BatchValidationProblem::Cycle { .. })));
+        assert!(exec.storage().list_issues().unwrap().is_empty());
     }
 }

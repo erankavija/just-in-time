@@ -525,3 +525,67 @@ fn test_batch_create_rejects_an_entry_slug_that_is_not_lowercase_kebab_and_creat
     );
     assert_eq!(count_issues(&temp), 0);
 }
+
+const IMPLIED_EDGE_MANIFEST: &str = r#"[
+  {"key":"a","title":"A","depends_on":["c","b"]},
+  {"key":"b","title":"B","depends_on":["c"]},
+  {"key":"c","title":"C"}
+]"#;
+
+#[test]
+fn test_batch_create_reports_skipped_edges_in_human_and_json_output_for_dry_run_and_creation() {
+    let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
+    let temp = JitCli::with_repository(taxonomy.temp);
+    let file = write_batch(&temp, IMPLIED_EDGE_MANIFEST);
+    let path = file.to_str().unwrap();
+    let expected = serde_json::json!([
+        {"from": "a", "to": "c", "reason": "implied by a → b → c"}
+    ]);
+
+    let dry_json = temp
+        .run_json(["issue", "batch-create", "--from-json", path, "--dry-run"])
+        .unwrap();
+    let dry_human = temp
+        .run(["issue", "batch-create", "--from-json", path, "--dry-run"])
+        .unwrap();
+    let created_human = temp
+        .run(["issue", "batch-create", "--from-json", path])
+        .unwrap();
+    let created_json = temp
+        .run_json(["issue", "batch-create", "--from-json", path])
+        .unwrap();
+
+    assert_eq!(dry_json["skipped"], expected);
+    assert_eq!(created_json["skipped"], expected);
+    for human in [dry_human, created_human] {
+        assert!(human.contains("Skipped (1):"), "{human}");
+        assert!(human.contains("a → c: implied by a → b → c"), "{human}");
+    }
+}
+
+#[test]
+fn test_batch_create_cycle_with_a_redundant_edge_exits_invalid_argument_naming_the_cycle() {
+    let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
+    let temp = JitCli::with_repository(taxonomy.temp);
+    let file = write_batch(
+        &temp,
+        r#"[
+          {"key":"a","title":"A","depends_on":["b","c"]},
+          {"key":"b","title":"B","depends_on":["c"]},
+          {"key":"c","title":"C","depends_on":["a"]}
+        ]"#,
+    );
+
+    let output = temp
+        .command([
+            "issue",
+            "batch-create",
+            "--from-json",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("cycle"));
+}
