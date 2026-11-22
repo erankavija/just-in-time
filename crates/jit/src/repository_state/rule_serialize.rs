@@ -174,12 +174,9 @@ fn render_rule(
         toml_basic_string(rule.severity.as_str())
     ));
     out.push_str(&format!("enforce = {}\n", rule.enforce));
-    // The schema-file stem is derived from the rule's ORIGIN-qualified identity
-    // (`<origin>:<name>`) rather than the bare (now colon-free) `name`, so a
-    // built-in rule keeps its historical `<origin>-<name>.json` schema file
-    // name — origin `default` + name `label-format` still yields
-    // `default-label-format.json` — even though `name` itself no longer
-    // carries an embedded origin prefix.
+    // The schema-file stem derives from the origin-qualified identity
+    // `<origin>:<name>`: origin `default` with name `label-format` yields
+    // `default-label-format.json`.
     let schema_identity = match &rule.origin {
         Some(origin) => format!("{origin}:{}", rule.name),
         None => rule.name.clone(),
@@ -388,7 +385,7 @@ fn render_assertion(
     })
 }
 
-/// Preserve authored keys and their historical alphabetical ordering.
+/// Preserve authored keys in alphabetical order.
 fn render_label_coverage(config: &LabelCoverageConfig) -> String {
     let string = |value: &Option<String>| value.as_deref().map(toml_edit::Value::from);
     let fields = [
@@ -636,9 +633,7 @@ mod tests {
         // REQ-03: the rule's `origin` round-trips too.
         assert_eq!(canonical[0].origin.as_deref(), Some("default"));
         assert_round_trips(&set);
-        // The schema file is materialized under its ORIGIN-qualified stem, so a
-        // fresh `jit init` reproduces the historical `default-label-format.json`
-        // file name even though `name` itself is now colon-free.
+        // The schema file is materialized under its origin-qualified stem.
         let out = serialize_ruleset(&set).unwrap();
         assert!(out
             .schema_files

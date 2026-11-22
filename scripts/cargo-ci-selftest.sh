@@ -875,7 +875,7 @@ run_gate() { # run_gate <repo> <output-file> [VAR=value ...]
   run_gate_script "$gate" "$repo" "$out" "$@"
 }
 
-# The removed merge guard's command, run over the same tree.
+# A build-only check, run over the same tree.
 build_only_passes() { # build_only_passes <repo>
   (
     cd "$1" || exit 3

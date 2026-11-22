@@ -924,9 +924,8 @@ mod tests {
     fn test_collect_problems_duplicate_type_label_via_write_validation() {
         // The `type` field plus an explicit `type:*` label yields two `type:`
         // labels, which write-time namespace-uniqueness validation rejects
-        // (`namespace-unique-type`, origin = "default"). This is the
-        // write-time-only violation that previously slipped past the batch's
-        // validation report.
+        // (`namespace-unique-type`, origin = "default"), a write-time-only
+        // violation the batch's validation report must include.
         let config = format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
             crate::test_taxonomy::test_taxonomy().config_fragment()

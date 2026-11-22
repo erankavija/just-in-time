@@ -278,9 +278,6 @@ pub fn with_dispatch_mutation_annotation<T>(
 
 /// Maximum capture/apply attempts before a mutation session is reported
 /// non-convergent.
-///
-/// The single home of the retry bound that command retry loops previously
-/// copied as the literal `8`.
 const MUTATION_SESSION_RETRY_LIMIT: usize = 8;
 
 /// Byte ceiling on the repository image one command captures.
@@ -289,9 +286,8 @@ pub(super) const CAPTURE_MAX_BYTES: u64 = 512 * 1024 * 1024;
 /// Terminal error for a mutation session that keeps losing its capture/apply
 /// race.
 ///
-/// Replaces the bespoke "did not converge after repeated conflicts" bails: it
-/// names the operation and the number of attempts made, and maps to the generic
-/// exit code through a single arm in `output::failure::classify`.
+/// It names the operation and the number of attempts made, and maps to the
+/// generic exit code through a single arm in `output::failure::classify`.
 #[derive(Debug, thiserror::Error)]
 #[error("{operation} did not converge after {attempts} capture conflicts")]
 pub struct MutationSessionExhausted {

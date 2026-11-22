@@ -681,9 +681,8 @@ fn test_enforce_at_done_rule_blocks_gated_auto_done_path() {
 
 #[test]
 fn test_state_update_enforces_non_terminal_arm_transition() {
-    // M3: the `_` arm (e.g. ready -> in_progress) previously skipped graph
-    // enforcement. An enforcing rule scoped to the in_progress state must now
-    // block this state-only transition too.
+    // An enforcing rule scoped to the in_progress state blocks a state-only
+    // transition such as ready -> in_progress.
     let rules = r#"
 [[rules]]
 name = "inprogress-needs-design-dep"
@@ -714,9 +713,8 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
 #[test]
 fn test_state_update_enforces_explicit_gated_transition() {
-    // The explicit `--state gated` arm previously saved and returned before
-    // graph enforcement, so a `state = "gated"` enforce rule was bypassable.
-    // It must now block before anything persists.
+    // A `state = "gated"` enforce rule blocks an explicit `--state gated`
+    // transition before anything persists.
     let rules = r#"
 [[rules]]
 name = "gated-needs-design-dep"

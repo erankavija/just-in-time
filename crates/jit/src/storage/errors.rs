@@ -6,9 +6,7 @@
 //! [`JsonFileStorage`]) return the SAME typed error at their not-found origins,
 //! so the CLI reaches a uniform, downcastable error regardless of backend.
 //!
-//! Each `Display` impl reproduces the originating phrasing verbatim, so wrapping
-//! a previously-stringly error in a typed variant does not change user-facing
-//! output.
+//! Each `Display` impl reproduces the originating phrasing verbatim.
 //!
 //! [`InMemoryStorage`]: crate::storage::InMemoryStorage
 //! [`JsonFileStorage`]: crate::storage::JsonFileStorage

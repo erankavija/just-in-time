@@ -735,9 +735,8 @@ impl schemars::JsonSchema for ProjectionKinds {
 
 /// One generic documentation projection declared as `[projection.<name>]`.
 ///
-/// Replaces the bespoke per-projection tables: any addressable item kind renders
-/// into a documentation target through this one shape, driven by the single
-/// `jit project render` command. Fields:
+/// Any addressable item kind renders into a documentation target through this
+/// one shape, driven by the single `jit project render` command. Fields:
 ///
 /// - `kind` — the [`ProjectionKinds`] to render (one name, or an array).
 /// - `mode` — [`ProjectionMode`]: a whole separate file, or a delimited region

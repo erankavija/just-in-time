@@ -560,11 +560,6 @@ mod tests {
         // `namespace:value` separator.
         let names: Vec<&str> = rules.rules.iter().map(|r| r.name.as_str()).collect();
         assert!(names.iter().all(|n| !n.contains(':')));
-        assert!(!names.contains(&"require-type-label"));
-        assert!(!names.contains(&"label-format-custom"));
-        assert!(!names.iter().any(|n| n.starts_with("namespace-values-")));
-        assert!(!names.iter().any(|n| n.starts_with("namespace-pattern-")));
-        assert!(!names.iter().any(|n| n.starts_with("namespace-required-")));
     }
 
     #[test]

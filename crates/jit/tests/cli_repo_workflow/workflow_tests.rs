@@ -365,7 +365,7 @@ fn test_short_hash_with_json_flag() {
         .unwrap();
     let short_hash = &full_id[..8];
 
-    // Test update with short hash and --json (previously broken)
+    // Update with short hash and --json
     let output = cli
         .command([
             "issue",

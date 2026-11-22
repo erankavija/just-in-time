@@ -262,7 +262,7 @@ mod tests {
     #[test]
     fn test_advisory_invariant_with_no_binding_is_clean() {
         // An advisory invariant with no enforced-by has no binding to dangle, and
-        // unclaimed rules are no longer drift, so the result is clean.
+        // an unclaimed rule is not drift, so the result is clean.
         let r = reg(
             "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\nkind = \"advisory\"\n",
         );

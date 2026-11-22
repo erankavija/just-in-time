@@ -696,8 +696,8 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         return ErrorCode::GenericError;
     }
 
-    // No typed classifier matched: a genuinely-unknown error keeps the historical
-    // default exit code. Every condition the CLI deliberately distinguishes is
+    // No typed classifier matched: a genuinely-unknown error takes the generic
+    // exit code. Every condition the CLI deliberately distinguishes is
     // classified by a typed downcast above; classification is never driven by
     // matching against a human-readable error string.
     ErrorCode::GenericError

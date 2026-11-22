@@ -83,7 +83,6 @@ fn test_bulk_update_add_labels() {
 
     // Parse JSON response
     let json: serde_json::Value = serde_json::from_str(&stdout).unwrap();
-    // success field removed
 
     let summary = &json["summary"];
     assert_eq!(summary["total_matched"].as_u64().unwrap(), 2); // 2 tasks

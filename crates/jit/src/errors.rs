@@ -93,11 +93,10 @@ impl std::error::Error for ActionableError {}
 /// A user-supplied argument or configuration value that failed to parse or
 /// validate.
 ///
-/// This is the shared typed carrier for "invalid argument" conditions that were
-/// previously raised as bare `anyhow!("Invalid ...")` strings. It carries the
-/// original human-readable message so `Display` is byte-for-byte unchanged from
-/// the old form; the CLI downcasts to this type to classify the failure as an
-/// invalid-argument condition (exit code `2`) without scanning the message text.
+/// This is the shared typed carrier for "invalid argument" conditions. `Display`
+/// renders the human-readable message verbatim; the CLI downcasts to this type
+/// to classify the failure as an invalid-argument condition (exit code `2`)
+/// without scanning the message text.
 ///
 /// Use [`InvalidArgumentError::new`] at every origin whose error message the CLI
 /// maps to exit code `2` (enum `FromStr` parse failures, config parse failures,
@@ -232,14 +231,10 @@ impl AlreadyExistsError {
 ///
 /// Deletion is a destructive, discouraged operation (Phase 3 safety): the
 /// caller's process environment must set `JIT_ALLOW_DELETION=1` or the delete
-/// is refused before anything is written (jit:0daba57d). Refusing used to
-/// `anyhow::bail!` a plain string, which fell through the failure classifier to
-/// the generic-error code; a caller checking for `exit 0` (or treating any
-/// nonzero as equivalent) had no reliable way to branch on the refusal. This
-/// typed wrapper is downcastable in `output::failure::classify` (→
-/// `ExitCode::InvalidArgument`, exit `2`) and renders as `DELETION_NOT_CONFIRMED`
-/// under `--json`, so both output modes let a script distinguish "refused" from
-/// "deleted" reliably.
+/// is refused before anything is written (jit:0daba57d). This typed wrapper is
+/// downcastable in `output::failure::classify` (→ `ExitCode::InvalidArgument`,
+/// exit `2`) and renders as `DELETION_NOT_CONFIRMED` under `--json`, so both
+/// output modes let a script distinguish "refused" from "deleted" reliably.
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{message}")]
 pub struct DeletionNotConfirmedError {

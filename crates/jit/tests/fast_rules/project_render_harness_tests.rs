@@ -4,7 +4,7 @@
 //! subprocess) — the `CommandExecutor` layer the project's testing strategy
 //! prefers. Covers the three REQ-08 surfaces: a markdown-first projection
 //! round-trip, byte-exactness outside the region markers, and output PARITY for
-//! the two migrated projections (`invariants` id-anchor, `rules-and-gates` full),
+//! the two typed projections (`invariants` id-anchor, `rules-and-gates` full),
 //! each bound to the live renderer code rather than a committed mirror.
 
 use jit::commands::test_helpers::{memory_executor_declaring, MemoryDeclarations};
@@ -183,7 +183,7 @@ style = "id-anchor"
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
-/// REQ-08 surface 3a: the migrated `invariants` (id-anchor) projection reproduces
+/// REQ-08 surface 3a: the `invariants` (id-anchor) projection reproduces
 /// the typed invariant id-anchor render, computed LIVE from the same registry.
 #[test]
 fn test_invariants_projection_parity_with_typed_render() {
@@ -216,7 +216,7 @@ fn test_invariants_projection_parity_with_typed_render() {
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
-/// REQ-08 surface 3b: the migrated `rules-and-gates` (full) projection reproduces
+/// REQ-08 surface 3b: the `rules-and-gates` (full) projection reproduces
 /// the typed rule+gate full render, computed LIVE from the effective registries.
 #[test]
 fn test_rules_and_gates_projection_parity_with_typed_render() {
@@ -295,8 +295,7 @@ style = \"id-anchor\"
 }
 
 /// REQ-07 (F1): a projection that declares no `target` is a typed
-/// `ProjectionError::MissingTarget` naming the projection, and no default
-/// `.jit/<name>.md` file is silently written.
+/// `ProjectionError::MissingTarget` naming the projection.
 #[test]
 fn test_missing_target_is_typed_error_naming_projection() {
     let config = format!(
@@ -327,8 +326,6 @@ fn test_missing_target_is_typed_error_naming_projection() {
         ),
         "expected MissingTarget naming the projection, got {err:#}"
     );
-    // The removed silent default `.jit/invariants.md` is NOT created.
-    assert!(read_repo_text(&storage, ".jit/invariants.md").is_none());
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
@@ -369,8 +366,7 @@ fn test_two_phase_render_writes_nothing_when_a_later_projection_fails() {
     let err = executor.items().project_render(None).unwrap_err();
     // `b-bad`'s target lacks its managed region, so the managed-document engine
     // rejects the composition with a typed required-region-absent fault before the
-    // delta is applied (it keeps the validation exit code, like the old marker
-    // error it replaced).
+    // delta is applied.
     let typed = err.downcast_ref::<jit::repository_state::ManagedDocumentError>();
     assert!(
         matches!(

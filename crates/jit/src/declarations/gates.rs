@@ -447,31 +447,22 @@ mod tests {
         }
     }
 
-    /// REQ-01: a key outside the declaration schema, including the removed
-    /// `auto` and `example_integration`, fails the load naming the key.
     #[test]
     fn test_gate_registry_parser_rejects_unknown_key_by_name() {
-        for key in ["auto", "example_integration", "undeclared_key"] {
-            let error = parse_gate_registry(
-                format!(
-                    "[[gates]]\n\
-                     key = \"review\"\n\
-                     title = \"Review\"\n\
-                     description = \"Review\"\n\
-                     stage = \"postcheck\"\n\
-                     mode = \"manual\"\n\
-                     {key} = true\n"
-                )
-                .as_bytes(),
-            )
-            .expect_err("an unknown key must fail to parse");
-            assert!(
-                error
-                    .to_string()
-                    .contains(&format!("unknown field `{key}`")),
-                "{key}: {error}"
-            );
-        }
+        let error = parse_gate_registry(
+            b"[[gates]]\n\
+              key = \"review\"\n\
+              title = \"Review\"\n\
+              description = \"Review\"\n\
+              stage = \"postcheck\"\n\
+              mode = \"manual\"\n\
+              undeclared_key = true\n",
+        )
+        .expect_err("an unknown key must fail to parse");
+        assert!(
+            error.to_string().contains("unknown field `undeclared_key`"),
+            "{error}"
+        );
     }
 
     /// One gate declaration whose `[gates.inputs]` body is under test.

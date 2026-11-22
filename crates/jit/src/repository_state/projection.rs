@@ -369,8 +369,7 @@ kind = "advisory"
 
     /// Parity oracle (REQ-08): the generic id-anchor row renderer reproduces the
     /// typed invariant id-anchor render, computed LIVE from the same registry —
-    /// two independent code paths, not a committed-doc mirror. This is what keeps
-    /// the migrated `invariants` projection byte-identical to its prior output.
+    /// two independent code paths, not a committed-doc mirror.
     #[test]
     fn test_render_id_anchor_rows_matches_typed_invariant_render() {
         let reg = registry_with_two();

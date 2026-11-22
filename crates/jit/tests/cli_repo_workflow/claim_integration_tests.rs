@@ -425,7 +425,6 @@ fn test_claim_acquire_json_output() {
     assert!(output.status.success());
 
     let json: Value = serde_json::from_slice(&output.stdout).unwrap();
-    // success field removed
     assert!(json["lease_id"].is_string());
     assert_eq!(json["issue_id"], issue_id);
     assert_eq!(json["ttl_secs"], 600);

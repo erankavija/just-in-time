@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-/// The rules folded into validation from removed commands.
+/// Rules `jit validate` reports as folded findings.
 const FOLDED_RULES: [&str; 2] = ["document-link", "gate-preset"];
 
 const CHECKER_GATES: &str = r#"[[gates]]

@@ -71,8 +71,7 @@ fn test_apply_plan_creates_bracket_nodes() {
     let epic = super::create_epic(&cli, "Auth epic");
 
     let out = cli.run_json(["apply", "plan", &epic]).unwrap();
-    let data = out.get("data").unwrap_or(&out);
-    let roles = &data["created_node_ids_by_role"];
+    let roles = &out["created_node_ids_by_role"];
     let planning_id = roles["planning"].as_str().expect("planning role id");
     let breakdown_id = roles["breakdown"].as_str().expect("breakdown role id");
 
@@ -80,7 +79,6 @@ fn test_apply_plan_creates_bracket_nodes() {
     // engine actually created them, not just reported ids).
     let labels_of = |id: &str| -> Vec<String> {
         let issue = cli.run_json(["issue", "show", id]).unwrap();
-        let issue = issue.get("data").unwrap_or(&issue);
         issue
             .get("labels")
             .and_then(|l| l.as_array())
@@ -104,7 +102,6 @@ fn test_apply_plan_creates_bracket_nodes() {
 
     // The container now depends on the breakdown node (the C → B anchor edge).
     let container = cli.run_json(["issue", "show", &epic]).unwrap();
-    let container = container.get("data").unwrap_or(&container);
     // `issue show --json` expands each dependency into an object; read its `id`.
     let deps: Vec<String> = container
         .get("dependencies")
@@ -134,16 +131,15 @@ fn test_apply_plan_json_reports_template_and_created_nodes() {
     let epic = super::create_epic(&cli, "Auth epic");
 
     let out = cli.run_json(["apply", "plan", &epic]).unwrap();
-    let data = out.get("data").unwrap_or(&out);
 
     assert_eq!(
-        data["template"], "plan",
+        out["template"], "plan",
         "JSON result must name the applied template, got: {out}"
     );
 
     // The container anchor was auto-bound to the positional <epic>.
     assert_eq!(
-        data["anchor_bindings"]["container"]
+        out["anchor_bindings"]["container"]
             .as_str()
             .map(str::to_string),
         Some(epic.clone()),
@@ -151,7 +147,7 @@ fn test_apply_plan_json_reports_template_and_created_nodes() {
     );
 
     // created_node_ids_by_role names both bracket roles with non-empty ids.
-    let roles = &data["created_node_ids_by_role"];
+    let roles = &out["created_node_ids_by_role"];
     let planning = roles["planning"].as_str().expect("planning role id");
     let breakdown = roles["breakdown"].as_str().expect("breakdown role id");
     assert!(!planning.is_empty(), "planning node id must be non-empty");
@@ -182,11 +178,10 @@ fn test_apply_with_explicit_container_anchor_creates_bracket() {
             &format!("container={epic}"),
         ])
         .unwrap();
-    let data = out.get("data").unwrap_or(&out);
 
     // The explicit binding is reflected back in the result.
     assert_eq!(
-        data["anchor_bindings"]["container"]
+        out["anchor_bindings"]["container"]
             .as_str()
             .map(str::to_string),
         Some(epic.clone()),
@@ -194,7 +189,7 @@ fn test_apply_with_explicit_container_anchor_creates_bracket() {
     );
 
     // Both bracket roles were created with non-empty, distinct ids.
-    let roles = &data["created_node_ids_by_role"];
+    let roles = &out["created_node_ids_by_role"];
     let planning_id = roles["planning"].as_str().expect("planning role id");
     let breakdown_id = roles["breakdown"].as_str().expect("breakdown role id");
     assert_ne!(
@@ -206,7 +201,6 @@ fn test_apply_with_explicit_container_anchor_creates_bracket() {
     // objects; pull each `id`).
     let dep_ids = |id: &str| -> Vec<String> {
         let issue = cli.run_json(["issue", "show", id]).unwrap();
-        let issue = issue.get("data").unwrap_or(&issue);
         issue
             .get("dependencies")
             .and_then(|d| d.as_array())

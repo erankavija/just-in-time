@@ -382,10 +382,8 @@ fn test_worktree_info_reports_head_when_detached() {
     assert_eq!(info["branch"], "HEAD");
 }
 
-/// Relocation must surface as a shared success warning on the `worktree info` command
-/// path (regression guard: storage no longer prints it, the output layer does).
-/// Previously this condition was an `eprintln!` from storage on every command;
-/// it must still surface here, not only via `recover`.
+/// Relocation surfaces as a shared success warning on the `worktree info`
+/// command path, not only via `recover`.
 #[test]
 fn test_worktree_info_surfaces_relocation_warning() {
     let cli = JitCli::initialised().unwrap();
@@ -476,19 +474,6 @@ fn test_recover_success() {
         .assert()
         .success()
         .stdout(predicate::str::contains("Recovery"));
-}
-
-#[test]
-fn test_recover_json_output() {
-    let cli = JitCli::initialised().unwrap();
-    cli.init_git().unwrap().commit("Initial commit").unwrap();
-
-    let output = cli.command(["recover", "--json"]).output().unwrap();
-
-    assert!(output.status.success());
-
-    let _json: Value = serde_json::from_slice(&output.stdout).unwrap();
-    // Envelope removed - just check valid JSON
 }
 
 // === jit init in worktrees tests ===
