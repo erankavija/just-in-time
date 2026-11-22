@@ -589,9 +589,9 @@ one that adds it (D-18).
   in-repository layout (D-1) keeps `<common dir>/jit/` of its checkout, and a
   data root outside every repository keeps that of the code repository holding
   the invocation, each with its identity rules. jit never reads the old
-  location and contains no migration code; the separate-store guide gives
-  adopters a manual procedure that moves leases, the claim sequence and the
-  claim log; each checkout receives a new identity on first use.
+  location and contains no migration code. Claims state left in the old
+  location is abandoned, and agents re-acquire their leases. Each checkout
+  receives a new identity on first use.
 - **Rejected:** Keeping the control plane in the code repository's `.git/jit/`,
   the reported defect: jit writes its lock state into a repository whose
   history it never owns. The store repository's `.git/jit/`, which still writes

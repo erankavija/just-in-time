@@ -2,9 +2,9 @@
 # Read by scripts/docs-check-policy-phrases.sh (M9 of `docs-mechanical`).
 #
 # Each `[[document]]` names one artifact and one topic in it. `require` must be
-# present, `forbid` absent — a rule this repository removed, which no presence
-# check can express — and `exactly_once` present exactly once, for a contract
-# whose shape is the assertion. `normalize = true` collapses whitespace runs on
+# present, `forbid` absent for a current prose constraint, and `exactly_once`
+# present exactly once for a contract whose shape is the assertion.
+# `normalize = true` collapses whitespace runs on
 # both sides, for a phrase the artifact may re-wrap; it is weaker than an exact
 # match. `section = { after, before }` narrows an entry to the text between two
 # markers, for a phrase whose placement is the assertion; a declared marker the
@@ -60,10 +60,6 @@ require = [
   "The wrapper transports the prompt and context and determines its checker exit code from the terminal verdict.",
   "jit parses and persists the structured findings block.",
 ]
-forbid = [
-  "parses the shared findings and verdict contract",
-  "parses the common verdict contract",
-]
 
 [[document]]
 path = "dev/index.md"
@@ -108,7 +104,6 @@ require = [
 path = "contrib/gates/ai-review.sh"
 topic = "advisory findings pass"
 require = ["passing verdict may include advisory findings"]
-forbid = ['Use "pass" with an empty findings array when there are none.']
 
 # --- packaged prose ----------------------------------------------------------
 
@@ -130,151 +125,31 @@ require = [
   "`jit profile apply --profile packages/jit-dogfood`",
   "[Repository Profiles](profiles.md)",
 ]
-forbid = ["does not expose a public profile-install command"]
-
-# --- the planning bracket's review placeholders ------------------------------
-# The bracket ships built-in review placeholders; a reader who follows the
-# superseded command-backed text configures a bracket that no longer exists.
-#
 
 [[document]]
 path = "docs/concepts/planning-bracket.md"
 topic = "review placeholders"
 require = ["placeholder"]
-forbid = [
-  "agent plan-quality gate",
-  "agent breakdown-review gate",
-  "agent (command-backed)",
-  "JIT_SRC=",
-]
 
 [[document]]
 path = "docs/how-to/adopt-planning-bracket.md"
 topic = "review placeholders"
 require = ["placeholder"]
-forbid = [
-  "agent plan-quality gate",
-  "agent breakdown-review gate",
-  "agent (command-backed)",
-  "JIT_SRC=",
-]
 
 [[document]]
 path = "docs/examples/sdd/config.toml"
 topic = "review placeholders"
 require = ["placeholder"]
-forbid = [
-  "agent plan-quality gate",
-  "agent breakdown-review gate",
-  "agent (command-backed)",
-  "JIT_SRC=",
-]
 
 [[document]]
 path = "docs/examples/research/config.toml"
 topic = "review placeholders"
 require = ["placeholder"]
-forbid = [
-  "agent plan-quality gate",
-  "agent breakdown-review gate",
-  "agent (command-backed)",
-  "JIT_SRC=",
-]
 
 [[document]]
 path = "docs/reference/cli-commands.md"
 topic = "review placeholders"
 require = ["placeholder"]
-forbid = [
-  "agent plan-quality gate",
-  "agent breakdown-review gate",
-  "agent (command-backed)",
-  "JIT_SRC=",
-]
-
-[[document]]
-path = ".jit/templates.toml"
-topic = "approval vocabulary"
-forbid = [
-  "Agent plan-quality review",
-  "approved plan",
-  "approved breakdown",
-  "breakdown approved",
-  "plan is approved",
-  "breakdown after plan approved",
-]
-
-[[document]]
-path = "docs/concepts/planning-bracket.md"
-topic = "approval vocabulary"
-forbid = [
-  "Agent plan-quality review",
-  "approved plan",
-  "approved breakdown",
-  "breakdown approved",
-  "plan is approved",
-  "breakdown after plan approved",
-]
-
-[[document]]
-path = "docs/how-to/adopt-planning-bracket.md"
-topic = "approval vocabulary"
-forbid = [
-  "Agent plan-quality review",
-  "approved plan",
-  "approved breakdown",
-  "breakdown approved",
-  "plan is approved",
-  "breakdown after plan approved",
-]
-
-[[document]]
-path = "docs/examples/sdd/templates.toml"
-topic = "approval vocabulary"
-forbid = [
-  "Agent plan-quality review",
-  "approved plan",
-  "approved breakdown",
-  "breakdown approved",
-  "plan is approved",
-  "breakdown after plan approved",
-]
-
-[[document]]
-path = "docs/examples/research/templates.toml"
-topic = "approval vocabulary"
-forbid = [
-  "Agent plan-quality review",
-  "approved plan",
-  "approved breakdown",
-  "breakdown approved",
-  "plan is approved",
-  "breakdown after plan approved",
-]
-
-[[document]]
-path = "docs/reference/cli-commands.md"
-topic = "approval vocabulary"
-forbid = [
-  "Agent plan-quality review",
-  "approved plan",
-  "approved breakdown",
-  "breakdown approved",
-  "plan is approved",
-  "breakdown after plan approved",
-]
-
-[[document]]
-path = "profiles/jit-dogfood/manifest.toml"
-topic = "approval vocabulary"
-forbid = [
-  "Agent plan-quality review",
-  "approved plan",
-  "approved breakdown",
-  "breakdown approved",
-  "plan is approved",
-  "breakdown after plan approved",
-]
 
 # --- review prompts bind recorded user decisions -----------------------------
 # Every AI review prompt carries the same binding sentence, so no review

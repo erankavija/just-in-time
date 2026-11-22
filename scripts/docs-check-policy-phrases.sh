@@ -3,11 +3,10 @@ set -euo pipefail
 
 # docs-check-policy-phrases — mechanical check M9 of `docs-mechanical`.
 #
-# In the contributor instructions, the gate prompts they drive, and the pages
-# documenting who owns the review contract, the wording is the policy: a phrase
-# that disappears and a superseded rule that returns are both invisible to a
-# link, projection or citation check. The manifest declares which literal is
-# load-bearing where; this file states no phrase and no path.
+# The manifest checks load-bearing wording and current prose constraints in
+# contributor instructions, review prompts and documentation. Its `forbid`
+# entries enforce current wording conventions; it does not catalog removed
+# rules or forms.
 #
 # Usage:
 #   docs-check-policy-phrases.sh [MANIFEST]   (no footprint: targets are
@@ -166,7 +165,7 @@ for path, topic, normalize, section, required, forbidden, once in documents:
         if needle(phrase) not in haystack
     ]
     findings += [
-        f"FORBIDDEN: {path} ({topic}): states {phrase!r}, which this policy removed"
+        f"FORBIDDEN: {path} ({topic}): states {phrase!r}, violating a current prose constraint"
         for phrase in forbidden
         if needle(phrase) in haystack
     ]

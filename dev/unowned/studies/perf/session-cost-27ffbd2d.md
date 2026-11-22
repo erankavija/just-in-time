@@ -7,8 +7,7 @@ cites its artifact path, command name, and statistic.
 > **Historical profile:** These measurements describe commit `27ffbd2d` before
 > the lock-hygiene change. Issue `fc744df6` resolved the sidecar finding on
 > 2026-07-24: current issue reads create no per-issue locks, the surviving lock
-> set is repository-scoped and constant in issue count, and `list_issues`
-> performs a one-time cleanup of legacy empty UUID sidecars.
+> set is repository-scoped and constant in issue count.
 
 ## Machine and corpus
 

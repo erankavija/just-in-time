@@ -103,7 +103,6 @@ binary it ships, so the packaged tree is the one the released commit declares.
 - [domain-agnostic-engine.md](architecture/domain-agnostic-engine.md) — classifying engine code as mechanism or instance
 - [web-ui-architecture.md](architecture/web-ui-architecture.md) — web UI design
 - [graph-filtering-architecture.md](architecture/graph-filtering-architecture.md) — graph query design
-- [cli-and-mcp-strategy.md](architecture/cli-and-mcp-strategy.md) — historical CLI and MCP integration strategy, superseded by @/charter/D-23
 
 ### Vision
 - [9db27a3a-charter.md](vision/9db27a3a-charter.md) — the v1.0 charter and its decision log

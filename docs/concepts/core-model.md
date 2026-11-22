@@ -1002,7 +1002,7 @@ jit issue update abc123 --remove-label "needs-review:true"
 # Remove multiple labels
 jit issue update abc123 \
   --remove-label "milestone:v0.9" \
-  --remove-label "component:legacy"
+  --remove-label "component:storage"
 ```
 
 ### Label Queries

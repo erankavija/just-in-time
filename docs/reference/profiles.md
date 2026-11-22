@@ -105,7 +105,7 @@ id = "base-workflow"
 version = ">=1.0.0, <2.0.0"
 
 [[incompatibility]]
-id = "legacy-workflow"
+id = "example-workflow"
 version = ">=1.0.0"
 
 [[variable]]
