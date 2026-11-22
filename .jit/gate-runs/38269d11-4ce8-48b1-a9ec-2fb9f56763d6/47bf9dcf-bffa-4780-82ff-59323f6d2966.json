@@ -1,0 +1,38 @@
+{
+  "branch": "worktree-agent-38269d11",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "6db139f36b14616950e507013920da912ace5e44",
+  "completed_at": "2026-11-22T13:03:56.300711900Z",
+  "duration_ms": 69965,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/reference/item-addresses.md",
+        "id": "F1",
+        "line": 176,
+        "origin": "issue-impact",
+        "severity": "low",
+        "summary": "Delete the redundant sentence beginning 'Each suggestion' and replace 'indexed item' with 'item' in the following sentence."
+      }
+    ],
+    "summary": "Failure cases are documented accurately and discoverably; one redundant passage violates the required concision policy.",
+    "verdict": "fail"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "38269d11-4ce8-48b1-a9ec-2fb9f56763d6",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "47bf9dcf-bffa-4780-82ff-59323f6d2966",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T13:02:46.334826330Z",
+  "status": "failed",
+  "stderr": "grep: /tmp/lead-worker-tmp/home/vkaskivuo/Projects/just-in-time/agent-38269d11/tmp.C3ucqQZKEA: binary file matches\n--- agent stderr (first 12 of 24335 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-38269d11\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a2035a-1ed3-7c33-b481-040eea392425\n--------\n--- 24323 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "This is a leaf: its configured type is at the maximum level, and the resolved hierarchy has no children. Attribution consists solely of commit `6db139f`, tagged `jit:38269d11`, inspected individually with rename detection.\n\nThe reference covers all changed failure cases in the appropriate location. Current source and debug-binary checks agree with the documented suggestions. One concision finding remains.\n\n1. **F1 — Low, blocking, issue-impact:** [docs/reference/item-addresses.md:176](/mnt/nvme/jit/agents/worktrees/agent-38269d11/docs/reference/item-addresses.md:176): “Each suggestion is the qualified id of an indexed item, so it resolves as given” repeats the preceding promise that suggestions resolve and adds unnecessary indexing mechanics. Delete this sentence. In the following sentence, replace “indexed item” with “item.” This is blocking under rubric item 4.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Failure cases are documented accurately and discoverably; one redundant passage violates the required concision policy.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"low\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Delete the redundant sentence beginning 'Each suggestion' and replace 'indexed item' with 'item' in the following sentence.\",\"file\":\"docs/reference/item-addresses.md\",\"line\":176}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
