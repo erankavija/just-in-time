@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "e730b1ab-4687-4743-8856-fa049491a2d5",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:57:35.894011666Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "7890c168-3b43-45af-8e32-ba6acc685355",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:59:14.635838669Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "f470b047-0eda-4f50-9400-40f1d5f6a48b",
+      "status": "failed",
+      "updated_at": "2026-11-22T17:00:05.706969777Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "cb19b0fd-7622-4765-9be7-f801150289bb",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:57:37.019826366Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "87866586-9512-4d30-8474-e83cad0f25df",
   "labels": [
     "type:task",
@@ -30,5 +55,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Gate runs without structured findings are described as a supported shape",
-  "updated_at": "2026-11-22T16:52:36.001377782Z"
+  "updated_at": "2026-11-22T17:00:05.706969777Z"
 }
