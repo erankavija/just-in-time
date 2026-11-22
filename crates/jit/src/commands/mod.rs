@@ -1842,14 +1842,6 @@ fn derive_field_update(
         mut events,
         local_outcomes,
     } = projected;
-    if label_utils::type_label_value(&issue.labels)
-        != label_utils::type_label_value(&original.labels)
-    {
-        crate::domain::issue_documents::validate_container_slug(
-            &issue,
-            &evidence.graph.declarations.config().templates,
-        )?;
-    }
     let mut changed_fields = Vec::new();
     if issue.title != original.title {
         changed_fields.push("title".to_string());
@@ -1917,6 +1909,17 @@ fn derive_field_update(
         {
             return Err(crate::errors::ValidationFailedError::new(finding.message.clone()).into());
         }
+    }
+
+    let original_types =
+        label_utils::type_label_values(&original.labels).collect::<std::collections::HashSet<_>>();
+    let updated_types =
+        label_utils::type_label_values(&issue.labels).collect::<std::collections::HashSet<_>>();
+    if updated_types != original_types {
+        crate::domain::issue_documents::validate_container_slug(
+            &issue,
+            &evidence.graph.declarations.config().templates,
+        )?;
     }
 
     let mut warnings = validation

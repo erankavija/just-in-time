@@ -641,16 +641,82 @@ mod tests {
         use crate::storage::{InMemoryStorage, IssueStore};
         use clap::Parser;
 
-        for remove_labels in [vec![], vec!["--remove-label", "type:action"]] {
+        let add = &["--label", "type:bundle"][..];
+        let replace = &["--remove-label", "type:action", "--label", "type:bundle"][..];
+        let set_type = &["--type", "bundle"][..];
+        for (name, unique, stored_types, single_edit, filtered_edit, error_marker) in [
+            (
+                "second type",
+                false,
+                vec!["action"],
+                add,
+                add,
+                Some("breakable type 'bundle'"),
+            ),
+            (
+                "unique second type",
+                true,
+                vec!["action"],
+                add,
+                add,
+                Some("namespace-unique-type"),
+            ),
+            (
+                "label replacement",
+                false,
+                vec!["action"],
+                replace,
+                replace,
+                Some("breakable type 'bundle'"),
+            ),
+            (
+                "unique label replacement",
+                true,
+                vec!["action"],
+                replace,
+                replace,
+                Some("breakable type 'bundle'"),
+            ),
+            (
+                "type replacement",
+                false,
+                vec!["action"],
+                set_type,
+                replace,
+                Some("breakable type 'bundle'"),
+            ),
+            (
+                "unique type replacement",
+                true,
+                vec!["action"],
+                set_type,
+                replace,
+                Some("breakable type 'bundle'"),
+            ),
+            (
+                "stored slugless container, unchanged types",
+                false,
+                vec!["action", "bundle"],
+                add,
+                add,
+                None,
+            ),
+        ] {
             let storage = InMemoryStorage::new();
+            let config = format!(
+                r#"[type_hierarchy]
+                types = {{ bundle = 1, action = 2 }}
+                [namespaces.type]
+                description = "Issue type"
+                unique = {unique}
+                [worktree]
+                enforce_leases = "off"
+                "#
+            );
             let executor = memory_executor_declaring(
                 storage.clone(),
                 MemoryDeclarations {
-                    config: Some(
-                        "[type_hierarchy]\ntypes = { bundle = 1, action = 2 }\n\
-                         [namespaces.type]\ndescription = \"Issue type\"\nunique = true\n\
-                         [worktree]\nenforce_leases = \"off\"\n",
-                    ),
+                    config: Some(&config),
                     templates: Some(
                         "[[template]]\nname = \"bracket\"\napplies_to = [\"bundle\"]\n\
                          [[template.nodes]]\nrole = \"work\"\ntype = \"action\"\n",
@@ -664,9 +730,14 @@ mod tests {
                 },
             );
             let mut refused = crate::test_utils::fixture_issue("Bare".into(), String::new());
-            refused.labels = vec!["type:action".into()];
+            refused.labels = stored_types
+                .into_iter()
+                .map(crate::labels::type_label)
+                .collect();
             refused.state = crate::domain::State::Ready;
-            refused.gates_required = vec!["precheck".parse().unwrap()];
+            if error_marker.is_some() {
+                refused.gates_required = vec!["precheck".parse().unwrap()];
+            }
             let mut accepted = crate::test_utils::fixture_issue("Named".into(), String::new());
             accepted.labels = vec!["type:bundle".into()];
             accepted.slug = Some("named".parse().unwrap());
@@ -679,20 +750,13 @@ mod tests {
                     quiet: false,
                 },
             };
-            let run = |selection: &[&str], out: &mut Vec<u8>| {
+            let run = |selection: &[&str], edit: &[&str], out: &mut Vec<u8>| {
                 let cli = crate::cli::Cli::try_parse_from(
                     ["jit", "issue", "update"]
                         .into_iter()
                         .chain(selection.iter().copied())
-                        .chain([
-                            "--label",
-                            "type:bundle",
-                            "--priority",
-                            "high",
-                            "--state",
-                            "in_progress",
-                        ])
-                        .chain(remove_labels.iter().copied()),
+                        .chain(["--priority", "high", "--state", "in_progress"])
+                        .chain(edit.iter().copied()),
                 )
                 .unwrap();
                 let Some(crate::cli::Commands::Issue(command)) = cli.command else {
@@ -702,28 +766,55 @@ mod tests {
             };
             let before = storage.repository_state().entries.clone();
 
-            let single_error = run(&[refused.id.as_str()], &mut Vec::new()).unwrap_err();
-            assert_eq!(storage.repository_state().entries, before);
-            let mut out = Vec::new();
-            run(&["--filter", "priority:normal"], &mut out).unwrap();
-            let result: serde_json::Value = serde_json::from_slice(&out).unwrap();
+            let single = run(&[refused.id.as_str()], single_edit, &mut Vec::new());
+            if let Some(marker) = error_marker {
+                let error = single.unwrap_err().to_string();
+                assert!(error.contains(marker), "{name}: {error}");
+                assert_eq!(storage.repository_state().entries, before, "{name}");
+                let mut out = Vec::new();
+                run(&["--filter", "priority:normal"], filtered_edit, &mut out).unwrap();
+                let result: serde_json::Value = serde_json::from_slice(&out).unwrap();
 
-            assert_eq!(
-                result["errors"],
-                serde_json::json!([[refused.id, single_error.to_string()]]),
-                "{remove_labels:?}"
-            );
-            assert_eq!(result["modified"], serde_json::json!([accepted.id]));
-            assert_eq!(storage.load_issue(&refused.id).unwrap(), refused);
+                assert_eq!(
+                    result["errors"],
+                    serde_json::json!([[refused.id, error]]),
+                    "{name}"
+                );
+                assert_eq!(
+                    result["modified"],
+                    serde_json::json!([accepted.id]),
+                    "{name}"
+                );
+                assert_eq!(storage.load_issue(&refused.id).unwrap(), refused, "{name}");
+                assert!(
+                    storage
+                        .read_events()
+                        .unwrap()
+                        .iter()
+                        .all(|event| event.issue_id() != Some(&refused.id)),
+                    "{name}"
+                );
+            } else {
+                single.unwrap();
+                let mut updated = storage.load_issue(&refused.id).unwrap();
+                assert_eq!(updated.labels, refused.labels);
+                assert!(updated.slug.is_none());
+                assert_eq!(updated.priority, Priority::High);
+                assert_eq!(updated.state, crate::domain::State::InProgress);
+                // Replay the same accepted change through the filtered path.
+                seed_issue(&storage, refused.clone());
+                let mut out = Vec::new();
+                run(&["--filter", "priority:normal"], filtered_edit, &mut out).unwrap();
+                let result: serde_json::Value = serde_json::from_slice(&out).unwrap();
+                assert_eq!(result["errors"], serde_json::json!([]));
+                let filtered = storage.load_issue(&refused.id).unwrap();
+                updated.updated_at = filtered.updated_at;
+                assert_eq!(filtered, updated);
+            }
             assert_eq!(
                 storage.load_issue(&accepted.id).unwrap().priority,
                 Priority::High
             );
-            assert!(storage
-                .read_events()
-                .unwrap()
-                .iter()
-                .all(|event| { event.issue_id() != Some(&refused.id) }));
         }
     }
 
