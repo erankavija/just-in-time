@@ -16,14 +16,42 @@
     "f93f5bc4-596e-45e1-840f-932ea63496e2"
   ],
   "description": "The canonical cutover removes accepted, tested, and documented superseded representations across the repository. An audit document records each site with its final disposition, the methods that found the sites, and every remaining occurrence of the cutover's watch words, checked against the merged result.\n\n## Background\n\n- The cutover's investigation (`.jit/docs/ae92b6fe-canonical-cutover/investigation.md`) inventories each site found before the work, with a proposed disposition and the method that found it: keyword sweep, serde-structure reading, parsing branches that accept two forms, a test-name and fixture sweep, web UI types read against the serializers, and a data scan of this repository's store.\n- The seed findings of the cutover are the two timestamp migration scripts, the superseded-shape tests in `crates/jit/src/domain/types.rs` and `crates/jit/src/storage/gate_runs.rs`, the full-id container-label test in `crates/jit/src/validation/graph.rs`, the planning-only bracket branch in `crates/jit/src/commands/template.rs`, and the backward-compatibility fixture wording in `crates/jit/src/commands/test_helpers.rs`.\n- Archived documents, excluded from the word sweep, are this repository's tracker store (issue descriptions in `.jit/issues`, issue documents under `.jit/docs`, `.jit/gate-runs`, and the append-only `.jit/events.jsonl`), `dev/unowned/archive`, and the raw logs in `dev/benchmarks`. Git history and the changelog are excluded as well.\n\n## Success Criteria\n\n- [hard] REQ-01: `.jit/docs/ae92b6fe-canonical-cutover/audit.md` lists each site in the Rust workspace, web UI, scripts, gate prompts, profile packages, and documentation that accepted, tested, or described a superseded representation, with its final disposition and the change that delivered it, and it covers each seed finding.\n- [hard] REQ-02: The audit states each method used and names the sites that methods other than the keyword sweep found.\n- [hard] REQ-03: The sweep for \"legacy\", \"backward compatibility\", and \"compatibility fallback\", re-run on the merged result outside the excluded classes, finds only occurrences that name a current, documented concept, and the audit lists each one with its reason.\n- [hard] REQ-04: A store scan on the merged result finds none of the following, and the audit records the count of each check: a gate-run record outside `verdicts/` that lacks `origin` or `evaluation_stability`, carries a key the writer does not emit, or is not byte-equal to writer output; a `.md` document reference without `format`; a `##`-or-deeper issue heading whose text, case-insensitively, ends in `criteria` or equals `definition of done`, other than `## Success Criteria`; a lifecycle timestamp absent where the field's rustdoc says current writers set it.\n- [hard] REQ-05: The store loads, and whole-repository validation passes on the merged result.\n",
-  "documents": [],
+  "documents": [
+    {
+      "commit": null,
+      "doc_type": null,
+      "format": "markdown",
+      "label": null,
+      "path": ".jit/docs/ae92b6fe-canonical-cutover/audit.md"
+    }
+  ],
+  "done_at": "2026-11-22T19:34:46.208971568Z",
   "first_ready_at": "2026-11-22T19:22:42.211108886Z",
   "gates_required": [
     "doc-review",
     "docs-mechanical",
     "repo-validate"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "doc-review": {
+      "run_id": "e6ece8cb-0150-4a0a-ba00-112052db6e24",
+      "status": "passed",
+      "updated_at": "2026-11-22T19:34:46.103468184Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "04d4103f-3447-4dba-b966-a1434426da52",
+      "status": "passed",
+      "updated_at": "2026-11-22T19:34:16.702986336Z",
+      "updated_by": "auto:executor"
+    },
+    "repo-validate": {
+      "run_id": "8b835925-9efe-4d68-a904-5038aba02b38",
+      "status": "passed",
+      "updated_at": "2026-11-22T19:34:15.592867381Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "f5c9711b-0f09-4771-b04d-9e03e9616d7c",
   "labels": [
     "type:task",
@@ -37,7 +65,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Canonical-cutover audit records each site's final disposition",
-  "updated_at": "2026-11-22T19:23:01.628254126Z"
+  "updated_at": "2026-11-22T19:34:46.208971568Z"
 }

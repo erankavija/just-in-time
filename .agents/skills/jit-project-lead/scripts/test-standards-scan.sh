@@ -68,9 +68,9 @@ UNMARK="$(mk "Unmarked criteria issue" $'A summary here.\n\n## Success Criteria\
 # 4. Embedded-id title + no Success Criteria -> TITLE-EMBEDDED-ID + SC-MISSING.
 BADTITLE="$(mk "abc1234/S0: embedded id title" "A description with no success criteria section." --force)"
 
-# 4b. An Acceptance Criteria heading is not the criteria section: SC-MISSING
+# 4b. A heading other than Success Criteria is not the criteria section: SC-MISSING
 #     fires and its bullets are never judged as criteria.
-ACCEPT="$(mk "Acceptance heading issue" $'A summary line.\n\n## Acceptance Criteria\n\n- Returns the value without any criticality marker.' --force)"
+NOTES_SECTION="$(mk "Notes heading issue" $'A summary line.\n\n## Notes\n\n- Returns the value without any criticality marker.' --force)"
 
 # 5. Bare-pronoun opening -> STANDALONE (judgment).
 STANDALONE="$(mk "Depends on outer context" $'It cannot be understood without the parent spec.\n\n## Success Criteria\n\n- [hard] REQ-01: Returns the completed result.' --force)"
@@ -171,8 +171,8 @@ if [[ "$(target_count "$GOOD")" -eq 0 ]]; then pass "clean issue (well-formed RE
 assert_present "unmarked criterion -> UNMARKED"                STD-CRIT-UNMARKED "$UNMARK"
 assert_present "embedded-id title -> TITLE-EMBEDDED-ID"        STD-TITLE-EMBEDDED-ID "$BADTITLE"
 assert_present "missing Success Criteria -> SC-MISSING"        STD-SC-MISSING "$BADTITLE"
-assert_present "Acceptance Criteria heading -> SC-MISSING"    STD-SC-MISSING "$ACCEPT"
-assert_absent  "Acceptance Criteria bullets not judged as criteria" STD-CRIT-UNMARKED "$ACCEPT"
+assert_present "Notes heading -> SC-MISSING"    STD-SC-MISSING "$NOTES_SECTION"
+assert_absent  "Notes bullets not judged as criteria" STD-CRIT-UNMARKED "$NOTES_SECTION"
 # Position-code title branch is `^`-anchored (lockstep with the fixer's strip).
 assert_present "leading position code -> TITLE-EMBEDDED-ID"    STD-TITLE-EMBEDDED-ID "$LEADPOS"
 assert_absent  "mid-title position code NOT flagged"          STD-TITLE-EMBEDDED-ID "$MIDPOS"
