@@ -8,6 +8,7 @@
   ],
   "description": "The content standards tell tooling to accept Acceptance Criteria and Definition of Done as criteria headings, two standards scripts do accept them, and 54 stored issues use `## Acceptance Criteria`. `## Success Criteria` becomes the one criteria heading in the standards, the tooling, the docs, and the store.\n\n## Background\n\n- `.jit/reference/content-standards.md` says tooling should accept lowercase `criteria` plus Acceptance Criteria and Definition of Done, and calls them legacy variants. The dogfood profile ships this file from that path as a live asset, so the path is its source.\n- The Rust document parser finds the criteria section by the `success_criteria` slug derived from heading text (`crates/jit/src/document/parser/markdown.rs`, `crates/jit/src/document/parser/xml.rs`) and maps no alternative heading.\n- `.agents/skills/jit-project-lead/scripts/standards-scan.sh` and `standards-fix.sh` both treat `acceptance criteria`, `definition of done`, and a bare `criteria` heading as the criteria section. Their self-tests, `test-standards-scan.sh` and `test-standards-fix.sh`, have no case for these headings.\n- `docs/concepts/core-model.md` lists \"Acceptance criteria\" as a part of an issue and shows an example body headed `## Acceptance Criteria`.\n- This repository's store holds 54 issues headed `## Acceptance Criteria`, 4 of them with lowercase `criteria`, all done. None is a container-label target, carries `[hard] REQ-` markers, or also has `## Success Criteria`.\n\n## Success Criteria\n\n- [hard] REQ-01: The content standards name `## Success Criteria` as the only criteria heading, and the paragraph on alternative headings is gone.\n- [hard] REQ-02: The standards scan and fix scripts recognise the criteria section by the Success Criteria heading alone, under the parser's slug rule, and each self-test has a case showing that an Acceptance Criteria heading does not count as the criteria section.\n- [hard] REQ-03: The core-model concept page names success criteria, and its example uses `## Success Criteria`.\n- [hard] REQ-04: No stored issue in this repository has a `##`-or-deeper issue heading whose text, case-insensitively, ends in `criteria` or equals `definition of done`, other than `## Success Criteria`, and each rewritten issue differs from its previous content only in that heading line.\n- [hard] REQ-05: No profile package ships a copy of the content standards that carries the alternative-heading rule.\n- [hard] REQ-06: The store loads, and whole-repository validation passes.\n\n## Notes\n\nStored records are rewritten by one-off tooling kept outside the repository, so no committed script converts stored data. The tooling reproduces the writer's serialization, so record fidelity holds on every rewritten file. It runs against this change's own worktree data root while no jit process writes to it, re-checks each file's bytes before replacing it, writes each file atomically (temporary file, then rename), and ends with whole-repository validation. Rewritten tracker files land apart from code changes, and only after a rebase onto current main with the tooling re-run for any record added since.\n",
   "documents": [],
+  "done_at": "2026-11-22T16:26:14.520464645Z",
   "first_ready_at": "2026-11-22T15:49:31.482818305Z",
   "gates_required": [
     "code-review",
@@ -17,7 +18,44 @@
     "standards-fix-test",
     "repo-validate"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "code-review": {
+      "run_id": "957309b2-5473-4634-b08e-832459b67fa2",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:25:09.644620412Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "04ec79dd-e3c3-4c73-ba29-ed9a927d0239",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:26:14.413245345Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "e9aa65ef-6bb0-445b-a31c-857e82a1492f",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:22:24.083569254Z",
+      "updated_by": "auto:executor"
+    },
+    "repo-validate": {
+      "run_id": "6e16ac01-6cb0-40f3-9ed2-8c994cd08c17",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:22:11.455843792Z",
+      "updated_by": "auto:executor"
+    },
+    "standards-fix-test": {
+      "run_id": "e3b7d6e6-f578-409b-af33-95964337b46c",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:22:22.865027064Z",
+      "updated_by": "auto:executor"
+    },
+    "standards-scan-test": {
+      "run_id": "f7a7e37b-ea1b-46cc-9246-7e2dfd0610eb",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:22:15.608884016Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "f3563b3c-c811-4412-97e3-dcd3b56e1f4b",
   "labels": [
     "type:task",
@@ -31,7 +69,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Success Criteria is the only criteria heading",
-  "updated_at": "2026-11-22T16:18:43.140306366Z"
+  "updated_at": "2026-11-22T16:26:14.520464645Z"
 }

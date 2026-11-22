@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-f3563b3c",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "2567706ce42f5b0f832688810966f85b8fa595f3",
+  "completed_at": "2026-11-22T16:25:09.638567078Z",
+  "duration_ms": 165401,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All six hard criteria are supported; no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "f3563b3c-c811-4412-97e3-dcd3b56e1f4b",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "957309b2-5473-4634-b08e-832459b67fa2",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:22:24.237290552Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:f3563b3c` — `71479ef1612c`, `2567706ce42f`; individual patches inspected\nPolicy sources: `AGENTS.md`; `.jit/reference/content-standards.md`\nResolved items: `.jit/invariants.toml` — `@/inv/canonical-cutover`, `@/inv/orthogonal-tests`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/essential-code-prose`, `@/inv/convention-convergence`, `@/inv/single-source-prose`, `@/inv/one-computation`; `.jit/gates.toml` — `@/gate/jit-validate`; issue `ae92b6fe` description — `@/issue/ae92b6fe/requirement/REQ-11`, `@/issue/ae92b6fe/requirement/REQ-12`, `@/issue/ae92b6fe/requirement/REQ-13`\nGate evidence: `docs-mechanical`, `standards-scan-test`, `standards-fix-test`, `repo-validate` passed (exit 0), each covering both commits per supplied ancestry; `doc-review` pending (exit none); current `code-review` pending (exit none)\nTruncation recovery: narrower reads recovered relevant self-test, plan, and investigation ranges; unrelated parent inventory excluded\n\nNo findings. All six hard criteria are supported by the current tree and recorded gate evidence. Each of the 55 rewritten records preserves every byte outside its changed heading; no noncanonical criteria headings remain in stored issue descriptions. The profile packages the updated standards directly from their authoritative path.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All six hard criteria are supported; no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
