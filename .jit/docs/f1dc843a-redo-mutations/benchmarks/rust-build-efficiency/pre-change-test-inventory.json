@@ -4383,7 +4383,7 @@
           "ignored": false
         },
         {
-          "name": "storage::claim_coordinator::tests::test_acquire_claim_writes_log_under_shared_jit_not_local_jit",
+          "name": "storage::claim_coordinator::tests::test_acquire_claim_writes_log_under_shared_jit",
           "ignored": false
         },
         {
