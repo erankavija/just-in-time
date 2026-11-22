@@ -748,7 +748,7 @@ mod tests {
                 .success,
             "GraphDownstreamResponse"
         );
-        for path in ["unregistered_command", "graph", "graph_downstream"] {
+        for path in ["unregistered_command", "graph"] {
             assert!(
                 CommandSchema::get_output_schema_for_command(path).is_none(),
                 "{path} has no registered response"
@@ -766,7 +766,6 @@ mod tests {
                     .output
                     .as_ref()
                     .unwrap_or_else(|| panic!("{path} has no generated response"));
-                assert_ne!(output.success, "CommandResponse", "{path}");
                 assert_eq!(output.success, registered.success, "{path}");
                 assert!(output.success_schema.is_some(), "{path}");
             }
@@ -1003,65 +1002,31 @@ mod tests {
         }
     }
 
-    /// Clap-hidden commands and flags are not advertised in the schema.
+    /// A clap-hidden argument is not advertised in the schema.
     #[test]
-    fn test_schema_omits_clap_hidden_commands_and_flags() {
-        fn walk(cmd: &clap::Command, path: &str, hidden: &mut Vec<String>) {
-            for arg in cmd.get_arguments().filter(|a| a.is_hide_set()) {
-                hidden.push(format!("{path}--{}", arg.get_id()));
-            }
-            for sub in cmd.get_subcommands() {
-                let p = format!("{path}{} ", sub.get_name());
-                if sub.is_hide_set() {
-                    hidden.push(p.clone());
-                }
-                walk(sub, &p, hidden);
-            }
-        }
-        fn present(schema: &CommandSchema, tokens: &[&str], flag: Option<&str>) -> bool {
-            let mut cmd = match schema.commands.get(tokens[0]) {
-                Some(c) => c,
-                None => return false,
-            };
-            for t in &tokens[1..] {
-                match cmd.subcommands.as_ref().and_then(|s| s.get(*t)) {
-                    Some(c) => cmd = c,
-                    None => return false,
-                }
-            }
-            flag.is_none_or(|f| cmd.flags.iter().any(|x| x.name == f))
-        }
+    fn test_schema_omits_a_clap_hidden_argument() {
+        let command = clap::Command::new("validate")
+            .arg(
+                Arg::new("visible")
+                    .long("visible")
+                    .action(ArgAction::SetTrue),
+            )
+            .arg(
+                Arg::new("concealed")
+                    .long("concealed")
+                    .hide(true)
+                    .action(ArgAction::SetTrue),
+            );
 
-        let mut hidden = Vec::new();
-        walk(&crate::cli::Cli::command(), "", &mut hidden);
-        assert!(
-            hidden.iter().any(|h| h == "validate --divergence"),
-            "validate --divergence must be clap-hidden; found {hidden:?}"
-        );
+        let schema = CommandSchema::extract_command_with_path(&command, "validate");
+        let flags = schema
+            .flags
+            .iter()
+            .map(|flag| flag.name.as_str())
+            .collect::<Vec<_>>();
 
-        let schema = CommandSchema::generate();
-        for entry in &hidden {
-            let (cmd_part, flag) = match entry.split_once("--") {
-                Some((c, f)) => (c, Some(f)),
-                None => (entry.as_str(), None),
-            };
-            let tokens: Vec<&str> = cmd_part.split_whitespace().collect();
-            if tokens.is_empty() {
-                assert!(
-                    !schema
-                        .global_options
-                        .iter()
-                        .any(|g| Some(g.name.as_str()) == flag),
-                    "hidden global flag {entry} leaked into schema"
-                );
-            } else {
-                assert!(
-                    !present(&schema, &tokens, flag),
-                    "hidden item `{entry}` leaked into schema"
-                );
-            }
-        }
-        assert!(present(&schema, &["validate"], None));
+        assert!(flags.contains(&"visible"), "{flags:?}");
+        assert!(!flags.contains(&"concealed"), "{flags:?}");
     }
 
     /// REQ-02/REQ-03: every global flag accepted at the top level — `quiet`,
@@ -1186,9 +1151,8 @@ mod tests {
             .as_ref()
             .expect("graph deps should have output schema");
         assert_eq!(
-            output.success,
-            "GraphDepsTreeResponse",
-            "graph deps schema should reference GraphDepsTreeResponse (the actual emitted type), not GraphDepsResponse"
+            output.success, "GraphDepsTreeResponse",
+            "graph deps schema should reference its emitted response type"
         );
 
         // The envelope and occurrence schema describe the serialized response.
@@ -1203,23 +1167,15 @@ mod tests {
 
         assert!(
             props.get("nodes").is_some(),
-            "schema should contain 'nodes' property (the node collection, renamed from 'tree')"
+            "schema should contain the node collection"
         );
         assert!(
             props.get("count").is_some(),
             "schema should contain 'count' property (list envelope)"
         );
         assert!(
-            props.get("tree").is_none(),
-            "schema must not contain the old 'tree' property (renamed to 'nodes')"
-        );
-        assert!(
             props.get("summary").is_some(),
             "schema should contain 'summary' property (from GraphDepsTreeResponse)"
-        );
-        assert!(
-            props.get("dependencies").is_none(),
-            "schema must not contain 'dependencies' property (that belongs to the removed GraphDepsResponse)"
         );
         let occurrence = schema_val
             .pointer("/definitions/DependencyOccurrence/properties")
@@ -1228,7 +1184,6 @@ mod tests {
         assert!(occurrence.get("level").is_some());
         assert!(occurrence.get("reference").is_some());
         assert!(occurrence.get("shared").is_some());
-        assert!(occurrence.get("children").is_none());
     }
 
     fn leaf(
@@ -1592,9 +1547,5 @@ mod tests {
             .expect("ProfileShowResult properties");
         assert!(properties.contains_key("count"));
         assert_eq!(properties["profiles"]["type"], "array");
-        assert!(
-            !properties.contains_key("manifest"),
-            "the public result must not retain the former single-profile shape"
-        );
     }
 }

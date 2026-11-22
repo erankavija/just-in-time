@@ -70,14 +70,6 @@ pub(super) fn selection_profile_results(
 /// A malformed `--profile` selector.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProfileSelectorError {
-    /// The selector spells a retired `id:` or `path:` tag.
-    #[error(
-        "invalid profile selector '{selector}': selectors are bare package directory paths; pass the directory itself, such as packages/<PROFILE_ID>"
-    )]
-    TaggedSelector {
-        /// User-supplied selector.
-        selector: String,
-    },
     /// The selector names no directory.
     #[error("invalid profile selector: the package directory path is empty")]
     EmptyPath,
@@ -88,10 +80,6 @@ pub enum ProfileSelectorError {
 pub fn parse_profile_selector(selector: &str) -> Result<PathBuf, ProfileSelectorError> {
     if selector.is_empty() {
         Err(ProfileSelectorError::EmptyPath)
-    } else if selector.starts_with("id:") || selector.starts_with("path:") {
-        Err(ProfileSelectorError::TaggedSelector {
-            selector: selector.to_string(),
-        })
     } else {
         Ok(PathBuf::from(selector))
     }
@@ -2113,21 +2101,6 @@ mod tests {
             parse_profile_selector("packages/workflow"),
             Ok(PathBuf::from("packages/workflow"))
         );
-    }
-
-    #[test]
-    fn test_profile_selector_parse_refuses_a_retired_tag_naming_the_bare_path_form() {
-        for selector in ["id:workflow", "path:packages/workflow", "path:"] {
-            let error = parse_profile_selector(selector).expect_err("a tagged selector is refused");
-            assert!(
-                matches!(&error, ProfileSelectorError::TaggedSelector { selector: given } if given == selector),
-                "{error}"
-            );
-            assert!(
-                error.to_string().contains("bare package directory path"),
-                "{error}"
-            );
-        }
     }
 
     #[test]

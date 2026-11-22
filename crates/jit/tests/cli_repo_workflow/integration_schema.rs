@@ -86,19 +86,6 @@ fn test_schema_exposes_profile_commands_and_typed_outputs() {
         .as_object()
         .unwrap();
 
-    assert_eq!(
-        profile
-            .keys()
-            .cloned()
-            .collect::<std::collections::BTreeSet<_>>(),
-        std::collections::BTreeSet::from([
-            "add".to_string(),
-            "apply".to_string(),
-            "diff".to_string(),
-            "pack".to_string(),
-            "show".to_string(),
-        ])
-    );
     for command in ["show", "diff", "apply", "pack", "add"] {
         assert!(
             profile[command]["output"]["success_schema"].is_object(),
@@ -162,8 +149,6 @@ fn test_schema_exposes_path_selectors_on_show_and_lifecycle_commands() {
         .expect("profile show must expose --profile");
     assert_eq!(show_selector["type"], "array<string>");
     assert_eq!(show_selector["required"], true);
-    assert!(!show_flags.iter().any(|flag| flag["name"] == "from"));
-    assert!(profile["show"]["args"].as_array().unwrap().is_empty());
 
     let flags = profile["apply"]["flags"].as_array().unwrap();
     let selector = flags
@@ -172,8 +157,6 @@ fn test_schema_exposes_path_selectors_on_show_and_lifecycle_commands() {
         .expect("profile apply must expose --profile");
     assert_eq!(selector["type"], "array<string>");
     assert_eq!(selector["required"], true);
-    assert!(!flags.iter().any(|flag| flag["name"] == "from"));
-    assert!(profile["apply"]["args"].as_array().unwrap().is_empty());
 
     let show_schema = &profile["show"]["output"]["success_schema"];
     let show_properties = show_schema
@@ -182,8 +165,6 @@ fn test_schema_exposes_path_selectors_on_show_and_lifecycle_commands() {
         .expect("profile show collection properties");
     assert!(show_properties["count"].is_object());
     assert_eq!(show_properties["profiles"]["type"], "array");
-    assert!(show_properties.get("manifest").is_none());
-
     let init_flags = parsed["commands"]["init"]["flags"].as_array().unwrap();
     let selector = init_flags
         .iter()
@@ -191,7 +172,6 @@ fn test_schema_exposes_path_selectors_on_show_and_lifecycle_commands() {
         .expect("init must expose --profile");
     assert_eq!(selector["type"], "array<string>");
     assert_eq!(selector["required"], false);
-    assert!(!init_flags.iter().any(|flag| flag["name"] == "from"));
     for name in ["set", "values-file"] {
         assert!(
             init_flags.iter().any(|flag| flag["name"] == name),

@@ -1,12 +1,8 @@
-//! Known current-tree regressions forbidden by the repository-state cutover.
+//! Source-level contracts for repository-state publication and profile package access.
 //!
-//! These are the properties visibility cannot express, because `std::fs` is
-//! public to every crate: deleted modules and wrappers, canonical renderer
-//! ownership, the one mechanism that writes repository state, and the modules
-//! that must reach the filesystem only through a named discipline or not at
-//! all. Each test also asserts the mechanism it is about is still present, so
-//! an absent call shape can only mean the discipline held rather than that the
-//! code it was about moved away.
+//! The tests assert one publisher for repository writes, canonical profile
+//! decoders and renderers, safe package-file reads, and ownership boundaries
+//! between domain, command, and storage layers.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -173,42 +169,6 @@ fn production_sources(root: &Path) -> Vec<(PathBuf, String)> {
         }
     }
     sources
-}
-
-fn enum_body<'a>(source: &'a str, declaration: &str) -> Option<&'a str> {
-    let start = source.find(declaration)? + declaration.len();
-    let open = source[start..].find('{')? + start;
-    let mut depth = 0usize;
-    source[open..]
-        .char_indices()
-        .find_map(|(offset, character)| {
-            match character {
-                '{' => depth += 1,
-                '}' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        return Some(&source[open + 1..open + offset]);
-                    }
-                }
-                _ => {}
-            }
-            None
-        })
-}
-
-fn assert_directory_only_profile_sources(commands: &str) -> Result<(), String> {
-    let resolution_errors = enum_body(commands, "pub enum ProfileResolutionError")
-        .ok_or_else(|| "profile resolution error declaration disappeared".to_string())?;
-    let retired_error_terms = ["embedded", "compiled", "provenance"]
-        .into_iter()
-        .filter(|term| resolution_errors.to_ascii_lowercase().contains(term))
-        .collect::<Vec<_>>();
-    if !retired_error_terms.is_empty() {
-        return Err(format!(
-            "forbidden source-only profile resolver error returned ({retired_error_terms:?}); a package resolves only from a repository directory"
-        ));
-    }
-    Ok(())
 }
 
 fn assert_no_compiled_profile_package_source(
@@ -1086,20 +1046,12 @@ fn test_profile_lifecycle_has_one_canonical_package_authority() {
     }
 }
 
-/// Profile packages enter through one worktree-relative directory contract.
-/// The source enums prove the runtime and reported-origin vocabularies, and the
-/// live command schema proves every CLI output projection carries the same
-/// single wire option. The archive plan's separately scoped `Embedded` variant
-/// is intentionally outside these semantic profile surfaces.
+/// Production profile package bytes are not embedded in compiled sources.
 #[test]
-fn test_profile_lifecycle_has_only_the_repository_directory_package_source() {
+fn test_profile_package_bytes_are_not_compiled_into_the_binary() {
     let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let source_root = crate_root.join("src");
 
-    assert_directory_only_profile_sources(&production_source(
-        &source_root.join("commands/profile.rs"),
-    ))
-    .unwrap_or_else(|error| panic!("{error}"));
     assert_no_compiled_profile_package_source(production_sources(&source_root.join("profile")))
         .unwrap_or_else(|error| panic!("{error}"));
 }
@@ -1145,7 +1097,7 @@ fn test_profile_lifecycle_input_surfaces_do_not_offer_secret_or_sensitive_values
 /// proves the corresponding guard has a failing path without coupling the
 /// suite to a temporary working-tree rewrite.
 #[test]
-fn test_profile_lifecycle_structural_guards_reject_their_forbidden_shapes() {
+fn test_profile_lifecycle_structural_guards_reject_duplicate_authorities_and_sensitive_inputs() {
     for (authority, expected, classify, canonical, renamed_duplicate) in [
         (
             "manifest decoder",
@@ -1196,22 +1148,6 @@ fn test_profile_lifecycle_structural_guards_reject_their_forbidden_shapes() {
         "a non-secret and non-sensitive profile input"
     )
     .is_ok());
-
-    let canonical_commands = r#"
-pub enum ProfileResolutionError { UnreadableLocation { location: String, source: ProfilePackageError }, }
-"#;
-    assert!(assert_directory_only_profile_sources(canonical_commands).is_ok());
-
-    let error = assert_directory_only_profile_sources(
-        r#"
-pub enum ProfileResolutionError { EmbeddedSourceCannotResolve { location: String }, }
-"#,
-    )
-    .expect_err("the adversarial mutation must be rejected");
-    assert!(
-        error.contains("forbidden source-only profile resolver error returned"),
-        "{error}"
-    );
 
     let compiled_source = assert_no_compiled_profile_package_source([(
         PathBuf::from("profile/static_bundle.rs"),

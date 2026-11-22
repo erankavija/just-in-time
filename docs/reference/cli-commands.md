@@ -172,14 +172,6 @@ through the wrong command:
 | `jit issue complete <id>` | `jit issue update <id> --state done` |
 | `jit issue edit <id>` | `jit issue update <id>` |
 
-One flag hints the same way. `jit validate --divergence` (exit code 2) names
-the command that reports membership divergence:
-
-```
-$ jit validate --divergence
-Error: `--divergence` is not a `jit validate` flag. Use `jit query divergence` for membership labels the DAG does not back.
-```
-
 ## Global Options
 
 ### Multi-Value Arguments

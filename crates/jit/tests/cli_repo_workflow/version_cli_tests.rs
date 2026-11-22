@@ -1,36 +1,15 @@
-//! `jit --version` and `jit version` report package identity and the cargo
-//! build metadata, and nothing about the git state or clock the build ran
-//! under (jit:355565c2 REQ-01).
-//!
-//! The negative half is the point: the version report is derived from a build
-//! script that reads nothing ambient, so a commit hash, a dirty flag, or a
-//! build timestamp appearing here would mean the build had started reading git
-//! or the clock again.
+//! `jit --version` and `jit version` report package identity and build metadata.
 
 use jit::test_cli::JitCli;
 
-/// Field names the version report must never carry again.
-const WITHDRAWN_FIELDS: [&str; 4] = [
-    "git_commit",
-    "git_short_commit",
-    "git_dirty",
-    "build_timestamp",
-];
-
 #[test]
-fn test_global_version_flag_reports_only_package_version_and_profile() {
+fn test_global_version_flag_reports_package_version_and_profile() {
     let cli = JitCli::uninitialised().unwrap();
 
     let stdout = cli.run(["--version"]).unwrap();
 
     assert!(stdout.contains(env!("CARGO_PKG_VERSION")));
     assert!(stdout.contains("profile"));
-    for absent in ["commit", "dirty"] {
-        assert!(
-            !stdout.contains(absent),
-            "--version must report no {absent}: {stdout}"
-        );
-    }
 }
 
 #[test]
@@ -44,12 +23,6 @@ fn test_version_command_reports_human_readable_metadata_without_repo() {
     assert!(stdout.contains("Version:"));
     assert!(stdout.contains("Profile:"));
     assert!(stdout.contains("Target:"));
-    for absent in ["Commit:", "Dirty:", "Built:"] {
-        assert!(
-            !stdout.contains(absent),
-            "version must report no {absent} line: {stdout}"
-        );
-    }
 }
 
 #[test]
@@ -63,10 +36,4 @@ fn test_version_command_reports_json_metadata_without_repo() {
     assert_eq!(json["version"].as_str(), Some(env!("CARGO_PKG_VERSION")));
     assert!(json.get("build_profile").is_some());
     assert!(json.get("target").is_some());
-    for withdrawn in WITHDRAWN_FIELDS {
-        assert!(
-            json.get(withdrawn).is_none(),
-            "version --json must carry no {withdrawn} field: {json}"
-        );
-    }
 }

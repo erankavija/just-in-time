@@ -503,10 +503,9 @@ repository its repairs leave). It signals findings by exiting non-zero:
   `invariants.toml`. Every other command refuses to open such a repository;
   `jit validate` reports the failure, in every mode, as its one `config` finding.
 
-It fails as a usage error when `--dry-run` is given without `--fix`, and on the
-hidden `--divergence` stub, which errors and redirects to
-`jit query divergence`. It fails as not-found when the positional issue id or the
-`--scope` container does not resolve. A rule pass that fails, such as a rule
+It fails as a usage error when `--dry-run` is given without `--fix`. It fails
+as not-found when the positional issue id or the `--scope` container does not
+resolve. A rule pass that fails, such as a rule
 reading a planning document that is missing, fails every view with that error
 rather than reporting a clean selection; whole-repository validation reports it
 as a structural failure beside the findings collected before it.

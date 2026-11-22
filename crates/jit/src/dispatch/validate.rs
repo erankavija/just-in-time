@@ -18,18 +18,10 @@ fn validate<S: HandlerStore>(
         explain,
         fix,
         dry_run,
-        divergence,
         leases,
         scope,
         rule,
     } = args;
-    if divergence {
-        anyhow::bail!(crate::errors::InvalidArgumentError::new(
-            "`--divergence` is not a `jit validate` flag. Use \
-             `jit query divergence` for membership labels the DAG does \
-             not back."
-        ));
-    }
 
     if dry_run && !fix {
         anyhow::bail!(crate::errors::InvalidArgumentError::new(

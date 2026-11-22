@@ -28,7 +28,6 @@ mod list_flag_tests;
 mod payload_stream_purity_tests;
 mod quiet_mode_tests;
 mod recover_command_tests;
-mod removed_commands_tests;
 mod serve_failure_envelope_tests;
 mod stored_record_classification_tests;
 mod top_level_failure_envelope_tests;

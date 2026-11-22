@@ -1445,22 +1445,28 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_routes_omits_retired_paths_and_keeps_retained_paths() {
-        let server = test_app(memory_executor_declaring(
-            InMemoryStorage::new(),
-            MemoryDeclarations::default(),
-        ));
+    async fn test_get_gates_returns_ok_with_gate_list() {
+        let harness = jit::test_harness::TestHarness::new();
+        let key: jit::domain::identity::GateKey = "review".parse().unwrap();
+        jit::test_harness::declare_gate(
+            &harness.executor,
+            &key,
+            "Review",
+            jit::declarations::GateMode::Manual,
+            None,
+        );
+        let server = test_app(harness.executor);
 
-        for path in [
-            "/status",
-            "/config/strategic-types",
-            "/changes",
-            "/gates/Bad_Key",
-            "/issues/nonexistent/documents/README.md/diff",
-        ] {
-            server.get(path).await.assert_status(StatusCode::NOT_FOUND);
-        }
-        server.get("/gates").await.assert_status_ok();
+        let response = server.get("/gates").await;
+
+        response.assert_status_ok();
+        let gates: Vec<serde_json::Value> = response.json();
+        assert!(
+            gates
+                .iter()
+                .any(|gate| gate["key"] == "review" && gate["title"] == "Review"),
+            "the response contains the declared gate: {gates:?}"
+        );
     }
 
     #[tokio::test]
