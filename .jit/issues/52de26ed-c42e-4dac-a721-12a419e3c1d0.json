@@ -8,6 +8,7 @@
   ],
   "description": "Template application carries an error branch for a \"legacy P-only bracket\": a container that already depends on a planning-typed issue and has no breakdown node. No current writer produces that shape, so the branch and its test go, and such a dependency takes the template's generic path.\n\n## Background\n\n- The branch and its message live in `crates/jit/src/commands/template.rs`; a test in `crates/jit/tests/fast_docs_templates/template_apply_tests.rs` pins it.\n- Without the branch, the template's generic upstream-move transform handles a container dependency on a planning-typed issue like any other dependency. Applying the plan template to such a container then creates a second planning node, and that outcome is accepted.\n- Prose that names the superseded shape: a comment in `crates/jit/tests/cli_query_graph/scope_validation_tests.rs` says the test \"reproduces the legacy behavior\", where the inline plan read from the body is current; `docs/how-to/adopt-planning-bracket.md` says \"there is no legacy reinterpretation path\"; `.agents/skills/jit-planning-lead/references/breakdown.md` says \"no compatibility fallback or automated backfill\".\n- A planning-lead eval scenario in `.agents/skills/jit-planning-lead/evals/evals.json` plans a cutover from a \"legacy result envelope\".\n\n## Success Criteria\n\n- [hard] REQ-01: Template application has no branch or message that names or special-cases a planning-only bracket, and no replacement check takes its place.\n- [hard] REQ-02: The test that pins the branch is deleted.\n- [hard] REQ-03: The scope-validation test comment, the adopt-planning-bracket guide, and the planning-lead breakdown reference describe current behaviour and name no superseded path.\n- [hard] REQ-04: The planning-lead eval scenario states the same planning task without the word \"legacy\".\n\n## Notes\n\nConcurrent CLI-friction work also edits `crates/jit/src/commands/template.rs`. Expect to rebase over it; the two changes touch different behaviour.\n",
   "documents": [],
+  "done_at": "2026-11-22T16:05:02.166437816Z",
   "first_ready_at": "2026-11-22T15:49:31.482818305Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "af66859a-3380-4914-97ff-f39c371d3a13",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:02:10.600752748Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "ff469812-7ca1-428c-aaa9-2112f690580f",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:04:19.288633184Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "6c6b3b34-41b3-4b80-a6d9-c8530464b3c2",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:05:02.065255969Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "a4e42e14-9d24-43a4-9d9f-71c5fd327e36",
+      "status": "passed",
+      "updated_at": "2026-11-22T15:58:35.913845358Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "52de26ed-c42e-4dac-a721-12a419e3c1d0",
   "labels": [
     "type:task",
@@ -29,7 +55,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Template application names no bracket shape from earlier versions",
-  "updated_at": "2026-11-22T15:53:36.916904254Z"
+  "updated_at": "2026-11-22T16:05:02.166437816Z"
 }
