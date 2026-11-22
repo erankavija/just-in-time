@@ -209,10 +209,6 @@ pub struct ValidateArgs {
     #[arg(long)]
     pub dry_run: bool,
 
-    /// Hidden stub: fails with a hint naming `jit query divergence`
-    #[arg(long, hide = true)]
-    pub divergence: bool,
-
     /// Validate active leases are consistent and not stale
     #[arg(long)]
     pub leases: bool,
@@ -2516,7 +2512,6 @@ mod recovery_dispatch_tests {
             rule: None,
             fix: true,
             dry_run: false,
-            divergence: false,
             leases: false,
         })
         .requires_recovery_dispatch());

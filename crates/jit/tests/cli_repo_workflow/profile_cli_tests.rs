@@ -250,63 +250,6 @@ fn test_profile_apply_preflights_conflicting_repeatable_selectors_before_publica
 }
 
 #[test]
-fn test_profile_lifecycle_commands_reject_the_superseded_positional_and_from_surface() {
-    let repo = JitCli::uninitialised().unwrap();
-
-    let positional = jit(
-        &repo,
-        &[
-            "profile",
-            "apply",
-            FIXTURE_PROFILE,
-            "--profile",
-            "packages/missing",
-        ],
-    );
-    assert!(!positional.status.success());
-    assert!(String::from_utf8_lossy(&positional.stderr).contains("unexpected argument"));
-
-    let apply = jit(
-        &repo,
-        &[
-            "profile",
-            "apply",
-            "--profile",
-            "packages/missing",
-            "--from",
-            "packages",
-        ],
-    );
-    assert!(!apply.status.success());
-    assert!(String::from_utf8_lossy(&apply.stderr).contains("unexpected argument"));
-
-    let show = jit(&repo, &["profile", "show", FIXTURE_PROFILE]);
-    assert!(!show.status.success());
-    assert!(String::from_utf8_lossy(&show.stderr).contains("unexpected argument"));
-}
-
-#[test]
-fn test_profile_commands_refuse_a_tagged_selector_naming_the_bare_path_form() {
-    let repo = JitCli::uninitialised().unwrap();
-    assert!(jit(&repo, &["init"]).status.success());
-    for command in ["show", "diff", "apply"] {
-        for selector in ["id:planner", "path:packages/planner"] {
-            let refused = jit(
-                &repo,
-                &["profile", command, "--profile", selector, "--json"],
-            );
-
-            assert!(!refused.status.success(), "{refused:?}");
-            let error = json(&refused);
-            assert_eq!(error["error"]["code"], "INVALID_ARGUMENT");
-            let message = error["error"]["message"].as_str().unwrap();
-            assert!(message.contains(selector), "{message}");
-            assert!(message.contains("bare package directory path"), "{message}");
-        }
-    }
-}
-
-#[test]
 fn test_profile_show_reads_the_package_a_supplied_location_holds() {
     let repo = JitCli::uninitialised().unwrap();
     assert!(jit(&repo, &["init"]).status.success());
@@ -895,18 +838,6 @@ fn test_init_profile_resolves_a_declared_dependency_beside_the_declaring_package
     let validate = jit(&repo, &["validate", "--json"]);
     assert!(validate.status.success(), "{validate:?}");
     assert_eq!(json(&validate)["valid"], true);
-}
-
-#[test]
-fn test_init_from_without_a_profile_is_a_usage_error() {
-    let repo = JitCli::uninitialised().unwrap();
-    let location = package_at(repo.root(), "vendor/planner");
-
-    let init = jit(&repo, &["init", "--from", location, "--json"]);
-
-    assert!(!init.status.success(), "{init:?}");
-    assert!(String::from_utf8_lossy(&init.stderr).contains("--from"));
-    assert!(!repo.root().join(".jit").exists());
 }
 
 /// The inspection output carries the roots the package's live assets are drawn

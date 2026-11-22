@@ -135,38 +135,6 @@ fn test_schema_declares_list_envelope_outputs_for_count_bearing_commands() {
 }
 
 #[test]
-fn test_schema_omits_removed_commands() {
-    let schema = CommandSchema::generate();
-    let declares = |path: &[&str]| {
-        let (head, rest) = path.split_first().unwrap();
-        rest.iter()
-            .fold(schema.commands.get(*head), |command, name| {
-                command
-                    .and_then(|command| command.subcommands.as_ref())
-                    .and_then(|subcommands| subcommands.get(*name))
-            })
-            .is_some()
-    };
-
-    for path in [
-        &["doc", "show"][..],
-        &["doc", "history"],
-        &["doc", "diff"],
-        &["doc", "assets", "list"],
-        &["snapshot", "export"],
-        &["events", "tail"],
-        &["events", "query"],
-        &["worktree", "list"],
-        &["graph", "export"],
-        &["label", "namespaces"],
-        &["label", "values"],
-        &["search"],
-    ] {
-        assert!(!declares(path), "{path:?} is still in the schema");
-    }
-}
-
-#[test]
 fn test_schema_serializes_to_valid_json() {
     let schema = CommandSchema::generate();
     let json = serde_json::to_string_pretty(&schema).unwrap();

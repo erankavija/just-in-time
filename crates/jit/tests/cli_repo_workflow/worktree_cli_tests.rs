@@ -457,19 +457,6 @@ fn test_validate_json_output() {
 }
 
 #[test]
-fn test_validate_divergence_spelling_hints_query_divergence() {
-    let cli = JitCli::initialised().unwrap();
-    cli.init_git().unwrap().commit("Initial commit").unwrap();
-
-    // `--divergence` names the membership-vs-DAG report, so `jit validate`
-    // rejects it with a hint rather than a bare clap error.
-    cli.command(["validate", "--divergence"])
-        .assert()
-        .failure()
-        .stderr(predicates::str::contains("jit query divergence"));
-}
-
-#[test]
 fn test_validate_leases_success() {
     let cli = JitCli::initialised().unwrap();
     cli.init_git().unwrap().commit("Initial commit").unwrap();

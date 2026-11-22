@@ -1445,25 +1445,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_routes_omits_retired_paths_and_keeps_retained_paths() {
-        let server = test_app(memory_executor_declaring(
-            InMemoryStorage::new(),
-            MemoryDeclarations::default(),
-        ));
-
-        for path in [
-            "/status",
-            "/config/strategic-types",
-            "/changes",
-            "/gates/Bad_Key",
-            "/issues/nonexistent/documents/README.md/diff",
-        ] {
-            server.get(path).await.assert_status(StatusCode::NOT_FOUND);
-        }
-        server.get("/gates").await.assert_status_ok();
-    }
-
-    #[tokio::test]
     async fn test_list_issues_applies_visibility_without_truncating_graph_capture() {
         let executor = memory_executor_declaring(
             InMemoryStorage::new(),

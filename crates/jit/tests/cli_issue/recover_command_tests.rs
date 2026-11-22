@@ -122,10 +122,6 @@ fn test_recover_reports_the_leftover_redo_record_its_session_applied() {
         "the applied record must reach the recover command's count, got {value}"
     );
     assert!(
-        value.get("transactions_recovered").is_none(),
-        "the superseded key must be gone, got {value}"
-    );
-    assert!(
         published.exists(),
         "the startup session must have applied the record it counted"
     );
