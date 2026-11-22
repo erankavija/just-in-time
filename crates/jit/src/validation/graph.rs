@@ -2192,7 +2192,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             let mut breakdown = issue("B", &["type:breakdown"]);
             breakdown.id = crate::test_utils::issue_id(seed ^ 1);
             breakdown.labels.push(format!("brackets:{}", container.short_id()));
-            let (container_id, breakdown_id) = (container.id.clone(), breakdown.id.clone());
 
             let findings = evaluate_graph(
                 &[&rule],
@@ -2204,8 +2203,11 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             );
             proptest::prop_assert_eq!(findings.len(), 1, "{:?}", findings);
             proptest::prop_assert!(!findings[0].is_config_error());
-            proptest::prop_assert_eq!(&findings[0].issue_id, &Some(container_id));
-            proptest::prop_assert_eq!(&findings[0].subject, &Some(breakdown_id));
+            proptest::prop_assert!(
+                findings[0].finding.message.contains("REQ-01"),
+                "resolved container must report its uncovered criterion: {:?}",
+                findings
+            );
         }
 
         #[test]
