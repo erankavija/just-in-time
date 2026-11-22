@@ -1,0 +1,39 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-22T15:04:05.901112174Z",
+  "dependencies": [
+    "4a44ae4b-a058-410d-b7a1-6bfd24175ca8"
+  ],
+  "description": "After the plan-review checkpoint passes, decompose the plan for Superseded representations and the tests that pin them are removed (ae92b6fe) into well-ordered implementation issues.",
+  "documents": [],
+  "gates_required": [
+    "coverage-preview",
+    "breakdown-review"
+  ],
+  "gates_status": {
+    "breakdown-review": {
+      "status": "pending",
+      "updated_at": "2026-11-22T15:04:05.901112174Z",
+      "updated_by": null
+    },
+    "coverage-preview": {
+      "status": "pending",
+      "updated_at": "2026-11-22T15:04:05.901112174Z",
+      "updated_by": null
+    }
+  },
+  "id": "68682e8b-7045-4631-a5e2-9050ff1b085b",
+  "labels": [
+    "epic:canonical-cutover",
+    "milestone:v1.1",
+    "component:core",
+    "per:@/inv/canonical-cutover",
+    "type:breakdown",
+    "brackets:ae92b6fe"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "breakdown: Superseded representations and the tests that pin them are removed",
+  "updated_at": "2026-11-22T15:04:05.901112174Z"
+}
