@@ -1,0 +1,42 @@
+{
+  "branch": "worktree-agent-4b83b804",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "120320010aed178e4c246ccd557161d38200ba2e",
+  "completed_at": "2026-11-22T16:35:56.659133284Z",
+  "duration_ms": 117847,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/validation/graph.rs",
+        "id": "F1",
+        "line": 3449,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/4b83b804/requirement/REQ-01",
+          "@/inv/essential-code-prose"
+        ],
+        "severity": "medium",
+        "summary": "Validation-graph comments retain historical issue and acceptance-requirement attribution, contrary to hard criterion REQ-01."
+      }
+    ],
+    "summary": "REQ-01 remains unmet because validation-graph comments retain issue-history prose.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "4b83b804-989a-4de6-b991-0fe9d9a2331d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "bb60fbb7-2751-48ca-86b7-b42260414f97",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:33:58.811880021Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 3354 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-4b83b804\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a2041b-78b8-7211-b3b1-17e09a141326\n--------\nuser\n--- 3341 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:4b83b804` — `120320010aed178e4c246ccd557161d38200ba2e`; six individual file patches inspected.\nPolicy sources: `AGENTS.md` (no subtree policies).\nResolved items: `@/inv/{canonical-cutover,essential-code-prose,orthogonal-tests,semantic-test-assertions,shared-test-contracts}` → `.jit/invariants.toml`; `@/issue/4b83b804/requirement/REQ-01` and `@/issue/ae92b6fe/requirement/{REQ-10,REQ-13}` → issue descriptions; `@/gate/jit-validate` → `.jit/gates.toml`.\nGate evidence: cargo-ci passed (exit 0), docs-mechanical passed (exit 0), both covering the tagged commit per supplied ancestry; doc-review pending (exit none).\nTruncation recovery: narrower issue, configuration, per-path patch, and selected breakdown reads recovered relevant evidence; unrelated plan rows concern other issues and were excluded.\n\n1. **F1 — Medium, blocking, issue-impact:** REQ-01 remains unmet at `crates/jit/src/validation/graph.rs:3449–3458`. The comment block still narrates issue `b121fd51` and its numbered acceptance requirements. Although these lines predate the commit, removing issue-history prose from validation-graph comments is an explicit hard criterion of this issue. Rewrite the block around the current equivalence property, removing historical attribution. References: `@/issue/4b83b804/requirement/REQ-01`, `@/inv/essential-code-prose`.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"REQ-01 remains unmet because validation-graph comments retain issue-history prose.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Validation-graph comments retain historical issue and acceptance-requirement attribution, contrary to hard criterion REQ-01.\",\"file\":\"crates/jit/src/validation/graph.rs\",\"line\":3449,\"references\":[\"@/issue/4b83b804/requirement/REQ-01\",\"@/inv/essential-code-prose\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

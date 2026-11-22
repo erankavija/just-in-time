@@ -6,20 +6,19 @@
 //! repository image; validation only evaluates the parsed declarations. This
 //! module also implements
 //! selector matching (the union of rules applicable to a given issue) and the
-//! config-level guards required by the design record:
+//! config-level constraints on rule declarations:
 //!
 //! - A raw JSON Schema assertion MUST reference a `.jit/schemas/<name>.json`
-//!   file; inline raw JSON Schema in TOML is rejected (DR §8.1). TOML cannot
+//!   file; inline raw JSON Schema in TOML is rejected. TOML cannot
 //!   faithfully express JSON Schema (no `null`, native datetimes, regex
 //!   backslashes), so raw schemas live only in files.
 //! - A rule's `assert` table holds exactly one kind. Shorthand kinds and a
 //!   `json-schema` reference cannot coexist in one rule (shorthand XOR file).
-//! - `enforce` absent defaults to `false` (warn only, DR §7.2).
+//! - `enforce` absent defaults to `false` (warn only).
 //!
-//! This module only defines the model, pure parser, selector matching, and the
-//! guards. Actual JSON Schema validation, shorthand desugaring, and graph rule
-//! evaluation are filled in by downstream tasks; assertion payloads are parsed
-//! and stored here without being evaluated.
+//! This module defines and parses rule declarations. Local assertions are
+//! evaluated by `validation::engine`, and graph assertions by
+//! `validation::graph`.
 
 use crate::domain::identity::GateKey;
 use std::collections::{BTreeMap, BTreeSet};
@@ -581,7 +580,7 @@ pub enum Assertion {
     /// the graph evaluator at evaluation time (see
     /// [`evaluate_graph`](crate::validation::graph::evaluate_graph)).
     TypeHierarchy {
-        /// Which legacy hierarchy check this rule performs.
+        /// Which type-hierarchy condition this rule checks.
         kind: TypeHierarchyKind,
     },
     /// Compare a label namespace's values against criterion ids extracted from a
@@ -659,8 +658,7 @@ pub enum Assertion {
 }
 
 wire_vocabulary! {
-    /// The legacy type-hierarchy warning expressed by an
-    /// [`Assertion::TypeHierarchy`].
+    /// A type-hierarchy condition checked by an [`Assertion::TypeHierarchy`].
     ///
     /// Each variant reuses one existing domain function over the whole issue set:
     /// `OrphanLeaf` -> [`crate::domain::type_taxonomy::validate_orphans`],
@@ -1060,8 +1058,8 @@ struct RawRule {
     /// repo-authored rule.
     #[serde(default)]
     origin: Option<String>,
-    /// Optional free-text explanation (see [`Rule::description`]); absent field
-    /// falls back to the name in every consumer, so existing repos stay valid.
+    /// Optional free-text explanation (see [`Rule::description`]); consumers
+    /// display the rule name when this field is absent.
     #[serde(default)]
     description: Option<String>,
     #[serde(default)]
@@ -1468,9 +1466,9 @@ impl RawRule {
         // re-derives its assertion from config at load. So a MISSING or MALFORMED
         // projection must not fail the load — fall back to a placeholder the
         // reconciliation replaces, keeping the projection out of the validation
-        // path for default rules. Custom rules keep strict file-read semantics
-        // (REQ-03): only a `default`-origin rule's schema read/parse failure is
-        // tolerated, and only that failure class (a bad reference still errors).
+        // path for default rules. Custom rules use strict file-read semantics;
+        // only a `default`-origin rule's schema read/parse failure is tolerated,
+        // and only that failure class (a bad reference still errors).
         let default_schema_ref = if self.origin.as_deref() == Some(DEFAULT_ORIGIN) {
             self.assert.json_schema.clone()
         } else {
@@ -1489,10 +1487,9 @@ impl RawRule {
                 _ => return Err(err),
             },
         };
-        // A `checker-command` is the validate/gate ESCAPE HATCH (DR §4.3) and is
-        // never evaluated on the write path, so it can NEVER block a write.
-        // Authoring `enforce = true` on one would silently be a no-op as a
-        // blocker; reject it at load time so the contradiction is explicit.
+        // A `checker-command` runs during validation and gate checks, never on
+        // the write path, so `enforce` cannot make it block writes. Reject
+        // `enforce = true` at load time so the declaration is explicit.
         if self.enforce && matches!(assert, Assertion::CheckerCommand(_)) {
             return Err(RuleConfigError::InvalidAssertion {
                 rule: self.name,
@@ -1537,7 +1534,7 @@ impl RawAssert {
         let raw_schema_present = self.json_schema.is_some();
 
         // Shorthand XOR file-schema: combining them in one rule is a config
-        // error (DR §8.1).
+        // error.
         if shorthand_present && raw_schema_present {
             return Err(RuleConfigError::InvalidAssertion {
                 rule: rule.to_string(),
@@ -2107,9 +2104,7 @@ assert = { require-label = { label = "req:*" }, json-schema = "schemas/x.json" }
 
     #[test]
     fn test_checker_command_with_enforce_true_is_rejected() {
-        // A checker-command is the validate/gate escape hatch (DR §4.3); it can
-        // never block a write, so `enforce = true` on one is a contradiction and
-        // must be rejected at LOAD time rather than silently demoted (finding #2).
+        // A checker-command cannot block a write, so `enforce = true` is invalid.
         let toml = r#"
 [[rules]]
 name = "escape"
@@ -2236,11 +2231,8 @@ assert = { require-section = { heading = "A" } }
 
     #[test]
     fn test_colon_bearing_name_is_rejected() {
-        // The `default:` reservation was removed (DR §8.2), but colon itself
-        // stays reserved for the label `namespace:value` separator: a rule's
-        // name is its addressable self-id (`@/rule/<name>`), so a colon-bearing
-        // name would mint a label value the address grammar cannot express.
-        // Provenance belongs in the separate `origin` field, not a `prefix:`.
+        // Colons separate label namespaces from values and are reserved in rule
+        // names, which are addressable as `@/rule/<name>`.
         let toml = r#"
 [[rules]]
 name = "my:rule"
@@ -2706,8 +2698,6 @@ assert = { json-schema = "schemas/default-label-format.json" }
 
     #[test]
     fn test_custom_origin_missing_schema_still_errors() {
-        // REQ-03: a non-default rule keeps strict file-read semantics — a missing
-        // schema is a hard load error, exactly as before.
         let toml = r#"
 [[rules]]
 name = "custom-shape"
@@ -2819,9 +2809,8 @@ assert = { json-schema = "/etc/passwd.json" }
 
     #[test]
     fn test_rule_description_loads_when_present_and_absent() {
-        // REQ-01: the schema accepts an optional `description`. A rule that
-        // authors one loads it; a description-less rule loads unchanged with
-        // `None`, and a consumer wanting display text falls back to the name.
+        // Descriptions are optional; consumers can use the rule name when one is
+        // absent.
         let toml = r#"
 [[rules]]
 name = "described"
@@ -2984,7 +2973,7 @@ assert = { label-uniqueness = { namespace = "req", scope = "all" } }
         );
     }
 
-    // --- label-coverage `kind =` sugar (REQ-02, REQ-03) --------------------
+    // --- label-coverage kind expansion ------------------------------------
 
     /// Build explicit captured configuration declaring a custom kind for
     /// `kind =` expansion.

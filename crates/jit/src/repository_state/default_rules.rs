@@ -1,21 +1,19 @@
 //! Built-in DEFAULT rule set: the fixed default validation rules.
 //!
-//! `.jit/rules.toml` declares the operative issue/label ruleset (DR §8.2/§8.4).
+//! `.jit/rules.toml` declares the operative issue/label ruleset.
 //! This module produces the FIXED default rule set that `jit init` serializes
 //! into that file, that the captured declaration parse builds IN MEMORY when
 //! no `rules.toml` exists yet (no disk write on the read path),
 //! and that [`reconcile_default_rules_with_config`] reconciles a scaffolded
 //! file's default rules against the current registry at load — so a default
-//! rule's assertion and the family's membership follow `config.toml`,
-//! never a stale `schemas/default-*.json` projection.
+//! rule's assertion and the family's membership follow `config.toml`. Schema
+//! files expose generated schemas to external consumers.
 //!
-//! After the backward-compat hard removal (issue d4188154), the default set no
-//! longer reads any `[validation]` enforcement flags or per-namespace
-//! `values`/`pattern`/`required` constraints — those keys were removed. The set
-//! is derived purely from the RETAINED taxonomy: the `[namespaces]` registry and
-//! `[type_hierarchy]`. Hence the signature is `default_ruleset(namespaces)`.
+//! Default rule membership and schema assertions come from the namespace
+//! registry and declared type hierarchy. The label-format rule is always
+//! present; the registry and hierarchy rules depend on their declarations.
 //!
-//! # The fixed default contract (MF1)
+//! # Default rule contract
 //!
 //! [`default_ruleset`] emits EXACTLY, each carrying `origin = "default"` (a rule
 //! `name` is a colon-free slug; `:` stays reserved for the label
@@ -38,10 +36,6 @@
 //! `config.toml` declares neither `[namespaces]` nor `[type_hierarchy]` receives
 //! the label grammar alone.
 //!
-//! DROPPED (no longer config-derivable): `require-type-label`,
-//! `label-format-custom`, and the per-namespace `values`/`pattern`/`required`
-//! rules. A repo wanting those authors them directly in `rules.toml`.
-
 use crate::declarations::rules::{
     Assertion, Rule, RuleConfigError, RuleScope, RuleSet, SchemaSource, Selector, Severity,
     DEFAULT_ORIGIN,
@@ -49,27 +43,24 @@ use crate::declarations::rules::{
 use crate::domain::LabelNamespaces;
 use std::collections::{HashMap, HashSet};
 
-/// The canonical `namespace:value` label format, mirroring the regex the legacy
-/// `validate_labels` enforced unconditionally via `labels::validate_label`.
+/// Pattern requiring a lowercase-kebab namespace, a colon, and a non-empty
+/// value in each complete label.
 ///
 /// The value class admits two forms: an unqualified/qualified-link value
 /// (`[a-zA-Z0-9][a-zA-Z0-9._/-]*`), whose `/` lets a QUALIFIED link reference
-/// value `<issue>/<self-id>` (e.g. `satisfies:56ab0224/REQ-01`) be authored as a
-/// label (REQ-05), and an `@`-prefixed address value: `@` optionally followed by
-/// a project name, then at least two `/`-delimited path segments (e.g.
-/// `@myproject/gate/cargo-ci`).
+/// value `<short-id>/<self-id>` be authored as a label, and an `@`-prefixed
+/// address value: `@` optionally
+/// followed by a project name, then at least two `/`-delimited path segments
+/// (e.g. `@myproject/gate/cargo-ci`).
 ///
-/// Character-for-character identical to [`labels::label_regex`](crate::labels),
-/// enforced by `test_canonical_label_regex_matches_labels_module` below rather
-/// than left to a manual-sync comment.
 const CANONICAL_LABEL_REGEX: &str = r"^[a-z][a-z0-9-]*:(?:[a-zA-Z0-9][a-zA-Z0-9._/-]*|@(?:[a-z][a-z0-9-]*)?(?:/[a-zA-Z0-9._-]+){2,})$";
 
-/// Build the FIXED built-in default [`RuleSet`] from a repo's namespace registry
-/// + type hierarchy (MF1).
+/// Build the fixed default [`RuleSet`] from a repository's namespace registry
+/// and declared type hierarchy.
 ///
-/// The returned rules are derived purely from the RETAINED taxonomy (the
-/// `[namespaces]` registry and `[type_hierarchy]`); the removed `[validation]`
-/// enforcement flags and per-namespace constraint fields no longer influence it.
+/// The label-format rule is always present. The namespace-registry rule is
+/// derived from declared namespaces, the hierarchy rule from declared types, and
+/// each unique namespace contributes a uniqueness rule.
 /// Rule names are stable, colon-free slugs; every rule carries `origin =
 /// Some("default")` marking its provenance (`:` stays reserved for the label
 /// `namespace:value` separator). They are serialized into `rules.toml` under
@@ -168,9 +159,9 @@ pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
 /// default rows' policy fields and custom rules. Missing defaults apply even in an
 /// empty or custom-only file; `severity = "off"` disables a default.
 ///
-/// Defaults the registry no longer derives are dropped. Missing defaults are
-/// appended in generator order. A custom rule occupying a derived default's name
-/// is a configuration error.
+/// Defaults absent from the current registry-derived set are dropped. Missing
+/// defaults are appended in generator order. A custom rule occupying a derived
+/// default's name is a configuration error.
 pub fn reconcile_default_rules_with_config(
     loaded: RuleSet,
     namespaces: &LabelNamespaces,
@@ -197,14 +188,13 @@ pub fn reconcile_default_rules_with_config(
                 rule.scope = rule.assert.scope();
                 rules.push(rule);
             }
-            // Otherwise the registry dropped it (e.g. a removed namespace): omit.
+            // Omit a default rule when its namespace or hierarchy declaration is absent.
         } else {
             rules.push(rule);
         }
     }
 
-    // Append the default rules the registry now generates that `loaded` lacked
-    // (e.g. a uniqueness rule for a newly-declared namespace), in default order.
+    // Append generated rules absent from `loaded`, in default order.
     for rule in &derived.rules {
         if !consumed.contains(rule.name.as_str()) {
             rules.push(rule.clone());
@@ -241,27 +231,21 @@ fn checked_default_ruleset<'a>(
 /// in-memory-reconciled set [`reconcile_default_rules_with_config`] produces)
 /// and the CURRENT `namespaces` registry.
 ///
-/// Every default rule but the label grammar exists only for a declaration the
-/// registry carries, so file membership follows the whole family rather than one
-/// prefix of it: withdrawing `[namespaces]` drops the registry rule and its
-/// uniqueness rows, and withdrawing `[type_hierarchy]` drops the type
-/// enumeration and the two hierarchy graph warnings.
+/// Every default rule except the label grammar comes from a namespace or type
+/// declaration. The registry rule and uniqueness rows use `[namespaces]`; the
+/// type enumeration and hierarchy graph warnings use `[type_hierarchy]`.
 ///
-/// Companion to [`reconcile_default_rules_with_config`], which folds the same
-/// family into the in-memory effective ruleset at every load with no disk
-/// write — the validation authority stays there (out of scope for this diff,
-/// jit:d74a9ed1). This diff instead reports what a caller must WRITE to
-/// `rules.toml` so the registry-first `rule` item kind — which resolves
-/// `@/rule/<name>` straight from the file, not the reconciled ruleset — never
-/// dangles behind a registry edit the in-memory path already honors, and so a
-/// row keeps no reference to a schema projection the same edit withdrew.
+/// The in-memory effective ruleset is built by
+/// [`reconcile_default_rules_with_config`]. This diff identifies the serialized
+/// rows needed to keep `rules.toml` and its schema projections aligned with the
+/// declarations used to resolve `@/rule/<name>` items.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DefaultRuleMembershipDiff {
     /// `origin = "default"` rules, in [`default_ruleset`]'s emission order, that
     /// the current registry generates and `loaded` lacks.
     pub to_add: Vec<Rule>,
-    /// Names of `loaded`'s `origin = "default"` rows the current registry no
-    /// longer generates, because the declaration each was derived from is gone.
+    /// Names of `loaded`'s `origin = "default"` rows not derived from the
+    /// current registry.
     pub to_drop: Vec<String>,
 }
 
@@ -269,17 +253,15 @@ pub struct DefaultRuleMembershipDiff {
 /// identities of the rules authored in `rules.toml` and `namespaces` (the
 /// current registry).
 ///
-/// The membership decision needs only each rule's identity, keeping the edit
-/// independent of full [`RuleSet`] validation: a custom rule whose assertion
-/// fails to load must not strand `rules.toml` out of sync after `config.toml`
-/// was already saved (jit:d74a9ed1 review F1).
+/// The membership decision needs only each rule's identity, so a custom rule
+/// with an invalid assertion does not prevent `rules.toml` from reflecting the
+/// current declarations.
 ///
 /// Mirrors [`reconcile_default_rules_with_config`]'s matching rules:
 ///
 /// - A rule [`default_ruleset`] emits for `namespaces` with no counterpart is
 ///   in `to_add`.
-/// - An `origin = "default"` row that [`default_ruleset`] no longer emits is in
-///   `to_drop`.
+/// - An `origin = "default"` row absent from [`default_ruleset`] is in `to_drop`.
 /// - A custom rule sharing a derived name is a configuration error.
 ///
 /// Pure: no I/O, deterministic; `to_add` and `to_drop` are sorted by rule name.
@@ -334,9 +316,8 @@ pub const TYPE_HIERARCHY_SCHEMA_FILE: &str = "default-type-hierarchy-known.json"
 /// This is the SINGLE source for that schema's shape, shared by
 /// [`default_ruleset`] (used for both in-memory evaluation and the projection
 /// `serialize` writes), so the baked
-/// `.jit/schemas/default-type-hierarchy-known.json` projection can never drift
-/// from the schema validation actually uses (one source, not two). Pure: no I/O,
-/// deterministic.
+/// `.jit/schemas/default-type-hierarchy-known.json` projection matches the schema
+/// used for validation. Pure: no I/O, deterministic.
 pub fn type_hierarchy_known_schema(namespaces: &LabelNamespaces) -> serde_json::Value {
     let mut hierarchy_types: Vec<String> =
         namespaces.declared_type_hierarchy().into_keys().collect();
@@ -396,8 +377,8 @@ fn json_schema_rule(
     }
 }
 
-/// Schema asserting every entry of the projection's `raw_labels` array matches
-/// `regex` (the whole `namespace:value` label, mirroring legacy `label_regex`).
+/// Schema requiring every `raw_labels` entry to match `regex` as a complete
+/// `namespace:value` label.
 fn raw_labels_pattern_schema(regex: &str) -> serde_json::Value {
     serde_json::json!({
         "type": "object",
@@ -410,8 +391,8 @@ fn raw_labels_pattern_schema(regex: &str) -> serde_json::Value {
     })
 }
 
-/// Schema asserting every entry of `raw_labels` has a namespace prefix that is
-/// one of the `registered` namespaces (mirroring legacy namespace-registry).
+/// Schema requiring every `raw_labels` entry to use a namespace in
+/// `registered`.
 ///
 /// Each label is `namespace:value`; the schema requires the whole string to match
 /// `^(ns1|ns2|...):` for one of the registered namespaces (anchored, with the
@@ -441,8 +422,7 @@ fn registered_namespace_schema(registered: &[&str]) -> serde_json::Value {
     })
 }
 
-/// Schema asserting every value in `labels.<namespace>` is one of `values`
-/// (mirroring the legacy per-namespace allowed-value enum).
+/// Schema requiring each value in `labels.<namespace>` to belong to `values`.
 fn namespace_values_schema(namespace: &str, values: &[String]) -> serde_json::Value {
     serde_json::json!({
         "type": "object",
@@ -547,9 +527,6 @@ mod tests {
 
     #[test]
     fn test_fixed_default_contract_mf1() {
-        // The EXACT MF1 contract: name -> (severity, enforce), in emission order,
-        // for a registry with two unique + one non-unique namespace and a
-        // declared type hierarchy.
         let rules = default_ruleset(
             &registry(vec![
                 ("type", LabelNamespace::new("Type", true)),
@@ -583,7 +560,6 @@ mod tests {
         // `namespace:value` separator.
         let names: Vec<&str> = rules.rules.iter().map(|r| r.name.as_str()).collect();
         assert!(names.iter().all(|n| !n.contains(':')));
-        // The dropped rules are never emitted.
         assert!(!names.contains(&"require-type-label"));
         assert!(!names.contains(&"label-format-custom"));
         assert!(!names.iter().any(|n| n.starts_with("namespace-values-")));
@@ -593,11 +569,6 @@ mod tests {
 
     #[test]
     fn test_canonical_label_regex_matches_labels_module() {
-        // REQ-02: `CANONICAL_LABEL_REGEX` (the write-path duplicate feeding
-        // `label-format`) must stay character-for-character identical to
-        // `labels::label_regex` (the value-space source of truth). This fails if
-        // either pattern changes without the other, replacing the old manual-sync
-        // doc comment with an enforced check.
         assert_eq!(CANONICAL_LABEL_REGEX, crate::labels::label_regex().as_str());
     }
 
@@ -801,8 +772,8 @@ mod tests {
 
     #[test]
     fn test_reconcile_drops_rule_for_removed_namespace() {
-        // Scaffolded with a unique `team`; the registry drops `team`. Its
-        // uniqueness rule goes inert (removed), so a duplicate no longer blocks.
+        // `team` is absent from the current registry, so duplicate `team:` labels
+        // have no uniqueness rule.
         let loaded = default_ruleset(&registry(vec![
             ("type", LabelNamespace::new("Type", true)),
             ("team", LabelNamespace::new("Team", true)),
@@ -819,7 +790,7 @@ mod tests {
                 .rules
                 .iter()
                 .any(|r| r.name == "namespace-unique-team"),
-            "a removed namespace drops its uniqueness rule"
+            "only declared unique namespaces have uniqueness rules"
         );
 
         let dup = evaluate_local(
@@ -836,9 +807,6 @@ mod tests {
 
     #[test]
     fn test_reconcile_rederives_namespace_registry_from_config() {
-        // A scaffolded namespace-registry rule carrying a STALE schema (its pattern
-        // knows only `type`) is rebuilt from the CURRENT registry (which also
-        // declares `enforces`), so the on-disk schema no longer decides validation.
         let loaded = RuleSet {
             rules: vec![stale_namespace_registry_rule(&["type"])],
         };
@@ -865,8 +833,8 @@ mod tests {
         assert_eq!(reg_rule.severity, Severity::Error);
         assert!(!reg_rule.enforce);
 
-        // A label in the newly-declared namespace now validates clean, WITHOUT
-        // touching the on-disk projection.
+        // A label in the declared namespace passes validation without changing
+        // the on-disk projection.
         let ok = evaluate_local(
             &issue_with(&["enforces:x"]),
             &reconciled,
@@ -915,9 +883,6 @@ mod tests {
 
     #[test]
     fn test_reconcile_rederives_type_hierarchy_schema() {
-        // The `type-hierarchy-known` default rule is rebuilt from the current
-        // hierarchy, so a newly-declared type validates without regenerating the
-        // baked schema.
         let stale = Rule {
             name: "type-hierarchy-known".to_string(),
             origin: Some("default".to_string()),
@@ -984,8 +949,6 @@ mod tests {
         assert_eq!(names.len(), count, "default rule names must be unique");
     }
 
-    // -- default_rule_membership_diff_from_identities (jit:d74a9ed1) -------------------------
-
     #[test]
     fn test_default_rule_name_collision_refuses_reconciliation_and_restoration() {
         let reg = registry(vec![("team", LabelNamespace::new("Team", true))]);
@@ -1020,8 +983,7 @@ mod tests {
 
     #[test]
     fn test_membership_diff_adds_newly_unique_namespace() {
-        // `team` was not unique when `loaded` was scaffolded; the registry now
-        // declares it unique. The diff must add exactly its uniqueness rule.
+        // The current registry declares `team` unique; the diff adds its rule.
         let loaded = default_ruleset(&registry(vec![("type", LabelNamespace::new("Type", true))]));
         let now = registry(vec![
             ("type", LabelNamespace::new("Type", true)),
@@ -1037,8 +999,8 @@ mod tests {
 
     #[test]
     fn test_membership_diff_drops_no_longer_unique_namespace() {
-        // `team` was unique when `loaded` was scaffolded; the registry drops it
-        // (namespace removed entirely). The diff must drop its uniqueness rule.
+        // `team` is absent from the current registry; its uniqueness rule is in
+        // `to_drop`.
         let loaded = default_ruleset(&registry(vec![
             ("type", LabelNamespace::new("Type", true)),
             ("team", LabelNamespace::new("Team", true)),
@@ -1051,8 +1013,7 @@ mod tests {
 
     #[test]
     fn test_membership_diff_drops_namespace_demoted_to_non_unique() {
-        // `team` stays declared but is no longer `unique = true`: same drop path
-        // as outright removal.
+        // `team` remains declared with `unique = false`; its rule is absent.
         let loaded = default_ruleset(&registry(vec![
             ("type", LabelNamespace::new("Type", true)),
             ("team", LabelNamespace::new("Team", true)),

@@ -1,12 +1,5 @@
-//! Integration tests for the namespace registry and the validation drift it
-//! surfaces, after the backward-compat hard removal (issue d4188154).
-//!
-//! The per-namespace `values` / `pattern` / `required` constraints were removed
-//! from config-derived defaults: validation is rule-driven, and a repo wanting
-//! those constraints authors them in `.jit/rules.toml` directly. What the
-//! registry still drives is the `namespace-registry` rule (unknown namespaces)
-//! and the `namespace-unique-<ns>` rules (uniqueness); both carry `origin =
-//! "default"`.
+//! Integration tests for namespace-registry validation of unknown namespaces
+//! and namespace-unique validation of duplicate values in unique namespaces.
 //!
 //! Tests exercise the CommandExecutor against a tempdir-backed JsonFileStorage
 //! and a real `config.toml`, so the full load-validate path runs.
@@ -144,10 +137,8 @@ fn test_config_show_json_includes_namespace_registry() {
     assert_eq!(type_ns["unique"], serde_json::json!(true));
     assert!(namespaces.get(membership).is_some());
 
-    // The applied taxonomy fixture's rules.toml carries the FIXED default rules:
-    // canonical format, the namespace registry, type-hierarchy-known, the
-    // per-unique-namespace uniqueness rules, and the two graph warnings. The
-    // removed `values` / `pattern` / `required` rules are NOT present.
+    // The fixture generates the canonical format, namespace registry,
+    // type-hierarchy-known, uniqueness, and hierarchy warning rules.
     let rules_toml = std::fs::read_to_string(cli.root().join(".jit/rules.toml"))
         .expect("rules.toml written by the fixture");
     assert!(
