@@ -5,16 +5,19 @@
   "commit": "ff1d0ef9fa3dcb44e4192b5a800d8a4e91da4acc",
   "completed_at": "2026-07-27T10:04:03.672999202Z",
   "duration_ms": 1838,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "gate_key": "repo-validate",
   "issue_id": "60c398d3-16aa-471e-a412-cd1df6f3e0f1",
   "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
   "run_id": "568475c0-e900-4b79-bce4-41397f8d6fb8",
   "schema_version": 1,
   "stage": "postcheck",
   "started_at": "2026-07-27T10:04:01.834502313Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "✓ Repository validation passed\n",
-  "tree_dirty": false
+  "stdout": "✓ Repository validation passed\n"
 }

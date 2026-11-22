@@ -19,6 +19,5 @@
   "started_at": "2026-09-21T19:47:34.278163058Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "✓ Repository validation passed\n",
-  "tree_dirty": false
+  "stdout": "✓ Repository validation passed\n"
 }

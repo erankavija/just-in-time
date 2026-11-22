@@ -5,6 +5,7 @@
   "commit": null,
   "completed_at": "2026-08-02T17:54:54.647128099Z",
   "duration_ms": 0,
+  "evaluation_stability": "stable",
   "exit_code": null,
   "gate_key": "docs-mechanical",
   "inputs_digest": "14296a709938fa68d5bebab42bc623830d7be318610603da3ed6463f6fdadde4",
@@ -21,6 +22,5 @@
   "started_at": "2026-08-02T17:54:54.647128099Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "",
-  "tree_dirty": null
+  "stdout": ""
 }

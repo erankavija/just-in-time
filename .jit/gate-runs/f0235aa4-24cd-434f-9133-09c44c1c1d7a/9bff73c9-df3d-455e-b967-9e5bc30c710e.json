@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "9bff73c9-df3d-455e-b967-9e5bc30c710e",
-  "gate_key": "tests",
-  "stage": "postcheck",
-  "issue_id": "f0235aa4-24cd-434f-9133-09c44c1c1d7a",
-  "commit": "5ee3e5586ce026f7d35d33b1771aa56a70a53fa1",
   "branch": "feature/worktree-parallel-work",
-  "status": "passed",
-  "started_at": "2026-02-01T15:32:01.930162522Z",
+  "by": "auto:executor",
+  "command": "cargo test --lib",
+  "commit": "5ee3e5586ce026f7d35d33b1771aa56a70a53fa1",
   "completed_at": "2026-02-01T15:32:24.846738779Z",
   "duration_ms": 22916,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ test: 507 passed, 0 failed, 0 ignored\n\n",
+  "gate_key": "tests",
+  "issue_id": "f0235aa4-24cd-434f-9133-09c44c1c1d7a",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "9bff73c9-df3d-455e-b967-9e5bc30c710e",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-02-01T15:32:01.930162522Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo test --lib",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ test: 507 passed, 0 failed, 0 ignored\n\n"
 }

@@ -5,6 +5,7 @@
   "commit": "cbbce0e74747850d82540cad0cac51db179b6dfc",
   "completed_at": "2026-08-13T20:25:10.329667414Z",
   "duration_ms": 2451,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "gate_key": "repo-validate",
   "issue_id": "c639cfb5-8356-4c54-b45c-860064432560",
@@ -18,6 +19,5 @@
   "started_at": "2026-08-13T20:25:07.878062472Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "✓ Repository validation passed\n⚠ 6 membership label(s) not backed by the DAG (run `jit query divergence` for details)\n",
-  "tree_dirty": true
+  "stdout": "✓ Repository validation passed\n⚠ 6 membership label(s) not backed by the DAG (run `jit query divergence` for details)\n"
 }

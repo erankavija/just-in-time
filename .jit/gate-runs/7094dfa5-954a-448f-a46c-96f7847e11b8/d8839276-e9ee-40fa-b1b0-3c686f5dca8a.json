@@ -5,6 +5,7 @@
   "commit": "2e8621d9c442ff8d27c2668273cedf748f7a087c",
   "completed_at": "2026-08-12T10:56:39.434229180Z",
   "duration_ms": 155123,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "findings": {
     "findings": [],
@@ -23,6 +24,5 @@
   "started_at": "2026-08-12T10:54:04.310430049Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: `22546594c`, `2e8621d9c` (`crates/jit/src/test_utils.rs`; merge-side progress update inspected as pre-existing)\nPolicy sources: `AGENTS.md`\nResolved items: `@/issue/7094dfa5/requirement/REQ-01`–`REQ-04` (issue Markdown); `@/gate/cargo-ci` (`.jit/gates.toml`); relevant invariants (`.jit/invariants.toml`)\nGate evidence: cargo-ci passed (exit 0, 2026-08-12T10:53:53Z); code-review pending/no prior run\nTruncation recovery: narrowed reads of `test_utils.rs` lines 382–470, 531–710, and 1535–1835; abandoned unrelated broad-search output outside the impact cone\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"Runtime-artifact cache-root derivation, receipt validation, regression coverage, and retained fail-closed contracts satisfy the issue criteria.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: `22546594c`, `2e8621d9c` (`crates/jit/src/test_utils.rs`; merge-side progress update inspected as pre-existing)\nPolicy sources: `AGENTS.md`\nResolved items: `@/issue/7094dfa5/requirement/REQ-01`–`REQ-04` (issue Markdown); `@/gate/cargo-ci` (`.jit/gates.toml`); relevant invariants (`.jit/invariants.toml`)\nGate evidence: cargo-ci passed (exit 0, 2026-08-12T10:53:53Z); code-review pending/no prior run\nTruncation recovery: narrowed reads of `test_utils.rs` lines 382–470, 531–710, and 1535–1835; abandoned unrelated broad-search output outside the impact cone\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"Runtime-artifact cache-root derivation, receipt validation, regression coverage, and retained fail-closed contracts satisfy the issue criteria.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

@@ -5,6 +5,7 @@
   "commit": "13d307894d2c452ff205d6756f2819fcc15350ea",
   "completed_at": "2026-08-04T17:48:57.004586489Z",
   "duration_ms": 130999,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "findings": {
     "findings": [],
@@ -23,6 +24,5 @@
   "started_at": "2026-08-04T17:46:46.005134809Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: 4c7af050, 6bbe1363, 189ae19a\nPolicy sources: AGENTS.md\nResolved items: @/invariant/single-source-prose (.jit/invariants.toml); @/gate/jit-validate (configured gate registry)\nGate evidence: cargo-ci passed (exit code unavailable); docs-mechanical passed (exit 0)\nTruncation recovery: reread individual commit patches, current helper/test lines, manifest region declaration, and policy registry entries in bounded calls\n\n1. No findings. The manifest-driven check compares every declared region, reports distinct rendered/package carriers and values on drift, and retains the nested-invariants normalization.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All issue-scoped hard criteria are satisfied; no blocking or advisory findings.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: 4c7af050, 6bbe1363, 189ae19a\nPolicy sources: AGENTS.md\nResolved items: @/invariant/single-source-prose (.jit/invariants.toml); @/gate/jit-validate (configured gate registry)\nGate evidence: cargo-ci passed (exit code unavailable); docs-mechanical passed (exit 0)\nTruncation recovery: reread individual commit patches, current helper/test lines, manifest region declaration, and policy registry entries in bounded calls\n\n1. No findings. The manifest-driven check compares every declared region, reports distinct rendered/package carriers and values on drift, and retains the nested-invariants normalization.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All issue-scoped hard criteria are satisfied; no blocking or advisory findings.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

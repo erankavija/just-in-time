@@ -19,6 +19,5 @@
   "started_at": "2026-10-21T06:00:58.053992429Z",
   "status": "failed",
   "stderr": "---\nERROR: Agent produced no output.\n--- agent stderr (first 13 of 130 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.162.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-5.6-terra\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a15d0c-6efe-7aa1-910f-654ce26ca697\n--------\nuser\n--- 117 more lines omitted (resume the session for the rest) ---\n",
-  "stdout": "",
-  "tree_dirty": true
+  "stdout": ""
 }

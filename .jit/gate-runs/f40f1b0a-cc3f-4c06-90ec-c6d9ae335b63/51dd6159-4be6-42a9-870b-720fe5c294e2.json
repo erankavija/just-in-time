@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "51dd6159-4be6-42a9-870b-720fe5c294e2",
-  "gate_key": "docs-mechanical",
-  "stage": "postcheck",
-  "issue_id": "f40f1b0a-cc3f-4c06-90ec-c6d9ae335b63",
-  "commit": "6e3280f5bb1b9b9dca7d76030d7dfbf3f74f2d35",
   "branch": "main",
-  "status": "passed",
-  "started_at": "2026-07-15T19:40:03.093740279Z",
+  "by": "auto:executor",
+  "command": "./scripts/docs-mechanical.sh",
+  "commit": "6e3280f5bb1b9b9dca7d76030d7dfbf3f74f2d35",
   "completed_at": "2026-07-15T19:40:03.596400055Z",
   "duration_ms": 502,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "== M2 links & anchors ==\nOK: all links and anchors resolve\n\n== M3 citations ==\nOK: all cited paths and @/ items resolve\n\n== M5 projections ==\nOK: projections fresh\n\n",
+  "gate_key": "docs-mechanical",
+  "issue_id": "f40f1b0a-cc3f-4c06-90ec-c6d9ae335b63",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "51dd6159-4be6-42a9-870b-720fe5c294e2",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-07-15T19:40:03.093740279Z",
+  "status": "passed",
   "stderr": "",
-  "command": "./scripts/docs-mechanical.sh",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "== M2 links & anchors ==\nOK: all links and anchors resolve\n\n== M3 citations ==\nOK: all cited paths and @/ items resolve\n\n== M5 projections ==\nOK: projections fresh\n\n"
 }

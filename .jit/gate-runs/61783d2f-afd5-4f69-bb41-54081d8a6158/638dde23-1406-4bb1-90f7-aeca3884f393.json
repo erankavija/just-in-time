@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "638dde23-1406-4bb1-90f7-aeca3884f393",
-  "gate_key": "clippy",
-  "stage": "postcheck",
-  "issue_id": "61783d2f-afd5-4f69-bb41-54081d8a6158",
-  "commit": "dc6212e0f54163cded2c30cd35a6420e1b12d6b0",
   "branch": "agents/identity-work",
-  "status": "passed",
-  "started_at": "2026-01-06T20:24:07.051541306Z",
+  "by": "auto:executor",
+  "command": "cargo clippy --lib -- -D warnings",
+  "commit": "dc6212e0f54163cded2c30cd35a6420e1b12d6b0",
   "completed_at": "2026-01-06T20:24:15.159298269Z",
   "duration_ms": 8107,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ clippy: ok\n\n",
+  "gate_key": "clippy",
+  "issue_id": "61783d2f-afd5-4f69-bb41-54081d8a6158",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "638dde23-1406-4bb1-90f7-aeca3884f393",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-01-06T20:24:07.051541306Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo clippy --lib -- -D warnings",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ clippy: ok\n\n"
 }

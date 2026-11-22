@@ -917,11 +917,9 @@ pub struct GateRunResult {
     pub inputs_digest: Option<crate::domain::repository_inputs::InputsDigest>,
     /// Where this record's verdict came from: this run's own checker execution,
     /// an earlier run over the same declared inputs, or a manual attestation.
-    #[serde(default)]
     pub origin: GateVerdictOrigin,
     /// Whether the evaluation inputs this verdict was derived over still
     /// matched the repository when the run was recorded.
-    #[serde(default)]
     pub evaluation_stability: GateEvaluationStability,
 }
 
@@ -1018,11 +1016,10 @@ impl GateRunResult {
 /// stops a container whose issues all report a passed gate from being read as
 /// that many independent verifications, and the named run is where the report
 /// text and findings that produced the verdict live.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "derivation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GateVerdictOrigin {
     /// This run executed the checker and the verdict is its own.
-    #[default]
     Executed,
     /// The verdict was taken from the addressed run, whose declared inputs
     /// digested to the same value. That run executed the checker.
@@ -1042,11 +1039,10 @@ pub enum GateVerdictOrigin {
 /// says the repository changed under a checker that had already started, so the
 /// verdict is the checker's own, taken over the state captured before it ran,
 /// rather than over the state the record was published against.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GateEvaluationStability {
     /// The evaluation inputs held still from capture through recording.
-    #[default]
     Stable,
     /// The evaluation inputs moved while the checker ran.
     InputsMoved,
@@ -1781,22 +1777,59 @@ mod tests {
         }
     }
 
-    #[test]
-    fn test_gate_run_result_missing_origin_decodes_as_executed() {
-        let run = GateRunResult::attestation(
+    fn attested_run() -> GateRunResult {
+        GateRunResult::attestation(
             &crate::test_utils::gate_run_id(1),
             &crate::test_utils::issue_id(160),
             &"review".parse().unwrap(),
             GateStage::Postcheck,
             GateStatus::Passed,
             None,
-        );
-        let mut encoded = serde_json::to_value(run).unwrap();
-        encoded.as_object_mut().unwrap().remove("origin");
+        )
+    }
+
+    #[test]
+    fn test_gate_run_result_decode_requires_origin_and_evaluation_stability() {
+        let encoded = serde_json::to_value(attested_run()).unwrap();
+
+        for field in ["origin", "evaluation_stability"] {
+            let mut record = encoded.clone();
+            record.as_object_mut().unwrap().remove(field);
+
+            let error = serde_json::from_value::<GateRunResult>(record).unwrap_err();
+
+            assert!(
+                error
+                    .to_string()
+                    .contains(&format!("missing field `{field}`")),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_gate_run_result_from_plain_text_checker_decodes_without_findings() {
+        let run = GateRunResult {
+            stdout: "ok".to_string(),
+            findings: None,
+            ..attested_run()
+        };
+        let record = serde_json::to_value(run).unwrap();
+
+        let decoded: GateRunResult = serde_json::from_value(record).unwrap();
+
+        assert_eq!(decoded.findings, None);
+    }
+
+    #[test]
+    fn test_gate_run_result_decode_ignores_unknown_key() {
+        let run = attested_run();
+        let mut encoded = serde_json::to_value(&run).unwrap();
+        encoded["key_no_reader_knows"] = serde_json::Value::Bool(true);
 
         let decoded: GateRunResult = serde_json::from_value(encoded).unwrap();
 
-        assert_eq!(decoded.origin, GateVerdictOrigin::Executed);
+        assert_eq!(decoded, run);
     }
 
     #[test]

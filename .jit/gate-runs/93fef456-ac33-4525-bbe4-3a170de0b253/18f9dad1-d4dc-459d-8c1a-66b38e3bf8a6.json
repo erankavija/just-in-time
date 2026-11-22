@@ -5,6 +5,7 @@
   "commit": "daddf47baab4b4f6f1e6549f2320e3b6227b9e0e",
   "completed_at": "2026-08-03T08:24:40.451266524Z",
   "duration_ms": 10857,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "gate_key": "docs-mechanical",
   "inputs_digest": "6b07e8b4c82b99699ae7d7ad906e3f33f29c74ec74784ce614fd99e67763a8df",
@@ -19,6 +20,5 @@
   "started_at": "2026-08-03T08:24:29.593493530Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "== M2 links & anchors ==\nOK: all links and anchors resolve\n\n== M3 citations ==\nOK: all cited paths and @/ items resolve\n\n== M5 projections ==\nOK: projections fresh\n\n== M6 canonical homes ==\nOK: canonical homes resolve, and each fact is live and unique\n\n== M7 shipped policy ==\nOK: shipped-policy regions carry the shipped classification\n\n",
-  "tree_dirty": true
+  "stdout": "== M2 links & anchors ==\nOK: all links and anchors resolve\n\n== M3 citations ==\nOK: all cited paths and @/ items resolve\n\n== M5 projections ==\nOK: projections fresh\n\n== M6 canonical homes ==\nOK: canonical homes resolve, and each fact is live and unique\n\n== M7 shipped policy ==\nOK: shipped-policy regions carry the shipped classification\n\n"
 }

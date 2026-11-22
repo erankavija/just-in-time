@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "7943b007-f064-4aae-8175-b935324a581d",
-  "gate_key": "cargo-ci",
-  "stage": "postcheck",
-  "issue_id": "6e7f54a7-b3be-46ac-8bec-7fc1040b73f8",
-  "commit": "5158ccc1112d052cad7c610a8926cf7572874866",
   "branch": "worktree-agent-6e7f54a7",
-  "status": "passed",
-  "started_at": "2026-06-26T13:55:32.676418974Z",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "5158ccc1112d052cad7c610a8926cf7572874866",
   "completed_at": "2026-06-26T13:57:50.881949285Z",
   "duration_ms": 138205,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 2685 passed, 0 failed, 12 ignored\n\n",
+  "gate_key": "cargo-ci",
+  "issue_id": "6e7f54a7-b3be-46ac-8bec-7fc1040b73f8",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "7943b007-f064-4aae-8175-b935324a581d",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-06-26T13:55:32.676418974Z",
+  "status": "passed",
   "stderr": "",
-  "command": "./scripts/cargo-ci.sh",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 2685 passed, 0 failed, 12 ignored\n\n"
 }

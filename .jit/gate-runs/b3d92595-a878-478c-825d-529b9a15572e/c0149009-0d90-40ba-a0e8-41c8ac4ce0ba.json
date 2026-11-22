@@ -5,6 +5,7 @@
   "commit": "29c6b859295ab4958066bdc2c30da01d6aa19b06",
   "completed_at": "2026-08-13T17:07:24.962902656Z",
   "duration_ms": 8654,
+  "evaluation_stability": "stable",
   "exit_code": 1,
   "gate_key": "doc-review",
   "issue_id": "b3d92595-a878-478c-825d-529b9a15572e",
@@ -18,6 +19,5 @@
   "started_at": "2026-08-13T17:07:16.307923680Z",
   "status": "failed",
   "stderr": "---\nERROR: Agent produced no output.\n--- agent stderr (first 13 of 3582 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.147.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-b3d92595\nmodel: gpt-5.6-terra\nprovider: openai\napproval: on-request\nsandbox: workspace-write [workdir, /tmp, $TMPDIR]\nreasoning effort: high\nreasoning summaries: none\nsession id: 019ffc17-abb5-7cd2-8475-0ee7748324aa\n--------\nuser\n--- 3569 more lines omitted (resume the session for the rest) ---\n",
-  "stdout": "",
-  "tree_dirty": true
+  "stdout": ""
 }

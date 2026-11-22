@@ -5,6 +5,7 @@
   "commit": "8ece3f04df73dfdf796592131395b2d9dd02d84d",
   "completed_at": "2026-08-12T20:07:59.857864722Z",
   "duration_ms": 143491,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "gate_key": "cargo-ci",
   "inputs_digest": "c366e1be3f107fc0749af1f02ddf47ba4a4b5d2f9f045bba3387240d908ac0cd",
@@ -19,6 +20,5 @@
   "started_at": "2026-08-12T20:05:36.366690879Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "  ✓ incremental-preflight: ok (122 ms)\n  ✓ fmt: ok (1525 ms)\n  ✓ clippy: ok (29865 ms)\n  ✓ test: 4479 passed, 0 failed, 7 skipped (80408 ms)\n  ✓ doctest: 63 passed, 0 failed, 0 ignored (6040 ms)\n  ✓ suite-clock: 86466 ms\n  ✓ budget: integration-targets=10/12 active-executables=14 bytes=1569349280/2147483648 profile=line-tables-only incremental=disabled dep-features=pruned suite-duration=skipped (25263 ms)\n  ✓ incremental-state: ok (122 ms)\n\n",
-  "tree_dirty": false
+  "stdout": "  ✓ incremental-preflight: ok (122 ms)\n  ✓ fmt: ok (1525 ms)\n  ✓ clippy: ok (29865 ms)\n  ✓ test: 4479 passed, 0 failed, 7 skipped (80408 ms)\n  ✓ doctest: 63 passed, 0 failed, 0 ignored (6040 ms)\n  ✓ suite-clock: 86466 ms\n  ✓ budget: integration-targets=10/12 active-executables=14 bytes=1569349280/2147483648 profile=line-tables-only incremental=disabled dep-features=pruned suite-duration=skipped (25263 ms)\n  ✓ incremental-state: ok (122 ms)\n\n"
 }

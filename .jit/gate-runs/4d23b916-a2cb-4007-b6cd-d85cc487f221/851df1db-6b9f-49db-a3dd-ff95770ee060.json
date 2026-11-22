@@ -1,0 +1,41 @@
+{
+  "branch": "worktree-agent-4d23b916",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "ed42d898e1b55307933c762bf06b29d4e475f1c9",
+  "completed_at": "2026-11-22T16:44:43.086718624Z",
+  "duration_ms": 193463,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/storage/gate_runs.rs",
+        "id": "F1",
+        "line": 128,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/orthogonal-tests"
+        ],
+        "severity": "medium",
+        "summary": "Keep the absent-findings regression at the deserialization layer; the new filesystem workflow duplicates shared gate-run persistence coverage."
+      }
+    ],
+    "summary": "The implementation and hard criteria are supported, but the replacement absent-findings test duplicates shared persistence coverage.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "4d23b916-a2cb-4007-b6cd-d85cc487f221",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "851df1db-6b9f-49db-a3dd-ff95770ee060",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:41:29.623268180Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 3938 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-4d23b916\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a20422-59b8-7df3-8e60-d37361f84279\n--------\nuser\n--- 3925 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:4d23b916` commits `a17d737b`, `e45ca691`, `4f1b1d2a`, `ed42d898`; individual patches inspected; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`; no closer policy files found, including tracker ancestors.\nResolved items: `.jit/invariants.toml`: @/inv/canonical-cutover, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/single-source-prose, @/inv/architecture-dependency-direction; `.jit/gates.toml`: @/gate/jit-validate, @/gate/repo-validate; `.jit/issues/ae92b6fe-db63-411a-a232-c3b3dc76a57c.json` description: @/issue/ae92b6fe/requirement/REQ-02, @/issue/ae92b6fe/requirement/REQ-03, @/issue/ae92b6fe/requirement/REQ-12.\nGate evidence: cargo-ci passed (exit 0, 16:39:51 UTC); doc-review failed (exit 1, 16:34:36 UTC); docs-mechanical passed (exit 0, 16:41:28 UTC); repo-validate passed (exit 0, 16:39:48 UTC), all on 2026-11-22. Wrapper ancestry confirms all three passing executable gates cover every tagged commit. Prior code-review passed with no findings; the documentation finding is addressed in the current generator and reference. No gates rerun.\nTruncation recovery: narrower reads recovered storage tests, reference generation and schema checks, documentation, and gate metadata; all 4,793 rewrite patches were inspected programmatically. Historical gate stdout was excluded from current-behavior judgments.\n\n1. **F1 — medium, blocking, issue-impact:** `crates/jit/src/storage/gate_runs.rs:128` replaces a direct deserialization test with a complete filesystem mutation and load workflow solely to assert that absent findings decode as `None`. The shared conformance test at `crates/jit/src/storage/issue_store_conformance.rs:525` already serializes and loads a run with `findings: None`, asserting equality against both backends. The added workflow repeats that coverage. Preserve the absent-findings property with a focused deserialization test using the current record shape, leaving persistence coverage in the shared suite. This violates @/inv/orthogonal-tests.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"The implementation and hard criteria are supported, but the replacement absent-findings test duplicates shared persistence coverage.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Keep the absent-findings regression at the deserialization layer; the new filesystem workflow duplicates shared gate-run persistence coverage.\",\"file\":\"crates/jit/src/storage/gate_runs.rs\",\"line\":128,\"references\":[\"@/inv/orthogonal-tests\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

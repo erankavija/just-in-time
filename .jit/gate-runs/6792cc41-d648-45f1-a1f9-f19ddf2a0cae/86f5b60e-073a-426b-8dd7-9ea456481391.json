@@ -24,6 +24,5 @@
   "started_at": "2026-10-21T00:55:03.617376588Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Built-in validation passed with 0 advisory finding(s)",
-  "tree_dirty": null
+  "stdout": "Built-in validation passed with 0 advisory finding(s)"
 }

@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "51bcdbd6-6304-472f-af45-28e15c7fd323",
-  "gate_key": "coverage-preview",
-  "stage": "postcheck",
-  "issue_id": "207364b1-cc06-4bf5-ae61-34908acc898c",
-  "commit": "9817138d9b763d0a28a1c4a95541caa633f0e6fa",
   "branch": "worktree-agent-8b05a612",
-  "status": "passed",
-  "started_at": "2026-07-15T11:07:31.833836967Z",
+  "by": "auto:executor",
+  "command": "./scripts/coverage-preview.sh",
+  "commit": "9817138d9b763d0a28a1c4a95541caa633f0e6fa",
   "completed_at": "2026-07-15T11:07:32.037018844Z",
   "duration_ms": 203,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "✓ Scope validation passed\n",
+  "gate_key": "coverage-preview",
+  "issue_id": "207364b1-cc06-4bf5-ae61-34908acc898c",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "51bcdbd6-6304-472f-af45-28e15c7fd323",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-07-15T11:07:31.833836967Z",
+  "status": "passed",
   "stderr": "",
-  "command": "./scripts/coverage-preview.sh",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "✓ Scope validation passed\n"
 }

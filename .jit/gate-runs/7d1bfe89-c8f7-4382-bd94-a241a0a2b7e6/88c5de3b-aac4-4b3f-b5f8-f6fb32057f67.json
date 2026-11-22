@@ -20,6 +20,5 @@
   "started_at": "2026-10-21T00:33:38.435380218Z",
   "status": "passed",
   "stderr": "cargo-ci: another build holds /run/user/1000/cargo-ci.lock; waiting up to 1800s\nCOMMAND             PID MODE   PATH\nflock           2671231 WRITE* /run/user/1000/cargo-ci.lock\nflock           2664323 WRITE  /run/user/1000/cargo-ci.lock\n",
-  "stdout": "  ✓ fmt: ok (1777 ms)\n  ✓ clippy: ok (264 ms)\n  ✓ suite-build: built in 535 ms, warmed 17 executables (2076783168 bytes) in 2569 ms (3107 ms)\n  ✓ test: 4745 passed, 0 failed, 0 skipped (22996 ms)\n  ✓ doctest: 63 passed, 0 failed, 0 ignored (4972 ms)\n  ✓ suite-clock: 27987 ms\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (7 ms)\n  ✓ budget: integration-targets=10/12 active-executables=14 bytes=1744521408/2147483648 profile=line-tables-only dep-features=pruned suite-duration=27987ms (81 ms)\n\n",
-  "tree_dirty": true
+  "stdout": "  ✓ fmt: ok (1777 ms)\n  ✓ clippy: ok (264 ms)\n  ✓ suite-build: built in 535 ms, warmed 17 executables (2076783168 bytes) in 2569 ms (3107 ms)\n  ✓ test: 4745 passed, 0 failed, 0 skipped (22996 ms)\n  ✓ doctest: 63 passed, 0 failed, 0 ignored (4972 ms)\n  ✓ suite-clock: 27987 ms\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (7 ms)\n  ✓ budget: integration-targets=10/12 active-executables=14 bytes=1744521408/2147483648 profile=line-tables-only dep-features=pruned suite-duration=27987ms (81 ms)\n\n"
 }

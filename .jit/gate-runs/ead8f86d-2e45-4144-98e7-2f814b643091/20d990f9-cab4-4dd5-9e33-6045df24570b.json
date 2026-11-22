@@ -24,6 +24,5 @@
   "started_at": "2026-09-21T19:11:47.754632427Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: leaf task with no resolved children; reviewed eight individually tagged commits. Their union affects four concept pages.\n\nThe prior event-log finding is not valid against the current production path: production records `events.jsonl` as a complete file write; the generic `EventAppend` replay path is not emitted there. The concept updates accurately cover redo publication, recovery, and safe temp-file cleanup.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The issue's concept documentation accurately describes the current redo-record publication model.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: leaf task with no resolved children; reviewed eight individually tagged commits. Their union affects four concept pages.\n\nThe prior event-log finding is not valid against the current production path: production records `events.jsonl` as a complete file write; the generic `EventAppend` replay path is not emitted there. The concept updates accurately cover redo publication, recovery, and safe temp-file cleanup.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The issue's concept documentation accurately describes the current redo-record publication model.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "9cacd865-9c47-46f6-9a7b-cbbf13777f5d",
-  "gate_key": "cargo-ci",
-  "stage": "postcheck",
-  "issue_id": "9a7106ae-e935-4e10-a76b-c0674a4d1642",
-  "commit": "a29f8e5d98986d5e248f237db2e1b9f81d164f7e",
   "branch": "main",
-  "status": "passed",
-  "started_at": "2026-07-03T18:55:25.253735077Z",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "a29f8e5d98986d5e248f237db2e1b9f81d164f7e",
   "completed_at": "2026-07-03T18:57:52.353663265Z",
   "duration_ms": 147099,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 2943 passed, 0 failed, 12 ignored\n\n",
+  "gate_key": "cargo-ci",
+  "issue_id": "9a7106ae-e935-4e10-a76b-c0674a4d1642",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "9cacd865-9c47-46f6-9a7b-cbbf13777f5d",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-07-03T18:55:25.253735077Z",
+  "status": "passed",
   "stderr": "",
-  "command": "./scripts/cargo-ci.sh",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 2943 passed, 0 failed, 12 ignored\n\n"
 }

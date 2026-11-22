@@ -5,6 +5,7 @@
   "commit": "1f92e066388e393cf6f055268bed01f7d4c73ddf",
   "completed_at": "2026-08-12T08:19:56.625589135Z",
   "duration_ms": 148,
+  "evaluation_stability": "stable",
   "exit_code": 1,
   "gate_key": "cargo-ci",
   "inputs_digest": "ff2edf59d3d5e1b1493713f4ca4af51c2faae7ff3f5f8744c2546cc8ca5f7078",
@@ -19,6 +20,5 @@
   "started_at": "2026-08-12T08:19:56.476849533Z",
   "status": "failed",
   "stderr": "",
-  "stdout": "--- incremental-preflight output ---\nnon-empty incremental directories under /home/vkaskivuo/Projects/just-in-time/target:\n/home/vkaskivuo/Projects/just-in-time/target/debug/incremental\n  ✗ incremental-preflight: FAILED (exit 1) (55 ms)\n\n",
-  "tree_dirty": false
+  "stdout": "--- incremental-preflight output ---\nnon-empty incremental directories under /home/vkaskivuo/Projects/just-in-time/target:\n/home/vkaskivuo/Projects/just-in-time/target/debug/incremental\n  ✗ incremental-preflight: FAILED (exit 1) (55 ms)\n\n"
 }

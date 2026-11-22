@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "01090307-0aab-481b-adb5-7e7b4c5fe320",
-  "gate_key": "cargo-ci",
-  "stage": "postcheck",
-  "issue_id": "7ad4019b-2998-424b-9ea0-6d8ce3ff402c",
-  "commit": "549ce1f22cd9a97900e1a840fd374abcb8ef72a7",
   "branch": "worktree-agent-7ad4019b",
-  "status": "passed",
-  "started_at": "2026-07-16T17:04:02.892113829Z",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "549ce1f22cd9a97900e1a840fd374abcb8ef72a7",
   "completed_at": "2026-07-16T17:06:40.533080251Z",
   "duration_ms": 157640,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 3567 passed, 0 failed, 14 ignored\n  ✓ provenance: 3 passed, 0 failed, 0 ignored (provenance-fixture: files=1126 bytes=18580228)\n  ✓ budget: integration-targets=11/12 active-executables=15 bytes=1034627904/2147483648 profile=line-tables-only incremental=disabled dep-features=pruned\n  ✓ incremental-state: ok\n\n",
+  "gate_key": "cargo-ci",
+  "issue_id": "7ad4019b-2998-424b-9ea0-6d8ce3ff402c",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "01090307-0aab-481b-adb5-7e7b4c5fe320",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-07-16T17:04:02.892113829Z",
+  "status": "passed",
   "stderr": "",
-  "command": "./scripts/cargo-ci.sh",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ fmt: ok\n  ✓ clippy: ok\n  ✓ test: 3567 passed, 0 failed, 14 ignored\n  ✓ provenance: 3 passed, 0 failed, 0 ignored (provenance-fixture: files=1126 bytes=18580228)\n  ✓ budget: integration-targets=11/12 active-executables=15 bytes=1034627904/2147483648 profile=line-tables-only incremental=disabled dep-features=pruned\n  ✓ incremental-state: ok\n\n"
 }

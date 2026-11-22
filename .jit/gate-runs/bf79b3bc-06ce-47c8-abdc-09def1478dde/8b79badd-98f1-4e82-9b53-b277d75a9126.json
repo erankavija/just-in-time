@@ -5,6 +5,7 @@
   "commit": null,
   "completed_at": "2026-08-14T06:17:23.993935954Z",
   "duration_ms": 14,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "findings": {
     "findings": [],
@@ -23,6 +24,5 @@
   "started_at": "2026-08-14T06:17:23.979856690Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Built-in validation passed with 0 advisory finding(s)",
-  "tree_dirty": null
+  "stdout": "Built-in validation passed with 0 advisory finding(s)"
 }

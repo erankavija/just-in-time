@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "07caa480-f7b8-4b5c-9585-a8cefb266b19",
-  "gate_key": "fmt",
-  "stage": "postcheck",
-  "issue_id": "d0b85bff-68a3-49c1-bdfb-31a7a5b6a890",
-  "commit": "edf0d7d6160137634fd7822715fc65057e8c15fa",
   "branch": "main",
-  "status": "passed",
-  "started_at": "2026-02-17T19:50:02.796730046Z",
+  "by": "auto:executor",
+  "command": "cargo fmt -- --check",
+  "commit": "edf0d7d6160137634fd7822715fc65057e8c15fa",
   "completed_at": "2026-02-17T19:50:03.299272782Z",
   "duration_ms": 502,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "",
+  "gate_key": "fmt",
+  "issue_id": "d0b85bff-68a3-49c1-bdfb-31a7a5b6a890",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "07caa480-f7b8-4b5c-9585-a8cefb266b19",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-02-17T19:50:02.796730046Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo fmt -- --check",
-  "by": "auto:executor",
-  "message": null
+  "stdout": ""
 }

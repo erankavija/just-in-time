@@ -1,19 +1,23 @@
 {
-  "schema_version": 1,
-  "run_id": "abeafc8c-30d4-4ea3-a412-81116d0bf8be",
-  "gate_key": "cargo-ci-features",
-  "stage": "postcheck",
-  "issue_id": "00525fe0-9193-4f12-91dc-2ed1848de047",
-  "commit": "df49f7ebca99343dc5436d29a9bfa38907d368a8",
   "branch": "main",
-  "status": "passed",
-  "started_at": "2026-06-06T20:47:23.130309464Z",
+  "by": "auto:executor",
+  "command": "cargo clippy -p jit --features html,xml --all-targets -- -D warnings && cargo test -p jit --features html,xml",
+  "commit": "df49f7ebca99343dc5436d29a9bfa38907d368a8",
   "completed_at": "2026-06-06T20:49:20.923428805Z",
   "duration_ms": 117793,
+  "evaluation_stability": "stable",
   "exit_code": 0,
-  "stdout": "  ✓ clippy: ok\n  ✓ test: 1450 passed, 0 failed, 9 ignored\n\n",
+  "gate_key": "cargo-ci-features",
+  "issue_id": "00525fe0-9193-4f12-91dc-2ed1848de047",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "abeafc8c-30d4-4ea3-a412-81116d0bf8be",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-06-06T20:47:23.130309464Z",
+  "status": "passed",
   "stderr": "",
-  "command": "cargo clippy -p jit --features html,xml --all-targets -- -D warnings && cargo test -p jit --features html,xml",
-  "by": "auto:executor",
-  "message": null
+  "stdout": "  ✓ clippy: ok\n  ✓ test: 1450 passed, 0 failed, 9 ignored\n\n"
 }

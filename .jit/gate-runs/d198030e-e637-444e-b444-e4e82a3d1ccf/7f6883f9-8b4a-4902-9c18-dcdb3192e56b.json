@@ -5,6 +5,7 @@
   "commit": "a6ed342dacd947d17b094c46a1b9ac441187dcc4",
   "completed_at": "2026-08-03T19:26:15.981440077Z",
   "duration_ms": 130048,
+  "evaluation_stability": "stable",
   "exit_code": 0,
   "findings": {
     "findings": [],
@@ -23,6 +24,5 @@
   "started_at": "2026-08-03T19:24:05.932807756Z",
   "status": "passed",
   "stderr": "",
-  "stdout": "Attribution: `9f0c7172`, `e9b14468`, `99d09137`, `e245a572`, `e44aab35` (tag `jit:d198030e`)\nPolicy sources: `AGENTS.md`\nResolved items: `@/issue/e204e63d/decision/D-13` (`.jit/issues/e204e63d-e637-444e-b444-e4e82a3d1ccf.json`, markdown-first); `@/invariant/canonical-cutover` (`.jit/invariants.toml`, registry-first); `@/gate/mcp-ci` (`.jit/gates.toml`, registry-first)\nGate evidence: `mcp-ci` passed (exit 0, 2026-08-03T19:24:03Z)\nTruncation recovery: Re-read tagged patches individually and narrowed policy, bridge, schema-loader, and test ranges.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All four success criteria are satisfied by the current attributable MCP bridge surface.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n",
-  "tree_dirty": true
+  "stdout": "Attribution: `9f0c7172`, `e9b14468`, `99d09137`, `e245a572`, `e44aab35` (tag `jit:d198030e`)\nPolicy sources: `AGENTS.md`\nResolved items: `@/issue/e204e63d/decision/D-13` (`.jit/issues/e204e63d-e637-444e-b444-e4e82a3d1ccf.json`, markdown-first); `@/invariant/canonical-cutover` (`.jit/invariants.toml`, registry-first); `@/gate/mcp-ci` (`.jit/gates.toml`, registry-first)\nGate evidence: `mcp-ci` passed (exit 0, 2026-08-03T19:24:03Z)\nTruncation recovery: Re-read tagged patches individually and narrowed policy, bridge, schema-loader, and test ranges.\n\nTotal findings: 0\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All four success criteria are satisfied by the current attributable MCP bridge surface.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
 }

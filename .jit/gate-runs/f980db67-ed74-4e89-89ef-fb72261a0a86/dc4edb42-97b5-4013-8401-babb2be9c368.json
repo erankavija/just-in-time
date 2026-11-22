@@ -5,6 +5,7 @@
   "commit": null,
   "completed_at": "2026-08-16T18:09:29.610005474Z",
   "duration_ms": 0,
+  "evaluation_stability": "stable",
   "exit_code": null,
   "gate_key": "mcp-ci",
   "inputs_digest": "eee977edfee7d7eac30deea9b715508c992ca241e9a9e3adb24481b913596789",
@@ -21,6 +22,5 @@
   "started_at": "2026-08-16T18:09:29.610005474Z",
   "status": "failed",
   "stderr": "",
-  "stdout": "",
-  "tree_dirty": null
+  "stdout": ""
 }
