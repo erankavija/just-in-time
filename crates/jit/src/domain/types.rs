@@ -813,9 +813,9 @@ pub struct DocumentReference {
     pub label: Option<String>,
     /// Document type hint (e.g., "design", "implementation", "notes")
     pub doc_type: Option<String>,
-    /// Id of the format adapter that recognised the document when it was
-    /// referenced (e.g., "markdown", "html"). Absent (`None`) when no adapter
-    /// recognised it. Skipped on serialize when absent.
+    /// Document format detected when the reference was added (e.g.,
+    /// "markdown", "html"). Absent (`None`) when no format was detected. Skipped
+    /// on serialize when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
 }

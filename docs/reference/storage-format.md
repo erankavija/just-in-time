@@ -267,7 +267,7 @@ Each issue is stored as `issues/<uuid>.json`:
 | `gates_status` | object | Per-gate status with timestamps; `run_id` names the gate run the status was projected from, the run every latest-run view shows, and is absent until a run is recorded |
 | `labels` | string[] | Format: `namespace:value` |
 | `content_format` | enum? | `markdown`, `html`, or `xml`; selects the parser for `description`. Absent inherits `[validation].content_format`, falling back to `markdown`. Omitted from JSON when unset |
-| `documents` | object[] | Explicit references to documents outside the issue's own directory. Each holds `path` (repository-relative), `commit` (the pinned commit, `null` when unpinned), `label`, `doc_type`, and `format` (the id of the format adapter that recognised the document when it was referenced, omitted when none did) |
+| `documents` | object[] | Explicit references to documents outside the issue's own directory. Each holds `path` (repository-relative), `commit` (the pinned commit, `null` when unpinned), `label`, `doc_type`, and `format` (the document format detected when the reference was added, omitted when no format was detected) |
 | `context` | object | Arbitrary metadata |
 | `created_at` | timestamp | When the issue was created (RFC 3339) |
 | `updated_at` | timestamp | When the issue was last modified (RFC 3339) |
@@ -327,15 +327,14 @@ reached its milestone:
 **Compatibility.** Two properties of the storage contract govern how readers and
 writers treat record keys:
 
-- **Unknown keys are ignored on read.** The issue record does not use serde
-  `deny_unknown_fields`, so a reader parses a record that carries keys it does
-  not declare, and treats a record omitting an optional field as unset. No
-  reader misinterprets the data it parses, so an added optional field does not
-  bump `schema_version`; the [format-version guard](#versioning) is reserved for
-  changes that would make a reader misread existing data.
-- **Unknown keys are not preserved on write.** The record captures no unknown
-  keys — the struct declares an explicit field per key with no catch-all map — so
-  any mutation triggers a full save that drops the keys the writer never parsed.
+- **Unknown keys are ignored on read.** A reader parses an issue record that
+  carries keys it does not declare, and treats a record omitting an optional
+  field as unset. No reader misinterprets the data it parses, so an added
+  optional field does not bump `schema_version`; the
+  [format-version guard](#versioning) is reserved for changes that would make a
+  reader misread existing data.
+- **Unknown keys are discarded on write.** Any mutation rewrites the whole issue
+  record, dropping every key the writer does not declare.
 
 ## Data and Worktree Roots
 
