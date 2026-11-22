@@ -550,8 +550,7 @@ the canonical source.
 
 When a resolved item governs a finding, put its qualified ID in the finding's
 optional `references` array. This preserves addressable traceability without
-making the generic findings model interpret repository policy. The
-`references` array is optional and may be absent or empty.
+making the generic findings model interpret repository policy.
 
 ### Best Practices
 
