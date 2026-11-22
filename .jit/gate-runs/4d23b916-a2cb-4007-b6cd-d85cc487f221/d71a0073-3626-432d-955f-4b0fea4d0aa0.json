@@ -1,0 +1,38 @@
+{
+  "branch": "worktree-agent-4d23b916",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "e45ca691d4777d9b6f6dbd11734ae10a72cad29d",
+  "completed_at": "2026-11-22T16:36:04.560537706Z",
+  "duration_ms": 87673,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/reference/storage-records.md",
+        "id": "F1",
+        "line": 146,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Document that loading requires origin and evaluation_stability and rejects either missing field; update the generator source and regenerate the reference."
+      }
+    ],
+    "summary": "The storage reference omits the new requirement for origin and evaluation_stability when loading gate-run records.",
+    "verdict": "fail"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "4d23b916-a2cb-4007-b6cd-d85cc487f221",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "d71a0073-3626-432d-955f-4b0fea4d0aa0",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:34:36.886946656Z",
+  "status": "failed",
+  "stderr": "grep: /tmp/lead-worker-tmp/home/vkaskivuo/Projects/just-in-time/agent-4d23b916/tmp.032rbUHOOp: binary file matches\n--- agent stderr (first 12 of 30141 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-4d23b916\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a2041c-0d75-79b1-85e6-768faf1a74d5\n--------\n--- 30129 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: the configured hierarchy places `task` at the maximum level, and the resolved DAG shows no children. I inspected commits `a17d737b` and `e45ca691` individually with rename detection, then checked current code and affected references. Uncommitted tracker changes were excluded.\n\nThe impact is confined to storage loading and validation. Existing validation documentation covers strict record fidelity, but the new loading requirement is missing.\n\n1. **F1 — medium, blocking, issue-impact:** [docs/reference/storage-records.md:146](/mnt/nvme/jit/agents/worktrees/agent-4d23b916/docs/reference/storage-records.md:146) does not document that loading requires `origin` and `evaluation_stability`. The table’s `always` classification explicitly describes what the writer emits, not what the reader requires. Records previously accepted through defaults now fail deserialization, affecting history inspection and validation. Add this sentence through the reference generator’s source and regenerate the page: “Loading a gate-run record requires `origin` and `evaluation_stability`; omitting either produces a missing-field error.”\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"The storage reference omits the new requirement for origin and evaluation_stability when loading gate-run records.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Document that loading requires origin and evaluation_stability and rejects either missing field; update the generator source and regenerate the reference.\",\"file\":\"docs/reference/storage-records.md\",\"line\":146}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

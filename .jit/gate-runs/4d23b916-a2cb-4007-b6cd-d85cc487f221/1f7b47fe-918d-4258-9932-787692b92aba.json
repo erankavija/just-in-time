@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-4d23b916",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "e45ca691d4777d9b6f6dbd11734ae10a72cad29d",
+  "completed_at": "2026-11-22T16:34:36.757567923Z",
+  "duration_ms": 151301,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard success criteria are supported; no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "4d23b916-a2cb-4007-b6cd-d85cc487f221",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "1f7b47fe-918d-4258-9932-787692b92aba",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:32:05.455932057Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `a17d737bf55f1765be32e28b2f4aa1344883598c`, `e45ca691d4777d9b6f6dbd11734ae10a72cad29d` (`jit:4d23b916`); individual patches inspected; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`\nResolved items: `.jit/invariants.toml`: @/inv/canonical-cutover, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/single-source-prose, @/inv/semantic-test-assertions, @/inv/shared-test-contracts; `.jit/gates.toml`: @/gate/jit-validate, @/gate/repo-validate; `.jit/issues/ae92b6fe-db63-411a-a232-c3b3dc76a57c.json` description: @/issue/ae92b6fe/requirement/REQ-02, @/issue/ae92b6fe/requirement/REQ-03, @/issue/ae92b6fe/requirement/REQ-12.\nGate evidence: cargo-ci passed (exit 0, 2026-11-22T16:29:50.755737924+00:00); doc-review pending (exit none, timestamp none); docs-mechanical passed (exit 0, 2026-11-22T16:32:04.314617069+00:00); repo-validate passed (exit 0, 2026-11-22T16:29:47.525668388+00:00). Wrapper ancestry confirms all three passing runs contain both attributable commits; none rerun.\nTruncation recovery: narrower reads recovered omitted ranges in `storage/gate_runs.rs`, `domain/types.rs`, and `domain/gate_findings.rs`; generated-reference checks read separately.\n\nNo findings. All six hard criteria are supported by the implementation, preserved test coverage, value-preserving record rewrites, and covering gate evidence.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard success criteria are supported; no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

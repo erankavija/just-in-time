@@ -16,7 +16,38 @@
     "docs-mechanical",
     "repo-validate"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "09334e1a-8fac-422c-8656-c9396cacfcc8",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:32:04.115192884Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "1f7b47fe-918d-4258-9932-787692b92aba",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:34:36.760595850Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "d71a0073-3626-432d-955f-4b0fea4d0aa0",
+      "status": "failed",
+      "updated_at": "2026-11-22T16:36:04.563797684Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "6c91fdb4-3784-422c-a5e9-d4acff3a022c",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:32:05.318701869Z",
+      "updated_by": "auto:executor"
+    },
+    "repo-validate": {
+      "run_id": "97c51803-5c8a-4190-b7ae-ffb8a930b63d",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:29:50.530850027Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "4d23b916-a2cb-4007-b6cd-d85cc487f221",
   "labels": [
     "type:task",
@@ -33,5 +64,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Gate-run records require their verdict origin and evaluation stability on load",
-  "updated_at": "2026-11-22T16:18:42.810865199Z"
+  "updated_at": "2026-11-22T16:36:04.563797684Z"
 }
