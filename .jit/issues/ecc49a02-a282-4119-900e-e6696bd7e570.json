@@ -9,6 +9,7 @@
     {
       "commit": null,
       "doc_type": "design",
+      "format": "markdown",
       "label": "Implementation Plan",
       "path": ".jit/docs/14303b30-phase5-2/quiet-mode-plan.md"
     },

@@ -19,6 +19,7 @@
     {
       "commit": null,
       "doc_type": "design",
+      "format": "markdown",
       "label": "Subgraph Clustering Layout Implementation Plan",
       "path": ".jit/docs/9d427a6b-production-polish/design/subgraph-clustering-layout.md"
     }

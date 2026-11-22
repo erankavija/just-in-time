@@ -9,6 +9,7 @@
     {
       "commit": null,
       "doc_type": "notes",
+      "format": "markdown",
       "label": "Session Notes",
       "path": ".jit/docs/14303b30-phase5-2/sessions/session-2025-12-21-short-hash-progress.md"
     }

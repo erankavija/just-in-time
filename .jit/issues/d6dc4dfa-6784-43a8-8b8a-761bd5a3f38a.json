@@ -11,6 +11,7 @@
     {
       "commit": null,
       "doc_type": "notes",
+      "format": "markdown",
       "label": "Session Notes - Migration Decisions",
       "path": ".jit/docs/cfb3ba94-docs/sessions/session-2026-01-01-example-md-migration.md"
     }
