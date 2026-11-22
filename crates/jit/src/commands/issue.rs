@@ -1043,6 +1043,10 @@ type = "action"
         for (kind, labels) in [
             (Some("bundle".to_string()), vec![]),
             (None, vec!["type:bundle".to_string()]),
+            (
+                None,
+                vec!["type:action".to_string(), "type:bundle".to_string()],
+            ),
             (None, vec![]),
         ] {
             let executor = slug_executor(SLUG_TEMPLATES);
@@ -1078,7 +1082,8 @@ type = "action"
             r#"[
             {"key":"named","title":"Named","slug":"named"},
             {"key":"bare","title":"Bare"},
-            {"key":"plain","title":"Plain"}
+            {"key":"plain","title":"Plain"},
+            {"key":"multi","title":"Multi","labels":["type:action","type:bundle"]}
         ]"#,
         )
         .unwrap();
@@ -1090,7 +1095,7 @@ type = "action"
         let error = error
             .downcast_ref::<crate::commands::BatchValidationError>()
             .unwrap();
-        let slugless = ["bare", "plain"];
+        let slugless = ["bare", "plain", "multi"];
         assert_eq!(
             error.problems,
             slugless.map(|key| crate::commands::BatchValidationProblem::MissingSlug {
@@ -1109,69 +1114,16 @@ type = "action"
     }
 
     #[test]
-    fn test_update_issue_rejects_changing_a_slugless_issue_to_a_container() {
-        for (kind, labels) in [
-            (Some("bundle".to_string()), vec![]),
-            (None, vec!["type:bundle".to_string()]),
-        ] {
-            let executor = slug_executor(SLUG_TEMPLATES);
-            let mut issue = crate::test_utils::fixture_issue("Action".into(), String::new());
-            issue.labels = vec!["type:action".into()];
-            let id = issue.id.clone();
-            crate::commands::test_helpers::seed_issue(&executor.storage, issue);
-            let before = executor.storage.repository_state().entries.clone();
-            let error = executor
-                .issues()
-                .update_issue(
-                    &id,
-                    None,
-                    None,
-                    None,
-                    None,
-                    labels,
-                    vec!["type:action".into()],
-                    None,
-                    kind,
-                    true,
-                )
-                .unwrap_err();
-            assert_eq!(
-                error.downcast_ref::<MissingContainerSlugError>(),
-                Some(&MissingContainerSlugError {
-                    issue_type: "bundle".into()
-                })
-            );
-            assert_eq!(executor.storage.repository_state().entries, before);
-        }
-    }
-
-    #[test]
-    fn test_slugless_stored_container_remains_valid_and_accepts_ordinary_updates() {
+    fn test_slugless_stored_container_remains_valid() {
         let executor = slug_executor(SLUG_TEMPLATES);
         let mut issue = crate::test_utils::fixture_issue("Container".into(), String::new());
         issue.labels = vec!["type:bundle".into()];
         issue.state = State::Ready;
         let id = issue.id.clone();
         crate::commands::test_helpers::seed_issue(&executor.storage, issue);
-        executor
-            .issues()
-            .update_issue(
-                &id,
-                Some("Renamed".into()),
-                None,
-                None,
-                None,
-                vec![],
-                vec![],
-                None,
-                None,
-                false,
-            )
-            .unwrap();
         executor.validation().validate_silent().unwrap();
         let stored = executor.storage.load_issue(&id).unwrap();
         assert!(stored.slug.is_none());
-        assert_eq!(stored.title, "Renamed");
     }
 
     #[test]

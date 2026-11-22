@@ -17,14 +17,14 @@ pub struct MissingContainerSlugError {
     pub issue_type: String,
 }
 
-/// Require a slug when a declared template can bracket this issue's type.
+/// Require a slug when a declared template can bracket any of the issue's types.
 pub fn validate_container_slug(
     issue: &Issue,
     templates: &crate::templates::TemplateRegistry,
 ) -> Result<(), MissingContainerSlugError> {
     if issue.slug.is_none() {
-        if let Some(issue_type) = crate::labels::type_label_value(&issue.labels)
-            .filter(|kind| templates.template_for_container(kind).is_some())
+        if let Some(issue_type) = crate::labels::type_label_values(&issue.labels)
+            .find(|kind| templates.template_for_container(kind).is_some())
         {
             return Err(MissingContainerSlugError {
                 issue_type: issue_type.to_string(),

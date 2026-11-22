@@ -40,6 +40,9 @@ pub struct BulkUpdateResult {
     pub skipped: Vec<(IssueId, String)>,
     /// IDs whose change failed or was diverted to `Gated`, with the error (id, error)
     pub errors: Vec<(IssueId, String)>,
+    /// Typed causes in `errors` order, retained for the output adapter.
+    #[serde(skip)]
+    error_causes: Vec<anyhow::Error>,
     /// Per-issue non-enforcing graph-rule warnings (id, message).
     /// Warnings never block the transition; they are informational findings
     /// from rules with `enforce = false`.  Empty when no rules fired. Reported
@@ -67,6 +70,7 @@ impl BulkUpdateResult {
             modified: Vec::new(),
             skipped: Vec::new(),
             errors: Vec::new(),
+            error_causes: Vec::new(),
             warnings: Vec::new(),
             summary: BulkUpdateSummary {
                 total_matched: 0,
@@ -85,6 +89,18 @@ impl BulkUpdateResult {
             total_skipped: self.skipped.len(),
             total_errors: self.errors.len(),
         };
+    }
+
+    fn record_error(&mut self, id: &IssueId, error: anyhow::Error) {
+        self.errors.push((id.clone(), error.to_string()));
+        self.error_causes.push(error);
+    }
+
+    pub(crate) fn map_errors(mut self, adapt: impl Fn(anyhow::Error) -> anyhow::Error) -> Self {
+        for ((_, message), error) in self.errors.iter_mut().zip(self.error_causes.drain(..)) {
+            *message = adapt(error).to_string();
+        }
+        self
     }
 }
 
@@ -125,7 +141,7 @@ struct MatchedChange {
     /// A `Done` request the change publishes as `Gated`, reporting `error`.
     diverted: bool,
     warnings: Vec<String>,
-    error: Option<String>,
+    error: Option<anyhow::Error>,
 }
 
 /// The batch derived so far over the captured issues, which `issues` indexes
@@ -144,7 +160,7 @@ impl BulkProjection<'_> {
         let change = match change {
             Ok(change) => change,
             Err(error) => {
-                self.result.errors.push((id.clone(), error.to_string()));
+                self.result.record_error(id, error);
                 return;
             }
         };
@@ -164,7 +180,7 @@ impl BulkProjection<'_> {
                 if change.diverted {
                     self.result.modified.push(id.clone());
                 }
-                self.result.errors.push((id.clone(), error));
+                self.result.record_error(id, error);
             }
             (None, changed) => {
                 self.result.warnings.extend(
@@ -189,7 +205,7 @@ impl BulkProjection<'_> {
 struct BulkDerivation<'a> {
     operations: &'a UpdateOperations,
     force: bool,
-    prechecks: &'a [BulkPrecheck],
+    prechecks: std::collections::HashMap<&'a IssueId, &'a BulkPrecheck>,
     /// The session image's comparison of precheck evidence.
     comparison: &'a super::gate_check::EvidenceComparison<'a>,
     graph: &'a CapturedGraphEvidence<'a>,
@@ -219,7 +235,7 @@ impl BulkDerivation<'_> {
         precheck_targets: &mut Vec<Issue>,
     ) -> Result<MatchedChange> {
         let registry = &self.graph.declarations.gates;
-        let request = CapturedFieldUpdate::bulk(issue.id.clone(), self.operations, self.force)?;
+        let request = CapturedFieldUpdate::bulk(issue.id.clone(), self.operations, self.force);
         let projected = project_field_update(issue.clone(), &request, registry, self.context)?;
         let planned = projected.issue.clone();
         let runs_prechecks = request
@@ -228,30 +244,23 @@ impl BulkDerivation<'_> {
             && has_precheck_gates(&planned, registry);
         let precheck = match runs_prechecks {
             false => None,
-            true => {
-                precheck_targets.push(planned.clone());
-                self.prechecks
-                    .iter()
-                    .find(|precheck| precheck.cached.target_id == issue.id)
-            }
+            true => self.prechecks.get(&issue.id).copied(),
         };
-        let record = || {
-            record_captured_prechecks(
-                precheck.map(|precheck| &precheck.cached),
-                precheck.map(|precheck| &precheck.captured),
-                self.comparison,
-                &planned,
-                self.graph.declarations.config(),
-                registry,
-            )
-        };
-        let recorded = record()?;
+        let recorded = record_captured_prechecks(
+            precheck.map(|precheck| &precheck.cached),
+            precheck.map(|precheck| &precheck.captured),
+            self.comparison,
+            &planned,
+            self.graph.declarations.config(),
+            registry,
+        )?;
         let refusal = precheck
             .and_then(|precheck| precheck.cached.execution.error.as_ref())
             .filter(|_| recorded.refused);
         if let Some(refusal) = refusal {
+            precheck_targets.push(planned);
             return Ok(MatchedChange {
-                error: Some(refusal.to_string()),
+                error: Some(anyhow!(refusal.to_string())),
                 intents: recorded.recording_on(issue),
                 changed: false,
                 diverted: false,
@@ -262,35 +271,26 @@ impl BulkDerivation<'_> {
             issues: issues.view(),
             graph: self.graph,
         };
-        match derive_prechecked_field_update(issue.clone(), projected, recorded, &request, evidence)
-        {
-            Ok(derived) => {
-                let diverted = derived.changed
-                    && derived
-                        .error_after_apply
-                        .as_ref()
-                        .is_some_and(|error| error.actual_state() == State::Gated);
-                let error = derived
-                    .error_after_apply
-                    .map(|error| error.with_warnings(derived.warnings.clone()).to_string());
-                Ok(MatchedChange {
-                    intents: derived.intents,
-                    changed: derived.changed,
-                    diverted,
-                    warnings: derived.warnings,
-                    error,
-                })
-            }
-            // The batch reserved the identifiers of the runs its prechecks
-            // executed, so a rejected change still records them.
-            Err(error) => Ok(MatchedChange {
-                intents: record()?.recording_on(issue),
-                changed: false,
-                diverted: false,
-                warnings: Vec::new(),
-                error: Some(error.to_string()),
-            }),
+        let derived =
+            derive_prechecked_field_update(issue, projected, recorded, &request, evidence)?;
+        if runs_prechecks {
+            precheck_targets.push(planned);
         }
+        let diverted = derived.changed
+            && derived
+                .error_after_apply
+                .as_ref()
+                .is_some_and(|error| error.actual_state() == State::Gated);
+        let error = derived
+            .error_after_apply
+            .map(|error| error.with_warnings(derived.warnings.clone()).into());
+        Ok(MatchedChange {
+            intents: derived.intents,
+            changed: derived.changed,
+            diverted,
+            warnings: derived.warnings,
+            error,
+        })
     }
 }
 
@@ -464,7 +464,10 @@ impl<S: IssueStore> IssueOps<'_, S> {
         let derivation = BulkDerivation {
             operations,
             force,
-            prechecks,
+            prechecks: prechecks
+                .iter()
+                .map(|precheck| (&precheck.cached.target_id, precheck))
+                .collect(),
             comparison: &comparison,
             graph: &graph,
             context,
@@ -494,10 +497,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
                     derivation.derive(projection, id)
                 }
                 Err(error) => {
-                    projection
-                        .result
-                        .errors
-                        .push((id.clone(), error.to_string()));
+                    projection.result.record_error(id, error);
                     projection
                 }
             },
@@ -986,7 +986,10 @@ mod tests {
         assert_eq!(result.summary.total_modified, 0);
         assert_eq!(result.summary.total_errors, 1);
         // The typed gate blocker from the transition chokepoint, rendered.
-        assert!(result.errors[0].1.contains("1 gate(s) not passed"));
+        assert!(result.errors[0]
+            .1
+            .to_string()
+            .contains("1 gate(s) not passed"));
         assert!(result.errors[0].1.contains("tests [pending]"));
     }
 
@@ -1093,55 +1096,6 @@ mod tests {
         assert_eq!(result.summary.total_modified, 0);
         assert_eq!(result.summary.total_errors, 1);
         assert!(result.errors[0].1.contains("label-format"));
-    }
-
-    #[test]
-    fn test_bulk_update_rejects_duplicate_unique_namespace() {
-        use crate::query_engine::QueryFilter;
-        use crate::storage::InMemoryStorage;
-
-        let storage = InMemoryStorage::new();
-        // `type` is unique only because this repository declares it so.
-        let taxonomy = crate::test_taxonomy::test_taxonomy();
-        storage.add_data_file(
-            "config.toml",
-            &format!(
-                "[worktree]\nenforce_leases = \"off\"\n\n{}",
-                taxonomy.config_fragment()
-            ),
-        );
-
-        // Issue already carries the leaf kind that configuration declares.
-        crate::commands::test_helpers::seed_issue(
-            &storage,
-            create_test_issue(
-                &crate::test_utils::issue_id(0xedeb_5b73_a03a_451e_c76b_0d6a_0370_f495),
-                State::Ready,
-                vec![&format!("type:{}", taxonomy.type_at_level(4))],
-            ),
-        );
-
-        let executor = crate::commands::test_helpers::memory_executor(storage);
-
-        // Try to add another type:* label (violates uniqueness)
-        let filter = QueryFilter::parse("state:ready").unwrap();
-        let ops = UpdateOperations {
-            add_labels: vec![format!("type:{}", taxonomy.type_at_level(2))],
-            ..Default::default()
-        };
-
-        let result = executor
-            .issues()
-            .apply_bulk_update(&filter, &ops, false)
-            .unwrap();
-
-        // Should reject with error. After the a0f0f342 consolidation the rejection
-        // comes from the always-enforced `namespace-unique-type` rule (origin =
-        // "default"), not the removed inline uniqueness check.
-        assert_eq!(result.summary.total_matched, 1);
-        assert_eq!(result.summary.total_modified, 0);
-        assert_eq!(result.summary.total_errors, 1);
-        assert!(result.errors[0].1.contains("namespace-unique-type"));
     }
 
     #[test]

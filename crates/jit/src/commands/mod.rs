@@ -1259,28 +1259,20 @@ struct CapturedFieldUpdate {
 
 impl CapturedFieldUpdate {
     /// The request a bulk update makes of one matched issue.
-    fn bulk(issue_id: IssueId, operations: &UpdateOperations, force: bool) -> Result<Self> {
-        Ok(Self {
-            issue_id,
-            title: None,
-            description: None,
+    fn bulk(issue_id: IssueId, operations: &UpdateOperations, force: bool) -> Self {
+        Self {
             priority: operations.priority,
             state: operations.state,
             add_labels: operations.add_labels.clone(),
             remove_labels: operations.remove_labels.clone(),
-            rejection_reason: None,
-            append_label: None,
-            content_format: None,
-            issue_type: None,
             add_gates: operations.add_gates.clone(),
             remove_gates: operations.remove_gates.clone(),
             assignee: operations.assignee.clone(),
             unassign: operations.unassign,
             removed_labels_must_exist: false,
             force,
-            enforce_lease: false,
-            rejection: false,
-        })
+            ..Self::new(issue_id)
+        }
     }
 
     /// The standalone gate and assignee operations the update composes, in
@@ -1850,14 +1842,6 @@ fn derive_field_update(
         mut events,
         local_outcomes,
     } = projected;
-    if label_utils::type_label_value(&issue.labels)
-        != label_utils::type_label_value(&original.labels)
-    {
-        crate::domain::issue_documents::validate_container_slug(
-            &issue,
-            &evidence.graph.declarations.config().templates,
-        )?;
-    }
     let mut changed_fields = Vec::new();
     if issue.title != original.title {
         changed_fields.push("title".to_string());
@@ -1925,6 +1909,17 @@ fn derive_field_update(
         {
             return Err(crate::errors::ValidationFailedError::new(finding.message.clone()).into());
         }
+    }
+
+    let original_types =
+        label_utils::type_label_values(&original.labels).collect::<std::collections::HashSet<_>>();
+    let updated_types =
+        label_utils::type_label_values(&issue.labels).collect::<std::collections::HashSet<_>>();
+    if updated_types != original_types {
+        crate::domain::issue_documents::validate_container_slug(
+            &issue,
+            &evidence.graph.declarations.config().templates,
+        )?;
     }
 
     let mut warnings = validation
