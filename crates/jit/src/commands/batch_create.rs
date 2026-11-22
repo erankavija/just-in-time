@@ -408,10 +408,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         // The set of defined keys, for resolving `depends_on` references.
         let defined: HashSet<&str> = defs.iter().map(|d| d.key.as_str()).collect();
 
-        // 2a. Unknown keys referenced by coverage-credit labels. Each known key
-        //     resolves to its entry's short id, so write validation below sees the
-        //     final label shape.
-
         // 3. Cycle detection over the symbolic graph (only over edges whose
         //    endpoints are both defined, so missing-ref problems aren't
         //    double-reported as cycles).
@@ -617,6 +613,22 @@ impl<S: IssueStore> IssueOps<'_, S> {
             for edge in &stated {
                 add_candidate_edge(&mut candidate, &edge.from, &edge.to, &mut events)?;
             }
+            // Implying paths follow entry order, so they never depend on the ids
+            // generated for the entries.
+            let position = ids
+                .iter()
+                .enumerate()
+                .map(|(index, id)| (id, index))
+                .collect::<HashMap<_, _>>();
+            for draft in drafts.iter().flatten() {
+                if let Some(written) = candidate.get(&draft.id) {
+                    let mut written = written.clone();
+                    written
+                        .dependencies
+                        .sort_by_key(|dependency| position.get(dependency).copied());
+                    candidate.replace(written);
+                }
+            }
             implied =
                 report_edge_writes(base.view(), candidate.view(), stated, BTreeSet::new())?.implied;
             for draft in drafts.iter_mut().flatten() {
@@ -709,6 +721,17 @@ impl<S: IssueStore> IssueOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
+        let ids = batch_issue_ids(
+            &crate::repository_state::MutationContext::preview(),
+            defs.len(),
+        );
+        self.plan_batch_with_ids(defs, &ids)
+    }
+
+    fn plan_batch_with_ids(&self, defs: &[BatchIssueDef], ids: &[IssueId]) -> Result<BatchPlan>
+    where
+        S: crate::storage::RepositoryStateStore,
+    {
         let layout = self.exec.require_layout()?;
         super::with_read_session(
             self.exec.storage(),
@@ -718,13 +741,9 @@ impl<S: IssueStore> IssueOps<'_, S> {
                 let Some(base) = self.exec.capture_mutation_base(session, &[], &[])? else {
                     return Ok(None);
                 };
-                let ids = batch_issue_ids(
-                    &crate::repository_state::MutationContext::preview(),
-                    defs.len(),
-                );
                 Ok(Some(Self::plan_batch_from_declarations(
                     defs,
-                    &ids,
+                    ids,
                     base.declarations()?,
                     &base.issues,
                 )?))
@@ -1046,6 +1065,80 @@ mod tests {
                 reason: "implied by a → b → c".into(),
             }]
         );
+    }
+
+    #[test]
+    fn test_plan_batch_skipped_paths_are_independent_of_the_generated_ids() {
+        let config = format!(
+            "[worktree]\nenforce_leases = \"off\"\n\n{}",
+            crate::test_taxonomy::test_taxonomy().config_fragment()
+        );
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            InMemoryStorage::new(),
+            crate::commands::test_helpers::MemoryDeclarations {
+                config: Some(&config),
+                ..Default::default()
+            },
+        );
+        let defs = vec![
+            def("top", &["base", "left", "right"]),
+            def("left", &["base"]),
+            def("right", &["base"]),
+            def("base", &[]),
+        ];
+        let ascending = batch_issue_ids(&crate::repository_state::MutationContext::preview(), 4);
+        let mut descending = ascending.clone();
+        descending.reverse();
+
+        let skipped = |ids: &[IssueId]| {
+            exec.issues()
+                .plan_batch_with_ids(&defs, ids)
+                .unwrap()
+                .skipped
+        };
+
+        let by_ascending_ids = skipped(&ascending);
+        assert_eq!(by_ascending_ids.len(), 1);
+        assert_eq!(by_ascending_ids, skipped(&descending));
+    }
+
+    #[test]
+    fn test_batch_create_from_json_without_redundant_edges_stores_exactly_the_stated_edges() {
+        let config = format!(
+            "[worktree]\nenforce_leases = \"off\"\n\n{}",
+            crate::test_taxonomy::test_taxonomy().config_fragment()
+        );
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            InMemoryStorage::new(),
+            crate::commands::test_helpers::MemoryDeclarations {
+                config: Some(&config),
+                ..Default::default()
+            },
+        );
+        let defs = vec![
+            def("top", &["left", "right"]),
+            def("left", &["base"]),
+            def("right", &["base"]),
+            def("base", &[]),
+        ];
+
+        let outcome = exec.issues().batch_create_from_json(defs).unwrap();
+
+        let ids = outcome.as_map();
+        let stored = |key: &str| {
+            let mut dependencies = exec.storage().load_issue(&ids[key]).unwrap().dependencies;
+            dependencies.sort();
+            dependencies
+        };
+        let expected = |keys: &[&str]| {
+            let mut ids: Vec<_> = keys.iter().map(|key| ids[*key].clone()).collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(stored("top"), expected(&["left", "right"]));
+        assert_eq!(stored("left"), expected(&["base"]));
+        assert_eq!(stored("right"), expected(&["base"]));
+        assert!(outcome.skipped.is_empty());
     }
 
     #[test]

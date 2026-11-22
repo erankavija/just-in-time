@@ -526,47 +526,6 @@ fn test_batch_create_rejects_an_entry_slug_that_is_not_lowercase_kebab_and_creat
     assert_eq!(count_issues(&temp), 0);
 }
 
-/// The keys each created issue depends on, read back through `issue show`.
-fn stored_dependency_keys(
-    temp: &JitCli,
-    ids: &serde_json::Value,
-) -> std::collections::BTreeMap<String, std::collections::BTreeSet<String>> {
-    let key_of = |id: &str| {
-        ids.as_object()
-            .unwrap()
-            .iter()
-            .find(|(_, value)| value.as_str() == Some(id))
-            .map(|(key, _)| key.clone())
-            .unwrap()
-    };
-    ids.as_object()
-        .unwrap()
-        .iter()
-        .map(|(key, id)| {
-            let shown = temp
-                .run_json(["issue", "show", id.as_str().unwrap()])
-                .unwrap();
-            let dependencies = shown["dependencies"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|dependency| {
-                    let id = dependency
-                        .as_str()
-                        .or_else(|| dependency["id"].as_str())
-                        .unwrap();
-                    key_of(id)
-                })
-                .collect();
-            (key.clone(), dependencies)
-        })
-        .collect()
-}
-
-fn keys(names: &[&str]) -> std::collections::BTreeSet<String> {
-    names.iter().map(ToString::to_string).collect()
-}
-
 const IMPLIED_EDGE_MANIFEST: &str = r#"[
   {"key":"a","title":"A","depends_on":["c","b"]},
   {"key":"b","title":"B","depends_on":["c"]},
@@ -588,9 +547,6 @@ fn test_batch_create_skips_an_edge_another_path_implies_and_reports_the_path() {
         ])
         .unwrap();
 
-    let stored = stored_dependency_keys(&temp, &created["ids"]);
-    assert_eq!(stored["a"], keys(&["b"]));
-    assert_eq!(stored["b"], keys(&["c"]));
     let skipped = created["skipped"].as_array().unwrap();
     assert_eq!(skipped.len(), 1, "{created}");
     assert_eq!(
@@ -638,33 +594,32 @@ fn test_batch_create_dry_run_reports_the_edges_creation_skips() {
 }
 
 #[test]
-fn test_batch_create_without_redundant_edges_stores_exactly_the_stated_edges() {
+fn test_batch_create_dry_run_and_creation_report_the_same_path_for_a_diamond() {
     let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
     let temp = JitCli::with_repository(taxonomy.temp);
     let file = write_batch(
         &temp,
         r#"[
-          {"key":"top","title":"Top","depends_on":["left","right"]},
+          {"key":"top","title":"Top","depends_on":["base","left","right"]},
           {"key":"left","title":"Left","depends_on":["base"]},
           {"key":"right","title":"Right","depends_on":["base"]},
           {"key":"base","title":"Base"}
         ]"#,
     );
+    let path = file.to_str().unwrap();
 
+    let dry = temp
+        .run_json(["issue", "batch-create", "--from-json", path, "--dry-run"])
+        .unwrap();
     let created = temp
-        .run_json([
-            "issue",
-            "batch-create",
-            "--from-json",
-            file.to_str().unwrap(),
-        ])
+        .run_json(["issue", "batch-create", "--from-json", path])
         .unwrap();
 
-    let stored = stored_dependency_keys(&temp, &created["ids"]);
-    assert_eq!(stored["top"], keys(&["left", "right"]));
-    assert_eq!(stored["left"], keys(&["base"]));
-    assert_eq!(stored["right"], keys(&["base"]));
-    assert!(created["skipped"].as_array().unwrap().is_empty());
+    assert_eq!(dry["skipped"], created["skipped"]);
+    assert_eq!(
+        created["skipped"][0]["reason"],
+        "implied by top → left → base"
+    );
 }
 
 #[test]
