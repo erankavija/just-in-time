@@ -15,7 +15,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "09337ff4-6759-4206-b604-2c2059f2028e",
+      "status": "passed",
+      "updated_at": "2026-11-22T12:59:46.913550458Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "f0a08d18-6b84-41ba-9bdc-106b69bc7985",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:02:46.191196987Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "47bf9dcf-bffa-4780-82ff-59323f6d2966",
+      "status": "failed",
+      "updated_at": "2026-11-22T13:03:56.304963384Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "505aeee7-e9ca-4dad-9286-c0847157e5e0",
+      "status": "passed",
+      "updated_at": "2026-11-22T13:04:14.641995662Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "38269d11-4ce8-48b1-a9ec-2fb9f56763d6",
   "labels": [
     "type:task",
@@ -31,5 +56,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Item-address errors name the addresses that resolve",
-  "updated_at": "2026-11-22T12:50:01.154347497Z"
+  "updated_at": "2026-11-22T13:04:14.641995662Z"
 }
