@@ -27603,3 +27603,6 @@
 {"fields":["dependencies"],"id":"b78be066-bb80-481d-8996-d7177e3536a4","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T15:04:05.901112174Z","type":"issue_updated","updated_by":"dependency-add"}
 {"from":"ready","id":"228e5ccf-4e94-4ca1-b16a-044eaf1cf1e6","issue_id":"4a44ae4b-a058-410d-b7a1-6bfd24175ca8","timestamp":"2026-11-22T15:04:18.471498398Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:planning-lead-ae92b6fe","id":"582597f6-bcb8-4ef1-a65c-cbdf836eb198","issue_id":"4a44ae4b-a058-410d-b7a1-6bfd24175ca8","timestamp":"2026-11-22T15:04:18.471498398Z","type":"issue_claimed"}
+{"fields":["documents"],"id":"2a9ca35b-2c8d-4663-9d90-175a45c23351","issue_id":"4a44ae4b-a058-410d-b7a1-6bfd24175ca8","timestamp":"2026-11-22T15:27:37.598998897Z","type":"issue_updated","updated_by":"doc-add"}
+{"fields":["documents"],"id":"b97e2aeb-32b5-495b-b261-eace4cf44933","issue_id":"4a44ae4b-a058-410d-b7a1-6bfd24175ca8","timestamp":"2026-11-22T15:27:37.614512522Z","type":"issue_updated","updated_by":"doc-add"}
+{"fields":["documents"],"id":"fa2e14d5-2e65-4a8f-bfc9-2c7490f70c5b","issue_id":"4a44ae4b-a058-410d-b7a1-6bfd24175ca8","timestamp":"2026-11-22T15:27:37.627417343Z","type":"issue_updated","updated_by":"doc-add"}
