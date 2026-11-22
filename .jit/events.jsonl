@@ -27525,3 +27525,4 @@
 {"fields":["assignee"],"id":"fe4d3035-0ff4-4396-bec8-88273bc65c7f","issue_id":"108d717f-a6aa-4168-8d9f-8de44b692011","timestamp":"2026-11-21T23:55:32.038366621Z","type":"issue_updated","updated_by":"issue-unassign"}
 {"from":"in_progress","id":"168a4f6b-e5cf-42a6-a0c4-68fa1e0f1724","issue_id":"108d717f-a6aa-4168-8d9f-8de44b692011","timestamp":"2026-11-21T23:55:32.038366621Z","to":"ready","type":"issue_state_changed"}
 {"fields":["assignee"],"id":"f6b07255-f32f-47d7-87f4-e626e45b57d4","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-21T23:55:32.155995832Z","type":"issue_updated","updated_by":"issue-unassign"}
+{"fields":["title","description"],"id":"d08fe6d5-225b-4da6-a72f-766a46c8a4f9","issue_id":"a450fe06-4f99-439b-b5e3-2450034f5f6c","timestamp":"2026-11-22T00:00:45.494256145Z","type":"issue_updated","updated_by":"issue-update"}
