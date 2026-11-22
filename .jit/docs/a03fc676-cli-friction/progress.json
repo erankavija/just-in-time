@@ -30,7 +30,7 @@
           "id": "27edc1be-7f78-4f01-96c2-145eb3c7757c",
           "short_id": "27edc1be",
           "title": "Dependency add keeps the graph reduced and reports the edges it removes",
-          "status": "in_progress",
+          "status": "rework",
           "worker": "claude opus: produces edge-write-rule contract"
         }
       ]
@@ -63,7 +63,8 @@
   "created_during_execution": [],
   "escalations": [],
   "rework_counts": {
-    "108d717f": 1
+    "108d717f": 1,
+    "27edc1be": 2
   },
   "surfaced_pitfalls": [],
   "started_at": "2026-11-22T12:50:16Z",
