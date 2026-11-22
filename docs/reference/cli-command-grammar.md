@@ -64,7 +64,7 @@ Canonical rules:
 - **A list subject is a positional, space-separated list.** Where a verb acts on
   several subjects of one kind, they are trailing space-separated positionals, not
   a repeated flag: `jit gate add <id> <gate-key>...`,
-  `jit dep add <from> <to>...`, and `jit issue show <id>...`.
+  `jit dep add <from> <to>...`, and `jit issue status <id>...`.
 - **A list modifier is a repeated flag.** Where a list tunes the verb rather
   than naming its subjects, it is a flag repeated once per value:
   `--label a:b --label c:d`. A value is taken whole and a comma is part of it,
@@ -201,7 +201,7 @@ execution ÷ inspection partition is the contract the gate surface holds to.
 |------|----------------|
 | Noun/verb shape | All noun groups and bare verbs |
 | Positional subject vs flag modifier | Issue/gate/path/endpoint positionals; `--json`/filters as flags |
-| Positional list vs flag list | `gate add`, `dep add`, `issue show` (positional); `--label`/`--gate` (flag) |
+| Positional list vs flag list | `gate add`, `dep add`, `issue status` (positional); `--label`/`--gate` (flag) |
 | Issue-id acceptance | `issue show`, and every gate, claim, and doc issue-subject command accept and document full id / short id / prefix uniformly |
 | `-t` = `--title` | `issue create`, `issue update`; `doc add` uses `--label`, with `--doc-type` long-only |
 | `-s` = `--state` | `issue list`, `issue search`, `query *` |

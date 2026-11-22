@@ -15,56 +15,29 @@ use crate::output::{
     BatchCreateResponse, ErrorCode, FieldProjection, IssueBatchCreateOutput, IssueCreateResponse,
     IssueDeleteResponse, IssueLifecycleResponse, IssueListFullResponse, IssueListResponse,
     IssueListing, IssueSearchFullResponse, IssueSearchQuery, IssueSearchResponse,
-    IssueSearchResults, IssueShowListResponse, IssueShowOutput, IssueShowSummaryResponse,
-    IssueStatusListResponse, IssueStatusOutput, IssueUpdateOutput, IssueUpdateResponse,
+    IssueSearchResults, IssueShowOutput, IssueShowSummaryResponse, IssueStatusListResponse,
+    IssueUpdateOutput, IssueUpdateResponse,
 };
 use crate::query_engine::QueryFilter;
 use crate::storage::IssueStore;
 use anyhow::Context as _;
 
-fn show_response<S: HandlerStore>(
-    ctx: &CommandContext<'_, S>,
-    requested: &str,
-) -> anyhow::Result<IssueShowResponse> {
-    let issues = ctx.executor.issues();
-    let id = resolve_issue(ctx.executor, requested)?;
-    let issue = issues
-        .show_issue(&id)
-        .with_context(|| format!("Failed to load issue {id}"))?;
-    issues.show_response(issue)
-}
-
 fn show<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
-    ids: Vec<String>,
+    requested: String,
     summary: bool,
     field: Option<String>,
     fields: Vec<String>,
 ) -> HandlerResult<IssueShowOutput> {
     let projecting = field.is_some() || !fields.is_empty();
-    // Projection targets a single issue.
-    if projecting && ids.len() > 1 {
-        return Err(InvalidArgumentError::new(format!(
-            "invalid arguments: --field/--fields require exactly one issue id (got {})",
-            ids.len()
-        ))
-        .into());
-    }
-    let [requested] = ids.as_slice() else {
-        let shown = ids
-            .iter()
-            .map(|id| show_response(ctx, id))
-            .collect::<anyhow::Result<Vec<_>>>()?;
-        return Ok(IssueShowOutput::Many(IssueShowListResponse::new(shown)).into());
-    };
     // A `<issue>/<self-id>` argument addresses an item; issue ids never
     // contain '/'.
     if !projecting && !summary && requested.contains('/') {
-        let item = ctx.executor.items().show_item(requested)?;
+        let item = ctx.executor.items().show_item(&requested)?;
         return Ok(IssueShowOutput::Item(item).into());
     }
     let issues = ctx.executor.issues();
-    let issue = issues.show_issue(&resolve_issue(ctx.executor, requested)?)?;
+    let issue = issues.show_issue(&resolve_issue(ctx.executor, &requested)?)?;
     if summary && ctx.mode.json && !projecting {
         let summary = IssueShowSummaryResponse::from(&issue);
         let message = format!(
@@ -179,7 +152,7 @@ fn search<S: IssueStore>(
 fn status<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     ids: Vec<String>,
-) -> HandlerResult<IssueStatusOutput> {
+) -> HandlerResult<IssueStatusListResponse> {
     let issues = ctx.executor.issues();
     let statuses = ids
         .iter()
@@ -193,11 +166,7 @@ fn status<S: HandlerStore>(
             .iter()
             .any(|gate| gate.status != crate::domain::GateStatus::Passed)
     });
-    // A single id stays a bare object, like `issue show`.
-    let output = match <[IssueStatusResponse; 1]>::try_from(statuses) {
-        Ok([only]) => IssueStatusOutput::One(only),
-        Err(many) => IssueStatusOutput::Many(IssueStatusListResponse::new(many)),
-    };
+    let output = IssueStatusListResponse::new(statuses);
     Ok(if unpassed {
         Outcome::Verdict {
             response: output,
@@ -596,9 +565,9 @@ command_group! {
     command: IssueCommands,
     storage: [HandlerStore],
     leaves: {
-        "issue_show" => IssueCommands::Show { ids, summary, field, fields } => show(ids, summary, field, fields) raises [RetryableConflict] -> IssueShowOutput
-            as union [IssueShowResponse, IssueShowSummaryResponse, IssueShowListResponse, ItemShowResult, FieldProjection]
-            "Single id: a bare IssueShowResponse (IssueShowSummaryResponse with --summary; the addressed item for an <issue>/<self-id> argument; the projected value with --field/--fields). Multiple ids: the {count, issues} envelope of full IssueShowResponse objects in argument order.",
+        "issue_show" => IssueCommands::Show { id, summary, field, fields } => show(id, summary, field, fields) raises [RetryableConflict] -> IssueShowOutput
+            as union [IssueShowResponse, IssueShowSummaryResponse, ItemShowResult, FieldProjection]
+            "Exactly one id: a bare IssueShowResponse (IssueShowSummaryResponse with --summary; the addressed item for an <issue>/<self-id> argument; the projected value with --field/--fields).",
         "issue_list" => IssueCommands::List { filters, full, closed, strategic, no_dependencies, include_archived } => list(filters, full, closed, strategic, no_dependencies, include_archived) raises [RetryableConflict] -> IssueListing
             as union [IssueListResponse, IssueListFullResponse]
             ISSUE_LISTING,
@@ -606,9 +575,9 @@ command_group! {
             as union [IssueSearchResponse, IssueSearchFullResponse]
             "Default shape: lean MinimalIssue entries with no gate fields, plus the echoed query. With --full: complete stored issue records, whose gate list is carried under gates_required / gates_status.",
         "issue_status" => IssueCommands::Status { ids } => status(ids)
-            findings GateFailed "A named issue has a required gate that is pending or failed; stdout carries the same status output as on success." -> IssueStatusOutput
-            as union [IssueStatusResponse, IssueStatusListResponse]
-            "Single id: a bare IssueStatusResponse. Multiple ids: the {count, issues} envelope of IssueStatusResponse objects in argument order.",
+            findings GateFailed "A named issue has a required gate that is pending or failed; stdout carries the same status output as on success." -> IssueStatusListResponse
+            as union [IssueStatusListResponse]
+            "The {count, issues} envelope of IssueStatusResponse objects in argument order, including for one id.",
         "issue_create" => IssueCommands::Create { positional_title, title, description, description_file, priority, issue_type, gate, label, content_format, slug, force } => create(positional_title.or(title).unwrap_or_default(), description, description_file, priority, issue_type, gate, label, content_format, slug, force)
             raises [ValidationFailed] -> IssueCreateResponse,
         "issue_batch-create" => IssueCommands::BatchCreate { from_json, dry_run } => batch_create(from_json, dry_run) raises [RetryableConflict] -> IssueBatchCreateOutput
@@ -883,7 +852,11 @@ mod tests {
             assert_eq!(exit, expected, "{status:?}");
             let printed: serde_json::Value = serde_json::from_slice(&out).unwrap();
             let shown = status.unwrap_or(GateStatus::Pending);
-            assert_eq!(printed["gates"][0]["status"], shown.as_str(), "{printed}");
+            assert_eq!(
+                printed["issues"][0]["gates"][0]["status"],
+                shown.as_str(),
+                "{printed}"
+            );
         }
     }
 

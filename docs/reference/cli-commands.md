@@ -963,12 +963,16 @@ jit issue search task --state ready --json
 
 ### Inspecting Issues (`jit issue show`)
 
-`jit issue show` accepts one or more issue ids and supports field projection so
-agents can read a single value without piping `--json` through `jq`/`python`.
+`jit issue show` accepts exactly one issue id and emits one issue object. It
+supports field projection so agents can read a single value without piping
+`--json` through `jq`/`python`.
 
 ```bash
 # Full human-readable view (default)
 jit issue show abc123
+
+# Full issue object
+jit issue show abc123 --json
 
 # Compact response without the description or enriched dependencies (--json only)
 jit issue show abc123 --summary --json
@@ -979,9 +983,6 @@ jit issue show abc123 --field title          # -> Implement login
 
 # Project several fields as one COMPACT JSON object (requested key order preserved)
 jit issue show abc123 --fields state --fields title   # -> {"state":"ready","title":"Implement login"}
-
-# Show multiple issues as the list envelope (argument order preserved)
-jit issue show abc123 def456 --json          # -> {"count":2,"issues":[ {...}, {...} ]}
 ```
 
 **Summary shape (`--summary`):** drops the description and the enriched
@@ -1031,18 +1032,15 @@ jit issue show abc123 --json | jq '.unmet_dependencies'
 
 **Flag rules:**
 - `--field` and `--fields` are mutually exclusive.
-- `--field`/`--fields` require **exactly one** issue id; passing them with two or
-  more ids is rejected as a usage error (exit code `2`).
-- Passing two or more ids with `--json` returns the list envelope
-  `{"count": N, "issues": [...]}` with full issue objects in argument order. A
-  single id with `--json` stays a single object.
+- The positional argument is one issue id. A second id is rejected as a usage
+  error (exit code `2`), with or without field projection.
 
 ### Compact status (`jit issue status`)
 
 `jit issue status <id>...` prints the one-line "where does this issue stand"
 view — state, per-gate status, and still-unmet dependencies — that agents
 otherwise rebuild by piping `issue show --json` through `jq`. It accepts one or
-more ids and emits one row (text) or object (`--json`) per id, in argument order.
+more ids and emits one text row per id, in argument order.
 
 ```bash
 # Text (default): one greppable line per id
@@ -1056,12 +1054,12 @@ jit issue status ghi789
 # Multiple ids: one line each
 jit issue status abc123 def456
 
-# JSON: a compact object per id
+# JSON: one compact object inside the same envelope for every id count
 jit issue status abc123 --json
-# -> {"short_id":"abc12345","state":"backlog","gates":[{"key":"tests","status":"passed"}],
-#     "unmet_dependencies":["def45678"],"title":"Wire up login"}
+# -> {"count":1,"issues":[{"short_id":"abc12345","state":"backlog","gates":[{"key":"tests","status":"passed"}],
+#     "unmet_dependencies":["def45678"],"title":"Wire up login"}]}
 
-# Two or more ids with --json use the list envelope
+# Multiple ids use the same envelope, with one issue per id in argument order
 jit issue status abc123 def456 --json
 # -> {"count":2,"issues":[ {...}, {...} ]}
 ```
@@ -1079,20 +1077,20 @@ jit issue status abc123 def456 --json
 - A gate whose state names a run with no record renders
   `<key>=<status>(run-record-absent)`.
 
-**JSON shape:** `{short_id, state, gates:[{key,status,absent_run_id?}], unmet_dependencies:[short_id,...], title}`,
-where `absent_run_id` is present only for a gate whose named run has no record.
-Note `unmet_dependencies` here is an array of **short ids** (the compact view),
-whereas the full `issue show --json` carries the richer `{id, short_id, title,
-state}` objects. Both use the same readiness-consistent unmet filter (terminal =
-met). A single id yields a bare object; two or more wrap in the
-`{"count": N, "issues": [...]}` list envelope.
+**JSON shape:** `{"count": N, "issues": [...]}` in argument order, for every
+id count. Each issue is `{short_id, state, gates:[{key,status,absent_run_id?}],
+unmet_dependencies:[short_id,...], title}`, where `absent_run_id` is present
+only for a gate whose named run has no record. Note `unmet_dependencies` here
+is an array of **short ids** (the compact view), whereas the full
+`issue show --json` carries the richer `{id, short_id, title, state}` objects.
+Both use the same readiness-consistent unmet filter (terminal = met).
 
 **Exit status.** `jit issue status` exits `4` (`GATE_FAILED`) when any named
 issue has a required gate pending or failed, and `0` otherwise; an issue with no
 required gate counts as passed. Stdout is the same either way, in text and
-under `--json`: the exit status alone carries the verdict, so `.gates` reads the
-same in both cases. A command error, such as an unknown issue, uses the
-[failure envelope](#cli-json-contracts).
+under `--json`: the exit status alone carries the verdict, so a single issue's
+gate list remains at `.issues[0].gates` in both cases. A command error, such as
+an unknown issue, uses the [failure envelope](#cli-json-contracts).
 
 `jit issue status` does not accept the `--field`/`--fields` projection flags;
 those belong to `issue show`. Passing one is a usage error (exit code `2`).
@@ -2642,7 +2640,7 @@ shape. The collection key is command-specific:
 
 | Command | Collection key |
 | --- | --- |
-| `issue list`, `query available`, `query blocked`, `issue search`, `issue show <id> <id> …`, `issue status <id> <id> …` | `issues` |
+| `issue list`, `query available`, `query blocked`, `issue search`, `issue status <id> <id> …` | `issues` |
 | `query count` | `by_state` |
 | `doc list` | `documents` |
 | `claim list`, `claim status` | `leases` |

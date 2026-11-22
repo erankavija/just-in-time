@@ -91,7 +91,7 @@ fn test_issue_reads_succeed_with_unparseable_history() {
         .unwrap();
     let object: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(status.status.code(), Some(4), "{object}");
-    assert!(object["gates"].is_array(), "{object}");
+    assert!(object["issues"][0]["gates"].is_array(), "{object}");
     repo.cli.run_json(["query", "available"]).unwrap();
 }
 

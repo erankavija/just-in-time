@@ -1,8 +1,8 @@
-//! Verify field projection and multi-id support for `jit issue show`:
+//! Verify field projection and one-id cardinality for `jit issue show`:
 //! - `--field <name>` prints a single top-level field as plain text
 //! - `--fields a --fields b` prints those fields as a single compact JSON object
-//! - multiple ids with `--json` return the list envelope `{count, issues}`
-//! - unknown fields and mutually-exclusive / multi-id projection combos error
+//! - exactly one issue id is accepted
+//! - unknown fields and mutually-exclusive projection flags error
 
 use assert_cmd::prelude::*;
 use jit::test_cli::JitCli;
@@ -85,7 +85,7 @@ fn test_fields_prints_compact_json_object() {
 }
 
 #[test]
-fn test_two_ids_json_returns_envelope() {
+fn test_show_rejects_second_id_as_usage_error() {
     let temp = JitCli::initialised().unwrap();
     let a = temp
         .create_issue(["--title", "First", "--description", "Body"])
@@ -94,16 +94,14 @@ fn test_two_ids_json_returns_envelope() {
         .create_issue(["--title", "Second", "--description", "Body"])
         .unwrap();
 
-    let out = temp.run(["issue", "show", &a, &b, "--json"]).unwrap();
-    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
-    let arr = json["issues"]
-        .as_array()
-        .expect("two-id --json must wrap issues in the list envelope");
-    assert_eq!(arr.len(), 2);
-    assert_eq!(arr[0]["id"].as_str(), Some(a.as_str()));
-    assert_eq!(arr[1]["id"].as_str(), Some(b.as_str()));
-    assert_eq!(arr[0]["title"].as_str(), Some("First"));
-    assert_eq!(arr[1]["title"].as_str(), Some("Second"));
+    let output = temp
+        .command(["issue", "show", &a, &b, "--field", "title"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("unexpected argument"), "{stderr}");
 }
 
 #[test]
@@ -166,22 +164,4 @@ fn test_field_and_fields_mutually_exclusive() {
         .failure();
     let stderr = String::from_utf8_lossy(&assert.get_output().stderr);
     assert!(stderr.contains("cannot be used with"), "{stderr}");
-}
-
-#[test]
-fn test_projection_with_multiple_ids_errors() {
-    let temp = JitCli::initialised().unwrap();
-    let a = temp
-        .create_issue(["--title", "First", "--description", "Body"])
-        .unwrap();
-    let b = temp
-        .create_issue(["--title", "Second", "--description", "Body"])
-        .unwrap();
-
-    let assert = temp
-        .command(["issue", "show", &a, &b, "--field", "state", "--json"])
-        .assert()
-        .failure();
-    let json: serde_json::Value = serde_json::from_slice(&assert.get_output().stdout).unwrap();
-    assert_eq!(json["error"]["code"], "INVALID_ARGUMENT");
 }

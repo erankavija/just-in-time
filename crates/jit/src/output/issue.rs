@@ -4,8 +4,8 @@ use super::{
     minimal_blocked_reason, plain_issue_rows, render_issue_list, BlockedFullListResponse,
     BlockedIssue, BlockedListResponse, BlockedReason, FieldProjection, HumanRender, IssueColumn,
     IssueCreateResponse, IssueListFullResponse, IssueListResponse, IssueSearchFullResponse,
-    IssueSearchResponse, IssueShowListResponse, IssueShowResponse, IssueShowSummaryResponse,
-    IssueStatusListResponse, IssueStatusResponse, IssueUpdateResponse, ListedIssue, OutputMode,
+    IssueSearchResponse, IssueShowResponse, IssueShowSummaryResponse, IssueStatusListResponse,
+    IssueStatusResponse, IssueUpdateResponse, ListedIssue, OutputMode,
 };
 use crate::commands::{BatchCreateOutcome, BatchDryRunOutcome, BulkUpdateResult, ItemShowResult};
 use crate::domain::identity::IssueId;
@@ -24,8 +24,6 @@ pub enum IssueShowOutput {
     Issue(Box<IssueShowResponse>),
     /// One issue under `--summary --json`.
     Summary(IssueShowSummaryResponse),
-    /// Several issues, in argument order.
-    Many(IssueShowListResponse),
     /// The item a `<issue>/<self-id>` argument addresses.
     Item(ItemShowResult),
     /// `--field` or `--fields`.
@@ -40,7 +38,6 @@ impl HumanRender for IssueShowOutput {
                 "Issue {}: {} [{}]\n",
                 summary.short_id, summary.title, summary.state
             ),
-            Self::Many(many) => many.items.iter().map(|r| r.render_human(mode)).collect(),
             Self::Item(item) => item.render_human(mode),
             Self::Projection(projection) => projection.render_human(mode),
         }
@@ -114,16 +111,8 @@ impl HumanRender for IssueShowResponse {
     }
 }
 
-/// Response of `jit issue status`: a bare status for one id, the list envelope
-/// for several.
-#[derive(Serialize, JsonSchema)]
-#[serde(untagged)]
-pub enum IssueStatusOutput {
-    One(IssueStatusResponse),
-    Many(IssueStatusListResponse),
-}
-
-impl HumanRender for IssueStatusOutput {
+/// Response of `jit issue status`: the list envelope for every id count.
+impl HumanRender for IssueStatusListResponse {
     fn render_human(&self, _: OutputMode) -> String {
         let lines = |statuses: &[IssueStatusResponse]| {
             statuses
@@ -131,10 +120,7 @@ impl HumanRender for IssueStatusOutput {
                 .map(|s| format!("{}\n", s.to_line()))
                 .collect()
         };
-        match self {
-            Self::One(status) => lines(std::slice::from_ref(status)),
-            Self::Many(many) => lines(&many.items),
-        }
+        lines(&self.items)
     }
 }
 

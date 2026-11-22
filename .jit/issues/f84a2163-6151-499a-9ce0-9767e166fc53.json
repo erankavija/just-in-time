@@ -8,6 +8,7 @@
   ],
   "description": "`jit issue show` and `jit issue status` emit a bare object for one id and a list envelope for several, so a script's parser depends on how many ids it passed. Each command must have one JSON shape.\n\n## Background\n\nAgent-session transcripts record 21 parse failures in 14 sessions where a script applied the envelope to a single-id result, or the reverse.\n\n- `crates/jit/src/dispatch/issue.rs` chooses between the shapes by id count at one site per command. The output enums live in `crates/jit/src/output/issue.rs`.\n- Multi-id `issue show` appears 9 times in November 2026 transcripts, against more than 2,000 single-id calls. `--field` and `--fields` projection already requires exactly one id.\n- `issue status` is the multi-issue readiness command: its text output prints one line per id, and multi-id calls are common.\n\n## Success Criteria\n\n- [hard] REQ-01: `jit issue show` accepts exactly one id; a second id is a usage error.\n- [hard] REQ-02: `jit issue status --json` emits `{\"count\": N, \"issues\": [...]}` in argument order for one id as for many.\n- [hard] REQ-03: Text output of both commands is unchanged.\n- [hard] REQ-04: Tests, `--help`, the CLI reference, the command-grammar reference and the software-development guide state the single shapes, and no example passes several ids to `issue show`.\n\n## Notes\n\nThe single-id `issue show` item-address shortcut is unchanged.\n",
   "documents": [],
+  "done_at": "2026-11-22T14:56:09.309917790Z",
   "first_ready_at": "2026-11-21T23:44:10.426906126Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "29662893-6b3a-4202-bca9-f32c98ba1f04",
+      "status": "passed",
+      "updated_at": "2026-11-22T14:52:01.062944174Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "f17777ca-6bbb-4de3-a275-62a4a9e3a51c",
+      "status": "passed",
+      "updated_at": "2026-11-22T14:54:58.622638176Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "fdd6120d-bda0-49b1-b94d-d7fb2ee1513e",
+      "status": "passed",
+      "updated_at": "2026-11-22T14:56:09.206042418Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "2197eff6-d258-4f51-b017-5fed56e0d47b",
+      "status": "passed",
+      "updated_at": "2026-11-22T14:50:25.272767832Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "f84a2163-6151-499a-9ce0-9767e166fc53",
   "labels": [
     "type:task",
@@ -28,7 +54,7 @@
     "satisfies:a03fc676/REQ-06"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Issue show and issue status keep one JSON shape for any id count",
-  "updated_at": "2026-11-22T14:16:38.387845876Z"
+  "updated_at": "2026-11-22T14:56:09.309917790Z"
 }

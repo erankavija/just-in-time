@@ -32,6 +32,26 @@ fn test_issue_show_help_mentions_issue_status() {
 }
 
 #[test]
+fn test_issue_show_help_documents_single_id_object_shape() {
+    let cli = JitCli::uninitialised().unwrap();
+    let help = help_text(&cli, &["issue", "show", "--help"]);
+    assert!(
+        help.contains("exactly one id") && help.contains("one issue object"),
+        "issue show --help should state its single-id JSON shape, got: {help}"
+    );
+}
+
+#[test]
+fn test_issue_status_help_documents_envelope_for_one_id() {
+    let cli = JitCli::uninitialised().unwrap();
+    let help = help_text(&cli, &["issue", "status", "--help"]);
+    assert!(
+        help.contains("always emits the list envelope") && help.contains("including for one id"),
+        "issue status --help should state its shape for one id, got: {help}"
+    );
+}
+
+#[test]
 fn test_issue_show_help_mentions_gate_status_commands() {
     let cli = JitCli::uninitialised().unwrap();
     let help = help_text(&cli, &["issue", "show", "--help"]);

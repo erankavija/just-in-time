@@ -81,7 +81,7 @@ fn test_issue_status_exposes_gates_array() {
         .output()
         .unwrap();
     let status: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_gates_array(&status, "issue status --json");
+    assert_gates_array(&status["issues"][0], "issue status --json");
 }
 
 /// Pick the entry for `id` out of an `{issues: [...]}` list-envelope response.

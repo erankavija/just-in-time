@@ -49,8 +49,8 @@ pub(crate) use emit::status_after;
 pub use emit::{emit_failure, emit_outcome, HumanRender, Report, Response, SummaryLine};
 pub use issue::{
     BatchCreateResponse, BlockedListing, IssueBatchCreateOutput, IssueDeleteResponse,
-    IssueLifecycleResponse, IssueListing, IssueSearchResults, IssueShowOutput, IssueStatusOutput,
-    IssueUpdateOutput, SubsetListing,
+    IssueLifecycleResponse, IssueListing, IssueSearchResults, IssueShowOutput, IssueUpdateOutput,
+    SubsetListing,
 };
 pub use projection::FieldProjection;
 pub use serve::{ServeResponse, WebUiSource};
@@ -1076,12 +1076,7 @@ pub fn minimal_blocked_reason(reason: &BlockingReason) -> String {
     }
 }
 
-/// Multi-id envelope for `issue show <id> <id> …` — full show projections in
-/// argument order.
-pub type IssueShowListResponse = ListEnvelope<IssuesKey, IssueShowResponse>;
-
-/// Multi-id envelope for `issue status <id> <id> …` — status projections in
-/// argument order.
+/// Envelope for every `issue status` id count, preserving argument order.
 pub type IssueStatusListResponse = ListEnvelope<IssuesKey, IssueStatusResponse>;
 
 /// Response for `query blocked --full`: reason-enriched entries. Neither
