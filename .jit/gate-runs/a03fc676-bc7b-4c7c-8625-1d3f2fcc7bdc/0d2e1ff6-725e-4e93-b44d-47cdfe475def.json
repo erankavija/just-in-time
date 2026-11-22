@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "32ed5b97c90adc40bbbdb03bc905d8644c63eeee",
+  "completed_at": "2026-11-22T19:11:26.552491231Z",
+  "duration_ms": 171861,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All seven hard criteria are substantiated; no blocking incoherence or advisory findings remain, with the classification-ledger gap accepted by D-01.",
+    "verdict": "pass"
+  },
+  "gate_key": "holistic-review",
+  "issue_id": "a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "0d2e1ff6-725e-4e93-b44d-47cdfe475def",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T19:08:34.691424235Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "All seven hard criteria are verifiably met:\n\n- REQ-01/07: Item diagnostics use indexed addresses; tests cover all four failing forms. Read-only probes confirmed the suggested forms resolve.\n- REQ-02/03: Gate inspection selects published runs and uses one envelope, including empty and unrecorded cases.\n- REQ-04: Issue status consistently emits an envelope; issue show rejects a second ID.\n- REQ-05: All three dependency writers share the derivation. Tests substantiate atomic reductions, reported paths, and unchanged data for implied edges.\n- REQ-06: Current help, schema, references, and agent instructions describe the resulting forms.\n\nRecorded checks cover the implementation commits, and completion-report rework counts match gate history. Decision `@/issue/a03fc676/decision/D-01` accepts the classification-ledger gap; follow-up `fe2ae24c` requires reproducible measurement.\n\nNo blocking or advisory findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All seven hard criteria are substantiated; no blocking incoherence or advisory findings remain, with the classification-ledger gap accepted by D-01.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
