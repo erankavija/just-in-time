@@ -82,8 +82,7 @@ wire_vocabulary! {
 /// `disposition` and `origin` are optional checker-defined classifications,
 /// while `file` and `line` are optional locators. `references` carries opaque
 /// checker-defined strings for traceability. All fields default (to empty /
-/// `None`) when absent from the checker's JSON, so older checkers and stored
-/// findings remain compatible.
+/// `None`) when absent from the checker's JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct GateFinding {
     /// Checker-assigned finding identifier (e.g. `"F1"`).

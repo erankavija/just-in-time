@@ -836,7 +836,7 @@ pub struct GateContext {
     pub gate: serde_json::Value,
     /// Latest run for this gate+issue pair, or an empty vector when none exists.
     /// Structured runs retain findings and metadata but omit stdout and stderr;
-    /// legacy unstructured runs retain stdout as a compatibility fallback.
+    /// a plain-text checker's run, which has no findings, retains stdout.
     pub run_history: Vec<GateRunResult>,
 }
 
@@ -900,8 +900,7 @@ pub struct GateRunResult {
     /// Optional message
     pub message: Option<String>,
     /// Structured findings parsed from the checker's machine-readable block, if
-    /// one was emitted. `None` for plain-text checkers and for runs recorded
-    /// before this field existed; the raw [`stdout`](Self::stdout) is always
+    /// one was emitted. `None` for plain-text checkers; the raw [`stdout`](Self::stdout) is always
     /// kept alongside. See [`parse_gate_findings`](crate::domain::gate_findings::parse_gate_findings).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub findings: Option<GateFindings>,

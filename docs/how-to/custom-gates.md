@@ -550,9 +550,7 @@ the canonical source.
 
 When a resolved item governs a finding, put its qualified ID in the finding's
 optional `references` array. This preserves addressable traceability without
-making the generic findings model interpret repository policy. Existing
-checkers and stored findings remain compatible because `references` may be
-absent or empty.
+making the generic findings model interpret repository policy.
 
 ### Best Practices
 
@@ -714,7 +712,7 @@ jit gate evaluate $ISSUE review
 
 # Second run: run_history holds the first run's metadata and exit code. When
 # structured findings exist, they are retained while stdout and stderr are
-# omitted. Legacy unstructured runs retain stdout; stderr is always omitted.
+# omitted. A plain-text checker's run, which has no findings, retains stdout; stderr is always omitted.
 jit gate evaluate $ISSUE review
 ```
 

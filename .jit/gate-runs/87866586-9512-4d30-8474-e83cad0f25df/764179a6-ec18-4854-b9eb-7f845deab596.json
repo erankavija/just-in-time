@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-87866586",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "822bc99b4134c01ae621459fa843e6a4f44d572f",
+  "completed_at": "2026-11-22T17:00:56.254737156Z",
+  "duration_ms": 33228,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The supported plain-text checker shape is documented accurately; prior blocking finding F1 is resolved.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "87866586-9512-4d30-8474-e83cad0f25df",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "764179a6-ec18-4854-b9eb-7f845deab596",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T17:00:23.026151309Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "The configured hierarchy places `task` at the maximum level; the resolved DAG shows no children for `87866586`. Attribution uses all four reachable `jit:87866586` commits (`a4404d99`, `b729b84f`, `be82b445`, `822bc99b`), inspected individually with rename detection. Uncommitted tracker changes were excluded.\n\nThe documentation impact is limited to the custom-gates guide. Its plain-text checker description matches current compaction behavior, and the finding-field table accurately documents optional `references`. The guide is discoverable from the documentation index. Prior blocking finding F1 is resolved: the redundant sentence was deleted. No additional documentation changes are required.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The supported plain-text checker shape is documented accurately; prior blocking finding F1 is resolved.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

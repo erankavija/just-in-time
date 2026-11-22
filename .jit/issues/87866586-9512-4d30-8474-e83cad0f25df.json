@@ -8,6 +8,7 @@
   ],
   "description": "Run-history compaction keeps a run's stdout in checker context when the run recorded no structured findings. That is current behaviour for plain-text checkers, but code, rustdoc, a test name, the code-review prompt, and the custom-gates guide call such a run legacy or the stdout path a compatibility fallback.\n\n## Background\n\n- `compact_run_history_for_context` (`crates/jit/src/commands/gate_check.rs`) clears stdout only for a run that carries findings. Its rustdoc calls the other case \"legacy unstructured runs\" and a \"compatibility signal\". The test `test_check_gate_run_history_keeps_only_latest_legacy_run` owns that behaviour, and `dev/TESTING.md` lists it by name.\n- In `crates/jit/src/domain/types.rs`, the rustdoc of `GateContext.run_history` refers to legacy unstructured runs and a compatibility fallback, and the rustdoc of `GateRunResult.findings` mentions runs recorded before the field existed. `crates/jit/src/domain/gate_findings.rs` says older checkers and stored findings remain compatible.\n- `contrib/gates/code-review-prompt.md` and `docs/how-to/custom-gates.md` describe the stdout path as a fallback for legacy runs. The custom-gates guide also justifies the optional `references` array of a finding by saying existing checkers and stored findings remain compatible.\n- `crates/jit/tests/fast_docs_templates/ai_review_verdict_tests.rs` asserts that the review wrapper documents `references` as optional, with an assertion message about legacy findings.\n\n## Success Criteria\n\n- [hard] REQ-01: The rustdoc of compaction, `GateContext.run_history`, `GateRunResult.findings`, and the gate-findings types describes a run without structured findings as the plain-text checker shape whose stdout enters checker context, with no reference to earlier runs, legacy runs, or compatibility.\n- [hard] REQ-02: The compaction test's name states its current property, and the testing guide lists it under that name.\n- [hard] REQ-03: The code-review prompt and the custom-gates guide describe that shape in the same terms, and the guide states that a finding's `references` array is optional with no compatibility justification.\n- [hard] REQ-04: The ai-review verdict test's assertion message states the current property it checks.\n- [hard] REQ-05: Compaction behaviour and the assertions of its tests are unchanged.\n\n## Notes\n\nConcurrent CLI-friction work also edits `crates/jit/src/commands/gate_check.rs` and `docs/how-to/custom-gates.md`. Expect to rebase over it; the two changes touch different behaviour.\n",
   "documents": [],
+  "done_at": "2026-11-22T17:00:56.367675616Z",
   "first_ready_at": "2026-11-22T16:51:37.660008690Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "e730b1ab-4687-4743-8856-fa049491a2d5",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:57:35.894011666Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "7890c168-3b43-45af-8e32-ba6acc685355",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:59:14.635838669Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "764179a6-ec18-4854-b9eb-7f845deab596",
+      "status": "passed",
+      "updated_at": "2026-11-22T17:00:56.257831843Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "f1d06e69-3481-4e5a-93f4-0e4bc46491c9",
+      "status": "passed",
+      "updated_at": "2026-11-22T17:00:22.897373837Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "87866586-9512-4d30-8474-e83cad0f25df",
   "labels": [
     "type:task",
@@ -28,7 +54,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Gate runs without structured findings are described as a supported shape",
-  "updated_at": "2026-11-22T16:52:36.001377782Z"
+  "updated_at": "2026-11-22T17:00:56.367675616Z"
 }

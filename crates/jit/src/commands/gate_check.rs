@@ -757,7 +757,7 @@ pub(super) fn gate_state_from_run(result: &GateRunResult) -> GateState {
 /// latest run per gate, before it enters checker context.
 ///
 /// Stored results are never mutated. Structured findings replace verbose stdout;
-/// legacy unstructured runs retain stdout as their compatibility signal. Stderr is
+/// a plain-text checker's run, which has no findings, keeps its stdout. Stderr is
 /// always diagnostic noise and is removed from the context copy.
 fn compact_run_history_for_context(
     runs: &[GateRunResult],
@@ -7002,7 +7002,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     }
 
     #[test]
-    fn test_check_gate_run_history_keeps_only_latest_legacy_run() {
+    fn test_check_gate_run_history_keeps_only_latest_plain_text_run_with_stdout() {
         let executor = setup();
 
         // Define a gate with pass_context that always fails (exit 1) but outputs context
