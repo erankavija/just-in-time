@@ -23,6 +23,9 @@ blocks it, and what the work produced.
 - **Domain-agnostic** (`@/inv/domain-agnostic`). The viewer knows files, issue
   types, and labels as the repository declares them. It has no knowledge of any
   adopter's subject matter.
+- **Everything shown has an address.** An issue, a part of it, an artifact, and
+  a part of an artifact each have one short address that a human copies from
+  the UI and an agent reads without the UI.
 - **Time for the past, dependencies for the future.** Closed work is laid out
   on a real time axis. Open work is laid out by dependency.
 
@@ -108,6 +111,70 @@ gf2 has 1451 issues with 183 open.
   code-tree cleanups and resolve from every checkout.
 - **v1.0 is unaffected.** This work is post-1.0.
 
+## Addressing convention
+
+Agreed with the owner on 2026-11-22. The convention is a web UI and
+documentation matter. The engine's item-address grammar stays as it is.
+
+### Forms
+
+`<id>` is an issue's short id.
+
+| Thing | Address | Example |
+|---|---|---|
+| Issue | `<id>` | `e4849f07` |
+| Declared item | the engine's item address, unchanged | `@/issue/e4849f07/requirement/REQ-01`, `@/inv/dag-acyclic` |
+| Built-in field | `@/issue/<id>/field/<name>` | `@/issue/e4849f07/field/description` |
+| Description section | `@/issue/<id>/section/<heading-slug>` | `@/issue/e4849f07/section/success-criteria` |
+| Gate status on an issue | `@/issue/<id>/gate/<key>` | `@/issue/e4849f07/gate/cargo-ci` |
+| Artifact | `@/issue/<id>/doc/<path>` | `@/issue/e4849f07/doc/results/curve_1_2_16qam.csv` |
+| Part of an artifact | artifact address, `#`, fragment | `@/issue/6efb756b/doc/talk.html#slide-12` |
+
+- `field`, `section`, `gate`, and `doc` are segments the convention reserves,
+  as the engine reserves `issue`. When a repository declares an issue-scoped
+  kind with one of these names, the declared kind wins and the UI reports the
+  clash.
+- A field name is a key of `jit issue show <id> --json`.
+- An artifact's `<path>` is its path under the issue's document directory. A
+  file the issue links from elsewhere uses the linked path. Everything after
+  `doc/` is the path, slashes included. An owned file and a linked file with
+  the same path clash, and the UI reports it.
+- The file stem is an accepted input alias when exactly one artifact of the
+  issue has it: `@/issue/e4849f07/doc/curve_1_2_16qam`. The UI always copies
+  the full path.
+- Fragments follow URL habits: `#slide-12` in a presentation, `#row-6` in a
+  table, `#<heading-slug>` in markdown, `#L10-L20` in text and code.
+
+### Resolving an address without the UI
+
+One reference table maps each form to the existing CLI read that returns it.
+Agent instructions cite that table.
+
+| Form | Read |
+|---|---|
+| `<id>` | `jit issue show <id> --json` |
+| Declared item | `jit item show <address>` |
+| `field/<name>` | key `<name>` of `jit issue show <id> --json` |
+| `section/<heading-slug>` | that heading's text within `description` |
+| `gate/<key>` | `jit gate status <id> <key> --json` |
+| `doc/<path>` | the file at `<path>` under `jit doc dir <id>`, or the linked path `jit doc list <id>` reports |
+| `#<fragment>` | the named part of that file |
+
+### In the web UI
+
+- A copy-address control sits on the issue id in every card and header, on
+  each description section heading, on each item row, on each gate, on every
+  entry of a file list, and in the header of an open artifact.
+- A selection inside an artifact offers the same control: the current slide, a
+  selected table row or plot point, a heading, a selected line range.
+- The control copies the address alone. For a declared item it copies the
+  engine's canonical form.
+- A URL mirrors the address with the `@` dropped:
+  `/issue/6efb756b/doc/talk.html#slide-12`. Pasting an address into the search
+  box opens it.
+- Views (a timeline range, an epic's time view, a graph scope) have URLs and no
+  copy-address control.
+
 ## Proposed shape
 
 These are proposals for the planning pass.
@@ -147,6 +214,10 @@ These are proposals for the planning pass.
 8. How far do the server's response shapes differ from the CLI's today?
 9. What drives the per-second change events, and what refresh granularity do
    live updates need?
+10. Does an address name a version of an artifact, for a file that changes
+    after it was cited?
+11. Which renderer defines each fragment form, and what does an address with an
+    unknown fragment open?
 
 ## Not drawn yet
 
