@@ -17,15 +17,15 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "7ce9c479-f341-4ab6-a836-7006458277ae",
+      "run_id": "b4f9514e-b101-4aba-8acb-3c9401d4f80b",
       "status": "passed",
-      "updated_at": "2026-11-22T13:47:36.011534103Z",
+      "updated_at": "2026-11-22T14:00:21.579562659Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "68b3dd67-054f-4e56-894a-d854cd4c74dd",
+      "run_id": "c9f4da7a-80ea-40c7-a23a-b710a9d380f8",
       "status": "failed",
-      "updated_at": "2026-11-22T13:52:00.313313340Z",
+      "updated_at": "2026-11-22T14:04:52.904580256Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
@@ -55,5 +55,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Dependency add keeps the graph reduced and reports the edges it removes",
-  "updated_at": "2026-11-22T13:53:32.995548533Z"
+  "updated_at": "2026-11-22T14:04:52.904580256Z"
 }
