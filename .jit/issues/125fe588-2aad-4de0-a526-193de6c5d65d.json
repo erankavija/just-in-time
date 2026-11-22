@@ -8,6 +8,7 @@
   ],
   "description": "A rule's `container-from-label` value, such as a `brackets:` label, resolves to its container through item-address scope parsing, which accepts any issue-id prefix of four or more characters. The full id therefore still resolves beside the short-id convention. The label must resolve in one form: the 8-character short id.\n\n## Background\n\n- `resolve_container` (`crates/jit/src/validation/graph.rs`) parses the value with `Scope::parse` into an `IssueIdPrefix` (`crates/jit/src/domain/identity.rs`) and calls `IssueView::resolve_prefix`. No branch special-cases the full id; it is the longest prefix.\n- Every label writer (built-in and repository templates, template expansion, the dogfood profile) writes `{container.short_id}`. This repository's store holds 37 `brackets:` labels, all 8-character short ids.\n- `test_container_indirection_full_id_label_still_resolves` pins the full-id form. `test_container_indirection_ambiguous_prefix_is_config_error` pins prefix acceptance. `test_container_indirection_exact_short_id_collision_is_ambiguous` covers two issues that share a short id. The proptest in `crates/jit/src/validation/selection_proptests.rs` builds `brackets:` labels from full ids.\n- The rustdoc of `label_credits_id` says validation reports an unqualified label \"for migration\".\n- The graph evaluator is pure. Short-id matching belongs in one named predicate beside `IssueIdPrefix` so the evaluator gets no ad hoc parse (`@/inv/convention-convergence`). Graph behaviour requires proptest coverage.\n\n## Success Criteria\n\n- [hard] REQ-01: A container label resolves when, and only when, its value equals the short id of exactly one issue; one named domain predicate beside `IssueIdPrefix` decides the match, and the evaluator calls it.\n- [hard] REQ-02: A full id, or an id prefix of any other length, reports the same unresolvable-label finding as a value that matches no issue.\n- [hard] REQ-03: Two issues sharing the label's short id still report the ambiguity finding.\n- [hard] REQ-04: The full-id test is deleted, and the ambiguous-prefix test is deleted or rewritten to expect the unresolvable finding.\n- [hard] REQ-05: A proptest builds container labels from short ids and asserts that each resolves to its container, and a proptest asserts that a full id or other-length prefix of an existing issue is unresolvable.\n- [hard] REQ-06: The `label_credits_id` rustdoc states the current outcome for an unqualified label, and the planning-bracket concept page states that the label value is the container's short id.\n\n## Notes\n\nThe change also stops 4-to-7 and 9-to-35 character prefixes from resolving; no writer produces them.\n",
   "documents": [],
+  "done_at": "2026-11-22T16:12:03.475854056Z",
   "first_ready_at": "2026-11-22T15:49:31.482818305Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "f600af29-404b-4e60-a604-e43f904c47a5",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:12:03.337199821Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "ce70a5bd-08a9-4c99-acba-a3bff4e6ea8d",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:09:59.680404460Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "c10b9eed-6227-4d08-a7e7-417775589e64",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:06:05.021957538Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "e592a834-11be-4c99-8627-2dacbc0806ce",
+      "status": "passed",
+      "updated_at": "2026-11-22T16:03:22.789617515Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "125fe588-2aad-4de0-a526-193de6c5d65d",
   "labels": [
     "type:task",
@@ -29,7 +55,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Container-indirection labels resolve by exact short id",
-  "updated_at": "2026-11-22T15:53:36.600030892Z"
+  "updated_at": "2026-11-22T16:12:03.475854056Z"
 }

@@ -1,0 +1,41 @@
+{
+  "branch": "worktree-agent-125fe588",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "9cd44e2f8ac2808b9707eff5e3eb03f13001f143",
+  "completed_at": "2026-11-22T16:05:26.736157963Z",
+  "duration_ms": 123724,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/validation/graph.rs",
+        "id": "F1",
+        "line": 2182,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/orthogonal-tests"
+        ],
+        "severity": "medium",
+        "summary": "The new short-id resolution proptest duplicates the retained container/breakdown attribution test; consolidate ownership by removing the redundant example."
+      }
+    ],
+    "summary": "Implementation meets the hard criteria, but the new success proptest duplicates an existing attribution test.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "125fe588-2aad-4de0-a526-193de6c5d65d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "14de4c31-e51a-4af3-a62f-407cb0487f38",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T16:03:23.011675866Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 4051 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/agent-125fe588\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a203ff-75f9-71b0-8ee9-6c10ba10d40e\n--------\nuser\n--- 4038 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:125fe588` — commit `9cd44e2f8ac2808b9707eff5e3eb03f13001f143`; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md` (sole applicable policy file).\nResolved items: `@/inv/canonical-cutover`, `@/inv/convention-convergence`, `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/architecture-dependency-direction`, `@/inv/semantic-types`, `@/inv/one-computation` → `.jit/invariants.toml`; `@/issue/ae92b6fe/requirement/REQ-02`, `@/issue/ae92b6fe/requirement/REQ-04`, `@/issue/ae92b6fe/requirement/REQ-13` → parent issue description.\nGate evidence: cargo-ci passed (exit 0, 2026-11-22T15:59:12.284125954+00:00); docs-mechanical passed (exit 0, 2026-11-22T16:03:21.183859715+00:00); both cover the tagged commit per supplied ancestry; doc-review pending (exit none, timestamp none); current code-review pending (exit none, timestamp none).\nTruncation recovery: recovered relevant graph implementation/tests and selection generator through narrower reads of `graph.rs:650–715,850–940,2070–2370` and `selection_proptests.rs:1–250`.\n\n1. **F1 — medium; blocking; issue-impact:** The new proptest at `crates/jit/src/validation/graph.rs:2182` duplicates the retained `test_container_indirection_finding_is_attributed_to_container_with_breakdown_subject` at line 2128. Both construct an uncovered container and a breakdown pointing to its short id, then assert one finding attributed to that container with the breakdown as subject. The generated test now covers the existing test’s attribution property, leaving two owners contrary to `@/inv/orthogonal-tests`. Remove the redundant example test and retain the proptest as the property’s owner.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Implementation meets the hard criteria, but the new success proptest duplicates an existing attribution test.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The new short-id resolution proptest duplicates the retained container/breakdown attribution test; consolidate ownership by removing the redundant example.\",\"file\":\"crates/jit/src/validation/graph.rs\",\"line\":2182,\"references\":[\"@/inv/orthogonal-tests\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
