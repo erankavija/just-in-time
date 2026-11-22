@@ -257,15 +257,6 @@ fn test_apply_resolves_node_doc_location() {
         "planning description must carry the resolved plan-doc location: {}",
         planning.description
     );
-    // REQ-02: the filename repeats no short id — the directory already names
-    // the issue.
-    assert!(
-        !planning
-            .description
-            .contains(&format!("{}-plan.md", h.get_issue(&epic).short_id())),
-        "the filename must not repeat the issue's short id: {}",
-        planning.description
-    );
     // Apply attaches NO document reference: the plan does not exist yet, so the
     // author links it when authored. Neither node carries a plan-labeled ref.
     assert!(

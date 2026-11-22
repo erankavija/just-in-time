@@ -716,8 +716,7 @@ fn container_with_external_plan(
     );
 
     // Seed the repo-root-relative plan into the aggregate image captured by the
-    // in-memory mutation session. Writing this fixture to the real `/tmp`
-    // filesystem would recreate the retired ambient-read path.
+    // in-memory mutation session.
     let plan_path = format!("dev/active/{c}-plan.md");
     executor.storage().add_worktree_file(
         &plan_path,
