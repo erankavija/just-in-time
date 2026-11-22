@@ -30,11 +30,11 @@ was added, and `dep add --reduce` was removed.
 
 ### Escalations
 
-None.
+- **holistic-review F1, round 1:** the investigation's per-cause counts had no preserved classification ledger. The steward chose to reword rather than rebuild or commit transcript-derived records. `investigation.md` and the epic Background now state that the counts come from one unpreserved LLM classification run, and that the candidate extraction and the replay are the reproducible evidence. The counts and criteria are unchanged.
 
 ### Issues Discovered During Execution
 
-None.
+- d78bd456 — Skipped implied template edges change no repository data (wave 5). holistic-review F2: the shared edge writer still emitted a dependency-add event and reordered dependencies for an implied template or batch edge. It passed all gates in one round.
 
 ### Holistic Quality Notes
 
