@@ -17,27 +17,27 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "d81c77f0-aa0b-45e1-9846-41d216fc86ff",
+      "run_id": "03ed0dc4-4bec-4f06-a07f-afc5129ed774",
       "status": "passed",
-      "updated_at": "2026-11-22T20:14:51.133748949Z",
+      "updated_at": "2026-11-22T20:59:13.665786122Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "e95a4d0f-cfdd-4f93-a56f-9bef8d9d5ec8",
+      "run_id": "d82e5a8a-35da-4612-81c3-9937539fbd01",
       "status": "failed",
-      "updated_at": "2026-11-22T20:19:31.666172433Z",
+      "updated_at": "2026-11-22T21:03:44.594368989Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
-      "run_id": "711d19b7-352f-4b4d-8854-8a25669886da",
+      "run_id": "ed694328-e695-43fa-8b43-8c1013956357",
       "status": "passed",
-      "updated_at": "2026-11-22T20:20:38.684308766Z",
+      "updated_at": "2026-11-22T21:05:12.174980042Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "56a54e0f-4065-4a67-aabb-8ce05967beac",
+      "run_id": "4093ca02-4294-4dbc-bcd8-4fd29256ae3b",
       "status": "passed",
-      "updated_at": "2026-11-22T20:14:52.239958993Z",
+      "updated_at": "2026-11-22T20:59:14.765416999Z",
       "updated_by": "auto:executor"
     }
   },
@@ -55,5 +55,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Remaining removed-form test assertions and history comments are deleted",
-  "updated_at": "2026-11-22T20:20:38.684308766Z"
+  "updated_at": "2026-11-22T21:05:12.174980042Z"
 }
