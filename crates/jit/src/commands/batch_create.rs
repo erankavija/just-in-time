@@ -1411,4 +1411,28 @@ mod tests {
         assert!(cycle.contains("cycle") && cycle.contains('a') && cycle.contains('b'));
         assert_eq!(exec.storage().list_issues().unwrap().len(), 0);
     }
+
+    #[test]
+    fn test_batch_create_from_json_cycle_beside_a_redundant_edge_creates_nothing() {
+        let config = format!(
+            "[worktree]\nenforce_leases = \"off\"\n\n{}",
+            crate::test_taxonomy::test_taxonomy().config_fragment()
+        );
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            InMemoryStorage::new(),
+            crate::commands::test_helpers::MemoryDeclarations {
+                config: Some(&config),
+                ..Default::default()
+            },
+        );
+        let defs = vec![def("a", &["b", "c"]), def("b", &["c"]), def("c", &["a"])];
+
+        let err = exec.issues().batch_create_from_json(defs).unwrap_err();
+
+        let problems = &err.downcast_ref::<BatchValidationError>().unwrap().problems;
+        assert!(problems
+            .iter()
+            .any(|problem| matches!(problem, BatchValidationProblem::Cycle { .. })));
+        assert!(exec.storage().list_issues().unwrap().is_empty());
+    }
 }

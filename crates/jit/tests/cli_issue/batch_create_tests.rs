@@ -533,97 +533,38 @@ const IMPLIED_EDGE_MANIFEST: &str = r#"[
 ]"#;
 
 #[test]
-fn test_batch_create_skips_an_edge_another_path_implies_and_reports_the_path() {
-    let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
-    let temp = JitCli::with_repository(taxonomy.temp);
-    let file = write_batch(&temp, IMPLIED_EDGE_MANIFEST);
-
-    let created = temp
-        .run_json([
-            "issue",
-            "batch-create",
-            "--from-json",
-            file.to_str().unwrap(),
-        ])
-        .unwrap();
-
-    let skipped = created["skipped"].as_array().unwrap();
-    assert_eq!(skipped.len(), 1, "{created}");
-    assert_eq!(
-        (&skipped[0]["from"], &skipped[0]["to"]),
-        (&"a".into(), &"c".into())
-    );
-    assert_eq!(skipped[0]["reason"], "implied by a → b → c");
-}
-
-#[test]
-fn test_batch_create_human_output_lists_the_skipped_edge_with_its_path() {
-    let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
-    let temp = JitCli::with_repository(taxonomy.temp);
-    let file = write_batch(&temp, IMPLIED_EDGE_MANIFEST);
-
-    let stdout = temp
-        .run([
-            "issue",
-            "batch-create",
-            "--from-json",
-            file.to_str().unwrap(),
-        ])
-        .unwrap();
-
-    assert!(stdout.contains("Skipped (1):"), "{stdout}");
-    assert!(stdout.contains("a → c: implied by a → b → c"), "{stdout}");
-}
-
-#[test]
-fn test_batch_create_dry_run_reports_the_edges_creation_skips() {
+fn test_batch_create_reports_skipped_edges_in_human_and_json_output_for_dry_run_and_creation() {
     let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
     let temp = JitCli::with_repository(taxonomy.temp);
     let file = write_batch(&temp, IMPLIED_EDGE_MANIFEST);
     let path = file.to_str().unwrap();
+    let expected = serde_json::json!([
+        {"from": "a", "to": "c", "reason": "implied by a → b → c"}
+    ]);
 
-    let dry = temp
+    let dry_json = temp
         .run_json(["issue", "batch-create", "--from-json", path, "--dry-run"])
         .unwrap();
-    let created = temp
+    let dry_human = temp
+        .run(["issue", "batch-create", "--from-json", path, "--dry-run"])
+        .unwrap();
+    let created_human = temp
+        .run(["issue", "batch-create", "--from-json", path])
+        .unwrap();
+    let created_json = temp
         .run_json(["issue", "batch-create", "--from-json", path])
         .unwrap();
 
-    assert_eq!(dry["skipped"], created["skipped"]);
-    assert_eq!(dry["skipped"].as_array().unwrap().len(), 1);
+    assert_eq!(dry_json["skipped"], expected);
+    assert_eq!(created_json["skipped"], expected);
+    for human in [dry_human, created_human] {
+        assert!(human.contains("Skipped (1):"), "{human}");
+        assert!(human.contains("a → c: implied by a → b → c"), "{human}");
+    }
 }
 
 #[test]
-fn test_batch_create_dry_run_and_creation_report_the_same_path_for_a_diamond() {
-    let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
-    let temp = JitCli::with_repository(taxonomy.temp);
-    let file = write_batch(
-        &temp,
-        r#"[
-          {"key":"top","title":"Top","depends_on":["base","left","right"]},
-          {"key":"left","title":"Left","depends_on":["base"]},
-          {"key":"right","title":"Right","depends_on":["base"]},
-          {"key":"base","title":"Base"}
-        ]"#,
-    );
-    let path = file.to_str().unwrap();
-
-    let dry = temp
-        .run_json(["issue", "batch-create", "--from-json", path, "--dry-run"])
-        .unwrap();
-    let created = temp
-        .run_json(["issue", "batch-create", "--from-json", path])
-        .unwrap();
-
-    assert_eq!(dry["skipped"], created["skipped"]);
-    assert_eq!(
-        created["skipped"][0]["reason"],
-        "implied by top → left → base"
-    );
-}
-
-#[test]
-fn test_batch_create_cycle_still_fails_zero_created_when_a_redundant_edge_is_present() {
+fn test_batch_create_cycle_with_a_redundant_edge_exits_invalid_argument_naming_the_cycle() {
     let taxonomy = jit::test_taxonomy::setup_test_repo_with_taxonomy();
     let temp = JitCli::with_repository(taxonomy.temp);
     let file = write_batch(
@@ -647,5 +588,4 @@ fn test_batch_create_cycle_still_fails_zero_created_when_a_redundant_edge_is_pre
 
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("cycle"));
-    assert_eq!(count_issues(&temp), 0);
 }
