@@ -26,7 +26,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Rule declarations and default rules describe what each rule does today",
-  "updated_at": "2026-11-22T15:49:41.927169376Z"
+  "updated_at": "2026-11-22T15:53:24.326556483Z"
 }

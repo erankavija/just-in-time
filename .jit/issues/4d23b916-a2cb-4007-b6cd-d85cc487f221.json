@@ -30,7 +30,7 @@
     "satisfies:ae92b6fe/REQ-12"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Gate-run records require their verdict origin and evaluation stability on load",
-  "updated_at": "2026-11-22T15:49:41.455852967Z"
+  "updated_at": "2026-11-22T15:53:24.326556483Z"
 }

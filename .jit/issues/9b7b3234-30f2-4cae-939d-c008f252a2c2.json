@@ -28,7 +28,7 @@
     "satisfies:ae92b6fe/REQ-13"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Data-conversion scripts and superseded documentation leave the live tree",
-  "updated_at": "2026-11-22T15:49:42.207863258Z"
+  "updated_at": "2026-11-22T15:53:24.326556483Z"
 }
