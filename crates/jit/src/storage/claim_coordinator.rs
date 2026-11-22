@@ -9,8 +9,6 @@
 //! - Each issue's lease is one record under `leases/`, changed only under the lock
 //! - Claim operations append their history to `claims.jsonl`, which no command reads
 //! - Monotonic time semantics for expiration (immune to NTP)
-//!
-//! See design doc: `dev/archive/ad601a15-parallel-work/design/worktree-parallel-work.md` - "Claim Acquisition Algorithm"
 
 use crate::storage::clock::{Clock, SystemClock};
 use anyhow::{bail, Context, Result};
@@ -1337,9 +1335,7 @@ mod tests {
             .unwrap();
 
         // The append-only claim log lives in the shared control plane
-        // (.git/jit/claims.jsonl), never in the per-worktree data plane
-        // (.jit/claims.jsonl) — `.gitattributes` carries no merge-driver
-        // entry for the latter because jit never writes it there.
+        // (.git/jit/claims.jsonl), never in the per-worktree data plane.
         assert!(temp_dir.path().join(".git/jit/claims.jsonl").exists());
         assert!(!temp_dir.path().join(".jit/claims.jsonl").exists());
     }

@@ -482,9 +482,6 @@ fn test_release_graph_requires_qa_signoff_dependency() {
 
 // ---------------------------------------------------------------------------
 // 2d'. SDD — graph `criteria-label-match` rule: stray-req disambiguation.
-//
-// Kept in a clearly separated section so the sibling tasks (490f1f99,
-// 690f618a, 765688e1, etc.) that also touch this file can merge cleanly.
 // ---------------------------------------------------------------------------
 
 mod sdd_criteria_label_match {

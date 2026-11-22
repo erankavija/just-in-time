@@ -4,8 +4,7 @@ use thiserror::Error;
 
 /// Errors that can occur when reading file bytes from the storage backend.
 ///
-/// Replaces stringly-typed `anyhow` errors for `IssueStore::read_path_bytes`
-/// so callers (e.g. HTTP route handlers) can branch on the specific failure
+/// Typed for `IssueStore::read_path_bytes` so callers (e.g. HTTP route handlers) can branch on the specific failure
 /// without pattern-matching error message strings.
 #[derive(Error, Debug)]
 pub enum PathReadError {

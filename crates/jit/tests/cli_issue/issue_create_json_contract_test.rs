@@ -1,4 +1,4 @@
-//! TDD: `issue create --json` must emit the same shape as `issue show --json`.
+//! `issue create --json` must emit the same shape as `issue show --json`.
 //!
 //! Success criteria (REQ-14):
 //! - `short_id` present and equal to the first 8 chars of `id`

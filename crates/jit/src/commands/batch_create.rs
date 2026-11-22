@@ -1,8 +1,7 @@
 //! Declarative batch issue creation with dependency wiring from a JSON file.
 //!
-//! This module backs `jit issue batch-create --from-json <file>`, replacing
-//! hand-written create+dependency loops with one declarative array of issue
-//! definitions that reference each other by symbolic `key`. The whole file is
+//! This module backs `jit issue batch-create --from-json <file>`: one
+//! declarative array of issue definitions that reference each other by symbolic `key`. The whole file is
 //! FULLY pre-validated (duplicate/unknown keys, unknown `depends_on` references,
 //! cycle detection over the symbolic graph, type/label/gate validity)
 //! BEFORE any write, so a malformed batch never leaves partially-created

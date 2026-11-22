@@ -6,7 +6,7 @@
 //! [`JsonFileStorage`]) return the SAME typed error at their not-found origins,
 //! so the CLI reaches a uniform, downcastable error regardless of backend.
 //!
-//! Each `Display` impl reproduces the originating phrasing verbatim.
+//! Each `Display` impl renders the user-facing message of its lookup.
 //!
 //! [`InMemoryStorage`]: crate::storage::InMemoryStorage
 //! [`JsonFileStorage`]: crate::storage::JsonFileStorage
@@ -77,9 +77,9 @@ impl IssueNotFoundError {
 /// template expansion, preset resolution). The CLI
 /// downcasts to this type to classify the failure as a not-found condition (exit
 /// code `3`) and to render a `GATE_NOT_FOUND` JSON error, rather than scanning the
-/// message text. Each variant preserves one of the distinct phrasings the callers
-/// already produced, so a gate-not-found is always this dedicated type (never a
-/// generic `NotFoundError`) while keeping the user-facing text byte-for-byte.
+/// message text. Each variant carries the phrasing of its lookup, so a
+/// gate-not-found is always this dedicated type (never a generic
+/// `NotFoundError`).
 #[derive(Debug, Error, PartialEq, Eq, Clone)]
 pub enum GateNotFoundError {
     /// One or more gate keys were missing (the batch `gate add` check).
@@ -126,8 +126,7 @@ impl GateNotFoundError {
 /// Error raised when a gate-run record cannot be found by its run id.
 ///
 /// The CLI downcasts to this type to classify the failure as a not-found
-/// condition (exit code `3`). `Display` reproduces the previous `anyhow!`
-/// phrasing verbatim.
+/// condition (exit code `3`).
 #[derive(Debug, Error, PartialEq, Eq, Clone)]
 #[error("Gate run '{run_id}' not found")]
 pub struct GateRunNotFoundError {

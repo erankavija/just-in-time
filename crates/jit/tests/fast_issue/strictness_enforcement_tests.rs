@@ -187,7 +187,7 @@ fn test_enforced_error_allowed_under_permissive() {
 #[test]
 fn test_absent_strictness_defaults_to_loose() {
     // No `[validation]` section at all: an enforced error still blocks, a warning
-    // still passes — the pre-strictness behavior, so no existing repo changes.
+    // still passes.
     let enforce_exec = memory_executor_declaring(
         InMemoryStorage::new(),
         MemoryDeclarations {

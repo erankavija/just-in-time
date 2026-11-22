@@ -1,4 +1,4 @@
-//! TDD tests for `jit issue search --label` filtering and optional positional query.
+//! Tests for `jit issue search --label` filtering and optional positional query.
 //!
 //! Verifies:
 //! - `--label ns:val` (no positional query) returns only issues carrying that label.

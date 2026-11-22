@@ -9,8 +9,7 @@
 //! Each parser yields ONE canonical [`ParsedContent`] regardless of source
 //! format, so the projection layer and validation rules are genuinely
 //! format-agnostic. The **Markdown** parser ([`markdown::MarkdownContentParser`])
-//! is in the default build; HTML/XML parsers live behind optional cargo features
-//! (added by a later task).
+//! is in the default build; HTML/XML parsers live behind optional cargo features.
 //!
 //! Format detection reuses [`DocFormatAdapter::detect`](crate::document::DocFormatAdapter::detect)
 //! rather than duplicating heuristics: a `ContentParser` is expected to wrap (or

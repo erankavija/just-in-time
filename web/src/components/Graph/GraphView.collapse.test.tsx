@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 /**
- * Phase 2: Collapse/Expand Interactivity Tests
+ * Collapse/Expand Interactivity Tests
  * 
  * Tests for cluster container and node collapse/expand functionality.
  * Hierarchy-agnostic - works with any configurable type hierarchy.

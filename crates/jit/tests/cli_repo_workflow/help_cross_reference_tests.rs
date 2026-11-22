@@ -1,12 +1,8 @@
-//! Help cross-reference sweep (jit:62f3bebd).
+//! Help cross-references (jit:62f3bebd).
 //!
-//! Session mining caught agents hand-rolling projections that existing
-//! commands already provide, because those commands were never surfaced at
-//! the point of need: `issue status`/`gate status` went
-//! unused in favor of piping `issue show --json` through `jq`, and agents
-//! could not tell where the event log lives.
 //! These tests pin the `--help`/`--schema` cross-references that point agents
-//! at the existing command instead.
+//! at the command providing a projection at the point of need: `issue status`
+//! and `gate status` for issue and gate views, and the event log's location.
 
 use jit::test_cli::JitCli;
 

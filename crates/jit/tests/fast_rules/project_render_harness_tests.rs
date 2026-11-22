@@ -294,7 +294,7 @@ style = \"id-anchor\"
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
-/// REQ-07 (F1): a projection that declares no `target` is a typed
+/// REQ-07: a projection that declares no `target` is a typed
 /// `ProjectionError::MissingTarget` naming the projection.
 #[test]
 fn test_missing_target_is_typed_error_naming_projection() {
@@ -329,7 +329,7 @@ fn test_missing_target_is_typed_error_naming_projection() {
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
-/// REQ-07 (F2): rendering ALL projections is two-phase — with a valid first
+/// REQ-07: rendering ALL projections is two-phase — with a valid first
 /// projection and a second whose region markers are absent, the render writes
 /// NOTHING. The valid first target stays byte-identical because every projection
 /// materializes before any target is written.
@@ -388,7 +388,7 @@ fn test_two_phase_render_writes_nothing_when_a_later_projection_fails() {
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
-/// Round-2 F1 (`@/inv/domain-agnostic`): `full`-style dispatch keys on the kind's
+/// `@/inv/domain-agnostic`: `full`-style dispatch keys on the kind's
 /// DECLARED registry source, not its name. A RENAMED registry-first kind whose
 /// `source` points at the invariants store full-renders identically to what the
 /// built-in `invariant`-named projection would produce — no engine change needed
@@ -431,7 +431,7 @@ fn test_full_style_dispatches_on_registry_source_not_kind_name() {
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
-/// F2 (`@/charter/D-6`): full style shares the id-anchor project-scope guard. A
+/// `@/charter/D-6`: full style shares the id-anchor project-scope guard. A
 /// `full` projection over an ISSUE-scoped kind is a typed
 /// `ProjectionError::NotProjectScoped`, and nothing is written.
 #[test]
@@ -470,7 +470,7 @@ fn test_full_style_issue_scoped_kind_is_typed_error_and_writes_nothing() {
     let _ = std::fs::remove_dir_all(storage.root());
 }
 
-/// F2 (REQ-07): the full style shares the anchor style's missing-source guard.
+/// REQ-07: the full style shares the anchor style's missing-source guard.
 /// A full-style projection whose declared registry store is absent from the
 /// repository image is a typed `ProjectionError::SourceNotFound` raised
 /// BEFORE any write, never a silent empty render from the defaulted in-memory

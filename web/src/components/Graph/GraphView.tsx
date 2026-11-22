@@ -214,7 +214,7 @@ const getClusterAwareLayout = (
     };
   });
   
-  // Use the new cluster-aware layout algorithm
+  // Cluster-aware layout
   const layoutResult = createClusterAwareLayout(
     expandedClustersWithVisibleNodes,
     clusterData.crossClusterEdges,

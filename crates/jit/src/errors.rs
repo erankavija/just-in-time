@@ -111,9 +111,7 @@ pub struct InvalidArgumentError {
 impl InvalidArgumentError {
     /// Build an [`InvalidArgumentError`] carrying the user-facing message.
     ///
-    /// The message is reproduced verbatim by `Display`, so passing the exact
-    /// string that the previous `anyhow!` origin produced keeps user-facing
-    /// output unchanged.
+    /// The message is reproduced verbatim by `Display`.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -128,10 +126,10 @@ impl InvalidArgumentError {
 
 /// A malformed label filter supplied to a query command.
 ///
-/// This dedicated type preserves the established `INVALID_LABEL_PATTERN`
-/// machine-readable code while allowing the top-level CLI classifier to select
-/// it structurally. Its display text remains the exact validation message
-/// produced by [`crate::labels::validate_label_pattern`].
+/// This dedicated type carries the `INVALID_LABEL_PATTERN` machine-readable
+/// code, which the top-level CLI classifier selects structurally. Its display
+/// text is the exact validation message produced by
+/// [`crate::labels::validate_label_pattern`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct InvalidLabelPatternError {
@@ -158,8 +156,8 @@ impl InvalidLabelPatternError {
 /// not warrant a bespoke type (document references, gate keys, plan documents,
 /// git paths, the `jit-server` binary, …). The structured storage resources keep
 /// their dedicated errors (e.g. [`crate::storage::IssueNotFoundError`]); this
-/// covers the rest. It carries the original message so `Display` is unchanged,
-/// and the CLI downcasts to it to classify the failure as a not-found condition
+/// covers the rest. `Display` renders its message verbatim, and the CLI
+/// downcasts to it to classify the failure as a not-found condition
 /// (exit code `3`) without scanning the message text.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
@@ -229,7 +227,7 @@ impl AlreadyExistsError {
 /// Error returned when `jit issue delete` is refused for missing operator
 /// confirmation.
 ///
-/// Deletion is a destructive, discouraged operation (Phase 3 safety): the
+/// Deletion is a destructive, discouraged operation: the
 /// caller's process environment must set `JIT_ALLOW_DELETION=1` or the delete
 /// is refused before anything is written (jit:0daba57d). This typed wrapper is
 /// downcastable in `output::failure::classify` (→ `ExitCode::InvalidArgument`,
@@ -363,7 +361,7 @@ impl LinkedCheckoutWriteRefusedError {
 /// write-time rule rejection (an `enforce` rule blocking a create/update).
 ///
 /// These are validation failures by design (exit code `4`): this typed wrapper
-/// carries the underlying message verbatim so `Display` is unchanged, while the
+/// carries the underlying message, which `Display` renders verbatim, while the
 /// CLI downcasts to it to classify the failure without scanning the message text.
 /// Structured validation failures keep their dedicated types (e.g.
 /// [`TransitionBlockedError`], [`crate::graph::GraphError`]); this covers the
@@ -1201,9 +1199,8 @@ mod tests {
     }
 
     // The generic message-carrier errors exist so the top-level exit-code
-    // classifier can downcast (rather than scan the message text) while leaving
-    // the user-facing `Display` byte-identical to the original `anyhow!`/`bail!`
-    // string. These tests pin both halves of that contract: `Display` equals the
+    // classifier can downcast (rather than scan the message text) while
+    // `Display` renders the user-facing message verbatim. These tests pin both halves of that contract: `Display` equals the
     // message verbatim, and the type survives an `anyhow::Error` round trip.
 
     #[test]

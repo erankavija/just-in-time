@@ -1785,7 +1785,7 @@ mod tests {
         assert_eq!(held_bytes, b"inside");
     }
 
-    // Tests for cross-worktree issue visibility (TDD)
+    // Tests for cross-worktree issue visibility
     mod cross_worktree_tests {
         use super::*;
         use std::fs;
@@ -2702,7 +2702,7 @@ mod tests {
         }
     }
 
-    // Tests for schema v2 with deletion tracking
+    // Tests for index deletion tracking
     mod schema_v2_tests {
         use super::*;
 

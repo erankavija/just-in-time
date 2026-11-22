@@ -1,10 +1,10 @@
 //! Integration tests: `jit validate` reports enforcement drift as a BUILT-IN
 //! pass — with NO opt-in `.jit/rules.toml` rule (REQ-01/REQ-02).
 //!
-//! These prove the reviewer's named gap is closed: a repository that declares an
+//! A repository that declares an
 //! invariant in `.jit/invariants.toml` gets the declared-but-unenforced drift
 //! finding from a plain `jit validate` (an unclaimed rule/gate is not drift,
-//! REQ-05), while a repository declaring no invariant sees zero new drift
+//! REQ-05), while a repository declaring no invariant sees zero drift
 //! findings (a freshly initialized repository stays clean).
 
 use jit::test_cli::JitCli;

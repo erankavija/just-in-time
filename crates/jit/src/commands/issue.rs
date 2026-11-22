@@ -730,7 +730,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// Confirm operator intent for the destructive `jit issue delete` command
     /// (jit:0daba57d).
     ///
-    /// Deletion is disabled by default (Phase 3 safety): the caller must pass
+    /// Deletion is disabled by default: the caller must pass
     /// `allowed = true`, which the CLI dispatch derives from the process
     /// environment (`JIT_ALLOW_DELETION=1`). Reading that environment variable
     /// is left to the caller — mirroring `resolve_gate_key`'s
@@ -1373,7 +1373,7 @@ type = "action"
             },
         );
 
-        // Define a manual precheck gate (TDD reminder)
+        // Define a manual precheck gate
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "tdd-reminder".parse().unwrap(),

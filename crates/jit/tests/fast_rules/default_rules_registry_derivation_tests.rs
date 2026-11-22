@@ -227,7 +227,7 @@ fn namespace_registry_projection(jit_dir: &std::path::Path) -> std::path::PathBu
 
 #[test]
 fn test_missing_default_schema_still_validates_and_enforces() {
-    // F1: a DELETED default projection must not break validation — the default
+    // A DELETED default projection must not break validation — the default
     // rules derive from config, so the captured rule set loads and they still enforce.
     let (temp, _) = setup_test_repo_with_config(TYPE_ONLY_CONFIG).unwrap();
     let jit_dir = temp.path().join(".jit");
@@ -271,7 +271,7 @@ fn test_missing_default_schema_still_validates_and_enforces() {
 
 #[test]
 fn test_corrupt_default_schema_still_validates_and_enforces() {
-    // F1: a MALFORMED default projection is likewise non-fatal.
+    // A MALFORMED default projection is likewise non-fatal.
     let (temp, _) = setup_test_repo_with_config(TYPE_ONLY_CONFIG).unwrap();
     let jit_dir = temp.path().join(".jit");
     std::fs::write(namespace_registry_projection(&jit_dir), "{ not valid json").unwrap();

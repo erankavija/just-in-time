@@ -5,7 +5,7 @@
 //! exercising create / update / bulk paths end to end:
 //!
 //! - an `enforce` rule blocks a non-forced write;
-//! - `--force` bypasses it AND logs the new `LocalRuleBypassed` event;
+//! - `--force` bypasses it AND logs a `LocalRuleBypassed` event;
 //! - a `warn` rule never blocks;
 //! - a graph-scope rule never blocks a write; creation returns its findings;
 //! - the batch path (`apply_bulk_update`) is also enforced.

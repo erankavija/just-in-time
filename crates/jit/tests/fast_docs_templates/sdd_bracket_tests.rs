@@ -1,8 +1,6 @@
-//! Plan-before-fan-out **bracket** demonstration for the SDD example ruleset
-//! (epic `2fbd2a82`, task T7).
+//! Plan-before-fan-out **bracket** demonstration for the SDD example ruleset.
 //!
-//! These tests live in their own file (NOT `example_rulesets_tests.rs`, which a
-//! sibling task also edits) and prove the SDD example wires the bracket:
+//! These tests prove the SDD example wires the bracket:
 //!
 //!   * the example declares a **preview** coverage rule keyed on the
 //!     `type:breakdown` node `B`, which resolves its criteria-bearing container
@@ -13,10 +11,10 @@
 //!   * `child-type-exclude = ["planning", "breakdown"]` drops the bracket nodes
 //!     from coverage candidates AND halts the transitive walk at them, so the
 //!     coverage tally is exactly the impl interior between `C` and `B`;
-//!   * the existing **closure** rule (`child-state = "done"`) is untouched.
+//!   * the **closure** rule requires `child-state = "done"`.
 //!
-//! The bracket spine modeled here mirrors the design doc
-//! (`dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-design.md`):
+//! The bracket spine modeled here is the one
+//! `docs/concepts/planning-bracket.md` describes:
 //!
 //! ```text
 //!   C(epic) ──dep→ impl ──dep→ B(type:breakdown) ──dep→ P(type:planning)

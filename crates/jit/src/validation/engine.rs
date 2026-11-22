@@ -1686,7 +1686,7 @@ assert = { json-schema = "schemas/b.json" }
         );
     }
 
-    // --- contains / non-empty array: actionable message (review finding) ------
+    // --- contains / non-empty array: actionable message ----------------------
 
     /// Schema shaped like the production SDD spec-body schema but WITHOUT the
     /// `x-jit-section-heading` annotation, to test the slug-fallback path.

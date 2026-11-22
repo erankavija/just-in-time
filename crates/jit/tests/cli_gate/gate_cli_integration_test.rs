@@ -197,8 +197,7 @@ fn test_gate_evaluate_json_failure_matches_persisted_status() {
 }
 
 // jit:62f3bebd REQ-01 — gate failure output points at the run-history view
-// (`gate status <id> <gate> --all`), which mining found agents rebuilding by
-// hand instead of discovering.
+// (`gate status <id> <gate> --all`).
 #[test]
 fn test_gate_evaluate_json_failure_suggests_run_history_view() {
     let temp = JitCli::initialised().unwrap();

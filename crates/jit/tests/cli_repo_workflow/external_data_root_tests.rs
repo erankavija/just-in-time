@@ -661,7 +661,8 @@ fn test_validate_leases_recognises_a_lease_held_by_a_sibling_checkout(layout: Sh
     assert!(validated.status.success(), "{validated:?}");
 }
 
-/// The identity a shared store once held names whichever checkout wrote last.
+/// A `worktree.json` in a shared store is not a checkout's identity: `worktree
+/// info` derives the identity elsewhere and leaves the file as found.
 fn test_worktree_info_neither_reads_nor_rewrites_a_stale_store_identity(layout: SharedStoreLayout) {
     let (primary, _linked, store) = layout().unwrap();
     let stale = serde_json::json!({

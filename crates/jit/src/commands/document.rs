@@ -1732,7 +1732,7 @@ mod tests {
 
     /// A repository's accumulated history does not decide whether a document can
     /// be linked: the document capture charges no ceiling the log can outgrow,
-    /// so a log past the 64 MiB one it once held still links (jit:48e4f65c).
+    /// so a document links over a log past 64 MiB (jit:48e4f65c).
     #[test]
     fn test_add_document_reference_succeeds_over_an_event_log_past_the_former_ceiling() -> Result<()>
     {
