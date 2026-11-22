@@ -85,8 +85,8 @@ lies at 16 sessions or more, so the floor does not decide a borderline case.
 Rows at or above ten sessions that are not planned:
 
 - **Guessed subcommands and flags, long tail (25).** No single guessed form
-  reaches three November sessions. The most frequent is `claim status <id>`
-  (5). The guesses come from agents' priors rather than documentation: a sweep
+  reaches the floor: the most frequent, `claim status <id>`, appears in five
+  November sessions. The guesses come from agents' priors rather than documentation: a sweep
   of `AGENTS.md`, `CLAUDE.md`, `docs/`, `dev/` and the agent skills finds none
   of the guessed forms taught.
 - **Lease and claim refusals (13).** These are correct refusals: a lease held by

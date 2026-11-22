@@ -19,15 +19,15 @@
   ],
   "gates_status": {
     "holistic-review": {
-      "run_id": "fa6c285c-e119-44a5-82ef-d7394f91bf25",
+      "run_id": "093bab51-5932-47aa-88e5-930e3d198c1f",
       "status": "failed",
-      "updated_at": "2026-11-22T15:40:23.371240688Z",
+      "updated_at": "2026-11-22T16:05:09.053705371Z",
       "updated_by": "auto:executor"
     },
     "repo-validate": {
-      "run_id": "6dcc8bb9-3e23-4088-87ed-f71627f23d8d",
+      "run_id": "dbdb8d01-f341-4c13-b877-ac352b50c741",
       "status": "passed",
-      "updated_at": "2026-11-22T15:36:30.534566823Z",
+      "updated_at": "2026-11-22T16:00:39.119616370Z",
       "updated_by": "auto:executor"
     }
   },
@@ -44,5 +44,5 @@
   "slug": "cli-friction",
   "state": "in_progress",
   "title": "Remove the highest-frequency CLI friction measured in agent sessions",
-  "updated_at": "2026-11-22T15:56:49.778180465Z"
+  "updated_at": "2026-11-22T16:05:09.053705371Z"
 }
