@@ -565,19 +565,19 @@ fn test_item_kind_alias_resolves_through_real_cli() {
 }
 
 #[test]
-fn test_invariant_name_is_no_longer_reserved_through_real_cli() {
-    // REQ-03: the SHIPPED CLI no longer reserves the `invariant` name. A
-    // config-declared markdown-first `[item_kinds.invariant]` (once rejected) now
-    // resolves as ORDINARY config, indexing project items from its declared markdown
-    // source like any other markdown-first project kind.
+fn test_item_list_markdown_first_invariant_kind_resolves_as_ordinary_config() {
+    // REQ-03: the SHIPPED CLI gives the `invariant` name no special routing. A
+    // config-declared markdown-first `[item_kinds.invariant]` resolves as ORDINARY
+    // config, indexing project items from its declared markdown source like any
+    // other markdown-first project kind.
     let cli = JitCli::with_repository(
         profiled_repository_fixture(super::DEFAULT_PACKAGE, "packages").unwrap(),
     );
     let config_path = cli.root().join(".jit").join("config.toml");
     // REPLACE the package-supplied (registry-first) `invariant` kind with a
     // markdown-first one: the `invariant` name carries no reserved routing, so a
-    // markdown-first project `invariant` kind (once rejected) now resolves as
-    // ordinary config and indexes from its declared markdown source.
+    // markdown-first project `invariant` kind indexes from its declared markdown
+    // source.
     std::fs::write(
         &config_path,
         "[version]\nschema = 2\n\n\
@@ -603,7 +603,7 @@ fn test_invariant_name_is_no_longer_reserved_through_real_cli() {
         .unwrap();
     assert!(
         output.status.success(),
-        "markdown-first invariant is now ordinary config: {}",
+        "markdown-first invariant is ordinary config: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let json: Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -952,8 +952,7 @@ fn test_item_list_qualified_ids_round_trip_through_show() {
     let mut saw_project_scope = false;
     for item in items {
         let qid = item["qualified_id"].as_str().unwrap();
-        // Every minted id carries the kind segment; none is the retired kindless
-        // `@/<self-id>` project form.
+        // Every minted id carries the kind segment.
         assert!(
             qid.starts_with("@/issue/") || qid.starts_with('@'),
             "every minted id is kind-segmented under the `@` scheme: {qid}"

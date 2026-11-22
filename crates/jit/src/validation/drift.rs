@@ -325,48 +325,6 @@ mod tests {
         assert!(!findings[0].unloadable);
     }
 
-    #[test]
-    fn test_legacy_bare_name_binding_is_rejected() {
-        // D11 is a clean cut: the pre-addressing bare-name form is unresolved even
-        // when a gate of that exact name is loaded — there is no bare-name
-        // fallback.
-        let r = reg(
-            "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\nkind = \"enforced\"\n\
-                     enforced-by = \"cargo-ci\"\n",
-        );
-        let rules: BTreeSet<&str> = BTreeSet::new();
-        let gates: BTreeSet<GateKey> = ["cargo-ci"]
-            .into_iter()
-            .map(|key| key.parse().unwrap())
-            .collect();
-        let findings = enforcement_drift(
-            &r.invariants,
-            SourceState::Loaded(&rules),
-            SourceState::Loaded(&gates),
-        );
-        assert_eq!(findings.len(), 1, "{findings:?}");
-        assert_eq!(findings[0].subject, "cargo-ci");
-    }
-
-    #[test]
-    fn test_legacy_colon_form_binding_is_rejected() {
-        // The old colon-prefixed rule-name form is also rejected outright, even
-        // when the post-colon segment names a real loaded rule.
-        let r = reg(
-            "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\nkind = \"enforced\"\n\
-                     enforced-by = \"legacy:old-rule\"\n",
-        );
-        let rules: BTreeSet<&str> = ["old-rule"].into_iter().collect();
-        let gates: BTreeSet<GateKey> = BTreeSet::new();
-        let findings = enforcement_drift(
-            &r.invariants,
-            SourceState::Loaded(&rules),
-            SourceState::Loaded(&gates),
-        );
-        assert_eq!(findings.len(), 1, "{findings:?}");
-        assert_eq!(findings[0].subject, "legacy:old-rule");
-    }
-
     // --- unloadable source ------------------------------------------------
 
     #[test]

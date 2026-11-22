@@ -463,8 +463,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
 
         // An `@`-prefixed input is an explicit kind-segmented address. A malformed
         // one (including a kindless `@/<self-id>`) surfaces the parser's own
-        // InvalidAddress error; there is no self-id-only fallback (story 7f22d6cf
-        // REQ-04 retired the legacy kind-agnostic path).
+        // InvalidAddress error.
         match parse_kind_segmented_address(qualified) {
             Ok(addr) => {
                 // Canonicalize the parsed kind segment: it may be a config-declared
@@ -503,10 +502,8 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
                 }
             }
             // A malformed `@`-address surfaces the parser's own InvalidAddress
-            // error. There is no kind-agnostic fallback: a kindless `@/<self-id>`
-            // (once the legacy project form) is now just an address missing its kind
-            // segment, so it is a clear parse error rather than a self-id-only match
-            // (story 7f22d6cf REQ-04, plan amendment D11-A).
+            // error: a kindless `@/<self-id>` is an address missing its kind
+            // segment.
             Err(parse_err) => Err(anyhow::Error::new(parse_err)
                 .context(format!("cannot resolve item address '{qualified}'"))),
         }
@@ -1171,13 +1168,10 @@ mod tests {
     }
 
     #[test]
-    fn test_show_item_named_project_two_segment_form_is_not_legacy_project() {
-        // Audit (jit:7a2bbe4f) REQ-02: a named-project two-segment form
-        // `@<name>/<self-id>` (no kind segment) must NOT be mis-split into the
-        // legacy bare-`@` project fallback: that fallback guards on
-        // `scope == PROJECT_SCOPE_SENTINEL` exactly ("@"), not "@acme", so the
-        // parser's own segment-count `InvalidAddress` surfaces instead of a
-        // wrong "no addressable item" not-found.
+    fn test_show_item_named_project_address_without_kind_reports_invalid_address() {
+        // A named-project two-segment form `@<name>/<self-id>` has no kind
+        // segment, so the parser's segment-count `InvalidAddress` surfaces
+        // instead of a not-found.
         let config = crate::test_utils::shipped_item_kind_tables(&["requirement"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1188,7 +1182,10 @@ mod tests {
         );
         let err = exec.items().show_item("@acme/GLOSS-01").unwrap_err();
         let msg = format!("{err:#}");
-        assert!(msg.contains("segments"), "got: {msg}");
+        assert!(
+            msg.contains("segments"),
+            "an `@<name>/<self-id>` address is reported as an invalid address: {msg}"
+        );
         assert!(!msg.contains("no addressable item"), "got: {msg}");
     }
 
@@ -1609,8 +1606,7 @@ mode = \"manual\"
     fn test_show_item_resolves_gate_by_qualified_id() {
         // REQ-02: `jit item show @/gate/<key>` resolves a configured gate's item,
         // whose text is that gate's description. Uses the kind-segmented address
-        // (story 71ebd1e8 REQ-01); the kindless `@/<key>` form is no longer a valid
-        // address at all.
+        // (story 71ebd1e8 REQ-01).
         let config = crate::test_utils::shipped_item_kind_tables(&["gate"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1652,7 +1648,7 @@ mode = \"manual\"
         // Load-bearing cross-kind collision (jit:42898915): `coverage-preview` is
         // BOTH a rule and a gate. Per-(scope, kind) uniqueness
         // (`domain::item::derive_scope_items`) keeps them distinct, and because the
-        // kind is a segment of the minted id they now derive DISTINCT qualified-id
+        // kind is a segment of the minted id they derive DISTINCT qualified-id
         // strings (`@/rule/coverage-preview` vs `@/gate/coverage-preview`). Each
         // kind-segmented address must resolve to its OWN item, never a silent
         // first-match or a spurious `DuplicateSelfId`.
@@ -1813,11 +1809,10 @@ mode = \"manual\"
     }
 
     #[test]
-    fn test_issue_scoped_invariant_config_is_no_longer_reserved() {
-        // REQ-03: a custom `[item_kinds.tenet]` declared registry-first BUT issue-scoped
-        // (as the shipped `invariant` once was) was once rejected to keep invariants out of the issue-description parser.
-        // With the reserved-name branch gone it resolves as an ORDINARY issue-scope
-        // kind, indexing its items from issue descriptions like any other.
+    fn test_issue_scoped_registry_first_kind_indexes_issue_descriptions() {
+        // REQ-03: a custom `[item_kinds.tenet]` declared registry-first BUT
+        // issue-scoped resolves as an ordinary issue-scope kind, indexing its items
+        // from issue descriptions like any other.
         let issue = issue_with_criteria(
             "A",
             "## Success Criteria\n\n- sample-invariant: an issue-scoped invariant line\n",
@@ -1840,7 +1835,7 @@ mode = \"manual\"
             },
         );
         seed_issue(exec.storage(), issue);
-        // No rejection: the kind resolves and indexes from the issue description.
+        // The kind resolves and indexes from the issue description.
         let result = exec.items().list_items(Some("tenet")).unwrap();
         assert_eq!(result.items.len(), 1);
         assert_eq!(
@@ -2108,10 +2103,9 @@ mode = \"manual\"
 
     #[test]
     fn test_show_item_kindless_at_address_is_parse_error_not_self_id_match() {
-        // REQ-02: the legacy kind-agnostic resolution arm is gone. A kindless
-        // `@/<self-id>` is now just an address missing its kind segment, so it is a
-        // clear InvalidAddress parse error naming the input, never a self-id-only
-        // project match. The `.jit/rules.toml`-backed `coverage-preview` rule exists
+        // REQ-02: a kindless `@/<self-id>` is an address missing its kind segment,
+        // so it is a clear InvalidAddress parse error naming the input, never a
+        // self-id-only project match. The `.jit/rules.toml`-backed `coverage-preview` rule exists
         // and DOES resolve via the kind-segmented `@/rule/coverage-preview`, proving
         // the kindless form fails on grammar, not on a missing item.
         let config = crate::test_utils::shipped_item_kind_tables(&["rule"]);

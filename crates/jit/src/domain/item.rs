@@ -26,10 +26,9 @@
 //! NAME is interpreted by this module, only the tuple (REQ-01). Kinds are authored
 //! entirely in the `[item_kinds]` config table (which a profile package may
 //! contribute); this module bakes in no domain defaults. With no `[item_kinds]` table the kind set
-//! is empty (single-consumer design, no backward-compat layer — see
-//! [`resolve_item_kinds`]). A kind's tuple is chosen to align with the
-//! `label-coverage` rule's own defaults, so the coverage machinery is compatible
-//! with the model without rewriting any rule (REQ-05).
+//! is empty (see [`resolve_item_kinds`]). A kind's tuple is chosen to align with
+//! the `label-coverage` rule's own defaults, so the coverage machinery is
+//! compatible with the model without rewriting any rule (REQ-05).
 //!
 //! Indexing is pure and substrate-specific but shares one derivation core
 //! ([`derive_scope_items`], which enforces per-(scope, kind) uniqueness and mints
@@ -1556,8 +1555,7 @@ fn toml_link_labels(
 /// Resolve the effective set of item kinds from an optional config registry.
 ///
 /// The engine bakes in no domain defaults: when the registry is `None` (no
-/// `[item_kinds]` table) the kind set is EMPTY (per design D4, single consumer,
-/// no backward-compat layer). Kinds are authored entirely in the `[item_kinds]`
+/// `[item_kinds]` table) the kind set is EMPTY. Kinds are authored entirely in the `[item_kinds]`
 /// config table, which a profile package may contribute as a complete, editable
 /// set. When the registry is present it is used verbatim (each entry resolved through
 /// [`ItemKind::from_config`]); the caller opts in to every kind it wants.
@@ -1913,8 +1911,7 @@ mod tests {
 
     #[test]
     fn test_parse_kind_segmented_address_roundtrip() {
-        // The kind-segmented parser replaces the old two-segment `split_qualified_id`
-        // as the qualified-address parser: an explicit `@`-prefixed address round-trips
+        // The kind-segmented parser is the qualified-address parser: an explicit `@`-prefixed address round-trips
         // into its (scope, kind, self-id) triple, and a bare self-id is rejected.
         let addr = parse_kind_segmented_address("@/requirement/REQ-01").unwrap();
         assert_eq!(addr.scope, AddressScope::Project);
@@ -2048,7 +2045,7 @@ mod tests {
     fn test_index_items_cross_kind_same_self_id_coexists() {
         // REQ-01: two DIFFERENT kinds minting the same self-id now coexist as two
         // distinct items — uniqueness is keyed on (self_id, kind), not self_id
-        // alone, so this is no longer a collision.
+        // alone, so this is not a collision.
         let other = ItemKind::from_config(
             "custom-decision",
             &ItemKindConfig {
@@ -2185,8 +2182,7 @@ mod tests {
     #[test]
     fn test_resolve_item_kinds_empty_when_absent() {
         // No `[item_kinds]` table -> no kinds. The engine bakes in no domain
-        // defaults (D4: single consumer, no backward-compat layer); kinds are
-        // authored entirely in config (for example, by an applied profile package).
+        // defaults; kinds are authored entirely in config (for example, by an applied profile package).
         assert!(resolve_item_kinds(None).unwrap().is_empty());
     }
 
@@ -2329,11 +2325,10 @@ mod tests {
     }
 
     #[test]
-    fn test_invariant_name_is_no_longer_reserved() {
-        // REQ-03: the `invariant` NAME no longer carries any special routing. A
+    fn test_from_config_invariant_name_resolves_as_ordinary_config() {
+        // REQ-03: the `invariant` NAME carries no special routing. A
         // config-declared `invariant` kind resolves as ordinary config like any
-        // other name — declarations the old reserved-name branch rejected are now
-        // accepted because the engine hardcodes no domain concept.
+        // other name, because the engine hardcodes no domain concept.
         let cfg =
             |scope: KindScope, sot: SourceOfTruth, source: Option<ItemKindSource>| ItemKindConfig {
                 scope: Some(scope),
@@ -2342,8 +2337,8 @@ mod tests {
                 ..invariant_cfg()
             };
 
-        // Markdown-first project `invariant` with a source: once a reserved-name
-        // rejection, now an ordinary markdown-first project kind.
+        // Markdown-first project `invariant` with a source is an ordinary
+        // markdown-first project kind.
         let md = ItemKind::from_config(
             "invariant",
             &cfg(
@@ -2356,9 +2351,8 @@ mod tests {
         assert_eq!(md.source_of_truth(), SourceOfTruth::MarkdownFirst);
         assert_eq!(md.source(), Some("project-items.md"));
 
-        // Registry-first issue-scoped `invariant`: once rejected to keep invariants
-        // out of the issue-description parser, now an ordinary issue-scope kind (the
-        // project-source requirement does not apply to issue scope).
+        // Registry-first issue-scoped `invariant` is an ordinary issue-scope kind
+        // (the project-source requirement does not apply to issue scope).
         let issue = ItemKind::from_config(
             "invariant",
             &cfg(KindScope::Issue, SourceOfTruth::RegistryFirst, None),
@@ -3005,7 +2999,7 @@ name = \"bare\"
             issue_items[0].qualified_id,
             format!("@/issue/{}/requirement/REQ-01", issue.short_id())
         );
-        // Both minted ids now carry the `@` sentinel; the issue form's `/issue/`
+        // Both minted ids carry the `@` sentinel; the issue form's `/issue/`
         // segment is what distinguishes it from the project form.
         assert!(issue_items[0].qualified_id.starts_with("@/issue/"));
         assert!(!project_items[0].qualified_id.starts_with("@/issue/"));
