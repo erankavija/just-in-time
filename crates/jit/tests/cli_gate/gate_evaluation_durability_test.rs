@@ -111,7 +111,7 @@ fn test_check_gate_records_its_run_evidence_with_the_issue_verdict_it_explains()
     let status = repo
         .run_json(["issue", "status", issue_id.as_str()])
         .expect("read the issue status in a separate process");
-    let reported = status["gates"]
+    let reported = status["issues"][0]["gates"]
         .as_array()
         .expect("the status lists every required gate")
         .iter()

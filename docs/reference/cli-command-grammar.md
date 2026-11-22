@@ -64,7 +64,7 @@ Canonical rules:
 - **A list subject is a positional, space-separated list.** Where a verb acts on
   several subjects of one kind, they are trailing space-separated positionals, not
   a repeated flag: `jit gate add <id> <gate-key>...`,
-  `jit dep add <from> <to>...`, and `jit issue show <id>...`.
+  `jit dep add <from> <to>...`, and `jit issue status <id>...`.
 - **A list modifier is a repeated flag.** Where a list tunes the verb rather
   than naming its subjects, it is a flag repeated once per value:
   `--label a:b --label c:d`. A value is taken whole and a comma is part of it,

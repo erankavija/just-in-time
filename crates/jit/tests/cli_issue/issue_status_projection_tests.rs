@@ -1,7 +1,7 @@
 //! End-to-end coverage for the compact issue status projection (jit:cc42a69b):
 //! - `jit issue status <id>` prints one greppable text line (state + gates +
 //!   unmet deps)
-//! - `jit issue status <id> --json` prints one small object
+//! - `jit issue status <id> --json` prints the `{count, issues}` envelope
 //! - multiple ids emit one row/object per issue in argument order (envelope
 //!   under `--json`)
 //! - the unmet-dependency set follows readiness semantics (terminal deps are
@@ -77,9 +77,9 @@ mode = "manual"
     );
 }
 
-/// Single-id `--json` is a bare compact object with the documented keys.
+/// Single-id `--json` uses the same compact list envelope as multiple ids.
 #[test]
-fn test_status_single_id_json_small_object() {
+fn test_status_single_id_json_envelope() {
     let temp = JitCli::initialised().unwrap();
     let id = temp
         .create_issue(["--title", "Solo task", "--description", "Body"])
@@ -97,29 +97,27 @@ mode = "manual"
     temp.run(["issue", "update", &id, "--add-gate", "tests"])
         .unwrap();
 
-    // The pending gate sets the exit status; stdout is the status object.
+    // The pending gate sets the exit status; stdout keeps the list envelope.
     let out = temp
         .command(["issue", "status", &id, "--json"])
         .output()
         .unwrap();
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
 
-    assert!(
-        json.is_object(),
-        "single id --json is a bare object: {json}"
-    );
-    assert_eq!(json["short_id"].as_str(), Some(short(&id)));
-    assert_eq!(json["state"].as_str(), Some("ready"));
-    assert_eq!(json["title"].as_str(), Some("Solo task"));
+    assert_eq!(json["count"].as_u64(), Some(1));
+    let issue = &json["issues"][0];
+    assert_eq!(issue["short_id"].as_str(), Some(short(&id)));
+    assert_eq!(issue["state"].as_str(), Some("ready"));
+    assert_eq!(issue["title"].as_str(), Some("Solo task"));
     // gates: [{key,status}]
-    let gates = json["gates"].as_array().expect("gates array");
+    let gates = issue["gates"].as_array().expect("gates array");
     assert_eq!(gates.len(), 1);
     assert_eq!(gates[0]["key"].as_str(), Some("tests"));
     assert_eq!(gates[0]["status"].as_str(), Some("pending"));
     // unmet_dependencies: [short_ids...]
     assert!(
-        json["unmet_dependencies"].as_array().unwrap().is_empty(),
-        "no deps -> empty unmet array: {json}"
+        issue["unmet_dependencies"].as_array().unwrap().is_empty(),
+        "no deps -> empty unmet array: {issue}"
     );
 }
 
@@ -136,8 +134,9 @@ fn test_status_json_no_gates_is_empty_array() {
         .unwrap()
         .into_bytes();
     let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
-    assert!(json["gates"].is_array());
-    assert_eq!(json["gates"].as_array().unwrap().len(), 0);
+    assert_eq!(json["count"].as_u64(), Some(1));
+    assert!(json["issues"][0]["gates"].is_array());
+    assert_eq!(json["issues"][0]["gates"].as_array().unwrap().len(), 0);
 }
 
 /// Multi-id `--json` wraps one object per id in the `{count, issues}` envelope,
@@ -162,6 +161,7 @@ fn test_status_multi_id_json_envelope() {
         .as_array()
         .expect("multi-id --json wraps in the list envelope");
     assert_eq!(arr.len(), 2);
+    assert_eq!(json["count"].as_u64(), Some(2));
     // Argument order preserved.
     assert_eq!(arr[0]["short_id"].as_str(), Some(short(&a)));
     assert_eq!(arr[0]["title"].as_str(), Some("First"));
@@ -221,7 +221,7 @@ fn test_status_unmet_follows_readiness_semantics() {
         .unwrap()
         .into_bytes();
     let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
-    let unmet: Vec<String> = json["unmet_dependencies"]
+    let unmet: Vec<String> = json["issues"][0]["unmet_dependencies"]
         .as_array()
         .unwrap()
         .iter()
@@ -262,7 +262,10 @@ fn test_status_all_deps_done_empty_unmet() {
         .into_bytes();
     let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
     assert!(
-        json["unmet_dependencies"].as_array().unwrap().is_empty(),
+        json["issues"][0]["unmet_dependencies"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
         "all deps terminal -> empty unmet: {json}"
     );
 }

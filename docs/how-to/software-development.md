@@ -578,13 +578,14 @@ fi
 
 # Read readiness across EVERY required gate (auto + manual). The command exits
 # 0 only when every required gate has passed, and 4 otherwise; either way stdout
-# is the status object, with `.gates` listing each required gate's status.
+# uses the `{"count": N, "issues": [...]}` envelope, with each issue's `.gates`
+# listing its required gate statuses.
 if jit issue status "$ISSUE_ID" --json > gate-results.json; then
   echo "ok: All required gates passed"
   exit 0
 else
   echo "error: Required gates not all passed:"
-  jq -r '.gates[] | select(.status != "passed") | "  - \(.key): \(.status)"' gate-results.json
+  jq -r '.issues[0].gates[] | select(.status != "passed") | "  - \(.key): \(.status)"' gate-results.json
   exit 1
 fi
 ```

@@ -63,7 +63,6 @@ fn invocations(seeded: &Seeded) -> Vec<Invocation> {
         invocation("query count", &["--by", "state"], "by_state"),
         invocation("query divergence", &[], "divergences"),
         invocation("issue search", &["authentication"], "issues"),
-        invocation("issue show", &[container, dependency], "issues"),
         invocation("issue status", &[container, dependency], "issues"),
         invocation("gate status", &[container, "--all"], "results"),
         invocation("gate status", &[container], "results"),

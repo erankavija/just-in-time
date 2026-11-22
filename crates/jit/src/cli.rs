@@ -712,14 +712,13 @@ pub enum IssueCommands {
     /// For one gate's recorded run, see `jit gate status <id> <gate>` (add --all
     /// for its run history).
     ///
-    /// Field projection (single id only):
+    /// Field projection:
     ///   --field `<name>`   print one top-level field as plain text (arrays/objects
     ///                    fall back to compact JSON for that field)
     ///   --fields `<name>`  (repeatable) print those fields as one compact JSON object
     ///
-    /// Pass two or more ids with `--json` to get the list envelope
-    /// `{"count": N, "issues": [...]}` with issue objects in argument order.
-    /// Projection flags (`--field`/`--fields`) require exactly one id.
+    /// Takes exactly one id and emits one issue object. Multiple issues belong
+    /// to the list and status commands.
     ///
     /// Examples:
     ///
@@ -727,12 +726,9 @@ pub enum IssueCommands {
     ///
     ///   jit issue show abc123 --fields state --fields title    # -> {"state":"ready",...}
     ///
-    ///   jit issue show abc123 def456 --json           # -> {"count":2,"issues":[...]}
     Show {
-        /// Issue id(s). Two or more ids with `--json` produce the
-        /// `{"count": N, "issues": [...]}` list envelope.
-        #[arg(required = true)]
-        ids: Vec<String>,
+        /// Issue id (full UUID, short id, or unique prefix)
+        id: String,
 
         /// Return a compact response (id, short_id, title, state, priority,
         /// labels, gates) without the description or enriched dependencies.
@@ -741,13 +737,12 @@ pub enum IssueCommands {
         summary: bool,
 
         /// Print a single top-level field as plain text. String/scalar fields
-        /// print raw; array/object fields fall back to compact JSON. Requires a
-        /// single id.
+        /// print raw; array/object fields fall back to compact JSON.
         #[arg(long, value_name = "NAME", conflicts_with = "fields")]
         field: Option<String>,
 
         /// Print the named top-level fields (repeatable) as one compact JSON
-        /// object (`{"a":...,"b":...}`). Requires a single id.
+        /// object (`{"a":...,"b":...}`).
         #[arg(long, value_name = "NAME")]
         fields: Vec<String>,
     },
@@ -764,16 +759,16 @@ pub enum IssueCommands {
     /// Text form (default), one line per id:
     ///   `<short_id> [<state>] gates: <key>=<status>,... unmet: <short_id>,... title: <title>`
     ///
-    /// `--json` emits the compact object
-    /// `{short_id, state, gates:[{key,status}], unmet_dependencies:[short_id,...], title}`;
-    /// with two or more ids it is wrapped in the list envelope
-    /// `{"count": N, "issues": [...]}` in argument order.
+    /// `--json` always emits the list envelope
+    /// `{"count": N, "issues": [...]}` in argument order, including for one id.
+    /// Each issue has `{short_id, state, gates:[{key,status}],
+    /// unmet_dependencies:[short_id,...], title}`.
     ///
     /// Examples:
     ///
     ///   `jit issue status abc123                 # -> abc12345 [ready] gates: ... unmet: none title: ...`
     ///
-    ///   jit issue status abc123 def456 --json    # -> {"count":2,"issues":[...]}
+    ///   jit issue status abc123 --json           # -> {"count":1,"issues":[...]}
     Status {
         /// Issue id(s). One object/line per id, in argument order.
         #[arg(required = true)]
