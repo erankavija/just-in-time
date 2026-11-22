@@ -27541,3 +27541,7 @@
 {"assignee":"agent:lead-cli-friction","id":"35be4312-e195-43b7-9b28-f66e426d4208","issue_id":"38269d11-4ce8-48b1-a9ec-2fb9f56763d6","timestamp":"2026-11-22T12:50:01.154347497Z","type":"issue_claimed"}
 {"from":"ready","id":"e3a98c8f-f64f-4403-89f2-8ca419b8c1dd","issue_id":"108d717f-a6aa-4168-8d9f-8de44b692011","timestamp":"2026-11-22T12:50:01.317126234Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:lead-cli-friction","id":"832e6f97-05a0-498a-b0f2-bac770417458","issue_id":"108d717f-a6aa-4168-8d9f-8de44b692011","timestamp":"2026-11-22T12:50:01.317126234Z","type":"issue_claimed"}
+{"id":"3e42391f-6eaf-4ab1-ac0c-f69f318ab136","issue_id":"fe2ae24c-557c-45e6-a14f-595de81b408b","priority":"normal","timestamp":"2026-11-22T12:59:33.345834545Z","title":"CLI friction after the epic is measured against the November baseline","type":"issue_created"}
+{"from":"ready","id":"7cf6877d-bce1-4d5f-98ea-b95486c9f1f5","issue_id":"fe2ae24c-557c-45e6-a14f-595de81b408b","timestamp":"2026-11-22T12:59:36.257806286Z","to":"backlog","type":"issue_state_changed"}
+{"fields":["dependencies"],"id":"c96d0d38-3140-45e3-9d22-d6f3b5128079","issue_id":"fe2ae24c-557c-45e6-a14f-595de81b408b","timestamp":"2026-11-22T12:59:36.257806286Z","type":"issue_updated","updated_by":"dependency-add"}
+{"fields":["dependencies"],"id":"c10211a9-4129-475c-90d6-63745495bfb3","issue_id":"0735879a-ed40-450e-9959-5cfe80653745","timestamp":"2026-11-22T12:59:36.426478042Z","type":"issue_updated","updated_by":"dependency-add"}
