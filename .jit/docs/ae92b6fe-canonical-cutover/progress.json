@@ -137,6 +137,11 @@
       "to": "steward",
       "subject": "21 records assignee without claimed_at (3e06a913)",
       "status": "resolved: option 1 (assignee cleared; code-review pass after recording ruling in Notes)"
+    },
+    {
+      "to": "none",
+      "subject": "147180f6 past MAX_REWORK_ATTEMPTS on recurring history comments",
+      "status": "lead takeover (steward scope reserves escalation to charter/criteria/behaviour)"
     }
   ],
   "rework_counts": {
@@ -146,7 +151,8 @@
     "f93f5bc4": 2,
     "3e06a913": 1,
     "4d23b916": 2,
-    "4b83b804": 1
+    "4b83b804": 1,
+    "147180f6": 3
   },
   "dispatches": [
     {
@@ -250,6 +256,18 @@
       "vendor": "claude",
       "model": "opus",
       "reason": "repo-wide judgment sweep for removed-form assertions; alternation after Codex"
+    },
+    {
+      "short_id": "147180f6",
+      "vendor": "lead",
+      "reason": "rounds 1-2 code-review fixes (schema ErrorResponse, removed-key asserts, history comments)"
+    },
+    {
+      "short_id": "147180f6",
+      "vendor": "codex",
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "reason": "lead takeover after 3 failed rounds on recurring history comments: exhaustive comment triage"
     }
   ],
   "surfaced_pitfalls": [
