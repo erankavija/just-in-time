@@ -702,8 +702,9 @@ pub enum IssueCommands {
     /// first_ready_at/claimed_at/done_at once set).
     ///
     /// For a compact one-line status (state, per-gate status, unmet
-    /// dependencies) without the description, see `jit issue status`. For
-    /// one gate's recorded run, see `jit gate status <id> <gate>` (add --all
+    /// dependencies) without the description, see `jit issue status`.
+    ///
+    /// For one gate's recorded run, see `jit gate status <id> <gate>` (add --all
     /// for its run history).
     ///
     /// Field projection (single id only):
@@ -915,7 +916,9 @@ pub enum IssueCommands {
     /// someone else fails, naming the current holder.
     ///
     /// Assignment bookkeeping only, not a lease — for an exclusive, time-boxed
-    /// work lease, see `jit claim acquire` / `jit claim release`.
+    /// work lease, see `jit claim acquire`.
+    ///
+    /// Release the lease with `jit claim release`.
     Claim {
         /// Issue ID
         id: String,
@@ -1550,7 +1553,9 @@ pub enum ClaimCommands {
     /// a lease on an issue at a time, preventing conflicting edits.
     ///
     /// A work lease, not issue assignment — for simple assignee bookkeeping,
-    /// see `jit issue update <id> --assignee <who>` /
+    /// assign with `jit issue update <id> --assignee <who>`.
+    ///
+    /// Clear the assignee and return to ready with
     /// `jit issue update <id> --unassign --state ready`.
     ///
     /// Examples:
@@ -1584,7 +1589,9 @@ pub enum ClaimCommands {
     /// recorded in the audit trail. Errors if the issue has no active lease.
     ///
     /// A work lease, not issue assignment — for simple assignee bookkeeping,
-    /// see `jit issue update <id> --assignee <who>` /
+    /// assign with `jit issue update <id> --assignee <who>`.
+    ///
+    /// Clear the assignee and return to ready with
     /// `jit issue update <id> --unassign --state ready`.
     ///
     /// Examples:
@@ -2170,6 +2177,27 @@ mod help_tests {
     use clap::CommandFactory;
     use std::collections::HashSet;
 
+    fn joined_example_lines<'a>(help: &'a str, top_level: &HashSet<String>) -> Vec<&'a str> {
+        help.lines()
+            .filter(|line| {
+                line.split("jit ")
+                    .skip(1)
+                    .filter(|suffix| {
+                        suffix
+                            .split(|character: char| {
+                                !character.is_ascii_alphanumeric()
+                                    && !matches!(character, '-' | '_')
+                            })
+                            .next()
+                            .is_some_and(|name| top_level.contains(name))
+                    })
+                    .take(2)
+                    .count()
+                    == 2
+            })
+            .collect()
+    }
+
     #[test]
     fn test_command_help_keeps_example_invocations_on_separate_lines_and_prose_unbroken() {
         fn walk(command: &mut clap::Command, path: &str, top_level: &HashSet<String>) {
@@ -2177,18 +2205,11 @@ mod help_tests {
                 ("-h", command.render_help().to_string()),
                 ("--help", command.render_long_help().to_string()),
             ] {
-                for line in help
-                    .lines()
-                    .filter_map(|line| line.trim().strip_prefix("jit "))
-                {
-                    assert!(
-                        !line.split(" jit ").skip(1).any(|suffix| suffix
-                            .split_whitespace()
-                            .next()
-                            .is_some_and(|name| top_level.contains(name))),
-                        "{path} {flag} joins example invocations: jit {line}"
-                    );
-                }
+                let joined = joined_example_lines(&help, top_level);
+                assert!(
+                    joined.is_empty(),
+                    "{path} {flag} joins example invocations: {joined:?}"
+                );
             }
             command.get_subcommands_mut().for_each(|child| {
                 walk(child, &format!("{path} {}", child.get_name()), top_level);
@@ -2196,10 +2217,38 @@ mod help_tests {
         }
 
         let mut command = Cli::command();
+        // Include clap's generated help subcommand.
+        let _ = command.render_help();
         let top_level = command
             .get_subcommands()
             .map(|child| child.get_name().to_owned())
             .collect();
+        for (help, expected) in [
+            ("`jit issue status abc123` `jit issue status def456`", true),
+            (
+                "Examples: jit gate status abc123 tests jit gate status def456 tests",
+                true,
+            ),
+            ("jit issue show abc123 jit issue show def456", true),
+            ("Example: jit issue show abc123 jit issue show def456", true),
+            ("    jit issue show abc123 jit issue show def456", true),
+            ("- jit issue show abc123 jit issue show def456", true),
+            ("$ jit issue show abc123 $ jit issue show def456", true),
+            ("jit help issue jit help gate", true),
+            (
+                "Use `jit validate` before running `jit validate` again.",
+                true,
+            ),
+            ("Use `jit issue status` to inspect an issue's state.", false),
+            ("jit issue show abc123\njit issue show def456", false),
+            ("Use `jit unknown` or `jit issue status`.", false),
+        ] {
+            assert_eq!(
+                joined_example_lines(help, &top_level),
+                if expected { vec![help] } else { Vec::new() },
+                "{help}"
+            );
+        }
         walk(&mut command, "jit", &top_level);
 
         let help = command
