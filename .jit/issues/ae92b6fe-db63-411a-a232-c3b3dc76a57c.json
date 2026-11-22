@@ -24,7 +24,7 @@
   ],
   "priority": "normal",
   "slug": "canonical-cutover",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Superseded representations and the tests that pin them are removed",
-  "updated_at": "2026-11-22T19:34:46.208971568Z"
+  "updated_at": "2026-11-22T19:37:07.260829115Z"
 }
