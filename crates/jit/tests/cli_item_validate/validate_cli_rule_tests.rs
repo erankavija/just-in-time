@@ -203,8 +203,8 @@ fn test_validate_explain_json_structure() {
     let out = assert.get_output().stdout.clone();
     let json: Value = serde_json::from_slice(&out).unwrap();
     let outcomes = json["outcomes"].as_array().unwrap();
-    // The effective rule set prepends the built-in default rules, so the user
-    // rule is no longer guaranteed at index 0; find it by name.
+    // Default rules precede authored rules in the effective set, so find the
+    // authored rule by name.
     let outcome = outcomes
         .iter()
         .find(|o| o["rule"] == "epic-needs-component")
@@ -394,9 +394,8 @@ fn test_gate_checker_via_jit_issue_id_fails_for_noncompliant() {
 }
 
 // ---------------------------------------------------------------------------
-// Rework (jit:b8ba1b10): whole-repo --json must surface graph-rule findings;
-// id + legacy flags must be rejected; per-issue + --explain must report
-// unresolved container pointers instead of silently passing.
+// Whole-repository JSON validation reports graph-rule findings; issue-scoped
+// validation rejects repository-wide options and reports unresolved containers.
 // ---------------------------------------------------------------------------
 
 /// A `label-coverage` GRAPH rule at error severity. An epic declaring a `[hard]`
@@ -435,10 +434,6 @@ assert = { label-coverage = { child-link = "dependencies", marker = "[hard]", co
 
 #[test]
 fn test_validate_whole_repo_json_includes_graph_error_findings_and_exits_nonzero() {
-    // Regression for finding #1: a whole-repo `jit validate --json` with an
-    // error-severity GRAPH rule violation must EMIT the structured rule report
-    // including the graph finding, and exit non-zero — not bail via the generic
-    // error path that drops the structured report.
     let cli = JitCli::with_repository(
         profiled_repository_fixture(super::DEFAULT_PACKAGE, "packages").unwrap(),
     );
@@ -503,7 +498,7 @@ fn test_validate_retains_rule_findings_with_integrity_failure() {
 
 #[test]
 fn test_validate_id_with_fix_is_rejected() {
-    // Finding #2: `--fix` is repo-wide and must not be silently scoped to an id.
+    // `--fix` applies repository-wide and cannot be combined with one issue id.
     let cli = JitCli::with_repository(
         profiled_repository_fixture(super::DEFAULT_PACKAGE, "packages").unwrap(),
     );
@@ -590,7 +585,7 @@ fn test_validate_scope_with_only_warnings_prints_findings_without_pass_line_and_
 
 #[test]
 fn test_validate_id_with_leases_is_rejected() {
-    // Finding #2: `--leases` is repo-wide and incompatible with a positional id.
+    // `--leases` applies repository-wide and cannot be combined with one issue id.
     let cli = JitCli::with_repository(
         profiled_repository_fixture(super::DEFAULT_PACKAGE, "packages").unwrap(),
     );

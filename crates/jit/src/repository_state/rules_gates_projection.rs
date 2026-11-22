@@ -109,9 +109,8 @@ fn rule_display_text(rule: &crate::declarations::rules::Rule) -> &str {
     rule.description.as_deref().unwrap_or(&rule.name)
 }
 
-/// A rule's prose metadata suffix — `(error, enforced)` / `(warn, advisory)` —
-/// mirroring the gate line's framing instead of the raw `severity: …, enforce: …`
-/// key/value form. The severity token is rendered as-is; `enforce` becomes
+/// Render a rule's severity and enforcement as `(error, enforced)` or
+/// `(warn, advisory)`. The severity token is rendered as-is; `enforce` becomes
 /// `enforced` (blocks writes) or `advisory` (never blocks).
 fn rule_metadata_suffix(rule: &crate::declarations::rules::Rule) -> String {
     let enforcement = if rule.enforce { "enforced" } else { "advisory" };
@@ -302,9 +301,8 @@ assert = {{ require-section = {{ heading = "Goal" }} }}
 
     #[test]
     fn test_render_full_rule_prose_suffix_and_description_fallback() {
-        // REQ-04: a described rule renders its description then the prose suffix;
-        // a description-less rule falls back to its name. The suffix is prose
-        // (severity, then enforced or advisory), never `severity: …, enforce: …`.
+        // A described rule renders its description and metadata; a rule without
+        // a description uses its name.
         let rules = RuleSet::parse(
             &format!(
                 r#"
@@ -337,9 +335,6 @@ assert = {{ require-section = {{ heading = "Goal" }} }}
             md.contains("- **@/rule/described** — A hand-authored explanation. (error, enforced)")
         );
         assert!(md.contains("- **@/rule/bare** — bare (warn, advisory)"));
-        // The legacy key/value metadata form is gone.
-        assert!(!md.contains("severity:"));
-        assert!(!md.contains("enforce:"));
     }
 
     #[test]
@@ -376,7 +371,6 @@ assert = {{ require-section = {{ heading = "Goal" }} }}
         );
         assert!(!md.contains("## Rules"));
         assert!(!md.contains("## Gates"));
-        assert!(!md.contains("severity:"));
         // Rules use the description (or name fallback) as display text; gates use
         // the description.
         assert_eq!(

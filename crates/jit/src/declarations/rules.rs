@@ -16,10 +16,9 @@
 //!   `json-schema` reference cannot coexist in one rule (shorthand XOR file).
 //! - `enforce` absent defaults to `false` (warn only, DR §7.2).
 //!
-//! This module only defines the model, pure parser, selector matching, and the
-//! guards. Actual JSON Schema validation, shorthand desugaring, and graph rule
-//! evaluation are filled in by downstream tasks; assertion payloads are parsed
-//! and stored here without being evaluated.
+//! This module defines and parses rule declarations. Local assertions are
+//! evaluated by `validation::engine`, and graph assertions by
+//! `validation::graph`.
 
 use crate::domain::identity::GateKey;
 use std::collections::{BTreeMap, BTreeSet};
@@ -581,7 +580,7 @@ pub enum Assertion {
     /// the graph evaluator at evaluation time (see
     /// [`evaluate_graph`](crate::validation::graph::evaluate_graph)).
     TypeHierarchy {
-        /// Which legacy hierarchy check this rule performs.
+        /// Which type-hierarchy condition this rule checks.
         kind: TypeHierarchyKind,
     },
     /// Compare a label namespace's values against criterion ids extracted from a
@@ -659,8 +658,7 @@ pub enum Assertion {
 }
 
 wire_vocabulary! {
-    /// The legacy type-hierarchy warning expressed by an
-    /// [`Assertion::TypeHierarchy`].
+    /// A type-hierarchy condition checked by an [`Assertion::TypeHierarchy`].
     ///
     /// Each variant reuses one existing domain function over the whole issue set:
     /// `OrphanLeaf` -> [`crate::domain::type_taxonomy::validate_orphans`],
@@ -1060,8 +1058,8 @@ struct RawRule {
     /// repo-authored rule.
     #[serde(default)]
     origin: Option<String>,
-    /// Optional free-text explanation (see [`Rule::description`]); absent field
-    /// falls back to the name in every consumer, so existing repos stay valid.
+    /// Optional free-text explanation (see [`Rule::description`]); consumers
+    /// display the rule name when this field is absent.
     #[serde(default)]
     description: Option<String>,
     #[serde(default)]
@@ -2107,9 +2105,7 @@ assert = { require-label = { label = "req:*" }, json-schema = "schemas/x.json" }
 
     #[test]
     fn test_checker_command_with_enforce_true_is_rejected() {
-        // A checker-command is the validate/gate escape hatch (DR §4.3); it can
-        // never block a write, so `enforce = true` on one is a contradiction and
-        // must be rejected at LOAD time rather than silently demoted (finding #2).
+        // A checker-command cannot block a write, so `enforce = true` is invalid.
         let toml = r#"
 [[rules]]
 name = "escape"
@@ -2236,11 +2232,8 @@ assert = { require-section = { heading = "A" } }
 
     #[test]
     fn test_colon_bearing_name_is_rejected() {
-        // The `default:` reservation was removed (DR §8.2), but colon itself
-        // stays reserved for the label `namespace:value` separator: a rule's
-        // name is its addressable self-id (`@/rule/<name>`), so a colon-bearing
-        // name would mint a label value the address grammar cannot express.
-        // Provenance belongs in the separate `origin` field, not a `prefix:`.
+        // Colons separate label namespaces from values and are reserved in rule
+        // names, which are addressable as `@/rule/<name>`.
         let toml = r#"
 [[rules]]
 name = "my:rule"

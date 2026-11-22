@@ -1279,8 +1279,6 @@ fn slug_to_heading(slug: &str) -> String {
         .join(" ")
 }
 
-/// Render a [`ValidationWarning`] into a finding message, preserving the legacy
-/// wording so `jit validate` surfaces the same text through the rule engine.
 fn warning_message(warning: &ValidationWarning) -> String {
     match warning {
         ValidationWarning::MissingStrategicLabel {
@@ -1394,10 +1392,8 @@ mod tests {
 
     #[test]
     fn test_label_credits_id_at_form_routes_through_parser() {
-        // Audit (jit:7a2bbe4f) REQ-02: an `@`-prefixed value routes through
-        // `parse_kind_segmented_address`, and the credit decision reads the
-        // PARSED (scope, self-id) components — the kind segment is parsed but
-        // IGNORED (D10 + f4b5e3f4 REQ-04).
+        // An `@`-prefixed value uses the parsed (scope, self-id) components for
+        // credit; the kind segment does not affect the decision.
 
         // Canonical issue form with a MATCHING short-id credits. Two different
         // kind segments (`requirement`, `rule`) credit the SAME id, proving the
@@ -1668,8 +1664,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     fn test_label_coverage_nested_containers_sharing_id_credit_only_own_scope() {
         // An epic depends on a nested story; both declare REQ-01 and a task under
         // the story carries the only satisfies label. The walk from the epic
-        // reaches the task, but the label credits only the container it names
-        // (jit:adb5e9df REQ-05).
+        // reaches the task, but the label credits only the container it names.
         let rule_at = |level: u8| {
             rule_from(&format!(
                 "[[rules]]\nname = \"coverage-{level}\"\nwhen = {{ type = \"{}\" }}\n\
@@ -1791,10 +1786,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_label_coverage_marker_tolerates_checkbox_prefix() {
-        // jit:16402e14 REQ-01/REQ-02: a GitHub task-list checkbox ahead of the
-        // marker (`- [ ] [hard] ...`, `- [x] [hard] ...`) still counts as a [hard]
-        // criterion, so an uncovered one is reported rather than coverage passing
-        // vacuously over an empty extracted set.
+        // A task-list checkbox before the marker does not prevent a criterion
+        // from being extracted, so an uncovered item produces a finding.
         let rule = coverage_rule("marker = \"[hard]\"");
         let body = "## Success Criteria\n\n\
             - [ ] [hard] REQ-01: unchecked, uncovered\n\
