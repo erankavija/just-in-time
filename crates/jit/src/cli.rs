@@ -450,6 +450,11 @@ pub enum ItemCommands {
     /// short id, or unique prefix. The kind segment accepts a config-declared alias
     /// (e.g. `@/inv/<self-id>` for the invariant kind); output uses the registry name.
     ///
+    /// An input that does not resolve fails with the qualified ids of the indexed
+    /// items it could mean (an issue reference alone, an issue address without its
+    /// kind, a project kind without `@/`, or a bare self-id), or states that no
+    /// matching item exists.
+    ///
     /// Examples:
     ///
     ///   jit item show @/issue/56ab0224/requirement/REQ-01

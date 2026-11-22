@@ -172,6 +172,17 @@ $ jit item show @/inv/dag-acyclic --json | jq -r .item.qualified_id
 | `@/issue/<id>/<kind>/<self-id>` naming a kind that does not own that self-id | Not found, naming the kind and self-id; never a fallback to another kind's item |
 | An unresolvable issue reference, or an ambiguous id prefix | The standard issue-id resolution error |
 
+A failure for one of the following inputs also names the addresses that resolve.
+Each suggestion is the qualified id of an indexed item, so it resolves as given.
+When no indexed item matches, the message states that no matching item exists.
+
+| Input | Suggestion |
+|-------|------------|
+| `@/issue/<id>` or a bare issue id | `jit issue show <id>` and the qualified id of every item the issue declares, or a statement that it declares none |
+| `@/issue/<id>/<self-id>` (no kind) | `@/issue/<id>/<kind>/<self-id>` for every declared kind whose item in that issue carries the self-id |
+| `<kind>/<self-id>`, where `<kind>` is a project kind or alias | `@/<kind>/<self-id>` when that item exists |
+| A bare self-id | The qualified id of every project item carrying the self-id, plus the issue suggestion when the value is also an issue reference |
+
 ## See also
 
 - [Configuration](configuration.md) - `config.toml` sections and `jit config get`

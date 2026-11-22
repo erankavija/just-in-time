@@ -9,10 +9,12 @@
 
 use super::*;
 use crate::config::SourceOfTruth;
+use crate::domain::identity::IssueIdPrefix;
 use crate::domain::item::{
     index_items, index_project_sources, load_toml_scope_items, parse_kind_segmented_address,
     resolve_item_kinds, resolve_kind_alias, resolve_sugar_address, AddressableItem,
-    IssueItemAddress, ItemKind, ProjectSource, Scope, PROJECT_SCOPE_SENTINEL,
+    IssueItemAddress, ItemKind, ProjectSource, Scope, ISSUE_ADDRESS_SEGMENT,
+    PROJECT_SCOPE_SENTINEL,
 };
 use crate::errors::ItemNotFoundError;
 
@@ -334,9 +336,17 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     /// never a silent first-match. A request for a kind that does not own the matched
     /// self-id in that scope is a descriptive not-found error, never a fallback to a
     /// different kind's item. An unresolvable scope or an unknown self-id is a
-    /// descriptive error rather than a silent miss.
+    /// descriptive error rather than a silent miss; for the input shapes
+    /// [`RepairTarget`] recognizes, its message also names the addresses that
+    /// resolve ([`Self::with_repair_hint`]).
     pub fn show_item(&self, qualified: &str) -> Result<ItemShowResult> {
         let captured = self.capture()?;
+        self.resolve_item(&captured, qualified)
+            .map_err(|error| self.with_repair_hint(&captured, qualified, error))
+    }
+
+    /// The item `qualified` addresses in the captured image.
+    fn resolve_item(&self, captured: &ItemCapture, qualified: &str) -> Result<ItemShowResult> {
         let declarations = &captured.declarations;
         match Self::resolve_item_address(declarations, qualified)? {
             // Project scope: sourced from a config-declared file, no owning issue
@@ -344,7 +354,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             // self-id.
             ResolvedItemAddress::Project { kind, self_id } => {
                 let item = self
-                    .project_items(&captured)?
+                    .project_items(captured)?
                     .into_iter()
                     .find(|i| i.kind == kind && i.self_id == self_id)
                     .ok_or_else(|| {
@@ -377,19 +387,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
                         )
                     })?;
                 let issue = self.exec.storage.load_issue(&full_id)?;
-
-                let kinds = Self::issue_item_kinds(declarations)?;
-                let repo_format = declarations.config().content_format();
-                let parser = crate::document::content_parser_for(issue.content_format, repo_format)
-                    .map_err(|err| {
-                        anyhow!(
-                            "cannot parse description of issue {}: {err}",
-                            issue.short_id()
-                        )
-                    })?;
-                let items = index_items(&issue, &kinds, parser.as_ref()).with_context(|| {
-                    format!("indexing items of issue {} failed", issue.short_id())
-                })?;
+                let items = Self::issue_items(declarations, &issue)?;
 
                 // An explicit or unambiguously-inferred kind filters by kind AND
                 // self-id; an open kind (pattern-ambiguous sugar) filters by self-id
@@ -512,6 +510,181 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             Err(parse_err) => Err(anyhow::Error::new(parse_err)
                 .context(format!("cannot resolve item address '{qualified}'"))),
         }
+    }
+
+    /// The items `issue`'s description declares, in description order.
+    fn issue_items(declarations: &Declarations, issue: &Issue) -> Result<Vec<AddressableItem>> {
+        let kinds = Self::issue_item_kinds(declarations)?;
+        let repo_format = declarations.config().content_format();
+        let parser = crate::document::content_parser_for(issue.content_format, repo_format)
+            .map_err(|err| {
+                anyhow!(
+                    "cannot parse description of issue {}: {err}",
+                    issue.short_id()
+                )
+            })?;
+        index_items(issue, &kinds, parser.as_ref())
+            .with_context(|| format!("indexing items of issue {} failed", issue.short_id()))
+    }
+
+    /// The issue `issue_ref` names, or `None` when it names no single issue.
+    fn find_issue(&self, issue_ref: &str) -> Result<Option<Issue>> {
+        issue_ref
+            .parse::<IssueIdPrefix>()
+            .ok()
+            .and_then(|prefix| self.exec.storage.resolve_issue_id(&prefix).ok())
+            .map(|id| self.exec.storage.load_issue(&id))
+            .transpose()
+    }
+
+    /// `error` with its message extended by the repair hint for `qualified`,
+    /// keeping its type and so its error code. A hint is the qualified ids of
+    /// indexed items, so every address it names resolves. An input
+    /// [`repair_target`] does not recognize, or a hint that cannot be
+    /// computed, leaves `error` as it is.
+    fn with_repair_hint(
+        &self,
+        captured: &ItemCapture,
+        qualified: &str,
+        error: anyhow::Error,
+    ) -> anyhow::Error {
+        let hint = Self::item_kinds(&captured.declarations)
+            .ok()
+            .and_then(|kinds| {
+                repair_target(&kinds, qualified).map(|target| self.repair_hint(captured, target))
+            });
+        match hint {
+            Some(Ok(hint)) => {
+                let message = format!("{error}; {hint}");
+                error.context(message)
+            }
+            _ => error,
+        }
+    }
+
+    /// The repair hint for `target`: the issue to show and the qualified ids of
+    /// the indexed items it names, or [`NO_MATCHING_ITEM`].
+    fn repair_hint(&self, captured: &ItemCapture, target: RepairTarget<'_>) -> Result<String> {
+        let project_items = |keep: &dyn Fn(&AddressableItem) -> bool| -> Result<Vec<String>> {
+            Ok(self
+                .project_items(captured)?
+                .into_iter()
+                .filter(|item| keep(item))
+                .map(|item| item.qualified_id)
+                .collect())
+        };
+        let hints: Vec<String> = match target {
+            RepairTarget::Bare(value) => {
+                let issue = self
+                    .find_issue(value)?
+                    .map(|issue| Self::issue_hint(&captured.declarations, value, &issue))
+                    .transpose()?;
+                let items = project_items(&|item| item.self_id == value)?;
+                issue
+                    .into_iter()
+                    .chain((!items.is_empty()).then(|| resolving_addresses(&items)))
+                    .collect()
+            }
+            RepairTarget::Issue(issue_ref) => self
+                .find_issue(issue_ref)?
+                .map(|issue| Self::issue_hint(&captured.declarations, issue_ref, &issue))
+                .transpose()?
+                .into_iter()
+                .collect(),
+            RepairTarget::IssueSelfId { issue_ref, self_id } => {
+                let items = match self.find_issue(issue_ref)? {
+                    Some(issue) => Self::issue_items(&captured.declarations, &issue)?
+                        .into_iter()
+                        .filter(|item| item.self_id == self_id)
+                        .map(|item| item.qualified_id)
+                        .collect(),
+                    None => Vec::new(),
+                };
+                (!items.is_empty())
+                    .then(|| resolving_addresses(&items))
+                    .into_iter()
+                    .collect()
+            }
+            RepairTarget::ProjectItem { kind, self_id } => {
+                let items = project_items(&|item| item.kind == kind && item.self_id == self_id)?;
+                (!items.is_empty())
+                    .then(|| resolving_addresses(&items))
+                    .into_iter()
+                    .collect()
+            }
+        };
+        Ok(if hints.is_empty() {
+            NO_MATCHING_ITEM.to_string()
+        } else {
+            hints.join("; ")
+        })
+    }
+
+    /// The hint for an issue named where an item address was expected: the
+    /// command that shows it and the qualified id of every item it declares.
+    fn issue_hint(declarations: &Declarations, issue_ref: &str, issue: &Issue) -> Result<String> {
+        let short_id = issue.short_id();
+        let items: Vec<String> = Self::issue_items(declarations, issue)?
+            .into_iter()
+            .map(|item| item.qualified_id)
+            .collect();
+        let declared = if items.is_empty() {
+            format!("issue {short_id} declares no addressable items")
+        } else {
+            format!("its items: {}", items.join(", "))
+        };
+        Ok(format!(
+            "'{issue_ref}' names issue {short_id}; show it with 'jit issue show {short_id}'; \
+             {declared}"
+        ))
+    }
+}
+
+/// The repair hint for an input no indexed item matches.
+const NO_MATCHING_ITEM: &str = "no matching item exists";
+
+/// The hint naming `addresses`, each an indexed item's qualified id.
+fn resolving_addresses(addresses: &[String]) -> String {
+    format!("addresses that resolve: {}", addresses.join(", "))
+}
+
+/// A failed item-address input shape that a repair hint answers.
+enum RepairTarget<'a> {
+    /// A value without `/`: an issue reference or a project item's self-id.
+    Bare(&'a str),
+    /// `@/issue/<issue-ref>`: an issue reference alone.
+    Issue(&'a str),
+    /// `@/issue/<issue-ref>/<self-id>`: an issue address without its kind.
+    IssueSelfId {
+        issue_ref: &'a str,
+        self_id: &'a str,
+    },
+    /// `<kind>/<self-id>` whose first segment is a project kind or alias;
+    /// `kind` is the registry name.
+    ProjectItem { kind: &'a str, self_id: &'a str },
+}
+
+/// Classify `address` as a [`RepairTarget`], or `None` for any other shape.
+fn repair_target<'a>(kinds: &'a [ItemKind], address: &'a str) -> Option<RepairTarget<'a>> {
+    if let Some(rest) = address.strip_prefix(PROJECT_SCOPE_SENTINEL) {
+        let segments: Vec<&str> = rest.split('/').collect();
+        return match segments[..] {
+            ["", ISSUE_ADDRESS_SEGMENT, issue_ref] => Some(RepairTarget::Issue(issue_ref)),
+            ["", ISSUE_ADDRESS_SEGMENT, issue_ref, self_id] => {
+                Some(RepairTarget::IssueSelfId { issue_ref, self_id })
+            }
+            _ => None,
+        };
+    }
+    match address.split_once('/') {
+        None => Some(RepairTarget::Bare(address)),
+        Some((kind, self_id)) => kinds
+            .iter()
+            .find(|candidate| candidate.kind_scope().is_project() && candidate.matches_name(kind))
+            .map(|kind| RepairTarget::ProjectItem {
+                kind: kind.name(),
+                self_id,
+            }),
     }
 }
 
@@ -1741,6 +1914,178 @@ mode = \"manual\"
         );
         let err = exec.items().show_item("REQ-01").unwrap_err();
         assert!(err.to_string().contains("not a qualified id"));
+    }
+
+    /// Two issue-scope kinds whose items share the `SHARED-01` self-id shape.
+    const TWO_ISSUE_KINDS_CONFIG: &str = "[item_kinds.goal]\n\
+        section = \"success_criteria\"\n\
+        id-pattern = \"SHARED-[0-9]+\"\n\
+        markers = []\n\
+        link-namespaces = [\"meets\"]\n\
+        scope = \"issue\"\n\
+        source-of-truth = \"markdown-first\"\n\
+        \n\
+        [item_kinds.risk]\n\
+        section = \"success_criteria\"\n\
+        id-pattern = \"SHARED-[0-9]+\"\n\
+        markers = []\n\
+        link-namespaces = [\"mitigates\"]\n\
+        scope = \"issue\"\n\
+        source-of-truth = \"markdown-first\"\n";
+
+    /// An executor over `issues` and the two project kinds' sources, declaring
+    /// `config`.
+    fn repair_hint_executor(config: &str, issues: Vec<Issue>) -> CommandExecutor<InMemoryStorage> {
+        let storage = InMemoryStorage::new();
+        seed_memory_repository_file(
+            &storage,
+            "rules.md",
+            "## Success Criteria\n\n- coverage-preview: the rule form\n",
+        );
+        seed_memory_repository_file(
+            &storage,
+            "gates.md",
+            "## Success Criteria\n\n- coverage-preview: the gate form\n",
+        );
+        issues
+            .into_iter()
+            .for_each(|issue| seed_issue(&storage, issue));
+        crate::commands::test_helpers::memory_executor_declaring(
+            storage,
+            MemoryDeclarations {
+                config: Some(config),
+                ..MemoryDeclarations::default()
+            },
+        )
+    }
+
+    #[test]
+    fn test_show_item_issue_reference_alone_names_issue_show_and_every_declared_item() {
+        let issue = issue_with_criteria(
+            "A",
+            "## Success Criteria\n\n- SHARED-01: first\n- SHARED-02: second\n",
+        );
+        let short = issue.short_id();
+        let exec = repair_hint_executor(TWO_ISSUE_KINDS_CONFIG, vec![issue]);
+        let declared: Vec<String> = exec
+            .items()
+            .list_items(None)
+            .unwrap()
+            .items
+            .into_iter()
+            .filter(|item| item.scope != PROJECT_SCOPE_SENTINEL)
+            .map(|item| item.qualified_id)
+            .collect();
+
+        for input in [format!("@/issue/{short}"), short.to_string()] {
+            let message = exec.items().show_item(&input).unwrap_err().to_string();
+            assert!(
+                message.contains(&format!("jit issue show {short}")),
+                "{input}: {message}"
+            );
+            assert!(
+                message.contains(&declared.join(", ")),
+                "{input} must name {declared:?} in order: {message}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_show_item_issue_reference_alone_for_issue_without_items_states_it_declares_none() {
+        let issue = issue_with_criteria("A", "## Success Criteria\n\n- prose only\n");
+        let short = issue.short_id();
+        let exec = repair_hint_executor(TWO_ISSUE_KINDS_CONFIG, vec![issue]);
+
+        let message = exec
+            .items()
+            .show_item(&format!("@/issue/{short}"))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            message.contains(&format!("jit issue show {short}")),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!("issue {short} declares no addressable items")),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn test_show_item_kindless_issue_address_names_every_kind_carrying_the_self_id() {
+        let issue = issue_with_criteria("A", "## Success Criteria\n\n- SHARED-01: both\n");
+        let short = issue.short_id();
+        let exec = repair_hint_executor(TWO_ISSUE_KINDS_CONFIG, vec![issue]);
+
+        let message = exec
+            .items()
+            .show_item(&format!("@/issue/{short}/SHARED-01"))
+            .unwrap_err()
+            .to_string();
+        ["goal", "risk"].iter().for_each(|kind| {
+            assert!(
+                message.contains(&format!("@/issue/{short}/{kind}/SHARED-01")),
+                "{kind}: {message}"
+            );
+        });
+    }
+
+    #[test]
+    fn test_show_item_project_kind_without_at_names_the_resolving_address() {
+        let exec = repair_hint_executor(TWO_PROJECT_KINDS_CONFIG, Vec::new());
+
+        let message = exec
+            .items()
+            .show_item("custom-rule/coverage-preview")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            message.contains("@/custom-rule/coverage-preview"),
+            "{message}"
+        );
+        assert!(!message.contains("@/custom-gate/"), "{message}");
+        exec.items()
+            .show_item("@/custom-rule/coverage-preview")
+            .expect("the suggested address resolves");
+    }
+
+    #[test]
+    fn test_show_item_bare_self_id_names_every_project_item_carrying_it() {
+        let exec = repair_hint_executor(TWO_PROJECT_KINDS_CONFIG, Vec::new());
+
+        let message = exec
+            .items()
+            .show_item("coverage-preview")
+            .unwrap_err()
+            .to_string();
+        [
+            "@/custom-rule/coverage-preview",
+            "@/custom-gate/coverage-preview",
+        ]
+        .iter()
+        .for_each(|address| assert!(message.contains(address), "{address}: {message}"));
+    }
+
+    #[test]
+    fn test_show_item_repair_hint_states_no_matching_item_for_each_form_without_a_match() {
+        let issue = issue_with_criteria("A", "## Success Criteria\n\n- coverage-preview: x\n");
+        let short = issue.short_id();
+        let exec = repair_hint_executor(TWO_PROJECT_KINDS_CONFIG, vec![issue]);
+
+        [
+            "@/issue/deadbeef".to_string(),
+            "deadbeef".to_string(),
+            "no-such-self-id".to_string(),
+            format!("@/issue/{short}/REQ-99"),
+            "@/issue/deadbeef/REQ-01".to_string(),
+            "custom-rule/no-such-rule".to_string(),
+        ]
+        .iter()
+        .for_each(|input| {
+            let message = exec.items().show_item(input).unwrap_err().to_string();
+            assert!(message.contains(NO_MATCHING_ITEM), "{input}: {message}");
+            assert!(!message.contains("@/custom-"), "{input}: {message}");
+        });
     }
 
     #[test]
