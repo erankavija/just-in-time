@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-f5c9711b",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "308a03441640c5bfb6fd1aaf572a0d39de05c1bc",
+  "completed_at": "2026-11-22T19:34:46.098260194Z",
+  "duration_ms": 29266,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The leaf's three tagged commits introduce no adopter-visible behavior requiring documentation changes; no documentation findings.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "f5c9711b-0f09-4771-b04d-9e03e9616d7c",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "e6ece8cb-0150-4a0a-ba00-112052db6e24",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T19:34:16.831951076Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "The configured hierarchy places `task` at maximum level 4, and the resolved graph shows no children for `f5c9711b`, so this is a leaf review. Attribution uses the three individually inspected `jit:f5c9711b` commits (`621deaa`, `15fd887`, `308a034`) with rename/copy detection; dependency commits and uncommitted changes are excluded.\n\nThe footprint adds an internal audit, updates standards self-test fixtures, and records the claim. It changes no adopter-visible behavior and requires no update to the adopter-facing documentation.\n\nNumbered findings: none.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The leaf's three tagged commits introduce no adopter-visible behavior requiring documentation changes; no documentation findings.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
