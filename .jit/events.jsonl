@@ -27536,3 +27536,8 @@
 {"gate_key":"code-review","id":"1ae98056-b84e-4753-a026-c5eddc21312d","issue_id":"9635a038-8532-4078-b968-ed4565420291","timestamp":"2026-11-22T00:23:08.082494420Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"e25a6fb0-9fa1-4f6d-817a-01dad327731f","issue_id":"9635a038-8532-4078-b968-ed4565420291","timestamp":"2026-11-22T00:23:08.187714414Z","to":"done","type":"issue_state_changed"}
 {"id":"a4a03e2a-3028-4272-bd1f-d3cf2199641a","issue_id":"9635a038-8532-4078-b968-ed4565420291","timestamp":"2026-11-22T00:23:08.187714414Z","type":"issue_completed"}
+{"assignee":"agent:lead-cli-friction","id":"08ff9253-d074-4cad-b6bf-4d166c766531","issue_id":"a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc","timestamp":"2026-11-22T12:50:01.003546778Z","type":"issue_claimed"}
+{"from":"ready","id":"3881c912-f7a6-4be2-b5e4-01020bd0ea57","issue_id":"38269d11-4ce8-48b1-a9ec-2fb9f56763d6","timestamp":"2026-11-22T12:50:01.154347497Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:lead-cli-friction","id":"35be4312-e195-43b7-9b28-f66e426d4208","issue_id":"38269d11-4ce8-48b1-a9ec-2fb9f56763d6","timestamp":"2026-11-22T12:50:01.154347497Z","type":"issue_claimed"}
+{"from":"ready","id":"e3a98c8f-f64f-4403-89f2-8ca419b8c1dd","issue_id":"108d717f-a6aa-4168-8d9f-8de44b692011","timestamp":"2026-11-22T12:50:01.317126234Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:lead-cli-friction","id":"832e6f97-05a0-498a-b0f2-bac770417458","issue_id":"108d717f-a6aa-4168-8d9f-8de44b692011","timestamp":"2026-11-22T12:50:01.317126234Z","type":"issue_claimed"}

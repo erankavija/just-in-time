@@ -1,0 +1,26 @@
+{
+  "epic_id": "a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc",
+  "epic_short_id": "a03fc676",
+  "current_wave": 1,
+  "sequencing_note": "gate, issue, dep and batch tasks all edit crates/jit/src/cli.rs, output.rs and docs/reference/cli-commands.md, so they run in sequence; the item task overlaps only the dep task (errors.rs).",
+  "waves": [
+    {"wave_number": 1, "issues": [
+      {"id": "38269d11-4ce8-48b1-a9ec-2fb9f56763d6", "short_id": "38269d11", "title": "Item-address errors name the addresses that resolve", "status": "in_progress", "worker": "claude sonnet: moderate, single module"},
+      {"id": "108d717f-a6aa-4168-8d9f-8de44b692011", "short_id": "108d717f", "title": "Gate status reports each required gate's latest run in the history envelope", "status": "in_progress", "worker": "codex gpt-6.1-sol high: multi-file output contract change"}
+    ]},
+    {"wave_number": 2, "issues": [
+      {"id": "27edc1be-7f78-4f01-96c2-145eb3c7757c", "short_id": "27edc1be", "title": "Dependency add keeps the graph reduced and reports the edges it removes", "status": "pending", "worker": "claude opus: produces edge-write-rule contract"}
+    ]},
+    {"wave_number": 3, "issues": [
+      {"id": "f84a2163-6151-499a-9ce0-9767e166fc53", "short_id": "f84a2163", "title": "Issue show and issue status keep one JSON shape for any id count", "status": "pending", "worker": "codex gpt-6-luna xhigh: well-specified"}
+    ]},
+    {"wave_number": 4, "issues": [
+      {"id": "ee24f130-1bfb-4042-b226-e10d24a7b00a", "short_id": "ee24f130", "title": "Batch creation writes its edges under the dependency-add rule", "status": "pending", "worker": "claude sonnet: narrow, consumes edge-write-rule"}
+    ]}
+  ],
+  "created_during_execution": [],
+  "escalations": [],
+  "rework_counts": {},
+  "surfaced_pitfalls": [],
+  "started_at": "2026-11-22T12:50:16Z"
+}

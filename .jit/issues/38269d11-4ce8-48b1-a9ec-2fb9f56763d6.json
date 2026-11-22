@@ -1,5 +1,5 @@
 {
-  "assignee": null,
+  "assignee": "agent:lead-cli-friction",
   "claimed_at": "2026-11-21T23:49:22.310684665Z",
   "context": {},
   "created_at": "2026-11-21T23:44:10.426906126Z",
@@ -29,7 +29,7 @@
     "satisfies:a03fc676/REQ-07"
   ],
   "priority": "high",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Item-address errors name the addresses that resolve",
-  "updated_at": "2026-11-21T23:55:31.917895354Z"
+  "updated_at": "2026-11-22T12:50:01.154347497Z"
 }
