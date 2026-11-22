@@ -685,17 +685,13 @@ pub(super) fn add_candidate_edge(
         .get(from)
         .ok_or_else(|| IssueNotFoundError::new(from.clone()))?;
     let edits = derive_dependency_edits(issues.view(), source, std::slice::from_ref(to))?;
-    if edits.result.already_exist.is_empty() {
+    if !edits.result.added.is_empty() {
         events.push((2, dependency_add_event(from)));
     }
     if let Some(mut changed) = edits.source {
         if changed.dependencies.len() < source.dependencies.len() + edits.result.added.len() {
             order_dependency_ids(&mut changed.dependencies);
         }
-        issues.replace(changed);
-    } else if !edits.result.implied.is_empty() && !source.dependencies.is_sorted() {
-        let mut changed = source.clone();
-        order_dependency_ids(&mut changed.dependencies);
         issues.replace(changed);
     }
     for mut issue in edits.reduced {

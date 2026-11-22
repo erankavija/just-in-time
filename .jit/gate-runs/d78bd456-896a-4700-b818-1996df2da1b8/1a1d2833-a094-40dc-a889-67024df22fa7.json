@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-d78bd456",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "5d55a84656c826a4c557becd77f6b5d0b33ccaf6",
+  "completed_at": "2026-11-22T15:56:10.651753296Z",
+  "duration_ms": 78521,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard criteria are satisfied; no issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "d78bd456-896a-4700-b818-1996df2da1b8",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "1a1d2833-a094-40dc-a889-67024df22fa7",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T15:54:52.130017053Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:d78bd456` → `5d55a84656c826a4c557becd77f6b5d0b33ccaf6`; both individual file patches inspected; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md` (sole applicable file); `dev/TESTING.md`; `.jit/config.toml`.\nResolved items: `@/charter/D-20` → `dev/vision/9db27a3a-charter.md`; `@/issue/a03fc676/requirement/REQ-05` → issue description; `@/inv/dag-acyclic`, `@/inv/event-log`, `@/inv/architecture-dependency-direction`, `@/inv/convention-convergence`, `@/inv/one-computation`, `@/inv/orthogonal-tests`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/essential-code-prose` → `.jit/invariants.toml`.\nGate evidence: cargo-ci passed (exit 0, 2026-11-22T15:52:32.925195767+00:00); docs-mechanical passed (exit 0, 2026-11-22T15:52:31.814784126+00:00); both cover the tagged commit per supplied ancestry; doc-review pending (exit none); no gates rerun.\nTruncation recovery: narrower reads recovered `dependency.rs:675–708`, `template_apply_tests.rs:1808–1895`, relevant registry entries, and charter D-20.\n\nNo findings. REQ-01–03 are satisfied: the shared writer preserves implied-edge records and emits events only for actual additions or removals. Both callers use that writer. The regression test verifies the complete source record, its unsorted dependency order, and source-associated events remain unchanged.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard criteria are satisfied; no issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

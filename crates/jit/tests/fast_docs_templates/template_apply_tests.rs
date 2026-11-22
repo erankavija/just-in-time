@@ -1805,6 +1805,92 @@ applies_to  = ["epic"]
     assert_eq!(h.get_issue(&epic).dependencies, [breakdown]);
 }
 
+#[test]
+fn test_apply_template_implied_edge_preserves_unsorted_source_and_events() {
+    let template = TemplateRegistry::from_toml_str(
+        r#"
+[[template]]
+name        = "implied-anchor"
+applies_to  = ["epic"]
+  [[template.anchors]]
+  name = "container"
+  [[template.anchors]]
+  name = "upstream"
+  [[template.nodes]]
+  role        = "planning"
+  type        = "planning"
+  description = "Plan {container.title}."
+  [[template.nodes]]
+  role        = "breakdown"
+  type        = "breakdown"
+  labels      = ["brackets:{container.short_id}"]
+  description = "Break down {container.title}."
+  depends_on  = ["planning"]
+  [[template.anchor_edges]]
+  from = "upstream"
+  to   = "planning"
+  [[template.anchor_edges]]
+  from = "container"
+  to   = "planning"
+"#,
+        &HIERARCHY,
+    )
+    .unwrap()
+    .get("implied-anchor")
+    .unwrap()
+    .clone();
+    let h = TestHarness::new();
+    let container = create_epic(&h, "Implied anchor epic");
+    let upstream = h.create_issue("Upstream");
+    let other = h.create_issue("Other upstream");
+    add_reducing_edge(&h.executor, &container, &upstream).unwrap();
+    add_reducing_edge(&h.executor, &container, &other).unwrap();
+
+    let mut unsorted_source = h.get_issue(&container);
+    unsorted_source.dependencies.sort();
+    unsorted_source.dependencies.reverse();
+    assert!(!unsorted_source.dependencies.is_sorted());
+    jit::test_harness::seed_memory_issue(&h.storage, &unsorted_source);
+
+    let source_before = h.get_issue(&container);
+    let source_events_before: Vec<_> = h
+        .storage
+        .read_events()
+        .unwrap()
+        .into_iter()
+        .filter(|event| event.issue_id() == Some(&container))
+        .collect();
+    let bindings = BTreeMap::from([
+        ("container".to_string(), container.clone()),
+        ("upstream".to_string(), upstream.clone()),
+    ]);
+
+    let (result, _) = h
+        .executor
+        .templates()
+        .apply_template_with(&template, &container, &bindings, false)
+        .unwrap();
+
+    let planning = result.created_node_ids_by_role["planning"].clone();
+    assert!(result.implied.iter().any(|implied| {
+        implied.edge.from == container
+            && implied.edge.to == planning
+            && implied.path == [container.clone(), upstream.clone(), planning.clone()]
+    }));
+    let source_after = h.get_issue(&container);
+    let source_events_after: Vec<_> = h
+        .storage
+        .read_events()
+        .unwrap()
+        .into_iter()
+        .filter(|event| event.issue_id() == Some(&container))
+        .collect();
+    assert_eq!(
+        (source_after, source_events_after),
+        (source_before, source_events_before)
+    );
+}
+
 /// The report states the published graph: with internal edges `R → B → P` and
 /// anchor edges `C → B`, `C → P`, `C → R`, the skipped `C → P` is witnessed by
 /// `C → R → B → P`, and the template's own `C → B`, which the later `C → R`
