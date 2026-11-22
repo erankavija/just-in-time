@@ -60,7 +60,7 @@ remains inspectable with `git show`.
 | 87866586 | `17824be9b` | Plain-text gate-run wording |
 | 3e06a913 | `0e7716ad9` | Issue/document-reference absence meanings and stored records |
 | f5c9711b | this audit's change | Standards self-test non-criteria-heading fixture |
-| 147180f6 | pending | Remaining removed-form assertions and history comments |
+| 147180f6 | `5eb69be4d` | Remaining removed-form assertions and history comments |
 
 Each task citation below identifies its merge through this table.
 

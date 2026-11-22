@@ -115,7 +115,7 @@
           "short_id": "147180f6",
           "key": "removed-form-assertion-sweep",
           "title": "Remaining removed-form test assertions and history comments are deleted",
-          "status": "dispatched"
+          "status": "done"
         }
       ]
     }
@@ -152,7 +152,7 @@
     "3e06a913": 1,
     "4d23b916": 2,
     "4b83b804": 1,
-    "147180f6": 3
+    "147180f6": 5
   },
   "dispatches": [
     {
@@ -292,5 +292,6 @@
       "note": "npm-ci gate needs web/node_modules in the worktree; run npm ci --prefer-offline first."
     }
   ],
-  "started_at": "2026-11-22T15:50:58.628238+00:00"
+  "started_at": "2026-11-22T15:50:58.628238+00:00",
+  "completed": true
 }

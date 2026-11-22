@@ -27869,3 +27869,7 @@
 {"from":"in_progress","id":"a658938f-cf59-4b71-b39b-c696401ea6ab","issue_id":"147180f6-d5e5-4660-aafc-aaca32f2a71d","timestamp":"2026-11-22T21:38:44.389660581Z","to":"done","type":"issue_state_changed"}
 {"id":"1e9abffb-a821-4aa8-a762-7a2324aa262b","issue_id":"147180f6-d5e5-4660-aafc-aaca32f2a71d","timestamp":"2026-11-22T21:38:44.389660581Z","type":"issue_completed"}
 {"gate_key":"doc-review","id":"618499d1-8ad7-4252-a4cc-b702107020e8","issue_id":"147180f6-d5e5-4660-aafc-aaca32f2a71d","timestamp":"2026-11-22T21:40:14.973208785Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"repo-validate","id":"990220b3-b1fd-4148-86e3-5f46c4edcee2","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T21:40:58.275978549Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"holistic-review","id":"8f5722df-6f3e-42ab-93ff-e71f46a1a8b6","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T21:45:33.322331736Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"81c10f33-4ef0-48a3-990e-fc42f094d911","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T21:45:33.400702126Z","to":"done","type":"issue_state_changed"}
+{"id":"0dde8f48-b085-4767-b691-9dbc30cefb56","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T21:45:33.400702126Z","type":"issue_completed"}

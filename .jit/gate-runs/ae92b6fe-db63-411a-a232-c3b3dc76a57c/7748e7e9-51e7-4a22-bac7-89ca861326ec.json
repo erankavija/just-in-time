@@ -1,0 +1,23 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "jit validate",
+  "commit": "a9419a4aebfcca1b3a73d34c998fbabb71c6fb1f",
+  "completed_at": "2026-11-22T21:40:58.270484288Z",
+  "duration_ms": 2902,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "repo-validate",
+  "issue_id": "ae92b6fe-db63-411a-a232-c3b3dc76a57c",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "7748e7e9-51e7-4a22-bac7-89ca861326ec",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T21:40:55.368386683Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Repository validation passed\n"
+}
