@@ -1777,17 +1777,20 @@ mod tests {
         }
     }
 
-    #[test]
-    fn test_gate_run_result_decode_requires_origin_and_evaluation_stability() {
-        let run = GateRunResult::attestation(
+    fn attested_run() -> GateRunResult {
+        GateRunResult::attestation(
             &crate::test_utils::gate_run_id(1),
             &crate::test_utils::issue_id(160),
             &"review".parse().unwrap(),
             GateStage::Postcheck,
             GateStatus::Passed,
             None,
-        );
-        let encoded = serde_json::to_value(run).unwrap();
+        )
+    }
+
+    #[test]
+    fn test_gate_run_result_decode_requires_origin_and_evaluation_stability() {
+        let encoded = serde_json::to_value(attested_run()).unwrap();
 
         for field in ["origin", "evaluation_stability"] {
             let mut record = encoded.clone();
@@ -1802,6 +1805,31 @@ mod tests {
                 "{error}"
             );
         }
+    }
+
+    #[test]
+    fn test_gate_run_result_from_plain_text_checker_decodes_without_findings() {
+        let run = GateRunResult {
+            stdout: "ok".to_string(),
+            findings: None,
+            ..attested_run()
+        };
+        let record = serde_json::to_value(run).unwrap();
+
+        let decoded: GateRunResult = serde_json::from_value(record).unwrap();
+
+        assert_eq!(decoded.findings, None);
+    }
+
+    #[test]
+    fn test_gate_run_result_decode_ignores_unknown_key() {
+        let run = attested_run();
+        let mut encoded = serde_json::to_value(&run).unwrap();
+        encoded["key_no_reader_knows"] = serde_json::Value::Bool(true);
+
+        let decoded: GateRunResult = serde_json::from_value(encoded).unwrap();
+
+        assert_eq!(decoded, run);
     }
 
     #[test]

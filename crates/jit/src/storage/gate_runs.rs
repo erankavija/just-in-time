@@ -125,47 +125,6 @@ mod tests {
     }
 
     #[test]
-    fn test_load_gate_run_from_plain_text_checker_has_no_findings() {
-        let (temp, storage) = crate::test_utils::setup_test_repo().unwrap();
-        let run = GateRunResult {
-            stdout: "ok".to_string(),
-            findings: None,
-            ..GateRunResult::attestation(
-                &crate::test_utils::gate_run_id(3),
-                &crate::test_utils::issue_id(53),
-                &"tests".parse().unwrap(),
-                GateStage::Postcheck,
-                crate::domain::GateStatus::Passed,
-                None,
-            )
-        };
-        let issue_id = run.issue_id.clone();
-        let run_id = record_gate_run(&temp, &storage, run, 3);
-
-        let loaded = storage.load_gate_run_result(&issue_id, &run_id).unwrap();
-
-        assert!(loaded.findings.is_none());
-    }
-
-    #[test]
-    fn test_load_gate_run_ignores_unknown_key() {
-        let run = GateRunResult::attestation(
-            &crate::test_utils::gate_run_id(4),
-            &crate::test_utils::issue_id(1),
-            &"tests".parse().unwrap(),
-            GateStage::Postcheck,
-            crate::domain::GateStatus::Passed,
-            None,
-        );
-        let mut encoded = serde_json::to_value(&run).unwrap();
-        encoded["key_no_reader_knows"] = serde_json::Value::Bool(true);
-
-        let loaded: GateRunResult = serde_json::from_value(encoded).unwrap();
-
-        assert_eq!(loaded, run);
-    }
-
-    #[test]
     fn test_gate_run_with_no_git_context() {
         let (temp, storage) = crate::test_utils::setup_test_repo().unwrap();
 
