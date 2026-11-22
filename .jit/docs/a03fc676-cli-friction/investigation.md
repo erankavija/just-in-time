@@ -39,6 +39,12 @@ period. The table therefore ranks causes by **distinct November sessions**: 1,62
 sessions made 14,482 `jit` calls that month. All-time counts are shown for
 context.
 
+**Reproducibility.** The per-cause counts come from one classification run by
+the six LLM classifiers in step 2. Their labelled records and tally script were
+not preserved, so the counts cannot be reproduced from the committed evidence.
+Two things can: `extract.py` reproduces the candidate set from the transcripts,
+and `replay.sh` reproduces each failing form on the pre-epic binary.
+
 ### Tally
 
 Counts are distinct transcripts (sessions) and occurrences. "Retried" counts
