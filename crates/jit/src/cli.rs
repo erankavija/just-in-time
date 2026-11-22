@@ -2177,6 +2177,8 @@ mod help_tests {
     use clap::CommandFactory;
     use std::collections::HashSet;
 
+    /// Lines of `help` that hold two invocations: `jit` followed by an option or
+    /// by a command of the tree.
     fn joined_example_lines<'a>(help: &'a str, top_level: &HashSet<String>) -> Vec<&'a str> {
         help.lines()
             .filter(|line| {
@@ -2189,7 +2191,7 @@ mod help_tests {
                                     && !matches!(character, '-' | '_')
                             })
                             .next()
-                            .is_some_and(|name| top_level.contains(name))
+                            .is_some_and(|name| name.starts_with('-') || top_level.contains(name))
                     })
                     .take(2)
                     .count()
@@ -2235,6 +2237,13 @@ mod help_tests {
             ("- jit issue show abc123 jit issue show def456", true),
             ("$ jit issue show abc123 $ jit issue show def456", true),
             ("jit help issue jit help gate", true),
+            (
+                "Examples: jit --json issue show abc123 jit --json issue show def456",
+                true,
+            ),
+            ("Examples: jit --schema jit --version", true),
+            ("`jit -q validate` `jit validate`", true),
+            ("Pipe `jit --schema` output to a file.", false),
             (
                 "Use `jit validate` before running `jit validate` again.",
                 true,
