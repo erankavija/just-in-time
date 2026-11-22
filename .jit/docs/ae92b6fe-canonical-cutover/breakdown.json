@@ -1,0 +1,699 @@
+[
+  {
+    "key": "issue-record-absence-meanings",
+    "title": "Issue and document-reference records state the current meaning of each absent field",
+    "description": "The issue record and the document reference keep tests and rustdoc that justify optional fields by records written before those fields existed. Each remaining optional field must document what its absence means today, and a stored record whose absence no current writer produces must be rewritten to the canonical shape.\n\n## Background\n\n- `crates/jit/src/domain/types.rs` holds three tests that load superseded shapes: `test_old_issue_file_without_timestamps_loads_and_roundtrips`, `test_issue_loads_legacy_offset_timestamp`, and `test_document_reference_backward_compatibility`. The offset test pins the RFC 3339 parser; no jit code special-cases a `+00:00` offset.\n- The rustdoc of `first_ready_at`, `claimed_at`, and `done_at` justifies absence by issues \"predating this field\" and says old issue files round-trip unchanged. The `content_format` rustdoc says existing files without the field are not rewritten. `DocumentReference.format` states no meaning for its absence. The rustdoc of the issue `description` field says \"acceptance criteria\".\n- The lifecycle timestamps stay optional; absence means the issue has not reached that milestone. Which absences a current writer can produce is not yet verified. In this repository's store, issue `0ab468ba` is done and carries none of the three timestamps, 158 done issues lack `first_ready_at`, and 122 claimed-or-later issues lack `claimed_at`.\n- Absence of `content_format` means the issue inherits the configured default (`[validation].content_format`). Absence of `DocumentReference.format` means no format adapter recognised the file (`crates/jit/src/commands/document.rs`). Of the 56 stored document references without `format`, 23 point at `.md` files that detection types as markdown; the other 33 point at files no adapter recognises.\n- `docs/reference/storage-format.md` describes the issue and document-reference fields, and its Compatibility paragraph justifies read tolerance by records that older binaries wrote. Ignoring unknown keys on read is cross-version behaviour and stays.\n\n## Success Criteria\n\n- [hard] REQ-01: The three superseded-shape tests in `domain/types.rs` are deleted; a current property one of them solely owns survives in a test named for, and asserting, that property.\n- [hard] REQ-02: The rustdoc of `first_ready_at`, `claimed_at`, `done_at`, `content_format`, and `DocumentReference.format` states the current meaning of the field's absence and mentions no earlier record, field history, or migration.\n- [hard] REQ-03: The rustdoc of the issue `description` field says \"success criteria\".\n- [hard] REQ-04: Each stored issue whose lifecycle-timestamp absence no current writer produces carries the value its event log records, and each stored `.md` document reference carries the format that detection yields.\n- [hard] REQ-05: The storage-format reference describes the issue and document-reference fields by their current meaning, and its compatibility paragraph keeps unknown-key tolerance without justifying it by old records.\n- [hard] REQ-06: The store loads, and whole-repository validation passes on the rewritten records.\n\n## Notes\n\nStored records are rewritten by one-off tooling kept outside the repository, so no committed script converts stored data. The tooling reproduces the writer's serialization, so record fidelity holds on every rewritten file. Rewritten tracker files land apart from code changes. A stored record whose absence no current writer produces, and whose event log holds no value for it, is reported as a blocking finding instead of receiving an invented value.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:core",
+      "component:storage",
+      "component:docs",
+      "satisfies:ae92b6fe/REQ-02",
+      "satisfies:ae92b6fe/REQ-03",
+      "satisfies:ae92b6fe/REQ-11",
+      "satisfies:ae92b6fe/REQ-12",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical",
+      "repo-validate"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Issue records keep no superseded-shape tests, and each optional field's rustdoc gives its current absence meaning",
+      "contract_refs": [
+        "superseded-test-deletion",
+        "current-absence-docs",
+        "store-canonical-rewrite",
+        "current-prose"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-02",
+        "REQ-03",
+        "REQ-11",
+        "REQ-12",
+        "REQ-13",
+        "INV-2.1",
+        "INV-2.2",
+        "INV-7",
+        "DEC-3",
+        "DEC-4",
+        "DEC-12"
+      ],
+      "terminal": {
+        "consumer_family": "issue record decoding",
+        "test_boundary": "domain type unit tests",
+        "worker_sized_reason": "One domain type's tests and rustdoc change, with one reference page and a bounded store rewrite.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/domain/types.rs",
+            "docs/reference/storage-format.md",
+            ".jit/issues"
+          ],
+          "uncertainty": "Which stored issue files need rewriting depends on the writer verification for lifecycle-timestamp absence."
+        }
+      }
+    }
+  },
+  {
+    "key": "gate-run-required-fields",
+    "title": "Gate-run records require their verdict origin and evaluation stability on load",
+    "description": "`GateRunResult.origin` and `GateRunResult.evaluation_stability` take a default when absent, although the writer always serializes both, so absence occurs only in records written before the fields existed. Both fields become required on load, the record-fidelity exemption for earlier schemas goes, and the stored gate runs are rewritten to the writer's bytes.\n\n## Background\n\n- `crates/jit/src/domain/types.rs`: both fields are non-`Option` types with `Default` and carry `#[serde(default)]`, so deleting the attribute makes them required. `test_gate_run_result_missing_origin_decodes_as_executed` pins the `origin` default.\n- `crates/jit/src/storage/gate_runs.rs` holds three tests that load superseded records: `test_load_gate_run_without_findings_field_defaults_to_none`, `test_load_gate_run_ignores_retired_tree_dirty_key`, and `test_load_legacy_gate_finding_without_references_defaults_empty`. A test in `crates/jit/src/domain/gate_findings.rs` owns the omit-when-empty `references` property. A run without `findings` is a current shape, the one a plain-text checker produces.\n- `gate_run_drift` (`crates/jit/src/validation/record_fidelity.rs`) exempts a record whose key set differs from the writer's from byte fidelity, and `test_gate_run_drift_exempts_an_earlier_schema_from_bytes_but_not_identity` pins it. The exemption is what lets stored runs that carry the retired `tree_dirty` key, or lack `origin`, pass validation.\n- This repository's `.jit/gate-runs` holds 7,769 gate-run records outside `verdicts/`. 3,560 lack `origin`, 4,348 lack `evaluation_stability`, and 2,289 carry `tree_dirty`, the only unknown key.\n- `scripts/generate-storage-records-reference.sh` generates the gate-run table in `docs/reference/storage-format.md`, and `test_gate_run_fields_match_derived_schema` guards it.\n- Unknown keys on read stay ignored; that is cross-version behaviour.\n\n## Success Criteria\n\n- [hard] REQ-01: A gate-run record without `origin`, or without `evaluation_stability`, fails to load with a missing-field error, and one test owns that property.\n- [hard] REQ-02: `gate_run_drift` holds each gate-run record to byte fidelity with no earlier-schema exemption, and the exemption's test is deleted.\n- [hard] REQ-03: The four superseded-record tests named above are deleted; a current property one of them solely owns survives in a test named for, and asserting, that property.\n- [hard] REQ-04: Each stored gate-run record carries `origin` and `evaluation_stability`, carries no `tree_dirty` key, and equals the writer's canonical bytes; each written value is the one the former default decoded.\n- [hard] REQ-05: The storage-format gate-run table is regenerated by its generator and agrees with the derived schema.\n- [hard] REQ-06: The store loads, and whole-repository validation passes.\n\n## Notes\n\nStored records are rewritten by one-off tooling kept outside the repository, so no committed script converts stored data. The tooling reproduces the writer's serialization, so record fidelity holds on every rewritten file. Rewritten tracker files land apart from code changes. Any store that still holds runs without these fields stops loading them; under the project's no-backward-compatibility policy that is the intended cutover.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:gates",
+      "component:storage",
+      "component:validation",
+      "satisfies:ae92b6fe/REQ-02",
+      "satisfies:ae92b6fe/REQ-03",
+      "satisfies:ae92b6fe/REQ-12"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical",
+      "repo-validate"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "origin and evaluation_stability are required on load, the fidelity exemption is gone, and stored runs are canonical",
+      "contract_refs": [
+        "superseded-test-deletion",
+        "current-absence-docs",
+        "store-canonical-rewrite"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-02",
+        "REQ-03",
+        "REQ-12",
+        "INV-2.3",
+        "INV-4",
+        "INV-5",
+        "INV-7",
+        "DEC-2",
+        "DEC-12"
+      ],
+      "terminal": {
+        "consumer_family": "gate-run record decoding",
+        "test_boundary": "storage unit tests",
+        "worker_sized_reason": "Two serde attributes, one fidelity branch, their tests, a regenerated table, and one scripted store rewrite.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/domain/types.rs",
+            "crates/jit/src/storage/gate_runs.rs",
+            "crates/jit/src/validation/record_fidelity.rs",
+            "docs/reference/storage-format.md",
+            ".jit/gate-runs"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "unstructured-gate-run-wording",
+    "title": "Gate runs without structured findings are described as a supported shape",
+    "description": "Run-history compaction keeps a run's stdout in checker context when the run recorded no structured findings. That is current behaviour for plain-text checkers, but code, rustdoc, a test name, the code-review prompt, and the custom-gates guide call such a run legacy or the stdout path a compatibility fallback.\n\n## Background\n\n- `compact_run_history_for_context` (`crates/jit/src/commands/gate_check.rs`) clears stdout only for a run that carries findings. Its rustdoc calls the other case \"legacy unstructured runs\" and a \"compatibility signal\". The test `test_check_gate_run_history_keeps_only_latest_legacy_run` owns that behaviour, and `dev/TESTING.md` lists it by name.\n- In `crates/jit/src/domain/types.rs`, the rustdoc of `GateContext.run_history` refers to legacy unstructured runs and a compatibility fallback, and the rustdoc of `GateRunResult.findings` mentions runs recorded before the field existed. `crates/jit/src/domain/gate_findings.rs` says older checkers and stored findings remain compatible.\n- `contrib/gates/code-review-prompt.md` and `docs/how-to/custom-gates.md` describe the stdout path as a fallback for legacy runs.\n- `crates/jit/tests/fast_docs_templates/ai_review_verdict_tests.rs` asserts that the review wrapper documents `references` as optional, with an assertion message about legacy findings.\n\n## Success Criteria\n\n- [hard] REQ-01: The rustdoc of compaction, `GateContext.run_history`, `GateRunResult.findings`, and the gate-findings types describes a run without structured findings as the plain-text checker shape whose stdout enters checker context, with no reference to earlier runs, legacy runs, or compatibility.\n- [hard] REQ-02: The compaction test's name states its current property, and the testing guide lists it under that name.\n- [hard] REQ-03: The code-review prompt and the custom-gates guide describe that shape in the same terms.\n- [hard] REQ-04: The ai-review verdict test's assertion message states the current property it checks.\n- [hard] REQ-05: Compaction behaviour and the assertions of its tests are unchanged.\n\n## Notes\n\nConcurrent CLI-friction work also edits `crates/jit/src/commands/gate_check.rs` and `docs/how-to/custom-gates.md`. Expect to rebase over it; the two changes touch different behaviour.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:gates",
+      "component:docs",
+      "satisfies:ae92b6fe/REQ-08",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [
+      "gate-run-required-fields"
+    ],
+    "planning": {
+      "outcome": "Plain-text gate runs read as a current shape in code, rustdoc, prompts, and guides, with behaviour unchanged",
+      "contract_refs": [
+        "current-prose"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-08",
+        "REQ-13",
+        "OD-1",
+        "INV-2.3"
+      ],
+      "terminal": {
+        "consumer_family": "gate checker context",
+        "test_boundary": "gate-check unit tests",
+        "worker_sized_reason": "Wording-only edits over one behaviour in seven files, plus one test rename.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/gate_check.rs",
+            "crates/jit/src/domain/types.rs",
+            "crates/jit/src/domain/gate_findings.rs",
+            "crates/jit/tests/fast_docs_templates/ai_review_verdict_tests.rs",
+            "contrib/gates/code-review-prompt.md",
+            "docs/how-to/custom-gates.md",
+            "dev/TESTING.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "container-label-short-id",
+    "title": "Container-indirection labels resolve by exact short id",
+    "description": "A rule's `container-from-label` value, such as a `brackets:` label, resolves to its container through item-address scope parsing, which accepts any issue-id prefix of four or more characters. The full id therefore still resolves beside the short-id convention. The label must resolve in one form: the 8-character short id.\n\n## Background\n\n- `resolve_container` (`crates/jit/src/validation/graph.rs`) parses the value with `Scope::parse` into an `IssueIdPrefix` (`crates/jit/src/domain/identity.rs`) and calls `IssueView::resolve_prefix`. No branch special-cases the full id; it is the longest prefix.\n- Every label writer (built-in and repository templates, template expansion, the dogfood profile) writes `{container.short_id}`. This repository's store holds 37 `brackets:` labels, all 8-character short ids.\n- `test_container_indirection_full_id_label_still_resolves` pins the full-id form. `test_container_indirection_ambiguous_prefix_is_config_error` pins prefix acceptance. `test_container_indirection_exact_short_id_collision_is_ambiguous` covers two issues that share a short id. The proptest in `crates/jit/src/validation/selection_proptests.rs` builds `brackets:` labels from full ids.\n- The rustdoc of `label_credits_id` says validation reports an unqualified label \"for migration\".\n- The graph evaluator is pure. Short-id matching belongs in one named predicate beside `IssueIdPrefix` so the evaluator gets no ad hoc parse (`@/inv/convention-convergence`). Graph behaviour requires proptest coverage.\n\n## Success Criteria\n\n- [hard] REQ-01: A container label resolves when, and only when, its value equals the short id of exactly one issue; one named domain predicate beside `IssueIdPrefix` decides the match, and the evaluator calls it.\n- [hard] REQ-02: A full id, or an id prefix of any other length, reports the same unresolvable-label finding as a value that matches no issue.\n- [hard] REQ-03: Two issues sharing the label's short id still report the ambiguity finding.\n- [hard] REQ-04: The full-id test is deleted, and the ambiguous-prefix test is deleted or rewritten to expect the unresolvable finding.\n- [hard] REQ-05: A proptest builds container labels from short ids and asserts that each resolves to its container, and a proptest asserts that a full id or other-length prefix of an existing issue is unresolvable.\n- [hard] REQ-06: The `label_credits_id` rustdoc states the current outcome for an unqualified label, and the planning-bracket concept page states that the label value is the container's short id.\n\n## Notes\n\nThe change also stops 4-to-7 and 9-to-35 character prefixes from resolving; no writer produces them.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:validation",
+      "component:core",
+      "satisfies:ae92b6fe/REQ-02",
+      "satisfies:ae92b6fe/REQ-04",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "A container label resolves only when it equals one issue's short id, through a named domain predicate",
+      "contract_refs": [
+        "superseded-test-deletion",
+        "short-id-container-match",
+        "current-prose"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-02",
+        "REQ-04",
+        "REQ-13",
+        "INV-2.4",
+        "INV-6",
+        "DEC-1"
+      ],
+      "terminal": {
+        "consumer_family": "rule container indirection",
+        "test_boundary": "validation graph unit tests",
+        "worker_sized_reason": "One resolver and one new predicate change, with their unit tests, one proptest, and one concept page.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/validation/graph.rs",
+            "crates/jit/src/validation/selection_proptests.rs",
+            "crates/jit/src/domain/identity.rs",
+            "docs/concepts/planning-bracket.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "template-bracket-branch-removal",
+    "title": "Template application names no bracket shape from earlier versions",
+    "description": "Template application carries an error branch for a \"legacy P-only bracket\": a container that already depends on a planning-typed issue and has no breakdown node. No current writer produces that shape, so the branch and its test go, and such a dependency takes the template's generic path.\n\n## Background\n\n- The branch and its message live in `crates/jit/src/commands/template.rs`; a test in `crates/jit/tests/fast_docs_templates/template_apply_tests.rs` pins it.\n- Without the branch, the template's generic upstream-move transform handles a container dependency on a planning-typed issue like any other dependency. Applying the plan template to such a container then creates a second planning node, and that outcome is accepted.\n- Prose that names the superseded shape: a comment in `crates/jit/tests/cli_query_graph/scope_validation_tests.rs` says the test \"reproduces the legacy behavior\", where the inline plan read from the body is current; `docs/how-to/adopt-planning-bracket.md` says \"there is no legacy reinterpretation path\"; `.agents/skills/jit-planning-lead/references/breakdown.md` says \"no compatibility fallback or automated backfill\".\n\n## Success Criteria\n\n- [hard] REQ-01: Template application has no branch or message that names or special-cases a planning-only bracket, and no replacement check takes its place.\n- [hard] REQ-02: The test that pins the branch is deleted.\n- [hard] REQ-03: The scope-validation test comment, the adopt-planning-bracket guide, and the planning-lead breakdown reference describe current behaviour and name no superseded path.\n\n## Notes\n\nConcurrent CLI-friction work also edits `crates/jit/src/commands/template.rs`. Expect to rebase over it; the two changes touch different behaviour.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:core",
+      "component:docs",
+      "satisfies:ae92b6fe/REQ-02",
+      "satisfies:ae92b6fe/REQ-05",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Template application keeps no planning-only bracket branch, and its prose names no superseded path",
+      "contract_refs": [
+        "superseded-test-deletion",
+        "current-prose"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-02",
+        "REQ-05",
+        "REQ-13",
+        "INV-2.5",
+        "DEC-7"
+      ],
+      "terminal": {
+        "consumer_family": "template application",
+        "test_boundary": "template apply tests",
+        "worker_sized_reason": "One error branch, its single test, and three prose sites are removed or reworded.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/template.rs",
+            "crates/jit/tests/fast_docs_templates/template_apply_tests.rs",
+            "crates/jit/tests/cli_query_graph/scope_validation_tests.rs",
+            "docs/how-to/adopt-planning-bracket.md",
+            ".agents/skills/jit-planning-lead/references/breakdown.md"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "removed-surface-guards",
+    "title": "Removed command surfaces leave no stub, hint branch, or absence test",
+    "description": "Two removed inputs still have dedicated code that answers them, and several tests assert that removed commands, routes, flags, and response keys fail or are absent. Removed forms are deleted together with their guards, so the code and tests describe only the current surface.\n\n## Background\n\n- `crates/jit/src/cli.rs` declares a hidden `--divergence` flag on validation, and `crates/jit/src/dispatch/validate.rs` answers it with an error and a hint naming its replacement. `crates/jit/tests/cli_repo_workflow/worktree_cli_tests.rs` exercises it.\n- `ProfileSelectorError::TaggedSelector` (`crates/jit/src/commands/profile.rs`) rejects the retired `id:` and `path:` profile selector tags with a dedicated message. A unit test in `profile.rs` and a test in `crates/jit/tests/cli_repo_workflow/profile_cli_tests.rs` pin it. Without the branch, tagged input reaches the generic selector path; for `id:x` that is a missing-directory error.\n- Tests that assert a removed form fails through generic paths: the superseded positional and `--from` profile surface in `profile_cli_tests.rs`, `crates/jit/tests/cli_issue/removed_commands_tests.rs`, the removed-command check in `crates/jit/tests/fast_docs_templates/schema_tests.rs`, a removed-route test in `crates/server/src/routes.rs`, and the assertion in `crates/jit/tests/cli_issue/recover_command_tests.rs` that the superseded `transactions_recovered` key is absent.\n- A test that asserts a removed form fails is deleted. A current property that such a test solely owns survives in a test named for, and asserting, that property.\n\n## Success Criteria\n\n- [hard] REQ-01: The hidden divergence flag and its handler are gone, and the argument parser rejects the flag with its generic unknown-argument error.\n- [hard] REQ-02: `TaggedSelector` and its branch are gone, and tagged selector input reaches the generic selector path.\n- [hard] REQ-03: The tests listed above that assert a removed command, route, flag, selector form, or response key fails or is absent are deleted.\n- [hard] REQ-04: A current property one of those tests solely owned is asserted by a test named for that property.\n- [hard] REQ-05: No help text, schema output, or error message names the removed flag or the retired selector tags.\n\n## Notes\n\nConcurrent CLI-friction work also edits `crates/jit/src/cli.rs`. Expect to rebase over it; the two changes touch different behaviour.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:cli",
+      "component:server",
+      "component:testing",
+      "satisfies:ae92b6fe/REQ-02",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "The divergence stub, the tagged selector branch, and tests asserting removed surfaces fail are deleted",
+      "contract_refs": [
+        "superseded-test-deletion"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-02",
+        "REQ-13",
+        "INV-2.6",
+        "DEC-5",
+        "DEC-8"
+      ],
+      "terminal": {
+        "consumer_family": "removed command surfaces",
+        "test_boundary": "CLI integration tests",
+        "worker_sized_reason": "Two small branches and a closed list of absence tests are deleted, with an ownership check per test.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/cli.rs",
+            "crates/jit/src/dispatch/validate.rs",
+            "crates/jit/src/commands/profile.rs",
+            "crates/jit/tests/cli_repo_workflow/worktree_cli_tests.rs",
+            "crates/jit/tests/cli_repo_workflow/profile_cli_tests.rs",
+            "crates/jit/tests/cli_issue/removed_commands_tests.rs",
+            "crates/jit/tests/fast_docs_templates/schema_tests.rs",
+            "crates/jit/tests/cli_issue/recover_command_tests.rs",
+            "crates/server/src/routes.rs"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "item-address-guard-tests",
+    "title": "Item-address and binding tests assert current forms only",
+    "description": "Tests in the item-address and drift modules assert that superseded binding and address forms are rejected, and comments in the item modules narrate retired paths. These tests and comments go or are restated as the current property, so the item code describes one address grammar.\n\n## Background\n\n- `crates/jit/src/validation/drift.rs` holds `test_legacy_bare_name_binding_is_rejected` and `test_legacy_colon_form_binding_is_rejected`. The superseded `enforced-by` binding forms fail through the generic unresolved path; no branch exists for them.\n- `crates/jit/src/commands/item.rs` holds `test_show_item_named_project_two_segment_form_is_not_legacy_project` and tests whose comments say a \"legacy kind-agnostic arm is gone\" or a form is \"no longer reserved\". `crates/jit/src/domain/item.rs` and `crates/jit/tests/cli_item_validate/item_cli_tests.rs` carry tests of the same kind. Some of these also own a current property, such as an `@name/<self-id>` address reporting an invalid address.\n- Comments in `commands/item.rs` mention retiring the legacy kind-agnostic path and the legacy project form. `domain/item.rs` states \"no backward-compat layer\" in three places.\n- The repair hint `RepairTarget::IssueSelfId` in `commands/item.rs`, which answers an issue address written without its kind segment, is current error help and stays with its tests.\n- A test that asserts a removed form fails is deleted. A current property that such a test solely owns survives in a test named for, and asserting, that property.\n\n## Success Criteria\n\n- [hard] REQ-01: The two drift binding tests are deleted.\n- [hard] REQ-02: Item tests whose only assertion is that a removed address form or resolver arm is rejected or absent are deleted, and a test that owns a current property carries a name and message stating that property.\n- [hard] REQ-03: Comments and rustdoc in the item command and domain modules describe the current single-form design with no reference to retired paths or a compatibility layer.\n- [hard] REQ-04: The kindless-issue-address repair hint and its tests are unchanged.\n\n## Notes\n\nConcurrent CLI-friction work also edits `crates/jit/src/commands/item.rs`, including the item-address error messages around the repair hint. Expect to rebase over it; the two changes touch different behaviour.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:core",
+      "component:validation",
+      "component:testing",
+      "satisfies:ae92b6fe/REQ-02",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Tests of superseded binding or address forms are deleted, and item-module prose states the current design",
+      "contract_refs": [
+        "superseded-test-deletion",
+        "current-prose"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-02",
+        "REQ-13",
+        "INV-2.4",
+        "DEC-5",
+        "DEC-6"
+      ],
+      "terminal": {
+        "consumer_family": "item address resolution",
+        "test_boundary": "item module unit tests",
+        "worker_sized_reason": "A closed set of tests and comments in two item modules and one drift module changes.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/validation/drift.rs",
+            "crates/jit/src/commands/item.rs",
+            "crates/jit/src/domain/item.rs",
+            "crates/jit/tests/cli_item_validate/item_cli_tests.rs"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "rule-prose-current",
+    "title": "Rule declarations and default rules describe what each rule does today",
+    "description": "Rule declarations and default rules are current mechanism, but their comments describe them as mirroring removed checks, preserving earlier wording, or keeping existing repositories valid. The prose must state what each rule checks today while behaviour and finding messages stay unchanged.\n\n## Background\n\n- `crates/jit/src/repository_state/default_rules.rs` describes the default rules relative to a removed backward-compatibility layer and to checks dropped with it, in its module doc and several rule comments.\n- `crates/jit/src/declarations/rules.rs` has comments that relate declarations to legacy checks and one that says a choice keeps existing repositories valid.\n- A comment near the label-constraint finding in `crates/jit/src/validation/graph.rs` says it preserves the legacy wording.\n- The module doc of `crates/jit/tests/cli_query_graph/label_constraints_tests.rs` refers to the backward-compatibility removal, and an assertion message in `crates/jit/tests/cli_item_validate/validate_cli_rule_tests.rs` refers to legacy flags.\n- Rule definitions, defaults, and finding messages are current behaviour; only prose changes.\n\n## Success Criteria\n\n- [hard] REQ-01: Comments and rustdoc in the default rules, rule declarations, and validation graph describe what each rule checks and why, with no reference to a superseded check, earlier wording, issue history, or existing repositories staying valid.\n- [hard] REQ-02: The label-constraint test module doc and the validate-rule assertion message state the property each checks.\n- [hard] REQ-03: No rule definition, default, or finding message changes, and `jit validate` output for this repository is byte-identical before and after the change.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:validation",
+      "satisfies:ae92b6fe/REQ-10",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Rule and validation prose states each rule's current behaviour, with validation output unchanged",
+      "contract_refs": [
+        "current-prose"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-10",
+        "REQ-13",
+        "OD-3",
+        "INV-1"
+      ],
+      "terminal": {
+        "consumer_family": "rule declaration prose",
+        "test_boundary": "validation output comparison",
+        "worker_sized_reason": "Comment-only edits across three source files and two test files, checked by one output diff.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/repository_state/default_rules.rs",
+            "crates/jit/src/declarations/rules.rs",
+            "crates/jit/src/validation/graph.rs",
+            "crates/jit/tests/cli_query_graph/label_constraints_tests.rs",
+            "crates/jit/tests/cli_item_validate/validate_cli_rule_tests.rs"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "dangling-dependency-fixture-prose",
+    "title": "Dangling dependencies and test fixtures are documented by current behaviour",
+    "description": "The dangling-dependency report and removal of a dependency by its raw stored id are justified in code and docs by legacy data or by issue deletion, and several fixtures and tests describe themselves by superseded behaviour. Both features stay; their prose and tests must rest on current behaviour alone.\n\n## Background\n\n- Issue JSON reports a dependency whose target is not in the store, and a dependency can be removed by its raw stored id. Both exist because a git-versioned store can be edited by hand or damaged by a merge. Issue deletion cascades to dependency edges, so deletion never leaves one dangling.\n- Comments in `crates/jit/src/commands/issue.rs` and `crates/jit/src/output.rs` justify both features by legacy data, and `docs/reference/cli-commands.md` explains a dangling edge as one whose target issue was deleted.\n- A unit test in `commands/issue.rs` builds the dangling state by seeding through storage, a test in `output.rs` builds the response value directly, and `crates/jit/tests/fast_issue/short_hash_tests.rs` hand-edits the stored issue file.\n- `crates/jit/src/commands/test_helpers.rs` documents `setup()`, which runs with lease enforcement `off`, as existing \"for backward compatibility tests\".\n- Names that refer to superseded behaviour: `test_loose_matches_pre_strictness_rule` (`crates/jit/src/validation/strictness.rs`), the `legacy.json` fixture in `crates/jit/src/gate_presets/catalog.rs`, and the `legacy-package` fixture id in `crates/jit/src/profile/wire.rs`.\n- Test wording that describes superseded behaviour: `crates/jit/tests/cli_issue/issue_create_json_contract_test.rs` and `output.rs` call `gates_required` and `gates_status` \"legacy fields\", although they are the current storage names that the issue view presents as `gates`. `crates/jit/tests/cli_issue/issue_create_positional_type_tests.rs` calls the declared `--title` input form legacy. `crates/jit/tests/cli_gate/gate_evaluate_exit_code_test.rs` and `crates/jit/tests/cli_repo_workflow/claim_integration_tests.rs` describe what output formerly contained.\n\n## Success Criteria\n\n- [hard] REQ-01: Code comments and the CLI reference justify the dangling-dependency report and raw-id dependency removal by externally edited or merge-damaged store data alone.\n- [hard] REQ-02: Each test that needs a dangling dependency builds it as an external edit of a stored issue file, or through a harness-level write that bypasses the command layer, with that choice stated in the test's doc comment.\n- [hard] REQ-03: The default executor fixture's documentation states that it runs with lease enforcement off and serves tests that do not exercise enforcement.\n- [hard] REQ-04: The listed test names, fixture filenames, fixture ids, comments, and assertion messages state current properties, and the tests of both declared title input forms and of the `gates` view contract remain.\n- [hard] REQ-05: Command behaviour is unchanged.\n\n## Notes\n\nConcurrent CLI-friction work also edits `crates/jit/src/output.rs`, the dependency commands in `crates/jit/src/commands/issue.rs`, and `docs/reference/cli-commands.md`. Expect to rebase over it; the two changes touch different behaviour.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:core",
+      "component:cli",
+      "component:testing",
+      "component:docs",
+      "satisfies:ae92b6fe/REQ-07",
+      "satisfies:ae92b6fe/REQ-09",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "cargo-ci",
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Dangling-edge prose cites external edits, its tests build the state by external edit, and fixture wording states purpose",
+      "contract_refs": [
+        "current-prose"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-07",
+        "REQ-09",
+        "REQ-13",
+        "OD-2",
+        "INV-1",
+        "INV-2.6",
+        "INV-2.7",
+        "DEC-9"
+      ],
+      "terminal": {
+        "consumer_family": "workspace test fixtures",
+        "test_boundary": "issue command unit tests",
+        "worker_sized_reason": "Prose and test-construction edits with no behaviour change, over a closed list of sites.",
+        "footprint": {
+          "touches": [
+            "crates/jit/src/commands/issue.rs",
+            "crates/jit/src/output.rs",
+            "docs/reference/cli-commands.md",
+            "crates/jit/tests/fast_issue/short_hash_tests.rs",
+            "crates/jit/src/commands/test_helpers.rs",
+            "crates/jit/src/validation/strictness.rs",
+            "crates/jit/src/gate_presets/catalog.rs",
+            "crates/jit/src/profile/wire.rs",
+            "crates/jit/tests/cli_issue/issue_create_json_contract_test.rs",
+            "crates/jit/tests/cli_issue/issue_create_positional_type_tests.rs",
+            "crates/jit/tests/cli_gate/gate_evaluate_exit_code_test.rs",
+            "crates/jit/tests/cli_repo_workflow/claim_integration_tests.rs"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "single-criteria-heading",
+    "title": "Success Criteria is the only criteria heading",
+    "description": "The content standards tell tooling to accept Acceptance Criteria and Definition of Done as criteria headings, two standards scripts do accept them, and 54 stored issues use `## Acceptance Criteria`. `## Success Criteria` becomes the one criteria heading in the standards, the tooling, the docs, and the store.\n\n## Background\n\n- `.jit/reference/content-standards.md` says tooling should accept lowercase `criteria` plus Acceptance Criteria and Definition of Done, and calls them legacy variants. The dogfood profile ships this file from that path as a live asset, so the path is its source.\n- The Rust document parser finds the criteria section by the `success_criteria` slug derived from heading text (`crates/jit/src/document/parser/markdown.rs`, `crates/jit/src/document/parser/xml.rs`) and maps no alternative heading.\n- `.agents/skills/jit-project-lead/scripts/standards-scan.sh` and `standards-fix.sh` both treat `acceptance criteria`, `definition of done`, and a bare `criteria` heading as the criteria section. Their self-tests, `test-standards-scan.sh` and `test-standards-fix.sh`, have no case for these headings.\n- `docs/concepts/core-model.md` lists \"Acceptance criteria\" as a part of an issue and shows an example body headed `## Acceptance Criteria`.\n- This repository's store holds 54 issues headed `## Acceptance Criteria`, 4 of them with lowercase `criteria`, all done. None is a container-label target, carries `[hard] REQ-` markers, or also has `## Success Criteria`.\n\n## Success Criteria\n\n- [hard] REQ-01: The content standards name `## Success Criteria` as the only criteria heading, and the paragraph on alternative headings is gone.\n- [hard] REQ-02: The standards scan and fix scripts recognise the criteria section by the Success Criteria heading alone, under the parser's slug rule, and each self-test has a case showing that an Acceptance Criteria heading does not count as the criteria section.\n- [hard] REQ-03: The core-model concept page names success criteria, and its example uses `## Success Criteria`.\n- [hard] REQ-04: No stored issue in this repository has a criteria heading other than `## Success Criteria`, and each rewritten issue differs from its previous content only in that heading line.\n- [hard] REQ-05: No profile package ships a copy of the content standards that carries the alternative-heading rule.\n- [hard] REQ-06: The store loads, and whole-repository validation passes.\n\n## Notes\n\nStored records are rewritten by one-off tooling kept outside the repository, so no committed script converts stored data. The tooling reproduces the writer's serialization, so record fidelity holds on every rewritten file. Rewritten tracker files land apart from code changes.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:docs",
+      "component:tooling",
+      "satisfies:ae92b6fe/REQ-11",
+      "satisfies:ae92b6fe/REQ-12",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "code-review",
+      "doc-review",
+      "docs-mechanical",
+      "standards-scan-test",
+      "standards-fix-test",
+      "repo-validate"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Content standards, standards scripts, concept docs, and stored issues use only the Success Criteria heading",
+      "contract_refs": [
+        "store-canonical-rewrite",
+        "current-prose"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-11",
+        "REQ-12",
+        "REQ-13",
+        "OD-4",
+        "INV-1",
+        "INV-2.8",
+        "INV-2.9",
+        "INV-7",
+        "DEC-12"
+      ],
+      "terminal": {
+        "consumer_family": "issue criteria heading",
+        "test_boundary": "standards script self-tests",
+        "worker_sized_reason": "One shared heading rule changes in one reference, two scripts with self-tests, one page, and a scripted rewrite.",
+        "footprint": {
+          "touches": [
+            ".jit/reference/content-standards.md",
+            ".agents/skills/jit-project-lead/scripts/standards-scan.sh",
+            ".agents/skills/jit-project-lead/scripts/standards-fix.sh",
+            ".agents/skills/jit-project-lead/scripts/test-standards-scan.sh",
+            ".agents/skills/jit-project-lead/scripts/test-standards-fix.sh",
+            "docs/concepts/core-model.md",
+            ".jit/issues"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "key": "scripts-docs-sweep",
+    "title": "Data-conversion scripts and superseded documentation leave the live tree",
+    "description": "Two one-off timestamp migration scripts, a documented claims-move procedure for a superseded store layout, and a set of documents and comments still describe or perform conversion from superseded shapes. They are deleted, archived, or reworded so the live tree describes current behaviour.\n\n## Background\n\n- `scripts/migrate_timestamps.py` and `scripts/fix_timestamps.py` convert stored issue timestamps. No gate, CI job, or test invokes them.\n- `docs/how-to/separate-store-repository.md` carries an inline `move-claims.sh` procedure that moves claims from `<git-common-dir>/jit/` to `.jit/control/`, a superseded layout, using a shell variable named `legacy`. Charter decision D-30 in `dev/vision/9db27a3a-charter.md` mandates that procedure.\n- `docs/reference/compatibility.md` says data migrations are explicit and idempotent, though no migration exists.\n- Wording that names superseded things: the example label `component:legacy` in `docs/concepts/core-model.md`, the example id `legacy-workflow` in `docs/reference/profiles.md`, \"unknown/deprecated type label\" in `docs/how-to/dependency-management.md` (no deprecated type concept exists), \"deprecated fields present\" in `dev/architecture/core-system-design.md`, migration and git2 notes in `dev/vision/knowledge-management-vision.md`, history wording in `dev/eval/lead-skills-eval-baseline.md` and `dev/TESTING.md`, a cleanup of legacy sidecars in `dev/unowned/studies/perf/session-cost-27ffbd2d.md`, and a comment in `web/src/test/graphNode.ts` about a resolver the web UI stopped carrying.\n- Two documents are superseded as a whole: `dev/architecture/cli-and-mcp-strategy.md`, superseded by charter decision D-23 and indexed in `dev/index.md`, and `dev/unowned/studies/multi-agent-parallelism-analysis.md`, which describes CLI aliases that do not exist. `dev/unowned/archive` holds archived documents.\n\n## Success Criteria\n\n- [hard] REQ-01: Both timestamp scripts are deleted, and no script in the repository converts stored data from a superseded shape.\n- [hard] REQ-02: The separate-store guide carries no procedure for moving claims off the superseded layout, charter decision D-30 mandates no such procedure, and the charter's projected regions are re-rendered.\n- [hard] REQ-03: The compatibility reference states no data-migration policy.\n- [hard] REQ-04: The listed documents, examples, and comment describe current behaviour or use neutral example names, with no occurrence of \"legacy\", \"backward compatibility\", or \"compatibility fallback\".\n- [hard] REQ-05: Both superseded documents live under `dev/unowned/archive`, and their index entries point there or are removed.\n- [hard] REQ-06: Documentation link and mechanical checks pass.\n\n## Notes\n\nREQ-02 assumes the project steward amends D-30, a ruling that is pending. If the ruling keeps the procedure instead, REQ-02 becomes: the guide cites the procedure as a named, versioned migration boundary with a tracked removal condition, per `@/inv/canonical-cutover`, and D-30 is unchanged. No other criterion depends on the ruling.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:docs",
+      "component:tooling",
+      "component:web",
+      "satisfies:ae92b6fe/REQ-06",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "code-review",
+      "doc-review",
+      "docs-mechanical"
+    ],
+    "depends_on": [],
+    "planning": {
+      "outcome": "Timestamp scripts and the claims-move procedure are deleted while remaining docs describe current behaviour",
+      "contract_refs": [
+        "current-prose"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-06",
+        "REQ-13",
+        "INV-2.8",
+        "INV-2.9",
+        "INV-2.11",
+        "DEC-10"
+      ],
+      "terminal": {
+        "consumer_family": "repository documentation",
+        "test_boundary": "documentation mechanical checks",
+        "worker_sized_reason": "Deletions, two archive moves, and wording edits over a closed list of documents with no code behaviour.",
+        "footprint": {
+          "touches": [
+            "scripts/migrate_timestamps.py",
+            "scripts/fix_timestamps.py",
+            "docs/how-to/separate-store-repository.md",
+            "dev/vision/9db27a3a-charter.md",
+            "docs/reference/compatibility.md",
+            "docs/concepts/core-model.md",
+            "docs/reference/profiles.md",
+            "docs/how-to/dependency-management.md",
+            "dev/architecture/core-system-design.md",
+            "dev/vision/knowledge-management-vision.md",
+            "dev/eval/lead-skills-eval-baseline.md",
+            "dev/TESTING.md",
+            "dev/unowned/studies/perf/session-cost-27ffbd2d.md",
+            "web/src/test/graphNode.ts",
+            "dev/architecture/cli-and-mcp-strategy.md",
+            "dev/unowned/studies/multi-agent-parallelism-analysis.md",
+            "dev/index.md",
+            "dev/unowned/archive"
+          ],
+          "uncertainty": "Whether the D-30 amendment changes its projected title, and so the generated charter regions in CLAUDE.md and AGENTS.md, depends on the steward ruling."
+        }
+      }
+    }
+  },
+  {
+    "key": "cutover-audit",
+    "title": "Canonical-cutover audit records each site's final disposition",
+    "description": "The canonical cutover removes accepted, tested, and documented superseded representations across the repository. An audit document records each site with its final disposition, the methods that found the sites, and every remaining occurrence of the cutover's watch words, checked against the merged result.\n\n## Background\n\n- The cutover's investigation (`.jit/docs/ae92b6fe-canonical-cutover/investigation.md`) inventories each site found before the work, with a proposed disposition and the method that found it: keyword sweep, serde-structure reading, parsing branches that accept two forms, a test-name and fixture sweep, web UI types read against the serializers, and a data scan of this repository's store.\n- The seed findings of the cutover are the two timestamp migration scripts, the superseded-shape tests in `crates/jit/src/domain/types.rs` and `crates/jit/src/storage/gate_runs.rs`, the full-id container-label test in `crates/jit/src/validation/graph.rs`, the planning-only bracket branch in `crates/jit/src/commands/template.rs`, and the backward-compatibility fixture wording in `crates/jit/src/commands/test_helpers.rs`.\n- Archived documents, excluded from the word sweep, are this repository's tracker store (issue descriptions in `.jit/issues`, issue documents under `.jit/docs`, `.jit/gate-runs`, and the append-only `.jit/events.jsonl`), `dev/unowned/archive`, and the raw logs in `dev/benchmarks`. Git history and the changelog are excluded as well.\n\n## Success Criteria\n\n- [hard] REQ-01: `.jit/docs/ae92b6fe-canonical-cutover/audit.md` lists each site in the Rust workspace, web UI, scripts, gate prompts, profile packages, and documentation that accepted, tested, or described a superseded representation, with its final disposition and the change that delivered it, and it covers each seed finding.\n- [hard] REQ-02: The audit states each method used and names the sites that methods other than the keyword sweep found.\n- [hard] REQ-03: The sweep for \"legacy\", \"backward compatibility\", and \"compatibility fallback\", re-run on the merged result outside the excluded classes, finds only occurrences that name a current, documented concept, and the audit lists each one with its reason.\n- [hard] REQ-04: A store scan on the merged result finds no issue, gate-run record, document reference, or criteria heading in a superseded shape, and the audit records the scan's counts.\n- [hard] REQ-05: The store loads, and whole-repository validation passes on the merged result.\n",
+    "type": "task",
+    "priority": "normal",
+    "labels": [
+      "epic:canonical-cutover",
+      "milestone:v1.1",
+      "per:@/inv/canonical-cutover",
+      "component:docs",
+      "component:testing",
+      "satisfies:ae92b6fe/REQ-01",
+      "satisfies:ae92b6fe/REQ-12",
+      "satisfies:ae92b6fe/REQ-13"
+    ],
+    "gates": [
+      "doc-review",
+      "docs-mechanical",
+      "repo-validate"
+    ],
+    "depends_on": [
+      "issue-record-absence-meanings",
+      "unstructured-gate-run-wording",
+      "container-label-short-id",
+      "template-bracket-branch-removal",
+      "removed-surface-guards",
+      "item-address-guard-tests",
+      "rule-prose-current",
+      "dangling-dependency-fixture-prose",
+      "single-criteria-heading",
+      "scripts-docs-sweep"
+    ],
+    "planning": {
+      "outcome": "An audit document lists each superseded-representation site with its disposition, methods, and remaining word occurrences",
+      "contract_refs": [
+        "superseded-test-deletion",
+        "current-absence-docs",
+        "store-canonical-rewrite",
+        "current-prose",
+        "short-id-container-match"
+      ],
+      "produces_contracts": [],
+      "source_refs": [
+        "REQ-01",
+        "REQ-12",
+        "REQ-13",
+        "INV-1",
+        "INV-2.10",
+        "INV-2.11",
+        "DEC-11"
+      ],
+      "terminal": {
+        "consumer_family": "cutover audit record",
+        "test_boundary": "repository sweep on the merged result",
+        "worker_sized_reason": "One document assembled from the investigation and the merged tree, verified by two scans and one validation run.",
+        "footprint": {
+          "creates": [
+            ".jit/docs/ae92b6fe-canonical-cutover/audit.md"
+          ]
+        }
+      }
+    }
+  }
+]
