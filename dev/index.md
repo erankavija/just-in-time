@@ -6,7 +6,7 @@ Development documentation for Just-In-Time (JIT), written for contributors worki
 
 **Product documentation** — [docs/index.md](../docs/index.md). What JIT is and how to use it, for adopters.
 
-**Development documentation** — this directory (`dev/`). How JIT is built: architecture, evaluation, vision, testing, authoring conventions, and benchmarks. [unowned/](unowned/) keeps the studies, sessions, and records that no issue owns.
+**Development documentation** — this directory (`dev/`). How JIT is built: architecture, evaluation, vision, testing, authoring conventions, and benchmarks. [unowned/](unowned/) keeps the studies, sessions, and records that no issue owns. [tasks/](tasks/) keeps drafts of work that has no issue yet.
 
 **Issue documents** — each issue's plans, investigations, handoffs, and reports live in the directory it owns under `.jit/docs/`, whatever its state.
 

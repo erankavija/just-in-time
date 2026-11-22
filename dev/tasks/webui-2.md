@@ -1,0 +1,157 @@
+# Web UI 2.0
+
+Draft task. It collects the design direction, mockups, and evidence for a
+rebuilt web UI. It becomes a jit issue once the open questions below are
+answered.
+
+## Goal
+
+The web UI is a read-only, live viewer of a jit store for a human. It answers
+three questions at a glance: what happened and when, what is open and what
+blocks it, and what the work produced.
+
+## Principles
+
+- **Artifact display is first-class.** Result graphs, tables, and closeout
+  presentations are as prominent as issue text. An issue or epic that has
+  artifacts opens on them.
+- **Simple and hackable.** A contributor can add a view or a renderer by
+  reading one small module and copying its shape. Each view is a plain function
+  of the data the server returns.
+- **Read-only with live updates.** Mutations stay with the CLI
+  (`@/charter/D-23`).
+- **Domain-agnostic** (`@/inv/domain-agnostic`). The viewer knows files, issue
+  types, and labels as the repository declares them. It has no knowledge of any
+  adopter's subject matter.
+- **Time for the past, dependencies for the future.** Closed work is laid out
+  on a real time axis. Open work is laid out by dependency.
+
+## Mockups
+
+Canvas: <https://claude.ai/artifact/8UnrGyRqeayb4kaiYSEhRq> (private to the
+owner). Each screen is drawn from real tracker data, once from this repository
+and once from gf2.
+
+### Three display styles
+
+1. **Timeline.** A weekly completions histogram over the whole history with a
+   draggable range window. Below it, one lane per epic with a mark per day
+   sized by issues closed. A "Now" column lists open work.
+2. **Epic in time.** One epic's issues as bars from claim to close on a real
+   clock, with dependencies drawn as lines between bars. A long line is waiting
+   time. The detail pane shows an issue's created, ready, claimed, gate, and
+   done times.
+3. **Open-work graph.** The dependency DAG limited to unfinished issues. Closed
+   dependencies fold into a count on each card.
+
+### Two artifact screens
+
+4. **Simulation results on the issue.** The issue opens on a Results tab. A
+   stored CSV is plotted with its reference point, its rows sit under the plot,
+   and the stored figure sits beside it.
+5. **Epic closeout.** The epic gets a Closeout tab holding its presentation
+   inline, with full-screen and new-tab controls, an outline, the figures, and
+   result tables.
+
+## Evidence
+
+Measured on 2026-11-22.
+
+### Current web UI
+
+- The dependency-rank graph is unreadable at this repository's size (2023
+  issues, 3177 edges). Fit-view draws nodes about 10 px wide.
+- The graph shows history: 1853 issues are done and 12 are open. Nothing makes
+  open work stand out.
+- `/api/graph` nodes carry no timestamps. Issue files have `created_at`,
+  `first_ready_at`, `claimed_at`, `done_at`, and per-gate `updated_at`.
+- A selected issue or document has no URL.
+- The page refetches the 1.37 MB graph once per second, following the change
+  event stream. The cause of the per-second events is unconfirmed.
+- Search in the UI showed "Searching… 0 results" for about nine seconds while
+  the API answered the same query in 0.1 s.
+- The footer shows `api: localhost:3000` on any port.
+
+### Artifact display today
+
+- Documents open in a modal about 730 px wide, from a list at the bottom of the
+  issue detail pane.
+- The renderer registry covers HTML (sandboxed iframe), images, CSV, markdown,
+  and text/code.
+- The CSV table parses `#` comment lines as data rows.
+- A reveal.js closeout talk renders correctly through `/api/raw/…`, relative
+  assets included.
+- Nothing plots a CSV. An epic has no view that gathers its artifacts.
+
+### gf2 as a second data set
+
+gf2 has 1451 issues with 183 open.
+
+- The timeline lanes hold. The "Now" column needs counts per epic, because 24
+  in-progress and 98 ready issues do not fit as cards.
+- The open-work graph needs a rollup: 183 cards become 21 epic and milestone
+  groups with 24 lines between them. 151 of the 188 dependencies between open
+  issues stay inside one group, so the expanded view of a group carries most of
+  the value. That view is not drawn yet.
+- 300 issues have neither `claimed_at` nor `done_at`, and 52 are done with no
+  `claimed_at`. The time views need a fallback for a bar with no start.
+- Claim-to-done runs from a median of 2.2 hours to 1339 hours. The epic view
+  needs a zoomable axis and a minimum bar width.
+- 24 open issues carry no epic label.
+- gf2 removed its result figures and closeout talks from the code tree. No gf2
+  issue links a PNG, SVG, or HTML file today.
+
+## Decisions
+
+- **Artifacts live in the store.** Result graphs and closeout presentations are
+  kept under the issue's document directory in the store, where they survive
+  code-tree cleanups and resolve from every checkout.
+- **v1.0 is unaffected.** This work is post-1.0.
+
+## Proposed shape
+
+These are proposals for the planning pass.
+
+- **Server.** One process per repository. Responses use the CLI's `--json`
+  shapes plus a change notification (`@/charter/D-20`). Issue timestamps reach
+  the views through those shapes.
+- **Views.** Timeline, epic in time, and open-work graph are three views over
+  one loaded data set. Each has a URL, as does a selected issue and an opened
+  artifact.
+- **Renderer registry.** One small table maps a file type to a renderer. A new
+  artifact type is one entry and one component.
+- **Plot sidecar.** A CSV becomes a plot through a small file stored next to
+  it, naming the columns, axis scales, and reference points. The viewer stays
+  domain-agnostic and an adopter changes a plot by editing a text file.
+- **Closeout marking.** An epic's Closeout tab gathers the documents whose
+  `doc_type` marks them as closeout material.
+- **Worktrees.** With a separate store (`@/charter/D-28`, `@/charter/D-30`) the
+  viewer shows which checkout holds each claim from the one data root.
+
+## Open questions
+
+1. Does the open-work graph always open rolled up to epics, or switch on a
+   size threshold? The mockup author's recommendation is always rolled up, with
+   expansion on selection.
+2. What is the plot sidecar's format, and where is it declared?
+3. Which `doc_type` values mark closeout material, and does the repository
+   declare them?
+4. How do the time views draw an issue with no `claimed_at`?
+5. Where do issues without an epic appear in the timeline and the rollup?
+6. Does the viewer rebuild on the current stack (React, React Flow, dagre), or
+   on something smaller? "Hackable" needs a measurable bound, such as a
+   dependency count or a lines-per-view budget.
+7. Does epic `13c69884` (Interactive Web UI, mutations through the web) get
+   rejected in favour of this task? The steward recommended that; the owner has
+   not ruled.
+8. How far do the server's response shapes differ from the CLI's today?
+9. What drives the per-second change events, and what refresh granularity do
+   live updates need?
+
+## Not drawn yet
+
+- The expanded view of one group in the open-work graph.
+- The "Around one issue" and "One epic" scopes of the graph.
+- Overlaying several result curves on one plot.
+- Light theme.
+- Behaviour at phone width.
