@@ -1,7 +1,7 @@
 {
   "epic_id": "a03fc676-bc7b-4c7c-8625-1d3f2fcc7bdc",
   "epic_short_id": "a03fc676",
-  "current_wave": 2,
+  "current_wave": 3,
   "sequencing_note": "gate, issue, dep and batch tasks all edit crates/jit/src/cli.rs, output.rs and docs/reference/cli-commands.md, so they run in sequence; the item task overlaps only the dep task (errors.rs).",
   "waves": [
     {
@@ -30,7 +30,7 @@
           "id": "27edc1be-7f78-4f01-96c2-145eb3c7757c",
           "short_id": "27edc1be",
           "title": "Dependency add keeps the graph reduced and reports the edges it removes",
-          "status": "rework",
+          "status": "done",
           "worker": "claude opus: produces edge-write-rule contract"
         }
       ]
@@ -42,7 +42,7 @@
           "id": "f84a2163-6151-499a-9ce0-9767e166fc53",
           "short_id": "f84a2163",
           "title": "Issue show and issue status keep one JSON shape for any id count",
-          "status": "pending",
+          "status": "in_progress",
           "worker": "codex gpt-6-luna xhigh: well-specified"
         }
       ]
