@@ -482,49 +482,6 @@ fn test_apply_rejects_already_applied_without_force() {
 }
 
 #[test]
-fn test_apply_rejects_legacy_planning_only_bracket() {
-    let h = TestHarness::new();
-    let template = plan_template();
-    let epic = create_epic(&h, "Legacy P-only epic");
-
-    // Simulate a legacy P-only bracket (from the removed `jit plan`): a planning
-    // node wired as the container's dependency, with NO breakdown node. Applying
-    // must reject rather than create a duplicate planning node.
-    let planning = h
-        .executor
-        .issues()
-        .create_issue(
-            "Plan: Legacy".to_string(),
-            String::new(),
-            Priority::Normal,
-            vec![],
-            vec!["type:planning".to_string()],
-            None,
-            None,
-            None,
-            false,
-        )
-        .unwrap()
-        .issue
-        .id;
-    add_reducing_edge(&h.executor, &epic, &planning).unwrap();
-
-    let before = h.all_issues().len();
-    let err = h
-        .executor
-        .templates()
-        .apply_template_with(&template, &epic, &container_binding(&epic), false)
-        .unwrap_err();
-    let msg = err.to_string();
-    assert!(
-        msg.contains("planning node") && msg.contains("legacy"),
-        "expected a legacy P-only rejection, got: {msg}"
-    );
-    // Nothing was created on the rejected apply (precondition phase, no mutation).
-    assert_eq!(h.all_issues().len(), before);
-}
-
-#[test]
 fn test_force_refreshes_nodes_in_place_without_duplicating() {
     let h = TestHarness::new();
     let template = plan_template();

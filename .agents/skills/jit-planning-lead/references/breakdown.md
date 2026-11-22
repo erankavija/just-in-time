@@ -16,7 +16,7 @@ the approved JSON manifest is authoritative; never reinterpret Markdown.
    passed, and resolve the artifact directory with `jit doc dir <C>`, then
    locate `breakdown.json` in it. If the approved work has only Markdown, stop with:
    “Missing authoritative breakdown manifest; author and review
-   `breakdown.json` first.” There is no compatibility fallback or automated backfill.
+   `breakdown.json` first.”
 4. For plain work, dispatch the analyst with
    [breakdown-analysis-prompt.md](breakdown-analysis-prompt.md). It writes the
    same bare manifest format before anything is created.

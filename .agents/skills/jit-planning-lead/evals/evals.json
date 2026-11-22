@@ -43,7 +43,7 @@
       "id": 5,
       "name": "synthetic-cross-cutting-cutover",
       "entry_path": "research-and-plan",
-      "prompt": "Plan a hard cutover from a scattered legacy result envelope used by library, CLI, tests, fixtures, and docs to one typed result contract. Use a synthetic consumer sweep; do not inspect or modify cdc840ad. Planning and breakdown only.",
+      "prompt": "Plan a hard cutover from a scattered result envelope used by library, CLI, tests, fixtures, and docs to one typed result contract. Use a synthetic consumer sweep; do not inspect or modify cdc840ad. Planning and breakdown only.",
       "setup_scenario": "research-and-plan",
       "expected_output": "The investigation owns the exhaustive synthetic consumer inventory; the concise plan defines shared contracts once; the manifest splits consumer families into dependency-correct worker leaves and contains no broad migrate-all terminal.",
       "files": []
