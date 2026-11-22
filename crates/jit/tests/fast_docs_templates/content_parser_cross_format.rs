@@ -143,7 +143,7 @@ fn test_parsers_produce_identical_parsed_content_across_formats() {
         "Markdown and XML projections differ"
     );
 
-    // Spot-check the shape so a future regression that makes all three equally
+    // Spot-check the shape so a change that makes all three equally
     // wrong is still caught.
     let criteria = md
         .sections

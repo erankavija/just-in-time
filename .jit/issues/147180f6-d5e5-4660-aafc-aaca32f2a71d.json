@@ -8,6 +8,7 @@
   ],
   "description": "The epic's holistic review found tests that still assert a removed field, key, or path is rejected or absent, and comments that narrate superseded representations. The audit does not list these sites. Under the owner's ruling, every test that describes or pins any variant of a superseded representation is deleted.\n\n## Background\n\n- Holistic-review findings on ae92b6fe:\n  - `crates/jit/src/declarations/gates.rs` tests reject the removed `auto` and `example_integration` gate fields.\n  - `crates/jit/src/profile/wire.rs` tests assert rejection of the superseded `jit` field.\n  - `crates/jit/src/output.rs` JSON serialization tests assert absence of removed wrapper fields.\n  - `crates/jit/src/commands/profile.rs` guidance tests enumerate and exclude three removed coordination configuration keys.\n  - `crates/jit/tests/fast_rules/project_render_harness_tests.rs` asserts absence of the superseded implicit projection target path.\n  - Comments in `crates/jit/src/repository_state/rule_serialize.rs` and elsewhere narrate superseded rule representations, removed validation checks, and the former JSON wrapper.\n- The audit's sweep missed these because they name the removed form directly, not through a watch word. The same shape can occur elsewhere: a negative assertion naming a removed field, key, flag, command, path, or wrapper.\n- A test whose only property is the rejection or absence of a removed form is deleted. When a test also owns a current property, only the removed-form assertion goes. A current rejection that does not depend on the removed form's name stays: for example, unknown-field rejection proved with a neutral name.\n\n## Success Criteria\n\n- [hard] REQ-01: The workspace has no test assertion that names a removed field, key, flag, command, path, or wrapper in order to assert its rejection or absence. This covers the five sites above and every further site a sweep for that shape finds.\n- [hard] REQ-02: A current property one of the removed assertions solely owned survives in exactly one test that asserts it without naming a removed form.\n- [hard] REQ-03: Comments and rustdoc in the workspace describe current behaviour, with no narration of superseded rule representations, removed validation checks, or the former JSON wrapper.\n- [hard] REQ-04: `.jit/docs/ae92b6fe-canonical-cutover/audit.md` lists each site this task changed, with its disposition, and states the method that found it.\n",
   "documents": [],
+  "done_at": "2026-11-22T21:38:44.389660581Z",
   "first_ready_at": "2026-11-22T19:43:13.408854038Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,32 @@
     "doc-review",
     "docs-mechanical"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "ed3e60e4-e05e-46aa-ae80-863e34be4d13",
+      "status": "passed",
+      "updated_at": "2026-11-22T21:34:28.493416849Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "6bb3c072-f284-4210-9c62-b2d87a7bdce2",
+      "status": "passed",
+      "updated_at": "2026-11-22T21:38:44.283472359Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "9b6be84c-99f0-409e-8182-ddda28b42729",
+      "status": "passed",
+      "updated_at": "2026-11-22T21:40:14.973208785Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "1bf777ec-0e4c-495e-87da-2f7aa43eff3c",
+      "status": "passed",
+      "updated_at": "2026-11-22T21:34:29.600020132Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "147180f6-d5e5-4660-aafc-aaca32f2a71d",
   "labels": [
     "epic:canonical-cutover",
@@ -28,7 +54,7 @@
     "type:task"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Remaining removed-form test assertions and history comments are deleted",
-  "updated_at": "2026-11-22T19:43:18.056859510Z"
+  "updated_at": "2026-11-22T21:40:14.973208785Z"
 }

@@ -924,8 +924,7 @@ pub(super) fn finalize_delta(
     }
 
     // Pass 2c: issue deletions remove the captured record and move membership in
-    // the same delta. Absence is an error, matching the old delete command
-    // contract without turning this into an idempotent or implicit operation.
+    // the same delta.
     for intent in intents {
         if let MutationIntent::DeleteIssue { issue_id } = intent {
             captured_issue(image, issue_id)?

@@ -302,12 +302,8 @@ fn test_jit_data_dir_override_takes_precedence_over_ancestor_discovery() {
 }
 
 // ---------------------------------------------------------------------------
-// Regression: a bare `.jit` (no index.json) in a shared ancestor — e.g. stray
-// litter under a persistent CI temp root — must not be bound. Before discovery
-// required an initialized repo, the upward walk resolved to such a directory
-// and `jit` failed with GenericError (exit 1, "missing index.json") instead of
-// the correct NotFound (exit 3). The `.git` marker bounds the walk within the
-// fixture so the assertion is independent of the real filesystem above it.
+// A bare `.jit` directory without an index is skipped during repository
+// discovery. The `.git` marker bounds the walk within this fixture.
 // ---------------------------------------------------------------------------
 
 #[test]

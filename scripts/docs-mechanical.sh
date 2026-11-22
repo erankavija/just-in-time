@@ -23,7 +23,7 @@ set -uo pipefail
 # it. The link and citation checks therefore reach the canonical pages whatever
 # footprint a caller supplies.
 #
-# Exit codes (child semantics are preserved, exit 2 dominates — F4):
+# Exit codes (child semantics are preserved, exit 2 dominates):
 #   0 — every check passed
 #   1 — one or more checks reported genuine findings (child exit 1) and no
 #       check hit an environment error

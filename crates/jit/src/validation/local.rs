@@ -92,8 +92,8 @@ impl LocalEvaluation {
     ///
     /// Strictness modulates ONLY the block/allow decision ([`blocking_rules`],
     /// [`is_blocking`], [`warnings`], [`rejection_message`]); it never alters the
-    /// findings themselves. [`Strictness::Loose`] leaves the
-    /// pre-strictness behavior unchanged.
+    /// findings themselves. [`Strictness::Loose`] blocks on enforced errors
+    /// alone.
     ///
     /// [`blocking_rules`]: LocalEvaluation::blocking_rules
     /// [`is_blocking`]: LocalEvaluation::is_blocking
@@ -466,7 +466,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
         assert!(!loose.is_blocking(), "loose must not block a warning");
         assert_eq!(loose.warnings().len(), 1);
 
-        // Strict: the same warning now BLOCKS and is no longer a warning.
         let strict = evaluate_local(&issue, &rules, ContentFormat::Markdown)
             .unwrap()
             .with_strictness(Strictness::Strict);

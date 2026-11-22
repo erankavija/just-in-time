@@ -57,13 +57,11 @@ fn write_bundle(cli: &JitCli, gates: &[&str]) {
 fn applied_gates(cli: &JitCli) -> Vec<String> {
     let epic = super::create_epic(cli, "Bundled epic");
     let applied = cli.run_json(["apply", "bundled", &epic]).unwrap();
-    let data = applied.get("data").unwrap_or(&applied);
-    let breakdown = data["created_node_ids_by_role"]["breakdown"]
+    let breakdown = applied["created_node_ids_by_role"]["breakdown"]
         .as_str()
         .unwrap()
         .to_owned();
     let issue = cli.run_json(["issue", "show", &breakdown]).unwrap();
-    let issue = issue.get("data").unwrap_or(&issue);
     issue["gates"]
         .as_array()
         .unwrap()

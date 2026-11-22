@@ -173,7 +173,7 @@ fn test_issue_creates_on_two_branches_merge_without_an_index_conflict() {
 
 #[test]
 fn test_deletion_requires_env_var() {
-    // Phase 3: Deletion in main worktree requires JIT_ALLOW_DELETION=1 to discourage deletion
+    // Deletion in main worktree requires JIT_ALLOW_DELETION=1 to discourage deletion
     let cli = JitCli::initialised().unwrap();
     cli.init_git().unwrap().commit("Initial commit").unwrap();
     let issue_id = cli.create_issue(["-t", "Test", "-d", "desc"]).unwrap();

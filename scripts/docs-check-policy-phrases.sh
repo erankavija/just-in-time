@@ -5,8 +5,7 @@ set -euo pipefail
 #
 # The manifest checks load-bearing wording and current prose constraints in
 # contributor instructions, review prompts and documentation. Its `forbid`
-# entries enforce current wording conventions; it does not catalog removed
-# rules or forms.
+# entries enforce current wording conventions.
 #
 # Usage:
 #   docs-check-policy-phrases.sh [MANIFEST]   (no footprint: targets are

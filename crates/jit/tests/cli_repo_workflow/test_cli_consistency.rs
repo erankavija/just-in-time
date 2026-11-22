@@ -1,6 +1,4 @@
-//! TDD tests for CLI consistency improvements
-//!
-//! These tests define the expected behavior for consistent CLI:
+//! CLI consistency tests:
 //! 1. All commands support --json flag for machine-readable output
 //! 2. Consistent argument order (ID first, then flags)
 //! 3. Predictable output format

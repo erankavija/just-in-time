@@ -1,12 +1,10 @@
-//! Plan-before-fan-out **bracket** demonstration for the RESEARCH example ruleset
-//! (epic `2fbd2a82`, task T8, design D11).
+//! Plan-before-fan-out **bracket** demonstration for the RESEARCH example ruleset.
 //!
-//! These tests live in their own file (NOT `example_rulesets_tests.rs`, which a
-//! sibling task also edits) and prove the bracket works on a NON-SOFTWARE
+//! These tests prove the bracket works on a NON-SOFTWARE
 //! hierarchy: the breakable container here is a research `goal`, NOT an `epic`.
 //! There is no software container type anywhere in the research example — only
 //! research methodology vocabulary plus the two function-typed bracket nodes
-//! (`planning` / `breakdown`). This is the agnosticism proof of D11: the SAME
+//! (`planning` / `breakdown`). The SAME
 //! engine drives the SDD bracket (`sdd_bracket_tests.rs`) and this research one,
 //! reading the breakable/bracket type names from each example's config.
 //!
@@ -20,11 +18,11 @@
 //!   * `child-type-exclude = ["planning", "breakdown"]` drops the bracket nodes
 //!     from coverage candidates AND halts the transitive walk at them, so the
 //!     coverage tally is exactly the experiment interior between `C` and `B`;
-//!   * the existing **closure** rule (`child-state = "done"`) is untouched in
-//!     semantics (only the same no-op-in-a-plain-goal `child-type-exclude` added).
+//!   * the **closure** rule (`child-state = "done"`) carries the same
+//!     `child-type-exclude`, a no-op in a plain goal.
 //!
-//! The bracket spine modeled here mirrors the design doc
-//! (`dev/archive/2fbd2a82-planning-bracket/active/planning-bracket-design.md`):
+//! The bracket spine modeled here is the one
+//! `docs/concepts/planning-bracket.md` describes:
 //!
 //! ```text
 //!   C(goal) ──dep→ experiment ──dep→ B(type:breakdown) ──dep→ P(type:planning)

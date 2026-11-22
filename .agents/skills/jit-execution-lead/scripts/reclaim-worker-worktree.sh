@@ -132,7 +132,7 @@ for sid in "$@"; do
         mkdir -p "$pool/$name"
         # Newest file wins so a stale harvest never clobbers fresher artifacts.
         # Both branches replace the destination file, leaving any hardlink
-        # sibling of the old file untouched.
+        # sibling file untouched.
         if command -v rsync > /dev/null; then
             rsync -a --update --exclude='incremental/' "$src/" "$pool/$name/"
         else

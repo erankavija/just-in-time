@@ -1,4 +1,4 @@
-//! Tests for label-based query functionality (Phase 1.4)
+//! Tests for label-based query functionality
 
 use jit::commands::test_helpers::memory_executor;
 use jit::domain::identity::IssueId;

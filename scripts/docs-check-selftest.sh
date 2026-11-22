@@ -2,7 +2,7 @@
 # NB: NOT `set -e` — this harness inspects child exit codes on purpose.
 set -uo pipefail
 
-# docs-check-selftest — durable, re-runnable regression evidence for the
+# docs-check-selftest — durable, re-runnable tests for the
 # documentation mechanical checkers and their orchestrator.
 #
 # For EACH checker it proves both required behaviours:
@@ -239,19 +239,19 @@ write_canonical_fixture
 run_canonical
 assert_rc 0 $? "canonical: home states a live, unique, navigable fact"
 
-# Defect: the home no longer states the fact it owns.
+# Defect: the home omits the fact it owns.
 printf '# Home\n\n## Section\n\nNothing to run here.\n' >"$canon/pages/home.md"
 run_canonical
 assert_rc 1 $? "canonical: home that stopped stating its fact is a finding"
 
-# Defect: the declared anchor no longer resolves.
+# Defect: the declared anchor does not resolve.
 write_canonical_fixture
 # shellcheck disable=SC2016  # Markdown backticks are literal fixture content.
 printf '# Home\n\n## Renamed\n\nRun `deploy --now` to publish.\n' >"$canon/pages/home.md"
 run_canonical
 assert_rc 1 $? "canonical: home whose declared anchor is gone is a finding"
 
-# Defect: the automation no longer carries what the home states.
+# Defect: the automation does not carry what the home states.
 write_canonical_fixture
 printf 'steps:\n  - run: something-else\n' >"$canon/automation.yml"
 run_canonical
@@ -348,7 +348,7 @@ if git clone --local --no-hardlinks --quiet . "$clone" 2>/dev/null; then
   # Run both projection assertions in a subshell rooted at the clone.
   (
     cd "$clone" || exit 3
-    # This untouched clone is the end-to-end regression for the entrypoint's
+    # This untouched clone is the end-to-end test for the entrypoint's
     # bare default, including all three real child checkers.
     "$mechanical" >/dev/null 2>&1
     echo "$?" >"$scratch/rc_mechanical_bare"
@@ -526,7 +526,7 @@ printf '[[gates]]\nkey = "fixture"\n\n  [gates.checker.env]\n  AGENT = "reviewer
 run_phrases
 assert_rc 1 $? "phrases: a configured value that dropped its literal is a finding"
 
-# Defect: the selector no longer resolves — the declaration it named is gone.
+# Defect: the selector names no declaration.
 write_phrase_fixture
 printf '[[gates]]\nkey = "other"\n' >"$ph/registry.toml"
 run_phrases

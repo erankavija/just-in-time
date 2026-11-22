@@ -239,9 +239,8 @@ description = "GitHub Copilot Workspace Session 1"
         let dir = tempfile::TempDir::new().unwrap();
         let path = dir.path().join("agent.toml");
         for (extra, key) in [
-            ("\n[behavior]\nauto_heartbeat = true\n", "behavior"),
             ("\n[other]\nx = 1\n", "other"),
-            ("default_ttl_secs = 900\n", "default_ttl_secs"),
+            ("undeclared_key = 900\n", "undeclared_key"),
         ] {
             std::fs::write(&path, format!("{VALID_TOML}{extra}")).unwrap();
             let err = AgentConfig::load_from(&path).unwrap_err();

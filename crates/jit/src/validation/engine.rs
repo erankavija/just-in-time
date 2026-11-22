@@ -33,11 +33,11 @@
 //! keywords are treated as annotations — the `jsonschema` 0.46 default — and
 //! schemas using them validate without error (graceful degradation). To attach
 //! domain-specific behavior, register a keyword via
-//! [`SchemaEngine::with_keyword`] (task 33f23ec7); the supplied [`Keyword`]
+//! [`SchemaEngine::with_keyword`]; the supplied [`Keyword`]
 //! factory is threaded into the `options()` builder on every compile. Keywords
 //! are fixed for the engine instance, so the schema-identity cache key stays
-//! correct. See the `test_degradation_x_jit_keyword_validates_under_standard_validator`
-//! regression guard.
+//! correct. The `test_degradation_x_jit_keyword_validates_under_standard_validator`
+//! test checks the standard validator's handling of unknown keywords.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -154,7 +154,7 @@ impl SchemaEngine {
 
     /// Register an `x-jit-*` custom keyword, returning the engine for chaining.
     ///
-    /// This is the engine's extension point (DR §5.3, task 33f23ec7). The
+    /// This is the engine's extension point (DR §5.3). The
     /// `factory` is threaded into the `jsonschema` `options()` builder via
     /// [`jsonschema::ValidationOptions::with_keyword`] every time the engine
     /// compiles a schema, so any schema referencing `name` is validated by the
@@ -165,7 +165,7 @@ impl SchemaEngine {
     ///
     /// The default [`SchemaEngine::new`] registers no keywords and behaves as a
     /// standard validator; unknown `x-jit-*` keywords then degrade to annotations
-    /// (see the degradation regression test).
+    /// (see the degradation test).
     ///
     /// By convention `name` should start with `x-jit-`, but no naming check is
     /// imposed here — `jsonschema` accepts any keyword name.
@@ -209,7 +209,7 @@ impl SchemaEngine {
     /// )
     /// .unwrap();
     ///
-    /// // An empty title now violates the registered keyword.
+    /// // An empty title violates the registered keyword.
     /// let bad = serde_json::json!({ "title": "" });
     /// assert_eq!(engine.validate(&set.rules[0], &bad).unwrap().len(), 1);
     /// // A non-empty title passes.
@@ -230,10 +230,8 @@ impl SchemaEngine {
             + 'static,
     {
         self.keywords.push((name.into(), Arc::new(factory)));
-        // Registering a keyword changes how schemas compile, so any validators
-        // already cached under the previous keyword set are now stale. Clear the
-        // cache so subsequent validations recompile with the full keyword set —
-        // this keeps a warmed engine correct, not just a freshly-built one.
+        // Validators compiled without this keyword cannot validate against the
+        // expanded keyword set, so subsequent calls must compile them again.
         self.cache.borrow_mut().clear();
         self
     }
@@ -705,8 +703,8 @@ fn unescape_pointer_token(token: &str) -> String {
 /// while ordinary regex syntax (including `\s`, `\d`, character classes) is left
 /// untouched (CC-4 point 3).
 ///
-/// The fix targets the failure mode where a `pattern` keyword's source text
-/// contains a literal tab or zero-width space, which `error.to_string()` would
+/// This handles a `pattern` keyword whose source text contains a literal tab or
+/// zero-width space, which `error.to_string()` would
 /// emit raw into a message — invisible or confusing to an agent. Each `char` is
 /// mapped: a literal tab/newline/carriage-return becomes `\t`/`\n`/`\r`, any
 /// other control or zero-width character becomes a `\u{XXXX}` escape, and every
@@ -1049,8 +1047,7 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_same_name_different_schema_does_not_alias() {
-        // Regression for the validator-aliasing bug reachable via the public API:
-        // construct TWO Rules with the SAME `name` but DIFFERENT JSON schemas
+        // Construct TWO Rules with the SAME `name` but DIFFERENT JSON schemas
         // DIRECTLY through the public Rule/RuleSet/Assertion::JsonSchema API,
         // bypassing the TOML loader (which would reject the duplicate name). Each
         // rule must validate against ITS OWN schema — no validator reuse across
@@ -1281,14 +1278,11 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_degradation_x_jit_keyword_validates_under_standard_validator() {
-        // GRACEFUL-DEGRADATION REGRESSION GUARD (success criterion 2):
-        //
         // A schema that uses an `x-jit-*` custom keyword must still compile and
         // validate STRUCTURALLY under a STANDARD validator that has NOT registered
         // that keyword. jsonschema 0.46 treats unknown keywords as annotations
         // (never errors), so the custom keyword degrades to a no-op rather than a
-        // hard failure. If a future crate bump flipped to strict-keyword rejection
-        // this test would fail, alerting us before it reaches users.
+        // hard failure.
         let schema = serde_json::json!({
             "type": "object",
             "properties": {
@@ -1342,7 +1336,7 @@ assert = { json-schema = "schemas/b.json" }
     fn test_custom_keyword_enforced_end_to_end() {
         // SAMPLE CUSTOM KEYWORD END-TO-END (success criterion 3):
         //
-        // With the `x-jit-non-empty` keyword REGISTERED, a schema using it must now
+        // With the `x-jit-non-empty` keyword registered, a schema using it must
         // actually enforce the rule: an empty string fails, a non-empty string
         // passes, and a non-string is left to the standard `type` keyword.
         let schema = serde_json::json!({
@@ -1692,7 +1686,7 @@ assert = { json-schema = "schemas/b.json" }
         );
     }
 
-    // --- contains / non-empty array: actionable message (review finding) ------
+    // --- contains / non-empty array: actionable message ----------------------
 
     /// Schema shaped like the production SDD spec-body schema but WITHOUT the
     /// `x-jit-section-heading` annotation, to test the slug-fallback path.
@@ -1952,7 +1946,7 @@ assert = { json-schema = "schemas/b.json" }
             }
         });
         let msgs1 = messages(&rule, &step1);
-        // The findings now name the failing field and the expected pattern, so the
+        // The findings name the failing field and expected pattern, so the
         // agent knows the items themselves are malformed (not the section).
         assert!(
             msgs1

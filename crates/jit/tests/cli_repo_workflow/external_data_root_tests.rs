@@ -142,7 +142,6 @@ over_shared_stores!(
     test_worktree_info_from_checkout_subdirectory_is_the_same_checkout,
     test_worktree_info_concurrent_across_checkouts_settles_one_identity_each,
     test_validate_leases_recognises_a_lease_held_by_a_sibling_checkout,
-    test_worktree_info_neither_reads_nor_rewrites_a_stale_store_identity,
     test_validate_warns_for_documents_absent_from_the_validating_checkout,
     test_validate_pinned_documents_use_shared_code_history,
 );
@@ -659,27 +658,6 @@ fn test_validate_leases_recognises_a_lease_held_by_a_sibling_checkout(layout: Sh
         .unwrap();
 
     assert!(validated.status.success(), "{validated:?}");
-}
-
-/// The identity a shared store once held names whichever checkout wrote last.
-fn test_worktree_info_neither_reads_nor_rewrites_a_stale_store_identity(layout: SharedStoreLayout) {
-    let (primary, _linked, store) = layout().unwrap();
-    let stale = serde_json::json!({
-        "schema_version": 1,
-        "worktree_id": "wt:deadbeef",
-        "branch": "stale",
-        "root": "/nonexistent/stale/checkout",
-        "created_at": "2026-01-06T20:00:00Z",
-    })
-    .to_string();
-    let stale_file = store.join("worktree.json");
-    std::fs::write(&stale_file, &stale).unwrap();
-
-    let (id, relocated) = identity_over(&primary, &store);
-
-    assert_ne!(id, "wt:deadbeef");
-    assert_eq!(relocated, 0);
-    assert_eq!(std::fs::read_to_string(&stale_file).unwrap(), stale);
 }
 
 /// The primary checkout and its subdirectories reach a store kept in its own

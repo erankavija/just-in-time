@@ -109,7 +109,7 @@ fn test_default_repo_markdown_is_sole_source_for_risks() {
     ])
     .unwrap();
 
-    // The index now reflects ONLY the edited markdown.
+    // The index contains only entries from the edited markdown.
     let json = cli.run_json(["item", "list", "--kind", "risk"]).unwrap();
     assert_eq!(json["items"].as_array().unwrap().len(), 2);
     let self_ids: Vec<&str> = json["items"]

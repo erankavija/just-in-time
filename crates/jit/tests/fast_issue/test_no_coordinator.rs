@@ -58,7 +58,6 @@ fn test_gates_work_without_coordinator() {
         )
         .unwrap();
 
-    // Issue should now auto-transition to Done
     let issue = h.storage.load_issue(&id).unwrap();
     assert_eq!(issue.state, jit::domain::State::Done);
 }

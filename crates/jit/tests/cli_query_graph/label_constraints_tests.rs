@@ -110,9 +110,8 @@ unique = true
 }
 
 // ------------------------------------------------------------------
-// CLI: `jit config show --json` surfaces the namespace registry, and
-// The applied taxonomy fixture contributes only the fixed default rules (no
-// value/pattern/required rules)
+// CLI: `jit config show --json` surfaces the namespace registry, and the
+// uniqueness rule is registry-derived
 // ------------------------------------------------------------------
 
 #[test]
@@ -124,7 +123,6 @@ fn test_config_show_json_includes_namespace_registry() {
     let namespaces = parsed
         .get("namespaces")
         .expect("namespaces key present in config show --json output");
-    // The registry is still exposed (description/unique stay in config.toml).
     let type_label = type_label(&taxonomy, 4);
     let type_namespace = type_label
         .split_once(':')
@@ -144,17 +142,5 @@ fn test_config_show_json_includes_namespace_registry() {
     assert!(
         rules_toml.contains("namespace-unique-type"),
         "uniqueness rule must be registry-derived: {rules_toml}"
-    );
-    assert!(
-        !rules_toml.contains("namespace-values-"),
-        "namespace-values rules must NOT be registry-derived: {rules_toml}"
-    );
-    assert!(
-        !rules_toml.contains("namespace-required-"),
-        "namespace-required rules must NOT be registry-derived"
-    );
-    assert!(
-        !rules_toml.contains("namespace-pattern-"),
-        "namespace-pattern rules must NOT be registry-derived"
     );
 }

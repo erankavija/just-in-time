@@ -100,7 +100,6 @@ pub enum ProjectionError {
 /// - [`ProjectionStyle::Full`] renders a `## Project invariants`
 ///   header followed by one `- **{id}** [{kind}]{enforced_by}: {statement}` bullet
 ///   per invariant, where `enforced_by` is `` (enforced-by: `<rule>`)`` when bound.
-///   This output is byte-identical to the original single-style render.
 /// - [`ProjectionStyle::IdAnchor`] renders a HEADING-LESS bullet list: one
 ///   `- **{id}** — {statement}` line per invariant (bold id, space, em-dash, space,
 ///   statement) with NO kind tag and NO enforced-by, for embedding beneath a
@@ -117,9 +116,6 @@ pub fn render_invariants_markdown(registry: &InvariantRegistry, style: Projectio
 }
 
 /// Render the `full` style: header + `- **{id}** [{kind}]{enforced_by}: {statement}`.
-///
-/// Byte-identical to the original single-style render (REQ-08 keeps `full` the
-/// default so existing targets and tests are unchanged).
 fn render_full(registry: &InvariantRegistry) -> String {
     let mut out = String::from("## Project invariants\n\n");
     if registry.invariants.is_empty() {
@@ -369,8 +365,7 @@ kind = "advisory"
 
     /// Parity oracle (REQ-08): the generic id-anchor row renderer reproduces the
     /// typed invariant id-anchor render, computed LIVE from the same registry —
-    /// two independent code paths, not a committed-doc mirror. This is what keeps
-    /// the migrated `invariants` projection byte-identical to its prior output.
+    /// two independent code paths, not a committed-doc mirror.
     #[test]
     fn test_render_id_anchor_rows_matches_typed_invariant_render() {
         let reg = registry_with_two();

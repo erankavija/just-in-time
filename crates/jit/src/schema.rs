@@ -496,7 +496,6 @@ impl CommandSchema {
             json!({
                 "type": "object",
                 "properties": {
-                    "success": { "type": "boolean", "const": false },
                     "warnings": OutputSchema::warnings_property(),
                     "error": {
                         "type": "object",
@@ -506,7 +505,8 @@ impl CommandSchema {
                                 "enum": crate::output::ErrorCode::ALL.iter().map(|code| code.as_str()).collect::<Vec<_>>()
                             },
                             "message": { "type": "string" },
-                            "suggestion": { "type": ["string", "null"] }
+                            "details": {},
+                            "suggestions": { "type": "array", "items": { "type": "string" } }
                         }
                     }
                 }
@@ -807,6 +807,32 @@ mod tests {
     }
 
     #[test]
+    fn test_generate_types_error_response_properties_match_serialized_error() {
+        let types = CommandSchema::generate_types();
+        let keys = |value: &Value| {
+            value
+                .as_object()
+                .expect("object")
+                .keys()
+                .cloned()
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let error = serde_json::to_value(
+            crate::output::JsonError::new(ErrorCode::IssueNotFound, "missing")
+                .with_details(serde_json::json!({"id": "abc"}))
+                .with_suggestion("list issues")
+                .with_warnings(vec!["warning".to_string()]),
+        )
+        .unwrap();
+        let schema = &types["ErrorResponse"];
+        assert_eq!(keys(&schema["properties"]), keys(&error));
+        assert_eq!(
+            keys(&schema["properties"]["error"]["properties"]),
+            keys(&error["error"])
+        );
+    }
+
+    #[test]
     fn test_init_schema_exposes_all_gitattributes_statuses() {
         let schema = CommandSchema::generate();
         let output = schema
@@ -904,9 +930,7 @@ mod tests {
         assert_eq!(state.values, expected);
     }
 
-    /// REQ-01: the schema's `State` enum must list every real `State` variant,
-    /// derived from the authoritative `State::ALL` enumeration. A hand-copied
-    /// list that drops `rejected` (or any future variant) must fail this test.
+    /// The schema's `State` enum equals `State::ALL`.
     #[test]
     fn test_schema_state_enum_covers_every_state() {
         use crate::domain::State;
@@ -921,14 +945,6 @@ mod tests {
             .map(|v| v.as_str().expect("enum entries are strings").to_string())
             .collect();
 
-        // `rejected` is the state historically dropped from the hand-maintained list.
-        assert!(
-            enum_vals.iter().any(|s| s == "rejected"),
-            "schema State enum must include `rejected`; found {enum_vals:?}"
-        );
-
-        // Guard against drift in either direction: the schema enum must equal
-        // the authoritative `State::ALL` enumeration exactly.
         let expected: Vec<String> = State::ALL.iter().map(|s| s.as_str().to_string()).collect();
         assert_eq!(
             enum_vals, expected,

@@ -153,8 +153,8 @@ fn test_explain_non_matching_rule_is_reported_as_skipped() {
     );
     let report = explain_view(&executor, &id);
 
-    // The epic-selected USER rule does not match a task, but is now STILL listed
-    // as a skipped outcome carrying the reason its selector excluded the issue.
+    // The epic-selected rule appears as a skipped outcome for a task, with the
+    // reason its selector excludes the issue.
     let outcome = report
         .outcomes
         .iter()

@@ -456,7 +456,7 @@ fn test_head_does_not_read_unrelated_refs_reflog_index_or_worktree_files() {
 
     let (result, accessed) = std::thread::scope(|scope| {
         let (stop, stopped) = mpsc::channel::<()>();
-        // A forbidden reader receives EOF, so a regression fails instead of hanging.
+        // A forbidden reader receives EOF, so an unexpected read fails instead of hanging.
         let monitor = scope.spawn(move || {
             let mut accessed = BTreeSet::new();
             loop {

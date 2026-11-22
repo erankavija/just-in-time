@@ -1,4 +1,4 @@
-//! Regression coverage for jit:3398bc19's dependency-feature narrowing.
+//! Checks the dependency features used by `jsonschema`.
 //!
 //! REQ-01/REQ-04: `jsonschema` compiles repository schemas that only use
 //! same-document fragment refs (`#/types/State`, `#/types/Priority` in

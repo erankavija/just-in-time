@@ -421,7 +421,7 @@ fn test_item_show_project_scope_absent_source_is_graceful() {
 
 #[test]
 fn test_item_list_kind_invariant_registry_first_through_real_cli() {
-    // REQ-01 + Finding 1/2 (rework): the SHIPPED CLI returns each invariant from
+    // REQ-01: the SHIPPED CLI returns each invariant from
     // `.jit/invariants.toml` as `@/<kind>/<self-id>`, with the package-supplied
     // registry-first invariant kind and NO markdown source involved.
     let cli = JitCli::with_repository(

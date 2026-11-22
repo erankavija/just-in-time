@@ -238,13 +238,15 @@ compatible-jit = ">=2.0.0"
 manifest-version = 2
 id = "example-package"
 version = "2.0.0"
-jit = ">=2.0.0"
+undeclared-field = ">=2.0.0"
 compatible-jit = ">=2.0.0"
 "#,
         )
         .expect_err("unknown fields must not enter the wire");
         assert!(
-            unknown_field.to_string().contains("unknown field `jit`"),
+            unknown_field
+                .to_string()
+                .contains("unknown field `undeclared-field`"),
             "{unknown_field}"
         );
 

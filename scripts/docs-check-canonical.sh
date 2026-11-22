@@ -8,11 +8,11 @@ set -euo pipefail
 # home, one automation source, and one statement. This check fails when any of
 # those three stops holding:
 #
-#   MISSING   the home file is gone, its declared anchor no longer resolves,
-#             the home no longer states the fact, or no navigation page links
+#   MISSING   the home file is absent, its declared anchor does not resolve,
+#             the home does not state the fact, or no navigation page links
 #             the home;
-#   STALE     a declared automation or manifest source is gone, or no longer
-#             carries the literal the home states — the page now promises
+#   STALE     a declared automation or manifest source is absent, or does not
+#             carry the literal the home states — the page promises
 #             something the repository does not produce;
 #   DUPLICATE a second scanned page states the same literal, so the fact has
 #             two homes and one of them will rot.

@@ -733,7 +733,6 @@ mod tests {
         assert_eq!(result.summary.total_modified, 1);
         assert_eq!(result.summary.total_errors, 0);
 
-        // Verify issue was updated
         let updated = executor
             .issues()
             .show_issue(&crate::test_utils::issue_id(
@@ -1088,10 +1087,7 @@ mod tests {
             .apply_bulk_update(&filter, &ops, false)
             .unwrap();
 
-        // Should reject with error. After the a0f0f342 consolidation the rejection
-        // comes from the always-enforced `label-format` rule (canonical format,
-        // origin = "default"), not the removed inline `validate_label_operations`
-        // check.
+        // The always-enforced `label-format` default rule rejects the label.
         assert_eq!(result.summary.total_matched, 1);
         assert_eq!(result.summary.total_modified, 0);
         assert_eq!(result.summary.total_errors, 1);

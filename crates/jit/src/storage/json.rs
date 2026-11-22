@@ -1785,7 +1785,7 @@ mod tests {
         assert_eq!(held_bytes, b"inside");
     }
 
-    // Tests for cross-worktree issue visibility (TDD)
+    // Tests for cross-worktree issue visibility
     mod cross_worktree_tests {
         use super::*;
         use std::fs;
@@ -2702,7 +2702,7 @@ mod tests {
         }
     }
 
-    // Tests for schema v2 with deletion tracking
+    // Tests for index deletion tracking
     mod schema_v2_tests {
         use super::*;
 
@@ -3063,8 +3063,8 @@ mod tests {
             }
         }
 
-        // REQ-03: a repo whose version EQUALS the binary's support operates normally
-        // (critical no-regression case: version == supported == today's repo).
+        // REQ-03: a repository whose version equals the binary's supported
+        // version operates normally.
         #[test]
         fn test_equal_version_operates_normally() {
             let temp_dir = TempDir::new().unwrap();

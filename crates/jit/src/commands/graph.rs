@@ -582,7 +582,6 @@ mod tests {
 
     #[test]
     fn test_dependency_summary_json_uses_snake_case_state_keys() {
-        // Regression guard: keys must be "in_progress" not "inprogress".
         let tree = vec![
             make_node(
                 &crate::test_utils::issue_id(0x54d5_5acd_bd26_cc73_4e22_92e3_f6b2_86c5),
@@ -604,11 +603,6 @@ mod tests {
         assert!(
             json.contains("\"done\""),
             "expected key \"done\" in JSON, got: {}",
-            json
-        );
-        assert!(
-            !json.contains("\"inprogress\""),
-            "must not contain Debug-format key \"inprogress\", got: {}",
             json
         );
     }

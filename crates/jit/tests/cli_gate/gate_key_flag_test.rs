@@ -10,7 +10,7 @@ use predicates::prelude::*;
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// gate evaluate — positional (regression guard)
+// gate evaluate — positional key form
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -138,7 +138,7 @@ fn test_gate_evaluate_neither_positional_nor_flag_errors() {
 }
 
 // ---------------------------------------------------------------------------
-// gate status — positional (regression guard)
+// gate status — positional key form
 // ---------------------------------------------------------------------------
 
 #[test]

@@ -1,8 +1,7 @@
 //! Declarative batch issue creation with dependency wiring from a JSON file.
 //!
-//! This module backs `jit issue batch-create --from-json <file>`, replacing
-//! hand-written create+dependency loops with one declarative array of issue
-//! definitions that reference each other by symbolic `key`. The whole file is
+//! This module backs `jit issue batch-create --from-json <file>`: one
+//! declarative array of issue definitions that reference each other by symbolic `key`. The whole file is
 //! FULLY pre-validated (duplicate/unknown keys, unknown `depends_on` references,
 //! cycle detection over the symbolic graph, type/label/gate validity)
 //! BEFORE any write, so a malformed batch never leaves partially-created
@@ -898,9 +897,8 @@ mod tests {
 
     #[test]
     fn test_collect_problems_invalid_label_via_write_validation() {
-        // A malformed label is now caught by the full write-time validation
-        // (`label-format`, origin = "default"), surfaced as a WriteValidation
-        // problem.
+        // Full write-time validation reports malformed labels as
+        // `WriteValidation` problems (`label-format`, origin = "default").
         let config = format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
             crate::test_taxonomy::test_taxonomy().config_fragment()
@@ -924,9 +922,8 @@ mod tests {
     fn test_collect_problems_duplicate_type_label_via_write_validation() {
         // The `type` field plus an explicit `type:*` label yields two `type:`
         // labels, which write-time namespace-uniqueness validation rejects
-        // (`namespace-unique-type`, origin = "default"). This is the
-        // write-time-only violation that previously slipped past the batch's
-        // validation report.
+        // (`namespace-unique-type`, origin = "default"), a write-time-only
+        // violation the batch's validation report must include.
         let config = format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
             crate::test_taxonomy::test_taxonomy().config_fragment()

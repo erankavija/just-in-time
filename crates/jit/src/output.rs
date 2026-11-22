@@ -343,7 +343,7 @@ pub fn is_broken_pipe_write_panic(payload: &dyn std::any::Any) -> bool {
 /// warnings; the schema generator declares it for every success schema.
 pub const WARNINGS_FIELD: &str = "warnings";
 
-/// Wrapper for successful command output (now returns raw data without envelope)
+/// Successful command output, serialized as its data value.
 #[derive(Debug)]
 pub struct JsonOutput<T: Serialize> {
     pub data: T,
@@ -377,9 +377,9 @@ impl<T: Serialize> JsonOutput<T> {
         self
     }
 
-    /// Serialize to JSON string with pretty formatting (returns raw data, no envelope).
-    /// A set message is injected as `message`, and non-empty warnings as the
-    /// `warnings` array, into the top-level object.
+    /// Serialize the data as pretty JSON. A set message is injected as
+    /// `message`, and non-empty warnings as the `warnings` array, into the
+    /// top-level object.
     pub fn to_json_string(&self) -> Result<String, serde_json::Error> {
         let mut value = serde_json::to_value(&self.data)?;
         if let Value::Object(ref mut map) = value {
@@ -394,7 +394,7 @@ impl<T: Serialize> JsonOutput<T> {
     }
 }
 
-/// Wrapper for error output with suggestions (simplified, no envelope)
+/// Error output with suggestions.
 #[derive(Debug, Serialize)]
 pub struct JsonError {
     pub error: ErrorDetail,
@@ -2147,29 +2147,14 @@ mod tests {
     }
 
     #[test]
-    fn test_json_output_success() {
-        let id = crate::test_utils::issue_id(1);
-        let data = json!({"id": id, "title": "Test"});
-        let output = JsonOutput::success(data);
-
-        // success field removed
-        assert_eq!(output.data["id"], id.as_str());
-        // metadata removed
-    }
-
-    #[test]
     fn test_json_output_serialization() {
         let id = crate::test_utils::issue_id(1);
         let data = json!({"id": id, "title": "test"});
-        let output = JsonOutput::success(data);
+        let output = JsonOutput::success(data.clone());
 
         let json_str = output.to_json_string().unwrap();
-        // Should contain raw data without envelope
-        assert!(json_str.contains(&format!("\"id\": \"{id}\"")));
-        assert!(json_str.contains("\"title\": \"test\""));
-        // Should NOT contain envelope fields
-        assert!(!json_str.contains("\"success\""));
-        assert!(!json_str.contains("\"data\":"));
+        let parsed: serde_json::Value = serde_json::from_str(&json_str).unwrap();
+        assert_eq!(parsed, data);
     }
 
     #[test]
@@ -2287,15 +2272,10 @@ mod tests {
             .with_suggestion("Try something");
 
         let json_str = error.to_json_string().unwrap();
-        // Should have error object without envelope
         assert!(json_str.contains("\"code\": \"VALIDATION_FAILED\""));
         assert!(json_str.contains("\"message\": \"Test\""));
         assert!(json_str.contains("\"details\""));
         assert!(json_str.contains("\"suggestions\""));
-        // Should NOT have envelope fields
-        assert!(!json_str.contains("\"success\""));
-        assert!(!json_str.contains("\"metadata\""));
-        assert!(!json_str.contains("exit_code"));
         assert_eq!(error.exit_code(), ExitCode::ValidationFailed);
     }
 

@@ -61,7 +61,7 @@ max_indefinite_leases_per_agent = 3
 "#;
 
 // ---------------------------------------------------------------------------
-// REQ-01: a scalar get, covering sections beyond the old hand-mapped keys.
+// REQ-01: scalar get reads a value from any configured section.
 // ---------------------------------------------------------------------------
 
 #[test]

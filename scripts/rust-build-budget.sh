@@ -10,7 +10,7 @@
 # rather than triggering a second cold build (REQ-05).
 #
 # The inputs are injectable so every failure mode has an independent
-# regression fixture that needs no compilation (REQ-04):
+# fixture that needs no compilation (REQ-04):
 #   --root DIR           workspace root holding Cargo.toml and
 #                        crates/jit/Cargo.toml and crates/jit/src/main.rs; default: the
 #                        directory above this script.

@@ -156,8 +156,8 @@ fn test_validate_reports_a_ready_issue_with_an_unmet_dependency_as_a_violation()
         "the coherent repository must validate"
     );
 
-    // Reintroduce the exact incoherence the defect used to persist: stored
-    // `Ready` while the dependency that blocks it is untouched.
+    // Seed the incoherence: stored `Ready` while the dependency that blocks it
+    // is untouched.
     let mut incoherent = h.get_issue(&dependent);
     incoherent.state = State::Ready;
     jit::test_harness::seed_memory_issue(&h.storage, &incoherent);

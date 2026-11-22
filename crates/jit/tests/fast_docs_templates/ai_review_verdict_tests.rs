@@ -1,4 +1,4 @@
-//! Regression tests for the ai-review.sh verdict parser.
+//! Tests for the ai-review.sh verdict parser.
 //!
 //! Verifies that reviewer output whose VERDICT: PASS line is followed by
 //! additional prose is still recorded as a pass. The parser lives in the one

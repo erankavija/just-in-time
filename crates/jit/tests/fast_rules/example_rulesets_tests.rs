@@ -482,9 +482,6 @@ fn test_release_graph_requires_qa_signoff_dependency() {
 
 // ---------------------------------------------------------------------------
 // 2d'. SDD — graph `criteria-label-match` rule: stray-req disambiguation.
-//
-// Kept in a clearly separated section so the sibling tasks (490f1f99,
-// 690f618a, 765688e1, etc.) that also touch this file can merge cleanly.
 // ---------------------------------------------------------------------------
 
 mod sdd_criteria_label_match {
@@ -505,7 +502,7 @@ mod sdd_criteria_label_match {
 
     #[test]
     fn test_sdd_criteria_label_match_rule_is_present_and_graph_scoped() {
-        // The SDD example must now include a `criteria-label-match` rule named
+        // The SDD example includes a `criteria-label-match` rule named
         // `sdd-req-matches-a-criterion` and it must be Graph-scoped.
         let set = load_example("sdd");
         let rule = set

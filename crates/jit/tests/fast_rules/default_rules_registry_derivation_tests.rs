@@ -1,12 +1,5 @@
-//! Regression tests (jit:af4c901a REQ-04): a namespace hand-declared in
-//! `config.toml` — with NO intervening `jit` write to regenerate the baked
-//! `schemas/default-namespace-registry.json` — validates clean, because the
-//! `namespace-registry` default rule derives its allowed set from the declared
-//! registry in memory at load rather than from the stale on-disk projection.
-//!
-//! The scenario mirrors the observed defect: `[namespaces.enforces]` was declared
-//! long after `jit init` baked the registry schema, and the first `enforces:`
-//! label failed `namespace-registry` against the frozen file.
+//! The `namespace-registry` default rule derives its allowed set from the
+//! declared registry loaded from `config.toml`.
 
 use jit::domain::identity::IssueIdPrefix;
 use jit::domain::{ContentFormat, Issue, Priority};
@@ -234,7 +227,7 @@ fn namespace_registry_projection(jit_dir: &std::path::Path) -> std::path::PathBu
 
 #[test]
 fn test_missing_default_schema_still_validates_and_enforces() {
-    // F1: a DELETED default projection must not break validation — the default
+    // A DELETED default projection must not break validation — the default
     // rules derive from config, so the captured rule set loads and they still enforce.
     let (temp, _) = setup_test_repo_with_config(TYPE_ONLY_CONFIG).unwrap();
     let jit_dir = temp.path().join(".jit");
@@ -278,7 +271,7 @@ fn test_missing_default_schema_still_validates_and_enforces() {
 
 #[test]
 fn test_corrupt_default_schema_still_validates_and_enforces() {
-    // F1: a MALFORMED default projection is likewise non-fatal.
+    // A MALFORMED default projection is likewise non-fatal.
     let (temp, _) = setup_test_repo_with_config(TYPE_ONLY_CONFIG).unwrap();
     let jit_dir = temp.path().join(".jit");
     std::fs::write(namespace_registry_projection(&jit_dir), "{ not valid json").unwrap();

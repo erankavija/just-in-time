@@ -1305,8 +1305,6 @@ mod tests {
 
         assert_eq!(renewed.ttl_secs, 0);
         assert!(renewed.expires_at.is_none());
-        // Verify heartbeat was updated (last_beat is DateTime, not 0)
-
         Ok(())
     }
 
@@ -1940,8 +1938,8 @@ mod tests {
 
     /// A repository's accumulated history does not decide whether an issue can
     /// be claimed: the claim capture charges no ceiling the log can outgrow, so
-    /// a log past the 16 MiB one it once held still claims and still appends
-    /// exactly one event (@/inv/event-log).
+    /// a log past 16 MiB claims and appends exactly one event
+    /// (@/inv/event-log).
     #[test]
     fn test_claim_acquire_synchronized_succeeds_over_an_event_log_past_the_former_ceiling(
     ) -> Result<()> {

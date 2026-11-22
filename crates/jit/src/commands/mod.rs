@@ -278,9 +278,6 @@ pub fn with_dispatch_mutation_annotation<T>(
 
 /// Maximum capture/apply attempts before a mutation session is reported
 /// non-convergent.
-///
-/// The single home of the retry bound that command retry loops previously
-/// copied as the literal `8`.
 const MUTATION_SESSION_RETRY_LIMIT: usize = 8;
 
 /// Byte ceiling on the repository image one command captures.
@@ -289,9 +286,8 @@ pub(super) const CAPTURE_MAX_BYTES: u64 = 512 * 1024 * 1024;
 /// Terminal error for a mutation session that keeps losing its capture/apply
 /// race.
 ///
-/// Replaces the bespoke "did not converge after repeated conflicts" bails: it
-/// names the operation and the number of attempts made, and maps to the generic
-/// exit code through a single arm in `output::failure::classify`.
+/// It names the operation and the number of attempts made, and maps to the
+/// generic exit code through a single arm in `output::failure::classify`.
 #[derive(Debug, thiserror::Error)]
 #[error("{operation} did not converge after {attempts} capture conflicts")]
 pub struct MutationSessionExhausted {
@@ -2408,9 +2404,8 @@ type PhasedEvents = Vec<(u8, EventBody)>;
 /// `(VirtualPath, Some|None)` entry (`.jit/...` is `Data`, everything else
 /// `Worktree`) suitable for
 /// [`apply_overlay`](crate::repository_state::apply_overlay) and the overlaid
-/// validation capture. Production init/profile now compose typed deltas directly;
-/// this remains as a proposed-overlay test helper for validation/gate-check suites
-/// that need a compact `.jit`-prefix path adapter.
+/// validation capture. Test helper for validation and gate-check suites that
+/// express proposed changes with repository-relative paths.
 #[cfg(test)]
 pub(crate) fn overrides_from_repo_changes(
     layout: &crate::repository_state::RepositoryLayout,

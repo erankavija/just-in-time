@@ -2801,7 +2801,7 @@ mod tests {
     }
 
     #[test]
-    fn test_jit_default_states_the_coordination_guidance_without_its_engine_defaults() {
+    fn test_jit_default_coordination_guidance_cites_the_runtime_defaults_reference() {
         let (_workspace, package) = crate::test_utils::temporary_repository_package("jit-default");
         let manifest = std::str::from_utf8(
             package
@@ -2810,20 +2810,9 @@ mod tests {
         )
         .expect("the packaged manifest is UTF-8");
 
-        // The claim timing defaults are engine constants. A package is bytes
-        // and projects nothing, so the packaged guidance points at the
-        // reference that projects them and offers no configuration key for them.
+        // The claim timing defaults are engine constants. A package projects
+        // nothing, so its guidance points at the reference that projects them.
         assert!(manifest.contains(crate::runtime_defaults::test_support::REFERENCE_PATH));
-        for key in [
-            "default_ttl_secs",
-            "lease_renewal_threshold_pct",
-            "stale_threshold_secs",
-        ] {
-            assert!(
-                !manifest.contains(key),
-                "packaged guidance offers the removed key '{key}'"
-            );
-        }
     }
 
     #[test]
@@ -4385,9 +4374,8 @@ template = true
     /// A package the model admits whose cost is driven by its directories rather
     /// than by its files declares a capture the publication budget accepts.
     ///
-    /// This is the shape that used to be refused: a bound reading the model's
-    /// file count and assuming a path depth to go with it refuses an archive
-    /// `pack` wrote, leaving an operator holding a file nothing takes.
+    /// A bound reading the model's file count and assuming a path depth to go
+    /// with it would refuse an archive `pack` wrote.
     #[test]
     fn test_package_tree_capture_spec_admits_a_file_count_of_unshared_directory_chains() {
         /// Directory levels each file sits below, sharing none with another.

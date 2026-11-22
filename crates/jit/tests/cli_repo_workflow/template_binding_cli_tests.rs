@@ -97,16 +97,11 @@ applies_to  = ["epic"]
   to   = "split"
 "#;
 
-/// The `data` payload of a command's JSON envelope.
-fn data(out: &Value) -> &Value {
-    out.get("data").unwrap_or(out)
-}
-
 /// The dependency ids of an issue (`issue show --json` expands each into an
 /// object; read its `id`).
 fn dep_ids(cli: &JitCli, id: &str) -> Vec<String> {
     let issue = cli.run_json(["issue", "show", id]).unwrap();
-    data(&issue)
+    issue
         .get("dependencies")
         .and_then(|d| d.as_array())
         .map(|a| {
@@ -131,7 +126,7 @@ fn planning_node_count(cli: &JitCli) -> u64 {
 /// Assert the reported anchor bindings are exactly `{target: <epic>}`: the CLI
 /// read the anchor name from `[anchors]`, so the shipped name is absent.
 fn assert_bound_to_configured_anchor(out: &Value, epic: &str) {
-    let bindings = data(out)["anchor_bindings"]
+    let bindings = out["anchor_bindings"]
         .as_object()
         .unwrap_or_else(|| panic!("apply must report anchor_bindings, got: {out}"));
     assert_eq!(
@@ -165,7 +160,7 @@ fn test_apply_auto_binds_the_configured_container_anchor() {
     assert_bound_to_configured_anchor(&out, &epic);
 
     // The created nodes answer to the renamed roles, and to no others.
-    let roles = data(&out)["created_node_ids_by_role"]
+    let roles = out["created_node_ids_by_role"]
         .as_object()
         .expect("created_node_ids_by_role");
     assert_eq!(roles.keys().collect::<Vec<_>>(), ["spec", "split"]);
@@ -226,7 +221,7 @@ fn test_apply_force_refreshes_the_bracket_through_the_configured_bindings() {
     let epic = super::create_epic(&cli, "Auth epic");
 
     let applied = cli.run_json(["apply", "plan", &epic]).unwrap();
-    let roles = &data(&applied)["created_node_ids_by_role"];
+    let roles = &applied["created_node_ids_by_role"];
     let spec_id = roles["spec"].as_str().expect("spec id").to_string();
     let split_id = roles["split"].as_str().expect("split id").to_string();
 
@@ -237,7 +232,7 @@ fn test_apply_force_refreshes_the_bracket_through_the_configured_bindings() {
     let refreshed = cli.run_json(["apply", "plan", &epic, "--force"]).unwrap();
     assert_bound_to_configured_anchor(&refreshed, &epic);
 
-    let roles = &data(&refreshed)["created_node_ids_by_role"];
+    let roles = &refreshed["created_node_ids_by_role"];
     assert_eq!(
         roles["spec"].as_str(),
         Some(spec_id.as_str()),
@@ -251,7 +246,7 @@ fn test_apply_force_refreshes_the_bracket_through_the_configured_bindings() {
 
     let spec = cli.run_json(["issue", "show", &spec_id]).unwrap();
     assert_eq!(
-        data(&spec)["description"].as_str(),
+        spec["description"].as_str(),
         Some("Planning node for Auth epic (revised)."),
         "the refreshed planning node carries the re-interpolated description"
     );
@@ -293,13 +288,11 @@ fn test_explicit_bindings_override_captured_default_and_bind_secondary_anchor() 
             &reviewer_binding,
         ])
         .unwrap();
-    let bindings = data(&out)["anchor_bindings"].as_object().unwrap();
+    let bindings = out["anchor_bindings"].as_object().unwrap();
     assert_eq!(bindings["target"].as_str(), Some(target.as_str()));
     assert_eq!(bindings["reviewer"].as_str(), Some(reviewer.as_str()));
 
-    let split = data(&out)["created_node_ids_by_role"]["split"]
-        .as_str()
-        .unwrap();
+    let split = out["created_node_ids_by_role"]["split"].as_str().unwrap();
     assert!(dep_ids(&cli, &target).iter().any(|id| id == split));
     assert!(!dep_ids(&cli, &positional).iter().any(|id| id == split));
 }

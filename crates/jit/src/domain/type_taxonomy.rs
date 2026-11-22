@@ -630,9 +630,6 @@ mod tests {
         );
     }
 
-    // Note: Removed test_detect_invalid_hierarchy_dep - dependencies are not restricted by type
-    // Type hierarchy is orthogonal to DAG. Any issue can depend on any other issue.
-
     #[test]
     fn test_generate_fixes_for_unknown_type() {
         use super::{generate_fixes, ValidationFix, ValidationIssue};
@@ -655,9 +652,6 @@ mod tests {
             }
         );
     }
-
-    // Note: Removed test_generate_fixes_for_invalid_hierarchy
-    // We no longer generate fixes for dependencies - type hierarchy is orthogonal to DAG
 
     #[test]
     fn test_generate_fixes_no_suggestion() {

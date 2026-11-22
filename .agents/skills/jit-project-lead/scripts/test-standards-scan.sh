@@ -158,7 +158,7 @@ target_count() { jq -c --arg t "$1" 'select(.target==$t)' "$FINDINGS" 2>/dev/nul
 # --- Assertions -----------------------------------------------------------
 if [[ "$SCAN_RC" -eq 0 ]]; then pass "scanner exits 0"; else fail "scanner exit code ($SCAN_RC)"; fi
 
-# Mechanical: malformed REQ-NN variants each flagged (finding 2 regression).
+# Mechanical: malformed REQ-NN variants are each flagged (second finding).
 assert_present "malformed REQ-1 (one digit) -> REQID"          STD-CRIT-REQID "$MALF" "REQ-1:"
 assert_present "malformed REQ-123 (three digits) -> REQID"      STD-CRIT-REQID "$MALF" "REQ-123:"
 assert_present "malformed REQ-02 missing colon -> REQID"        STD-CRIT-REQID "$MALF" "missing the colon"

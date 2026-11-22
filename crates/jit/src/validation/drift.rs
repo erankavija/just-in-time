@@ -239,8 +239,7 @@ mod tests {
 
     #[test]
     fn test_unclaimed_rules_and_gates_are_not_drift() {
-        // A rule and a gate that NO invariant claims must NOT produce any finding:
-        // the enforced-but-undeclared direction is gone (REQ-05).
+        // A rule and a gate that no invariant claims produce no finding.
         let r = reg(
             "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\nkind = \"enforced\"\n\
                      enforced-by = \"@/rule/rule-a\"\n",
@@ -262,7 +261,7 @@ mod tests {
     #[test]
     fn test_advisory_invariant_with_no_binding_is_clean() {
         // An advisory invariant with no enforced-by has no binding to dangle, and
-        // unclaimed rules are no longer drift, so the result is clean.
+        // an unclaimed rule is not drift, so the result is clean.
         let r = reg(
             "[[invariants]]\nid = \"sample-invariant\"\nstatement = \"s\"\nkind = \"advisory\"\n",
         );

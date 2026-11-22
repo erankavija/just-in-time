@@ -1,4 +1,4 @@
-//! TDD tests for REQ-01 (positional title) and REQ-02 (--type flag).
+//! Tests for REQ-01 (positional title) and REQ-02 (--type flag).
 //!
 //! REQ-01: `jit issue create "Title"` accepts a positional title, and
 //!         `--title` / `-t` accept the flag forms.

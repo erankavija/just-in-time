@@ -730,7 +730,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// Confirm operator intent for the destructive `jit issue delete` command
     /// (jit:0daba57d).
     ///
-    /// Deletion is disabled by default (Phase 3 safety): the caller must pass
+    /// Deletion is disabled by default: the caller must pass
     /// `allowed = true`, which the CLI dispatch derives from the process
     /// environment (`JIT_ALLOW_DELETION=1`). Reading that environment variable
     /// is left to the caller — mirroring `resolve_gate_key`'s
@@ -1373,7 +1373,7 @@ type = "action"
             },
         );
 
-        // Define a manual precheck gate (TDD reminder)
+        // Define a manual precheck gate
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "tdd-reminder".parse().unwrap(),
@@ -1409,8 +1409,6 @@ type = "action"
             "agent:test".parse().unwrap(),
         );
 
-        // Currently this test FAILS because claim_issue bypasses prechecks
-        // After fix, claiming should fail with "Manual precheck 'tdd-reminder' has not been passed"
         assert!(
             result.is_err(),
             "Claiming should fail when precheck gate hasn't passed"
@@ -1483,7 +1481,6 @@ type = "action"
             )
             .unwrap();
 
-        // Now claiming should succeed
         let result = executor.issues().claim_issue(
             &IssueIdPrefix::from(&issue_id),
             "agent:test".parse().unwrap(),
@@ -1583,9 +1580,8 @@ type = "action"
     }
 
     /// REQ-02: claiming an issue already assigned to a DIFFERENT assignee must
-    /// still hard-fail exactly as before the idempotency fix. The message must
-    /// also name the current holder and state that re-claiming as that same
-    /// holder succeeds (jit:30a3b5c1 error message polish).
+    /// Claiming an issue assigned to another identity fails and names its
+    /// current holder; a claim by that holder succeeds (jit:30a3b5c1).
     #[test]
     fn test_claim_rejects_different_assignee_when_already_assigned() {
         let storage = InMemoryStorage::new();
@@ -3578,8 +3574,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             "Transition to Ready should succeed when unblocked"
         );
 
-        // BUG: Issue state is NOT updated to Ready, it remains Backlog
-        // After fix, this assertion should pass
         let issue = executor.storage.load_issue(&issue_id).unwrap();
         assert_eq!(
             issue.state,

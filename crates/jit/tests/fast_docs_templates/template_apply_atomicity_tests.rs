@@ -3,7 +3,7 @@
 //! Template expansion is finalized into one repository plan and submitted by one
 //! [`RepositoryMutationSession::apply`](jit::storage::RepositoryMutationSession::apply)
 //! call. These tests inject a failure at that boundary and compare complete
-//! captured preimages, rather than observing superseded per-record writes.
+//! captured preimages.
 
 use jit::commands::test_helpers::ExecutorTestAccess;
 use jit::test_utils::{add_reducing_edge, read_repo_text};

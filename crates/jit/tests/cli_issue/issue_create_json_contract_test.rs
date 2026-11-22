@@ -1,4 +1,4 @@
-//! TDD: `issue create --json` must emit the same shape as `issue show --json`.
+//! `issue create --json` must emit the same shape as `issue show --json`.
 //!
 //! Success criteria (REQ-14):
 //! - `short_id` present and equal to the first 8 chars of `id`
@@ -90,9 +90,7 @@ fn test_issue_create_json_dependencies_are_enriched_objects() {
     // Wire the dependency.
     repo.run(["dep", "add", id, dep_id]).unwrap();
 
-    // Re-fetch via create is impossible after the fact; use show to confirm
-    // the enriched shape is now produced identically by create for new issues
-    // by comparing the shape fields from the just-created issue above.
+    // Create and show use the same top-level JSON shape for new issues.
     //
     // For the freshly-created issue (before dep was wired), dependencies is [].
     let deps = json["dependencies"].as_array().unwrap_or_else(|| {

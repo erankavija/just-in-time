@@ -210,7 +210,6 @@ timeout_seconds = 300
         .output()
         .unwrap();
 
-    // Now should auto-transition to Done
     let output = cli.command(["issue", "show", &id]).output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("done"));
@@ -365,7 +364,7 @@ fn test_short_hash_with_json_flag() {
         .unwrap();
     let short_hash = &full_id[..8];
 
-    // Test update with short hash and --json (previously broken)
+    // Update with short hash and --json
     let output = cli
         .command([
             "issue",

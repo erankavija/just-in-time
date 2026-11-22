@@ -637,9 +637,8 @@ fn kill_process_group(pgid: u32) -> nix::Result<()> {
 /// as requiring pre-service recovery dispatch, so the parent acquires that lock
 /// at startup; it then blocks on `child.wait()`. The spawned `jit-server` child
 /// runs its own bootstrap recovery on startup, which needs the same
-/// cross-process lock. Before the fix the parent retained the lock for its whole
-/// lifetime, so the child could never acquire it — it timed out and the server
-/// never came up. The parent must release its recovery session before waiting.
+/// cross-process lock. The parent releases its recovery session before waiting
+/// so the child can acquire the lock and complete startup.
 ///
 /// The case drives real processes, so it is bounded by construction: every wait
 /// takes its deadline from [`FG_BUDGET`], output is captured to files rather
@@ -678,9 +677,8 @@ fn test_serve_fg_serves_when_child_runs_bootstrap_recovery() {
     // `jit-server` child it blocks on, which shares this group in foreground
     // mode — is reaped together; killing only the parent would orphan a live
     // server.
-    // `JIT_LOCK_TIMEOUT` bounds the pre-fix failure window: a regressed parent
-    // that keeps the lock makes the child give up after this timeout instead of
-    // at the 5s default, so the assertion below fails fast rather than dragging.
+    // A short `JIT_LOCK_TIMEOUT` bounds startup if the child cannot acquire the
+    // recovery lock.
     let mut command = cli.command_with_env(
         ["serve", "--fg", "--port", "0"],
         [("JIT_LOCK_TIMEOUT", "3")],
@@ -707,9 +705,7 @@ fn test_serve_fg_serves_when_child_runs_bootstrap_recovery() {
     // Close the window between that last read and the exit check.
     let port = announced_port.or_else(announced);
 
-    // Poll until the server answers an HTTP request, or the parent exits early
-    // (the pre-fix symptom: the child's lock wait times out and the parent's
-    // child.wait() returns).
+    // Poll until the server answers an HTTP request or the parent exits early.
     let serving_deadline = phase(FG_SERVING_BUDGET);
     let mut served = false;
     if let Some(port) = port {
@@ -744,7 +740,7 @@ fn test_serve_fg_serves_when_child_runs_bootstrap_recovery() {
         );
     }
 
-    // Only now read what the run said: the group drained above, so nothing is
+    // Read after the group drains, so nothing is
     // left to grow these files under the read, and each read is capped besides.
     // The elapsed time is taken after them, so the budget asserted below covers
     // every step up to the verdict.

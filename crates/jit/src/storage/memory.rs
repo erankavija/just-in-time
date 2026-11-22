@@ -1538,7 +1538,7 @@ mod record_tests {
     /// The file backend renames a put's bytes over its target, which fails on a
     /// directory: a directory the repository already held refuses the put and
     /// the record stays installed for the next application to meet the same
-    /// refusal. Two of a record's own operations can no longer create this
+    /// refusal. Two of a record's own operations cannot create this
     /// conflict between themselves — one naming the other's path is rejected
     /// at construction — so the occupying directory is seeded independently
     /// of the record under test.

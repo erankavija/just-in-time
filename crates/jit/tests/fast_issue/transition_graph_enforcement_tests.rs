@@ -1,7 +1,7 @@
-//! Transition-time graph-rule enforcement (jit issue bc86f54c, CC-2).
+//! Transition-time graph-rule enforcement.
 //!
-//! Graph rules now run at issue state transitions, not only in `jit validate`
-//! and gate checkers. An enforcing graph rule (`enforce = true`, severity
+//! Enforcing graph rules run during issue state transitions, validation, and
+//! gate checks. A rule (`enforce = true`, severity
 //! `error`) whose finding is attributed to the transitioning issue blocks the
 //! transition with exit 4 and records the attempt in the event log;
 //! non-enforcing or non-attributed findings surface as warnings without
@@ -681,9 +681,8 @@ fn test_enforce_at_done_rule_blocks_gated_auto_done_path() {
 
 #[test]
 fn test_state_update_enforces_non_terminal_arm_transition() {
-    // M3: the `_` arm (e.g. ready -> in_progress) previously skipped graph
-    // enforcement. An enforcing rule scoped to the in_progress state must now
-    // block this state-only transition too.
+    // An enforcing rule scoped to the in_progress state blocks a state-only
+    // transition such as ready -> in_progress.
     let rules = r#"
 [[rules]]
 name = "inprogress-needs-design-dep"
@@ -714,9 +713,8 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
 #[test]
 fn test_state_update_enforces_explicit_gated_transition() {
-    // The explicit `--state gated` arm previously saved and returned before
-    // graph enforcement, so a `state = "gated"` enforce rule was bypassable.
-    // It must now block before anything persists.
+    // A `state = "gated"` enforce rule blocks an explicit `--state gated`
+    // transition before anything persists.
     let rules = r#"
 [[rules]]
 name = "gated-needs-design-dep"
@@ -747,11 +745,9 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
 #[test]
 fn test_bulk_update_blocked_by_enforcing_done_graph_rule() {
-    // The reviewer's exact scenario (jit bc86f54c): a bulk
-    // `jit issue update --filter ... --state done` must NOT bypass an enforcing
-    // graph rule that blocks the same single-issue transition. The state change
-    // now routes through the chokepoint, so the bulk update for the violating
-    // issue fails (recorded in `errors`) and the issue stays unchanged.
+    // A bulk `jit issue update --filter ... --state done` enforces the same graph
+    // rules as a single-issue transition; a violation is recorded in `errors`
+    // and leaves the issue unchanged.
     use jit::commands::UpdateOperations;
     use jit::query_engine::QueryFilter;
 

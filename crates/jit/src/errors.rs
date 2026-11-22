@@ -93,11 +93,10 @@ impl std::error::Error for ActionableError {}
 /// A user-supplied argument or configuration value that failed to parse or
 /// validate.
 ///
-/// This is the shared typed carrier for "invalid argument" conditions that were
-/// previously raised as bare `anyhow!("Invalid ...")` strings. It carries the
-/// original human-readable message so `Display` is byte-for-byte unchanged from
-/// the old form; the CLI downcasts to this type to classify the failure as an
-/// invalid-argument condition (exit code `2`) without scanning the message text.
+/// This is the shared typed carrier for "invalid argument" conditions. `Display`
+/// renders the human-readable message verbatim; the CLI downcasts to this type
+/// to classify the failure as an invalid-argument condition (exit code `2`)
+/// without scanning the message text.
 ///
 /// Use [`InvalidArgumentError::new`] at every origin whose error message the CLI
 /// maps to exit code `2` (enum `FromStr` parse failures, config parse failures,
@@ -112,9 +111,7 @@ pub struct InvalidArgumentError {
 impl InvalidArgumentError {
     /// Build an [`InvalidArgumentError`] carrying the user-facing message.
     ///
-    /// The message is reproduced verbatim by `Display`, so passing the exact
-    /// string that the previous `anyhow!` origin produced keeps user-facing
-    /// output unchanged.
+    /// The message is reproduced verbatim by `Display`.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -129,10 +126,10 @@ impl InvalidArgumentError {
 
 /// A malformed label filter supplied to a query command.
 ///
-/// This dedicated type preserves the established `INVALID_LABEL_PATTERN`
-/// machine-readable code while allowing the top-level CLI classifier to select
-/// it structurally. Its display text remains the exact validation message
-/// produced by [`crate::labels::validate_label_pattern`].
+/// This dedicated type carries the `INVALID_LABEL_PATTERN` machine-readable
+/// code, which the top-level CLI classifier selects structurally. Its display
+/// text is the exact validation message produced by
+/// [`crate::labels::validate_label_pattern`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct InvalidLabelPatternError {
@@ -159,8 +156,8 @@ impl InvalidLabelPatternError {
 /// not warrant a bespoke type (document references, gate keys, plan documents,
 /// git paths, the `jit-server` binary, …). The structured storage resources keep
 /// their dedicated errors (e.g. [`crate::storage::IssueNotFoundError`]); this
-/// covers the rest. It carries the original message so `Display` is unchanged,
-/// and the CLI downcasts to it to classify the failure as a not-found condition
+/// covers the rest. `Display` renders its message verbatim, and the CLI
+/// downcasts to it to classify the failure as a not-found condition
 /// (exit code `3`) without scanning the message text.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
@@ -230,16 +227,12 @@ impl AlreadyExistsError {
 /// Error returned when `jit issue delete` is refused for missing operator
 /// confirmation.
 ///
-/// Deletion is a destructive, discouraged operation (Phase 3 safety): the
+/// Deletion is a destructive, discouraged operation: the
 /// caller's process environment must set `JIT_ALLOW_DELETION=1` or the delete
-/// is refused before anything is written (jit:0daba57d). Refusing used to
-/// `anyhow::bail!` a plain string, which fell through the failure classifier to
-/// the generic-error code; a caller checking for `exit 0` (or treating any
-/// nonzero as equivalent) had no reliable way to branch on the refusal. This
-/// typed wrapper is downcastable in `output::failure::classify` (→
-/// `ExitCode::InvalidArgument`, exit `2`) and renders as `DELETION_NOT_CONFIRMED`
-/// under `--json`, so both output modes let a script distinguish "refused" from
-/// "deleted" reliably.
+/// is refused before anything is written (jit:0daba57d). This typed wrapper is
+/// downcastable in `output::failure::classify` (→ `ExitCode::InvalidArgument`,
+/// exit `2`) and renders as `DELETION_NOT_CONFIRMED` under `--json`, so both
+/// output modes let a script distinguish "refused" from "deleted" reliably.
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{message}")]
 pub struct DeletionNotConfirmedError {
@@ -368,7 +361,7 @@ impl LinkedCheckoutWriteRefusedError {
 /// write-time rule rejection (an `enforce` rule blocking a create/update).
 ///
 /// These are validation failures by design (exit code `4`): this typed wrapper
-/// carries the underlying message verbatim so `Display` is unchanged, while the
+/// carries the underlying message, which `Display` renders verbatim, while the
 /// CLI downcasts to it to classify the failure without scanning the message text.
 /// Structured validation failures keep their dedicated types (e.g.
 /// [`TransitionBlockedError`], [`crate::graph::GraphError`]); this covers the
@@ -593,8 +586,7 @@ pub(crate) enum TransitionBlocker {
         gate_key: GateKey,
         status: GateStatus,
         /// The gate's registry mode, so the remediation hint can name the
-        /// `--by <attestor>` form for a manual gate (jit:1d59070d REQ-03)
-        /// rather than a bare `evaluate` that now fails without one.
+        /// required `--by <attestor>` form for a manual gate (jit:1d59070d REQ-03).
         mode: GateMode,
     },
     /// An enforcing graph rule (`enforce = true`, severity error) produced a
@@ -816,9 +808,8 @@ impl TransitionBlockedError {
                     )]
                 }
                 TransitionBlocker::Gate { gate_key, mode, .. } => {
-                    // A manual gate's evaluate now requires --by (jit:1d59070d
-                    // REQ-03); name the attested form so the remediation stays
-                    // actionable rather than pointing at a call that fails.
+                    // Name the required attested form for manual gates
+                    // (jit:1d59070d REQ-03).
                     let evaluate_hint = match mode {
                         GateMode::Manual => format!(
                             "jit gate evaluate {} {} --by <attestor>",
@@ -1150,8 +1141,8 @@ mod tests {
         assert!(!error.to_string().contains("jit issue update"));
     }
 
-    /// REQ-03 (jit:1d59070d): a manual gate's remediation names the attested
-    /// `--by` form, since a bare `gate evaluate` on it is now a usage error.
+    /// REQ-03 (jit:1d59070d): manual-gate remediation names the attested
+    /// `--by` form.
     #[test]
     fn test_gate_block_remediation_names_by_for_manual_gate() {
         let id = crate::test_utils::issue_id(0x1234_4234_8234_1234_5678_9abc_1234_5678);
@@ -1208,9 +1199,8 @@ mod tests {
     }
 
     // The generic message-carrier errors exist so the top-level exit-code
-    // classifier can downcast (rather than scan the message text) while leaving
-    // the user-facing `Display` byte-identical to the original `anyhow!`/`bail!`
-    // string. These tests pin both halves of that contract: `Display` equals the
+    // classifier can downcast (rather than scan the message text) while
+    // `Display` renders the user-facing message verbatim. These tests pin both halves of that contract: `Display` equals the
     // message verbatim, and the type survives an `anyhow::Error` round trip.
 
     #[test]

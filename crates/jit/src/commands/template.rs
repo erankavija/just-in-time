@@ -113,7 +113,7 @@ pub struct TemplateApplyResult {
 /// The dependencies a fresh application moved off a populated container.
 ///
 /// Containment and prerequisite edges are structurally identical, so the
-/// transform moves both; the report lets the caller audit which moved edges now
+/// transform moves both; the report lets the caller audit which moved edges
 /// block the receiving node. It describes the applied graph and changes nothing.
 #[derive(Debug, Clone, Serialize, schemars::JsonSchema, PartialEq, Eq)]
 pub struct UpstreamMoveReport {
@@ -123,7 +123,7 @@ pub struct UpstreamMoveReport {
     pub moves: Vec<UpstreamMove>,
 }
 
-/// One container dependency that now blocks the created node of `role`.
+/// One container dependency that blocks the created node of `role`.
 #[derive(Debug, Clone, Serialize, schemars::JsonSchema, PartialEq, Eq)]
 pub struct UpstreamMove {
     /// The moved dependency.

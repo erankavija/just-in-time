@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-147180f6",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "d0031f0662d5ad599a6be63cf56cdd7c5e68bd7c",
+  "completed_at": "2026-11-22T20:11:30.908103202Z",
+  "duration_ms": 50124,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The corrected error schema matches existing discoverable CLI documentation; the remaining test and comment changes require no adopter documentation updates.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "147180f6-d5e5-4660-aafc-aaca32f2a71d",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "5c394fc1-afb1-40ec-9c3a-f8da807b7c5c",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-22T20:10:40.783841094Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Issue `147180f6` is a leaf: its configured type is at the maximum hierarchy level, and the resolved DAG shows no children. Attribution includes six reachable `jit:147180f6` commits, each inspected separately with rename detection. Dependency commits and uncommitted tracker changes were excluded.\n\nThe tests and comment cleanup require no adopter documentation updates. The error-schema correction matches the existing `error.details` and `error.suggestions` contract in [docs/reference/cli-commands.md:53](/mnt/nvme/jit/agents/worktrees/agent-147180f6/docs/reference/cli-commands.md:53), discoverable through README’s CLI-contract link. The prior review recorded no unresolved findings.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The corrected error schema matches existing discoverable CLI documentation; the remaining test and comment changes require no adopter documentation updates.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

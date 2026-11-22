@@ -30,7 +30,7 @@ pub struct JitConfig {
     pub validation: Option<ValidationConfig>,
     /// Documentation lifecycle configuration (optional).
     pub documentation: Option<DocumentationConfig>,
-    /// Label namespace registry (optional - replaces labels.json).
+    /// Label namespace registry (optional).
     pub namespaces: Option<HashMap<String, NamespaceConfig>>,
     /// Addressable item-kind registry (optional).
     ///
@@ -735,9 +735,8 @@ impl schemars::JsonSchema for ProjectionKinds {
 
 /// One generic documentation projection declared as `[projection.<name>]`.
 ///
-/// Replaces the bespoke per-projection tables: any addressable item kind renders
-/// into a documentation target through this one shape, driven by the single
-/// `jit project render` command. Fields:
+/// Any addressable item kind renders into a documentation target through this
+/// one shape, driven by the single `jit project render` command. Fields:
 ///
 /// - `kind` — the [`ProjectionKinds`] to render (one name, or an array).
 /// - `mode` — [`ProjectionMode`]: a whole separate file, or a delimited region
@@ -1252,21 +1251,18 @@ impl EffectiveConfig {
     /// its WHOLE surface, for `jit config get`'s generic dotted-path walk
     /// (see [`resolve_dotted_key`](crate::commands::resolve_dotted_key)).
     ///
-    /// `jit config show` renders this same snapshot. Two resolution
-    /// strategies, matching how the rest of the codebase already reads these
-    /// sections — this method does not invent a THIRD merge policy:
+    /// `jit config show` renders this same snapshot, which resolves sections
+    /// two ways:
     /// - `worktree`, `coordination`, `storage`: [`Self::enforcement_mode`],
     ///   [`Self::coordination`] and [`JitConfig::gate_run_records`] (repo-only,
     ///   default-filled).
     /// - every other section (`version`, `project`, `type_hierarchy`,
     ///   `validation`, `documentation`, `namespaces`, `item_kinds`,
     ///   `projection`): read from the
-    ///   REPO config only, with no built-in defaults filled in. Every
+    ///   REPO config only, with no built-in defaults filled in, as every
     ///   other reader of these fields loads the repo file directly (e.g.
     ///   [`namespaces_from_config`](crate::config_manager::namespaces_from_config)).
-    ///   This is also why these sections reflect exactly what `config.toml`
-    ///   declares rather than `config show`'s built-in-default-filled view: an
-    ///   absent section serializes as an empty object (matching an absent
+    ///   An absent section serializes as an empty object (matching an absent
     ///   TOML table), not a struct of defaulted fields.
     ///
     /// `templates` and `invariants` are deliberately excluded: both are
@@ -1534,7 +1530,7 @@ epic = "epic"
 
     #[test]
     fn test_parse_validation_behavioral_fields() {
-        // Only the behavioral keys survive in [validation].
+        // `[validation]` accepts its behavioral keys.
         let config_toml = r#"
 [validation]
 default_type = "task"
@@ -1627,8 +1623,7 @@ unique = false
     #[test]
     fn test_projection_empty_kind_list_is_rejected() {
         // A `[projection.*]` table with `kind = []` declares nothing addressable
-        // to render; parsing rejects it instead of accepting a no-items
-        // projection (jit:450db193 review F1, round 4).
+        // to render, so parsing rejects it.
         let config_toml = r#"
 [projection.empty]
 kind = []
@@ -2048,7 +2043,6 @@ enforce_leases = "off"
 
     #[test]
     fn test_enforcement_mode_invalid() {
-        // Invalid tokens are now caught at TOML parse time, not at method call time.
         let config_toml = r#"
 [worktree]
 enforce_leases = "maybe"
@@ -2133,7 +2127,7 @@ types = { task = 1 }
     }
 
     // ============================================================
-    // Tests for new config sections (TDD - written before implementation)
+    // [coordination] and [worktree] section tests
     // ============================================================
 
     #[test]
@@ -2226,7 +2220,7 @@ max_indefinite_leases_per_agent = 3
     }
 
     // ============================================================
-    // [project] table tests (TDD, jit:3d9e9222)
+    // [project] table tests
     // ============================================================
 
     #[test]

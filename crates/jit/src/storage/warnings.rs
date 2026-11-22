@@ -5,12 +5,10 @@
 //! operation: a gap in the claims-log sequence, a stale lock removed from a
 //! dead process, a relocated worktree, and so on.
 //!
-//! Historically these were emitted with `eprintln!` directly from the storage
-//! layer. That leaked a rendering decision (and stray stderr) into a layer that
-//! must only own persistence, so `--json` callers would see human-formatted
-//! noise on stderr. Instead, storage now returns [`StorageWarning`] values and
-//! the output layer decides whether and how to render them (see
-//! `Outcome::with_warnings` and the `recover` command's JSON/text output).
+//! Storage returns [`StorageWarning`] values and the output layer decides
+//! whether and how to render them (see `Outcome::with_warnings` and the
+//! `recover` command's JSON/text output), so persistence makes no rendering
+//! decision.
 //!
 //! [`StorageWarning`] implements [`Display`](std::fmt::Display) so it plugs
 //! straight into the output layer, and [`Serialize`] so it
@@ -23,9 +21,8 @@ use std::path::PathBuf;
 
 /// A non-fatal diagnostic produced by the storage layer.
 ///
-/// Each variant corresponds to a condition that storage used to print with
-/// `eprintln!`. The storage layer collects these and hands them back to the
-/// caller; the output layer is solely responsible for rendering (and may
+/// The storage layer collects these and hands them back to the caller; the
+/// output layer is solely responsible for rendering (and may
 /// suppress them, e.g. under `--quiet`, or serialize them under `--json`).
 ///
 /// The [`Display`](std::fmt::Display) form is the bare message body with no

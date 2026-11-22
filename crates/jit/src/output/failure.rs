@@ -512,7 +512,7 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
 
     // TOML and JSON decoding are typed parser failures even when command
     // orchestration adds anyhow context around them (configuration, event-log,
-    // migration, and server PID readers all retain their parser source).
+    // and server PID readers all retain their parser source).
     if error.chain().any(|cause| {
         cause.downcast_ref::<toml::de::Error>().is_some()
             || cause.downcast_ref::<serde_json::Error>().is_some()
@@ -684,11 +684,7 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         };
     }
 
-    // A mutation session that kept losing its capture/apply race is reported
-    // through the typed MutationSessionExhausted terminal error (jit:4b2005fe).
-    // It keeps the generic exit code the bespoke "did not converge" bails
-    // carried before the shared retry contract, made explicit here as a typed
-    // classification rather than a message-text fallthrough.
+    // Exhausted mutation retries use the generic exit code.
     if error
         .downcast_ref::<crate::commands::MutationSessionExhausted>()
         .is_some()
@@ -696,8 +692,8 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         return ErrorCode::GenericError;
     }
 
-    // No typed classifier matched: a genuinely-unknown error keeps the historical
-    // default exit code. Every condition the CLI deliberately distinguishes is
+    // No typed classifier matched: a genuinely-unknown error takes the generic
+    // exit code. Every condition the CLI deliberately distinguishes is
     // classified by a typed downcast above; classification is never driven by
     // matching against a human-readable error string.
     ErrorCode::GenericError

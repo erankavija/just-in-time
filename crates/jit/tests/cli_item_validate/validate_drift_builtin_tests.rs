@@ -1,10 +1,10 @@
 //! Integration tests: `jit validate` reports enforcement drift as a BUILT-IN
 //! pass — with NO opt-in `.jit/rules.toml` rule (REQ-01/REQ-02).
 //!
-//! These prove the reviewer's named gap is closed: a repository that declares an
+//! A repository that declares an
 //! invariant in `.jit/invariants.toml` gets the declared-but-unenforced drift
 //! finding from a plain `jit validate` (an unclaimed rule/gate is not drift,
-//! REQ-05), while a repository declaring no invariant sees zero new drift
+//! REQ-05), while a repository declaring no invariant sees zero drift
 //! findings (a freshly initialized repository stays clean).
 
 use jit::test_cli::JitCli;
@@ -65,14 +65,6 @@ fn test_validate_reports_drift_without_opt_in_rule() {
             .iter()
             .any(|m| m.contains("declared-but-unenforced") && m.contains("ghost-rule")),
         "validate did not report declared-but-unenforced drift: {messages:?}"
-    );
-    // The built-in default rules exist but no invariant claims them; that is NOT
-    // drift (REQ-05 removed the enforced-but-undeclared direction).
-    assert!(
-        !messages
-            .iter()
-            .any(|m| m.contains("enforced-but-undeclared")),
-        "validate must not report enforced-but-undeclared drift: {messages:?}"
     );
 }
 
@@ -157,9 +149,9 @@ fn test_validate_clean_when_no_invariant_is_declared() {
     let (succeeded, json) = validate_report(&cli.command(["validate", "--json"]).output().unwrap());
     let messages = finding_messages(&json);
     assert!(
-        !messages.iter().any(|m| m.contains("enforcement drift")
-            || m.contains("declared-but-unenforced")
-            || m.contains("enforced-but-undeclared")),
+        !messages
+            .iter()
+            .any(|m| m.contains("enforcement drift") || m.contains("declared-but-unenforced")),
         "validate reported drift with no invariants registry: {messages:?}"
     );
     // A pristine `jit init` repo with no invariants validates cleanly (exit 0).

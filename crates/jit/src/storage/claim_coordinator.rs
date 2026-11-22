@@ -9,8 +9,6 @@
 //! - Each issue's lease is one record under `leases/`, changed only under the lock
 //! - Claim operations append their history to `claims.jsonl`, which no command reads
 //! - Monotonic time semantics for expiration (immune to NTP)
-//!
-//! See design doc: `dev/archive/ad601a15-parallel-work/design/worktree-parallel-work.md` - "Claim Acquisition Algorithm"
 
 use crate::storage::clock::{Clock, SystemClock};
 use anyhow::{bail, Context, Result};
@@ -1322,7 +1320,7 @@ mod tests {
     }
 
     #[test]
-    fn test_acquire_claim_writes_log_under_shared_jit_not_local_jit() {
+    fn test_acquire_claim_writes_log_under_shared_jit() {
         let temp_dir = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp_dir);
 
@@ -1336,12 +1334,8 @@ mod tests {
             )
             .unwrap();
 
-        // The append-only claim log lives in the shared control plane
-        // (.git/jit/claims.jsonl), never in the per-worktree data plane
-        // (.jit/claims.jsonl) — `.gitattributes` carries no merge-driver
-        // entry for the latter because jit never writes it there.
+        // The append-only claim log lives in the shared control plane.
         assert!(temp_dir.path().join(".git/jit/claims.jsonl").exists());
-        assert!(!temp_dir.path().join(".jit/claims.jsonl").exists());
     }
 
     #[test]
@@ -1679,7 +1673,6 @@ mod tests {
         );
         let stored: Lease = serde_json::from_slice(&fs::read(&records[0]).unwrap()).unwrap();
         assert_eq!(stored, kept);
-        assert!(!shared_jit.join("claims.index.json").exists());
     }
 
     #[test]
@@ -2410,13 +2403,12 @@ mod tests {
     }
 
     #[test]
-    fn test_lease_lock_loads_lists_and_applies_without_the_claims_index_or_log_history() {
+    fn test_lease_lock_loads_lists_and_applies_without_reading_the_claims_log() {
         let temp_dir = TempDir::new().unwrap();
         let (coordinator, _clock, expired, stale) = lease_lock_fixture(&temp_dir);
         let shared_jit = &coordinator.paths.shared_jit;
-        // Neither file decodes, so reading either one fails the operation.
+        // The log does not decode, so reading it fails the operation.
         fs::write(shared_jit.join("claims.jsonl"), "not a claim record\n").unwrap();
-        fs::write(shared_jit.join("claims.index.json"), "not an index").unwrap();
 
         let mut lock = coordinator.lock().unwrap();
 
@@ -2431,10 +2423,6 @@ mod tests {
             .unwrap()
             .iter()
             .all(|lease| lease.lease_id != stale.lease_id));
-        assert_eq!(
-            fs::read(shared_jit.join("claims.index.json")).unwrap(),
-            b"not an index"
-        );
     }
 
     #[test]

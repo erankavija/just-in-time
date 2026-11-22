@@ -1,10 +1,9 @@
 //! Wrong-verb guess hints (jit:d0f88ee2).
 //!
-//! Session mining caught agents guessing spellings that don't exist in a
-//! command group (`dep remove`, `issue rm`, `doc delete`, ...) and paying for
-//! a failed command plus a retry. Policy: hints only, no new aliases — every
-//! wrong guess still fails, but with a message naming the canonical spelling
-//! instead of clap's generic "unrecognized subcommand" error. These tests
+//! A spelling that does not exist in a command group (`dep remove`,
+//! `issue rm`, `doc delete`, ...) fails with a message naming the canonical
+//! spelling, beside clap's "unrecognized subcommand" diagnostic; no alias
+//! accepts it. These tests
 //! pin, for each wrong guess: failure, the hint naming the canonical command
 //! and clap's diagnostic on stderr with empty stdout (parse failures stay
 //! outside the `--json` envelope), and that the canonical spelling in the same

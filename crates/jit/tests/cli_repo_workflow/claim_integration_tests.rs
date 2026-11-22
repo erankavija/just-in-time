@@ -425,7 +425,6 @@ fn test_claim_acquire_json_output() {
     assert!(output.status.success());
 
     let json: Value = serde_json::from_slice(&output.stdout).unwrap();
-    // success field removed
     assert!(json["lease_id"].is_string());
     assert_eq!(json["issue_id"], issue_id);
     assert_eq!(json["ttl_secs"], 600);
@@ -1360,9 +1359,7 @@ fn test_issue_claim_help_cross_references_lease_commands() {
 
 // ============================================================================
 // REQ-01 (jit:1a63ef75): `issue claim --help` documents the idempotent
-// same-assignee re-claim and the in_progress promotion, replacing the stale
-// "Claim an unassigned issue" wording (same-assignee re-claim was already
-// idempotent by the time of this sweep — jit:30a3b5c1 landed the behavior).
+// same-assignee re-claim and the in_progress promotion.
 // ============================================================================
 
 #[test]
@@ -1411,8 +1408,8 @@ fn test_claim_release_help_cross_references_assignment_commands() {
 
 #[test]
 fn test_config_show_reports_the_lease_enforcement_mode_issue_update_applies() {
-    // Each state once diverged: `config show` honoured the env var while write
-    // commands read only the repository config.
+    // With and without a `[worktree]` section, and with `JIT_ENFORCE_LEASES`
+    // set against it, `config show` reports the mode write commands apply.
     let states = [("", "strict"), ("[worktree]\n", "off")];
     for (worktree_section, env_mode) in states {
         let cli = JitCli::initialised().unwrap();
@@ -1469,8 +1466,8 @@ fn test_config_show_reports_the_lease_enforcement_mode_issue_update_applies() {
 
 #[test]
 fn test_config_show_reports_the_lease_limits_claim_acquire_enforces() {
-    // Each state once diverged: `config show` and `claim acquire` resolved the
-    // limits independently.
+    // In each state, `config show` reports the limits `claim acquire`
+    // enforces.
     let section = |agent: Option<u32>, repo: Option<u32>| {
         let line = |key: &str, value: Option<u32>| {
             value.map_or(String::new(), |v| format!("{key} = {v}\n"))

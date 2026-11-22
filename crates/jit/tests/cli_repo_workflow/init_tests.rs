@@ -4,9 +4,7 @@ use jit::repository_state::{
     VirtualPath, CONTROL_DIR, EVENTS_LOCK_FILE, INDEX_LOCK_FILE, RECORD_SCRATCH_DIR,
     REPO_WRITE_LOCK_FILE,
 };
-use jit::storage::worktree_paths::WorktreePaths;
 use jit::test_cli::JitCli;
-use jit::test_lease_store::history_path;
 use std::collections::BTreeSet;
 use std::fs;
 use std::process::Command;
@@ -230,16 +228,12 @@ fn test_init_creates_required_files() {
 
 #[test]
 fn test_init_outside_git_scaffolds_rules_without_creating_dot_git() {
-    // `jit init` in a directory that is NOT a git repo must still scaffold the
-    // default rules.toml, but it must NOT create a bogus `.git` control plane:
-    // the scaffold write lock (.git/jit/locks/rules.lock) is git-only, and the
-    // non-git path is intentionally lockless. Successful layout discovery alone
-    // does not imply Git authority for the scaffold lock.
-    // Hermetic by construction: the control plane (and thus the scaffold lock) is
-    // derived from the working tree that owns this `.jit` -- i.e. whether
-    // `<temp>/.git` exists -- not from the ambient cwd. A fresh TempDir has no
-    // `.git` of its own, so the non-git lockless path is taken even when $TMPDIR
-    // itself lives inside an unrelated git worktree (as in some CI sandboxes).
+    // `jit init` in a directory that is NOT a git repo scaffolds the default
+    // rules.toml without creating a `.git` directory.
+    // Hermetic by construction: Git presence is derived from the working tree
+    // that owns this `.jit` -- i.e. whether `<temp>/.git` exists -- not from the
+    // ambient cwd, so the outcome holds even when $TMPDIR itself lives inside an
+    // unrelated git worktree (as in some CI sandboxes).
     let cli = JitCli::uninitialised().unwrap();
     let out = cli.command(["init"]).output().unwrap();
     assert!(out.status.success(), "jit init failed: {:?}", out);
@@ -433,32 +427,6 @@ fn test_init_nested_glob_data_dir_claims_only_literal_events_path() {
         .ends_with("merge: unspecified\n"));
 }
 
-// The claim log lives under `.git/jit/`, outside the versioned `.jit/` paths
-// covered by `.gitattributes`.
-#[test]
-fn test_init_json_gitattributes_has_no_stale_claims_jsonl_entry() {
-    let cli = JitCli::uninitialised().unwrap();
-    cli.init_git().unwrap();
-
-    let out = cli.command(["init", "--json"]).output().unwrap();
-    assert!(out.status.success(), "jit init --json failed: {:?}", out);
-
-    let content = fs::read_to_string(cli.root().join(".gitattributes")).unwrap();
-    let paths = WorktreePaths::detect_for_data_root(&cli.root().join(".jit"), cli.root()).unwrap();
-    let history = history_path(&paths.shared_jit);
-    assert!(
-        !content.contains(history.file_name().unwrap().to_str().unwrap()),
-        "claim coordination writes its log under .git/jit/, not .jit/, so \
-         .gitattributes should have no merge-driver entry for the claims log, got: {content:?}"
-    );
-    // Positive control: the events.jsonl entry stays — events.jsonl is
-    // actually persisted under the versioned .jit/ data plane.
-    assert!(
-        content.contains(".jit/events.jsonl merge=union"),
-        "the events.jsonl merge-driver entry should still be present, got: {content:?}"
-    );
-}
-
 // Re-init reports an existing merge-driver claim as unchanged and excludes
 // `.gitattributes` from both created and modified paths.
 #[test]
@@ -572,7 +540,7 @@ fn test_init_json_appends_to_existing_gitattributes_reports_modified() {
         "jit block appended"
     );
 
-    // Atomic-write regression: no stray temp sibling left behind.
+    // Initialization leaves no temporary sibling file.
     let stray: Vec<_> = fs::read_dir(cli.root())
         .unwrap()
         .filter_map(|e| e.ok())

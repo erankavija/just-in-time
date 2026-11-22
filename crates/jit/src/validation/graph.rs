@@ -2633,10 +2633,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_gate_recency_stale_age_ceiling_renders_above_max() {
-        // M2 regression: 180h with a 7-day (168h) max is stale, but truncating
-        // (180 / 24 = 7) would render "7 days old (max 7)" — a blocking finding
-        // whose displayed age equals the displayed max. Ceiling division renders
-        // the age as 8 so it is strictly greater than the max.
+        // 180 hours exceeds the 168-hour limit, although truncating to days gives
+        // 7; ceiling division keeps the displayed stale age above the limit.
         let rule = recency_rule("max-age-days = 7, gates = [\"code-review\"]");
         let i = issue_with_gate(&"code-review".parse().unwrap(), 180); // 180h > 168h, < 192h
         let rules = vec![&rule];

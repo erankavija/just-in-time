@@ -1,4 +1,4 @@
-//! TDD tests for `jit issue search` JSON output compaction
+//! Tests for `jit issue search` JSON output compaction
 //!
 //! Tests verify that search returns compact results by default (MinimalIssue)
 //! and full results only when --full flag is provided.

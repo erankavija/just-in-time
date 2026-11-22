@@ -561,7 +561,7 @@ fn test_linked_checkout_write_policy_journey_walks_refusal_then_declared_permit_
          permitted mutation on the same checkout to inherit"
     );
 
-    // Leg 2: the checkout now declares the permitting stance. The same
+    // The checkout configuration permits this write. The same
     // invocation, needing no override, lands cleanly and records no override.
     redeclare_stance(&linked, &base_config, LinkedCheckoutWriteStance::Allow);
     linked.command(CREATE_ISSUE).assert().success();

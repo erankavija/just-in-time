@@ -17,7 +17,7 @@ set -euo pipefail
 # distrust the evidence and re-run tests itself in a restricted sandbox where
 # environment-sensitive tests (port binding, process spawn, concurrency) fail.
 # A clean "N passed, 0 failed" summary is trustworthy evidence and keeps
-# .jit/gate-runs/ small. Modelled on ../gf2/scripts/cargo-ci.sh.
+# .jit/gate-runs/ small.
 #
 # The run owns and removes its temporary directory: every Cargo, rustc and test
 # process, the wrapper probe and `--cargo` included, runs with TMPDIR set to a
