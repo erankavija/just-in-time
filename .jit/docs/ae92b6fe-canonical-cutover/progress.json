@@ -1,7 +1,7 @@
 {
   "epic_id": "ae92b6fe-db63-411a-a232-c3b3dc76a57c",
   "epic_short_id": "ae92b6fe",
-  "current_wave": 3,
+  "current_wave": 4,
   "waves": [
     {
       "wave_number": 1,
@@ -11,7 +11,7 @@
           "short_id": "3e06a913",
           "key": "issue-record-absence-meanings",
           "title": "Issue and document-reference records state the current meaning of each absent field",
-          "status": "blocked: escalated claimed_at ruling"
+          "status": "done"
         },
         {
           "id": "125fe588-2aad-4de0-a526-193de6c5d65d",
@@ -103,7 +103,7 @@
           "short_id": "f5c9711b",
           "key": "cutover-audit",
           "title": "Canonical-cutover audit records each site's final disposition",
-          "status": "pending"
+          "status": "dispatched"
         }
       ]
     }
@@ -119,7 +119,7 @@
     {
       "to": "steward",
       "subject": "21 records assignee without claimed_at (3e06a913)",
-      "status": "open; recommended clearing assignee"
+      "status": "resolved: option 1 (assignee cleared; code-review pass after recording ruling in Notes)"
     }
   ],
   "rework_counts": {
@@ -210,6 +210,18 @@
       "short_id": "f93f5bc4",
       "vendor": "lead",
       "reason": "final two-line schema test fix after rework 1"
+    },
+    {
+      "short_id": "3e06a913",
+      "vendor": "lead",
+      "reason": "applied owner ruling: cleared assignee on 21 records; null per writer"
+    },
+    {
+      "short_id": "f5c9711b",
+      "vendor": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "high",
+      "reason": "audit synthesis across merged diffs; alternation after Claude/lead"
     }
   ],
   "surfaced_pitfalls": [
