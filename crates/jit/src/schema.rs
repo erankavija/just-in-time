@@ -496,7 +496,6 @@ impl CommandSchema {
             json!({
                 "type": "object",
                 "properties": {
-                    "success": { "type": "boolean", "const": false },
                     "warnings": OutputSchema::warnings_property(),
                     "error": {
                         "type": "object",
@@ -506,7 +505,8 @@ impl CommandSchema {
                                 "enum": crate::output::ErrorCode::ALL.iter().map(|code| code.as_str()).collect::<Vec<_>>()
                             },
                             "message": { "type": "string" },
-                            "suggestion": { "type": ["string", "null"] }
+                            "details": {},
+                            "suggestions": { "type": "array", "items": { "type": "string" } }
                         }
                     }
                 }
@@ -804,6 +804,32 @@ mod tests {
             .map(|code| code.as_str())
             .collect::<std::collections::BTreeSet<_>>();
         assert_eq!(codes, expected);
+    }
+
+    #[test]
+    fn test_generate_types_error_response_properties_match_serialized_error() {
+        let types = CommandSchema::generate_types();
+        let keys = |value: &Value| {
+            value
+                .as_object()
+                .expect("object")
+                .keys()
+                .cloned()
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let error = serde_json::to_value(
+            crate::output::JsonError::new(ErrorCode::IssueNotFound, "missing")
+                .with_details(serde_json::json!({"id": "abc"}))
+                .with_suggestion("list issues")
+                .with_warnings(vec!["warning".to_string()]),
+        )
+        .unwrap();
+        let schema = &types["ErrorResponse"];
+        assert_eq!(keys(&schema["properties"]), keys(&error));
+        assert_eq!(
+            keys(&schema["properties"]["error"]["properties"]),
+            keys(&error["error"])
+        );
     }
 
     #[test]
