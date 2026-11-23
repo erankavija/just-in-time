@@ -42,8 +42,8 @@ blocks it, and what the work produced.
 
 Canvas: <https://claude.ai/artifact/8UnrGyRqeayb4kaiYSEhRq> (private to the
 owner). Each screen is drawn from real tracker data, once from this repository
-and once from gf2. The screens are to be exported into the proof-of-concept
-issue's document directory so that workers can read them.
+and once from gf2. The canvas stays private because it shows gf2 data; the
+descriptions below are the specification.
 
 ### Three display styles
 
@@ -325,7 +325,6 @@ Rust code. Proposed success criteria:
   renders at 12 px or larger without overlap.
 - The report recommends one stack, states the "hackable" bound as numbers the
   rebuild enforces in a test, and proposes the rebuild's success criteria.
-- The mockup screens are exported into the issue's document directory.
 
 ## Work found along the way
 
