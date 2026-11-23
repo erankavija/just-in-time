@@ -1,7 +1,7 @@
 // Layered DAG layout, the PoC's replacement for dagre. Pure: keys and edges in,
 // coordinates out. Connected nodes take longest-path layers ordered by
-// barycenter sweeps; nodes without edges, then the `last` nodes, pack into a
-// grid after the layers, shaped to the available area.
+// barycenter sweeps, wrapped to the cross axis; nodes without edges, then the
+// `last` nodes, pack into a grid after the layers, shaped to the available area.
 
 /**
  * @typedef {object} Geometry
@@ -32,23 +32,26 @@ export function layoutDag(keys, edges, last, geometry, available) {
   const linked = (/** @type {string} */ k) => !last.has(k) && (preds.has(k) || succs.has(k));
   const connected = keys.filter(linked);
   const isolated = keys.filter((k) => !linked(k));
-  const layers = orderLayers(assignLayers(connected, preds), preds, succs, keys);
-
   const lr = geometry.orientation === 'lr';
   const main = lr ? geometry.width : geometry.height;
   const cross = lr ? geometry.height : geometry.width;
   const availMain = lr ? available.width : available.height;
   const availCross = lr ? available.height : available.width;
+  // A layer longer than the cross axis holds wraps into consecutive layers.
+  const capacity = Math.max(1, Math.floor((availCross + geometry.gapCross) / (cross + geometry.gapCross)));
+  const layers = orderLayers(assignLayers(connected, preds), preds, succs, keys).flatMap((layer) =>
+    Array.from({ length: Math.ceil(layer.length / capacity) }, (_, i) => layer.slice(i * capacity, (i + 1) * capacity)),
+  );
   const layeredRows = Math.max(0, ...layers.map((l) => l.length));
   const extent = (/** @type {number} */ n, /** @type {number} */ size, /** @type {number} */ gap) =>
     n === 0 ? 0 : n * size + (n - 1) * gap;
   const rows = bestGridRows(isolated.length, layeredRows, (r) => {
     const cols = layers.length + Math.ceil(isolated.length / r);
     const rowCount = Math.max(layeredRows, r);
-    return Math.max(
-      extent(cols, main, geometry.gapMain) / availMain,
-      extent(rowCount, cross, geometry.gapCross) / availCross,
-    );
+    const mainRatio = extent(cols, main, geometry.gapMain) / availMain;
+    const crossRatio = extent(rowCount, cross, geometry.gapCross) / availCross;
+    // Fit across first; what does not fit scrolls along the main axis.
+    return Math.max(crossRatio, 1) * 1e6 + Math.max(mainRatio, crossRatio);
   });
   const grid = [...isolated.filter((k) => !last.has(k)), ...isolated.filter((k) => last.has(k))];
   const cells = [
@@ -179,6 +182,19 @@ export function geometryFor(font, orientation) {
     gapCross: 0.75 * font,
     orientation,
   };
+}
+
+/**
+ * `g` with nodes narrowed, down to `minWidth`, so whole columns fill `width`.
+ * For the top-to-bottom orientation on a narrow screen.
+ * @param {Geometry} g
+ * @param {number} width
+ * @param {number} minWidth
+ * @returns {Geometry}
+ */
+export function fitColumns(g, width, minWidth) {
+  const cols = Math.max(1, Math.floor((width + g.gapCross) / (minWidth + g.gapCross)));
+  return { ...g, width: Math.min(g.width, Math.max(minWidth, (width - (cols - 1) * g.gapCross) / cols)) };
 }
 
 /**

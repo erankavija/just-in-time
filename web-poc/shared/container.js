@@ -1,6 +1,7 @@
 // Container-in-time view model (screen 2): one container's descendants as
 // bars on a zoomable clock, with dependency lines and the selected issue's times.
 
+import { NARROW } from './params.js';
 import { containerRows, formatDuration, ms, timeTicks } from './time.js';
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
@@ -9,6 +10,8 @@ import { containerRows, formatDuration, ms, timeTicks } from './time.js';
 
 export const ROW_HEIGHT = 30;
 export const DETAIL_WIDTH = 380;
+/** Narrowest bar area; a narrow view scrolls sideways instead. */
+export const MIN_PLOT = 600;
 export const MIN_BAR = 6;
 /** Bars at least this wide carry their label inside. */
 export const LABEL_INSIDE = 280;
@@ -32,7 +35,8 @@ export function findIssue(snapshot, id) {
  * @param {{width: number, height: number}} available  The view's area.
  */
 export function prepareContainer(snapshot, params, available) {
-  const plot = { width: Math.max(available.width - DETAIL_WIDTH - 40, 100) };
+  const narrow = available.width < NARROW;
+  const plot = { width: Math.max((narrow ? available.width : available.width - DETAIL_WIDTH) - 40, MIN_PLOT) };
   const container = findIssue(snapshot, params.id);
   if (!container) return null;
   const now = snapshot.loadedAt;

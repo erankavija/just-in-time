@@ -20,6 +20,15 @@ export function brushRange(x0, x1, width, domain) {
 }
 
 /**
+ * `range` narrowed twofold about its center.
+ * @param {{start: number, end: number}} range
+ */
+export function zoomIn(range) {
+  const quarter = (range.end - range.start) / 4;
+  return { from: Math.round(range.start + quarter), to: Math.round(range.end - quarter) };
+}
+
+/**
  * `range` widened twofold about its center, clipped to `full`.
  * @param {{start: number, end: number}} range
  * @param {{start: number, end: number}} full

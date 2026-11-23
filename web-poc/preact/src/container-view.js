@@ -2,11 +2,13 @@
 // to close, dependency lines between them, and the selected issue's details.
 
 import { h } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
-import { brushRange, zoomOut } from '../shared/brush.js';
+import { brushRange, zoomIn, zoomOut } from '../shared/brush.js';
 import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
+import { NARROW } from '../shared/params.js';
 import { formatTime } from '../shared/time.js';
+import { Markdown } from './markdown-view.js';
 
 const html = htm.bind(h);
 
@@ -26,20 +28,27 @@ export function ContainerView({ view, update }) {
     if (r) update(r);
   };
   const out = zoomOut(view.range, view.full);
+  const aside = useRef(/** @type {HTMLElement|null} */ (null));
+  // Stacked below the plot on a narrow screen, the details scroll into view on selection.
+  useEffect(() => {
+    if (sel && innerWidth < NARROW) aside.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [sel]);
   return html`
     <div class="split" style=${{ '--aside': `${DETAIL_WIDTH}px` }}>
       <div class="main">
         <div class="mono muted"><span class="link" onClick=${() => update({ view: 'timeline', id: null, from: null, to: null, sel: null })}>All containers</span> / ${c.short_id}</div>
         <div class="h2" style=${{ fontSize: '16px', margin: '4px 0' }}>${c.label}
           <span class="sub mono">${c.type} ${c.short_id} · ${view.bars.length} issues</span></div>
-        <div class="tools muted">Bars run from claim to close; hatched bars have no claim time. Drag across the bars to zoom.
+        <div class="tools muted">Bars run from claim to close; hatched bars have no claim time. Drag with a mouse to zoom.
+          <button type="button" onClick=${() => update(zoomIn(view.range))}>Zoom in</button>
           ${view.zoomed && html`<button type="button" onClick=${() => update(out ?? { from: null, to: null })}>Zoom out</button>
             <button type="button" onClick=${() => update({ from: null, to: null })}>Reset</button>`}</div>
+        <div class="hscroll">
         <div class="axis" style=${{ width: `${view.plotWidth}px` }}>${view.ticks.map(
           (t) => html`<span class="tick" key=${t.at} style=${{ left: `${t.x}px` }}>${t.label}</span>`,
         )}</div>
         <div class="plot" style=${{ width: `${view.plotWidth}px` }}
-          onPointerDown=${(/** @type {PointerEvent} */ e) => setDrag({ x0: x(e), x1: x(e) })}
+          onPointerDown=${(/** @type {PointerEvent} */ e) => e.pointerType === 'mouse' && setDrag({ x0: x(e), x1: x(e) })}
           onPointerMove=${(/** @type {PointerEvent} */ e) => drag && setDrag({ ...drag, x1: x(e) })} onPointerUp=${end}>
           <div style=${{ position: 'relative', height: `${view.height + ROW_HEIGHT}px` }}>
             ${view.ticks.map((t) => html`<div class="grid" key=${t.at} style=${{ left: `${t.x}px` }} />`)}
@@ -62,24 +71,34 @@ export function ContainerView({ view, update }) {
             ${drag && html`<div class="window" style=${{ left: `${Math.min(drag.x0, drag.x1)}px`, width: `${Math.abs(drag.x1 - drag.x0)}px` }} />`}
           </div>
         </div>
+        </div>
       </div>
-      <aside class="detail">${view.detail ? html`<${Detail} detail=${view.detail} update=${update} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>
+      <aside class="detail" ref=${aside}>${view.detail ? html`<${Detail} detail=${view.detail} update=${update} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>
     </div>`;
 }
+
+/** Dependencies listed in the detail pane before "and N more". */
+const SHORT_LIST = 5;
 
 /** @param {{detail: NonNullable<ContainerView['detail']>, update: (p: Partial<Params>) => void}} props */
 function Detail({ detail, update }) {
   const r = detail.rec;
   /** @param {{title: string, items: typeof detail.dependsOn}} p */
-  const list = ({ title, items }) => html`<h4>${title} · ${items.length}</h4>${items.map((d) => html`<div key=${d.id} style=${{ fontSize: '12px', marginBottom: '4px' }}>
-    <span class="mono link" onClick=${() => update({ sel: d.id })}>${d.short_id}</span> ${d.title} <span class="muted">${d.state}</span></div>`)}`;
+  const list = ({ title, items }) =>
+    items.length > 0 &&
+    html`<h4>${title} · ${items.length}</h4>${items.slice(0, SHORT_LIST).map((d) => html`<div key=${d.id} class="dep">
+      <span class="mono link" onClick=${() => update({ sel: d.id })}>${d.short_id}</span> ${d.title} <span class="muted">${d.state}</span></div>`)}
+    ${items.length > SHORT_LIST && html`<div class="muted dep">and ${items.length - SHORT_LIST} more</div>`}`;
   return html`
     <div class="mono muted">${detail.type ?? ''} ${r.short_id}</div>
     <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${r.title}</div>
-    <div class="chips mono">${[r.state, r.priority, r.assignee, ...r.labels].filter(Boolean).map((t) => html`<span key=${t}>${t}</span>`)}</div>
-    <h4>Time</h4>
-    <div class="ev">${detail.events.map((e) => html`<span class="mono muted">${formatTime(e.at)}</span><span>${e.text}</span>`)}</div>
+    <div class="status">${[r.state, r.assignee ?? 'unassigned', r.priority].join(' · ')}</div>
+    <${Markdown} source=${r.description} />
     ${list({ title: 'Depends on', items: detail.dependsOn })}
     ${list({ title: 'Unblocks', items: detail.unblocks })}
-    <h4>Description</h4><div class="desc">${r.description}</div>`;
+    <details>
+      <summary>Time and labels</summary>
+      <div class="ev">${detail.events.map((e) => html`<span class="mono muted">${formatTime(e.at)}</span><span>${e.text}</span>`)}</div>
+      <div class="chips mono">${r.labels.map((t) => html`<span key=${t}>${t}</span>`)}</div>
+    </details>`;
 }

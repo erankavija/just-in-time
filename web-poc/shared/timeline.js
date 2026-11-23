@@ -2,7 +2,8 @@
 // one lane per container in the selected range, and the "Now" column.
 
 import { chooseLevel, containerAt, containerLevels, coverage, defaultLevel } from './model.js';
-import { buildLanes, DAY, dayStart, isOpenState, weeklyCompletions } from './time.js';
+import { NARROW } from './params.js';
+import { buildLanes, DAY, dayStart, isOpenState, timeTicks, weeklyCompletions } from './time.js';
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
 /** @typedef {import('./params.js').Params} Params */
@@ -12,6 +13,10 @@ import { buildLanes, DAY, dayStart, isOpenState, weeklyCompletions } from './tim
 export const DEFAULT_SPAN = 175 * DAY;
 /** Width of the "Now" column; height of one of its cards and section headers, px. */
 export const NOW_WIDTH = 320;
+/** Lane label column and narrowest lane track, px; a narrow view scrolls the lanes sideways. */
+export const LABEL_WIDTH = 260;
+export const MIN_TRACK = 560;
+const LABEL_WIDTH_NARROW = 150;
 export const NOW_CARD = 60;
 export const NOW_HEADER = 30;
 
@@ -48,7 +53,18 @@ export function prepareTimeline(snapshot, params, available) {
       : buildLanes(snapshot.issues, byId, hierarchy, level, range);
   const sections = SECTIONS.map((s) => ({ ...s, issues: open.filter(s.has) })).filter((s) => s.issues.length);
   const fits = sections.length * NOW_HEADER + open.length * NOW_CARD <= available.height - 60;
+  const narrow = available.width < NARROW;
+  const main = (narrow ? available.width : available.width - NOW_WIDTH) - 40;
+  const label = narrow ? LABEL_WIDTH_NARROW : LABEL_WIDTH;
+  const track = Math.max(main - label, MIN_TRACK);
+  /** @param {{start: number, end: number}} r @param {number} width */
+  const ticks = (r, width) => timeTicks(r, width, 70).map((t) => ({ ...t, pct: pct(t.at, r) }));
   return {
+    narrow,
+    labelWidth: label,
+    trackWidth: track,
+    historyTicks: ticks(history, main),
+    rangeTicks: ticks(range, track),
     weeks,
     range,
     history,

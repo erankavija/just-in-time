@@ -53,7 +53,9 @@ the readability measurements apply to both.
 
 Preact ships its sources unminified, one file per module. Bundling and
 minifying the same sources with esbuild gives 42.9 KB raw and 16.5 KB gzip.
-The 34.5 KB is the cost of having no build step.
+The 34.5 KB is the cost of having no build step. After the phone layout and
+the markdown descriptions (see below), the Preact stack ships 107.1 KB, or
+39.0 KB gzip.
 
 ### Lines per view
 
@@ -97,14 +99,17 @@ includes CSS transform scale. Card geometry scales with the font: a card is
 
 | Viewport | 11 px | **12 px** | 13 px | 14 px |
 |---|---|---|---|---|
-| 1280×800 | 60 | 55 | 50 | 36 |
+| 1280×800 | 72 | 55 | 50 | 36 |
 | 1440×800 | 72 | 66 | 50 | 45 |
-| **1440×900** | 78 | **72** (54 top-to-bottom) | 55 | 50 |
+| **1440×900** | 78 | **72** (60 top-to-bottom) | 55 | 50 |
 | 1920×1080 | 118 | 118 | 98 | 91 |
 
-These are gf2's thresholds, identical in both stacks. This repository has 5
-open issues; every cell is 5 and every card fits. 1440×800 approximates a
-1440×900 window minus browser chrome.
+These are gf2's thresholds, identical in both stacks. The table was re-measured
+on the Preact stack after the phone-layout change, which wraps long layers;
+the TS stack uses the same layout module. The wrap raised two cells:
+1280×800 at 11 px went from 60 to 72, and top-to-bottom from 54 to 60. This
+repository has 5 open issues; every cell is 5 and every card fits. 1440×800
+approximates a 1440×900 window minus browser chrome.
 
 - **The threshold is set by geometry, not by the data.** At 1440×900 and
   12 px it equals the card grid's capacity: 6 columns × 12 rows = 72. gf2's
@@ -114,12 +119,11 @@ open issues; every cell is 5 and every card fits. 1440×800 approximates a
 - **It is sensitive to both proposed defaults.** Going from 12 to 13 px drops
   it from 72 to 55 (−24 %). Losing 100 px of height to browser chrome drops it
   to 66.
-- **Groups do not always fit either.** At 1440×900 and 12 px, gf2's 4
-  milestone-level groups and 19 epic-level groups (counting Ungrouped) fit.
-  The 20 groups at the deepest container level do not (titles at 10.8 px),
-  because their dependency chain is deeper than six layers. An expanded large
-  group also scales below 12 px. The rebuild needs a fallback (scroll, or the
-  top-to-bottom orientation) when even the groups view does not fit.
+- **Groups fit once long layers wrap.** At 1440×900 and 12 px, gf2's 4, 19,
+  and 20 groups at its three container levels (counting Ungrouped) all fit.
+  Before the wrap, the 20 groups at the deepest level did not (titles at
+  10.8 px). A view that still does not fit, such as an expanded large group,
+  now scrolls at full size instead of shrinking.
 
 **Proposal.** Replace the fixed threshold with the layout's own answer: show
 cards when the card layout fits at the minimum font size (layout `scale` = 1),
@@ -178,7 +182,7 @@ Use **Preact + htm without a build step**:
 - JSDoc types checked by `tsc --checkJs`;
 - view models and layout as plain modules, as in `shared/`.
 
-Ship the files as they are. The 34.5 KB gzip is within the budget below, and
+Ship the files as they are. The 39.0 KB gzip is within the budget below, and
 skipping a bundler keeps the "read one module, copy its shape" loop intact. If
 size ever matters, an esbuild bundle of the same sources gives 16.5 KB without
 any source change.
@@ -191,10 +195,10 @@ stack. The rebuild keeps the test and its numbers.
 | Bound | Value | PoC today |
 |---|---|---|
 | Runtime dependencies, transitive | ≤ 2 | 2 |
-| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 77 |
+| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 89 |
 | Lines in the app shell | ≤ 160 | 101 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files | ≤ 60 KB | 34.5 KB |
+| Shipped bytes, gzip, all files | ≤ 60 KB | 39.0 KB |
 
 The rebuild adds two structural checks:
 
@@ -288,6 +292,75 @@ a view or a renderer.
     store required `git init` around it.
 11. **The change stream reports the server's own reads** (known, see the
     draft). The PoC loads once and offers **Refresh**.
+
+## Phone and foldable layout (Preact stack)
+
+Added on the owner's report that the PoC looked poor on an Oppo Find N5, on
+both the outer and the inner screen. The changes live in `shared/`, so the TS
+stack inherits the CSS and the view models, but its views were not reworked.
+
+- **Header.** It wraps and never leaves the screen. Controls are at least
+  36 px tall on touch screens.
+- **Side panels.** Below 900 px (`NARROW`), the "Now" column and the issue
+  detail stack under the main content. Selecting a bar on a narrow screen
+  scrolls the detail into view.
+- **Timeline lanes.** They scroll sideways with a sticky label column. The
+  track keeps at least 560 px, and axis ticks are computed for its real width.
+- **Container plot.** It keeps at least 600 px and scrolls sideways. On touch
+  screens, drag-to-zoom gives way to scrolling, and a "Zoom in" button joins
+  "Zoom out" and "Reset". The histogram's range drag works by touch.
+- **Graph.**
+  - The graph is drawn at full size and scrolls when it does not fit, instead
+    of shrinking below 12 px.
+  - Narrow screens default to the top-to-bottom orientation, and cards narrow
+    to fill whole columns.
+  - The layout fills the cross axis first, wrapping long layers, and scrolls
+    along the main axis.
+- **Mobile browsers.** `text-size-adjust: 100%` stops font inflation, and the
+  app height uses `100dvh`.
+
+**Check.** `measure/responsive.mjs` checks every view under mobile emulation
+(device scale factor 3, touch) at 360, 390, 412, 700, 760, and 800 px wide.
+It checks for:
+- sideways page scroll;
+- header controls off screen;
+- a squeezed main column;
+- text below 12 px;
+- overlapping titles;
+- controls shorter than 36 px.
+
+All 18 cases pass on this repository and on gf2. The Find N5's exact CSS
+viewports were not known, so the check covers both ranges.
+
+## Issue detail order and markdown
+
+On the owner's decision, the detail pane shows, in order:
+1. id, title, and one status line (state · assignee · priority);
+2. the description, rendered as markdown;
+3. "Depends on" and "Unblocks", each cut to 5 entries with "and N more";
+4. time and labels, collapsed in a `<details>` element.
+
+The markdown renderer is the PoC's own:
+- `shared/markdown.js` (80 lines) parses headings, paragraphs, lists, fenced
+  code, quotes, rules, pipe tables, inline code, strong, emphasis, and links,
+  into data;
+- `preact/src/markdown-view.js` (40 lines) renders it, so Preact escapes
+  every text node;
+- raw HTML stays text, and links other than web, relative, and fragment
+  targets render as text;
+- underscore emphasis is not parsed, because descriptions are full of
+  identifiers such as `gates_status`.
+
+The renderer costs 2.6 KB gzip and keeps the budget. Packaged renderers
+would each add a third runtime dependency, which breaks the ≤ 2 bound. Both
+also return HTML strings that would need a sanitizer:
+
+| Renderer | gzip | Runtime dependencies after |
+|---|---|---|
+| `marked` 18.2.1 | 15.6 KB | 3 |
+| `snarkdown` 2.0.0 | 1.0 KB | 3 |
+
+The TS stack's detail pane keeps the old order.
 
 ## Screenshots
 

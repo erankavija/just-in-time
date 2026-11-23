@@ -1,5 +1,6 @@
 // Open-work graph view: the dependency DAG of unfinished issues, as cards or
 // as groups at one declared level. A plain function of the prepared view.
+// Drawn at full size; a layout larger than the canvas scrolls.
 
 import { h } from 'preact';
 import htm from 'htm';
@@ -32,7 +33,6 @@ export function OpenWorkGraph({ view, font, onToggle }) {
     <div class="stage" style=${{
       width: `${layout.width}px`,
       height: `${layout.height}px`,
-      transform: `scale(${layout.scale})`,
       '--font': `${font}px`,
     }}>
       <svg class="edges" width=${layout.width} height=${layout.height}>

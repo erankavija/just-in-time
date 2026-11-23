@@ -2,7 +2,8 @@
 // snapshot, the URL parameters, and the available area.
 
 import { UNGROUPED_KEY, buildScene, chooseLevel, containerLevels, coverage, defaultLevel, openWork } from './model.js';
-import { geometryFor, layoutDag } from './layout.js';
+import { fitColumns, geometryFor, layoutDag } from './layout.js';
+import { NARROW } from './params.js';
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
 /** @typedef {import('./params.js').Params} Params */
@@ -23,7 +24,9 @@ export function prepareOpenWork(snapshot, params, available) {
     threshold: params.threshold,
     expanded: params.expanded,
   });
-  const geometry = geometryFor(params.font, params.orientation);
+  const narrow = available.width < NARROW;
+  const base = geometryFor(params.font, params.orientation ?? (narrow ? 'tb' : 'lr'));
+  const geometry = narrow && base.orientation === 'tb' ? fitColumns(base, available.width, 13 * params.font) : base;
   const layout = layoutDag(
     scene.nodes.map((n) => n.key),
     scene.edges,

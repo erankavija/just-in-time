@@ -7,18 +7,21 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font: 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
-.app { display: flex; flex-direction: column; height: 100vh; }
-.bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; height: 44px; flex: none;
-  background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+.app { display: flex; flex-direction: column; height: 100dvh; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 16px; min-height: 44px; flex: none;
+  background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.bar label { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.bar select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .bar h1 { font-size: 14px; margin: 0; font-weight: 600; }
 .muted { color: var(--muted); }
 .bar select, .bar button { background: var(--card); color: var(--text); border: 1px solid var(--line);
   border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; }
 .chip { border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; cursor: pointer; }
 .spacer { flex: 1; }
-.canvas { flex: 1; position: relative; overflow: hidden; padding: 16px; }
+.canvas { flex: 1; position: relative; overflow: auto; padding: 16px; min-height: 0; }
 .stage { position: absolute; left: 16px; top: 16px; transform-origin: 0 0; }
 .edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .edges path { fill: none; stroke: var(--line); stroke-width: 1.5; }
@@ -60,16 +63,19 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .legend { display: flex; flex-wrap: wrap; gap: 18px; padding: 8px 0; color: var(--muted); font-size: 12px; }
 
 /* Timeline (screen 1) */
-.hist { position: relative; height: 60px; border-bottom: 1px solid var(--line); cursor: crosshair; user-select: none; }
+.hist { position: relative; height: 60px; touch-action: none; border-bottom: 1px solid var(--line); cursor: crosshair; user-select: none; }
 .hist .wk { position: absolute; bottom: 0; background: #8b7fd6; border-radius: 1px 1px 0 0; }
 .window { position: absolute; top: 0; bottom: -1px; border: 1px solid var(--accent);
   background: rgba(122, 167, 255, 0.12); border-radius: 3px; pointer-events: none; }
 .axis { position: relative; height: 18px; font-size: 11px; color: var(--muted); }
 .axis > .tick { position: absolute; top: 2px; padding-left: 3px; white-space: nowrap; border-left: 1px solid var(--line); }
-.lanes { flex: 1; overflow-y: auto; min-height: 0; }
-.lane { display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 22px; align-items: center; cursor: pointer; }
+.lanes { flex: 1; overflow: auto; min-height: 0; }
+.lane { display: grid; grid-template-columns: var(--label, 260px) var(--track, minmax(0, 1fr)); width: max-content;
+  min-width: 100%; height: 22px; align-items: center; cursor: pointer; }
+.lane.axisrow { position: sticky; top: 0; z-index: 2; height: 20px; cursor: default; background: var(--bg); }
 .lane:hover { background: #1a1f29; }
-.lane .name { display: flex; gap: 8px; padding-right: 10px; font-size: 12px; min-width: 0; }
+.lane .name { display: flex; gap: 8px; padding-right: 10px; font-size: 12px; min-width: 0; align-self: stretch;
+  align-items: center; position: sticky; left: 0; z-index: 1; background: var(--bg); }
 .lane .name .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lane .track { position: relative; height: 22px; }
 .lane .span { position: absolute; top: 18px; height: 2px; background: #4a5263; }
@@ -114,3 +120,45 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .tools button { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; font: inherit; cursor: pointer; }
 .bar-i.inferred .lbl { background: rgba(13, 17, 23, 0.85); color: var(--text); border-radius: 3px; padding: 0 4px; }
 .blabel > .c { background: var(--bg); padding: 2px 4px; border-radius: 3px; }
+
+/* Phones and the inner screen of a foldable: side panels stack below, wide
+   content scrolls sideways. 900px is `NARROW` in params.js. */
+.hscroll { overflow-x: auto; overflow-y: hidden; flex: none; }
+@media (max-width: 899.98px) {
+  .view { overflow-y: auto; }
+  .split { flex-direction: column; height: auto; }
+  .split > .main { overflow: visible; padding: 12px 12px 0; }
+  .split > aside { width: auto; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+  .lanes { flex: none; overflow-y: hidden; }
+  .lane.axisrow { position: static; }
+  .plot { overflow-y: visible; flex: none; }
+  .canvas { padding: 12px; }
+  .bar { padding: 6px 12px; }
+}
+@media (pointer: coarse) {
+  .bar button, .bar select, .tools button { min-height: 36px; }
+  .chip { padding: 6px 12px; }
+  .lane { height: 34px; }
+  .lane .track { height: 34px; }
+  .lane .span { top: 30px; }
+  .lane.axisrow { height: 20px; }
+}
+
+/* Issue detail: description first, history collapsed. */
+.detail .status { margin: 6px 0 10px; color: var(--muted); font-size: 12px; }
+.detail .dep { font-size: 12px; margin-bottom: 4px; }
+.detail details { margin-top: 14px; font-size: 12px; }
+.detail summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
+.md { font-size: 13px; line-height: 1.5; color: #c9d1d9; overflow-wrap: anywhere; }
+.md h4, .md h5, .md h6 { margin: 12px 0 4px; font-size: 13px; color: var(--text); text-transform: none; letter-spacing: 0; }
+.md p, .md ul, .md ol, .md blockquote, .md pre { margin: 6px 0; }
+.md ul, .md ol { padding-left: 18px; }
+.md code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--card); border-radius: 3px; padding: 0 3px; }
+.md pre { background: var(--card); padding: 8px; border-radius: 4px; overflow-x: auto; }
+.md pre code { padding: 0; background: none; }
+.md blockquote { border-left: 3px solid var(--line); padding-left: 10px; color: var(--muted); }
+.mdlink { color: var(--accent); }
+.md .tablewrap { overflow-x: auto; }
+.md table { border-collapse: collapse; font-size: 12px; }
+.md th, .md td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
+@media (pointer: coarse) { .detail summary { min-height: 36px; display: flex; align-items: center; } }

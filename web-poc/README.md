@@ -51,7 +51,18 @@ node --test budget.test.mjs                          # size budget
 node metrics.mjs                                     # dependencies, lines, bytes
 node threshold.mjs <page-url> <api-origin> [label]   # card threshold
 node timing.mjs <page-url> <api-origin> [label]      # render times
-node shot.mjs <url> <out.png> [width] [height]       # screenshot
+node shot.mjs <url> <out.png> [width] [height]       # screenshot; MOBILE=1 emulates a phone
+node responsive.mjs <page-url> <api-origin> [dir]    # phone and foldable check
 ```
+
+`responsive.mjs` loads each view under mobile emulation (device scale factor
+3, touch) at 360, 390, and 412 px wide (outer screens) and at 700, 760, and
+800 px wide (inner screen of a foldable). It fails when:
+- the page scrolls sideways;
+- a header control leaves the screen;
+- a side panel squeezes the main column;
+- any text falls below 12 px;
+- titles overlap;
+- a control is shorter than 36 px.
 
 The scripts drive `/usr/bin/chromium`; set `CHROMIUM` to use another binary.

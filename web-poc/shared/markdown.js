@@ -1,0 +1,119 @@
+// Markdown subset for issue descriptions, parsed to data so each stack renders
+// it with its own escaping: headings, paragraphs, lists, fenced code, block
+// quotes, rules, and pipe tables; inline code, **strong**, *emphasis*, and
+// links. Raw HTML stays text. Underscore emphasis is not parsed, because
+// identifiers such as `gates_status` are common in descriptions.
+
+/**
+ * @typedef {{type: 'text', text: string} | {type: 'code', text: string} | {type: 'strong', text: string}
+ *   | {type: 'em', text: string} | {type: 'link', text: string, href: string}} Span
+ */
+/**
+ * @typedef {{type: 'heading', level: number, spans: Span[]} | {type: 'paragraph', spans: Span[]}
+ *   | {type: 'quote', spans: Span[]} | {type: 'code', text: string} | {type: 'rule'}
+ *   | {type: 'list', ordered: boolean, items: {depth: number, spans: Span[]}[]}
+ *   | {type: 'table', head: Span[][], rows: Span[][][]}} Block
+ */
+
+const FENCE = /^\s*(```|~~~)/;
+const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+const QUOTE = /^\s*>\s?(.*)$/;
+const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+
+/** @param {string} line @param {string|undefined} next */
+const startsBlock = (line, next) =>
+  FENCE.test(line) || HEADING.test(line) || RULE.test(line) || ITEM.test(line) || QUOTE.test(line) || isTable(line, next);
+
+/** @param {string} line @param {string|undefined} next */
+const isTable = (line, next) => line.includes('|') && next !== undefined && TABLE_RULE.test(next);
+
+/** @param {string} row */
+const cells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => parseInline(c.trim()));
+
+/**
+ * @param {string} source
+ * @returns {Block[]}
+ */
+export function parseMarkdown(source) {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  /** @type {Block[]} */
+  const blocks = [];
+  let i = 0;
+  /** Consecutive lines from `i` while `keep` holds. @param {(l: string) => boolean} keep */
+  const take = (keep) => {
+    const start = i;
+    while (i < lines.length && keep(lines[i])) i++;
+    return lines.slice(start, i);
+  };
+  while (i < lines.length) {
+    const line = lines[i];
+    const fence = line.match(FENCE);
+    const heading = line.match(HEADING);
+    if (!line.trim()) i++;
+    else if (fence) {
+      i++;
+      blocks.push({ type: 'code', text: take((l) => !l.trim().startsWith(fence[1])).join('\n') });
+      i++;
+    } else if (heading) {
+      blocks.push({ type: 'heading', level: heading[1].length, spans: parseInline(heading[2]) });
+      i++;
+    } else if (RULE.test(line)) {
+      blocks.push({ type: 'rule' });
+      i++;
+    } else if (isTable(line, lines[i + 1])) {
+      const head = cells(line);
+      i += 2;
+      blocks.push({ type: 'table', head, rows: take((l) => l.includes('|') && l.trim() !== '').map(cells) });
+    } else if (ITEM.test(line)) {
+      const items = take((l) => ITEM.test(l) || (/^\s+\S/.test(l) && !FENCE.test(l)));
+      blocks.push({
+        type: 'list',
+        ordered: /^\s*\d/.test(line),
+        items: items.reduce((acc, l) => {
+          const m = l.match(ITEM);
+          if (m) acc.push({ depth: Math.floor(m[1].length / 2), spans: parseInline(m[3]) });
+          else if (acc.length) acc[acc.length - 1].spans.push(...parseInline(` ${l.trim()}`));
+          return acc;
+        }, /** @type {{depth: number, spans: Span[]}[]} */ ([])),
+      });
+    } else if (QUOTE.test(line)) {
+      const text = take((l) => QUOTE.test(l)).map((l) => l.replace(QUOTE, '$1'));
+      blocks.push({ type: 'quote', spans: parseInline(text.join(' ')) });
+    } else {
+      const start = i;
+      i++;
+      while (i < lines.length && lines[i].trim() && !startsBlock(lines[i], lines[i + 1])) i++;
+      blocks.push({ type: 'paragraph', spans: parseInline(lines.slice(start, i).join(' ')) });
+    }
+  }
+  return blocks;
+}
+
+const INLINE = /(`+)([^`]+?)\1|\*\*([^*]+)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+
+/** Links keep only web, relative, and fragment targets; others render as text. */
+const SAFE_HREF = /^(https?:\/\/|\/|\.{0,2}\/|#)|^[^:]*$/i;
+
+/**
+ * @param {string} text
+ * @returns {Span[]}
+ */
+export function parseInline(text) {
+  /** @type {Span[]} */
+  const spans = [];
+  let last = 0;
+  for (const m of text.matchAll(INLINE)) {
+    const at = m.index ?? 0;
+    if (at > last) spans.push({ type: 'text', text: text.slice(last, at) });
+    if (m[2] !== undefined) spans.push({ type: 'code', text: m[2] });
+    else if (m[3] !== undefined) spans.push({ type: 'strong', text: m[3] });
+    else if (m[4] !== undefined) spans.push({ type: 'em', text: m[4] });
+    else if (SAFE_HREF.test(m[6])) spans.push({ type: 'link', text: m[5], href: m[6] });
+    else spans.push({ type: 'text', text: m[0] });
+    last = at + m[0].length;
+  }
+  if (last < text.length) spans.push({ type: 'text', text: text.slice(last) });
+  return spans;
+}

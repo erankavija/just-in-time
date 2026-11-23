@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { prepareContainer } from '../shared/container.js';
-import { makeSnapshot } from '../shared/fixture.js';
+import { fullId, makeSnapshot } from '../shared/fixture.js';
 import { prepareOpenWork } from '../shared/openwork.js';
 import { readParams } from '../shared/params.js';
 import { prepareTimeline } from '../shared/timeline.js';
@@ -34,7 +34,25 @@ test('test_OpenWorkGraph_renders_one_title_per_scene_node', () => {
 test('test_TimelineView_renders_one_lane_per_lane_and_the_ungrouped_lane', () => {
   const view = prepareTimeline(store, readParams(''), AREA);
   const html = renderToString(h(TimelineView, { view, update: noop }));
-  assert.equal(count(html, /class="lane[ "]/g), view.lanes.length + (view.ungrouped ? 1 : 0));
+  assert.equal(count(html, /class="lane(?: ungrouped)?"/g), view.lanes.length + (view.ungrouped ? 1 : 0));
+});
+
+test('test_ContainerView_detail_puts_the_description_first_and_collapses_time_and_labels', () => {
+  const s = makeSnapshot([
+    { id: 'box', type: 'inner' },
+    { id: 'a', parent: 'box', claimed: 30, done: 20 },
+  ]);
+  const rec = s.records.get(fullId('a'));
+  assert.ok(rec);
+  rec.description = '## Goal\n\nShip **it**.';
+  rec.labels = ['area:x'];
+  const view = prepareContainer(s, { ...readParams(''), id: 'box', sel: 'a' }, AREA);
+  assert.ok(view);
+  const html = renderToString(h(ContainerView, { view, update: noop }));
+  const at = (/** @type {string} */ needle) => html.indexOf(needle);
+  assert.ok(at('<strong>it</strong>') > 0 && at('<h5>Goal</h5>') > 0);
+  assert.ok(at('<details>') > at('<strong>it</strong>'));
+  assert.ok(at('area:x') > at('<details>'));
 });
 
 test('test_ContainerView_renders_one_bar_per_row_and_hatches_inferred_bars', () => {

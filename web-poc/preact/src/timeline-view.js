@@ -6,7 +6,6 @@ import { useState } from 'preact/hooks';
 import htm from 'htm';
 import { brushRange } from '../shared/brush.js';
 import { markHeight, NOW_WIDTH, pct } from '../shared/timeline.js';
-import { timeTicks } from '../shared/time.js';
 
 const html = htm.bind(h);
 
@@ -47,17 +46,20 @@ export function TimelineView({ view, update }) {
         <div class="h2">Completed issues per week
           <span class="sub">drag to choose the range below${view.range.start !== view.history.start && html` · <span class="link"
             onClick=${() => update({ from: view.history.start, to: view.history.end })}>whole history</span>`}</span></div>
-        <div class="hist" onPointerDown=${(/** @type {PointerEvent} */ e) => setDrag({ x0: x(e), x1: x(e) })}
+        <div class="hist" onPointerDown=${(/** @type {PointerEvent} */ e) => {
+          /** @type {HTMLElement} */ (e.currentTarget).setPointerCapture(e.pointerId);
+          setDrag({ x0: x(e), x1: x(e) });
+        }}
           onPointerMove=${(/** @type {PointerEvent} */ e) => drag && setDrag({ ...drag, x1: x(e) })} onPointerUp=${end}>
           ${view.weeks.map((w, i) => html`<div class="wk" key=${w.start}
             style=${{ left: `calc(${i * width}% + 1px)`, width: `calc(${width}% - 2px)`, height: `${w.count ? Math.max(2, (w.count / max) * 56) : 1}px` }} />`)}
           <div class="window" style=${win} />
         </div>
-        <${Axis} range=${view.history} />
+        <${Axis} ticks=${view.historyTicks} />
         <div class="h2" style=${{ margin: '6px 0 4px' }}>Closed work by container
           <span class="sub">${view.lanes.length} with work closed in the range · one mark per day, taller means more closed</span></div>
-        <div style=${{ display: 'grid', gridTemplateColumns: '260px minmax(0,1fr)' }}><span /><${Axis} range=${view.range} /></div>
-        <div class="lanes">
+        <div class="lanes" style=${{ '--label': `${view.labelWidth}px`, '--track': `${view.trackWidth}px` }}>
+          <div class="lane axisrow"><span class="name" /><${Axis} ticks=${view.rangeTicks} /></div>
           ${view.lanes.map((l) => lane(l, l.container?.label ?? ''))}
           ${view.ungrouped && lane(view.ungrouped, `Ungrouped · ${view.ungrouped.total}`)}
           ${view.notStarted.length > 0 && html`<div class="notstarted">Not started in this range · ${view.notStarted.length} containers,
@@ -81,9 +83,9 @@ export function TimelineView({ view, update }) {
     </div>`;
 }
 
-/** @param {{range: {start: number, end: number}}} props */
-function Axis({ range }) {
-  return html`<div class="axis">${timeTicks(range, 900, 70).map(
-    (t) => html`<span class="tick" key=${t.at} style=${{ left: `${pct(t.at, range)}%` }}>${t.label}</span>`,
+/** @param {{ticks: TimelineView['rangeTicks']}} props */
+function Axis({ ticks }) {
+  return html`<div class="axis">${ticks.map(
+    (t) => html`<span class="tick" key=${t.at} style=${{ left: `${t.pct}%` }}>${t.label}</span>`,
   )}</div>`;
 }
