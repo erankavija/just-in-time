@@ -107,7 +107,7 @@ envelopes.
 | Issue list | `/api/issues` | `jit issue list --json` | Server: a bare array of full records, timestamps and descriptions included. CLI: `{count, issues}` with summary fields and no timestamps. |
 | Search | `/api/search` | `jit issue search --json` | Different capabilities. Server: per-line text matches over issues and documents (`path`, `line_number`, `line_text`) with `total` and `duration_ms`. CLI: matching issues as summaries in `{count, issues}`. |
 | Graph | `/api/graph` | `jit graph tree --json` | Server nodes add `label` (for title), `labels`, `state`, `priority`, `assignee`, and `blocked`, plus a separate `edges` list. CLI nodes carry `title` and `type` only. Neither carries timestamps. |
-| Gate runs | `/api/issues/:id/gate-runs` | `jit gate status <id> --all --json` | Server: a bare array. CLI: `{count, results}`, adding `inputs_digest`, `stdout`, and `stderr`. |
+| Gate runs | `/api/issues/:id/gate-runs` | `jit gate status <id> --all --json` | Server: a bare array. CLI: `{count, results}`. Both carry `inputs_digest`, `stdout`, `stderr`, and `findings` when a run has them; the server omits them when they are empty. |
 | Gate registry | `/api/gates` | `jit item list --kind gate --json` | The CLI read exists where the repository declares the `gate` item kind, as the `jit init` scaffold does. It returns each gate's key and description; the server adds `checker`, `mode`, `stage`, `priority`, and `version`. |
 | Hierarchy | `/api/config/hierarchy` | `type_hierarchy` of `jit config show --json` | The server drops `label_associations`, which grouping by declared level needs. |
 | Namespaces | `/api/config/namespaces` | `namespaces` of `jit config show --json` | Same source. |
@@ -374,7 +374,7 @@ The rebuild depends on each of these. The proof of concept does not.
   - One issue: `gates_required`/`gates_status` against the CLI's `gates`
     list. Server issue documents lack `origin`, which reporting the
     owned/linked clash needs.
-  - Gate runs: the CLI adds `inputs_digest`, `stdout`, and `stderr`.
+  - Gate runs: a bare array against the CLI's `{count, results}`.
   - Graph nodes against `jit graph tree` nodes, until the snapshot replaces
     `/api/graph`.
   - `/api/config/hierarchy` drops `label_associations`, which grouping by
