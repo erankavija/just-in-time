@@ -1,8 +1,8 @@
 # Web UI 2.0
 
 Draft task. It collects the design direction, mockups, and evidence for a
-rebuilt web UI. It becomes a jit issue once the open questions below are
-answered.
+rebuilt web UI. Its open questions were answered on 2026-11-24; it is ready to
+become a jit issue.
 
 ## Goal
 
@@ -12,9 +12,11 @@ blocks it, and what the work produced.
 
 ## Principles
 
-- **Artifact display is first-class.** Result graphs, tables, and closeout
-  presentations are as prominent as issue text. An issue or epic that has
-  artifacts opens on them.
+- **Artifact display is first-class.** The files the work produced are as
+  prominent as issue text. An issue that has artifacts opens on them, and a
+  container also gathers its descendants' artifacts. The viewer renders each
+  file by its type; it does not plot data or decide which files are closeout
+  material. The work produces its own figures and presentations.
 - **Simple and hackable.** A contributor can add a view or a renderer by
   reading one small module and copying its shape. Each view is a plain function
   of the data the server returns.
@@ -53,6 +55,9 @@ and once from gf2.
    dependencies fold into a count on each card.
 
 ### Two artifact screens
+
+These two screens predate the 2026-11-24 decisions. The CSV plot and the
+Closeout tab are dropped; each screen becomes file rendering by type.
 
 4. **Simulation results on the issue.** The issue opens on a Results tab. A
    stored CSV is plotted with its reference point, its rows sit under the plot,
@@ -152,6 +157,29 @@ gf2 has 1451 issues with 183 open.
   React Flow, and dagre. The proof of concept chooses the stack and sets the
   measurable "hackable" bound.
 
+Answered by the owner on 2026-11-24:
+
+- **The open-work graph shows issue cards up to a threshold** of open issues
+  and groups above it. The proof of concept measures the threshold: the
+  largest count that stays readable at a standard window size, on this
+  repository and gf2.
+- **The viewer neither plots data nor marks closeout material.** Both put
+  subject-specific judgement in the viewer. A CSV renders as a table; a figure
+  or presentation the work produced renders as itself.
+- **A container's Artifacts tab** lists its own files and those of every issue
+  under it in the declared hierarchy, grouped by issue.
+- **Issues with no container at the grouping level** appear in one
+  "Ungrouped" lane or group, shown last with a count.
+- **The proof of concept compares stacks.** It builds one view in two smaller
+  stacks and picks by measured size and readability.
+- **Change events name the changed issues and the changed document files.**
+  An open artifact reloads when its file changes.
+- **An address names the current file.** Earlier versions stay in git and in
+  the document-history read.
+- **Each renderer declares the fragment forms it understands** in its registry
+  entry. An unknown or stale fragment opens the file at the top with a visible
+  notice.
+
 ## Addressing convention
 
 Agreed with the owner on 2026-11-22. The convention is a web UI and
@@ -184,7 +212,8 @@ documentation matter. The engine's item-address grammar stays as it is.
   issue has it: `@/issue/e4849f07/doc/curve_1_2_16qam`. The UI always copies
   the full path.
 - Fragments follow URL habits: `#slide-12` in a presentation, `#row-6` in a
-  table, `#<heading-slug>` in markdown, `#L10-L20` in text and code.
+  table, `#<heading-slug>` in markdown, `#L10-L20` in text and code. Each
+  renderer declares the forms it accepts.
 
 ### Resolving an address without the UI
 
@@ -207,7 +236,7 @@ Agent instructions cite that table.
   each description section heading, on each item row, on each gate, on every
   entry of a file list, and in the header of an open artifact.
 - A selection inside an artifact offers the same control: the current slide, a
-  selected table row or plot point, a heading, a selected line range.
+  selected table row, a heading, a selected line range.
 - The control copies the address alone. For a declared item it copies the
   engine's canonical form.
 - A URL mirrors the address with the `@` dropped:
@@ -237,18 +266,15 @@ These are proposals for the planning pass.
   the store by definition. It is built on the core's `query_listing` and
   returns summary fields and timestamps for every issue, without descriptions.
   Full records are read per issue on demand.
-- **Change stream.** Each change event names the issues that changed, so the
-  viewer updates those instead of refetching the snapshot.
+- **Change stream.** Each change event names the issues and document files
+  that changed, so the viewer updates those instead of refetching the
+  snapshot.
 - **Views.** Timeline, epic in time, and open-work graph are three views over
   one loaded data set. Each has a URL, as does a selected issue and an opened
   artifact.
-- **Renderer registry.** One small table maps a file type to a renderer. A new
-  artifact type is one entry and one component.
-- **Plot sidecar.** A CSV becomes a plot through a small file stored next to
-  it, naming the columns, axis scales, and reference points. The viewer stays
-  domain-agnostic and an adopter changes a plot by editing a text file.
-- **Closeout marking.** An epic's Closeout tab gathers the documents whose
-  `doc_type` marks them as closeout material.
+- **Renderer registry.** One small table maps a file type to a renderer and
+  the fragment forms it accepts. A new artifact type is one entry and one
+  component.
 - **Worktrees.** With a separate store (`@/charter/D-28`, `@/charter/D-30`) the
   viewer shows which checkout holds each claim from the one data root.
 
@@ -276,32 +302,9 @@ viewer rebuild.
   document history, change notification, and state on graph nodes. Agents get
   each per issue from existing reads.
 
-## Open questions
-
-1. Does the open-work graph always open rolled up, or only above a size
-   threshold? Which declared level does it roll up to when the hierarchy has
-   several container levels: the lowest one, or a level the user picks? The
-   mockup author recommends always opening rolled up and expanding a group when
-   it is selected.
-2. What is the plot sidecar's format, and where is it declared?
-3. Which `doc_type` values mark closeout material, and does the repository
-   declare them?
-4. Where do issues with no container at the grouping level appear in the
-   timeline and the rollup?
-5. Which smaller stack does the proof of concept use, and what measurable
-   bound defines "hackable", such as a dependency count or a lines-per-view
-   budget?
-6. Does the viewer need a refresh granularity beyond per-issue change events
-   (see "Change stream")?
-7. Does an address name a version of an artifact, for a file that changes
-   after it was cited?
-8. Which renderer defines each fragment form, and what does an address with an
-   unknown fragment open?
-
 ## Not drawn yet
 
 - The expanded view of one group in the open-work graph.
 - The "Around one issue" and "One epic" scopes of the graph.
-- Overlaying several result curves on one plot.
 - Light theme.
 - Behaviour at phone width.
