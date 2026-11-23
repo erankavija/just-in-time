@@ -103,7 +103,7 @@ envelopes.
 
 | Read | Server | CLI | Difference |
 |---|---|---|---|
-| One issue | `/api/issues/:id` | `jit issue show --json` | Server: stored `gates_required` and `gates_status`. CLI: a `gates` list (`key`, `status`, `exit_code`, `last_run_at`), `unmet_dependencies`, and dependencies resolved to `title`, `state`, `priority`, `assignee`, and `labels`. Server documents lack `origin` (owned or linked). |
+| One issue | `/api/issues/:id` | `jit issue show --json` | Server: stored `gates_required` and `gates_status`. CLI: a `gates` list (`key`, `status`, `exit_code`, `last_run_at`), `unmet_dependencies`, and dependencies resolved to `title`, `state`, `priority`, `assignee`, and `labels`. Both carry each document's `origin` (`owned` or `external`). |
 | Issue list | `/api/issues` | `jit issue list --json` | Server: a bare array of full records, timestamps and descriptions included. CLI: `{count, issues}` with summary fields and no timestamps. |
 | Search | `/api/search` | `jit issue search --json` | Different capabilities. Server: per-line text matches over issues and documents (`path`, `line_number`, `line_text`) with `total` and `duration_ms`. CLI: matching issues as summaries in `{count, issues}`. |
 | Graph | `/api/graph` | `jit graph tree --json` | Server nodes add `label` (for title), `labels`, `state`, `priority`, `assignee`, and `blocked`, plus a separate `edges` list. CLI nodes carry `title` and `type` only. Neither carries timestamps. |
@@ -372,8 +372,7 @@ The rebuild depends on each of these. The proof of concept does not.
 - **Response-type convergence** (`@/inv/convention-convergence`), each read
   serializing one core type:
   - One issue: `gates_required`/`gates_status` against the CLI's `gates`
-    list. Server issue documents lack `origin`, which reporting the
-    owned/linked clash needs.
+    list.
   - Gate runs: a bare array against the CLI's `{count, results}`.
   - Graph nodes against `jit graph tree` nodes, until the snapshot replaces
     `/api/graph`.
@@ -381,6 +380,16 @@ The rebuild depends on each of these. The proof of concept does not.
     declared level needs.
 
 ### Independent follow-ups
+
+- **Document listings name no document directory.** An artifact address is
+  relative to the issue's document directory, but no read returns that
+  directory or a directory-relative path. The proof of concept infers it from
+  the `docs/<short-id>[-slug]/` layout as a stopgap. The rebuild needs it in
+  the listing.
+- **Declared document formats are unreliable.** 34 of 584 documents here and
+  40 of 211 in gf2 declare `markdown` for JSON, shell, Python, Rust, or TSV
+  files. The proof of concept picks a renderer by extension and uses the
+  declared format only for a path without one.
 
 - **API findings from the proof of concept**, listed in its report and not
   yet reproduced here:
