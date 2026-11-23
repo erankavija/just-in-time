@@ -205,6 +205,9 @@ Owner decisions of 2026-11-22 to 2026-11-24.
   status: failed first, then pending, then passed. A required gate with no
   status is pending. A row expands to the gate's latest run: result, time,
   duration, and the findings summary or verdict.
+- **Issue detail lists the issue's documents** after the description. Opening
+  one shows it full-width at its address URL, rendered through the renderer
+  registry, with a copy-address control.
 - **A time bar with no `claimed_at` starts at `first_ready_at`**, then at
   `created_at` if that is missing too. The inferred part of the bar is drawn
   hatched.
