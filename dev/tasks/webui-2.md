@@ -198,9 +198,13 @@ Owner decisions of 2026-11-22 to 2026-11-24.
   width.**
 - **Issue detail leads with content.** Id, title, and a one-line status
   (state, assignee, priority) come first, then the description rendered as
-  markdown, then dependencies and dependents. Times and labels follow,
-  collapsed by default. This overrides the mockup, which put the description
-  last.
+  markdown, then dependencies and dependents, then gates. Times and labels
+  follow, collapsed by default. This overrides the mockup, which put the
+  description last.
+- **Issue detail lists the required gates,** one row per gate with its
+  status: failed first, then pending, then passed. A required gate with no
+  status is pending. A row expands to the gate's latest run: result, time,
+  duration, and the findings summary or verdict.
 - **A time bar with no `claimed_at` starts at `first_ready_at`**, then at
   `created_at` if that is missing too. The inferred part of the bar is drawn
   hatched.
