@@ -14,10 +14,13 @@
  * @property {number|null} to  End of the time range shown, epoch ms.
  * @property {string|null} id  The container shown by the container view.
  * @property {string|null} sel  The selected issue.
+ * @property {string|null} path  The open document's repository-relative path.
+ * @property {'time'|'artifacts'} tab  The container view's tab.
+ * @property {string} frag  The open document's fragment, kept as the URL hash.
  */
-/** @typedef {'timeline'|'container'|'graph'} View */
+/** @typedef {'timeline'|'container'|'graph'|'doc'} View */
 
-export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph']);
+export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'doc']);
 
 /** Cards up to this many open issues; measured in web-poc/REPORT.md. */
 export const DEFAULT_THRESHOLD = 40;
@@ -26,8 +29,8 @@ export const DEFAULT_FONT = 12;
 /** Views narrower than this stack their side panel and scroll sideways; `style.css` repeats it. */
 export const NARROW = 900;
 
-/** @param {string} search @returns {Params} */
-export function readParams(search) {
+/** @param {string} search @param {string} [hash] @returns {Params} */
+export function readParams(search, hash = '') {
   const q = new URLSearchParams(search);
   const num = (/** @type {string} */ k) => {
     const v = q.get(k);
@@ -51,6 +54,9 @@ export function readParams(search) {
     to: time('to'),
     id: q.get('id'),
     sel: q.get('sel'),
+    path: q.get('path'),
+    tab: q.get('tab') === 'artifacts' ? 'artifacts' : 'time',
+    frag: decodeURIComponent(hash.replace(/^#/, '')),
   };
 }
 
@@ -69,7 +75,9 @@ export function writeParams(p) {
   if (p.to !== null) q.set('to', localIso(p.to));
   if (p.id) q.set('id', p.id);
   if (p.sel) q.set('sel', p.sel);
-  return `?${q.toString()}`;
+  if (p.path) q.set('path', p.path);
+  if (p.tab !== 'time') q.set('tab', p.tab);
+  return `?${q.toString()}${p.frag ? `#${encodeURIComponent(p.frag)}` : ''}`;
 }
 
 /** Local time as `YYYY-MM-DDTHH:MM`, which `Date.parse` reads back as local. @param {number} t */

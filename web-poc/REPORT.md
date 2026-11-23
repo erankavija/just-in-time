@@ -182,7 +182,7 @@ Use **Preact + htm without a build step**:
 - JSDoc types checked by `tsc --checkJs`;
 - view models and layout as plain modules, as in `shared/`.
 
-Ship the files as they are. The 41.5 KB gzip is within the budget below, and
+Ship the files as they are. The 49.2 KB gzip is within the budget below, and
 skipping a bundler keeps the "read one module, copy its shape" loop intact. If
 size ever matters, an esbuild bundle of the same sources gives 16.5 KB without
 any source change.
@@ -195,10 +195,10 @@ stack. The rebuild keeps the test and its numbers.
 | Bound | Value | PoC today |
 |---|---|---|
 | Runtime dependencies, transitive | ≤ 2 | 2 |
-| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 91 |
-| Lines in the app shell | ≤ 160 | 101 |
+| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 98 |
+| Lines in the app shell | ≤ 160 | 103 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files | ≤ 60 KB | 41.5 KB |
+| Shipped bytes, gzip, all files | ≤ 60 KB | 49.2 KB |
 
 The rebuild adds two structural checks:
 
@@ -389,6 +389,71 @@ PoC does not show `stderr`.
 The detail-pane styles moved from `shared/style.css` (then 159 lines against
 the 160 bound) to `shared/detail.css`, one stylesheet per concern. The Preact
 stack ships 41.5 KB gzip with this section.
+
+## Documents and artifacts (Preact stack)
+
+On the owner's decision, the Preact stack displays documents in three places:
+- a **Documents section** in the issue detail, after the description;
+- a **document view** at `?view=doc&id=<short-id>&path=<path>#<fragment>`;
+- an **Artifacts tab** on a container.
+
+**Documents section.** It lists each `documents` entry with its label (the
+address path when there is none), `doc_type`, `format`, and `origin`.
+
+**Document view.** "Copy address" copies `<short-id>/doc/<path>[#fragment]`.
+Without the Clipboard API, as on plain HTTP off localhost such as a tailnet
+address, it falls back to a hidden field. The file is read from
+`/api/issues/:id/documents/:path/raw`, where `:path` is the repository-relative
+path encoded as one segment (`/` as `%2F`).
+
+**Renderer table** (`preact/src/renderers.js`). Adding a format means one
+entry and one component. Each entry names its extensions, its declared
+formats, whether it is shown from its URL, the fragments it accepts, and the
+element a fragment scrolls to:
+
+| Renderer | Fragment | Notes |
+|---|---|---|
+| markdown | `#<heading-slug>` | The description renderer; headings carry their slug as `id`. |
+| csv | `#row-N`, the Nth data row after the header | `#` comment lines are skipped; at most 2000 rows are drawn. |
+| image | none | Drawn from its URL. |
+| html | passed through as the page's own hash | Sandboxed iframe (`allow-scripts allow-popups`) with full-screen and new-tab controls. The repository's reveal.js talk renders with its vendored assets through `/api/raw/*path`. |
+| text | `#L10` or `#L10-L20` | The fallback. Clicking a line number selects it, and shift-click extends the range. |
+
+- A file whose content type is not text is offered as a download.
+- An unknown or stale fragment opens the file at the top with a visible
+  notice.
+- Pure helpers live in `shared/documents.js` (79 lines): the renderer choice,
+  the CSV parser, the fragment parsers, heading slugs, addresses, and the
+  subtree walk.
+
+**Artifacts tab.** It lists the documents of the container and of every issue
+under it, grouped by issue and depth first. "Under it" follows the `children`
+that `/api/graph` resolves.
+
+**Checks.**
+- `measure/responsive.mjs` now also covers the Artifacts tab and a document:
+  30 of 30 cases pass on each data set.
+- Tests cover the renderer lookup, CSV comment skipping and quoting, the
+  fragment forms, each renderer's fragment acceptance, addresses, and the
+  subtree walk.
+- The Preact stack ships 131.8 KB, or 49.2 KB gzip, within the 60 KB bound.
+
+**Surprises.**
+1. **Documents carry `origin`.** Both `/api/issues` and `/api/issues/:id`
+   report `owned` or `external` on every entry (167 owned and 417 external
+   here). The draft's "server documents lack `origin`" no longer holds at
+   741271166.
+2. **The declared `format` is unreliable.** 34 of 584 documents here and
+   40 of 211 in gf2 declare `markdown` for other file types (JSON, shell,
+   Python, Rust, TSV). The table therefore picks by extension and consults
+   the format only for a path without one. 200 documents here carry no
+   `format`, and `doc_type` is null on owned files.
+3. **No read gives an issue's document directory.** The address needs the
+   path below it. For an owned file, the PoC cuts the path after the segment
+   that starts with the issue's short id (the `docs/<short-id>[-slug]/`
+   layout). A linked file keeps its repository path, as the convention says.
+   The rebuild needs the directory, or a directory-relative path, in the
+   document listing.
 
 ## Screenshots
 

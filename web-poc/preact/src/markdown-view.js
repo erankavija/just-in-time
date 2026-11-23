@@ -1,7 +1,9 @@
 // Renders the shared markdown blocks; Preact escapes every text node.
+// Headings carry their slug as `id`, the target of a `#<heading-slug>` fragment.
 
 import { h } from 'preact';
 import htm from 'htm';
+import { slugify } from '../shared/documents.js';
 import { parseMarkdown } from '../shared/markdown.js';
 
 const html = htm.bind(h);
@@ -27,7 +29,7 @@ const inline = (spans) =>
 function block(b) {
   switch (b.type) {
     case 'heading':
-      return h(`h${Math.min(b.level + 3, 6)}`, null, inline(b.spans));
+      return h(`h${Math.min(b.level + 3, 6)}`, { id: slugify(b.spans.map((x) => x.text).join('')) }, inline(b.spans));
     case 'code':
       return html`<pre><code>${b.text}</code></pre>`;
     case 'rule':

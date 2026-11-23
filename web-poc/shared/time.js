@@ -20,6 +20,7 @@ import { containerAt } from './model.js';
  * @property {string[]} [gates_required]
  * @property {Record<string, {status: string, updated_at?: string|null, updated_by?: string|null}>} [gates_status]
  * @property {{id: string, short_id: string}[]} dependencies
+ * @property {import('./documents.js').DocumentEntry[]} [documents]
  */
 /** @typedef {import('./model.js').GraphNode} GraphNode */
 /** @typedef {import('./model.js').Hierarchy} Hierarchy */

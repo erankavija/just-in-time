@@ -1,4 +1,5 @@
-// Phone and foldable check: every view at outer-screen (360–412 px) and
+// Phone and foldable check: every view, the Artifacts tab, and a document at
+// outer-screen (360–412 px) and
 // inner-screen (700–800 px) widths under mobile emulation (device scale
 // factor 3, touch). Prints one JSON line per (width, view) and exits non-zero
 // on a failure.
@@ -22,27 +23,42 @@ for (const [width, height] of SIZES) {
   const tab = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   await tab.goto(`${page}?view=timeline&api=${encodeURIComponent(api)}`);
   await settle(tab);
-  // The container view shows the lane with the most issues.
-  const id = await tab.evaluate(async () => {
-    const r = await fetch(`${new URLSearchParams(location.search).get('api') ?? ''}/api/graph`).then((x) => x.json());
+  // The container view shows the container with the most children; the
+  // document view, the first markdown document.
+  const { id, doc } = await tab.evaluate(async () => {
+    const api = new URLSearchParams(location.search).get('api') ?? '';
+    const graph = await fetch(`${api}/api/graph`).then((x) => x.json());
+    const issues = await fetch(`${api}/api/issues`).then((x) => x.json());
     const counts = new Map();
-    r.nodes.forEach((n) => n.parent && counts.set(n.parent, (counts.get(n.parent) ?? 0) + 1));
-    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+    graph.nodes.forEach((n) => n.parent && counts.set(n.parent, (counts.get(n.parent) ?? 0) + 1));
+    const withDoc = issues.find((i) => i.documents?.some((d) => d.path.endsWith('.md')));
+    return {
+      id: [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
+      doc: withDoc ? { id: withDoc.short_id, path: withDoc.documents.find((d) => d.path.endsWith('.md')).path } : null,
+    };
   });
-  for (const view of ['timeline', 'graph', 'container']) {
+  const VIEWS = {
+    timeline: { view: 'timeline' },
+    graph: { view: 'graph' },
+    container: { view: 'container', id },
+    artifacts: { view: 'container', id, tab: 'artifacts' },
+    ...(doc ? { doc: { view: 'doc', ...doc } } : {}),
+  };
+  for (const [view, query] of Object.entries(VIEWS)) {
     const seq = await tab.evaluate(() => Number(document.body.dataset.renderSeq));
     await tab.evaluate(
-      ({ view, api, id }) => {
-        history.pushState(null, '', `?${new URLSearchParams({ view, api, ...(view === 'container' ? { id } : {}) })}`);
+      ({ query, api }) => {
+        history.pushState(null, '', `?${new URLSearchParams({ ...query, api })}`);
         dispatchEvent(new PopStateEvent('popstate'));
       },
-      { view, api, id },
+      { query, api },
     );
     await settle(tab, seq);
+    await tab.waitForFunction(() => !document.querySelector('.docview')?.textContent?.includes('Loading…'));
     const result = await tab.evaluate(() => {
       const w = innerWidth;
       const inside = (/** @type {Element} */ el) => el.getBoundingClientRect().right <= w + 0.5;
-      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl')]
+      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow')]
         .map((el) => parseFloat(getComputedStyle(el).fontSize));
       const main = document.querySelector('.split > .main');
       const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button')].map((el) => el.getBoundingClientRect().height);

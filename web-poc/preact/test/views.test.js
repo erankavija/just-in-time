@@ -11,6 +11,7 @@ import { prepareTimeline } from '../shared/timeline.js';
 import { ContainerView } from '../src/container-view.js';
 import { OpenWorkGraph } from '../src/open-work-graph.js';
 import { TimelineView } from '../src/timeline-view.js';
+import { RENDERERS } from '../src/renderers.js';
 
 const AREA = { width: 1400, height: 800 };
 const store = makeSnapshot([
@@ -48,9 +49,9 @@ test('test_ContainerView_detail_puts_the_description_first_and_collapses_time_an
   rec.labels = ['area:x'];
   const view = prepareContainer(s, { ...readParams(''), id: 'box', sel: 'a' }, AREA);
   assert.ok(view);
-  const html = renderToString(h(ContainerView, { view, update: noop, api: '' }));
+  const html = renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: store, tab: 'time' }));
   const at = (/** @type {string} */ needle) => html.indexOf(needle);
-  assert.ok(at('<strong>it</strong>') > 0 && at('<h5>Goal</h5>') > 0);
+  assert.ok(at('<strong>it</strong>') > 0 && at('<h5 id="goal">Goal</h5>') > 0);
   assert.ok(at('<details>') > at('<strong>it</strong>'));
   assert.ok(at('area:x') > at('<details>'));
 });
@@ -64,7 +65,7 @@ test('test_ContainerView_detail_shows_gates_after_dependencies_only_when_gates_a
   const render = (/** @type {string} */ sel) => {
     const view = prepareContainer(s, { ...readParams(''), id: 'box', sel }, AREA);
     assert.ok(view);
-    return renderToString(h(ContainerView, { view, update: noop, api: '' }));
+    return renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: store, tab: 'time' }));
   };
   const html = render('g');
   assert.ok(html.indexOf('Gates · 2') > 0 && html.indexOf('Gates · 2') < html.indexOf('Time and labels'));
@@ -76,7 +77,33 @@ test('test_ContainerView_detail_shows_gates_after_dependencies_only_when_gates_a
 test('test_ContainerView_renders_one_bar_per_row_and_hatches_inferred_bars', () => {
   const view = prepareContainer(store, { ...readParams(''), id: 'box' }, AREA);
   assert.ok(view);
-  const html = renderToString(h(ContainerView, { view, update: noop, api: '' }));
+  const html = renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: store, tab: 'time' }));
   assert.equal(count(html, /class="bar-i/g), view.bars.length);
   assert.equal(count(html, /class="bar-i[^"]*inferred/g), view.bars.filter((b) => b.inferred).length);
+});
+
+const renderer = (/** @type {string} */ name) => {
+  const r = RENDERERS.find((x) => x.name === name);
+  assert.ok(r);
+  return r;
+};
+
+test('test_RENDERERS_accept_only_fragments_that_name_a_part_of_the_document', () => {
+  const md = '# Intro\n\n## Success criteria\n';
+  assert.equal(renderer('markdown').accepts('success-criteria', md), true);
+  assert.equal(renderer('markdown').accepts('gone', md), false);
+  const csv = '# comment\nh\n1\n2\n';
+  assert.deepEqual(['row-2', 'row-3'].map((f) => renderer('csv').accepts(f, csv)), [true, false]);
+  assert.deepEqual(['L2-L3', 'L3-L5', 'row-1'].map((f) => renderer('text').accepts(f, 'a\nb\nc')), [true, false, false]);
+  assert.equal(renderer('html').accepts('slide/3', ''), true);
+  assert.equal(renderer('image').accepts('anything', ''), false);
+});
+
+test('test_csv_renderer_draws_data_rows_without_comment_lines_and_marks_the_fragment_row', () => {
+  const html = renderToString(
+    h(renderer('csv').component, { text: '# note\na,b\n# skip\n1,2\n3,4\n', url: '', fragment: 'row-2', select: noop }),
+  );
+  assert.equal(count(html, /<tr id="row-/g), 2);
+  assert.ok(!html.includes('note') && !html.includes('skip'));
+  assert.ok(/<tr id="row-2" class="hit">/.test(html));
 });

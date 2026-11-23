@@ -11,6 +11,7 @@ import { chipLabel, levelName, prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
 import { prepareTimeline } from '../shared/timeline.js';
 import { ContainerView } from './container-view.js';
+import { DocView } from './doc-view.js';
 import { OpenWorkGraph } from './open-work-graph.js';
 import { TimelineView } from './timeline-view.js';
 
@@ -21,7 +22,7 @@ const html = htm.bind(h);
 /** @typedef {{level: number, types: string[]}} Level */
 
 function App() {
-  const [params, setParams] = useState(() => readParams(location.search));
+  const [params, setParams] = useState(() => readParams(location.search, location.hash));
   const [snapshot, setSnapshot] = useState(/** @type {Snapshot|null} */ (null));
   const [error, setError] = useState(/** @type {string|null} */ (null));
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -37,7 +38,7 @@ function App() {
     );
   useEffect(() => void refresh(), []);
   useEffect(() => {
-    const onPop = () => setParams(readParams(location.search));
+    const onPop = () => setParams(readParams(location.search, location.hash));
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
@@ -73,10 +74,10 @@ function App() {
   const container = params.view === 'container' && ready ? prepareContainer(snapshot, params, size) : null;
   const grouping = graph ?? timeline;
   /** @param {'timeline'|'graph'} view @param {string} label */
-  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && params.view === 'container') ? 'on' : ''}
+  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && (params.view === 'container' || params.view === 'doc')) ? 'on' : ''}
     onClick=${(/** @type {Event} */ e) => {
       e.preventDefault();
-      update({ view, from: null, to: null, expanded: new Set() });
+      update({ view, from: null, to: null, path: null, frag: '', expanded: new Set() });
     }}>${label}</a>`;
   return html`
     <div class="app">
@@ -93,7 +94,8 @@ function App() {
       <div class="canvas" ref=${canvas}>
         ${graph && html`<${OpenWorkGraph} view=${graph} font=${params.font} onToggle=${toggle} />`}
         ${timeline && html`<div class="view"><${TimelineView} view=${timeline} update=${update} /></div>`}
-        ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} api=${params.api} /></div>`}
+        ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} api=${params.api} snapshot=${snapshot} tab=${params.tab} /></div>`}
+        ${params.view === 'doc' && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'container' && ready && !container && html`<div class="message">No issue ${params.id ?? ''}.</div>`}
       </div>
     </div>`;

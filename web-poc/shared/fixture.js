@@ -29,6 +29,7 @@ const HOUR = 3_600_000;
  * @property {number|null} [done]
  * @property {string[]} [gates]  Required gate keys.
  * @property {Record<string, string>} [gateStatus]  Recorded status per gate key.
+ * @property {import('./documents.js').DocumentEntry[]} [docs]
  */
 
 /** @param {number|null|undefined} h */
@@ -75,6 +76,7 @@ export function makeSnapshot(specs) {
       Object.entries(s.gateStatus ?? {}).map(([k, status]) => [k, { status, updated_at: at(1), updated_by: null }]),
     ),
     dependencies: (s.deps ?? []).map((d) => ({ id: full(d), short_id: d.padEnd(8, '0') })),
+    documents: s.docs ?? [],
   }));
   return toSnapshot({ count: nodes.length, nodes, edges }, HIERARCHY, 'fixture', records, NOW);
 }
