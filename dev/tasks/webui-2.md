@@ -191,8 +191,16 @@ Owner decisions of 2026-11-22 to 2026-11-24.
 - **When the groups do not fit either,** the graph moves up to the next
   container level that fits and says so in the level switch.
 - **The "Now" column shows counts per group** when its cards do not fit.
+- **The viewer works at phone and foldable widths.** Below a breakpoint,
+  side panels stack under the main content, the header wraps, and time views
+  scroll sideways instead of squeezing.
 - **The container-in-time view has a zoomable time axis and a minimum bar
   width.**
+- **Issue detail leads with content.** Id, title, and a one-line status
+  (state, assignee, priority) come first, then the description rendered as
+  markdown, then dependencies and dependents. Times and labels follow,
+  collapsed by default. This overrides the mockup, which put the description
+  last.
 - **A time bar with no `claimed_at` starts at `first_ready_at`**, then at
   `created_at` if that is missing too. The inferred part of the bar is drawn
   hatched.
@@ -399,4 +407,3 @@ The rebuild depends on each of these. The proof of concept does not.
 - The "Around one issue" and "One container" scopes of the graph.
 - The level switch for lanes and groups.
 - Light theme.
-- Behaviour at phone width.
