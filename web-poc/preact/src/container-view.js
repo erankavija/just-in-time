@@ -1,0 +1,85 @@
+// Container-in-time view (screen 2): the container's issues as bars from claim
+// to close, dependency lines between them, and the selected issue's details.
+
+import { h } from 'preact';
+import { useState } from 'preact/hooks';
+import htm from 'htm';
+import { brushRange, zoomOut } from '../shared/brush.js';
+import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
+import { formatTime } from '../shared/time.js';
+
+const html = htm.bind(h);
+
+/** @typedef {import('../shared/container.js').ContainerView} ContainerView */
+/** @typedef {import('../shared/params.js').Params} Params */
+
+/** @param {{view: ContainerView, update: (p: Partial<Params>) => void}} props */
+export function ContainerView({ view, update }) {
+  const [drag, setDrag] = useState(/** @type {{x0: number, x1: number} | null} */ (null));
+  const c = view.container;
+  const sel = view.detail?.rec.id ?? null;
+  const x = (/** @type {PointerEvent} */ e) =>
+    e.clientX - /** @type {HTMLElement} */ (e.currentTarget).getBoundingClientRect().left;
+  const end = (/** @type {PointerEvent} */ e) => {
+    const r = drag && brushRange(drag.x0, x(e), view.plotWidth, view.range);
+    setDrag(null);
+    if (r) update(r);
+  };
+  const out = zoomOut(view.range, view.full);
+  return html`
+    <div class="split" style=${{ '--aside': `${DETAIL_WIDTH}px` }}>
+      <div class="main">
+        <div class="mono muted"><span class="link" onClick=${() => update({ view: 'timeline', id: null, from: null, to: null, sel: null })}>All containers</span> / ${c.short_id}</div>
+        <div class="h2" style=${{ fontSize: '16px', margin: '4px 0' }}>${c.label}
+          <span class="sub mono">${c.type} ${c.short_id} · ${view.bars.length} issues</span></div>
+        <div class="tools muted">Bars run from claim to close; hatched bars have no claim time. Drag across the bars to zoom.
+          ${view.zoomed && html`<button type="button" onClick=${() => update(out ?? { from: null, to: null })}>Zoom out</button>
+            <button type="button" onClick=${() => update({ from: null, to: null })}>Reset</button>`}</div>
+        <div class="axis" style=${{ width: `${view.plotWidth}px` }}>${view.ticks.map(
+          (t) => html`<span class="tick" key=${t.at} style=${{ left: `${t.x}px` }}>${t.label}</span>`,
+        )}</div>
+        <div class="plot" style=${{ width: `${view.plotWidth}px` }}
+          onPointerDown=${(/** @type {PointerEvent} */ e) => setDrag({ x0: x(e), x1: x(e) })}
+          onPointerMove=${(/** @type {PointerEvent} */ e) => drag && setDrag({ ...drag, x1: x(e) })} onPointerUp=${end}>
+          <div style=${{ position: 'relative', height: `${view.height + ROW_HEIGHT}px` }}>
+            ${view.ticks.map((t) => html`<div class="grid" key=${t.at} style=${{ left: `${t.x}px` }} />`)}
+            <svg width=${view.plotWidth} height=${view.height}>
+              ${view.edges.map((e) => html`<path key=${`${e.from}>${e.to}`} class=${e.selected ? 'sel' : ''} d=${e.path} />`)}
+            </svg>
+            ${view.bars.map((b) => html`<div class="barrow" key=${b.rec.id} style=${{ top: `${b.y}px` }}>
+              <div class=${`bar-i${b.inferred ? ' inferred' : ''}${b.open ? ' open' : ''}${b.rec.id === sel ? ' sel' : ''}`}
+                style=${{ left: `${b.left}px`, width: `${b.width}px` }} title=${b.rec.title}
+                onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()} onClick=${() => update({ sel: b.rec.id })}>
+                ${b.inside && html`<span class="lbl">${b.rec.short_id}  ${b.rec.title}</span>`}
+                ${b.rec.id === sel && b.gateXs.map((g) => html`<span class="gate" key=${g.key} title=${g.key} style=${{ left: `${g.x - b.left}px` }} />`)}
+              </div>
+              ${!b.inside && html`<div class="blabel" onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()}
+                onClick=${() => update({ sel: b.rec.id })} style=${b.labelLeft
+                  ? { left: `${b.left + b.width}px`, right: '0' }
+                  : { left: '0', width: `${b.left}px`, textAlign: 'right' }}><span class="c"><span class="mono muted">${b.rec.short_id}</span> ${b.rec.title}</span></div>`}
+            </div>`)}
+            ${view.closedX !== null && html`<div class="closemark" title="container closed" style=${{ left: `${view.closedX - 5}px`, top: `${view.height + 8}px` }} />`}
+            ${drag && html`<div class="window" style=${{ left: `${Math.min(drag.x0, drag.x1)}px`, width: `${Math.abs(drag.x1 - drag.x0)}px` }} />`}
+          </div>
+        </div>
+      </div>
+      <aside class="detail">${view.detail ? html`<${Detail} detail=${view.detail} update=${update} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>
+    </div>`;
+}
+
+/** @param {{detail: NonNullable<ContainerView['detail']>, update: (p: Partial<Params>) => void}} props */
+function Detail({ detail, update }) {
+  const r = detail.rec;
+  /** @param {{title: string, items: typeof detail.dependsOn}} p */
+  const list = ({ title, items }) => html`<h4>${title} · ${items.length}</h4>${items.map((d) => html`<div key=${d.id} style=${{ fontSize: '12px', marginBottom: '4px' }}>
+    <span class="mono link" onClick=${() => update({ sel: d.id })}>${d.short_id}</span> ${d.title} <span class="muted">${d.state}</span></div>`)}`;
+  return html`
+    <div class="mono muted">${detail.type ?? ''} ${r.short_id}</div>
+    <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${r.title}</div>
+    <div class="chips mono">${[r.state, r.priority, r.assignee, ...r.labels].filter(Boolean).map((t) => html`<span key=${t}>${t}</span>`)}</div>
+    <h4>Time</h4>
+    <div class="ev">${detail.events.map((e) => html`<span class="mono muted">${formatTime(e.at)}</span><span>${e.text}</span>`)}</div>
+    ${list({ title: 'Depends on', items: detail.dependsOn })}
+    ${list({ title: 'Unblocks', items: detail.unblocks })}
+    <h4>Description</h4><div class="desc">${r.description}</div>`;
+}

@@ -1,19 +1,24 @@
-// App shell: loads the snapshot once, keeps view state in the URL, and offers
-// a manual refresh.
+// App shell: loads the snapshot once, keeps view state in the URL, routes to
+// one of the three views, and offers a manual refresh.
 
 import { h, render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
 import { loadSnapshot } from '../shared/api.js';
+import { prepareContainer } from '../shared/container.js';
 import { measureTitles } from '../shared/measure.js';
 import { chipLabel, levelName, prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
+import { prepareTimeline } from '../shared/timeline.js';
+import { ContainerView } from './container-view.js';
 import { OpenWorkGraph } from './open-work-graph.js';
+import { TimelineView } from './timeline-view.js';
 
 const html = htm.bind(h);
 
 /** @typedef {import('../shared/api.js').Snapshot} Snapshot */
 /** @typedef {import('../shared/params.js').Params} Params */
+/** @typedef {{level: number, types: string[]}} Level */
 
 function App() {
   const [params, setParams] = useState(() => readParams(location.search));
@@ -39,7 +44,7 @@ function App() {
   useLayoutEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth - 32, height: el.clientHeight - 32 }));
+    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }));
     observer.observe(el);
     return () => observer.disconnect();
   }, [snapshot !== null]);
@@ -50,7 +55,7 @@ function App() {
   /** @param {Partial<Params>} change */
   const update = (change) => {
     const next = { ...params, ...change };
-    history.pushState(null, '', writeParams(next) || location.pathname);
+    history.pushState(null, '', writeParams(next));
     setParams(next);
   };
   /** @param {string} key */
@@ -62,34 +67,52 @@ function App() {
 
   if (error) return html`<div class="message">Failed to load: ${error}</div>`;
   if (!snapshot) return html`<div class="message">Loading…</div>`;
-  const view = prepareOpenWork(snapshot, params, size);
-  const cover = new Map(view.coverage.map((c) => [c.level, c]));
+  const ready = size.width > 0;
+  const graph = params.view === 'graph' && ready ? prepareOpenWork(snapshot, params, { width: size.width - 32, height: size.height - 32 }) : null;
+  const timeline = params.view === 'timeline' && ready ? prepareTimeline(snapshot, params, size) : null;
+  const container = params.view === 'container' && ready ? prepareContainer(snapshot, params, size) : null;
+  const grouping = graph ?? timeline;
+  /** @param {'timeline'|'graph'} view @param {string} label */
+  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && params.view === 'container') ? 'on' : ''}
+    onClick=${(/** @type {Event} */ e) => {
+      e.preventDefault();
+      update({ view, from: null, to: null, expanded: new Set() });
+    }}>${label}</a>`;
   return html`
     <div class="app">
       <div class="bar">
         <h1>${snapshot.project}</h1>
-        <span class="muted">Open work · ${view.work.issues.length} open · ${view.scene.mode}</span>
-        ${view.levels.length > 0 && html`
-          <label class="muted">Group by
-            <select value=${String(view.level)} onChange=${(/** @type {Event} */ e) =>
-              update({ level: Number(/** @type {HTMLSelectElement} */ (e.target).value), expanded: new Set() })}>
-              ${view.levels.map((l) => {
-                const c = cover.get(l.level);
-                const pct = c?.total ? Math.round((100 * c.covered) / c.total) : 0;
-                return html`<option key=${l.level} value=${String(l.level)}>
-                  ${levelName(l)} (${pct}%)${l.level === view.defaultLevel ? ' · default' : ''}</option>`;
-              })}
-            </select>
-          </label>`}
-        ${[...params.expanded].map((key) => html`<span key=${key} class="chip" onClick=${() => toggle(key)}>
-          ${chipLabel(key)} ×</span>`)}
+        <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}</nav>
+        ${graph && html`<span class="muted">${graph.work.issues.length} open · ${graph.scene.mode}</span>`}
+        ${grouping && grouping.levels.length > 0 && html`<${LevelSelect} view=${grouping} update=${update} />`}
+        ${graph && [...params.expanded].map((key) => html`<span key=${key} class="chip" onClick=${() => toggle(key)}>${chipLabel(key)} ×</span>`)}
         <span class="spacer"></span>
+        <span class="muted">${snapshot.issues.length} issues</span>
         <button type="button" onClick=${refresh}>Refresh</button>
       </div>
       <div class="canvas" ref=${canvas}>
-        ${size.width > 0 && html`<${OpenWorkGraph} view=${view} font=${params.font} onToggle=${toggle} />`}
+        ${graph && html`<${OpenWorkGraph} view=${graph} font=${params.font} onToggle=${toggle} />`}
+        ${timeline && html`<div class="view"><${TimelineView} view=${timeline} update=${update} /></div>`}
+        ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} /></div>`}
+        ${params.view === 'container' && ready && !container && html`<div class="message">No issue ${params.id ?? ''}.</div>`}
       </div>
     </div>`;
+}
+
+/** @param {{view: {levels: Level[], level: number|null, defaultLevel: number|null, coverage: {level: number, covered: number, total: number}[]}, update: (p: Partial<Params>) => void}} props */
+function LevelSelect({ view, update }) {
+  const cover = new Map(view.coverage.map((c) => [c.level, c]));
+  return html`<label class="muted">Group by
+    <select value=${String(view.level)} onChange=${(/** @type {Event} */ e) =>
+      update({ level: Number(/** @type {HTMLSelectElement} */ (e.target).value), expanded: new Set() })}>
+      ${view.levels.map((l) => {
+        const c = cover.get(l.level);
+        const pct = c?.total ? Math.round((100 * c.covered) / c.total) : 0;
+        return html`<option key=${l.level} value=${String(l.level)}>
+          ${levelName(l)} (${pct}%)${l.level === view.defaultLevel ? ' · default' : ''}</option>`;
+      })}
+    </select>
+  </label>`;
 }
 
 Object.assign(window, { __poc: { measure: (/** @type {number} */ px) => measureTitles(document, px) } });

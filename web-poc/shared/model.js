@@ -71,28 +71,28 @@ export function containerLevels(hierarchy) {
 }
 
 /**
- * Share of open issues that have a container at each container level.
- * @param {OpenWork} work
+ * Share of `issues` that have a container at each container level.
+ * @param {GraphNode[]} issues
+ * @param {Map<string, GraphNode>} byId
  * @param {Hierarchy} hierarchy
  * @returns {{level: number, covered: number, total: number}[]}  Most strategic level first.
  */
-export function coverage(work, hierarchy) {
+export function coverage(issues, byId, hierarchy) {
   return containerLevels(hierarchy).map(({ level }) => ({
     level,
-    covered: work.issues.filter((n) => containerAt(n, level, work.byId, hierarchy.types)).length,
-    total: work.issues.length,
+    covered: issues.filter((n) => containerAt(n, level, byId, hierarchy.types)).length,
+    total: issues.length,
   }));
 }
 
 /**
- * The lowest container level at which more than half of the open issues have a
+ * The lowest container level at which more than half of `issues` have a
  * container; failing that, the best-covered level, ties toward the lower level.
  * Null when the repository declares fewer than two levels.
- * @param {OpenWork} work
- * @param {Hierarchy} hierarchy
+ * @param {ReturnType<typeof coverage>} covered
  */
-export function defaultLevel(work, hierarchy) {
-  const lowestFirst = coverage(work, hierarchy).reverse();
+export function defaultLevel(covered) {
+  const lowestFirst = [...covered].reverse();
   const majority = lowestFirst.find((c) => 2 * c.covered > c.total);
   const best = lowestFirst.reduce(
     (/** @type {typeof lowestFirst[number] | null} */ top, c) => (top && top.covered >= c.covered ? top : c),
@@ -100,6 +100,15 @@ export function defaultLevel(work, hierarchy) {
   );
   return (majority ?? best)?.level ?? null;
 }
+
+/**
+ * The requested level when it is a declared container level, else `fallback`.
+ * @param {Level[]} levels
+ * @param {number|null} requested
+ * @param {number|null} fallback
+ */
+export const chooseLevel = (levels, requested, fallback) =>
+  levels.some((l) => l.level === requested) ? requested : fallback;
 
 /**
  * Open issues in dependency order (ties by short id), with closed dependencies folded into counts.

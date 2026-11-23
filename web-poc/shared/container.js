@@ -1,0 +1,128 @@
+// Container-in-time view model (screen 2): one container's descendants as
+// bars on a zoomable clock, with dependency lines and the selected issue's times.
+
+import { containerRows, formatDuration, ms, timeTicks } from './time.js';
+
+/** @typedef {import('./api.js').Snapshot} Snapshot */
+/** @typedef {import('./params.js').Params} Params */
+/** @typedef {import('./time.js').IssueRecord} IssueRecord */
+
+export const ROW_HEIGHT = 30;
+export const DETAIL_WIDTH = 380;
+export const MIN_BAR = 6;
+/** Bars at least this wide carry their label inside. */
+export const LABEL_INSIDE = 280;
+
+/**
+ * Resolve a full id or a unique short-id prefix.
+ * @param {Snapshot} snapshot
+ * @param {string|null} id
+ */
+export function findIssue(snapshot, id) {
+  if (!id) return null;
+  const exact = snapshot.byId.get(id);
+  if (exact) return exact;
+  const matches = snapshot.graph.nodes.filter((n) => n.id.startsWith(id));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/**
+ * @param {Snapshot} snapshot
+ * @param {Params} params
+ * @param {{width: number, height: number}} available  The view's area.
+ */
+export function prepareContainer(snapshot, params, available) {
+  const plot = { width: Math.max(available.width - DETAIL_WIDTH - 40, 100) };
+  const container = findIssue(snapshot, params.id);
+  if (!container) return null;
+  const now = snapshot.loadedAt;
+  const { rows, edges } = containerRows(container.id, snapshot.issues, snapshot.byId, now);
+  const closedAt = ms(snapshot.records.get(container.id)?.done_at);
+  const starts = rows.map((r) => r.start);
+  const ends = [...rows.map((r) => r.end), ...(closedAt ? [closedAt] : [])];
+  const lo = starts.length ? Math.min(...starts) : now - 1;
+  const hi = ends.length ? Math.max(...ends) : now;
+  const pad = Math.max((hi - lo) * 0.02, 60_000);
+  const full = { start: lo - pad, end: hi + pad };
+  const range = { start: params.from ?? full.start, end: params.to ?? full.end };
+  const x = (/** @type {number} */ t) => ((t - range.start) / Math.max(range.end - range.start, 1)) * plot.width;
+  const bars = rows.map((r, i) => {
+    const left = x(r.start);
+    const width = Math.max(MIN_BAR, x(r.end) - left);
+    return {
+      ...r,
+      y: i * ROW_HEIGHT,
+      left,
+      width,
+      inside: width >= LABEL_INSIDE,
+      labelLeft: left + width < plot.width * 0.6,
+      gateXs: r.gates.map((g) => ({ key: g.key, x: x(g.at) })),
+    };
+  });
+  const at = new Map(bars.map((b) => [b.rec.id, b]));
+  const sel = findIssue(snapshot, params.sel);
+  return {
+    container,
+    record: snapshot.records.get(container.id) ?? null,
+    range,
+    full,
+    plotWidth: plot.width,
+    zoomed: params.from !== null || params.to !== null,
+    ticks: timeTicks(range, plot.width).map((t) => ({ ...t, x: x(t.at) })),
+    bars,
+    height: bars.length * ROW_HEIGHT,
+    closedX: closedAt ? x(closedAt) : null,
+    edges: edges.map((e) => {
+      const a = /** @type {typeof bars[number]} */ (at.get(e.from));
+      const b = /** @type {typeof bars[number]} */ (at.get(e.to));
+      return {
+        ...e,
+        selected: sel !== null && (e.from === sel.id || e.to === sel.id),
+        path: curve(a.left + a.width, a.y + ROW_HEIGHT / 2, b.left, b.y + ROW_HEIGHT / 2),
+      };
+    }),
+    detail: sel ? issueDetail(snapshot, sel.id) : null,
+  };
+}
+
+/** @typedef {NonNullable<ReturnType<typeof prepareContainer>>} ContainerView */
+
+/** @param {number} x1 @param {number} y1 @param {number} x2 @param {number} y2 */
+function curve(x1, y1, x2, y2) {
+  const c = Math.max(14, (x2 - x1) / 2);
+  return `M${x1},${y1} C${x1 + c},${y1} ${x2 - c},${y2} ${x2},${y2}`;
+}
+
+/**
+ * The selected issue's record, life events, dependencies, and dependents.
+ * @param {Snapshot} snapshot
+ * @param {string} id
+ */
+export function issueDetail(snapshot, id) {
+  const rec = snapshot.records.get(id);
+  if (!rec) return null;
+  const ready = ms(rec.first_ready_at);
+  const claimed = ms(rec.claimed_at);
+  const done = ms(rec.done_at);
+  const events = [
+    { at: ms(rec.created_at), text: 'created' },
+    { at: ready, text: 'ready' },
+    { at: claimed, text: claimed && ready ? `claimed, after ${formatDuration(claimed - ready)} waiting` : 'claimed' },
+    ...Object.entries(rec.gates_status ?? {}).map(([key, g]) => ({ at: ms(g.updated_at), text: `gate ${key} ${g.status}` })),
+    { at: done, text: done && claimed ? `done, ${formatDuration(done - claimed)} after claim` : 'done' },
+  ]
+    .filter((e) => e.at !== null)
+    .sort((a, b) => /** @type {number} */ (a.at) - /** @type {number} */ (b.at));
+  const summary = (/** @type {string} */ depId) => {
+    const r = snapshot.records.get(depId);
+    const n = snapshot.byId.get(depId);
+    return { id: depId, short_id: n?.short_id ?? depId.slice(0, 8), title: r?.title ?? n?.label ?? '', state: r?.state ?? n?.state ?? '' };
+  };
+  return {
+    rec,
+    type: snapshot.byId.get(id)?.type ?? null,
+    events: /** @type {{at: number, text: string}[]} */ (events),
+    dependsOn: rec.dependencies.map((d) => summary(d.id)),
+    unblocks: snapshot.issues.filter((r) => r.dependencies.some((d) => d.id === id)).map((r) => summary(r.id)),
+  };
+}

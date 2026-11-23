@@ -7,7 +7,7 @@ export const launch = () =>
 /** Resolves once the app has rendered and settled. */
 export async function settle(page, previous = 0) {
   await page.waitForFunction(
-    (n) => Number(document.body.dataset.renderSeq ?? 0) > n && document.querySelector('.stage, .message'),
+    (n) => Number(document.body.dataset.renderSeq ?? 0) > n && document.querySelector('.stage, .message, .view'),
     previous,
   );
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

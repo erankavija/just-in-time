@@ -1,7 +1,7 @@
 // Everything the open-work graph view renders, as one pure function of the
 // snapshot, the URL parameters, and the available area.
 
-import { UNGROUPED_KEY, buildScene, containerLevels, coverage, defaultLevel, openWork } from './model.js';
+import { UNGROUPED_KEY, buildScene, chooseLevel, containerLevels, coverage, defaultLevel, openWork } from './model.js';
 import { geometryFor, layoutDag } from './layout.js';
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
@@ -15,8 +15,9 @@ import { geometryFor, layoutDag } from './layout.js';
 export function prepareOpenWork(snapshot, params, available) {
   const work = openWork(snapshot.graph, params.limit);
   const levels = containerLevels(snapshot.hierarchy);
-  const fallback = defaultLevel(work, snapshot.hierarchy);
-  const level = levels.some((l) => l.level === params.level) ? params.level : fallback;
+  const covered = coverage(work.issues, work.byId, snapshot.hierarchy);
+  const fallback = defaultLevel(covered);
+  const level = chooseLevel(levels, params.level, fallback);
   const scene = buildScene(work, snapshot.hierarchy, {
     level,
     threshold: params.threshold,
@@ -35,7 +36,7 @@ export function prepareOpenWork(snapshot, params, available) {
     levels,
     level,
     defaultLevel: fallback,
-    coverage: coverage(work, snapshot.hierarchy),
+    coverage: covered,
     scene,
     geometry,
     layout,

@@ -42,3 +42,75 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .node.group.ungrouped { border-left-color: var(--muted); border-style: dashed; }
 .node.member { cursor: pointer; box-shadow: inset 0 0 0 1px var(--accent); }
 .message { padding: 24px; color: var(--muted); }
+
+/* Navigation and shared panes */
+.bar nav { display: flex; gap: 2px; align-self: stretch; }
+.bar nav a { display: flex; align-items: center; padding: 0 10px; color: var(--muted); text-decoration: none;
+  border-bottom: 2px solid transparent; }
+.bar nav a.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.split { display: flex; height: 100%; min-height: 0; }
+.split > .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 20px 0; overflow: hidden; }
+.split > aside { flex: none; width: var(--aside); border-left: 1px solid var(--line); background: var(--panel);
+  padding: 14px 16px; overflow-y: auto; }
+.view { position: absolute; inset: 0; }
+.h2 { font-size: 14px; font-weight: 600; }
+.sub { color: var(--muted); font-size: 12px; margin-left: 10px; font-weight: 400; }
+.mono { font-family: ui-monospace, monospace; }
+.link { color: var(--accent); cursor: pointer; }
+.legend { display: flex; flex-wrap: wrap; gap: 18px; padding: 8px 0; color: var(--muted); font-size: 12px; }
+
+/* Timeline (screen 1) */
+.hist { position: relative; height: 60px; border-bottom: 1px solid var(--line); cursor: crosshair; user-select: none; }
+.hist .wk { position: absolute; bottom: 0; background: #8b7fd6; border-radius: 1px 1px 0 0; }
+.window { position: absolute; top: 0; bottom: -1px; border: 1px solid var(--accent);
+  background: rgba(122, 167, 255, 0.12); border-radius: 3px; pointer-events: none; }
+.axis { position: relative; height: 18px; font-size: 11px; color: var(--muted); }
+.axis > .tick { position: absolute; top: 2px; padding-left: 3px; white-space: nowrap; border-left: 1px solid var(--line); }
+.lanes { flex: 1; overflow-y: auto; min-height: 0; }
+.lane { display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 22px; align-items: center; cursor: pointer; }
+.lane:hover { background: #1a1f29; }
+.lane .name { display: flex; gap: 8px; padding-right: 10px; font-size: 12px; min-width: 0; }
+.lane .name .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane .track { position: relative; height: 22px; }
+.lane .span { position: absolute; top: 18px; height: 2px; background: #4a5263; }
+.lane .span.open { background: #8a5a2e; }
+.lane .mark { position: absolute; bottom: 3px; width: 3px; background: #8b7fd6; border-radius: 1px; }
+.lane .openmark { position: absolute; right: 0; bottom: 3px; width: 6px; height: 14px; background: #f0883e; border-radius: 1px; }
+.lane.ungrouped .name { color: var(--muted); font-style: italic; }
+.notstarted { color: var(--muted); font-size: 12px; padding: 6px 0; }
+.now h3 { margin: 10px 0 6px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.now .s-in_progress { color: var(--progress); } .now .s-gated { color: var(--gated); }
+.now .s-ready { color: var(--ready); } .now .s-waiting { color: var(--muted); }
+.nowcard { height: 52px; margin-bottom: 8px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; overflow: hidden; }
+.nowcard .nm { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nowcard .nt { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.nowcount { display: flex; gap: 8px; font-size: 12px; padding: 3px 0; }
+.nowcount .nt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Container in time (screen 2) */
+.plot { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; min-height: 0; cursor: crosshair; user-select: none; }
+.plot .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #222834; }
+.plot svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.plot path { fill: none; stroke: #5d6575; stroke-width: 1.4; }
+.plot path.sel { stroke: var(--accent); stroke-width: 2; }
+.barrow { position: absolute; left: 0; right: 0; height: 30px; }
+.bar-i { position: absolute; top: 5px; height: 20px; background: #8b7fd6; border-radius: 4px; cursor: pointer;
+  color: #0d1117; font-size: 12px; line-height: 20px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-i.inferred { background: repeating-linear-gradient(135deg, #8b7fd6 0 4px, #4b4380 4px 8px); }
+.bar-i.open { background: #f0883e; }
+.bar-i.open.inferred { background: repeating-linear-gradient(135deg, #f0883e 0 4px, #7a4520 4px 8px); }
+.bar-i.sel { outline: 2px solid var(--text); }
+.bar-i .gate { position: absolute; top: -3px; width: 2px; height: 26px; background: var(--text); }
+.blabel { position: absolute; top: 5px; height: 20px; line-height: 20px; font-size: 12px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; padding: 0 8px; cursor: pointer; }
+.closemark { position: absolute; width: 10px; height: 10px; background: var(--text); transform: rotate(45deg); }
+.detail .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; font-size: 11px; }
+.detail .chips span { border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; }
+.detail h4 { margin: 14px 0 6px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.detail .ev { display: grid; grid-template-columns: 100px 1fr; row-gap: 4px; font-size: 12px; }
+.detail .desc { white-space: pre-wrap; font-size: 12px; color: #c9d1d9; max-height: 260px; overflow: hidden; }
+.tools { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.tools button { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; font: inherit; cursor: pointer; }
+.bar-i.inferred .lbl { background: rgba(13, 17, 23, 0.85); color: var(--text); border-radius: 3px; padding: 0 4px; }
+.blabel > .c { background: var(--bg); padding: 2px 4px; border-radius: 3px; }
