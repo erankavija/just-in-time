@@ -26,6 +26,11 @@ blocks it, and what the work produced.
 - **Everything shown has an address.** An issue, a part of it, an artifact, and
   a part of an artifact each have one short address that a human copies from
   the UI and an agent reads without the UI.
+- **Groups follow the declared hierarchy.** Lanes, rollups, and container
+  views group by the type levels the repository declares in
+  `[type_hierarchy]`, at any depth. This draft says "epic" and "milestone"
+  because this repository and gf2 declare those types; the viewer knows only
+  levels.
 - **Time for the past, dependencies for the future.** Closed work is laid out
   on a real time axis. Open work is laid out by dependency.
 
@@ -70,7 +75,13 @@ Measured on 2026-11-22.
   `first_ready_at`, `claimed_at`, `done_at`, and per-gate `updated_at`.
 - A selected issue or document has no URL.
 - The page refetches the 1.37 MB graph once per second, following the change
-  event stream. The cause of the per-second events is unconfirmed.
+  event stream. Probable cause, from reading the code (not yet reproduced): the
+  server's own reads feed its watcher. notify 8.2.0's inotify backend watches
+  `OPEN` and reports read-only opens and closes as `Access` events.
+  `is_graph_relevant` (`crates/server/src/watcher.rs`) filters by path only, so
+  each read of an issue file counts as a change. The cycle is: the client
+  fetches `/api/graph`, the server opens the issue files, the watcher bumps the
+  version, the client fetches again.
 - Search in the UI showed "Searching… 0 results" for about nine seconds while
   the API answered the same query in 0.1 s.
 - The footer shows `api: localhost:3000` on any port.
@@ -110,6 +121,14 @@ gf2 has 1451 issues with 183 open.
   kept under the issue's document directory in the store, where they survive
   code-tree cleanups and resolve from every checkout.
 - **v1.0 is unaffected.** This work is post-1.0.
+- **Epic `13c69884` is rejected** (`resolution:wont-fix`, 2026-11-23). The
+  viewer stays read-only and mutations stay with the CLI.
+- **A time bar with no `claimed_at` starts at `first_ready_at`**, then at
+  `created_at` if that is missing too. The inferred part of the bar is drawn
+  hatched.
+- **The viewer starts as a proof of concept on a smaller stack** than React,
+  React Flow, and dagre. The proof of concept chooses the stack and sets the
+  measurable "hackable" bound.
 
 ## Addressing convention
 
@@ -197,27 +216,27 @@ These are proposals for the planning pass.
 
 ## Open questions
 
-1. Does the open-work graph always open rolled up to epics, or switch on a
-   size threshold? The mockup author's recommendation is always rolled up, with
-   expansion on selection.
+1. Does the open-work graph always open rolled up, or only above a size
+   threshold? Which declared level does it roll up to when the hierarchy has
+   several container levels: the lowest one, or a level the user picks? The
+   mockup author recommends always opening rolled up and expanding a group when
+   it is selected.
 2. What is the plot sidecar's format, and where is it declared?
 3. Which `doc_type` values mark closeout material, and does the repository
    declare them?
-4. How do the time views draw an issue with no `claimed_at`?
-5. Where do issues without an epic appear in the timeline and the rollup?
-6. Does the viewer rebuild on the current stack (React, React Flow, dagre), or
-   on something smaller? "Hackable" needs a measurable bound, such as a
-   dependency count or a lines-per-view budget.
-7. Does epic `13c69884` (Interactive Web UI, mutations through the web) get
-   rejected in favour of this task? The steward recommended that; the owner has
-   not ruled.
-8. How far do the server's response shapes differ from the CLI's today?
-9. What drives the per-second change events, and what refresh granularity do
-   live updates need?
-10. Does an address name a version of an artifact, for a file that changes
-    after it was cited?
-11. Which renderer defines each fragment form, and what does an address with an
-    unknown fragment open?
+4. Where do issues with no container at the grouping level appear in the
+   timeline and the rollup?
+5. Which smaller stack does the proof of concept use, and what measurable
+   bound defines "hackable", such as a dependency count or a lines-per-view
+   budget?
+6. How far do the server's response shapes differ from the CLI's today?
+7. What refresh granularity do live updates need? The per-second events most
+   likely come from the watcher counting reads as changes (see Evidence). That
+   is a defect in today's server, independent of this task.
+8. Does an address name a version of an artifact, for a file that changes
+   after it was cited?
+9. Which renderer defines each fragment form, and what does an address with an
+   unknown fragment open?
 
 ## Not drawn yet
 
