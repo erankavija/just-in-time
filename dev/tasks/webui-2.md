@@ -166,9 +166,12 @@ Owner decisions of 2026-11-22 to 2026-11-24.
 
 ### Stack
 
-- **The proof of concept compares two stacks smaller than React, React Flow,
-  and dagre.** It builds one view in each and picks by measured size and
-  readability. It also sets the measurable "hackable" bound.
+- **The viewer is built on Preact with htm, without a build step**, chosen
+  from the proof of concept's comparison with plain TypeScript (see "Proof of
+  concept").
+- **The "hackable" bound** is at most 2 runtime dependencies, 120 lines per
+  screen, 160 lines for the page frame and for each shared module, and 60 KB
+  gzipped shipped. A test enforces it.
 
 ### Views
 
@@ -178,13 +181,15 @@ Owner decisions of 2026-11-22 to 2026-11-24.
   coverage is used, with ties going to the lower level. A level switch in the
   view selects another declared level, and the URL records the choice. On gf2
   the literal lowest level left 162 of 183 open issues ungrouped; the
-  most-covered level leaves 11.
+  most-covered level leaves 11. The timeline applies the same rule over open
+  issues, so its lanes and the graph's groups agree.
 - **Membership comes from the core's hierarchy resolution.** An issue with no
   container at the grouping level, as the core resolves it, appears in one
   "Ungrouped" lane or group, shown last with a count.
-- **The open-work graph shows issue cards up to a threshold** of open issues
-  and groups above it. The proof of concept measures the threshold (see
-  "Proof of concept").
+- **The open-work graph shows issue cards whenever they fit** at the minimum
+  title size, and groups otherwise. There is no fixed threshold.
+- **When the groups do not fit either,** the graph moves up to the next
+  container level that fits and says so in the level switch.
 - **The "Now" column shows counts per group** when its cards do not fit.
 - **The container-in-time view has a zoomable time axis and a minimum bar
   width.**
@@ -318,20 +323,26 @@ These are proposals for the planning pass.
 
 ## Proof of concept
 
-Built on the local branch `poc/webui-2`, with no jit issue yet. It runs
-against the current server API and changes no Rust code. It follows the
-private mockup canvas where the decisions above do not override it. Proposed
-success criteria:
+Built on the local branch `poc/webui-2` (head `0382082a7`, not pushed), with
+no jit issue. It builds the three display styles in Preact with htm and in
+plain TypeScript, against the current server API, with no Rust or `web/`
+changes. Its report is `web-poc/REPORT.md` on that branch. Completed on
+2026-11-24.
 
-- The three display styles (Timeline, Container in time, Open-work graph) are
-  built in two candidate stacks, each reading the current API.
-- Each build reports its runtime dependency count, lines of code per screen,
-  and shipped bundle size.
-- The card threshold is measured on this repository and on gf2 at a
-  1440×900 window: the largest open-issue count at which every card title
-  renders at 12 px or larger without overlap.
-- The report recommends one stack, states the "hackable" bound as numbers the
-  rebuild enforces in a test, and proposes the rebuild's success criteria.
+| | Preact + htm | Plain TypeScript | Current `web/` |
+|---|---|---|---|
+| Runtime dependencies | 2 | 0 | 289 transitive |
+| Shipped, gzipped | 34.5 KB | 13.1 KB | 335 KB |
+| Lines: timeline / container / graph | 77 / 73 / 64 | 63 / 58 / 53 | |
+
+- The TypeScript stack redraws by replacing the page's HTML, which loses
+  scroll position and focus. Selecting a bar reset the container view's
+  scroll from 400 px to 0.
+- The measured card threshold on gf2 at 1440×900 and 12 px was 72, the card
+  grid's capacity. It moved to 55 at 13 px and to 118 at 1920×1080, which is
+  why the decision uses fit rather than a number.
+- At gf2's deepest container level the group view did not fit at 1440×900
+  either: titles shrank to 10.8 px.
 
 ## Work found along the way
 
@@ -355,6 +366,13 @@ The rebuild depends on each of these. The proof of concept does not.
     declared level needs.
 
 ### Independent follow-ups
+
+- **API findings from the proof of concept**, listed in its report and not
+  yet reproduced here:
+  - `/api/issues` leaves out archived issues; `/api/graph` includes them.
+  - The only timestamp source, `/api/issues`, is 6.2 MB on this repository.
+  - The server refused a store kept in its own Git repository unless that
+    store sat inside another Git checkout.
 
 - **List envelope.** Server list reads return bare arrays; they adopt the
   `{count, <collection>}` envelope.
