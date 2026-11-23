@@ -32,6 +32,21 @@ test('test_OpenWorkGraph_renders_one_title_per_scene_node', () => {
   }
 });
 
+test('test_cards_are_keyboard_reachable_buttons_with_an_id_copy_control', () => {
+  for (const threshold of [0, 100]) {
+    const view = prepareOpenWork(store, { ...readParams(''), threshold }, AREA);
+    const html = renderToString(h(OpenWorkGraph, { view, font: 12, onToggle: noop, onSelect: noop, selected: null }));
+    assert.equal(count(html, /<button type="button" class="stretch"/g), view.scene.nodes.length);
+    const containers = view.scene.nodes.filter((n) => n.kind === 'card' || n.group?.container).length;
+    assert.equal(count(html, /<button type="button" class="copy sid"/g), containers);
+  }
+  const timeline = prepareTimeline(store, readParams(''), { width: 1400, height: 2000 });
+  const html = renderToString(h(TimelineView, { view: timeline, update: noop }));
+  const cards = timeline.now.reduce((n, s) => n + s.cards.length, 0);
+  assert.ok(cards > 0);
+  assert.equal(count(html, /class="nowcard"><button type="button" class="stretch"/g), cards);
+});
+
 test('test_TimelineView_renders_one_lane_per_lane_and_the_ungrouped_lane', () => {
   const view = prepareTimeline(store, readParams(''), AREA);
   const html = renderToString(h(TimelineView, { view, update: noop }));

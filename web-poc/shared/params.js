@@ -13,14 +13,14 @@
  * @property {number|null} from  Start of the time range shown, epoch ms.
  * @property {number|null} to  End of the time range shown, epoch ms.
  * @property {string|null} id  The container shown by the container view.
- * @property {string|null} sel  The selected issue.
+ * @property {string|null} sel  The selected issue (container and graph views).
  * @property {string|null} path  The open document's repository-relative path.
  * @property {'time'|'artifacts'|'overview'|null} tab  The container view's tab; null picks the default.
  * @property {string} frag  The open document's fragment, kept as the URL hash.
  */
-/** @typedef {'timeline'|'container'|'graph'|'doc'} View */
+/** @typedef {'timeline'|'container'|'graph'|'doc'|'issue'} View */
 
-export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'doc']);
+export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'doc', 'issue']);
 
 /** Cards up to this many open issues; measured in web-poc/REPORT.md. */
 export const DEFAULT_THRESHOLD = 40;

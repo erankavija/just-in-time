@@ -4,6 +4,7 @@
 import { UNGROUPED_KEY, buildScene, chooseLevel, containerLevels, coverage, defaultLevel, openWork } from './model.js';
 import { fitColumns, geometryFor, layoutDag } from './layout.js';
 import { NARROW } from './params.js';
+import { DETAIL_WIDTH } from './container.js';
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
 /** @typedef {import('./params.js').Params} Params */
@@ -47,6 +48,17 @@ export function prepareOpenWork(snapshot, params, available) {
 }
 
 /** @typedef {ReturnType<typeof prepareOpenWork>} OpenWorkView */
+
+/**
+ * The graph's drawing area in a canvas of `size`: the detail pane of a
+ * selection takes its width on a wide screen and stacks below on a narrow one.
+ * @param {{width: number, height: number}} size
+ * @param {boolean} selected
+ */
+export const graphArea = (size, selected) => ({
+  width: (selected && size.width >= NARROW ? size.width - DETAIL_WIDTH : size.width) - 32,
+  height: size.height - 32,
+});
 
 /** Display name of a level: its declared type names. @param {import('./model.js').Level} level */
 export const levelName = (level) => level.types.join(' / ');

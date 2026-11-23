@@ -7,6 +7,7 @@ import htm from 'htm';
 import { edgePath } from '../shared/layout.js';
 import { groupKey } from '../shared/model.js';
 import { stateCounts } from '../shared/openwork.js';
+import { CopyButton } from './copy-button.js';
 
 const html = htm.bind(h);
 
@@ -15,9 +16,10 @@ const html = htm.bind(h);
 /** @typedef {import('../shared/model.js').Group} Group */
 
 /**
- * @param {{view: OpenWorkView, font: number, onToggle: (key: string) => void}} props
+ * @param {{view: OpenWorkView, font: number, onToggle: (key: string) => void,
+ *   onSelect: (issue: GraphNode) => void, selected: string|null}} props
  */
-export function OpenWorkGraph({ view, font, onToggle }) {
+export function OpenWorkGraph({ view, font, onToggle, onSelect, selected }) {
   const { scene, layout, geometry: g, work } = view;
   const at = (/** @type {string} */ key) => /** @type {{x: number, y: number}} */ (layout.positions.get(key));
   const groupOf = new Map(
@@ -29,7 +31,7 @@ export function OpenWorkGraph({ view, font, onToggle }) {
     width: `${g.width}px`,
     height: `${g.height}px`,
   });
-  return html`
+  return html`<div class="sizer" style=${{ width: `${layout.width}px`, height: `${layout.height}px` }}>
     <div class="stage" style=${{
       width: `${layout.width}px`,
       height: `${layout.height}px`,
@@ -44,19 +46,20 @@ export function OpenWorkGraph({ view, font, onToggle }) {
       ${scene.nodes.map((n) =>
         n.kind === 'card'
           ? html`<${Card} key=${n.key} issue=${n.issue} style=${box(n.key)}
-              closed=${work.closedDeps.get(n.key) ?? 0} group=${groupOf.get(n.key)} onToggle=${onToggle} />`
+              closed=${work.closedDeps.get(n.key) ?? 0} group=${groupOf.get(n.key)} onSelect=${onSelect} selected=${selected === n.key} />`
           : html`<${GroupNode} key=${n.key} group=${n.group} style=${box(n.key)} onToggle=${onToggle} />`,
       )}
-    </div>`;
+    </div></div>`;
 }
 
-/** @param {{issue: GraphNode, style: object, closed: number, group?: string, onToggle: (key: string) => void}} props */
-function Card({ issue, style, closed, group, onToggle }) {
+/** @param {{issue: GraphNode, style: object, closed: number, group?: string, onSelect: (i: GraphNode) => void, selected: boolean}} props */
+function Card({ issue, style, closed, group, onSelect, selected }) {
   return html`
-    <div class=${`node card s-${issue.state}${issue.blocked ? ' blocked' : ''}${group ? ' member' : ''}`}
-      style=${style} title=${issue.label} onClick=${() => group && onToggle(group)}>
+    <div class=${`node card s-${issue.state}${issue.blocked ? ' blocked' : ''}${group ? ' member' : ''}${selected ? ' picked' : ''}`}
+      style=${style} title=${issue.label}>
+      <button type="button" class="stretch" aria-label=${`Show ${issue.short_id}: ${issue.label}`} onClick=${() => onSelect(issue)} />
       <div class="meta">
-        <span class="sid">${issue.short_id}</span>
+        <${CopyButton} text=${issue.short_id} class="sid" />
         <span class="state">${issue.blocked ? 'blocked' : issue.state}</span>
         <span class="type">${issue.type ?? ''}</span>
         ${closed > 0 && html`<span class="closed" title="closed dependencies">${closed} closed</span>`}
@@ -69,9 +72,11 @@ function Card({ issue, style, closed, group, onToggle }) {
 function GroupNode({ group, style, onToggle }) {
   const c = group.container;
   return html`
-    <div class=${`node group${c ? '' : ' ungrouped'}`} style=${style} onClick=${() => onToggle(groupKey(group))}>
+    <div class=${`node group${c ? '' : ' ungrouped'}`} style=${style}>
+      <button type="button" class="stretch" aria-label=${`Expand or collapse ${c ? c.label : 'Ungrouped'}`}
+        onClick=${() => onToggle(groupKey(group))} />
       <div class="meta">
-        ${c && html`<span class="sid">${c.short_id}</span>`}
+        ${c && html`<${CopyButton} text=${c.short_id} class="sid" />`}
         <span>${group.members.length} open</span>
         ${stateCounts(group).map(({ state, count }) => html`<span key=${state}>${count} ${state}</span>`)}
       </div>

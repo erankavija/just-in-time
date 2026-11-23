@@ -4,7 +4,9 @@
 import { h } from 'preact';
 import htm from 'htm';
 import { formatTime } from '../shared/time.js';
+import { cardRoute } from '../shared/routes.js';
 import { DocRow } from './artifacts-view.js';
+import { CopyButton } from './copy-button.js';
 import { Gates } from './gates-view.js';
 import { Markdown } from './markdown-view.js';
 
@@ -23,10 +25,13 @@ export function IssueDetail({ detail, update, api }) {
   const list = ({ title, items }) =>
     items.length > 0 &&
     html`<h4>${title} · ${items.length}</h4>${items.slice(0, SHORT_LIST).map((d) => html`<div key=${d.id} class="dep">
-      <span class="mono link" onClick=${() => update({ sel: d.id })}>${d.short_id}</span> ${d.title} <span class="muted">${d.state}</span></div>`)}
+      <a class="mono link" href=${`?view=issue&id=${d.short_id}`} onClick=${(/** @type {Event} */ e) => {
+        e.preventDefault();
+        update(cardRoute.dependency(d));
+      }}>${d.short_id}</a> ${d.title} <span class="muted">${d.state}</span></div>`)}
     ${items.length > SHORT_LIST && html`<div class="muted dep">and ${items.length - SHORT_LIST} more</div>`}`;
   return html`
-    <div class="mono muted">${detail.type ?? ''} ${r.short_id}</div>
+    <div class="mono muted">${detail.type ?? ''} <${CopyButton} text=${r.short_id} /></div>
     <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${r.title}</div>
     <div class="status">${[r.state, r.assignee ?? 'unassigned', r.priority].join(' · ')}</div>
     <${Markdown} source=${r.description} />

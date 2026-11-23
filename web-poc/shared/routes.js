@@ -1,0 +1,23 @@
+// Where a click on each kind of card leads, as changes to the URL state.
+
+/** @typedef {import('./params.js').Params} Params */
+/** @typedef {{id: string, short_id: string}} IssueRef */
+
+/** @param {IssueRef} issue @returns {Partial<Params>} */
+const issuePage = (issue) => ({ view: 'issue', id: issue.short_id, sel: null, path: null, frag: '', tab: null });
+
+export const cardRoute = {
+  /** A "Now" card opens the issue view. */
+  now: issuePage,
+  /** A dependency or dependent in a detail pane opens the issue view. */
+  dependency: issuePage,
+  /** An issue card in the graph selects the issue beside the graph. @param {IssueRef} issue @returns {Partial<Params>} */
+  graphIssue: (issue) => ({ sel: issue.id }),
+  /** A group card expands or collapses its group. @param {string} key @param {Set<string>} expanded @returns {Partial<Params>} */
+  group: (key, expanded) => {
+    const next = new Set(expanded);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return { expanded: next };
+  },
+};

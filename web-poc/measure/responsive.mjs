@@ -1,4 +1,5 @@
-// Phone and foldable check: every view, the Artifacts tab, and a document at
+// Phone and foldable check: every view, the Artifacts and Overview tabs, a
+// graph selection, an issue page, and a document at
 // outer-screen (360–412 px) and
 // inner-screen (700–800 px) widths under mobile emulation (device scale
 // factor 3, touch). Prints one JSON line per (width, view) and exits non-zero
@@ -25,14 +26,16 @@ for (const [width, height] of SIZES) {
   await settle(tab);
   // The container view shows the container with the most children; the
   // document view, the first markdown document.
-  const { id, doc } = await tab.evaluate(async () => {
+  const { id, doc, open } = await tab.evaluate(async () => {
     const api = new URLSearchParams(location.search).get('api') ?? '';
     const graph = await fetch(`${api}/api/graph`).then((x) => x.json());
     const issues = await fetch(`${api}/api/issues`).then((x) => x.json());
     const counts = new Map();
     graph.nodes.forEach((n) => n.parent && counts.set(n.parent, (counts.get(n.parent) ?? 0) + 1));
     const withDoc = issues.find((i) => i.documents?.some((d) => d.path.endsWith('.md')));
+    const open = graph.nodes.find((n) => ['ready', 'backlog', 'in_progress', 'gated'].includes(n.state));
     return {
+      open: open?.id ?? '',
       id: [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
       doc: withDoc ? { id: withDoc.short_id, path: withDoc.documents.find((d) => d.path.endsWith('.md')).path } : null,
     };
@@ -40,6 +43,8 @@ for (const [width, height] of SIZES) {
   const VIEWS = {
     timeline: { view: 'timeline' },
     graph: { view: 'graph' },
+    selected: { view: 'graph', sel: open },
+    issue: { view: 'issue', id: open },
     container: { view: 'container', id, tab: 'time' },
     overview: { view: 'container', id, tab: 'overview' },
     artifacts: { view: 'container', id, tab: 'artifacts' },

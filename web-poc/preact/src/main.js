@@ -7,12 +7,14 @@ import htm from 'htm';
 import { loadSnapshot } from '../shared/api.js';
 import { prepareContainer } from '../shared/container.js';
 import { measureTitles } from '../shared/measure.js';
-import { chipLabel, levelName, prepareOpenWork } from '../shared/openwork.js';
+import { chipLabel, graphArea, levelName, prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
+import { cardRoute } from '../shared/routes.js';
 import { prepareTimeline } from '../shared/timeline.js';
 import { ContainerView } from './container-view.js';
 import { DocView } from './doc-view.js';
-import { OpenWorkGraph } from './open-work-graph.js';
+import { GraphView } from './graph-view.js';
+import { IssueView } from './issue-view.js';
 import { TimelineView } from './timeline-view.js';
 
 const html = htm.bind(h);
@@ -59,25 +61,19 @@ function App() {
     history.pushState(null, '', writeParams(next));
     setParams(next);
   };
-  /** @param {string} key */
-  const toggle = (key) => {
-    const expanded = new Set(params.expanded);
-    expanded.has(key) ? expanded.delete(key) : expanded.add(key);
-    update({ expanded });
-  };
 
   if (error) return html`<div class="message">Failed to load: ${error}</div>`;
   if (!snapshot) return html`<div class="message">Loading…</div>`;
   const ready = size.width > 0;
-  const graph = params.view === 'graph' && ready ? prepareOpenWork(snapshot, params, { width: size.width - 32, height: size.height - 32 }) : null;
+  const graph = params.view === 'graph' && ready ? prepareOpenWork(snapshot, params, graphArea(size, params.sel !== null)) : null;
   const timeline = params.view === 'timeline' && ready ? prepareTimeline(snapshot, params, size) : null;
   const container = params.view === 'container' && ready ? prepareContainer(snapshot, params, size) : null;
   const grouping = graph ?? timeline;
   /** @param {'timeline'|'graph'} view @param {string} label */
-  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && (params.view === 'container' || params.view === 'doc')) ? 'on' : ''}
+  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'issue'].includes(params.view)) ? 'on' : ''}
     onClick=${(/** @type {Event} */ e) => {
       e.preventDefault();
-      update({ view, from: null, to: null, path: null, frag: '', expanded: new Set() });
+      update({ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set() });
     }}>${label}</a>`;
   return html`
     <div class="app">
@@ -86,13 +82,14 @@ function App() {
         <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}</nav>
         ${graph && html`<span class="muted">${graph.work.issues.length} open · ${graph.scene.mode}</span>`}
         ${grouping && grouping.levels.length > 0 && html`<${LevelSelect} view=${grouping} update=${update} />`}
-        ${graph && [...params.expanded].map((key) => html`<span key=${key} class="chip" onClick=${() => toggle(key)}>${chipLabel(key)} ×</span>`)}
+        ${graph && [...params.expanded].map((key) => html`<button type="button" key=${key} class="chip" onClick=${() => update(cardRoute.group(key, params.expanded))}>${chipLabel(key)} ×</button>`)}
         <span class="spacer"></span>
         <span class="muted">${snapshot.issues.length} issues</span>
         <button type="button" onClick=${refresh}>Refresh</button>
       </div>
       <div class="canvas" ref=${canvas}>
-        ${graph && html`<${OpenWorkGraph} view=${graph} font=${params.font} onToggle=${toggle} />`}
+        ${graph && html`<div class="view"><${GraphView} view=${graph} snapshot=${snapshot} params=${params} update=${update} /></div>`}
+        ${params.view === 'issue' && html`<div class="view"><${IssueView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${timeline && html`<div class="view"><${TimelineView} view=${timeline} update=${update} /></div>`}
         ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} api=${params.api} snapshot=${snapshot} /></div>`}
         ${params.view === 'doc' && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}

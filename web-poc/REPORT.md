@@ -182,7 +182,7 @@ Use **Preact + htm without a build step**:
 - JSDoc types checked by `tsc --checkJs`;
 - view models and layout as plain modules, as in `shared/`.
 
-Ship the files as they are. The 50.4 KB gzip is within the budget below, and
+Ship the files as they are. The 53.8 KB gzip is within the budget below, and
 skipping a bundler keeps the "read one module, copy its shape" loop intact. If
 size ever matters, an esbuild bundle of the same sources gives 16.5 KB without
 any source change.
@@ -195,10 +195,10 @@ stack. The rebuild keeps the test and its numbers.
 | Bound | Value | PoC today |
 |---|---|---|
 | Runtime dependencies, transitive | ≤ 2 | 2 |
-| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 98 |
-| Lines in the app shell | ≤ 160 | 103 |
+| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 81 |
+| Lines in the app shell | ≤ 160 | 101 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files | ≤ 60 KB | 50.4 KB |
+| Shipped bytes, gzip, all files | ≤ 60 KB | 53.8 KB |
 
 The rebuild adds two structural checks:
 
@@ -476,6 +476,48 @@ that `/api/graph` resolves.
 
 `responsive.mjs` adds the Overview tab, and 36 of 36 cases pass on each data
 set. The Preact stack ships 50.4 KB gzip.
+
+## Clickable cards and the issue view (Preact stack)
+
+- **Issue view.** `?view=issue&id=<short-id>` shows one issue's detail as a
+  full-width page, the URL form of the draft's `/issue/<id>` address. It uses
+  the same `IssueDetail` component as the container view, the Overview tab,
+  and the graph. A container gets a "Container view" button, and an issue
+  under another links to its parent.
+- **Routing.** One table, `cardRoute` in `shared/routes.js`, says where each
+  card kind leads:
+  - a "Now" card, and a "Depends on" or "Unblocks" entry in any detail pane,
+    open the issue view;
+  - a graph issue card selects the issue (`sel` in the URL) and shows its
+    detail beside the graph, or below it on a narrow screen, with a link to
+    the issue page;
+  - a group card expands or collapses its group.
+- **Keyboard and copy.**
+  - Each card is a stretched `<button>` with the issue id as a second button
+    that copies the address (`<short-id>`). Both are reachable by Tab, and
+    Enter works.
+  - The same copy control sits on the id in every detail header and in the
+    container header.
+  - Dependency entries are links with real `href`s.
+- **Graph sizing.** The graph's drawing area now sits in a sized wrapper, so
+  scrolling no longer depends on absolutely positioned overflow.
+- **Checks.**
+  - `responsive.mjs` adds a graph selection and an issue page: 48 of 48
+    cases pass on each data set.
+  - A routing test sends each card kind through the URL state and checks the
+    resulting view.
+  - A view test checks that every card is a button and that each id is a
+    copy control.
+  - A re-run of the gf2 threshold scan after this change gives the same
+    table as before.
+
+**Budget.** The Preact stack ships 142.9 KB, or 53.8 KB gzip, against the
+60 KB bound. Most of the 6 KB left goes to the next feature or two. The
+largest share is unminified source, the cost of having no build step; an
+esbuild bundle of the same sources would ship 22.8 KB of JavaScript plus
+3.9 KB of CSS, gzip: about half. If the
+rebuild keeps the bound, it either bundles for release or raises the bound
+with that reason.
 
 ## Screenshots
 

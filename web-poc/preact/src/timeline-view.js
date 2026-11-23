@@ -5,6 +5,8 @@ import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import htm from 'htm';
 import { brushRange } from '../shared/brush.js';
+import { cardRoute } from '../shared/routes.js';
+import { CopyButton } from './copy-button.js';
 import { markHeight, NOW_WIDTH, pct } from '../shared/timeline.js';
 
 const html = htm.bind(h);
@@ -73,7 +75,8 @@ export function TimelineView({ view, update }) {
         ${view.now.map((s) => html`<section key=${s.key}>
           <h3 class=${`s-${s.key}`}>${s.label} · ${s.count}</h3>
           ${s.cards.map((n) => html`<div class="nowcard" key=${n.id}>
-            <div class="nm">${n.type ?? ''} ${n.short_id}${n.assignee ? ` · ${n.assignee}` : ''}</div>
+            <button type="button" class="stretch" aria-label=${`Open ${n.short_id}: ${n.label}`} onClick=${() => update(cardRoute.now(n))} />
+            <div class="nm">${n.type ?? ''} <${CopyButton} text=${n.short_id} />${n.assignee ? ` · ${n.assignee}` : ''}</div>
             <div class="nt" title=${n.label}>${n.label}</div></div>`)}
           ${s.groups.map((g) => html`<div class="nowcount" key=${g.container?.id ?? 'ungrouped'}>
             <span class="nt">${g.container?.label ?? 'Ungrouped'}</span><span class="muted">${g.count}</span></div>`)}
