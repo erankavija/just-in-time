@@ -220,9 +220,25 @@ Agent instructions cite that table.
 
 These are proposals for the planning pass.
 
-- **Server.** One process per repository. Responses use the CLI's `--json`
-  shapes plus a change notification (`@/charter/D-20`). Issue timestamps reach
-  the views through those shapes.
+- **Surfaces.** The store format is the contract for data at rest; only git
+  and the core library read it. The CLI is the agents' interface
+  (`@/charter/D-23`): it owns every mutation and the reads scoped to the keys
+  an agent names (`@/charter/D-19`). The server is the transport a browser
+  needs, because a browser cannot run a process, read a file, or watch a
+  directory. It is one process per repository and a thin HTTP adapter over
+  the core library.
+- **Response types.** Server responses serialize core response types. A read
+  with a CLI counterpart uses the same type as the CLI, and the CLI adds only
+  its `message` field. The viewer derives no tracker semantics itself:
+  blocked state, unmet dependencies, and hierarchy grouping come from the core
+  (`@/inv/one-computation`). This answers the response-shape question; the
+  planning pass ratifies it.
+- **Snapshot read.** The whole-store read is server-only, because it grows with
+  the store by definition. It is built on the core's `query_listing` and
+  returns summary fields and timestamps for every issue, without descriptions.
+  Full records are read per issue on demand.
+- **Change stream.** Each change event names the issues that changed, so the
+  viewer updates those instead of refetching the snapshot.
 - **Views.** Timeline, epic in time, and open-work graph are three views over
   one loaded data set. Each has a URL, as does a selected issue and an opened
   artifact.
@@ -235,6 +251,30 @@ These are proposals for the planning pass.
   `doc_type` marks them as closeout material.
 - **Worktrees.** With a separate store (`@/charter/D-28`, `@/charter/D-30`) the
   viewer shows which checkout holds each claim from the one data root.
+
+## Follow-up work
+
+Found while comparing the server with the CLI. Each item stands apart from the
+viewer rebuild.
+
+- **Watcher defect.** The server counts its own reads as changes (see
+  Evidence).
+- **Server differences to converge** (`@/inv/convention-convergence`):
+  - Server issue documents lack `origin`.
+  - `/api/config/hierarchy` drops `label_associations`.
+  - Server list reads return bare arrays; they adopt the `{count, <collection>}`
+    envelope.
+  - Which documents are searchable is decided in `crates/server/src/routes.rs`.
+    The rule moves into the core (`@/inv/architecture-dependency-direction`).
+- **CLI gaps for agents:**
+  - A gate registry read. Agents read `gates.toml` by hand today. The cheapest
+    form is the gates in `jit config show --json`, over the same registry read
+    the server uses.
+  - Document search, once its rule is in the core. With the store in its own
+    repository (`@/charter/D-28`) an agent cannot grep it.
+- **Viewer needs, not CLI gaps.** Timestamps in CLI list reads, raw files,
+  document history, change notification, and state on graph nodes. Agents get
+  each per issue from existing reads.
 
 ## Open questions
 
@@ -251,17 +291,11 @@ These are proposals for the planning pass.
 5. Which smaller stack does the proof of concept use, and what measurable
    bound defines "hackable", such as a dependency count or a lines-per-view
    budget?
-6. Which shape is canonical for each read? Every read in the table differs,
-   and two server reads (search, gate registry) have no CLI equivalent. Aligning
-   on the CLI shapes, as "Proposed shape" suggests, means the CLI's list and
-   graph reads must first carry timestamps, and the CLI must expose the gate
-   registry.
-7. What refresh granularity do live updates need? The per-second events most
-   likely come from the watcher counting reads as changes (see Evidence). That
-   is a defect in today's server, independent of this task.
-8. Does an address name a version of an artifact, for a file that changes
+6. Does the viewer need a refresh granularity beyond per-issue change events
+   (see "Change stream")?
+7. Does an address name a version of an artifact, for a file that changes
    after it was cited?
-9. Which renderer defines each fragment form, and what does an address with an
+8. Which renderer defines each fragment form, and what does an address with an
    unknown fragment open?
 
 ## Not drawn yet
