@@ -171,9 +171,13 @@ Owner decisions of 2026-11-22 to 2026-11-24.
 
 ### Views
 
-- **Lanes and groups use the lowest declared container level by default.** A
-  level switch in the view selects another declared level, and the URL records
-  the choice.
+- **Lanes and groups default to the most-covered container level:** the
+  lowest declared container level at which more than half of the open issues
+  have a container. If no level reaches half, the level with the highest
+  coverage is used, with ties going to the lower level. A level switch in the
+  view selects another declared level, and the URL records the choice. On gf2
+  the literal lowest level left 162 of 183 open issues ungrouped; the
+  most-covered level leaves 11.
 - **Membership comes from the core's hierarchy resolution.** An issue with no
   container at the grouping level, as the core resolves it, appears in one
   "Ungrouped" lane or group, shown last with a count.
