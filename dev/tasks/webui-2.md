@@ -204,7 +204,9 @@ Owner decisions of 2026-11-22 to 2026-11-24.
 - **Issue detail lists the required gates,** one row per gate with its
   status: failed first, then pending, then passed. A required gate with no
   status is pending. A row expands to the gate's latest run: result, time,
-  duration, and the findings summary or verdict.
+  duration, and the findings summary or verdict. A failed run, or one without
+  findings, also shows the tail of its `stderr`; its full output is one toggle
+  away.
 - **Issue detail lists the issue's documents** after the description. Opening
   one shows it full-width at its address URL, rendered through the renderer
   registry, with a copy-address control.
@@ -223,6 +225,9 @@ Owner decisions of 2026-11-22 to 2026-11-24.
   itself.
 - **A container's Artifacts tab** lists its own files and those of every issue
   under it in the declared hierarchy, grouped by issue.
+- **A container's Overview tab** shows the container's own issue detail. A
+  container opens on Artifacts when it or a descendant has any, and on
+  Overview otherwise.
 
 ### Live updates and addresses
 
