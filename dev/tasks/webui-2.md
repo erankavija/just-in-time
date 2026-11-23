@@ -1,8 +1,8 @@
 # Web UI 2.0
 
 Draft task. It collects the design direction, mockups, and evidence for a
-rebuilt web UI. Only the proof of concept is filed as a jit issue now; the
-rebuild is planned from its report.
+rebuilt web UI. A proof of concept comes first, on a branch and without a jit
+issue; the rebuild is planned from its report.
 
 gf2 is a second repository tracked with jit, used here as a second data set.
 
@@ -154,8 +154,9 @@ Owner decisions of 2026-11-22 to 2026-11-24.
 - **v1.0 is unaffected.** This work is post-1.0.
 - **Epic `13c69884` is rejected** (`resolution:wont-fix`, 2026-11-23). The
   viewer stays read-only and mutations stay with the CLI.
-- **Only the proof of concept is filed now.** The rebuild is planned from its
-  report, which sets the rebuild's success criteria.
+- **The proof of concept comes first,** on a branch and without a jit issue.
+  The rebuild is planned from its report, which sets the rebuild's success
+  criteria.
 - **Cutover removes the old UI.** When the new viewer lands, the current `web/`
   application and the server endpoints the new shape supersedes are removed
   (`@/inv/canonical-cutover`).
@@ -317,13 +318,15 @@ These are proposals for the planning pass.
 
 ## Proof of concept
 
-The issue filed now. It runs against the current server API and changes no
-Rust code. Proposed success criteria:
+Built on the local branch `poc/webui-2`, with no jit issue yet. It runs
+against the current server API and changes no Rust code. It follows the
+private mockup canvas where the decisions above do not override it. Proposed
+success criteria:
 
-- The open-work graph view is built in two candidate stacks, each reading the
-  current API.
-- Each build reports its runtime dependency count, lines of code per view, and
-  shipped bundle size.
+- The three display styles (Timeline, Container in time, Open-work graph) are
+  built in two candidate stacks, each reading the current API.
+- Each build reports its runtime dependency count, lines of code per screen,
+  and shipped bundle size.
 - The card threshold is measured on this repository and on gf2 at a
   1440×900 window: the largest open-issue count at which every card title
   renders at 12 px or larger without overlap.
