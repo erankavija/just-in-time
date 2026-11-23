@@ -27873,3 +27873,4 @@
 {"gate_key":"holistic-review","id":"8f5722df-6f3e-42ab-93ff-e71f46a1a8b6","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T21:45:33.322331736Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"81c10f33-4ef0-48a3-990e-fc42f094d911","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T21:45:33.400702126Z","to":"done","type":"issue_state_changed"}
 {"id":"0dde8f48-b085-4767-b691-9dbc30cefb56","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T21:45:33.400702126Z","type":"issue_completed"}
+{"from":"backlog","id":"1c0a70dd-0abe-429b-94d9-908b2a161c23","issue_id":"13c69884-dfe9-4a62-b2ef-59fa4d2f76f3","timestamp":"2026-11-23T21:38:48.601644109Z","to":"rejected","type":"issue_state_changed"}

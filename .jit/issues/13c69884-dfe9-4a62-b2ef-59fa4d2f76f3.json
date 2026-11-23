@@ -24,11 +24,12 @@
   "labels": [
     "epic:production-polish",
     "component:web",
-    "type:epic"
+    "type:epic",
+    "resolution:wont-fix"
   ],
   "priority": "low",
   "slug": "production-polish",
-  "state": "backlog",
+  "state": "rejected",
   "title": "Interactive Web UI for Issue Management",
-  "updated_at": "2026-11-04T22:10:26.296258595Z"
+  "updated_at": "2026-11-23T21:38:48.601644109Z"
 }
