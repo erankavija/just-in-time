@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { makeSnapshot } from './fixture.js';
+import { gateRows, latestRun } from './gates.js';
+
+/** @param {Parameters<typeof makeSnapshot>[0][number]} spec */
+const record = (spec) => makeSnapshot([spec]).issues[0];
+
+test('test_gateRows_orders_failed_then_pending_then_passed_keeping_declared_order_within_a_status', () => {
+  const rec = record({
+    id: 'g',
+    gates: ['p1', 'f1', 'n1', 'p2', 'f2', 'n2'],
+    gateStatus: { p1: 'passed', f1: 'failed', n1: 'pending', p2: 'passed', f2: 'failed', n2: 'pending' },
+  });
+  assert.deepEqual(gateRows(rec).map((g) => g.key), ['f1', 'f2', 'n1', 'n2', 'p1', 'p2']);
+});
+
+test('test_gateRows_shows_a_required_gate_without_a_recorded_status_as_pending', () => {
+  const rows = gateRows(record({ id: 'g', gates: ['ok', 'never'], gateStatus: { ok: 'passed' } }));
+  const never = rows.find((g) => g.key === 'never');
+  assert.deepEqual([never?.status, never?.at], ['pending', null]);
+  assert.deepEqual(rows.map((g) => g.key), ['never', 'ok']);
+});
+
+test('test_gateRows_lists_only_required_gates', () => {
+  assert.deepEqual(gateRows(record({ id: 'g', gateStatus: { stray: 'passed' } })), []);
+});
+
+test('test_latestRun_picks_the_newest_run_of_the_key_and_prefers_the_findings_summary', () => {
+  const runs = [
+    { key: 'a', run_id: '1', status: 'failed', completed_at: '2026-01-01T00:00:00Z', findings: { verdict: 'fail' } },
+    { key: 'a', run_id: '2', status: 'passed', completed_at: '2026-01-02T00:00:00Z', duration_ms: 90_000, findings: { summary: 'fine', verdict: 'pass' } },
+    { key: 'b', run_id: '3', status: 'failed', completed_at: '2026-01-03T00:00:00Z' },
+  ];
+  const a = latestRun(runs, 'a');
+  assert.deepEqual([a?.status, a?.note, a?.duration], ['passed', 'fine', '2 min']);
+  assert.equal(latestRun(runs, 'b')?.note, null);
+  assert.equal(latestRun(runs, 'none'), null);
+});

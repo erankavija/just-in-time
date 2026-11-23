@@ -48,17 +48,35 @@ test('test_ContainerView_detail_puts_the_description_first_and_collapses_time_an
   rec.labels = ['area:x'];
   const view = prepareContainer(s, { ...readParams(''), id: 'box', sel: 'a' }, AREA);
   assert.ok(view);
-  const html = renderToString(h(ContainerView, { view, update: noop }));
+  const html = renderToString(h(ContainerView, { view, update: noop, api: '' }));
   const at = (/** @type {string} */ needle) => html.indexOf(needle);
   assert.ok(at('<strong>it</strong>') > 0 && at('<h5>Goal</h5>') > 0);
   assert.ok(at('<details>') > at('<strong>it</strong>'));
   assert.ok(at('area:x') > at('<details>'));
 });
 
+test('test_ContainerView_detail_shows_gates_after_dependencies_only_when_gates_are_required', () => {
+  const s = makeSnapshot([
+    { id: 'box', type: 'inner' },
+    { id: 'g', parent: 'box', claimed: 30, done: 20, gates: ['lint', 'review'], gateStatus: { lint: 'passed' } },
+    { id: 'n', parent: 'box', claimed: 30, done: 20 },
+  ]);
+  const render = (/** @type {string} */ sel) => {
+    const view = prepareContainer(s, { ...readParams(''), id: 'box', sel }, AREA);
+    assert.ok(view);
+    return renderToString(h(ContainerView, { view, update: noop, api: '' }));
+  };
+  const html = render('g');
+  assert.ok(html.indexOf('Gates · 2') > 0 && html.indexOf('Gates · 2') < html.indexOf('Time and labels'));
+  const gates = html.slice(html.indexOf('Gates · 2'));
+  assert.ok(gates.indexOf('>review<') < gates.indexOf('>lint<'));
+  assert.ok(!render('n').includes('Gates ·'));
+});
+
 test('test_ContainerView_renders_one_bar_per_row_and_hatches_inferred_bars', () => {
   const view = prepareContainer(store, { ...readParams(''), id: 'box' }, AREA);
   assert.ok(view);
-  const html = renderToString(h(ContainerView, { view, update: noop }));
+  const html = renderToString(h(ContainerView, { view, update: noop, api: '' }));
   assert.equal(count(html, /class="bar-i/g), view.bars.length);
   assert.equal(count(html, /class="bar-i[^"]*inferred/g), view.bars.filter((b) => b.inferred).length);
 });

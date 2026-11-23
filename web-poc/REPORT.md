@@ -182,7 +182,7 @@ Use **Preact + htm without a build step**:
 - JSDoc types checked by `tsc --checkJs`;
 - view models and layout as plain modules, as in `shared/`.
 
-Ship the files as they are. The 39.0 KB gzip is within the budget below, and
+Ship the files as they are. The 41.5 KB gzip is within the budget below, and
 skipping a bundler keeps the "read one module, copy its shape" loop intact. If
 size ever matters, an esbuild bundle of the same sources gives 16.5 KB without
 any source change.
@@ -195,10 +195,10 @@ stack. The rebuild keeps the test and its numbers.
 | Bound | Value | PoC today |
 |---|---|---|
 | Runtime dependencies, transitive | ≤ 2 | 2 |
-| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 89 |
+| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 91 |
 | Lines in the app shell | ≤ 160 | 101 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files | ≤ 60 KB | 39.0 KB |
+| Shipped bytes, gzip, all files | ≤ 60 KB | 41.5 KB |
 
 The rebuild adds two structural checks:
 
@@ -361,6 +361,34 @@ also return HTML strings that would need a sanitizer:
 | `snarkdown` 2.0.0 | 1.0 KB | 3 |
 
 The TS stack's detail pane keeps the old order.
+
+## Gates in the issue detail
+
+On the owner's decision, a Gates section follows "Depends on" and
+"Unblocks":
+- one row per entry of `gates_required`;
+- the status comes from `gates_status`, and a gate with no entry there is
+  pending;
+- rows sort failed, then pending, then passed, in declared order within a
+  status;
+- each row shows the key, the status, and when the status last changed;
+- opening a row shows that gate's latest run: result, exit code, time,
+  duration, who ran it, and the findings summary or verdict.
+
+`/api/issues/:id/gate-runs` is fetched once, when a row is first opened.
+Opening two rows makes one request. `shared/gates.js` (26 lines) holds the
+ordering and the latest-run choice, and `preact/src/gates-view.js` (35 lines)
+renders them.
+
+**Surprise.** Gate runs from `/api/issues/:id/gate-runs` carry `stdout`,
+`stderr`, and `inputs_digest`, which the draft's comparison table lists as
+CLI-only. `findings` is optional: 84 of 233 sampled runs here have it. A
+failed review run without findings explains itself only in `stderr`, and the
+PoC does not show `stderr`.
+
+The detail-pane styles moved from `shared/style.css` (then 159 lines against
+the 160 bound) to `shared/detail.css`, one stylesheet per concern. The Preact
+stack ships 41.5 KB gzip with this section.
 
 ## Screenshots
 

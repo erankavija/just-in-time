@@ -8,6 +8,7 @@ import { brushRange, zoomIn, zoomOut } from '../shared/brush.js';
 import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
 import { formatTime } from '../shared/time.js';
+import { Gates } from './gates-view.js';
 import { Markdown } from './markdown-view.js';
 
 const html = htm.bind(h);
@@ -15,8 +16,8 @@ const html = htm.bind(h);
 /** @typedef {import('../shared/container.js').ContainerView} ContainerView */
 /** @typedef {import('../shared/params.js').Params} Params */
 
-/** @param {{view: ContainerView, update: (p: Partial<Params>) => void}} props */
-export function ContainerView({ view, update }) {
+/** @param {{view: ContainerView, update: (p: Partial<Params>) => void, api: string}} props */
+export function ContainerView({ view, update, api }) {
   const [drag, setDrag] = useState(/** @type {{x0: number, x1: number} | null} */ (null));
   const c = view.container;
   const sel = view.detail?.rec.id ?? null;
@@ -73,15 +74,15 @@ export function ContainerView({ view, update }) {
         </div>
         </div>
       </div>
-      <aside class="detail" ref=${aside}>${view.detail ? html`<${Detail} detail=${view.detail} update=${update} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>
+      <aside class="detail" ref=${aside}>${view.detail ? html`<${Detail} detail=${view.detail} update=${update} api=${api} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>
     </div>`;
 }
 
 /** Dependencies listed in the detail pane before "and N more". */
 const SHORT_LIST = 5;
 
-/** @param {{detail: NonNullable<ContainerView['detail']>, update: (p: Partial<Params>) => void}} props */
-function Detail({ detail, update }) {
+/** @param {{detail: NonNullable<ContainerView['detail']>, update: (p: Partial<Params>) => void, api: string}} props */
+function Detail({ detail, update, api }) {
   const r = detail.rec;
   /** @param {{title: string, items: typeof detail.dependsOn}} p */
   const list = ({ title, items }) =>
@@ -96,6 +97,7 @@ function Detail({ detail, update }) {
     <${Markdown} source=${r.description} />
     ${list({ title: 'Depends on', items: detail.dependsOn })}
     ${list({ title: 'Unblocks', items: detail.unblocks })}
+    <${Gates} key=${r.id} rec=${r} api=${api} />
     <details>
       <summary>Time and labels</summary>
       <div class="ev">${detail.events.map((e) => html`<span class="mono muted">${formatTime(e.at)}</span><span>${e.text}</span>`)}</div>

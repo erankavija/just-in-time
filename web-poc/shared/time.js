@@ -17,7 +17,8 @@ import { containerAt } from './model.js';
  * @property {string|null} [first_ready_at]
  * @property {string|null} [claimed_at]
  * @property {string|null} [done_at]
- * @property {Record<string, {status: string, updated_at?: string|null}>} [gates_status]
+ * @property {string[]} [gates_required]
+ * @property {Record<string, {status: string, updated_at?: string|null, updated_by?: string|null}>} [gates_status]
  * @property {{id: string, short_id: string}[]} dependencies
  */
 /** @typedef {import('./model.js').GraphNode} GraphNode */
@@ -235,6 +236,7 @@ export const formatTime = (t) =>
 
 /** Short duration. @param {number} d */
 export function formatDuration(d) {
+  if (d < 60_000) return `${Math.round(d / 1000)} s`;
   const minutes = Math.round(d / 60_000);
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);

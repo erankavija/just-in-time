@@ -23,6 +23,15 @@ async function getJson(url) {
   return response.json();
 }
 
+/**
+ * Gate runs of one issue, read when the detail pane first needs them.
+ * @param {string} origin
+ * @param {string} issueId
+ * @returns {Promise<import('./gates.js').GateRun[]>}
+ */
+export const loadGateRuns = (origin, issueId) =>
+  getJson(`${origin}/api/issues/${encodeURIComponent(issueId)}/gate-runs`);
+
 /** @param {string} origin @returns {Promise<Snapshot>} */
 export async function loadSnapshot(origin) {
   const [graph, hierarchy, health, issues] = await Promise.all([

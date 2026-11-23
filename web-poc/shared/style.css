@@ -143,22 +143,3 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   .lane .span { top: 30px; }
   .lane.axisrow { height: 20px; }
 }
-
-/* Issue detail: description first, history collapsed. */
-.detail .status { margin: 6px 0 10px; color: var(--muted); font-size: 12px; }
-.detail .dep { font-size: 12px; margin-bottom: 4px; }
-.detail details { margin-top: 14px; font-size: 12px; }
-.detail summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
-.md { font-size: 13px; line-height: 1.5; color: #c9d1d9; overflow-wrap: anywhere; }
-.md h4, .md h5, .md h6 { margin: 12px 0 4px; font-size: 13px; color: var(--text); text-transform: none; letter-spacing: 0; }
-.md p, .md ul, .md ol, .md blockquote, .md pre { margin: 6px 0; }
-.md ul, .md ol { padding-left: 18px; }
-.md code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--card); border-radius: 3px; padding: 0 3px; }
-.md pre { background: var(--card); padding: 8px; border-radius: 4px; overflow-x: auto; }
-.md pre code { padding: 0; background: none; }
-.md blockquote { border-left: 3px solid var(--line); padding-left: 10px; color: var(--muted); }
-.mdlink { color: var(--accent); }
-.md .tablewrap { overflow-x: auto; }
-.md table { border-collapse: collapse; font-size: 12px; }
-.md th, .md td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
-@media (pointer: coarse) { .detail summary { min-height: 36px; display: flex; align-items: center; } }
