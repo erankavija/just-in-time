@@ -75,8 +75,9 @@ Measured on 2026-11-22.
   `first_ready_at`, `claimed_at`, `done_at`, and per-gate `updated_at`.
 - A selected issue or document has no URL.
 - The page refetches the 1.37 MB graph once per second, following the change
-  event stream. Probable cause, from reading the code (not yet reproduced): the
-  server's own reads feed its watcher. notify 8.2.0's inotify backend watches
+  event stream. The server's own reads feed its watcher. Reproduced on
+  2026-11-23: an idle server emitted no `change` events in 4 s, and one
+  `GET /api/graph` emitted one. notify 8.2.0's inotify backend watches
   `OPEN` and reports read-only opens and closes as `Access` events.
   `is_graph_relevant` (`crates/server/src/watcher.rs`) filters by path only, so
   each read of an issue file counts as a change. The cycle is: the client
@@ -85,6 +86,27 @@ Measured on 2026-11-22.
 - Search in the UI showed "Searching… 0 results" for about nine seconds while
   the API answered the same query in 0.1 s.
 - The footer shows `api: localhost:3000` on any port.
+
+### Server responses against the CLI's
+
+Measured on 2026-11-23 against this repository. The server returns stored
+issue records and its own structures. The CLI returns projected views in list
+envelopes.
+
+| Read | Server | CLI | Difference |
+|---|---|---|---|
+| One issue | `/api/issues/:id` | `jit issue show --json` | Server: stored `gates_required` and `gates_status`. CLI: a `gates` list (`key`, `status`, `exit_code`, `last_run_at`), `unmet_dependencies`, and dependencies resolved to `title`, `state`, `priority`, `assignee`, and `labels`. Server documents lack `origin` (owned or linked). |
+| Issue list | `/api/issues` | `jit issue list --json` | Server: a bare array of full records, timestamps and descriptions included. CLI: `{count, issues}` with summary fields and no timestamps. |
+| Search | `/api/search` | `jit issue search --json` | Different capabilities. Server: per-line text matches over issues and documents (`path`, `line_number`, `line_text`) with `total` and `duration_ms`. CLI: matching issues as summaries in `{count, issues}`. |
+| Graph | `/api/graph` | `jit graph tree --json` | Server nodes add `label` (for title), `labels`, `state`, `priority`, `assignee`, and `blocked`, plus a separate `edges` list. CLI nodes carry `title` and `type` only. Neither carries timestamps. |
+| Gate runs | `/api/issues/:id/gate-runs` | `jit gate status <id> --all --json` | Server: a bare array. CLI: `{count, results}`, adding `inputs_digest`, `stdout`, and `stderr`. |
+| Gate registry | `/api/gates` | none | The CLI has no gate-listing read. `jit config show --json` omits gates. |
+| Hierarchy | `/api/config/hierarchy` | `type_hierarchy` of `jit config show --json` | The server drops `label_associations`, which grouping by declared level needs. |
+| Namespaces | `/api/config/namespaces` | `namespaces` of `jit config show --json` | Same source. |
+
+Each CLI response also carries a human `message` field, which the server's do
+not. Documents, raw files, document history, and the change stream have no CLI
+counterpart.
 
 ### Artifact display today
 
@@ -229,7 +251,11 @@ These are proposals for the planning pass.
 5. Which smaller stack does the proof of concept use, and what measurable
    bound defines "hackable", such as a dependency count or a lines-per-view
    budget?
-6. How far do the server's response shapes differ from the CLI's today?
+6. Which shape is canonical for each read? Every read in the table differs,
+   and two server reads (search, gate registry) have no CLI equivalent. Aligning
+   on the CLI shapes, as "Proposed shape" suggests, means the CLI's list and
+   graph reads must first carry timestamps, and the CLI must expose the gate
+   registry.
 7. What refresh granularity do live updates need? The per-second events most
    likely come from the watcher counting reads as changes (see Evidence). That
    is a defect in today's server, independent of this task.
