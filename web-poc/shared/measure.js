@@ -19,7 +19,7 @@ export function measureTitles(root, minPx) {
   const titles = /** @type {HTMLElement[]} */ ([...root.querySelectorAll('[data-title]')]);
   const boxes = titles.map((t) => {
     const rect = t.getBoundingClientRect();
-    const scale = t.offsetHeight ? rect.height / t.offsetHeight : 0;
+    const scale = cssScale(t);
     return { rect, px: parseFloat(getComputedStyle(t).fontSize) * scale, cut: t.scrollHeight > t.clientHeight + 1 };
   });
   const hit = (/** @type {DOMRect} */ a, /** @type {DOMRect} */ b) =>
@@ -41,4 +41,20 @@ export function measureTitles(root, minPx) {
     truncated: boxes.filter((b) => b.cut).length,
     fits: titles.length > 0 && minFontPx >= minPx - 0.01 && overlaps === 0 && offscreen === 0,
   };
+}
+
+/**
+ * Product of the CSS transform scales on `el` and its ancestors.
+ * @param {Element} el
+ */
+function cssScale(el) {
+  /** @type {Element|null} */
+  let node = el;
+  let scale = 1;
+  while (node) {
+    const transform = getComputedStyle(node).transform;
+    if (transform && transform !== 'none') scale *= new DOMMatrix(transform).a;
+    node = node.parentElement;
+  }
+  return scale;
 }

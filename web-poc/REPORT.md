@@ -1,0 +1,300 @@
+# Web UI 2.0 proof of concept: report
+
+Measured on 2026-11-24 against `jit-server` 1.0.0 at commit 741271166, with no
+Rust changes. The design is `dev/tasks/webui-2.md`. The PoC builds all three
+display styles of its "Mockups" section in two stacks, and the decisions in
+that draft override the mockups. How to run and validate the PoC is in
+[README.md](README.md).
+
+**Recommendation: Preact + htm, served without a build step.** The numbers
+and the reasons follow.
+
+## Data sets
+
+| | This repository | gf2 |
+|---|---|---|
+| Issues in `/api/graph` | 2049 | 1451 |
+| Issues in `/api/issues` (archived excluded) | 1998 | 1437 |
+| Open issues | **5** (3 backlog, 2 ready) | 183 (98 ready, 61 backlog, 24 in progress) |
+| Dependencies between open issues | 3 | 188 |
+
+The draft counted 12 open issues in this repository on 2026-11-22. At
+741271166 it has 5. gf2 is reported as numbers only. Its store was served from
+a private copy and nothing derived from it is committed.
+
+## Stacks compared
+
+| Stack | Why it was chosen |
+|---|---|
+| **Preact 11 + htm 3** | The smallest component model with hooks and keyed DOM diffing. Tagged templates replace JSX, so the source runs in the browser as written. Contributors who know React can read it. |
+| **Plain TypeScript** | The lower bound: no runtime dependency. Views are functions that return escaped HTML strings (`html.ts`, 20 lines), and one delegated listener per event type reads `data-*` attributes. esbuild bundles it. |
+
+Solid and Svelte were not built, because each needs a compiler and so a build
+step for any edit. Lit was not built, because shadow DOM gets in the way of the
+shared stylesheet.
+
+Both stacks import one set of stack-neutral modules in `shared/`, written as
+JSDoc-typed ES modules. These are the view models (one per screen), the
+layered DAG layout that replaces dagre, URL state, the API reads, and the CSS.
+Each stack's code is rendering only. The two stacks produce the same DOM, so
+the readability measurements apply to both.
+
+## Measurements
+
+### Size
+
+| | Preact + htm | Plain TypeScript | Current `web/` |
+|---|---|---|---|
+| Runtime dependencies (transitive) | 2 (`preact`, `htm`) | 0 | 16 direct, 289 transitive |
+| Dev dependencies (direct) | 3 (Biome, TypeScript, preact-render-to-string) | 3 (Biome, TypeScript, esbuild) | — |
+| Shipped files | 19 | 3 | 7 eager assets |
+| Shipped bytes | 93.9 KB | 36.8 KB | 1079 KB eager JS + CSS |
+| Shipped gzip bytes | 34.5 KB | 13.1 KB | 335 KB |
+
+Preact ships its sources unminified, one file per module. Bundling and
+minifying the same sources with esbuild gives 42.9 KB raw and 16.5 KB gzip.
+The 34.5 KB is the cost of having no build step.
+
+### Lines per view
+
+These are non-blank, non-comment lines from `measure/metrics.mjs`.
+
+| Screen | Preact view | TS view | Shared view model |
+|---|---|---|---|
+| 1 Timeline | 77 | 63 | `timeline.js` 66 |
+| 2 Container in time | 73 | 58 | `container.js` 97 |
+| 3 Open-work graph | 64 | 53 | `openwork.js` 40 |
+| App shell (routing, bar, refresh, URL) | 101 | 151 + `html.ts` 20 | `params.js` 50, `api.js` 25 |
+| **Stack total** | **315** | **345** | |
+
+Shared modules used by more than one screen: `model.js` 157 (open work,
+levels, coverage, grouping, scene), `layout.js` 126, `time.js` 133,
+`brush.js` 14, `measure.js` 37, and `style.css` 108. Shared total: 853 lines.
+
+### Render time
+
+Medians on headless Chromium at 1440×900. The first render includes fetching
+the snapshot. The re-render is a URL change followed by two animation frames.
+
+| | Preact, this repo | Preact, gf2 | TS, this repo | TS, gf2 |
+|---|---|---|---|---|
+| First render (ms) | 220–245 | 190–207 | 188–202 | 152–172 |
+| Re-render median (ms) | 65 | 65–66 | 32 (container 132) | 32 |
+
+Preact's extra frame comes from its batched render scheduling. The TS stack
+replaces the whole canvas with `innerHTML`, which costs 132 ms on this
+repository's largest container (39 bars and their edges). Neither stack is slow
+enough to matter at these sizes.
+
+### Card threshold (screen 3)
+
+**Definition.** Open issues are added as prefixes in dependency order
+(`limit=k`). The threshold is the largest k at which every card title renders
+at the minimum font size or larger, with no overlap and inside the window.
+`shared/measure.js` reads the rendered DOM, and the effective font size
+includes CSS transform scale. Card geometry scales with the font: a card is
+16.5F × 4.75F, with gaps of 3F between layers and 0.75F within a layer.
+
+| Viewport | 11 px | **12 px** | 13 px | 14 px |
+|---|---|---|---|---|
+| 1280×800 | 60 | 55 | 50 | 36 |
+| 1440×800 | 72 | 66 | 50 | 45 |
+| **1440×900** | 78 | **72** (54 top-to-bottom) | 55 | 50 |
+| 1920×1080 | 118 | 118 | 98 | 91 |
+
+These are gf2's thresholds, identical in both stacks. This repository has 5
+open issues; every cell is 5 and every card fits. 1440×800 approximates a
+1440×900 window minus browser chrome.
+
+- **The threshold is set by geometry, not by the data.** At 1440×900 and
+  12 px it equals the card grid's capacity: 6 columns × 12 rows = 72. gf2's
+  open DAG is shallow, so layers and the grid of unconnected issues fill the
+  grid. Only at 1920×1080 does layer depth bind (118, against a capacity of
+  120).
+- **It is sensitive to both proposed defaults.** Going from 12 to 13 px drops
+  it from 72 to 55 (−24 %). Losing 100 px of height to browser chrome drops it
+  to 66.
+- **Groups do not always fit either.** At 1440×900 and 12 px, gf2's 4
+  milestone-level groups and 19 epic-level groups (counting Ungrouped) fit.
+  The 20 groups at the deepest container level do not (titles at 10.8 px),
+  because their dependency chain is deeper than six layers. An expanded large
+  group also scales below 12 px. The rebuild needs a fallback (scroll, or the
+  top-to-bottom orientation) when even the groups view does not fit.
+
+**Proposal.** Replace the fixed threshold with the layout's own answer: show
+cards when the card layout fits at the minimum font size (layout `scale` = 1),
+and groups otherwise. The layout computes this anyway (`layoutDag(...).scale`),
+so the threshold needs no number of its own and follows window size and font
+size (`@/inv/one-computation`). The PoC keeps a fixed default of 40 and the
+`threshold` URL parameter only to measure.
+
+### Grouping level
+
+The default follows the owner's rule: the lowest declared container level at
+which more than half of the open issues have a container, as the core's
+resolved `parent` chain gives it; failing that, the best-covered level, ties
+toward the lower level. A container level is any declared level except the
+deepest, because the API does not expose `label_associations`.
+
+| Level (declared types) | This repo: coverage of 5 open | gf2: coverage of 183 open | gf2 groups / Ungrouped / group edges |
+|---|---|---|---|
+| 1 (milestone) | **5 (100 %)**, default | 144 (79 %) | 3 / 39 / 4 |
+| 2 (epic) | 2 (40 %) | **172 (94 %)**, default | 18 / 11 / 15 (weight 21) |
+| 3 (story, planning, breakdown) | 0 (0 %) | 21 (11 %) | 19 / 162 / 20 |
+
+The timeline applies the same rule over open issues. For this repository that
+gives milestone lanes (two lanes). Computing coverage over the issues the
+timeline shows (closed in range plus open) instead picks level 3, with 182
+lanes. Neither matches the mockup's epic lanes; level 2 must be selected
+through the switch. **The rule fits gf2 and fits this repository poorly while
+it has 5 open issues.** The owner may want the timeline's default computed
+over closed work in the range instead, at the levels that hold more than one
+lane.
+
+## Behaviour that separates the stacks
+
+1. **The TS stack loses DOM state on every change.** A full `innerHTML`
+   re-render resets scroll and focus. With the container plot scrolled to
+   400 px, selecting a bar leaves Preact at 400 and resets the TS stack to 0.
+   Each TS view would need hand-written scroll and focus restoration, or a
+   keyed DOM diff, which Preact, hooks, and htm provide in 7.2 KB gzip.
+2. **Interaction wiring in the TS stack is untyped.** Handlers are `data-*`
+   strings that the shell dispatches in one delegated listener per event, so
+   the compiler cannot check that a view's attribute has a handler. A drag
+   gesture becomes module-level mutable state in the shell. This is why the
+   TS shell has 151 lines against Preact's 101.
+3. **The TS stack ships 2.6× fewer gzip bytes and has no dependencies.**
+   Both stacks are an order of magnitude below the current UI (335 KB), so
+   the difference does not decide.
+4. **Preact runs from source.** Editing a view and reloading the page is the
+   whole development loop. The TS stack needs esbuild between edit and
+   reload.
+
+## Recommendation
+
+Use **Preact + htm without a build step**:
+
+- vendored ESM files behind an import map;
+- JSDoc types checked by `tsc --checkJs`;
+- view models and layout as plain modules, as in `shared/`.
+
+Ship the files as they are. The 34.5 KB gzip is within the budget below, and
+skipping a bundler keeps the "read one module, copy its shape" loop intact. If
+size ever matters, an esbuild bundle of the same sources gives 16.5 KB without
+any source change.
+
+## The "hackable" bound
+
+`measure/budget.test.mjs` enforces these numbers today against the Preact
+stack. The rebuild keeps the test and its numbers.
+
+| Bound | Value | PoC today |
+|---|---|---|
+| Runtime dependencies, transitive | ≤ 2 | 2 |
+| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 77 |
+| Lines in the app shell | ≤ 160 | 101 |
+| Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
+| Shipped bytes, gzip, all files | ≤ 60 KB | 34.5 KB |
+
+The rebuild adds two structural checks:
+
+- A view is one view module plus one view-model module, registered by one
+  entry in a view table.
+- A renderer is one module plus one entry in the renderer table.
+
+A test asserts that each table entry resolves and that no other module names
+a view or a renderer.
+
+## Proposed success criteria for the rebuild
+
+1. **Screens.** Timeline, container in time, open-work graph, results on an
+   issue, and a container's artifacts are each implemented. Each view, each
+   selected issue, and each opened artifact has a URL in the agreed address
+   forms.
+2. **Server reads.**
+   - The viewer reads only the snapshot read, per-issue reads, document reads,
+     and the change stream.
+   - Blocked state, open state, and container membership at every declared
+     level come from the core in the snapshot. The viewer computes geometry
+     and time only.
+   - A test fails if a viewer module walks `parent` chains or names a state
+     other than for display.
+3. **Live updates.**
+   - Change events name issues and document files.
+   - A regression test shows that an idle server emits no change event when
+     it serves `/api/graph` or the snapshot.
+   - The viewer subscribes to the stream and refetches only the named issues
+     and files.
+4. **Readability.**
+   - The open-work graph shows cards exactly when the card layout fits at the
+     minimum title size in the current viewport, and groups otherwise.
+   - A browser test at 1440×900 shows cards at the grid capacity and groups at
+     one issue more.
+   - When even groups do not fit, the view scrolls and keeps titles at the
+     minimum size.
+   - The minimum size and the viewport are named constants, approved by the
+     owner.
+5. **Grouping.**
+   - The default level follows the owner's rule, and the level switch is
+     recorded in the URL.
+   - Ungrouped is one group or lane, shown last, with its count.
+   - Tests use a fixture with arbitrary type names. A check finds no type name
+     from this repository's or gf2's configuration in the web sources.
+6. **Time views.**
+   - The axis is zoomable.
+   - Bars have a minimum width of 6 px.
+   - A bar without `claimed_at` starts at `first_ready_at`, then `created_at`,
+     and is hatched.
+   - Scroll and selection survive a re-render (browser test).
+7. **Budget.** `budget.test.mjs` passes with the numbers above.
+8. **Validation.** `npm run lint` (Biome and `tsc`), `npm test`
+   (`node --test`), and a browser suite run in the `npm-ci` gate, replacing
+   today's web validation line in `CLAUDE.md`.
+9. **Cutover.**
+   - `web/` and the endpoints the snapshot supersedes (`/api/graph`,
+     `/api/issues`) are removed.
+   - The Docker topology of `@/charter/D-10` serves the new files.
+
+## Surprises in the API's shapes
+
+1. **`/api/graph` nodes carry more than the draft lists:** `parent`,
+   `children`, `cluster`, and `rank`, taken from the core's hierarchy
+   resolution. `parent` made core-resolved grouping possible without
+   `label_associations`.
+2. **`/api/config/hierarchy` cannot say which levels are containers.** It
+   drops `label_associations`, so the PoC treats every level but the deepest
+   as a container level. Lanes are named by the container's title, because
+   the membership label (such as `epic:separate-store`) cannot be identified.
+3. **`/api/issues` excludes archived issues and `/api/graph` includes them**
+   (2049 against 1998 here, 1451 against 1437 in gf2). A join by id leaves
+   archived graph nodes without records.
+4. **`/api/issues` is the only source of timestamps, and it is heavy:**
+   6.2 MB here and 4.7 MB in gf2, because it carries every description.
+   `/api/graph` is 1.39 MB and 0.91 MB. The time views need 4 timestamps and
+   gate times per issue.
+5. **The same field has two names:** a graph node's title is `label`, and an
+   issue record's is `title`. Edges are `{from, to}`, where `from` depends on
+   `to`, and nothing in the shape says which way.
+6. **No read says which states are terminal.** The viewer hard-codes
+   `backlog`, `ready`, `in_progress`, and `gated` as open.
+7. **Dependencies in `/api/issues` carry only `id` and `short_id`.** Titles
+   and states need a join against the whole list.
+8. **`gates_status` includes pending gates with an `updated_at`** (16 here,
+   259 in gf2). A time view that plots gate times must filter by status.
+9. **`/api/health` `project_name` is the checkout's directory name.** A
+   worktree shows `poc-webui-2`.
+10. **The server refuses a store that is its own Git repository unless the
+    store sits in another Git checkout.** Serving a read-only copy of gf2's
+    store required `git init` around it.
+11. **The change stream reports the server's own reads** (known, see the
+    draft). The PoC loads once and offers **Refresh**.
+
+## Screenshots
+
+From this repository's data, Preact stack, 1440×900.
+
+- [Timeline](screenshots/timeline.png), grouped at level 2 through the switch.
+- [Container in time](screenshots/container.png): epic b80e3c70, with one
+  issue selected.
+- [Open-work graph, cards](screenshots/graph.png).
+- [Open-work graph, groups](screenshots/graph-groups.png).

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "biome lint src shared && tsc -p .",
+    "lint": "biome lint src shared test && tsc -p .",
     "test": "node --test 'shared/*.test.js' 'test/*.test.js'",
     "build": "node build.mjs"
   },
@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
+    "preact-render-to-string": "6.8.3",
     "typescript": "7.0.2"
   }
 }

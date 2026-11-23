@@ -10,7 +10,7 @@ const vendor = {
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/vendor', { recursive: true });
 cpSync('src', 'dist/src', { recursive: true });
-cpSync('shared', 'dist/shared', { recursive: true, dereference: true, filter: (p) => !p.endsWith('.test.js') });
+cpSync('shared', 'dist/shared', { recursive: true, dereference: true, filter: (p) => !p.endsWith('.test.js') && !p.endsWith('fixture.js') });
 Object.entries(vendor).forEach(([from, to]) => cpSync(from, `dist/${to}`));
 const page = Object.entries(vendor).reduce(
   (html, [from, to]) => html.replace(`./${from}`, `./${to}`),

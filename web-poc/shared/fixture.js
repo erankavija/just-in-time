@@ -1,0 +1,87 @@
+// Synthetic store for tests. Type names are arbitrary, so the code under test
+// cannot depend on any repository's vocabulary.
+
+import { toSnapshot } from './api.js';
+
+/** @typedef {import('./model.js').GraphNode} GraphNode */
+/** @typedef {import('./time.js').IssueRecord} IssueRecord */
+
+export const HIERARCHY = {
+  types: { outer: 1, inner: 2, leaf: 3, leafish: 3 },
+  strategic_types: ['outer'],
+  icons: {},
+};
+
+/** Fixed clock for the fixture: 2026-03-02T12:00Z, a Monday. */
+export const NOW = Date.UTC(2026, 2, 2, 12);
+const HOUR = 3_600_000;
+
+/**
+ * @typedef {object} Spec
+ * @property {string} id
+ * @property {string} [type]
+ * @property {string} [state]
+ * @property {string|null} [parent]
+ * @property {string[]} [deps]
+ * @property {number|null} [created]  Hours before NOW.
+ * @property {number|null} [ready]
+ * @property {number|null} [claimed]
+ * @property {number|null} [done]
+ */
+
+/** @param {number|null|undefined} h */
+const at = (h) => (h === null || h === undefined ? null : new Date(NOW - h * HOUR).toISOString());
+
+/**
+ * A snapshot whose graph and records describe the same issues.
+ * @param {Spec[]} specs
+ */
+export function makeSnapshot(specs) {
+  const ids = specs.map((s) => s.id.padEnd(8, '0'));
+  const full = (/** @type {string} */ id) => `${id.padEnd(8, '0')}-0000-0000-0000-000000000000`;
+  /** @type {GraphNode[]} */
+  const nodes = specs.map((s, i) => ({
+    id: full(s.id),
+    short_id: ids[i],
+    label: `Title ${s.id}`,
+    state: s.state ?? 'ready',
+    priority: 'normal',
+    assignee: null,
+    labels: [],
+    blocked: false,
+    type: s.type ?? 'leaf',
+    parent: s.parent ? full(s.parent) : null,
+    children: specs.filter((c) => c.parent === s.id).map((c) => full(c.id)),
+  }));
+  const edges = specs.flatMap((s) => (s.deps ?? []).map((d) => ({ from: full(s.id), to: full(d) })));
+  /** @type {IssueRecord[]} */
+  const records = specs.map((s, i) => ({
+    id: full(s.id),
+    short_id: ids[i],
+    title: `Title ${s.id}`,
+    state: s.state ?? 'ready',
+    priority: 'normal',
+    assignee: null,
+    labels: [],
+    description: '',
+    created_at: /** @type {string} */ (at(s.created ?? 1000)),
+    first_ready_at: at(s.ready),
+    claimed_at: at(s.claimed),
+    done_at: at(s.done),
+    gates_status: {},
+    dependencies: (s.deps ?? []).map((d) => ({ id: full(d), short_id: d.padEnd(8, '0') })),
+  }));
+  return toSnapshot({ count: nodes.length, nodes, edges }, HIERARCHY, 'fixture', records, NOW);
+}
+
+/** @param {string} short */
+export const fullId = (short) => `${short.padEnd(8, '0')}-0000-0000-0000-000000000000`;
+
+/** Deterministic PRNG for generated cases. @param {number} seed */
+export function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}

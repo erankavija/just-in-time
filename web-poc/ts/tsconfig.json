@@ -3,7 +3,11 @@
     "target": "es2022",
     "module": "esnext",
     "moduleResolution": "bundler",
-    "lib": ["es2023", "dom", "dom.iterable"],
+    "lib": [
+      "es2023",
+      "dom",
+      "dom.iterable"
+    ],
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
@@ -13,5 +17,12 @@
     "erasableSyntaxOnly": true,
     "types": []
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "shared/*.js"]
+  "include": [
+    "src/**/*.ts",
+    "shared/*.js"
+  ],
+  "exclude": [
+    "shared/*.test.js",
+    "shared/fixture.js"
+  ]
 }
