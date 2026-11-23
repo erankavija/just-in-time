@@ -1,0 +1,43 @@
+// Issue detail pane, the one every view shows: status line, description,
+// documents, dependencies, gates, then times and labels collapsed.
+
+import { h } from 'preact';
+import htm from 'htm';
+import { formatTime } from '../shared/time.js';
+import { DocRow } from './artifacts-view.js';
+import { Gates } from './gates-view.js';
+import { Markdown } from './markdown-view.js';
+
+const html = htm.bind(h);
+
+/** @typedef {NonNullable<ReturnType<typeof import('../shared/container.js').issueDetail>>} IssueDetailModel */
+/** @typedef {import('../shared/params.js').Params} Params */
+
+/** Dependencies listed in the detail pane before "and N more". */
+const SHORT_LIST = 5;
+
+/** @param {{detail: IssueDetailModel, update: (p: Partial<Params>) => void, api: string}} props */
+export function IssueDetail({ detail, update, api }) {
+  const r = detail.rec;
+  /** @param {{title: string, items: typeof detail.dependsOn}} p */
+  const list = ({ title, items }) =>
+    items.length > 0 &&
+    html`<h4>${title} · ${items.length}</h4>${items.slice(0, SHORT_LIST).map((d) => html`<div key=${d.id} class="dep">
+      <span class="mono link" onClick=${() => update({ sel: d.id })}>${d.short_id}</span> ${d.title} <span class="muted">${d.state}</span></div>`)}
+    ${items.length > SHORT_LIST && html`<div class="muted dep">and ${items.length - SHORT_LIST} more</div>`}`;
+  return html`
+    <div class="mono muted">${detail.type ?? ''} ${r.short_id}</div>
+    <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${r.title}</div>
+    <div class="status">${[r.state, r.assignee ?? 'unassigned', r.priority].join(' · ')}</div>
+    <${Markdown} source=${r.description} />
+    ${(r.documents ?? []).length > 0 && html`<h4>Documents · ${r.documents?.length}</h4>${r.documents?.map((d) => html`<${DocRow} key=${d.path}
+      doc=${d} shortId=${r.short_id} onOpen=${() => update({ view: 'doc', id: r.short_id, path: d.path, frag: '' })} />`)}`}
+    ${list({ title: 'Depends on', items: detail.dependsOn })}
+    ${list({ title: 'Unblocks', items: detail.unblocks })}
+    <${Gates} key=${r.id} rec=${r} api=${api} />
+    <details>
+      <summary>Time and labels</summary>
+      <div class="ev">${detail.events.map((e) => html`<span class="mono muted">${formatTime(e.at)}</span><span>${e.text}</span>`)}</div>
+      <div class="chips mono">${r.labels.map((t) => html`<span key=${t}>${t}</span>`)}</div>
+    </details>`;
+}

@@ -15,7 +15,7 @@
  * @property {string|null} id  The container shown by the container view.
  * @property {string|null} sel  The selected issue.
  * @property {string|null} path  The open document's repository-relative path.
- * @property {'time'|'artifacts'} tab  The container view's tab.
+ * @property {'time'|'artifacts'|'overview'|null} tab  The container view's tab; null picks the default.
  * @property {string} frag  The open document's fragment, kept as the URL hash.
  */
 /** @typedef {'timeline'|'container'|'graph'|'doc'} View */
@@ -55,7 +55,7 @@ export function readParams(search, hash = '') {
     id: q.get('id'),
     sel: q.get('sel'),
     path: q.get('path'),
-    tab: q.get('tab') === 'artifacts' ? 'artifacts' : 'time',
+    tab: /** @type {Params['tab']} */ (['time', 'artifacts', 'overview'].find((t) => t === q.get('tab')) ?? null),
     frag: decodeURIComponent(hash.replace(/^#/, '')),
   };
 }
@@ -76,7 +76,7 @@ export function writeParams(p) {
   if (p.id) q.set('id', p.id);
   if (p.sel) q.set('sel', p.sel);
   if (p.path) q.set('path', p.path);
-  if (p.tab !== 'time') q.set('tab', p.tab);
+  if (p.tab) q.set('tab', p.tab);
   return `?${q.toString()}${p.frag ? `#${encodeURIComponent(p.frag)}` : ''}`;
 }
 

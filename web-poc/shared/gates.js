@@ -15,13 +15,18 @@ import { formatDuration, ms } from './time.js';
  * @property {number|null} [exit_code]
  * @property {string|null} [by]
  * @property {{summary?: string, verdict?: string}|null} [findings]
+ * @property {string|null} [stdout]
+ * @property {string|null} [stderr]
  */
 
+/** Lines of `stderr` shown for a run that failed or explained nothing. */
+export const TAIL_LINES = 20;
+
 /** Display order; a status the viewer does not know sorts with pending. */
-const RANK = /** @type {Record<string, number>} */ ({ failed: 0, pending: 1, passed: 2 });
+const RANK = /** @type {Record<string, number>} */ ({ failed: 0, errored: 0, pending: 1, passed: 2 });
 
 /**
- * Required gates, failed first, then pending, then passed; declared order
+ * Required gates, failed (or errored) first, then pending, then passed; declared order
  * within a status. A required gate with no recorded status is pending.
  * @param {IssueRecord} rec
  */
@@ -54,6 +59,20 @@ export function latestRun(runs, key) {
       duration: run.duration_ms === null || run.duration_ms === undefined ? null : formatDuration(run.duration_ms),
       by: run.by ?? null,
       note: run.findings?.summary || run.findings?.verdict || null,
+      tail: stderrTail(run),
+      stdout: run.stdout ?? '',
+      stderr: run.stderr ?? '',
     }
   );
+}
+
+/**
+ * The last `TAIL_LINES` lines of `stderr` when the run failed or errored, or
+ * recorded no findings; null when there is no `stderr` or none is needed.
+ * @param {GateRun} run
+ */
+export function stderrTail(run) {
+  const err = (run.stderr ?? '').replace(/\s+$/, '');
+  const needed = run.status === 'failed' || run.status === 'errored' || !run.findings;
+  return needed && err ? err.split('\n').slice(-TAIL_LINES).join('\n') : null;
 }

@@ -182,7 +182,7 @@ Use **Preact + htm without a build step**:
 - JSDoc types checked by `tsc --checkJs`;
 - view models and layout as plain modules, as in `shared/`.
 
-Ship the files as they are. The 49.2 KB gzip is within the budget below, and
+Ship the files as they are. The 50.4 KB gzip is within the budget below, and
 skipping a bundler keeps the "read one module, copy its shape" loop intact. If
 size ever matters, an esbuild bundle of the same sources gives 16.5 KB without
 any source change.
@@ -198,7 +198,7 @@ stack. The rebuild keeps the test and its numbers.
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 98 |
 | Lines in the app shell | ≤ 160 | 103 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files | ≤ 60 KB | 49.2 KB |
+| Shipped bytes, gzip, all files | ≤ 60 KB | 50.4 KB |
 
 The rebuild adds two structural checks:
 
@@ -454,6 +454,28 @@ that `/api/graph` resolves.
    layout). A linked file keeps its repository path, as the convention says.
    The rebuild needs the directory, or a directory-relative path, in the
    document listing.
+
+## Container overview and gate output (Preact stack)
+
+**Overview tab.** A container has Overview, Time, and Artifacts tabs.
+- Overview shows the container's own detail through the same `IssueDetail`
+  component (`preact/src/issue-detail.js`) that every other pane uses.
+- Without a `tab` in the URL, a container opens on Artifacts when it or any
+  issue under it has documents, and on Overview otherwise
+  (`defaultTab` in `shared/container.js`).
+- Clicking the container's title or id selects Overview.
+
+**Gate output.**
+- For an expanded gate row, the latest run shows the last 20 lines of its
+  `stderr` in a scrollable monospace block, collapsed. It appears when the run
+  failed or errored, or has no `findings`, and only when `stderr` is not
+  empty (`stderrTail` in `shared/gates.js`).
+- A "Show output" toggle holds the full `stdout` and `stderr`.
+- The text renders as text nodes, never as HTML.
+- An `errored` status sorts with `failed`.
+
+`responsive.mjs` adds the Overview tab, and 36 of 36 cases pass on each data
+set. The Preact stack ships 50.4 KB gzip.
 
 ## Screenshots
 

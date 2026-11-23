@@ -94,7 +94,7 @@ function App() {
       <div class="canvas" ref=${canvas}>
         ${graph && html`<${OpenWorkGraph} view=${graph} font=${params.font} onToggle=${toggle} />`}
         ${timeline && html`<div class="view"><${TimelineView} view=${timeline} update=${update} /></div>`}
-        ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} api=${params.api} snapshot=${snapshot} tab=${params.tab} /></div>`}
+        ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} api=${params.api} snapshot=${snapshot} /></div>`}
         ${params.view === 'doc' && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'container' && ready && !container && html`<div class="message">No issue ${params.id ?? ''}.</div>`}
       </div>

@@ -1,6 +1,7 @@
 // Container-in-time view model (screen 2): one container's descendants as
 // bars on a zoomable clock, with dependency lines and the selected issue's times.
 
+import { artifactsUnder } from './documents.js';
 import { NARROW } from './params.js';
 import { containerRows, formatDuration, ms, timeTicks } from './time.js';
 
@@ -67,6 +68,8 @@ export function prepareContainer(snapshot, params, available) {
   const sel = findIssue(snapshot, params.sel);
   return {
     container,
+    tab: params.tab ?? defaultTab(snapshot, container.id),
+    overview: issueDetail(snapshot, container.id),
     record: snapshot.records.get(container.id) ?? null,
     range,
     full,
@@ -90,6 +93,16 @@ export function prepareContainer(snapshot, params, available) {
 }
 
 /** @typedef {NonNullable<ReturnType<typeof prepareContainer>>} ContainerView */
+
+/**
+ * A container opens on its artifacts when it or an issue under it has
+ * documents, and on its own overview otherwise.
+ * @param {Snapshot} snapshot
+ * @param {string} containerId
+ * @returns {'artifacts'|'overview'}
+ */
+export const defaultTab = (snapshot, containerId) =>
+  artifactsUnder(snapshot, containerId).length > 0 ? 'artifacts' : 'overview';
 
 /** @param {number} x1 @param {number} y1 @param {number} x2 @param {number} y2 */
 function curve(x1, y1, x2, y2) {

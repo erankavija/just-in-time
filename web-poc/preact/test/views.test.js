@@ -47,9 +47,9 @@ test('test_ContainerView_detail_puts_the_description_first_and_collapses_time_an
   assert.ok(rec);
   rec.description = '## Goal\n\nShip **it**.';
   rec.labels = ['area:x'];
-  const view = prepareContainer(s, { ...readParams(''), id: 'box', sel: 'a' }, AREA);
+  const view = prepareContainer(s, { ...readParams(''), tab: 'time', id: 'box', sel: 'a' }, AREA);
   assert.ok(view);
-  const html = renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: store, tab: 'time' }));
+  const html = renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: store }));
   const at = (/** @type {string} */ needle) => html.indexOf(needle);
   assert.ok(at('<strong>it</strong>') > 0 && at('<h5 id="goal">Goal</h5>') > 0);
   assert.ok(at('<details>') > at('<strong>it</strong>'));
@@ -63,9 +63,9 @@ test('test_ContainerView_detail_shows_gates_after_dependencies_only_when_gates_a
     { id: 'n', parent: 'box', claimed: 30, done: 20 },
   ]);
   const render = (/** @type {string} */ sel) => {
-    const view = prepareContainer(s, { ...readParams(''), id: 'box', sel }, AREA);
+    const view = prepareContainer(s, { ...readParams(''), tab: 'time', id: 'box', sel }, AREA);
     assert.ok(view);
-    return renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: store, tab: 'time' }));
+    return renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: store }));
   };
   const html = render('g');
   assert.ok(html.indexOf('Gates · 2') > 0 && html.indexOf('Gates · 2') < html.indexOf('Time and labels'));
@@ -75,9 +75,9 @@ test('test_ContainerView_detail_shows_gates_after_dependencies_only_when_gates_a
 });
 
 test('test_ContainerView_renders_one_bar_per_row_and_hatches_inferred_bars', () => {
-  const view = prepareContainer(store, { ...readParams(''), id: 'box' }, AREA);
+  const view = prepareContainer(store, { ...readParams(''), tab: 'time', id: 'box' }, AREA);
   assert.ok(view);
-  const html = renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: store, tab: 'time' }));
+  const html = renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: store }));
   assert.equal(count(html, /class="bar-i/g), view.bars.length);
   assert.equal(count(html, /class="bar-i[^"]*inferred/g), view.bars.filter((b) => b.inferred).length);
 });
@@ -87,6 +87,16 @@ const renderer = (/** @type {string} */ name) => {
   assert.ok(r);
   return r;
 };
+
+test('test_ContainerView_overview_tab_shows_the_containers_own_detail_instead_of_the_plot', () => {
+  const s = makeSnapshot([{ id: 'box', type: 'inner' }, { id: 'a', parent: 'box', claimed: 3, done: 1 }]);
+  const view = prepareContainer(s, { ...readParams(''), id: 'box' }, AREA);
+  assert.ok(view);
+  assert.equal(view.tab, 'overview');
+  const html = renderToString(h(ContainerView, { view, update: noop, api: '', snapshot: s }));
+  assert.ok(html.includes('Title box') && html.includes('Time and labels'));
+  assert.equal(count(html, /class="bar-i/g), 0);
+});
 
 test('test_RENDERERS_accept_only_fragments_that_name_a_part_of_the_document', () => {
   const md = '# Intro\n\n## Success criteria\n';

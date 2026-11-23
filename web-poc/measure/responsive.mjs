@@ -40,7 +40,8 @@ for (const [width, height] of SIZES) {
   const VIEWS = {
     timeline: { view: 'timeline' },
     graph: { view: 'graph' },
-    container: { view: 'container', id },
+    container: { view: 'container', id, tab: 'time' },
+    overview: { view: 'container', id, tab: 'overview' },
     artifacts: { view: 'container', id, tab: 'artifacts' },
     ...(doc ? { doc: { view: 'doc', ...doc } } : {}),
   };

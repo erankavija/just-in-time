@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeSnapshot } from './fixture.js';
-import { gateRows, latestRun } from './gates.js';
+import { gateRows, latestRun, stderrTail, TAIL_LINES } from './gates.js';
 
 /** @param {Parameters<typeof makeSnapshot>[0][number]} spec */
 const record = (spec) => makeSnapshot([spec]).issues[0];
@@ -36,4 +36,17 @@ test('test_latestRun_picks_the_newest_run_of_the_key_and_prefers_the_findings_su
   assert.deepEqual([a?.status, a?.note, a?.duration], ['passed', 'fine', '2 min']);
   assert.equal(latestRun(runs, 'b')?.note, null);
   assert.equal(latestRun(runs, 'none'), null);
+});
+
+test('test_stderrTail_shows_for_failed_errored_or_unexplained_runs_with_stderr_only', () => {
+  const err = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n');
+  const run = (/** @type {object} */ over) => ({ key: 'k', run_id: 'r', status: 'passed', stderr: err, ...over });
+  const tail = stderrTail(run({ status: 'failed', findings: { verdict: 'fail' } }));
+  assert.equal(tail?.split('\n').length, TAIL_LINES);
+  assert.ok(tail?.endsWith('line 30') && tail.startsWith(`line ${30 - TAIL_LINES + 1}`));
+  assert.ok(stderrTail(run({ status: 'errored', findings: { summary: 's' } })));
+  assert.ok(stderrTail(run({})), 'a run without findings shows its stderr');
+  assert.equal(stderrTail(run({ findings: { summary: 'fine' } })), null);
+  assert.equal(stderrTail(run({ status: 'failed', stderr: ' \n' })), null);
+  assert.equal(stderrTail(run({ status: 'failed', stderr: null })), null);
 });

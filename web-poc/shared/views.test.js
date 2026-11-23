@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { brushRange, zoomOut } from './brush.js';
-import { MIN_BAR, prepareContainer } from './container.js';
+import { defaultTab, MIN_BAR, prepareContainer } from './container.js';
 import { fullId, makeSnapshot, NOW } from './fixture.js';
 import { readParams, writeParams } from './params.js';
 import { NOW_CARD, prepareTimeline } from './timeline.js';
@@ -44,4 +44,21 @@ test('test_brushRange_treats_a_click_as_no_range_and_maps_a_drag_onto_the_domain
   assert.deepEqual(brushRange(60, 20, 100, domain), { from: 200, to: 600 });
   assert.equal(zoomOut({ start: 0, end: 1000 }, domain), null);
   assert.deepEqual(zoomOut({ start: 400, end: 600 }, domain), { from: 300, to: 700 });
+});
+
+test('test_defaultTab_opens_on_artifacts_when_the_container_or_an_issue_under_it_has_documents', () => {
+  const doc = [{ path: 'a.md', origin: 'owned' }];
+  const s = makeSnapshot([
+    { id: 'own', type: 'inner', docs: doc },
+    { id: 'tree', type: 'inner' },
+    { id: 'mid', type: 'leafish', parent: 'tree' },
+    { id: 'leaf', parent: 'mid', docs: doc },
+    { id: 'bare', type: 'inner' },
+    { id: 'kid', parent: 'bare' },
+  ]);
+  assert.deepEqual(['own', 'tree', 'bare'].map((id) => defaultTab(s, fullId(id))), ['artifacts', 'artifacts', 'overview']);
+  const tabOf = (/** @type {string} */ search) => prepareContainer(s, readParams(search), { width: 1400, height: 800 })?.tab;
+  assert.equal(tabOf('?id=bare'), 'overview');
+  assert.equal(tabOf('?id=bare&tab=time'), 'time');
+  assert.equal(tabOf('?id=own&tab=overview'), 'overview');
 });

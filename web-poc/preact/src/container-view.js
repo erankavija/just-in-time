@@ -1,5 +1,6 @@
-// Container-in-time view (screen 2): the container's issues as bars from claim
-// to close, dependency lines between them, and the selected issue's details.
+// Container view (screen 2): the container's own detail (Overview), its issues
+// as bars from claim to close with dependency lines (Time), and the documents
+// under it (Artifacts).
 
 import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -7,21 +8,22 @@ import htm from 'htm';
 import { brushRange, zoomIn, zoomOut } from '../shared/brush.js';
 import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
-import { formatTime } from '../shared/time.js';
-import { Artifacts, DocRow } from './artifacts-view.js';
-import { Gates } from './gates-view.js';
-import { Markdown } from './markdown-view.js';
+import { Artifacts } from './artifacts-view.js';
+import { IssueDetail } from './issue-detail.js';
 
 const html = htm.bind(h);
+
+const TABS = /** @type {const} */ ([['overview', 'Overview'], ['time', 'Time'], ['artifacts', 'Artifacts']]);
 
 /** @typedef {import('../shared/container.js').ContainerView} ContainerView */
 /** @typedef {import('../shared/params.js').Params} Params */
 
 /**
  * @param {{view: ContainerView, update: (p: Partial<Params>) => void, api: string,
- *   snapshot: import('../shared/api.js').Snapshot, tab: Params['tab']}} props
+ *   snapshot: import('../shared/api.js').Snapshot}} props
  */
-export function ContainerView({ view, update, api, snapshot, tab }) {
+export function ContainerView({ view, update, api, snapshot }) {
+  const tab = view.tab;
   const [drag, setDrag] = useState(/** @type {{x0: number, x1: number} | null} */ (null));
   const c = view.container;
   const sel = view.detail?.rec.id ?? null;
@@ -42,11 +44,11 @@ export function ContainerView({ view, update, api, snapshot, tab }) {
     <div class="split" style=${{ '--aside': `${DETAIL_WIDTH}px` }}>
       <div class="main">
         <div class="mono muted"><span class="link" onClick=${() => update({ view: 'timeline', id: null, from: null, to: null, sel: null })}>All containers</span> / ${c.short_id}</div>
-        <div class="h2" style=${{ fontSize: '16px', margin: '4px 0' }}>${c.label}
-          <span class="sub mono">${c.type} ${c.short_id} · ${view.bars.length} issues</span></div>
-        <nav class="tabs">${(/** @type {const} */ (['time', 'artifacts'])).map((t) => html`<a key=${t} class=${tab === t ? 'on' : ''}
-          onClick=${() => update({ tab: t })}>${t === 'time' ? 'Time' : 'Artifacts'}</a>`)}</nav>
-        ${tab === 'artifacts' ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id}
+        <div class="h2" style=${{ fontSize: '16px', margin: '4px 0' }}><span class="link-plain" onClick=${() => update({ tab: 'overview' })}>${c.label}</span>
+          <span class="sub mono link-plain" onClick=${() => update({ tab: 'overview' })}>${c.type} ${c.short_id}</span><span class="sub">${view.bars.length} issues</span></div>
+        <nav class="tabs">${TABS.map(([t, label]) => html`<a key=${t} class=${tab === t ? 'on' : ''} onClick=${() => update({ tab: t })}>${label}</a>`)}</nav>
+        ${tab === 'overview' ? html`<div class="detail">${view.overview && html`<${IssueDetail} detail=${view.overview} update=${update} api=${api} />`}</div>`
+          : tab === 'artifacts' ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id}
           open=${(/** @type {string} */ id, /** @type {string} */ path) => update({ view: 'doc', id, path, frag: '' })} />` : html`
         <div class="tools muted">Bars run from claim to close; hatched bars have no claim time. Drag with a mouse to zoom.
           <button type="button" onClick=${() => update(zoomIn(view.range))}>Zoom in</button>
@@ -82,35 +84,6 @@ export function ContainerView({ view, update, api, snapshot, tab }) {
         </div>
         </div>`}
       </div>
-      ${tab === 'time' && html`<aside class="detail" ref=${aside}>${view.detail ? html`<${Detail} detail=${view.detail} update=${update} api=${api} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>`}
+      ${tab === 'time' && html`<aside class="detail" ref=${aside}>${view.detail ? html`<${IssueDetail} detail=${view.detail} update=${update} api=${api} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>`}
     </div>`;
-}
-
-/** Dependencies listed in the detail pane before "and N more". */
-const SHORT_LIST = 5;
-
-/** @param {{detail: NonNullable<ContainerView['detail']>, update: (p: Partial<Params>) => void, api: string}} props */
-function Detail({ detail, update, api }) {
-  const r = detail.rec;
-  /** @param {{title: string, items: typeof detail.dependsOn}} p */
-  const list = ({ title, items }) =>
-    items.length > 0 &&
-    html`<h4>${title} · ${items.length}</h4>${items.slice(0, SHORT_LIST).map((d) => html`<div key=${d.id} class="dep">
-      <span class="mono link" onClick=${() => update({ sel: d.id })}>${d.short_id}</span> ${d.title} <span class="muted">${d.state}</span></div>`)}
-    ${items.length > SHORT_LIST && html`<div class="muted dep">and ${items.length - SHORT_LIST} more</div>`}`;
-  return html`
-    <div class="mono muted">${detail.type ?? ''} ${r.short_id}</div>
-    <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${r.title}</div>
-    <div class="status">${[r.state, r.assignee ?? 'unassigned', r.priority].join(' · ')}</div>
-    <${Markdown} source=${r.description} />
-    ${(r.documents ?? []).length > 0 && html`<h4>Documents · ${r.documents?.length}</h4>${r.documents?.map((d) => html`<${DocRow} key=${d.path}
-      doc=${d} shortId=${r.short_id} onOpen=${() => update({ view: 'doc', id: r.short_id, path: d.path, frag: '' })} />`)}`}
-    ${list({ title: 'Depends on', items: detail.dependsOn })}
-    ${list({ title: 'Unblocks', items: detail.unblocks })}
-    <${Gates} key=${r.id} rec=${r} api=${api} />
-    <details>
-      <summary>Time and labels</summary>
-      <div class="ev">${detail.events.map((e) => html`<span class="mono muted">${formatTime(e.at)}</span><span>${e.text}</span>`)}</div>
-      <div class="chips mono">${r.labels.map((t) => html`<span key=${t}>${t}</span>`)}</div>
-    </details>`;
 }

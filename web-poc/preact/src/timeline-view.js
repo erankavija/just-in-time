@@ -30,7 +30,7 @@ export function TimelineView({ view, update }) {
     : { left: `${pct(view.range.start, view.history)}%`, width: `${pct(view.range.end, view.history) - pct(view.range.start, view.history)}%` };
   const lane = (/** @type {Lane} */ l, /** @type {string} */ name) => html`
     <div class=${`lane${l.container ? '' : ' ungrouped'}`} key=${l.key}
-      onClick=${() => l.container && update({ view: 'container', id: l.container.id, from: null, to: null, sel: null })}>
+      onClick=${() => l.container && update({ view: 'container', id: l.container.id, from: null, to: null, sel: null, tab: null })}>
       <div class="name"><span class="t" title=${name}>${name}</span><span class="muted">${l.total}</span></div>
       <div class="track">
         ${l.days.length > 0 && html`<div class=${`span${l.open ? ' open' : ''}`}
@@ -65,7 +65,7 @@ export function TimelineView({ view, update }) {
           ${view.notStarted.length > 0 && html`<div class="notstarted">Not started in this range · ${view.notStarted.length} containers,
             ${view.notStarted.reduce((n, l) => n + l.open, 0)} open issues:
             ${view.notStarted.map((l, i) => html`<span key=${l.key} class="link"
-              onClick=${() => update({ view: 'container', id: l.key, from: null, to: null, sel: null })}>${i ? ', ' : ' '}${l.container?.label} (${l.open})</span>`)}</div>`}
+              onClick=${() => update({ view: 'container', id: l.key, from: null, to: null, sel: null, tab: null })}>${i ? ', ' : ' '}${l.container?.label} (${l.open})</span>`)}</div>`}
         </div>
       </div>
       <aside class="now">
