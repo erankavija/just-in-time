@@ -1,0 +1,59 @@
+// Everything the open-work graph view renders, as one pure function of the
+// snapshot, the URL parameters, and the available area.
+
+import { UNGROUPED_KEY, buildScene, containerLevels, coverage, defaultLevel, openWork } from './model.js';
+import { geometryFor, layoutDag } from './layout.js';
+
+/** @typedef {import('./api.js').Snapshot} Snapshot */
+/** @typedef {import('./params.js').Params} Params */
+
+/**
+ * @param {Snapshot} snapshot
+ * @param {Params} params
+ * @param {{width: number, height: number}} available
+ */
+export function prepareOpenWork(snapshot, params, available) {
+  const work = openWork(snapshot.graph, params.limit);
+  const levels = containerLevels(snapshot.hierarchy);
+  const fallback = defaultLevel(work, snapshot.hierarchy);
+  const level = levels.some((l) => l.level === params.level) ? params.level : fallback;
+  const scene = buildScene(work, snapshot.hierarchy, {
+    level,
+    threshold: params.threshold,
+    expanded: params.expanded,
+  });
+  const geometry = geometryFor(params.font, params.orientation);
+  const layout = layoutDag(
+    scene.nodes.map((n) => n.key),
+    scene.edges,
+    scene.last,
+    geometry,
+    available,
+  );
+  return {
+    work,
+    levels,
+    level,
+    defaultLevel: fallback,
+    coverage: coverage(work, snapshot.hierarchy),
+    scene,
+    geometry,
+    layout,
+  };
+}
+
+/** @typedef {ReturnType<typeof prepareOpenWork>} OpenWorkView */
+
+/** Display name of a level: its declared type names. @param {import('./model.js').Level} level */
+export const levelName = (level) => level.types.join(' / ');
+
+/** Open-state counts of a group's members, in lifecycle order. @param {import('./model.js').Group} group */
+export function stateCounts(group) {
+  const order = ['in_progress', 'gated', 'ready', 'backlog'];
+  return order
+    .map((state) => ({ state, count: group.members.filter((m) => m.state === state).length }))
+    .filter((c) => c.count > 0);
+}
+
+/** Short label of an expanded group key. @param {string} key */
+export const chipLabel = (key) => (key === UNGROUPED_KEY ? 'Ungrouped' : key.slice('group:'.length, 'group:'.length + 8));

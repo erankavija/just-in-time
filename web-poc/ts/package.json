@@ -1,0 +1,15 @@
+{
+  "name": "jit-web-poc-ts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "biome lint src shared && tsc -p .",
+    "test": "node --test 'shared/*.test.js' 'test/*.test.ts'",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

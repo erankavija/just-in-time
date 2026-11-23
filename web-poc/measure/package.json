@@ -1,0 +1,8 @@
+{
+  "name": "jit-web-poc-measure",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "playwright-core": "1.65.1"
+  }
+}
