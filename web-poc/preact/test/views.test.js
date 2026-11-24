@@ -140,3 +140,36 @@ test('test_ItemRow_links_the_item_page_and_copies_the_canonical_address', async 
   assert.match(html, /href="\?view=item&amp;id=%40%2Fk%2FX-1"/);
   assert.match(html, /<button type="button" class="copy " title="Copy @\/k\/X-1"/);
 });
+
+/** @param {string} name @param {string} text @param {string} [fragment] */
+const drawTree = (name, text, fragment = '') => renderToString(h(renderer(name).component, { text, url: '', fragment, select: noop }));
+
+test('test_tree_renderer_opens_the_root_and_the_fragment_path_only', () => {
+  const html = drawTree('json', JSON.stringify({ results: [{ score: 1 }, { score: 2 }], meta: { a: 1 } }), 'results/1/score');
+  assert.equal(count(html, /<details[^>]* open/g), 3);
+  assert.ok(html.includes('id="tree:results/1/score"') && /class="tk hit"[^>]*>score/.test(html));
+  assert.ok(!html.includes('id="tree:meta/a"') && !html.includes('id="tree:results/0/score"'));
+  assert.equal(renderer('json').target('results/1/score'), 'tree:results/1/score');
+  assert.deepEqual(['results/1/score', 'results/2'].map((f) => renderer('json').accepts(f, '{"results":[1,{"score":2}]}')), [true, false]);
+});
+
+test('test_tree_renderer_folds_one_entry_per_json_line_and_reads_toml', () => {
+  const lines = drawTree('jsonl', '{"a":1}\n{"a":2}\n{"a":3}\n');
+  assert.equal(count(lines, /<details/g), 4);
+  assert.equal(count(lines, /<details[^>]* open/g), 1);
+  assert.ok(drawTree('toml', '[server]\nport = 80\n', 'server/port').includes('id="tree:server/port"'));
+});
+
+test('test_tree_renderer_falls_back_to_text_when_the_file_does_not_parse', () => {
+  const html = drawTree('json', '{"a":\nbroken', 'L2');
+  assert.ok(html.includes('does not parse') && html.includes('id="L2" class="hit"'));
+  assert.equal(renderer('json').accepts('L2', '{"a":\nbroken'), true);
+  assert.equal(renderer('json').target('L2'), 'L2');
+});
+
+test('test_tree_renderer_caps_the_children_a_branch_draws', async () => {
+  const { MAX_NODES } = await import('../shared/structured.js');
+  const html = drawTree('json', JSON.stringify(Array.from({ length: MAX_NODES + 10 }, (_, i) => i)));
+  assert.equal(count(html, /class="tl"/g), MAX_NODES);
+  assert.ok(html.includes(`First ${MAX_NODES} of ${MAX_NODES + 10} entries.`));
+});

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   addressPath,
+  decodeText,
   artifactsUnder,
   docAddress,
   lineFragment,
@@ -68,4 +69,13 @@ test('test_artifactsUnder_groups_documents_of_the_container_and_its_subtree_dept
   ]);
   const groups = artifactsUnder(s, fullId('top'));
   assert.deepEqual(groups.map((g) => g.issue?.id), ['top', 'deep', 'side'].map(fullId));
+});
+
+test('test_decodeText_reads_utf8_bodies_whatever_their_label_and_refuses_binary', () => {
+  const bytes = (/** @type {number[]} */ b) => new Uint8Array(b).buffer;
+  const utf8 = new TextEncoder().encode('{"a":"é"}\n').buffer;
+  assert.equal(decodeText('application/octet-stream', utf8), '{"a":"é"}\n');
+  assert.equal(decodeText('application/octet-stream', bytes([0x89, 0x50, 0x4e, 0x47])), null);
+  assert.equal(decodeText('application/octet-stream', bytes([0x61, 0x00, 0x62])), null);
+  assert.equal(decodeText('text/plain', bytes([0x61, 0xff])), 'a�');
 });

@@ -5,7 +5,7 @@ import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
 import { findIssue } from '../shared/container.js';
-import { docAddress, isTextual, pickRenderer, rawUrl } from '../shared/documents.js';
+import { decodeText, docAddress, pickRenderer, rawUrl } from '../shared/documents.js';
 import { CopyButton } from './copy-button.js';
 import { RENDERERS } from './renderers.js';
 
@@ -26,8 +26,8 @@ export function DocView({ snapshot, params, update }) {
     fetch(url)
       .then(async (r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const binary = !isTextual(r.headers.get('content-type') ?? '');
-        setBody({ url, binary, text: binary ? '' : await r.text() });
+        const text = decodeText(r.headers.get('content-type') ?? '', await r.arrayBuffer());
+        setBody({ url, binary: text === null, text: text ?? '' });
       })
       .catch((e) => setBody({ url, error: String(e) }));
   }, [url]);

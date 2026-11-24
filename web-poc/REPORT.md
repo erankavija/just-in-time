@@ -200,7 +200,7 @@ stack. The rebuild keeps the test and its numbers.
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 81 |
 | Lines in the app shell | ≤ 160 | 105 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) | ≤ 60 KB | 29.1 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) | ≤ 60 KB | 31.2 KB |
 
 The rebuild adds two structural checks:
 
@@ -675,6 +675,60 @@ Checks, on gf2 as numbers only:
   Artifacts with an archived Overview.
 - **Layout.** `responsive.mjs` passes 72 of 72 cases on this repository and on
   gf2. The release bundle ships 29.1 KB gzip.
+
+## Structured documents: JSON, JSON Lines, TOML (Preact stack)
+
+Three new entries in the renderer table share one collapsible-tree component,
+`preact/src/tree-view.js`:
+
+| Entry | Extensions | Parser |
+|---|---|---|
+| `json` | `.json` | `JSON.parse` |
+| `jsonl` | `.jsonl`, `.ndjson` | one value per non-blank line; the root folds one entry per line |
+| `toml` | `.toml` | `shared/toml.js`, written for the PoC (139 lines) |
+
+- **Tree.** The root is open, and so is every node on the fragment's path.
+  A branch shows its size (`{4}`, `[12]`) and draws its children only while
+  open, at most 2,000 of them, with a count of the rest, as CSV caps its rows.
+  Clicking a key selects its path as the fragment, so the copy-address control
+  copies `…/evals.json#evals/0/prompt`.
+- **Fragments.** A fragment is a path of object keys and array indexes from
+  the root, such as `results/0/score`, with `/` and `%` in a key
+  percent-encoded. An array index counts from 0, JSON Lines included. A path
+  that names no node shows the stale-fragment notice.
+- **Parse failures.** Text that does not parse renders through the text
+  renderer under a notice, and its `#L10-L20` fragments keep working.
+- **TOML fits the budget.** The reader handles tables, arrays of tables,
+  dotted and quoted keys, all four string forms, numbers, booleans, arrays,
+  and inline tables. Dates stay strings, and a key defined twice keeps its
+  last value. Against Python's `tomllib` it gives the same values for all 55
+  tracked TOML files in this repository and all 6 in the gf2 store.
+
+Two findings:
+
+- **The server labels `.jsonl` `application/octet-stream`.** The document
+  view used to offer such a file as a download. It now reads any body that
+  decodes as UTF-8 without NUL bytes as text (`decodeText` in
+  `shared/documents.js`). Fixing the server's type table would be a
+  one-line change, left out here.
+- **The one `.jsonl` document in this repository is not JSON Lines.** It holds
+  pretty-printed objects spread over many lines, so it renders as text under
+  the notice.
+
+Checks:
+
+- 4 shared tests cover the TOML reader on a feature sample, malformed TOML,
+  JSON Lines, and path fragments. 4 view tests cover the tree: root and
+  fragment path open, one folded entry per JSON line, TOML, the text
+  fallback, and the per-branch cap. A further test covers `decodeText`.
+- In the browser, every JSON document (142 here, 20 in gf2) and every TOML
+  document (29 here) renders as a tree. On each data set, a clicked leaf's
+  path lands in the URL. After a reload it is marked and scrolled into view,
+  with no stale notice.
+- `responsive.mjs` adds a JSON document: 78 of 78 cases pass on each data
+  set.
+- Budget: the release bundle ships 88.0 KB, or 31.2 KB gzip, against the
+  60 KB bound. Of the 2.1 KB gzip this change adds, most is the TOML reader.
 
 ## Screenshots
 

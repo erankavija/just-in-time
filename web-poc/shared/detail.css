@@ -81,3 +81,14 @@
 .ref th, .ref td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
 .detail .items > summary { font-size: 12px; color: var(--muted); cursor: pointer; margin-top: 12px; }
 @media (pointer: coarse) { .tabs a { min-height: 36px; display: flex; align-items: center; } .project .search input { min-height: 36px; } }
+
+/* Structured documents: a collapsible tree. */
+.doc-tree { font: 12px/1.6 ui-monospace, monospace; }
+.doc-tree details { padding-left: 14px; }
+.doc-tree > details { padding-left: 0; }
+.doc-tree .tb > summary { cursor: pointer; }
+.doc-tree .tl { padding-left: 14px; overflow-wrap: anywhere; }
+.doc-tree .tk { color: var(--accent); cursor: pointer; }
+.doc-tree .tk.hit { background: rgba(255, 210, 80, 0.25); }
+.tv-string { color: #a5d6a7; } .tv-number { color: #90caf9; } .tv-boolean, .tv-object { color: #ce93d8; }
+@media (pointer: coarse) { .doc-tree .tb > summary { min-height: 36px; display: flex; align-items: center; gap: 6px; } }

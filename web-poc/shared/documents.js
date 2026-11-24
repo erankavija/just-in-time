@@ -47,6 +47,22 @@ export function pickRenderer(registry, doc, fallback) {
 export const isTextual = (type) => /^text\/|json|xml|javascript|toml|yaml|csv|markdown/.test(type);
 
 /**
+ * The body as text when its content type says text or it decodes as UTF-8
+ * without NUL bytes; null for binary content. The server labels some text
+ * formats (`.jsonl`) `application/octet-stream`.
+ * @param {string} type
+ * @param {ArrayBuffer} bytes
+ */
+export function decodeText(type, bytes) {
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return isTextual(type) || !text.includes('\0') ? text : null;
+  } catch {
+    return isTextual(type) ? new TextDecoder().decode(bytes) : null;
+  }
+}
+
+/**
  * The document's path in its address: below the issue's document directory
  * for an owned file, the linked path otherwise. The API does not report the
  * directory, so an owned path is cut after the segment that starts with the

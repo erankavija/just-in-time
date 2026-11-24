@@ -8,6 +8,7 @@ import htm from 'htm';
 import { lineFragment, parseCsv, rowFragment, slugify } from '../shared/documents.js';
 import { parseMarkdown } from '../shared/markdown.js';
 import { Markdown } from './markdown-view.js';
+import { treeRenderer } from './tree-view.js';
 
 const html = htm.bind(h);
 
@@ -21,6 +22,16 @@ const MAX_ROWS = 2000;
 
 /** @param {import('../shared/markdown.js').Span[]} spans */
 const plain = (spans) => spans.map((s) => s.text).join('');
+
+/** @type {Renderer} */
+const TEXT = {
+  name: 'text',
+  formats: ['text'],
+  extensions: [],
+  accepts: (f, text) => (lineFragment(f)?.to ?? Infinity) <= text.split('\n').length,
+  target: (f) => `L${lineFragment(f)?.from ?? ''}`,
+  component: TextLines,
+};
 
 /** @type {Renderer[]} */
 export const RENDERERS = [
@@ -58,14 +69,10 @@ export const RENDERERS = [
     target: () => '',
     component: HtmlFrame,
   },
-  {
-    name: 'text',
-    formats: ['text'],
-    extensions: [],
-    accepts: (f, text) => (lineFragment(f)?.to ?? Infinity) <= text.split('\n').length,
-    target: (f) => `L${lineFragment(f)?.from ?? ''}`,
-    component: TextLines,
-  },
+  treeRenderer('json', ['json'], TEXT),
+  treeRenderer('jsonl', ['jsonl', 'ndjson'], TEXT),
+  treeRenderer('toml', ['toml'], TEXT),
+  TEXT,
 ];
 
 /** @param {RenderProps} props */

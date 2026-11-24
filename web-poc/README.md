@@ -57,7 +57,7 @@ node shot.mjs <url> <out.png> [width] [height]       # screenshot; MOBILE=1 emul
 node responsive.mjs <page-url> <api-origin> [dir]    # phone and foldable check
 ```
 
-`responsive.mjs` loads each view, the container tabs, a document, the Project panels, and an item page under mobile emulation (device scale factor
+`responsive.mjs` loads each view, the container tabs, a markdown and a JSON document, the Project panels, and an item page under mobile emulation (device scale factor
 3, touch) at 360, 390, and 412 px wide (outer screens) and at 700, 760, and
 800 px wide (inner screen of a foldable). It fails when:
 - the page scrolls sideways;
