@@ -166,12 +166,14 @@ Owner decisions of 2026-11-22 to 2026-11-24.
 
 ### Stack
 
-- **The viewer is built on Preact with htm, without a build step**, chosen
-  from the proof of concept's comparison with plain TypeScript (see "Proof of
-  concept").
+- **The viewer is built on Preact with htm, without a build step in
+  development**, chosen from the proof of concept's comparison with plain
+  TypeScript (see "Proof of concept").
+- **Releases ship an esbuild bundle.** Unbundled source left about 6 KB of the
+  size bound after three screens; the same code bundles to about 27 KB.
 - **The "hackable" bound** is at most 2 runtime dependencies, 120 lines per
   screen, 160 lines for the page frame and for each shared module, and 60 KB
-  gzipped shipped. A test enforces it.
+  gzipped for the release bundle. A test enforces it.
 
 ### Views
 
