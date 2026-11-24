@@ -223,6 +223,10 @@ pub fn create_routes<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         .route("/issues/:id/gate-runs/:run_id", get(get_gate_run))
         .route("/config/hierarchy", get(get_hierarchy))
         .route("/config/namespaces", get(get_namespaces))
+        .route("/config/item-kinds", get(get_item_kinds))
+        .route("/items", get(list_items))
+        .route("/items/search", get(search_items))
+        .route("/items/show", get(show_item))
         .route("/events/stream", get(events_stream))
         .method_not_allowed_fallback(refuse_method)
         .with_state(state)
@@ -1014,6 +1018,107 @@ async fn get_namespaces<S: IssueStore + RepositoryStateStore + Send + Sync + 'st
     Ok(Json(NamespacesResponse { namespaces }))
 }
 
+/// An item kind as `[item_kinds]` declares it, for a viewer that tabs, scopes,
+/// and links items by kind.
+#[derive(Debug, Serialize, Deserialize)]
+struct ItemKindInfo {
+    name: String,
+    aliases: Vec<String>,
+    scope: jit::domain::item::KindScope,
+    source_of_truth: jit::config::SourceOfTruth,
+    /// The markdown source or TOML registry a project kind reads; `None` for an
+    /// issue kind.
+    source: Option<String>,
+    link_namespaces: Vec<String>,
+}
+
+/// The declared item kinds, in name order.
+async fn get_item_kinds<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    RequestState(state): RequestState<S>,
+) -> Result<Json<Vec<ItemKindInfo>>, ApiFailure> {
+    execute_blocking(&state, |executor| {
+        let declarations = executor.config().captured_declarations()?;
+        let kinds =
+            jit::domain::item::resolve_item_kinds(declarations.config().item_kinds.as_ref())
+                .map_err(|error| {
+                    InvalidArgumentError::new(format!(
+                        "invalid [item_kinds] configuration: {error}"
+                    ))
+                })?;
+        Ok(Json(
+            kinds
+                .iter()
+                .map(|kind| ItemKindInfo {
+                    name: kind.name().to_string(),
+                    aliases: kind.aliases().to_vec(),
+                    scope: kind.kind_scope(),
+                    source_of_truth: kind.source_of_truth(),
+                    source: kind
+                        .source()
+                        .or_else(|| kind.toml_source().map(|d| d.toml.as_str()))
+                        .map(str::to_string),
+                    link_namespaces: kind.link_namespaces().to_vec(),
+                })
+                .collect(),
+        ))
+    })
+    .await
+}
+
+/// Query parameters of the item list and search.
+#[derive(Debug, Deserialize)]
+struct ItemQuery {
+    /// Text matched against self-id, text, and qualified id; empty matches all.
+    #[serde(default)]
+    q: String,
+    /// A kind name or alias.
+    kind: Option<String>,
+}
+
+/// Every addressable item, optionally of one kind, as `jit item list --json`.
+async fn list_items<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    Query(params): Query<ItemQuery>,
+    RequestState(state): RequestState<S>,
+) -> Result<Json<jit::commands::ItemListResult>, ApiFailure> {
+    execute_blocking(&state, move |executor| {
+        Ok(Json(executor.items().list_items(params.kind.as_deref())?))
+    })
+    .await
+}
+
+/// Items matching `q`, as `jit item search --json`.
+async fn search_items<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    Query(params): Query<ItemQuery>,
+    RequestState(state): RequestState<S>,
+) -> Result<Json<jit::commands::ItemListResult>, ApiFailure> {
+    execute_blocking(&state, move |executor| {
+        Ok(Json(
+            executor
+                .items()
+                .search_items(&params.q, params.kind.as_deref())?,
+        ))
+    })
+    .await
+}
+
+/// Query parameter of the item show: an address in any form `jit item show` accepts.
+#[derive(Debug, Deserialize)]
+struct ItemAddressQuery {
+    id: String,
+}
+
+/// The item an address resolves to, as `jit item show --json`.
+async fn show_item<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    Query(params): Query<ItemAddressQuery>,
+    RequestState(state): RequestState<S>,
+) -> Result<Json<jit::commands::ItemShowResult>, ApiFailure> {
+    execute_blocking(&state, move |executor| {
+        Ok(Json(executor.items().show_item(&params.id)?))
+    })
+    .await
+}
+
+/// SSE stream of change events
 async fn events_stream<S: IssueStore + RepositoryStateStore>(
     State(state): State<AppState<S>>,
 ) -> impl IntoResponse {
@@ -2243,6 +2348,114 @@ mod tests {
         for (_, ns_info) in data.namespaces {
             assert!(!ns_info.description.is_empty());
         }
+    }
+
+    /// A harness declaring the shipped item kinds, with one issue carrying two
+    /// requirement items.
+    fn item_harness() -> jit::test_harness::TestHarness {
+        let harness = jit::test_harness::TestHarness::new().with_item_kinds();
+        harness.create_issue_with_desc(
+            "Items",
+            "## Success Criteria\n\n- [hard] REQ-01: atomic writes\n- [hard] REQ-02: cycle check\n",
+        );
+        harness
+    }
+
+    #[tokio::test]
+    async fn test_list_items_serves_the_core_item_list_for_the_kind_filter() {
+        let harness = item_harness();
+        let expected = serde_json::to_value(
+            harness
+                .executor
+                .items()
+                .list_items(Some("requirement"))
+                .unwrap(),
+        )
+        .unwrap();
+        let server = test_app(harness.executor);
+
+        let response = server
+            .get("/items")
+            .add_query_param("kind", "requirement")
+            .await;
+
+        response.assert_status_ok();
+        let body: serde_json::Value = response.json();
+        assert_eq!(body, expected);
+        assert_eq!(body["count"], body["items"].as_array().unwrap().len());
+    }
+
+    #[tokio::test]
+    async fn test_search_items_serves_the_core_search_for_the_query() {
+        let harness = item_harness();
+        let expected = serde_json::to_value(
+            harness
+                .executor
+                .items()
+                .search_items("atomic", None)
+                .unwrap(),
+        )
+        .unwrap();
+        let server = test_app(harness.executor);
+
+        let response = server
+            .get("/items/search")
+            .add_query_param("q", "atomic")
+            .await;
+
+        response.assert_status_ok();
+        assert_eq!(response.json::<serde_json::Value>(), expected);
+    }
+
+    #[tokio::test]
+    async fn test_show_item_serves_the_resolved_item_and_reports_an_unknown_one_missing() {
+        let harness = item_harness();
+        let listed = harness
+            .executor
+            .items()
+            .list_items(Some("requirement"))
+            .unwrap();
+        let address = listed.items[0].qualified_id.clone();
+        let expected =
+            serde_json::to_value(harness.executor.items().show_item(&address).unwrap()).unwrap();
+        let unknown = address.replace("REQ-01", "REQ-99");
+        let server = test_app(harness.executor);
+
+        let found = server
+            .get("/items/show")
+            .add_query_param("id", &address)
+            .await;
+        let missing = server
+            .get("/items/show")
+            .add_query_param("id", &unknown)
+            .await;
+
+        found.assert_status_ok();
+        assert_eq!(found.json::<serde_json::Value>(), expected);
+        missing.assert_status(StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn test_get_item_kinds_serves_each_declared_kind_with_scope_and_link_namespaces() {
+        let harness = item_harness();
+        let declarations = harness.executor.config().captured_declarations().unwrap();
+        let declared =
+            jit::domain::item::resolve_item_kinds(declarations.config().item_kinds.as_ref())
+                .unwrap();
+        assert!(!declared.is_empty());
+        let server = test_app(harness.executor);
+
+        let response = server.get("/config/item-kinds").await;
+
+        response.assert_status_ok();
+        let served: Vec<ItemKindInfo> = response.json();
+        assert_eq!(served.len(), declared.len());
+        served.iter().zip(&declared).for_each(|(info, kind)| {
+            assert_eq!(info.name, kind.name());
+            assert_eq!(info.scope, kind.kind_scope());
+            assert_eq!(info.link_namespaces, kind.link_namespaces());
+            assert_eq!(info.source.is_some(), kind.kind_scope().is_project());
+        });
     }
 
     #[tokio::test]

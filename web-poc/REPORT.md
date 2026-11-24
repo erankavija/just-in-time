@@ -544,6 +544,40 @@ The bundle is 22.8 KB of JavaScript and 3.4 KB of CSS, gzip, plus the page.
 bundle, with 33.6 KB of headroom. `responsive.mjs` passes 48 of 48 cases on
 each data set against the bundled page.
 
+## Item routes (server)
+
+The Project screen reads declared items through four new routes in
+`crates/server/src/routes.rs`. Each is a thin adapter over an existing core
+read and serializes the core's response type.
+
+| Route | Core read | Response |
+|---|---|---|
+| `GET /api/items?kind=<kind>` | `ItemOps::list_items` | `{count, items}`, as `jit item list --json` |
+| `GET /api/items/search?q=<text>&kind=<kind>` | `ItemOps::search_items` | `{count, items}`, as `jit item search --json` |
+| `GET /api/items/show?id=<address>` | `ItemOps::show_item` | as `jit item show --json` |
+| `GET /api/config/item-kinds` | `domain::item::resolve_item_kinds` over the captured config | name, aliases, scope, source of truth, source, link namespaces |
+
+- The address goes in a query parameter because an engine address contains
+  slashes and the item routes share the `/items/` prefix.
+- The kinds route has no CLI counterpart. The viewer needs each kind's scope
+  for its tabs and its link namespaces for the linking issues, and no other
+  read reports them.
+- Four route tests in `routes.rs` check that each route serves the core's
+  result, that an unknown item is 404, and that every declared kind is served
+  with its scope and link namespaces.
+
+Gaps in the core, recorded and left unfixed:
+
+- **An item read returns only the id and the parsed text.** The exact source
+  text is `#[serde(skip)]`, and a registry entry's other fields (an
+  invariant's own kind or its enforcer) are dropped. `links` survives only for
+  registry kinds that declare `link-fields`.
+- **A malformed address is a server error.** `jit item show @/nope` fails with
+  `GENERIC_ERROR`, so the route answers 500 instead of 400.
+- **No read lists the issues that link to an item.** The viewer derives them
+  from labels in the snapshot (see the Project screen below), which is
+  tracker semantics in the viewer (`@/inv/one-computation`).
+
 ## Screenshots
 
 From this repository's data, Preact stack, 1440×900.
