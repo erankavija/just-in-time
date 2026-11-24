@@ -1,19 +1,22 @@
-// "Build" without a bundler: copy the page, its sources, and the vendored
-// runtime files into dist/, so dist/ is exactly what ships.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// Release build: esbuild bundles and minifies src/main.js with the vendored
+// runtime into dist/app.js, and the stylesheets into dist/app.css. Development
+// needs no build: index.html runs the sources through its import map.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { build } from 'esbuild';
 
-const vendor = {
-  'node_modules/preact/dist/preact.mjs': 'vendor/preact.mjs',
-  'node_modules/preact/hooks/dist/hooks.mjs': 'vendor/hooks.mjs',
-  'node_modules/htm/dist/htm.mjs': 'vendor/htm.mjs',
-};
+const styles = ['shared/style.css', 'shared/detail.css'];
 rmSync('dist', { recursive: true, force: true });
-mkdirSync('dist/vendor', { recursive: true });
-cpSync('src', 'dist/src', { recursive: true });
-cpSync('shared', 'dist/shared', { recursive: true, dereference: true, filter: (p) => !p.endsWith('.test.js') && !p.endsWith('fixture.js') });
-Object.entries(vendor).forEach(([from, to]) => cpSync(from, `dist/${to}`));
-const page = Object.entries(vendor).reduce(
-  (html, [from, to]) => html.replace(`./${from}`, `./${to}`),
-  readFileSync('index.html', 'utf8'),
-);
+mkdirSync('dist', { recursive: true });
+const common = { bundle: true, minify: true, legalComments: 'none', logLevel: 'warning' };
+await build({ ...common, entryPoints: ['src/main.js'], format: 'esm', target: 'es2022', outfile: 'dist/app.js' });
+await build({
+  ...common,
+  stdin: { contents: styles.map((s) => `@import "./${s}";`).join('\n'), resolveDir: '.', loader: 'css' },
+  outfile: 'dist/app.css',
+});
+const page = readFileSync('index.html', 'utf8')
+  .replace(/\s*<link rel="stylesheet" href="shared\/[^"]+">/g, '')
+  .replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, '')
+  .replace('<script type="module" src="src/main.js"></script>', '<link rel="stylesheet" href="app.css">\n  <script type="module" src="app.js"></script>');
+if (!page.includes('app.js') || page.includes('importmap') || page.includes('shared/')) throw new Error('index.html changed shape');
 writeFileSync('dist/index.html', page);

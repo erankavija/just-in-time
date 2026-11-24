@@ -7,7 +7,7 @@ stacks. The design is `dev/tasks/webui-2.md`; the results are in
 | Directory | Contents |
 |---|---|
 | `shared/` | Stack-neutral view models, layout, URL state, API reads, and CSS, as JSDoc-typed ES modules. Both stacks import them unchanged. |
-| `preact/` | Preact + htm views. No build step in development; `build` copies the page, sources, and vendored runtime into `dist/`. |
+| `preact/` | Preact + htm views. No build step in development; `build` bundles and minifies the sources, runtime, and stylesheets into `dist/` with esbuild. |
 | `ts/` | Plain TypeScript views rendered as escaped HTML strings, with no runtime dependencies. `build` bundles with esbuild. |
 | `measure/` | Headless-Chromium scripts for the card threshold, timings, screenshots, and size metrics, plus the size budget test. |
 
@@ -42,7 +42,7 @@ Run each command in `web-poc/preact` and in `web-poc/ts` after `npm ci`:
 |---|---|
 | `npm run lint` | Biome lint of sources, shared modules, and tests, then `tsc` type checking (JSDoc for `shared/` and Preact). |
 | `npm test` | `node --test`: the shared model suite and the stack's view tests. |
-| `npm run build` | Writes `dist/`, the shipped files. |
+| `npm run build` | Writes `dist/`, the shipped files: an esbuild bundle in both stacks. |
 
 Measurements, after both builds, in `web-poc/measure` after `npm ci`, with a
 server per store and the static server above:

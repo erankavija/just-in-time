@@ -46,7 +46,7 @@ the readability measurements apply to both.
 | | Preact + htm | Plain TypeScript | Current `web/` |
 |---|---|---|---|
 | Runtime dependencies (transitive) | 2 (`preact`, `htm`) | 0 | 16 direct, 289 transitive |
-| Dev dependencies (direct) | 3 (Biome, TypeScript, preact-render-to-string) | 3 (Biome, TypeScript, esbuild) | — |
+| Dev dependencies (direct) | 4 (Biome, TypeScript, preact-render-to-string, esbuild for the release bundle) | 3 (Biome, TypeScript, esbuild) | — |
 | Shipped files | 19 | 3 | 7 eager assets |
 | Shipped bytes | 93.9 KB | 36.8 KB | 1079 KB eager JS + CSS |
 | Shipped gzip bytes | 34.5 KB | 13.1 KB | 335 KB |
@@ -55,7 +55,8 @@ Preact ships its sources unminified, one file per module. Bundling and
 minifying the same sources with esbuild gives 42.9 KB raw and 16.5 KB gzip.
 The 34.5 KB is the cost of having no build step. After the phone layout and
 the markdown descriptions (see below), the Preact stack ships 107.1 KB, or
-39.0 KB gzip.
+39.0 KB gzip. With the release bundle (see the last section), it ships 3
+files: 73.6 KB, or 26.4 KB gzip.
 
 ### Lines per view
 
@@ -176,16 +177,17 @@ lane.
 
 ## Recommendation
 
-Use **Preact + htm without a build step**:
+Use **Preact + htm without a build step in development**:
 
 - vendored ESM files behind an import map;
+- an esbuild bundle for release, the files `dist/` ships;
 - JSDoc types checked by `tsc --checkJs`;
 - view models and layout as plain modules, as in `shared/`.
 
-Ship the files as they are. The 53.8 KB gzip is within the budget below, and
-skipping a bundler keeps the "read one module, copy its shape" loop intact. If
-size ever matters, an esbuild bundle of the same sources gives 16.5 KB without
-any source change.
+Development runs the sources as they are, which keeps the "read one module,
+copy its shape" loop intact. The owner chose to bundle for release and keep
+the 60 KB bound: the release bundle ships 26.4 KB gzip, and the same sources
+unbundled would ship 53.8 KB.
 
 ## The "hackable" bound
 
@@ -198,7 +200,7 @@ stack. The rebuild keeps the test and its numbers.
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 81 |
 | Lines in the app shell | ≤ 160 | 101 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files | ≤ 60 KB | 53.8 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) | ≤ 60 KB | 26.4 KB |
 
 The rebuild adds two structural checks:
 
@@ -518,6 +520,29 @@ esbuild bundle of the same sources would ship 22.8 KB of JavaScript plus
 3.9 KB of CSS, gzip: about half. If the
 rebuild keeps the bound, it either bundles for release or raises the bound
 with that reason.
+
+## Release bundle (Preact stack)
+
+The owner chose to bundle for release and keep the 60 KB bound.
+
+- **Development is unchanged.** `preact/index.html` runs `src/` and `shared/`
+  through its import map, with no build step.
+- **`npm run build` bundles.** esbuild 0.28.2, a new dev dependency, bundles
+  and minifies `src/main.js` and the vendored runtime into `dist/app.js`, and
+  both stylesheets into `dist/app.css`. `dist/index.html` is the development
+  page without the import map, linking the two files. The build fails if the
+  page changes shape so that the rewrite misses.
+- **No source changed.** Runtime dependencies stay at 2.
+
+| Shipped from `dist/` | Files | Bytes | Gzip |
+|---|---|---|---|
+| Unbundled copy (before) | 33 | 142.9 KB | 53.8 KB |
+| Release bundle | 3 | 73.6 KB | 26.4 KB |
+
+The bundle is 22.8 KB of JavaScript and 3.4 KB of CSS, gzip, plus the page.
+`budget.test.mjs` measures `dist/` as before, so the bound now applies to the
+bundle, with 33.6 KB of headroom. `responsive.mjs` passes 48 of 48 cases on
+each data set against the bundled page.
 
 ## Screenshots
 
