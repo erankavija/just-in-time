@@ -12,15 +12,17 @@
  * @property {number|undefined} limit  Measurement only: keep the first `limit` open issues.
  * @property {number|null} from  Start of the time range shown, epoch ms.
  * @property {number|null} to  End of the time range shown, epoch ms.
- * @property {string|null} id  The container shown by the container view.
+ * @property {string|null} id  The container or issue shown, or the item address on the item page.
  * @property {string|null} sel  The selected issue (container and graph views).
  * @property {string|null} path  The open document's repository-relative path.
  * @property {'time'|'artifacts'|'overview'|null} tab  The container view's tab; null picks the default.
+ * @property {string|null} kind  The Project screen's tab: an item kind, `hierarchy`, or `namespaces`; null picks the default.
+ * @property {string} q  The Project screen's item search.
  * @property {string} frag  The open document's fragment, kept as the URL hash.
  */
-/** @typedef {'timeline'|'container'|'graph'|'doc'|'issue'} View */
+/** @typedef {'timeline'|'container'|'graph'|'doc'|'issue'|'project'|'item'} View */
 
-export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'doc', 'issue']);
+export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'doc', 'issue', 'project', 'item']);
 
 /** Cards up to this many open issues; measured in web-poc/REPORT.md. */
 export const DEFAULT_THRESHOLD = 40;
@@ -56,6 +58,8 @@ export function readParams(search, hash = '') {
     sel: q.get('sel'),
     path: q.get('path'),
     tab: /** @type {Params['tab']} */ (['time', 'artifacts', 'overview'].find((t) => t === q.get('tab')) ?? null),
+    kind: q.get('kind'),
+    q: q.get('q') ?? '',
     frag: decodeURIComponent(hash.replace(/^#/, '')),
   };
 }
@@ -77,6 +81,8 @@ export function writeParams(p) {
   if (p.sel) q.set('sel', p.sel);
   if (p.path) q.set('path', p.path);
   if (p.tab) q.set('tab', p.tab);
+  if (p.kind) q.set('kind', p.kind);
+  if (p.q) q.set('q', p.q);
   return `?${q.toString()}${p.frag ? `#${encodeURIComponent(p.frag)}` : ''}`;
 }
 

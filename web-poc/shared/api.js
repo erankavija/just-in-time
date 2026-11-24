@@ -32,6 +32,38 @@ async function getJson(url) {
 export const loadGateRuns = (origin, issueId) =>
   getJson(`${origin}/api/issues/${encodeURIComponent(issueId)}/gate-runs`);
 
+/**
+ * The Project screen's configuration reads: item kinds, gates, and namespaces.
+ * @param {string} origin
+ * @returns {Promise<{kinds: import('./project.js').ItemKind[], gates: import('./project.js').GateDefinition[],
+ *   namespaces: Record<string, {description: string, unique: boolean}>}>}
+ */
+export async function loadProject(origin) {
+  const [kinds, gates, namespaces] = await Promise.all([
+    getJson(`${origin}/api/config/item-kinds`),
+    getJson(`${origin}/api/gates`),
+    getJson(`${origin}/api/config/namespaces`),
+  ]);
+  return { kinds, gates, namespaces: namespaces.namespaces };
+}
+
+/**
+ * Every item of `kind` (every kind when empty), or with `q` the items matching it.
+ * @param {string} origin @param {string} kind @param {string} [q]
+ * @returns {Promise<{count: number, items: import('./project.js').Item[]}>}
+ */
+export function loadItems(origin, kind, q) {
+  const query = new URLSearchParams(Object.entries({ q, kind }).filter((e) => Boolean(e[1])).map(([k, v]) => [k, String(v)]));
+  return getJson(`${origin}/api/items${q ? '/search' : ''}?${query}`);
+}
+
+/**
+ * The item an engine address resolves to.
+ * @param {string} origin @param {string} address
+ * @returns {Promise<{item: import('./project.js').Item, issue_full_id: string|null, issue_title: string|null}>}
+ */
+export const showItem = (origin, address) => getJson(`${origin}/api/items/show?${new URLSearchParams({ id: address })}`);
+
 /** @param {string} origin @returns {Promise<Snapshot>} */
 export async function loadSnapshot(origin) {
   const [graph, hierarchy, health, issues] = await Promise.all([

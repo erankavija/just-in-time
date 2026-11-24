@@ -1,5 +1,5 @@
 // Issue detail pane, the one every view shows: status line, description,
-// documents, dependencies, gates, then times and labels collapsed.
+// documents, dependencies, gates, then declared items, times, and labels collapsed.
 
 import { h } from 'preact';
 import htm from 'htm';
@@ -8,6 +8,7 @@ import { cardRoute } from '../shared/routes.js';
 import { DocRow } from './artifacts-view.js';
 import { CopyButton } from './copy-button.js';
 import { Gates } from './gates-view.js';
+import { IssueItems } from './item-view.js';
 import { Markdown } from './markdown-view.js';
 
 const html = htm.bind(h);
@@ -40,6 +41,7 @@ export function IssueDetail({ detail, update, api }) {
     ${list({ title: 'Depends on', items: detail.dependsOn })}
     ${list({ title: 'Unblocks', items: detail.unblocks })}
     <${Gates} key=${r.id} rec=${r} api=${api} />
+    <${IssueItems} key=${`items-${r.id}`} shortId=${r.short_id} api=${api} update=${update} />
     <details>
       <summary>Time and labels</summary>
       <div class="ev">${detail.events.map((e) => html`<span class="mono muted">${formatTime(e.at)}</span><span>${e.text}</span>`)}</div>

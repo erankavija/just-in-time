@@ -1,5 +1,5 @@
 // App shell: loads the snapshot once, keeps view state in the URL, routes to
-// one of the three views, and offers a manual refresh.
+// one of the views, and offers a manual refresh.
 
 import { h, render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -15,6 +15,8 @@ import { ContainerView } from './container-view.js';
 import { DocView } from './doc-view.js';
 import { GraphView } from './graph-view.js';
 import { IssueView } from './issue-view.js';
+import { ItemView } from './item-view.js';
+import { ProjectView } from './project-view.js';
 import { TimelineView } from './timeline-view.js';
 
 const html = htm.bind(h);
@@ -69,17 +71,17 @@ function App() {
   const timeline = params.view === 'timeline' && ready ? prepareTimeline(snapshot, params, size) : null;
   const container = params.view === 'container' && ready ? prepareContainer(snapshot, params, size) : null;
   const grouping = graph ?? timeline;
-  /** @param {'timeline'|'graph'} view @param {string} label */
-  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'issue'].includes(params.view)) ? 'on' : ''}
+  /** @param {'timeline'|'graph'|'project'} view @param {string} label */
+  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
     onClick=${(/** @type {Event} */ e) => {
       e.preventDefault();
-      update({ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set() });
+      update({ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set(), kind: null, q: '' });
     }}>${label}</a>`;
   return html`
     <div class="app">
       <div class="bar">
         <h1>${snapshot.project}</h1>
-        <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}</nav>
+        <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}${tab('project', 'Project')}</nav>
         ${graph && html`<span class="muted">${graph.work.issues.length} open · ${graph.scene.mode}</span>`}
         ${grouping && grouping.levels.length > 0 && html`<${LevelSelect} view=${grouping} update=${update} />`}
         ${graph && [...params.expanded].map((key) => html`<button type="button" key=${key} class="chip" onClick=${() => update(cardRoute.group(key, params.expanded))}>${chipLabel(key)} ×</button>`)}
@@ -92,6 +94,8 @@ function App() {
         ${params.view === 'issue' && html`<div class="view"><${IssueView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${timeline && html`<div class="view"><${TimelineView} view=${timeline} update=${update} /></div>`}
         ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} api=${params.api} snapshot=${snapshot} /></div>`}
+        ${params.view === 'project' && html`<div class="view"><${ProjectView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
+        ${params.view === 'item' && html`<div class="view"><${ItemView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
         ${params.view === 'doc' && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'container' && ready && !container && html`<div class="message">No issue ${params.id ?? ''}.</div>`}
       </div>

@@ -30,6 +30,7 @@ const HOUR = 3_600_000;
  * @property {string[]} [gates]  Required gate keys.
  * @property {Record<string, string>} [gateStatus]  Recorded status per gate key.
  * @property {import('./documents.js').DocumentEntry[]} [docs]
+ * @property {string[]} [labels]
  */
 
 /** @param {number|null|undefined} h */
@@ -50,7 +51,7 @@ export function makeSnapshot(specs) {
     state: s.state ?? 'ready',
     priority: 'normal',
     assignee: null,
-    labels: [],
+    labels: s.labels ?? [],
     blocked: false,
     type: s.type ?? 'leaf',
     parent: s.parent ? full(s.parent) : null,
@@ -65,7 +66,7 @@ export function makeSnapshot(specs) {
     state: s.state ?? 'ready',
     priority: 'normal',
     assignee: null,
-    labels: [],
+    labels: s.labels ?? [],
     description: '',
     created_at: /** @type {string} */ (at(s.created ?? 1000)),
     first_ready_at: at(s.ready),

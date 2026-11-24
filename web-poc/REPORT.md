@@ -198,9 +198,9 @@ stack. The rebuild keeps the test and its numbers.
 |---|---|---|
 | Runtime dependencies, transitive | ≤ 2 | 2 |
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 81 |
-| Lines in the app shell | ≤ 160 | 101 |
+| Lines in the app shell | ≤ 160 | 105 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) | ≤ 60 KB | 26.4 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) | ≤ 60 KB | 29.1 KB |
 
 The rebuild adds two structural checks:
 
@@ -541,7 +541,7 @@ The owner chose to bundle for release and keep the 60 KB bound.
 
 The bundle is 22.8 KB of JavaScript and 3.4 KB of CSS, gzip, plus the page.
 `budget.test.mjs` measures `dist/` as before, so the bound now applies to the
-bundle, with 33.6 KB of headroom. `responsive.mjs` passes 48 of 48 cases on
+bundle, with 33.6 KB of headroom at this commit. `responsive.mjs` passes 48 of 48 cases on
 each data set against the bundled page.
 
 ## Item routes (server)
@@ -577,6 +577,63 @@ Gaps in the core, recorded and left unfixed:
 - **No read lists the issues that link to an item.** The viewer derives them
   from labels in the snapshot (see the Project screen below), which is
   tracker semantics in the viewer (`@/inv/one-computation`).
+
+## Project screen (Preact stack)
+
+`?view=project` shows the store's declared vocabulary; `?view=item&id=<address>`
+shows one declared item. Everything named comes from the store's
+configuration: kinds from `[item_kinds]`, levels from the hierarchy, and
+namespaces from the namespace registry.
+
+- **Kind tabs.** One tab per declared kind: project kinds first, then issue
+  kinds, each in name order. Without a `kind` parameter the first project kind
+  opens. A project kind lists all its items. An issue kind lists nothing until
+  searched, because this repository holds 7,086 requirements. Lists stop at
+  200 entries and say how many there were.
+- **Search.** The search box searches the open kind through
+  `/api/items/search`, and the query is kept in the URL (`q`).
+- **Item page.** It shows the address with a copy control (the engine's
+  canonical form), the text as markdown, and the source: the owning issue,
+  linked, or the kind's source file with its source of truth. It also shows
+  registry `links`, when present, and the issues that link to the item.
+  - A linking issue carries a label `<ns>:<address>`, where `<ns>` is one of
+    the kind's link namespaces and the address names the item. Aliases are
+    resolved, and an issue-scope address matches on a short-id prefix.
+  - The engine's two-segment sugar is not matched.
+- **Gate items.** When an item's kind reads a file named `gates.toml` (the
+  gate registry, `@/charter/D-2`) and its self-id is a declared gate key, the
+  page shows the gate's title, stage, mode, and checker from `/api/gates`. It
+  also shows how many issues require the gate. Issues link to gates through
+  `gates_required`, not labels, so "Linked from" is empty for gates.
+- **From an issue.** The issue detail has a collapsed "Declared items"
+  section. On first open it reads `/api/items/search?q=<short-id>` and keeps
+  the items whose scope is that issue.
+- **Reference panels.** The Hierarchy tab lists levels with their types and
+  marks strategic types. The Namespaces tab lists each namespace's
+  description, its uniqueness, and the kinds that link through it.
+
+What the item page cannot show, because the core does not serve it (see
+"Item routes" above):
+
+- the item's exact source text, or its line in the source file;
+- a registry entry's other fields, such as an invariant's own kind or its
+  enforcer;
+- the issues linking to an item, as the core computes them. The viewer
+  matches labels itself, and a gate is tied to its registry by file name. A
+  core read for an item's backlinks and its typed registry record would
+  remove both.
+
+Checks:
+
+- 7 shared tests cover kind order and default, address parsing (aliases,
+  scopes, sugar), linking issues, the gate match, required-by, hierarchy
+  levels, and the list cap. A view test checks that an item row links its page
+  and copies the canonical address.
+- `responsive.mjs` adds the Project screen, both reference panels, and an item
+  page: 72 of 72 cases pass on each data set.
+- Budget: the release bundle ships 82.9 KB, or 29.1 KB gzip. The new screens
+  are 66 lines (`project-view.js`) and 72 lines (`item-view.js`), and
+  `shared/project.js` is 44 lines.
 
 ## Screenshots
 

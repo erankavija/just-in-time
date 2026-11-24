@@ -1,5 +1,6 @@
 // Phone and foldable check: every view, the Artifacts and Overview tabs, a
-// graph selection, an issue page, and a document at
+// graph selection, an issue page, a document, the Project screen's panels, and
+// an item page at
 // outer-screen (360–412 px) and
 // inner-screen (700–800 px) widths under mobile emulation (device scale
 // factor 3, touch). Prints one JSON line per (width, view) and exits non-zero
@@ -26,16 +27,20 @@ for (const [width, height] of SIZES) {
   await settle(tab);
   // The container view shows the container with the most children; the
   // document view, the first markdown document.
-  const { id, doc, open } = await tab.evaluate(async () => {
+  const { id, doc, open, item } = await tab.evaluate(async () => {
     const api = new URLSearchParams(location.search).get('api') ?? '';
     const graph = await fetch(`${api}/api/graph`).then((x) => x.json());
     const issues = await fetch(`${api}/api/issues`).then((x) => x.json());
     const counts = new Map();
     graph.nodes.forEach((n) => n.parent && counts.set(n.parent, (counts.get(n.parent) ?? 0) + 1));
     const withDoc = issues.find((i) => i.documents?.some((d) => d.path.endsWith('.md')));
+    const kinds = await fetch(`${api}/api/config/item-kinds`).then((x) => x.json());
+    const kind = kinds.find((k) => k.scope === 'project') ?? kinds[0];
+    const items = kind ? await fetch(`${api}/api/items?kind=${kind.name}`).then((x) => x.json()) : { items: [] };
     const open = graph.nodes.find((n) => ['ready', 'backlog', 'in_progress', 'gated'].includes(n.state));
     return {
       open: open?.id ?? '',
+      item: items.items[0]?.qualified_id ?? '',
       id: [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
       doc: withDoc ? { id: withDoc.short_id, path: withDoc.documents.find((d) => d.path.endsWith('.md')).path } : null,
     };
@@ -49,6 +54,10 @@ for (const [width, height] of SIZES) {
     overview: { view: 'container', id, tab: 'overview' },
     artifacts: { view: 'container', id, tab: 'artifacts' },
     ...(doc ? { doc: { view: 'doc', ...doc } } : {}),
+    project: { view: 'project' },
+    hierarchy: { view: 'project', kind: 'hierarchy' },
+    namespaces: { view: 'project', kind: 'namespaces' },
+    ...(item ? { item: { view: 'item', id: item } } : {}),
   };
   for (const [view, query] of Object.entries(VIEWS)) {
     const seq = await tab.evaluate(() => Number(document.body.dataset.renderSeq));
@@ -60,14 +69,16 @@ for (const [width, height] of SIZES) {
       { query, api },
     );
     await settle(tab, seq);
-    await tab.waitForFunction(() => !document.querySelector('.docview')?.textContent?.includes('Loading…'));
+    await tab.waitForFunction(
+      () => !document.querySelector('.docview')?.textContent?.includes('Loading…') && !document.querySelector('.loading'),
+    );
     const result = await tab.evaluate(() => {
       const w = innerWidth;
       const inside = (/** @type {Element} */ el) => el.getBoundingClientRect().right <= w + 0.5;
-      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow')]
+      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td')]
         .map((el) => parseFloat(getComputedStyle(el).fontSize));
       const main = document.querySelector('.split > .main');
-      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button')].map((el) => el.getBoundingClientRect().height);
+      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input')].map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
         headerInside: [...document.querySelectorAll('.bar > *')].every(inside),

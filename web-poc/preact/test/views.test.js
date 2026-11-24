@@ -132,3 +132,11 @@ test('test_csv_renderer_draws_data_rows_without_comment_lines_and_marks_the_frag
   assert.ok(!html.includes('note') && !html.includes('skip'));
   assert.ok(/<tr id="row-2" class="hit">/.test(html));
 });
+
+test('test_ItemRow_links_the_item_page_and_copies_the_canonical_address', async () => {
+  const { ItemRow } = await import('../src/project-view.js');
+  const item = { kind: 'k', scope: '@', self_id: 'X-1', qualified_id: '@/k/X-1', text: 'Text' };
+  const html = renderToString(h(ItemRow, { item, update: noop }));
+  assert.match(html, /href="\?view=item&amp;id=%40%2Fk%2FX-1"/);
+  assert.match(html, /<button type="button" class="copy " title="Copy @\/k\/X-1"/);
+});
