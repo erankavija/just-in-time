@@ -273,7 +273,8 @@ a view or a renderer.
    the membership label (such as `epic:separate-store`) cannot be identified.
 3. **`/api/issues` excludes archived issues and `/api/graph` includes them**
    (2049 against 1998 here, 1451 against 1437 in gf2). A join by id leaves
-   archived graph nodes without records.
+   archived graph nodes without records. The PoC now also reads
+   `/api/issues?state=archived` (see "Archived issues" below).
 4. **`/api/issues` is the only source of timestamps, and it is heavy:**
    6.2 MB here and 4.7 MB in gf2, because it carries every description.
    `/api/graph` is 1.39 MB and 0.91 MB. The time views need 4 timestamps and
@@ -634,6 +635,46 @@ Checks:
 - Budget: the release bundle ships 82.9 KB, or 29.1 KB gzip. The new screens
   are 66 lines (`project-view.js`) and 72 lines (`item-view.js`), and
   `shared/project.js` is 44 lines.
+
+## Archived issues (Preact stack)
+
+The viewer now shows archived issues. `/api/graph` already held their nodes,
+and their children (done or rejected) were already in the records. What was
+missing was the archived issues' own records, which `/api/issues` leaves out
+by default. Without them, an archived container opened with an empty
+Overview, its own documents were missing from Artifacts, and its documents
+did not open.
+
+- **Shape.** The snapshot load reads `/api/issues?state=archived` beside
+  `/api/issues`: one more request to an existing route, with no server change.
+  No switch was added. Archived issues are terminal like done ones, and the
+  views already treat terminal issues by their timestamps. The rebuild's
+  snapshot read (see "Proposed shape" in the draft) covers every issue and
+  removes the second request.
+- **Reaching them.** An archived container is a timeline lane once the range
+  covers its closing date, and the lane opens its container view. Its Overview
+  shows the issue detail with the state `archived`. It opens on Artifacts when
+  it has documents.
+- **HTML decks.** A deck opens full-width in the sandboxed frame. The server
+  injects a `<base href>` under `/api/raw/`, so sibling stylesheets and
+  `../figures/*.svg` resolve. The server needed no change for this.
+
+Checks, on gf2 as numbers only:
+
+- **Data.** 14 archived issues, all with children, 8 of them with documents.
+  The 8 hold 9 HTML files.
+- **Decks.** For each of the 8, the container view opens on Artifacts, the
+  Overview shows `archived`, and the first HTML deck renders 1,400 px wide in
+  a 1,440 px window. Every resource it requests under `/api/raw/` answers
+  200: 2 stylesheets in each deck, plus 3 SVG figures in each of the 2 decks
+  that have them. Every SVG renders.
+- **Reachability.** At the default level, all 14 archived containers are
+  lanes over the full time range, and 6 within the default range.
+- **Tests.** A shared test feeds `loadSnapshot` a fake read and checks that an
+  archived container's record arrives, and that its container view opens on
+  Artifacts with an archived Overview.
+- **Layout.** `responsive.mjs` passes 72 of 72 cases on this repository and on
+  gf2. The release bundle ships 29.1 KB gzip.
 
 ## Screenshots
 

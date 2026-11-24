@@ -1,6 +1,7 @@
-// The reads the three views need, loaded once per refresh. The
-// change stream is not read: the server's watcher counts its own reads as
-// changes, so subscribing would refetch in a loop.
+// The reads the views need: the snapshot, loaded once per refresh, and
+// per-issue and configuration reads on demand. The change stream is not read:
+// the server's watcher counts its own reads as changes, so subscribing would
+// refetch in a loop.
 
 /** @typedef {import('./model.js').GraphData} GraphData */
 /** @typedef {import('./model.js').Hierarchy} Hierarchy */
@@ -64,15 +65,22 @@ export function loadItems(origin, kind, q) {
  */
 export const showItem = (origin, address) => getJson(`${origin}/api/items/show?${new URLSearchParams({ id: address })}`);
 
-/** @param {string} origin @returns {Promise<Snapshot>} */
-export async function loadSnapshot(origin) {
-  const [graph, hierarchy, health, issues] = await Promise.all([
-    getJson(`${origin}/api/graph`),
-    getJson(`${origin}/api/config/hierarchy`),
-    getJson(`${origin}/api/health`),
-    getJson(`${origin}/api/issues`),
+/**
+ * The snapshot reads. `/api/issues` leaves archived issues out by default, so
+ * their records are read separately; the graph already holds their nodes.
+ * @param {string} origin
+ * @param {(url: string) => Promise<any>} [get]  The JSON read; tests pass a fake.
+ * @returns {Promise<Snapshot>}
+ */
+export async function loadSnapshot(origin, get = getJson) {
+  const [graph, hierarchy, health, issues, archived] = await Promise.all([
+    get(`${origin}/api/graph`),
+    get(`${origin}/api/config/hierarchy`),
+    get(`${origin}/api/health`),
+    get(`${origin}/api/issues`),
+    get(`${origin}/api/issues?state=archived`),
   ]);
-  return toSnapshot(graph, hierarchy, health.project_name, issues, Date.now());
+  return toSnapshot(graph, hierarchy, health.project_name, [...issues, ...archived], Date.now());
 }
 
 /**
