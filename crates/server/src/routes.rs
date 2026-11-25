@@ -23,7 +23,7 @@ use jit::domain::{Issue, Priority, State as IssueState};
 use jit::errors::InvalidArgumentError;
 use jit::graph::hierarchy::NodeHierarchy;
 use jit::output::failure::classify;
-use jit::output::{ErrorCode, GateRunSummary};
+use jit::output::{ErrorCode, GateRunSummary, JsonError};
 use jit::search::{SearchOptions, SearchResult};
 use jit::storage::{IssueStore, RepositoryStateStore};
 
@@ -65,24 +65,36 @@ fn status_of(code: ErrorCode) -> StatusCode {
     }
 }
 
-/// The status of `error`, projected from the library's classification.
-fn status_of_failure(error: &anyhow::Error) -> StatusCode {
-    status_of(classify(error).error.code)
+/// A failed request's classification: answered with the status its code maps
+/// to and a body serialized as the CLI's `--json` error envelope.
+#[derive(Debug)]
+struct ApiFailure(JsonError);
+
+impl ApiFailure {
+    fn status(&self) -> StatusCode {
+        status_of(self.0.error.code)
+    }
 }
 
-/// Log `error` and report it with the status its classification maps to.
-fn reject(error: impl Into<anyhow::Error>) -> StatusCode {
+impl IntoResponse for ApiFailure {
+    fn into_response(self) -> Response {
+        (self.status(), Json(self.0)).into_response()
+    }
+}
+
+/// Log `error` and classify it as the request's failure.
+fn reject(error: impl Into<anyhow::Error>) -> ApiFailure {
     let error = error.into();
-    let status = status_of_failure(&error);
-    tracing::warn!(%status, "request failed: {error:#}");
-    status
+    let failure = ApiFailure(classify(&error));
+    tracing::warn!(status = %failure.status(), "request failed: {error:#}");
+    failure
 }
 
 /// Run synchronous executor work outside Tokio's async workers.
 async fn execute_blocking<S, T>(
     state: &AppState<S>,
     work: impl FnOnce(&CommandExecutor<S>) -> anyhow::Result<T> + Send + 'static,
-) -> Result<T, StatusCode>
+) -> Result<T, ApiFailure>
 where
     S: IssueStore + RepositoryStateStore + Send + Sync + 'static,
     T: Send + 'static,
@@ -95,7 +107,7 @@ where
 }
 
 /// Declares an extractor that reports a malformed request through [`reject`],
-/// so the rejection takes its status from the classification like any failure.
+/// so the rejection answers with its classification like any failure.
 macro_rules! classified_extractor {
     ($name:ident, $extractor:ident) => {
         struct $name<T>(T);
@@ -107,9 +119,9 @@ macro_rules! classified_extractor {
             <axum::extract::$extractor<T> as FromRequestParts<S>>::Rejection: std::fmt::Display,
             S: Send + Sync,
         {
-            type Rejection = StatusCode;
+            type Rejection = ApiFailure;
 
-            async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, StatusCode> {
+            async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiFailure> {
                 axum::extract::$extractor::<T>::from_request_parts(parts, state)
                     .await
                     .map(|axum::extract::$extractor(value)| Self(value))
@@ -175,7 +187,7 @@ struct Snapshot {
 
 async fn capture_snapshot<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     state: &AppState<S>,
-) -> Result<Arc<Snapshot>, StatusCode> {
+) -> Result<Arc<Snapshot>, ApiFailure> {
     state
         .capture_cache
         .captures
@@ -309,7 +321,7 @@ struct IssueListQuery {
 async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
     Query(query): Query<IssueListQuery>,
-) -> Result<Json<Vec<IssueResponse>>, StatusCode> {
+) -> Result<Json<Vec<IssueResponse>>, ApiFailure> {
     let snapshot = capture_snapshot(&state).await?;
     let issues = jit::domain::queries::query_listing(
         &snapshot.issues,
@@ -341,7 +353,7 @@ fn resolve_issue_path_id<S: IssueStore + RepositoryStateStore>(
 async fn get_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path(id): Path<String>,
     RequestState(state): RequestState<S>,
-) -> Result<Json<IssueResponse>, StatusCode> {
+) -> Result<Json<IssueResponse>, ApiFailure> {
     execute_blocking(&state, move |executor| {
         let id = resolve_issue_path_id(executor, &id)?;
         let issue = executor.issues().show_issue(&id)?;
@@ -413,7 +425,7 @@ pub struct GraphEdge {
 /// root; a dependency cycle is reported as its conflict status.
 async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
-) -> Result<Json<GraphData>, StatusCode> {
+) -> Result<Json<GraphData>, ApiFailure> {
     let snapshot = capture_snapshot(&state).await?;
     let graph = snapshot
         .graph
@@ -502,7 +514,7 @@ pub struct SearchResponse {
 async fn search_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Query(params): Query<SearchQuery>,
     RequestState(state): RequestState<S>,
-) -> Result<Json<SearchResponse>, StatusCode> {
+) -> Result<Json<SearchResponse>, ApiFailure> {
     execute_blocking(&state, move |executor| {
         let start = std::time::Instant::now();
 
@@ -620,7 +632,7 @@ struct DocumentByPathQuery {
 async fn get_document_by_path<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Query(query): Query<DocumentByPathQuery>,
     RequestState(state): RequestState<S>,
-) -> Result<Json<DocumentContentResponse>, StatusCode> {
+) -> Result<Json<DocumentContentResponse>, ApiFailure> {
     execute_blocking(&state, move |executor| {
         let (bytes, commit_hash) = executor
             .documents()
@@ -823,7 +835,7 @@ async fn get_document_content<S: IssueStore + RepositoryStateStore + Send + Sync
     Path((id, path)): Path<(String, String)>,
     Query(query): Query<DocumentContentQuery>,
     RequestState(state): RequestState<S>,
-) -> Result<Json<DocumentContentResponse>, StatusCode> {
+) -> Result<Json<DocumentContentResponse>, ApiFailure> {
     let reading = execute_blocking(&state, {
         let path = path.clone();
         move |executor| {
@@ -874,7 +886,7 @@ async fn get_document_raw<S: IssueStore + RepositoryStateStore + Send + Sync + '
     Path((id, path)): Path<(String, String)>,
     Query(query): Query<DocumentContentQuery>,
     RequestState(state): RequestState<S>,
-) -> Result<Response<Body>, StatusCode> {
+) -> Result<Response<Body>, ApiFailure> {
     let reading = execute_blocking(&state, {
         let path = path.clone();
         move |executor| {
@@ -905,7 +917,7 @@ async fn get_document_raw<S: IssueStore + RepositoryStateStore + Send + Sync + '
 async fn get_document_raw_by_path<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Query(query): Query<DocumentByPathQuery>,
     RequestState(state): RequestState<S>,
-) -> Result<Response<Body>, StatusCode> {
+) -> Result<Response<Body>, ApiFailure> {
     let (bytes, _commit_hash) = execute_blocking(&state, {
         let path = query.path.clone();
         move |executor| {
@@ -935,7 +947,7 @@ async fn get_raw_wildcard<S: IssueStore + RepositoryStateStore + Send + Sync + '
     Path(path): Path<String>,
     Query(query): Query<DocumentContentQuery>,
     RequestState(state): RequestState<S>,
-) -> Result<Response<Body>, StatusCode> {
+) -> Result<Response<Body>, ApiFailure> {
     let (bytes, _commit_hash) = execute_blocking(&state, {
         let path = path.clone();
         move |executor| {
@@ -969,7 +981,7 @@ struct CommitInfoResponse {
 async fn get_document_history<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path((id, path)): Path<(String, String)>,
     RequestState(state): RequestState<S>,
-) -> Result<Json<DocumentHistoryResponse>, StatusCode> {
+) -> Result<Json<DocumentHistoryResponse>, ApiFailure> {
     let commits = execute_blocking(&state, {
         let path = path.clone();
         move |executor| {
@@ -998,7 +1010,7 @@ async fn get_document_history<S: IssueStore + RepositoryStateStore + Send + Sync
 /// List all gate definitions from the registry
 async fn list_gates<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
-) -> Result<Json<Vec<GateDefinition>>, StatusCode> {
+) -> Result<Json<Vec<GateDefinition>>, ApiFailure> {
     execute_blocking(&state, |executor| Ok(Json(executor.gates().list_gates()?))).await
 }
 
@@ -1013,7 +1025,7 @@ async fn list_gate_runs<S: IssueStore + RepositoryStateStore + Send + Sync + 'st
     Path(id): Path<String>,
     Query(params): Query<GateRunsQuery>,
     RequestState(state): RequestState<S>,
-) -> Result<Json<Vec<GateRunSummary>>, StatusCode> {
+) -> Result<Json<Vec<GateRunSummary>>, ApiFailure> {
     let runs = execute_blocking(&state, move |executor| {
         let id = resolve_issue_path_id(executor, &id)?;
         let gate_key = params
@@ -1030,7 +1042,7 @@ async fn list_gate_runs<S: IssueStore + RepositoryStateStore + Send + Sync + 'st
 async fn get_gate_run<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path((id, run_id)): Path<(String, String)>,
     RequestState(state): RequestState<S>,
-) -> Result<Json<GateRunSummary>, StatusCode> {
+) -> Result<Json<GateRunSummary>, ApiFailure> {
     execute_blocking(&state, move |executor| {
         let id = resolve_issue_path_id(executor, &id)?;
         let run_id = run_id.parse::<GateRunId>()?;
@@ -1051,7 +1063,7 @@ struct HierarchyResponse {
 /// Get type hierarchy configuration
 async fn get_hierarchy<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
-) -> Result<Json<HierarchyResponse>, StatusCode> {
+) -> Result<Json<HierarchyResponse>, ApiFailure> {
     let (namespaces, icons) = execute_blocking(&state, |executor| {
         let declarations = executor.config().captured_declarations()?;
         let icons = jit::type_icons::hierarchy_icons(declarations.config());
@@ -1084,7 +1096,7 @@ struct NamespaceInfo {
 /// Get namespace registry from configuration
 async fn get_namespaces<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
-) -> Result<Json<NamespacesResponse>, StatusCode> {
+) -> Result<Json<NamespacesResponse>, ApiFailure> {
     let label_namespaces = execute_blocking(&state, |executor| {
         Ok(executor
             .config()
@@ -1228,7 +1240,7 @@ mod tests {
             Err::<(), _>(InvalidArgumentError::new("invalid input").into())
         })
         .await;
-        assert_eq!(result, Err(StatusCode::BAD_REQUEST));
+        assert_eq!(result.unwrap_err().status(), StatusCode::BAD_REQUEST);
     }
 
     /// The status the server reports for `error`, derived from its classification.
@@ -1267,8 +1279,8 @@ mod tests {
     }
 
     #[test]
-    fn test_status_of_failure_reports_path_read_errors_by_what_they_describe() {
-        let status = |error: PathReadError| status_of_failure(&error.into());
+    fn test_reject_reports_path_read_errors_by_what_they_describe() {
+        let status = |error: PathReadError| reject(error).status();
         assert_eq!(
             status(PathReadError::NotFound("a".into())),
             StatusCode::NOT_FOUND
@@ -1370,6 +1382,34 @@ mod tests {
 
         response.assert_status(expected);
         assert_eq!(expected, StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    /// A failure's body is its classification, serialized as the CLI's
+    /// `--json` error envelope, whether a handler or an extractor refused it.
+    #[tokio::test]
+    async fn test_reject_answers_with_the_classification_as_the_body() {
+        let classification = |error: anyhow::Error| serde_json::to_value(classify(&error)).unwrap();
+
+        let (_temp, server, id, _run_id, failure) = unreadable_gate_run();
+        let server_error = server.get(&format!("/issues/{id}/gate-runs")).await;
+        assert!(server_error.status_code().is_server_error());
+        assert_eq!(
+            server_error.json::<serde_json::Value>(),
+            classification(failure)
+        );
+
+        let malformed: axum::http::Uri = "/search?q=x&limit=many".parse().unwrap();
+        let refusal = axum::extract::Query::<SearchQuery>::try_from_uri(&malformed).unwrap_err();
+        let client_error = server
+            .get(malformed.path())
+            .add_query_param("q", "x")
+            .add_query_param("limit", "many")
+            .await;
+        assert!(client_error.status_code().is_client_error());
+        assert_eq!(
+            client_error.json::<serde_json::Value>(),
+            classification(InvalidArgumentError::new(refusal.to_string()).into())
+        );
     }
 
     #[tokio::test]
@@ -2939,7 +2979,6 @@ unique = false
             response.status_code(),
             status_of_error(PathReadError::InvalidPath(String::new()))
         );
-        assert_eq!(response.text(), "");
     }
 
     /// The standalone raw endpoint applies the same ordinary-file contract.
@@ -2973,7 +3012,6 @@ unique = false
             response.status_code(),
             status_of_error(PathReadError::InvalidPath(String::new()))
         );
-        assert_eq!(response.text(), "");
     }
 
     /// Linked document content also rejects a directory as an unsafe path.
@@ -3032,7 +3070,6 @@ unique = false
             response.status_code(),
             status_of_error(PathReadError::InvalidPath(String::new()))
         );
-        assert_eq!(response.text(), "");
     }
 
     /// Every surface reporting an issue's documents reports one listing: the
@@ -3410,7 +3447,6 @@ unique = false
             response.status_code(),
             status_of_error(PathReadError::InvalidPath(String::new()))
         );
-        assert_eq!(response.text(), "");
     }
 
     #[tokio::test]
