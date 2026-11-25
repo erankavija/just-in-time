@@ -27874,3 +27874,7 @@
 {"from":"in_progress","id":"81c10f33-4ef0-48a3-990e-fc42f094d911","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T21:45:33.400702126Z","to":"done","type":"issue_state_changed"}
 {"id":"0dde8f48-b085-4767-b691-9dbc30cefb56","issue_id":"ae92b6fe-db63-411a-a232-c3b3dc76a57c","timestamp":"2026-11-22T21:45:33.400702126Z","type":"issue_completed"}
 {"from":"backlog","id":"1c0a70dd-0abe-429b-94d9-908b2a161c23","issue_id":"13c69884-dfe9-4a62-b2ef-59fa4d2f76f3","timestamp":"2026-11-23T21:38:48.601644109Z","to":"rejected","type":"issue_state_changed"}
+{"id":"5b7ab1c8-fb0b-4a03-8162-3e7465f79a72","issue_id":"dfad368d-a640-4ea1-a0a2-d145b7fe911f","priority":"normal","timestamp":"2026-11-25T21:58:36.807116440Z","title":"A caller's malformed item address reports a caller error","type":"issue_created"}
+{"id":"50f822bc-04f2-4313-b669-a350626ac61d","issue_id":"358d0841-c92d-4b7f-ae60-db04a5983ea5","priority":"normal","timestamp":"2026-11-25T21:58:36.922703907Z","title":"The server reports a JSON Lines file as text content","type":"issue_created"}
+{"id":"f16c3075-a2a6-4b0f-ae3b-7027bfd21961","issue_id":"1f16c735-8185-415a-b953-1f196c3ac5d7","priority":"normal","timestamp":"2026-11-25T21:58:37.041444653Z","title":"Server failure responses state their error code and message","type":"issue_created"}
+{"fields":["dependencies"],"id":"5a3cf271-51eb-48d1-98c6-da1540cbfd32","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-25T21:58:41.233036732Z","type":"issue_updated","updated_by":"dependency-add"}

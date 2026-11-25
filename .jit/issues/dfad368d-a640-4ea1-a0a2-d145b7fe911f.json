@@ -1,0 +1,24 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-25T21:58:36.807116440Z",
+  "dependencies": [],
+  "description": "An item address that the caller wrote wrongly fails with the catch-all error code, so the CLI reports an internal failure and the server answers 500 for a request the caller can correct.\n\n## Background\n\n`resolve_item_address` in `crates/jit/src/commands/item.rs` wraps three caller-input failures in an untyped `anyhow` message, and the library's classification reports each as `GENERIC_ERROR`:\n\n- a malformed `@` address, such as `@/nope` or `@/inv/`, where the parser's `ItemError::InvalidAddress` is wrapped in context;\n- a `<short-id>/<self-id>` address whose issue prefix is refused, such as `abc/zzz`, where the prefix error is flattened into a string. The same prefix given to an issue command reports `INVALID_ID_PREFIX`;\n- an address that names another project, such as `@other/inv/x`, where the binding failure is flattened into a string.\n\nAn unqualified input (`nope`) already reports `INVALID_ARGUMENT`, and an unknown kind (`@/nokind/x`) reports `ITEM_NOT_FOUND`. The server derives each response status from the same classification, so its item route inherits whatever code the library reports.\n\n## Success Criteria\n\n- [hard] REQ-01: Resolving a malformed `@` address reports `INVALID_ARGUMENT`.\n- [hard] REQ-02: Resolving a `<short-id>/<self-id>` address whose issue prefix is too short, unknown, or ambiguous reports the code the same prefix reports on an issue command.\n- [hard] REQ-03: Resolving a well-formed address that names another project reports `ITEM_NOT_FOUND`.\n- [hard] REQ-04: Each of these codes is decided from a typed error, and the message still names the address as the caller wrote it.\n- [hard] REQ-05: One test owns the mapping from each address failure above to its code.\n\n## Notes\n\nThe server's status mapping stays as it is: `INVALID_ARGUMENT` maps to 400 and `ITEM_NOT_FOUND` to 404.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-25T21:58:36.807116440Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "dfad368d-a640-4ea1-a0a2-d145b7fe911f",
+  "labels": [
+    "milestone:v1.0",
+    "component:core",
+    "type:bug"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "A caller's malformed item address reports a caller error",
+  "updated_at": "2026-11-25T21:58:36.807116440Z"
+}

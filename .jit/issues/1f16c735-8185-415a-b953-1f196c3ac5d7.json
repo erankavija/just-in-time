@@ -1,0 +1,24 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-25T21:58:37.041444653Z",
+  "dependencies": [],
+  "description": "Every failure the server reports has an empty body, so a client learns only the status and the reason exists only in the server log.\n\n## Background\n\nIn `crates/server/src/routes.rs`, `reject` classifies a failure through the library's `classify`, logs the message, and returns a bare `StatusCode`. `execute_blocking` and the classified extractors use `StatusCode` as their error type, so the classification's code and message are dropped at the boundary. A gate-run listing that fails on an unreadable record, for example, answers 500 with `content-length: 0`. The CLI reports the same classification as `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}` under `--json`.\n\n## Success Criteria\n\n- [hard] REQ-01: Every failure response of an API route carries a JSON body holding the code and message of the classification its status is projected from, serialized from the same type the CLI's JSON error output uses.\n- [hard] REQ-02: A request the server refuses before it reaches a handler (a malformed path, query, or body) carries the same body shape.\n- [hard] REQ-03: The status of each failure is unchanged.\n- [hard] REQ-04: One test owns the property that a failure response body equals the classification of the failure, and it covers a 4xx failure and a 5xx failure.\n- [hard] REQ-05: The server's failure body is documented where its API is described.\n\n## Notes\n\nThe message can name a path inside the repository the server was started on. The server serves that repository's files to the same client.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-25T21:58:37.041444653Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "1f16c735-8185-415a-b953-1f196c3ac5d7",
+  "labels": [
+    "milestone:v1.0",
+    "component:server",
+    "type:bug"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Server failure responses state their error code and message",
+  "updated_at": "2026-11-25T21:58:37.041444653Z"
+}
