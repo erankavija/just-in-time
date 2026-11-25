@@ -27892,3 +27892,5 @@
 {"gate_key":"code-review","id":"e33ae58b-b376-4ce0-a9b2-09d55b0242ae","issue_id":"358d0841-c92d-4b7f-ae60-db04a5983ea5","timestamp":"2026-11-25T23:06:32.452949257Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"8b35d244-02b3-4ab5-b19c-31701ca84080","issue_id":"358d0841-c92d-4b7f-ae60-db04a5983ea5","timestamp":"2026-11-25T23:06:32.633763377Z","to":"done","type":"issue_state_changed"}
 {"id":"dc909237-665a-40e8-8038-6f32f6faa379","issue_id":"358d0841-c92d-4b7f-ae60-db04a5983ea5","timestamp":"2026-11-25T23:06:32.633763377Z","type":"issue_completed"}
+{"from":"ready","id":"9cedb8c0-8609-40da-8714-281de10a1f07","issue_id":"1f16c735-8185-415a-b953-1f196c3ac5d7","timestamp":"2026-11-25T23:07:22.988435196Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:jit-exec-lead","id":"5984bff3-fc11-40dd-8ba4-978541f57e5e","issue_id":"1f16c735-8185-415a-b953-1f196c3ac5d7","timestamp":"2026-11-25T23:07:22.988435196Z","type":"issue_claimed"}
