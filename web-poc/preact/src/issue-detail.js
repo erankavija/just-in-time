@@ -10,6 +10,7 @@ import { DocList } from './artifacts-view.js';
 import { CopyButton } from './copy-button.js';
 import { Gates } from './gates-view.js';
 import { IssueItems } from './item-view.js';
+import { LabelChips } from './labels-view.js';
 import { LinkContext, Markdown } from './markdown-view.js';
 
 const html = htm.bind(h);
@@ -48,6 +49,6 @@ export function IssueDetail({ detail, update, params }) {
     <details>
       <summary>Time and labels</summary>
       <div class="ev">${detail.events.map((e) => html`<span class="mono muted">${formatTime(e.at)}</span><span>${e.text}</span>`)}</div>
-      <div class="chips mono">${r.labels.map((t) => html`<span key=${t}>${t}</span>`)}</div>
+      <${LabelChips} labels=${r.labels} />
     </details>`;
 }

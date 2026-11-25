@@ -92,7 +92,7 @@ function App() {
         <span class="muted">${snapshot.issues.length} issues</span>
         <button type="button" onClick=${refresh}>Refresh</button>
       </div>
-      <${LinkContext.Provider} value=${{ base: '', issueId: null, documents, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) }}>
+      <${LinkContext.Provider} value=${{ base: '', issueId: null, documents, api: params.api, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) }}>
       <div class="canvas" ref=${canvas}>
         ${graph && html`<div class="view"><${GraphView} view=${graph} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'issue' && html`<div class="view"><${IssueView} snapshot=${snapshot} params=${params} update=${update} /></div>`}

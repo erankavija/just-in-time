@@ -219,3 +219,14 @@ test('test_Markdown_links_resolve_through_the_link_context_and_render_code_insid
   assert.ok(html.includes('class="mdlink unresolved"'));
   assert.equal(count(html, /target="_blank"/g), 1);
 });
+
+test('test_addresses_and_link_labels_render_as_links_inside_a_link_context', async () => {
+  const { LinkContext, Markdown } = await import('../src/markdown-view.js');
+  const { LabelChips } = await import('../src/labels-view.js');
+  const env = { base: '', issueId: null, documents: new Map(), api: '', go: noop, href: (/** @type {any} */ c) => `?view=${c.view}&id=${c.id}` };
+  const md = renderToString(h(LinkContext.Provider, { value: env }, h(Markdown, { source: 'as @/charter/D-11 requires; `@/issue/ab12cd34` too.' })));
+  assert.ok(md.includes('href="?view=item&amp;id=@/charter/D-11">@/charter/D-11</a> requires'), md);
+  assert.ok(md.includes('href="?view=issue&amp;id=ab12cd34"><code>@/issue/ab12cd34</code></a>'));
+  const chips = renderToString(h(LinkContext.Provider, { value: env }, h(LabelChips, { labels: ['per:@/charter/D-11'] })));
+  assert.ok(!chips.includes('<a'), 'without the item-kind configuration no namespace links');
+});

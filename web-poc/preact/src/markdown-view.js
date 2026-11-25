@@ -49,6 +49,7 @@ function math(s) {
  * @property {(change: Partial<import('../shared/params.js').Params>) => void} go
  * @property {(change: Partial<import('../shared/params.js').Params>) => string} href
  * @property {(frag: string) => void} [select]  Selects a fragment of the holding document.
+ * @property {string} api  API origin, for the item-kind configuration labels link through.
  */
 /** Links in markdown resolve through this; without it they open their raw href in a new tab. */
 export const LinkContext = createContext(/** @type {LinkEnv|null} */ (null));
@@ -56,26 +57,45 @@ export const LinkContext = createContext(/** @type {LinkEnv|null} */ (null));
 /** @param {{span: Extract<Span, {type: 'link'}>}} props */
 function MdLink({ span }) {
   const env = useContext(LinkContext);
-  const text = inline(span.spans);
+  const text = inline(span.spans, true);
   const t = env ? resolveLink(span.href, env) : /** @type {const} */ ({ kind: 'external', href: span.href });
   if (t.kind === 'external') return html`<a class="mdlink" href=${t.href} target="_blank" rel="noopener noreferrer">${text}</a>`;
   if (t.kind === 'unresolvable' || !env) return html`<span class="mdlink unresolved" title=${`Unresolvable link: ${span.href}`}>${text}</span>`;
   const change = t.kind === 'anchor' ? null
     : t.kind === 'item' ? { view: /** @type {const} */ ('item'), id: t.address, path: null, frag: '' }
     : { view: /** @type {'doc'|'file'} */ (t.kind), id: t.kind === 'doc' ? t.issueId : null, path: t.path, frag: t.frag, sel: null };
-  const click = (/** @type {MouseEvent} */ e) => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
-    e.preventDefault();
+  const click = follow(() => {
     if (change) env.go(change);
     else if (t.kind === 'anchor') env.select ? env.select(t.frag) : document.getElementById(t.frag)?.scrollIntoView({ block: 'start' });
-  };
+  });
   return html`<a class="mdlink" href=${change ? env.href(change) : `#${t.kind === 'anchor' ? t.frag : ''}`} onClick=${click}>${text}</a>`;
 }
 
-/** @param {Span[]} spans @returns {any[]} */
-const inline = (spans) =>
+/** A click handler that runs `go` in place and leaves modified clicks to the browser. @param {() => void} go */
+const follow = (go) => (/** @type {MouseEvent} */ e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  go();
+};
+
+/**
+ * A link to an item address's page, or to the issue for `@/issue/<short-id>`;
+ * its children as they are without a link context.
+ * @param {{route: {view: 'issue'|'item', id: string}, children?: any}} props
+ */
+export function AddressLink({ route, children }) {
+  const env = useContext(LinkContext);
+  if (!env) return children;
+  const change = { view: route.view, id: route.id, sel: null, path: null, frag: '' };
+  return html`<a class="mdlink" href=${env.href(change)} onClick=${follow(() => env.go(change))}>${children}</a>`;
+}
+
+/** @param {Span[]} spans @param {boolean} [inLink]  Inside link text, where an address stays unlinked. @returns {any[]} */
+const inline = (spans, inLink = false) =>
   spans.map((s) =>
-    s.type === 'math'
+    s.type === 'address'
+      ? ((body) => (inLink ? body : h(AddressLink, { route: s.route }, body)))(s.code ? html`<code>${s.text}</code>` : s.text)
+      : s.type === 'math'
       ? math(s)
       : s.type === 'code'
       ? html`<code>${s.text}</code>`

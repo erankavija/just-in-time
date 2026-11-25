@@ -77,3 +77,50 @@ export function resolveLink(href, { base, documents, issueId }) {
   const owner = owners.find((id) => id === issueId) ?? owners[0];
   return owner ? { kind: 'doc', issueId: owner, path, frag } : { kind: 'file', path, frag };
 }
+
+// Item addresses (docs/reference/item-addresses.md; parser
+// `parse_kind_segmented_address` in crates/jit/src/domain/item.rs): `@`, an
+// optional project name, then `<kind>/<self-id>`, or
+// `issue/<short-id>/<kind>/<self-id>` with the bare `@`. Segments are
+// non-empty and hold no `:`. The core parses whole strings and never scans
+// prose, so the token boundary here is the viewer's: a segment is letters,
+// digits, `_`, `+`, `-`, and inner `.`, so trailing punctuation stays outside.
+// `@/issue/<short-id>` is not an address to the core; the viewer links it to
+// the issue. A PoC-only copy (`@/inv/one-computation`): the rebuild should get
+// resolved addresses from the core.
+const SEGMENT = '[\\p{L}\\p{N}_+-](?:[\\p{L}\\p{N}_.+-]*[\\p{L}\\p{N}_+-])?';
+/** An address candidate in prose: not inside a word, path, or e-mail. */
+export const ADDRESS_SOURCE = `(?<![\\p{L}\\p{N}_@./\\\\-])@(?:${SEGMENT})?(?:/${SEGMENT}){2,4}(?![\\p{L}\\p{N}_/-])`;
+const WHOLE = new RegExp(`^@(?:${SEGMENT})?(?:/${SEGMENT}){2,4}$`, 'u');
+
+/**
+ * Where an address opens: `@/issue/<short>` the issue, any other address its
+ * item page; null for text the grammar rejects.
+ * @param {string} text
+ * @returns {{view: 'issue'|'item', id: string}|null}
+ */
+export function addressRoute(text) {
+  if (!WHOLE.test(text)) return null;
+  const [scope, ...rest] = text.split('/');
+  if (rest[0] === 'issue') {
+    if (scope !== '@' || rest.length === 3) return null;
+    return rest.length === 2 ? { view: 'issue', id: rest[1] } : { view: 'item', id: text };
+  }
+  return rest.length === 2 ? { view: 'item', id: text } : null;
+}
+
+/**
+ * A label's link: its value when its namespace is a link namespace of a
+ * declared item kind and the value is an address (`@/…` or `<short-id>/<self-id>`).
+ * @param {string} label
+ * @param {Set<string>} linkNamespaces
+ * @returns {{namespace: string, value: string, route: {view: 'issue'|'item', id: string}}|null}
+ */
+export function labelLink(label, linkNamespaces) {
+  const colon = label.indexOf(':');
+  const namespace = label.slice(0, colon);
+  const value = label.slice(colon + 1);
+  if (colon < 1 || !linkNamespaces.has(namespace)) return null;
+  const route = value.startsWith('@') ? addressRoute(value) : /^[^/:\s]+\/[^/:\s]+$/.test(value) ? { view: /** @type {const} */ ('item'), id: value } : null;
+  return route && { namespace, value, route };
+}

@@ -197,10 +197,10 @@ stack. The rebuild keeps the test and its numbers.
 | Bound | Value | PoC today |
 |---|---|---|
 | Runtime dependencies, transitive (on-demand renderers excluded) | ≤ 2 | 2 |
-| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 92 |
+| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 99 |
 | Lines in the app shell | ≤ 160 | 110 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 35.2 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 35.8 KB |
 | On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
@@ -1007,6 +1007,65 @@ truth" table holds 11 relative links.
 - `responsive.mjs` adds a repository file: 114 of 114 cases pass on each
   data set.
 - Budget: the release bundle ships 35.2 KB gzip against the 60 KB bound.
+
+## Item addresses as links (Preact stack)
+
+No markdown link in either repository uses an `@/` href, so the `@/` link
+handling above never fired. Addresses are written as mentions: bare in prose,
+in backticks, and in labels such as `per:@/charter/D-11`. They now link.
+
+- **Grammar.** The matcher in `shared/links.js` follows
+  `docs/reference/item-addresses.md` and its normative parser,
+  `parse_kind_segmented_address` in `crates/jit/src/domain/item.rs`. An
+  address is `@`, an optional project name, and either `<kind>/<self-id>` or
+  `issue/<short-id>/<kind>/<self-id>`, the latter with the bare `@`. Each
+  segment is non-empty, and the address holds no `:`. Any other segment count
+  is no address, so `@/inv/a/b` and `@acme/issue/…` stay text.
+  - The core parses whole strings and scans no prose, so the token boundary
+    is the viewer's choice. A segment is letters, digits, `_`, `+`, `-`, and
+    inner `.`, so a trailing `.`, `,`, or `)` stays outside the link.
+  - A mention preceded by a letter, digit, `@`, `.`, `/`, or `-` is not
+    matched, so e-mail and path lookalikes stay text.
+  - The kind segment is not checked against the declared kinds, so
+    placeholders such as `@/kind/x` in prose link too. The item page then
+    shows its not-found state.
+- **Targets.** `@/issue/<short-id>` opens the issue. The core rejects that
+  shape as an address, so this is the viewer's own convention. Any other
+  address opens `?view=item&id=<address>`, whose not-found state covers an
+  address the item read does not know.
+- **Forms.** A bare address links in place. A code span that holds only an
+  address links as a whole and keeps its code styling. An address inside link
+  text stays text, so links never nest.
+- **Labels.** The issue detail's labels and an item's link fields render
+  through `LabelChips`. A label links its value when its namespace is in
+  some declared kind's `link_namespaces` (read from
+  `/api/config/item-kinds`, never named in code) and the value is an `@/…`
+  address or a `<short-id>/<self-id>` sugar address.
+- **A named exception.** The core already parses and validates addresses
+  (`jit validate` reports `dangling-item-link`). This matcher is a PoC-only
+  copy under `@/inv/one-computation`; the rebuild should get resolved
+  addresses from the core.
+
+Counts, numbers only. Across every non-archived description, the matcher
+links 407 addresses here and 550 in gf2, of 416 and 552 `@/<a>/<b>`
+candidates. The difference is shapes the grammar rejects.
+
+**Checks.**
+
+- 5 shared tests cover the matcher and label linking: bare mentions with
+  trailing punctuation, a code span with only an address versus one with
+  more, each grammar form (alias kind, issue item, `@/issue/<short-id>`, a
+  named project) and rejected shapes, e-mail and path lookalikes, and labels
+  in declared and undeclared namespaces, with the sugar form and a bare
+  self-id. A view test covers the rendered links.
+- In the browser (release build, 1440 and 412 px):
+  - On this repository's issue 053b109e, `@/charter/D-11` in the description
+    and the `per:` label each open the item page.
+  - On gf2, an `@/issue/<short-id>` mention opens that issue.
+  - In a gf2 document, 16 backticked addresses link, and the first opens its
+    item page.
+- `responsive.mjs`: 114 of 114 cases pass on each data set.
+- Budget: the release bundle ships 35.8 KB gzip against the 60 KB bound.
 
 ## Screenshots
 

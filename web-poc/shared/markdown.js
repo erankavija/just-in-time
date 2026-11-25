@@ -1,7 +1,7 @@
 // Markdown subset for issue descriptions, parsed to data so each stack renders
 // it with its own escaping: headings, paragraphs, lists, fenced code, block
 // quotes, rules, and pipe tables; inline code, **strong**, *emphasis*, links,
-// and TeX math. Raw HTML stays text. Underscore emphasis is not parsed, because
+// TeX math, and item addresses (bare, or alone in a code span). Raw HTML stays text. Underscore emphasis is not parsed, because
 // identifiers such as `gates_status` are common in descriptions.
 //
 // Math is `$$…$$` or `\[…\]` (display) and `\(…\)` or `$…$` (inline). A single
@@ -12,7 +12,8 @@
 /**
  * @typedef {{type: 'text', text: string} | {type: 'code', text: string} | {type: 'strong', text: string}
  *   | {type: 'em', text: string} | {type: 'link', text: string, href: string, spans: Span[]}
- *   | {type: 'math', text: string, display: boolean}} Span
+ *   | {type: 'math', text: string, display: boolean}
+ *   | {type: 'address', text: string, route: {view: 'issue'|'item', id: string}, code: boolean}} Span
  */
 /**
  * @typedef {{type: 'heading', level: number, spans: Span[]} | {type: 'paragraph', spans: Span[]}
@@ -20,6 +21,8 @@
  *   | {type: 'list', ordered: boolean, items: {depth: number, spans: Span[]}[]}
  *   | {type: 'table', head: Span[][], rows: Span[][][]}} Block
  */
+
+import { ADDRESS_SOURCE, addressRoute } from './links.js';
 
 const FENCE = /^\s*(```|~~~)/;
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
@@ -110,8 +113,10 @@ export function parseMarkdown(source) {
   return blocks;
 }
 
-const INLINE =
-  /\\\$|(`+)([^`]+?)\1|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\\w$])\$(?=[^\s$])((?:\\.|[^$\\])+?)(?<=[^\s\\])\$(?![\w$])|\*\*([^*]+)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+const INLINE = new RegExp(
+  /\\\$|(`+)([^`]+?)\1|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\\w$])\$(?=[^\s$])((?:\\.|[^$\\])+?)(?<=[^\s\\])\$(?![\w$])|\*\*([^*]+)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)/.source + `|(${ADDRESS_SOURCE})`,
+  'gu',
+);
 
 /** Links keep only web, mail, relative, and fragment targets; others render as text. */
 const SAFE_HREF = /^(https?:\/\/|mailto:|\/|\.{0,2}\/|#)|^[^:]*$/i;
@@ -129,12 +134,18 @@ export function parseInline(text) {
     if (at > last) spans.push({ type: 'text', text: text.slice(last, at) });
     const tex = m[3] ?? m[4] ?? m[5] ?? m[6];
     if (m[0] === '\\$') spans.push({ type: 'text', text: '$' });
-    else if (m[2] !== undefined) spans.push({ type: 'code', text: m[2] });
+    else if (m[2] !== undefined) {
+      const route = addressRoute(m[2].trim());
+      spans.push(route ? { type: 'address', text: m[2].trim(), route, code: true } : { type: 'code', text: m[2] });
+    }
     else if (tex !== undefined) spans.push({ type: 'math', text: tex.trim(), display: m[3] !== undefined || m[4] !== undefined });
     else if (m[7] !== undefined) spans.push({ type: 'strong', text: m[7] });
     else if (m[8] !== undefined) spans.push({ type: 'em', text: m[8] });
     // Link text keeps its own code, emphasis, and math; it cannot hold a link.
-    else if (SAFE_HREF.test(m[10])) spans.push({ type: 'link', text: m[9], href: m[10], spans: parseInline(m[9]) });
+    else if (m[11] !== undefined) {
+      const route = addressRoute(m[11]);
+      spans.push(route ? { type: 'address', text: m[11], route, code: false } : { type: 'text', text: m[11] });
+    } else if (SAFE_HREF.test(m[10])) spans.push({ type: 'link', text: m[9], href: m[10], spans: parseInline(m[9]) });
     else spans.push({ type: 'text', text: m[0] });
     last = at + m[0].length;
   }

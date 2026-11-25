@@ -10,6 +10,7 @@ import { capItems, gateFor, linkingIssues, requiredBy } from '../shared/project.
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
 import { Markdown } from './markdown-view.js';
+import { LabelChips } from './labels-view.js';
 import { ItemRow, useProject } from './project-view.js';
 
 const html = htm.bind(h);
@@ -54,7 +55,7 @@ export function ItemView({ params, update, snapshot }) {
     <div class="dep">${owner ? html`Issue <${IssueLink} issue=${owner} update=${update} /> ${shown.issue_title}`
       : html`<span class="mono">${kind?.source ?? 'project'}</span>`}
       <span class="muted"> · ${kind?.source_of_truth ?? ''}</span></div>
-    ${(item.links ?? []).length > 0 && html`<div class="chips mono">${item.links?.map((l) => html`<span key=${l}>${l}</span>`)}</div>`}
+    ${(item.links ?? []).length > 0 && html`<${LabelChips} labels=${item.links ?? []} />`}
     ${gate && html`<h4>Gate</h4><div class="dep"><b>${gate.title}</b></div>
       <div class="dep muted">stage ${gate.stage} · mode ${gate.mode}${gate.checker ? ` · ${gate.checker.type} checker` : ' · no checker'}</div>
       ${gate.checker?.command && html`<pre class="gate-out">${gate.checker.command}</pre>`}
