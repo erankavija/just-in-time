@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addedAt, firstAdded, foldEntries, folderCounts, foldedKinds, isOpen, kindCounts, OPEN_AT_MOST, place, rollup, sortEntries, sortGroups, toFiles,
+  addedAt, firstAdded, foldEntries, folderCounts, foldedKinds, kindCounts, place, rollup, sortEntries, sortGroups, toFiles,
 } from './doclist.js';
 import { fullId, makeSnapshot } from './fixture.js';
 
@@ -53,13 +53,6 @@ test('test_sortGroups_puts_the_highest_priority_kind_first_or_the_newest_issue_f
   const groups = [{ rec: rec('aa'), files: of('page') }, { rec: rec('bb'), files: of('code') }];
   assert.deepEqual(sortGroups(groups, 'type').map((g) => g.rec.short_id), ['aa000000', 'bb000000']);
   assert.deepEqual(sortGroups(groups, 'created').map((g) => g.rec.short_id), ['bb000000', 'aa000000']);
-});
-
-test('test_isOpen_opens_small_groups_by_default_and_a_toggle_inverts_the_default', () => {
-  assert.equal(isOpen('g', OPEN_AT_MOST, new Set()), true);
-  assert.equal(isOpen('g', OPEN_AT_MOST + 1, new Set()), false);
-  assert.equal(isOpen('g', OPEN_AT_MOST + 1, new Set(['g'])), true);
-  assert.equal(isOpen('g', 1, new Set(['g'])), false);
 });
 
 test('test_firstAdded_reads_the_oldest_commit_of_a_newest_first_history', () => {

@@ -1,20 +1,51 @@
 // Renders the shared markdown blocks; Preact escapes every text node.
 // Headings carry their slug as `id`, the target of a `#<heading-slug>` fragment.
+// Math is typeset by KaTeX, an on-demand renderer: its module, style sheet, and
+// fonts load the first time a page shows math, and the TeX source shows until then.
 
 import { h } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { slugify } from '../shared/documents.js';
-import { parseMarkdown } from '../shared/markdown.js';
+import { hasMath, parseMarkdown } from '../shared/markdown.js';
 
 const html = htm.bind(h);
 
 /** @typedef {import('../shared/markdown.js').Span} Span */
 /** @typedef {import('../shared/markdown.js').Block} Block */
 
+/** @type {{renderToString: (tex: string, options: object) => string}|null} */
+let katex = null;
+/** @type {Promise<void>|null} */
+let loading = null;
+
+/** Loads KaTeX once: the module through the import map, its style sheet beside it. */
+function loadKatex() {
+  loading ??= import('katex').then((m) => {
+    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: import.meta.resolve('katex').replace(/[^/]+$/, 'katex.min.css') });
+    document.head.append(css);
+    katex = m.default;
+  });
+  return loading;
+}
+
+/** Typeset math, or its source: while KaTeX loads, or marked when it does not parse. @param {{text: string, display: boolean}} s */
+function math(s) {
+  const cls = s.display ? ' display' : '';
+  try {
+    if (katex) return h('span', { class: `math${cls}`, dangerouslySetInnerHTML: { __html: katex.renderToString(s.text, { displayMode: s.display, throwOnError: true }) } });
+  } catch (e) {
+    return h('span', { class: `tex error${cls}`, title: String(e) }, s.text);
+  }
+  return h('span', { class: `tex${cls}` }, s.text);
+}
+
 /** @param {Span[]} spans */
 const inline = (spans) =>
   spans.map((s) =>
-    s.type === 'code'
+    s.type === 'math'
+      ? math(s)
+      : s.type === 'code'
       ? html`<code>${s.text}</code>`
       : s.type === 'strong'
         ? html`<strong>${s.text}</strong>`
@@ -50,5 +81,11 @@ function block(b) {
 
 /** @param {{source: string}} props */
 export function Markdown({ source }) {
-  return html`<div class="md">${parseMarkdown(source).map(block)}</div>`;
+  const blocks = parseMarkdown(source);
+  const needs = !katex && hasMath(blocks);
+  const [, setLoaded] = useState(false);
+  useEffect(() => {
+    if (needs) loadKatex().then(() => setLoaded(true), () => {});
+  }, [needs]);
+  return html`<div class="md">${blocks.map(block)}</div>`;
 }

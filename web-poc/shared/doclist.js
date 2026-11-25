@@ -35,8 +35,6 @@ export const DOC_KINDS = /** @type {const} */ ([
   ['style', 'Styles', 'style'],
 ]);
 export const DOC_SORTS = /** @type {const} */ ([['type', 'File type'], ['created', 'Issue created'], ['added', 'Document added']]);
-/** Groups with at most this many files start open. */
-export const OPEN_AT_MOST = 3;
 
 /** @param {DocKind} kind */
 const rank = (kind) => DOC_KINDS.findIndex(([k]) => k === kind);
@@ -155,5 +153,3 @@ export function sortGroups(groups, sort) {
   return [...groups].sort(sort === 'created' ? (a, b) => created(b) - created(a) : (a, b) => best(a) - best(b));
 }
 
-/** Whether a group of `count` files shows its files: the default unless `toggled`. @param {string} key @param {number} count @param {Set<string>} toggled */
-export const isOpen = (key, count, toggled) => (count <= OPEN_AT_MOST) !== toggled.has(key);

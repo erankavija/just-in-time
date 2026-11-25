@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseInline, parseMarkdown } from './markdown.js';
+import { hasMath, parseInline, parseMarkdown } from './markdown.js';
 
 const types = (/** @type {string} */ md) => parseMarkdown(md).map((b) => b.type);
 
@@ -51,4 +51,24 @@ test('test_parseInline_renders_links_with_unsafe_targets_as_text', () => {
 test('test_parseMarkdown_keeps_raw_html_as_text', () => {
   const [p] = parseMarkdown('<script>alert(1)</script>');
   assert.ok(p.type === 'paragraph' && p.spans.every((s) => s.type === 'text'));
+});
+
+test('test_parseInline_reads_the_four_math_delimiters', () => {
+  const math = (/** @type {string} */ t) => parseInline(t).filter((s) => s.type === 'math').map((s) => s.type === 'math' && [s.text, s.display]);
+  assert.deepEqual(math('a $x^2$ b $$\\int f$$ c \\(y\\) d \\[z\\]'), [['x^2', false], ['\\int f', true], ['y', false], ['z', true]]);
+  assert.deepEqual(math('`$x$` stays code'), []);
+});
+
+test('test_parseInline_keeps_dollar_amounts_and_escaped_dollars_as_text', () => {
+  for (const t of ['costs $5 and $10 total', 'US$5-$10', '($5/$10)', '$HOME/$PATH', 'a $ b $ c']) {
+    assert.deepEqual(parseInline(t).map((s) => s.type), ['text'], t);
+  }
+  assert.equal(parseInline('price \\$5 and $x$').map((s) => s.text).join(''), 'price $5 and x');
+});
+
+test('test_parseMarkdown_keeps_a_display_math_block_whole_across_blank_and_list_like_lines', () => {
+  const blocks = parseMarkdown('Intro\n$$\na\n\n- b\n$$\nafter');
+  assert.deepEqual(blocks.map((b) => b.type), ['paragraph', 'paragraph', 'paragraph']);
+  assert.deepEqual(blocks[1].type === 'paragraph' && blocks[1].spans, [{ type: 'math', text: 'a\n\n- b', display: true }]);
+  assert.ok(hasMath(blocks) && !hasMath(parseMarkdown('costs $5 and $10')));
 });

@@ -196,11 +196,12 @@ stack. The rebuild keeps the test and its numbers.
 
 | Bound | Value | PoC today |
 |---|---|---|
-| Runtime dependencies, transitive | ≤ 2 | 2 |
+| Runtime dependencies, transitive (on-demand renderers excluded) | ≤ 2 | 2 |
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 92 |
 | Lines in the app shell | ≤ 160 | 105 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) | ≤ 60 KB | 33.3 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 33.9 KB |
+| On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
 
@@ -344,11 +345,11 @@ On the owner's decision, the detail pane shows, in order:
 4. time and labels, collapsed in a `<details>` element.
 
 The markdown renderer is the PoC's own:
-- `shared/markdown.js` (80 lines) parses headings, paragraphs, lists, fenced
-  code, quotes, rules, pipe tables, inline code, strong, emphasis, and links,
-  into data;
-- `preact/src/markdown-view.js` (40 lines) renders it, so Preact escapes
-  every text node;
+- `shared/markdown.js` (98 lines) parses headings, paragraphs, lists, fenced
+  code, quotes, rules, pipe tables, inline code, strong, emphasis, links, and
+  TeX math (see "Math" below), into data;
+- `preact/src/markdown-view.js` (69 lines) renders it, so Preact escapes
+  every text node except KaTeX's output;
 - raw HTML stays text, and links other than web, relative, and fragment
   targets render as text;
 - underscore emphasis is not parsed, because descriptions are full of
@@ -750,11 +751,11 @@ issue detail's Documents. Its pure parts live in `shared/doclist.js`.
   the URL). The filter applies to files before folding, so a deck folder
   filtered to Pages shows the deck alone.
 - **Issue groups.** Each issue is one row with its id, title, file count, and
-  per-extension roll-up, such as `17 · md 12, json 3, sh 2`. A group with at
-  most 3 files after filtering starts open, and the rest start closed. **The
-  open state is in the URL**: `dtoggle` lists the short ids that differ from
-  their default. A list of 79 groups stays under 720 characters even if every
-  group is toggled. A single-issue list (the issue detail) has no group row.
+  per-extension roll-up, such as `17 · md 12, json 3, sh 2`. Every group
+  starts closed, on the owner's decision. **The open state is in the URL**:
+  `dtoggle` lists the short ids of the open groups. A list of 79 groups stays
+  under 720 characters even with every group open. A single-issue list (the
+  issue detail) has no group row.
 - **Folder folding.** A file below the issue's own directory folds under its
   first folder there. Any other file folds under its directory.
   - A folder whose top level holds exactly one page (html or md) shows as that
@@ -790,34 +791,112 @@ issue detail's Documents. Its pure parts live in `shared/doclist.js`.
    move, because the history read does not follow renames. In gf2, 53 of 211
    documents have no history at all.
 3. **Most groups are small.** On gf2's largest milestone, 71 of 79 groups
-   hold at most 3 files, so the default opens them. The default state shows
-   164 rows for 172 files; with every group closed it shows 79. The roll-up
-   chips do more than the groups to shorten the list.
+   hold at most 3 files. The first version opened those by default and showed
+   164 rows for 172 files. The owner then chose closed groups, which show 79.
 
 **gf2, largest milestone (172 documents under 79 issues), numbers only.**
 
 | Measure | Value |
 |---|---|
 | Chips | All 172, Pages 2, Markdown 102, Images 3, Data 16, Code 43, Styles 6 |
-| Rows, every group closed | 79 |
-| Rows, default (groups of ≤ 3 open) | 164 |
-| Clicks from the Artifacts tab to the HTML decks | 1 click on Pages shows both decks; 1 more opens either |
+| Rows, default (every group closed) | 79 |
+| Clicks from the Artifacts tab to the HTML decks | 3 to see both: Pages, then the 2 groups that hold them; a 4th opens either |
 | Document added: history requests | 172, one per file |
 | Document added: time to sorted list | about 0.75 s (744 and 763 ms over two runs, 6 in flight) |
 | Document added: entries after folding, undated | 147, 15 undated |
 
 **Checks.**
 
-- 7 shared tests cover folding placement, page and count folders, kind and
-  extension roll-ups, both entry orders with undated last, group orders, the
-  open default and its toggle, and the first-commit read. 1 view test covers
-  open defaults, the filter, the toggle, and the single-issue list. The URL
+- 6 shared tests cover folding placement, page and count folders, kind and
+  extension roll-ups, both entry orders with undated last, group orders, and
+  the first-commit read. 1 view test covers closed groups, `dtoggle` opening
+  one, the filter, and the single-issue list. The URL
   round-trip test covers the three new parameters.
 - `responsive.mjs` adds the Artifacts tab by date added, and checks the
   chips, group and folder rows, and the sort switch as tap targets: 84 of 84
   cases pass on each data set.
 - Budget: the release bundle ships 94.3 KB, or 33.3 KB gzip, against the
-  60 KB bound. `artifacts-view.js` has 92 lines, and `shared/doclist.js` has 78.
+  60 KB bound. `artifacts-view.js` has 92 lines, and `shared/doclist.js` has 76.
+
+## Math (Preact stack)
+
+On the owner's decision, issue descriptions and markdown documents typeset TeX
+math with KaTeX 0.16.47, the version in `web/`'s lockfile, loaded on demand.
+
+- **Delimiters.** `$$…$$` and `\[…\]` are display math; `\(…\)` and `$…$` are
+  inline. A line that opens with `$$` or `\[` starts a block that runs to the
+  line holding its closer, so blank lines and `- x` lines stay inside the
+  formula. Math inside a code span or fence stays code.
+- **The `$` rule.** A single `$` opens math only before a non-space character,
+  and only when it follows neither a word character nor a backslash. It closes
+  only after a non-space character, and only when no word character follows.
+  `\$` is a literal dollar. So "$5 and $10", "US$5-$10", "($5/$10)", and
+  "$HOME/$PATH" stay text. This is Pandoc's rule, with word characters added
+  on both sides. `web/`'s remark-math pairs any two dollars.
+- **Loading.** Parsing finds math without KaTeX (`hasMath` in
+  `shared/markdown.js`). The first `Markdown` that holds math imports `katex`
+  through the import map, adds its style sheet beside the module, and
+  re-renders. Until then, and for a formula KaTeX rejects, the TeX source shows
+  in monospace; a rejected formula is marked, with KaTeX's message as its
+  title. A page without math requests nothing extra.
+- **Source: vendored.** `npm` pins `katex` exactly. The release build bundles
+  its ES module into `dist/katex/katex.js`, copies `katex.min.css`, and copies
+  the 20 woff2 fonts. The woff and ttf files are left out because every
+  supported browser takes woff2, the first source in each `@font-face`.
+  `dist/index.html` keeps a one-entry import map, `katex` →
+  `./katex/katex.js`. In development the import map points at
+  `node_modules`. Vendoring keeps the server working offline, as D-10's Docker
+  topology (`@/charter/D-10`) requires, and avoids a third-party origin. A
+  pinned CDN would need the network and a content-security exception.
+- **Bounds.** KaTeX is an on-demand renderer. `package.json` lists it under
+  `onDemand`, so `metrics.mjs` leaves it out of the runtime dependencies and
+  the shipped bytes, and measures `dist/katex/` apart:
+
+| Part | Files | Bytes | Gzip |
+|---|---|---|---|
+| JS | 1 | 267.7 KB | 76.5 KB |
+| CSS | 1 | 23.8 KB | 3.5 KB |
+| Fonts (woff2, already compressed) | 20 | 259.8 KB | 260.3 KB |
+| Total | 22 | 551.3 KB | 340.2 KB |
+
+A page fetches only the fonts its formulas use: 3 on this repository's
+heaviest page, 4 on gf2's. `budget.test.mjs` holds the total at 400 KB gzip as
+its own figure.
+
+**Counts, numbers only.**
+
+| | This repository | gf2 |
+|---|---|---|
+| Issue descriptions (`/api/issues`) | 2,001 | 1,437 |
+| Holding `$`, `\(`, or `\[` | 43 | 256 |
+| Rendering math | 11 | 243 |
+| Failing to parse | 0 | 0 |
+| Math spans | 100 | 1,991 |
+| Markdown documents read / with math | — | 133 / 52 |
+| Their math spans / failing | — | 3,109 / 0 |
+
+- The 13 gf2 descriptions that hold a delimiter character but render no math
+  all use `$` for shell (`$tmp`, `"$@"`, `$(…)`, `$ ` prompts), in code spans
+  or in prose. The brief's figure of 248 issues with math is 5 more than the
+  243 here. The difference is likely shell cases that a looser rule would read
+  as math.
+- A scan of the 1,991 gf2 spans for shell-like text (quotes, flags, paths)
+  found 7, all real math.
+
+**Checks.**
+
+- 3 shared tests cover the four delimiters, code spans, dollar amounts and
+  escaped dollars staying text, and display blocks across blank and list-like
+  lines. 1 view test covers the source shown before KaTeX loads.
+- In the browser, the release build on this repository's heaviest math issue
+  typesets 35 formulas and requests 1 JS, 1 CSS, and 3 font files, with no
+  failed request. On gf2's heaviest it typesets 59 formulas and requests 4
+  fonts. Development mode loads the same files from `node_modules`. An issue
+  without math requests no KaTeX file.
+- `responsive.mjs` adds the issue with the most math and waits for it to be
+  typeset: 90 of 90 cases pass on each data set.
+- Budget: the release bundle ships 95.9 KB, or 33.9 KB gzip, against the 60 KB
+  bound.
 
 ## Screenshots
 

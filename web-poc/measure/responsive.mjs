@@ -1,5 +1,6 @@
 // Phone and foldable check: every view, the Artifacts tab (also by date added) and Overview tab, a
-// graph selection, an issue page, a markdown and a JSON document, the Project
+// graph selection, an issue page, an issue with typeset math, a markdown and a
+// JSON document, the Project
 // screen's panels, and an item page at
 // outer-screen (360–412 px) and
 // inner-screen (700–800 px) widths under mobile emulation (device scale
@@ -27,7 +28,7 @@ for (const [width, height] of SIZES) {
   await settle(tab);
   // The container view shows the container with the most children; the
   // document view, the first markdown document.
-  const { id, doc, json, open, item } = await tab.evaluate(async () => {
+  const { id, doc, json, open, item, math } = await tab.evaluate(async () => {
     const api = new URLSearchParams(location.search).get('api') ?? '';
     const graph = await fetch(`${api}/api/graph`).then((x) => x.json());
     const issues = await fetch(`${api}/api/issues`).then((x) => x.json());
@@ -39,7 +40,11 @@ for (const [width, height] of SIZES) {
     const kind = kinds.find((k) => k.scope === 'project') ?? kinds[0];
     const items = kind ? await fetch(`${api}/api/items?kind=${kind.name}`).then((x) => x.json()) : { items: [] };
     const open = graph.nodes.find((n) => ['ready', 'backlog', 'in_progress', 'gated'].includes(n.state));
+    // The description with the most `$`, among those holding a TeX command.
+    const dollars = (/** @type {string} */ d) => (d.match(/\$/g) ?? []).length;
+    const math = issues.filter((i) => /\\[a-z]/.test(i.description ?? '')).sort((a, b) => dollars(b.description) - dollars(a.description))[0];
     return {
+      math: math && dollars(math.description) ? math.id : '',
       open: open?.id ?? '',
       item: items.items[0]?.qualified_id ?? '',
       id: [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
@@ -52,6 +57,7 @@ for (const [width, height] of SIZES) {
     graph: { view: 'graph' },
     selected: { view: 'graph', sel: open },
     issue: { view: 'issue', id: open },
+    ...(math ? { math: { view: 'issue', id: math } } : {}),
     container: { view: 'container', id, tab: 'time' },
     overview: { view: 'container', id, tab: 'overview' },
     artifacts: { view: 'container', id, tab: 'artifacts' },
@@ -74,7 +80,10 @@ for (const [width, height] of SIZES) {
     );
     await settle(tab, seq);
     await tab.waitForFunction(
-      () => !document.querySelector('.docview')?.textContent?.includes('Loading…') && !document.querySelector('.loading'),
+      () =>
+        !document.querySelector('.docview')?.textContent?.includes('Loading…') &&
+        !document.querySelector('.loading') &&
+        !document.querySelector('.md .tex:not(.error)'),
     );
     const result = await tab.evaluate(() => {
       const w = innerWidth;

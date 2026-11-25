@@ -1,12 +1,18 @@
 // Markdown subset for issue descriptions, parsed to data so each stack renders
 // it with its own escaping: headings, paragraphs, lists, fenced code, block
-// quotes, rules, and pipe tables; inline code, **strong**, *emphasis*, and
-// links. Raw HTML stays text. Underscore emphasis is not parsed, because
+// quotes, rules, and pipe tables; inline code, **strong**, *emphasis*, links,
+// and TeX math. Raw HTML stays text. Underscore emphasis is not parsed, because
 // identifiers such as `gates_status` are common in descriptions.
+//
+// Math is `$$…$$` or `\[…\]` (display) and `\(…\)` or `$…$` (inline). A single
+// `$` opens only before a non-space and after neither a word character nor a
+// backslash, and closes only after a non-space and before no word character,
+// so "$5 and $10" stays text; `\$` is a literal dollar.
 
 /**
  * @typedef {{type: 'text', text: string} | {type: 'code', text: string} | {type: 'strong', text: string}
- *   | {type: 'em', text: string} | {type: 'link', text: string, href: string}} Span
+ *   | {type: 'em', text: string} | {type: 'link', text: string, href: string}
+ *   | {type: 'math', text: string, display: boolean}} Span
  */
 /**
  * @typedef {{type: 'heading', level: number, spans: Span[]} | {type: 'paragraph', spans: Span[]}
@@ -21,10 +27,13 @@ const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const QUOTE = /^\s*>\s?(.*)$/;
 const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+/** A display-math block's opener at the start of a line, and its closer. */
+const MATH_BLOCK = /^\s*(\$\$|\\\[)/;
+const MATH_CLOSE = /** @type {Record<string, string>} */ ({ $$: '$$', '\\[': '\\]' });
 
 /** @param {string} line @param {string|undefined} next */
 const startsBlock = (line, next) =>
-  FENCE.test(line) || HEADING.test(line) || RULE.test(line) || ITEM.test(line) || QUOTE.test(line) || isTable(line, next);
+  FENCE.test(line) || MATH_BLOCK.test(line) || HEADING.test(line) || RULE.test(line) || ITEM.test(line) || QUOTE.test(line) || isTable(line, next);
 
 /** @param {string} line @param {string|undefined} next */
 const isTable = (line, next) => line.includes('|') && next !== undefined && TABLE_RULE.test(next);
@@ -51,7 +60,17 @@ export function parseMarkdown(source) {
     const line = lines[i];
     const fence = line.match(FENCE);
     const heading = line.match(HEADING);
+    const math = line.match(MATH_BLOCK);
     if (!line.trim()) i++;
+    else if (math) {
+      // Lines up to the one holding the closer, so blank lines and `- x` stay inside.
+      const start = i;
+      const close = MATH_CLOSE[math[1]];
+      const opened = line.indexOf(math[1]) + math[1].length;
+      if (!line.includes(close, opened)) while (++i < lines.length && !lines[i].includes(close));
+      i++;
+      blocks.push({ type: 'paragraph', spans: parseInline(lines.slice(start, i).join('\n')) });
+    }
     else if (fence) {
       i++;
       blocks.push({ type: 'code', text: take((l) => !l.trim().startsWith(fence[1])).join('\n') });
@@ -91,7 +110,8 @@ export function parseMarkdown(source) {
   return blocks;
 }
 
-const INLINE = /(`+)([^`]+?)\1|\*\*([^*]+)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+const INLINE =
+  /\\\$|(`+)([^`]+?)\1|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\\w$])\$(?=[^\s$])((?:\\.|[^$\\])+?)(?<=[^\s\\])\$(?![\w$])|\*\*([^*]+)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
 
 /** Links keep only web, relative, and fragment targets; others render as text. */
 const SAFE_HREF = /^(https?:\/\/|\/|\.{0,2}\/|#)|^[^:]*$/i;
@@ -107,13 +127,23 @@ export function parseInline(text) {
   for (const m of text.matchAll(INLINE)) {
     const at = m.index ?? 0;
     if (at > last) spans.push({ type: 'text', text: text.slice(last, at) });
-    if (m[2] !== undefined) spans.push({ type: 'code', text: m[2] });
-    else if (m[3] !== undefined) spans.push({ type: 'strong', text: m[3] });
-    else if (m[4] !== undefined) spans.push({ type: 'em', text: m[4] });
-    else if (SAFE_HREF.test(m[6])) spans.push({ type: 'link', text: m[5], href: m[6] });
+    const tex = m[3] ?? m[4] ?? m[5] ?? m[6];
+    if (m[0] === '\\$') spans.push({ type: 'text', text: '$' });
+    else if (m[2] !== undefined) spans.push({ type: 'code', text: m[2] });
+    else if (tex !== undefined) spans.push({ type: 'math', text: tex.trim(), display: m[3] !== undefined || m[4] !== undefined });
+    else if (m[7] !== undefined) spans.push({ type: 'strong', text: m[7] });
+    else if (m[8] !== undefined) spans.push({ type: 'em', text: m[8] });
+    else if (SAFE_HREF.test(m[10])) spans.push({ type: 'link', text: m[9], href: m[10] });
     else spans.push({ type: 'text', text: m[0] });
     last = at + m[0].length;
   }
   if (last < text.length) spans.push({ type: 'text', text: text.slice(last) });
   return spans;
 }
+
+/** Every span of a block. @param {Block} b @returns {Span[]} */
+const spansOf = (b) =>
+  b.type === 'list' ? b.items.flatMap((it) => it.spans) : b.type === 'table' ? [...b.head, ...b.rows.flat()].flat() : 'spans' in b ? b.spans : [];
+
+/** Whether any block holds math, so a renderer loads its typesetter. @param {Block[]} blocks */
+export const hasMath = (blocks) => blocks.some((b) => spansOf(b).some((s) => s.type === 'math'));

@@ -174,7 +174,7 @@ test('test_tree_renderer_caps_the_children_a_branch_draws', async () => {
   assert.ok(html.includes(`First ${MAX_NODES} of ${MAX_NODES + 10} entries.`));
 });
 
-test('test_DocList_opens_small_groups_filters_by_kind_and_shows_one_group_without_a_group_row', async () => {
+test('test_DocList_starts_groups_closed_filters_by_kind_and_shows_one_group_without_a_group_row', async () => {
   const { DocList } = await import('../src/artifacts-view.js');
   const docs = (/** @type {string} */ id, /** @type {string[]} */ names) => names.map((n) => ({ path: `d/${id}-x/${n}`, origin: 'owned' }));
   const s = makeSnapshot([
@@ -190,13 +190,20 @@ test('test_DocList_opens_small_groups_filters_by_kind_and_shows_one_group_withou
   const all = render({});
   assert.ok(all.includes('>All 7<') && all.includes('>Pages 1<') && all.includes('>Code 4<'));
   assert.equal(count(all, /class="docgroup"/g), 2);
-  assert.equal(count(all, /class="docgroup" open/g), 1);
-  assert.ok(all.includes('talk.html') && !all.includes('a.py'), 'the five-file group starts closed');
-  assert.ok(render({ dtoggle: new Set(['bb000000']) }).includes('a.py'), 'a toggle opens it');
-  const pages = render({ dkind: 'markdown' });
-  assert.equal(count(pages, /class="docgroup" open/g), 2, 'groups open by their filtered count');
-  assert.ok(!pages.includes('talk.html'));
+  assert.ok(!all.includes('talk.html') && !all.includes('a.py'), 'every group starts closed');
+  const opened = render({ dtoggle: new Set(['bb000000']) });
+  assert.ok(opened.includes('a.py') && !opened.includes('talk.html'), 'dtoggle lists the open groups');
+  const md = render({ dkind: 'markdown', dtoggle: new Set(['aa000000', 'bb000000']) });
+  assert.ok(md.includes('notes.md') && md.includes('e.md') && !md.includes('talk.html') && !md.includes('a.py'));
   const one = render({}, [groups[1]]);
   assert.equal(count(one, /class="docgroup"/g), 0);
   assert.ok(one.includes('a.py') && !one.includes('Issue created'));
+});
+
+test('test_Markdown_shows_the_tex_source_until_katex_has_loaded', async () => {
+  const { Markdown } = await import('../src/markdown-view.js');
+  const html = renderToString(h(Markdown, { source: 'Energy $E = mc^2$ costs $5 and $10.\n\n$$\\sum_i x_i$$' }));
+  assert.equal(count(html, /class="tex"/g), 1);
+  assert.equal(count(html, /class="tex display"/g), 1);
+  assert.ok(html.includes('costs $5 and $10.') && !html.includes('katex'));
 });

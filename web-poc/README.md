@@ -7,7 +7,7 @@ stacks. The design is `dev/tasks/webui-2.md`; the results are in
 | Directory | Contents |
 |---|---|
 | `shared/` | Stack-neutral view models, layout, URL state, API reads, and CSS, as JSDoc-typed ES modules. Both stacks import them unchanged. |
-| `preact/` | Preact + htm views. No build step in development; `build` bundles and minifies the sources, runtime, and stylesheets into `dist/` with esbuild. |
+| `preact/` | Preact + htm views. No build step in development; `build` bundles and minifies the sources, runtime, and stylesheets into `dist/` with esbuild, and vendors KaTeX, loaded on demand for math, into `dist/katex/`. |
 | `ts/` | Plain TypeScript views rendered as escaped HTML strings, with no runtime dependencies. `build` bundles with esbuild. |
 | `measure/` | Headless-Chromium scripts for the card threshold, timings, screenshots, and size metrics, plus the size budget test. |
 

@@ -20,7 +20,7 @@
  * @property {string} q  The Project screen's item search.
  * @property {string|null} dkind  Document lists show only this kind; null shows all.
  * @property {import('./doclist.js').DocSort} dsort  Document list order.
- * @property {Set<string>} dtoggle  Document groups (issue short ids) opened or closed against their default.
+ * @property {Set<string>} dtoggle  Open document groups (issue short ids); a group starts closed.
  * @property {string} frag  The open document's fragment, kept as the URL hash.
  */
 /** @typedef {'timeline'|'container'|'graph'|'doc'|'issue'|'project'|'item'} View */

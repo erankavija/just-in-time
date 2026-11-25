@@ -1,13 +1,13 @@
 // Document lists: a container's Artifacts tab (one group per issue under it)
-// and an issue's Documents. Roll-up chips filter by kind, groups and folders
-// collapse, and the order is by file type, issue creation, or first commit.
+// and an issue's Documents. Roll-up chips filter by kind, groups (closed until
+// opened) and folders collapse, and the order is by file type, issue creation, or first commit.
 
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { loadAddedAt } from '../shared/api.js';
 import {
-  DOC_SORTS, folderCounts, foldedKinds, foldEntries, isOpen, kindCounts, rollup, sortEntries, sortGroups, toFiles, addedAt,
+  DOC_SORTS, folderCounts, foldedKinds, foldEntries, kindCounts, rollup, sortEntries, sortGroups, toFiles, addedAt,
 } from '../shared/doclist.js';
 import { artifactsUnder } from '../shared/documents.js';
 import { docKind } from './renderers.js';
@@ -77,7 +77,7 @@ export function DocList({ groups, params, update, open }) {
     ${files.length === 0 && html`<p class="muted">No documents of this kind.</p>`}
     ${single || (sort === 'added' && dates) ? rows(foldEntries(files), !single)
       : grouped.map(({ rec, files: mine }) => {
-        const opened = isOpen(rec.short_id, mine.length, params.dtoggle);
+        const opened = params.dtoggle.has(rec.short_id);
         const toggle = (/** @type {Event} */ e) => {
           if (/** @type {HTMLDetailsElement} */ (e.currentTarget).open === opened) return;
           const next = new Set(params.dtoggle);

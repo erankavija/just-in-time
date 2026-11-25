@@ -11,6 +11,9 @@ const BUDGET = {
   shellLines: 160,
   sharedModuleLines: 160,
   shippedGzipBytes: 60_000,
+  // On-demand renderers (KaTeX) load only when a page needs them, outside the
+  // shipped-bytes and dependency bounds; their JS, CSS, and fonts have this one.
+  onDemandGzipBytes: 400_000,
 };
 
 const metrics = JSON.parse(execFileSync('node', ['metrics.mjs'], { cwd: import.meta.dirname, encoding: 'utf8' }));
@@ -35,4 +38,10 @@ test('test_budget_every_shared_module_stays_within_the_line_bound', () => {
 
 test('test_budget_shipped_bytes_stay_within_the_bound', () => {
   assert.ok(stack.shippedGzipBytes <= BUDGET.shippedGzipBytes, String(stack.shippedGzipBytes));
+});
+
+test('test_budget_on_demand_renderers_stay_within_their_own_bound', () => {
+  const parts = Object.values(stack.onDemand).flatMap((pkg) => Object.values(pkg));
+  const total = parts.reduce((n, p) => n + p.gzipBytes, 0);
+  assert.ok(parts.length > 0 && total <= BUDGET.onDemandGzipBytes, String(total));
 });
