@@ -643,6 +643,8 @@ wire_vocabulary! {
         /// A state-mutating command was refused because it ran inside a linked
         /// non-primary checkout whose write stance refuses one.
         LinkedCheckoutWriteRefused = "LINKED_CHECKOUT_WRITE_REFUSED",
+        /// The server refused a request whose HTTP method its route does not serve.
+        MethodNotAllowed = "METHOD_NOT_ALLOWED",
         /// Profile planning or final-state validation rejected the operation.
         ProfileConflict = "PROFILE_CONFLICT",
         /// A profile application was refused because a path it writes differs
@@ -690,7 +692,8 @@ impl ErrorCode {
             | ErrorCode::AmbiguousId
             | ErrorCode::InvalidIdPrefix
             | ErrorCode::DeletionNotConfirmed
-            | ErrorCode::LinkedCheckoutWriteRefused => ExitCode::InvalidArgument,
+            | ErrorCode::LinkedCheckoutWriteRefused
+            | ErrorCode::MethodNotAllowed => ExitCode::InvalidArgument,
             ErrorCode::AlreadyExists => ExitCode::AlreadyExists,
             ErrorCode::IoError
             | ErrorCode::RequiresGit
@@ -745,6 +748,9 @@ impl ErrorCode {
             }
             ErrorCode::LinkedCheckoutWriteRefused => {
                 "The linked checkout's write stance refuses state-mutating commands."
+            }
+            ErrorCode::MethodNotAllowed => {
+                "The server's route does not serve the request's HTTP method."
             }
             ErrorCode::ProfileConflict => {
                 "Profile planning found packages being applied that define one target or \
@@ -2335,6 +2341,7 @@ mod tests {
                 ErrorCode::LinkedCheckoutWriteRefused,
                 ExitCode::InvalidArgument,
             ),
+            (ErrorCode::MethodNotAllowed, ExitCode::InvalidArgument),
             (ErrorCode::ProfileConflict, ExitCode::ValidationFailed),
             (
                 ErrorCode::ProfileUncommittedTargets,

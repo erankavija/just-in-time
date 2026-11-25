@@ -659,6 +659,13 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         return ErrorCode::DeletionNotConfirmed;
     }
 
+    if error
+        .downcast_ref::<crate::errors::MethodNotAllowedError>()
+        .is_some()
+    {
+        return ErrorCode::MethodNotAllowed;
+    }
+
     // Path-based storage errors are typed via PathReadError; classify by variant.
     // A wrapped (`Other`) cause is re-classified by recursing on its inner error,
     // so an io::Error or an InvalidArgumentError nested in PathReadError still
@@ -990,6 +997,13 @@ mod exit_code_projection_tests {
                 "classifier produced the wrong code for `{error}`"
             );
         }
+    }
+
+    #[test]
+    fn test_classify_method_not_allowed_error_as_method_not_allowed() {
+        let refused =
+            anyhow::Error::new(crate::errors::MethodNotAllowedError::new("POST", "/issues"));
+        assert_eq!(classify(&refused).error.code, ErrorCode::MethodNotAllowed);
     }
 
     #[test]
