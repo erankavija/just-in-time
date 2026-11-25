@@ -198,9 +198,9 @@ stack. The rebuild keeps the test and its numbers.
 |---|---|---|
 | Runtime dependencies, transitive (on-demand renderers excluded) | ≤ 2 | 2 |
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 92 |
-| Lines in the app shell | ≤ 160 | 105 |
+| Lines in the app shell | ≤ 160 | 110 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 34.0 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 35.2 KB |
 | On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
@@ -938,6 +938,75 @@ flex children without `min-height: 0`, they could also grow past the column.
   then be the element hit at its centre. On the unfixed build, the desktop
   Time tab fails with and without a selection. After the fix, 108 of 108
   cases pass on each data set.
+
+## Links in markdown (Preact stack)
+
+Two owner-approved fixes, found on a gf2 design document whose "Sources of
+truth" table holds 11 relative links.
+
+1. **Relative links resolved against the server root.** "plan.md" opened
+   `http://host/plan.md` in a new tab, a 404. Links now resolve in
+   `shared/links.js`:
+   - A relative path resolves against the folder of the document that holds
+     it, with `.` and `..` normalised; a `/`-rooted path resolves against the
+     repository root.
+   - A path that a listed document of an issue names opens that document's
+     `?view=doc`, preferring the holding issue, in the same tab.
+   - Any other path opens `?view=file&path=<repository path>`, a new view that
+     reads `/api/raw/<path>` and draws it through the same renderer table, so
+     code shows numbered lines, JSON and TOML show trees, markdown renders,
+     images and HTML show as before, and fragments work as each renderer
+     declares (`#L40`). A 404 shows "Not found: <path>". As in the document
+     view, the fragment stays in the URL hash.
+   - Markdown shown in either view resolves its own links against its file's
+     folder.
+   - `#heading` scrolls within the document; `@/…` opens `?view=item`;
+     `http`, `https`, and `mailto` open a new tab. Other schemes, and paths
+     that climb above the root, render as text marked unresolvable.
+   - Ctrl-, shift-, and middle-click keep the browser's own behaviour, since
+     every in-viewer link carries its real `?view=…` href.
+
+   **What the core assumes.** `LinkValidator::resolve_target`
+   (`crates/jit/src/document/link_validator.rs`) joins a relative target to
+   `from_doc.parent()` and strips the leading `/` from a root-relative one,
+   then normalises lexically with `EscapePolicy::Clamp`.
+   `classify_link_target` drops the fragment, skips `#…` anchors, and treats
+   any other scheme than `http(s)` as non-local. The core scans only
+   documents (`ScannedContent::of`); it defines no base for issue
+   descriptions. Their links therefore resolve against the repository root
+   here. One difference is deliberate: the core clamps a path that climbs
+   above the root to the root, and the viewer marks it unresolvable instead,
+   as the brief asks.
+
+   **A named exception.** The core already computes link targets, so this
+   resolver is a PoC-only copy under `@/inv/one-computation`. The rebuild
+   should read resolved targets from the core, for example as part of the
+   document read. The core also locates a path in a store kept in its own
+   repository (D-28, `@/charter/D-28`); the viewer's string join assumes one
+   repository and would resolve such links wrongly.
+
+2. **Backticks in link text.** `` [`plan.md`](plan.md) `` showed literal
+   backticks. Link text now parses its own inline code, emphasis, and math
+   into the link span.
+
+**Checks.**
+
+- 6 shared tests cover the resolver: a sibling, `..` up to the root, a rooted
+  path, above the root, a fragment, an anchor, an `@/` address, absolute and
+  `mailto` URLs, another scheme, a document listed by another issue with the
+  holding issue preferred, and a description link. A parser test covers
+  inline code and emphasis inside link text. A view test covers the rendered
+  links (a document link, a file link, an unresolvable one, one external).
+- In the browser on that gf2 document (release build, 1440 and 412 px), all
+  12 links in its table render with their code spans. 6 open documents and
+  6 open repository files, and every target answers 200. Clicking the
+  sibling `plan.md` opens the document view, a `../../../crates/…` `.rs`
+  link opens numbered lines, and a `.json` one opens a tree, all in the same
+  tab. `#L12` on the `.rs` file is marked and in view. A missing path shows
+  "Not found".
+- `responsive.mjs` adds a repository file: 114 of 114 cases pass on each
+  data set.
+- Budget: the release bundle ships 35.2 KB gzip against the 60 KB bound.
 
 ## Screenshots
 

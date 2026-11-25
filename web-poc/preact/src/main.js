@@ -2,10 +2,11 @@
 // one of the views, and offers a manual refresh.
 
 import { h, render } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
 import { loadSnapshot } from '../shared/api.js';
 import { prepareContainer } from '../shared/container.js';
+import { documentIndex } from '../shared/links.js';
 import { measureTitles } from '../shared/measure.js';
 import { chipLabel, graphArea, levelName, prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
@@ -16,6 +17,7 @@ import { DocView } from './doc-view.js';
 import { GraphView } from './graph-view.js';
 import { IssueView } from './issue-view.js';
 import { ItemView } from './item-view.js';
+import { LinkContext } from './markdown-view.js';
 import { ProjectView } from './project-view.js';
 import { TimelineView } from './timeline-view.js';
 
@@ -64,6 +66,7 @@ function App() {
     setParams(next);
   };
 
+  const documents = useMemo(() => (snapshot ? documentIndex(snapshot) : new Map()), [snapshot]);
   if (error) return html`<div class="message">Failed to load: ${error}</div>`;
   if (!snapshot) return html`<div class="message">Loading…</div>`;
   const ready = size.width > 0;
@@ -72,7 +75,7 @@ function App() {
   const container = params.view === 'container' && ready ? prepareContainer(snapshot, params, size) : null;
   const grouping = graph ?? timeline;
   /** @param {'timeline'|'graph'|'project'} view @param {string} label */
-  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
+  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'file', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
     onClick=${(/** @type {Event} */ e) => {
       e.preventDefault();
       update({ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set(), kind: null, q: '', dkind: null, dtoggle: new Set() });
@@ -89,6 +92,7 @@ function App() {
         <span class="muted">${snapshot.issues.length} issues</span>
         <button type="button" onClick=${refresh}>Refresh</button>
       </div>
+      <${LinkContext.Provider} value=${{ base: '', issueId: null, documents, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) }}>
       <div class="canvas" ref=${canvas}>
         ${graph && html`<div class="view"><${GraphView} view=${graph} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'issue' && html`<div class="view"><${IssueView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
@@ -96,9 +100,10 @@ function App() {
         ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} params=${params} snapshot=${snapshot} /></div>`}
         ${params.view === 'project' && html`<div class="view"><${ProjectView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
         ${params.view === 'item' && html`<div class="view"><${ItemView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
-        ${params.view === 'doc' && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
+        ${(params.view === 'doc' || params.view === 'file') && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'container' && ready && !container && html`<div class="message">No issue ${params.id ?? ''}.</div>`}
       </div>
+      <//>
     </div>`;
 }
 

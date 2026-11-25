@@ -14,7 +14,7 @@
  * @property {number|null} to  End of the time range shown, epoch ms.
  * @property {string|null} id  The container or issue shown, or the item address on the item page.
  * @property {string|null} sel  The selected issue (container and graph views).
- * @property {string|null} path  The open document's repository-relative path.
+ * @property {string|null} path  The open document's or repository file's repository-relative path.
  * @property {'time'|'artifacts'|'overview'|null} tab  The container view's tab; null picks the default.
  * @property {string|null} kind  The Project screen's tab: an item kind, `hierarchy`, or `namespaces`; null picks the default.
  * @property {string} q  The Project screen's item search.
@@ -23,9 +23,9 @@
  * @property {Set<string>} dtoggle  Open document groups (issue short ids); a group starts closed.
  * @property {string} frag  The open document's fragment, kept as the URL hash.
  */
-/** @typedef {'timeline'|'container'|'graph'|'doc'|'issue'|'project'|'item'} View */
+/** @typedef {'timeline'|'container'|'graph'|'doc'|'file'|'issue'|'project'|'item'} View */
 
-export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'doc', 'issue', 'project', 'item']);
+export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'doc', 'file', 'issue', 'project', 'item']);
 
 /** Cards up to this many open issues; measured in web-poc/REPORT.md. */
 export const DEFAULT_THRESHOLD = 40;

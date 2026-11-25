@@ -11,7 +11,7 @@
 
 /**
  * @typedef {{type: 'text', text: string} | {type: 'code', text: string} | {type: 'strong', text: string}
- *   | {type: 'em', text: string} | {type: 'link', text: string, href: string}
+ *   | {type: 'em', text: string} | {type: 'link', text: string, href: string, spans: Span[]}
  *   | {type: 'math', text: string, display: boolean}} Span
  */
 /**
@@ -113,8 +113,8 @@ export function parseMarkdown(source) {
 const INLINE =
   /\\\$|(`+)([^`]+?)\1|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\\w$])\$(?=[^\s$])((?:\\.|[^$\\])+?)(?<=[^\s\\])\$(?![\w$])|\*\*([^*]+)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
 
-/** Links keep only web, relative, and fragment targets; others render as text. */
-const SAFE_HREF = /^(https?:\/\/|\/|\.{0,2}\/|#)|^[^:]*$/i;
+/** Links keep only web, mail, relative, and fragment targets; others render as text. */
+const SAFE_HREF = /^(https?:\/\/|mailto:|\/|\.{0,2}\/|#)|^[^:]*$/i;
 
 /**
  * @param {string} text
@@ -133,7 +133,8 @@ export function parseInline(text) {
     else if (tex !== undefined) spans.push({ type: 'math', text: tex.trim(), display: m[3] !== undefined || m[4] !== undefined });
     else if (m[7] !== undefined) spans.push({ type: 'strong', text: m[7] });
     else if (m[8] !== undefined) spans.push({ type: 'em', text: m[8] });
-    else if (SAFE_HREF.test(m[10])) spans.push({ type: 'link', text: m[9], href: m[10] });
+    // Link text keeps its own code, emphasis, and math; it cannot hold a link.
+    else if (SAFE_HREF.test(m[10])) spans.push({ type: 'link', text: m[9], href: m[10], spans: parseInline(m[9]) });
     else spans.push({ type: 'text', text: m[0] });
     last = at + m[0].length;
   }

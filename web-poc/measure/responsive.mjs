@@ -2,7 +2,7 @@
 // and with every group open, where each level's roll-ups must start at one x
 // below their titles) and Overview tab, a
 // graph selection, an issue page, an issue with typeset math, a markdown and a
-// JSON document, the Project
+// JSON document, that JSON file as a repository file, the Project
 // screen's panels, and an item page at
 // outer-screen (360–412 px) and
 // inner-screen (700–800 px) widths under mobile emulation (device scale
@@ -85,7 +85,7 @@ for (const [width, height, desktop] of SIZES) {
     added: { view: 'container', id, tab: 'artifacts', dsort: 'added' },
     opened: { view: 'container', id, tab: 'artifacts', dtoggle: documented },
     ...(doc ? { doc: { view: 'doc', ...doc } } : {}),
-    ...(json ? { json: { view: 'doc', ...json } } : {}),
+    ...(json ? { json: { view: 'doc', ...json }, file: { view: 'file', path: json.path } } : {}),
     project: { view: 'project' },
     hierarchy: { view: 'project', kind: 'hierarchy' },
     namespaces: { view: 'project', kind: 'namespaces' },

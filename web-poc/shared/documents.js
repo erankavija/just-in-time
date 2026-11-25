@@ -84,6 +84,9 @@ export const docAddress = (shortId, doc, fragment) =>
 /** Issue-scoped raw read; the path is one percent-encoded segment. @param {string} api @param {string} id @param {string} path */
 export const rawUrl = (api, id, path) => `${api}/api/issues/${id}/documents/${encodeURIComponent(path)}/raw`;
 
+/** Repository-wide raw read; each path segment is encoded. @param {string} api @param {string} path */
+export const repoRawUrl = (api, path) => `${api}/api/raw/${path.split('/').map(encodeURIComponent).join('/')}`;
+
 /**
  * CSV rows without `#` comment lines; quoted fields may hold commas, quotes, and newlines.
  * @param {string} text

@@ -207,3 +207,15 @@ test('test_Markdown_shows_the_tex_source_until_katex_has_loaded', async () => {
   assert.equal(count(html, /class="tex display"/g), 1);
   assert.ok(html.includes('costs $5 and $10.') && !html.includes('katex'));
 });
+
+test('test_Markdown_links_resolve_through_the_link_context_and_render_code_inside_link_text', async () => {
+  const { LinkContext, Markdown } = await import('../src/markdown-view.js');
+  const env = { base: 'd/aa-x/', issueId: 'aa000000', documents: new Map([['d/aa-x/plan.md', ['aa000000']]]), go: noop,
+    href: (/** @type {any} */ c) => `?view=${c.view}&path=${c.path}` };
+  const source = '[`plan.md`](plan.md) [code](../../src/a.rs#L4) [up](../../../x) [web](https://example.org)';
+  const html = renderToString(h(LinkContext.Provider, { value: env }, h(Markdown, { source })));
+  assert.ok(html.includes('href="?view=doc&amp;path=d/aa-x/plan.md"><code>plan.md</code></a>'), html);
+  assert.ok(html.includes('href="?view=file&amp;path=src/a.rs"'));
+  assert.ok(html.includes('class="mdlink unresolved"'));
+  assert.equal(count(html, /target="_blank"/g), 1);
+});

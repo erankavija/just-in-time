@@ -72,3 +72,10 @@ test('test_parseMarkdown_keeps_a_display_math_block_whole_across_blank_and_list_
   assert.deepEqual(blocks[1].type === 'paragraph' && blocks[1].spans, [{ type: 'math', text: 'a\n\n- b', display: true }]);
   assert.ok(hasMath(blocks) && !hasMath(parseMarkdown('costs $5 and $10')));
 });
+
+test('test_parseInline_parses_code_and_emphasis_inside_link_text', () => {
+  const [link] = parseInline('[`plan.md` *draft*](plan.md)');
+  assert.ok(link.type === 'link');
+  assert.deepEqual(link.spans.map((s) => s.type), ['code', 'text', 'em']);
+  assert.equal(parseInline('[mail](mailto:a@example.org)')[0].type, 'link');
+});

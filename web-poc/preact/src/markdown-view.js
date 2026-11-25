@@ -3,10 +3,11 @@
 // Math is typeset by KaTeX, an on-demand renderer: its module, style sheet, and
 // fonts load the first time a page shows math, and the TeX source shows until then.
 
-import { h } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { createContext, h } from 'preact';
+import { useContext, useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { slugify } from '../shared/documents.js';
+import { resolveLink } from '../shared/links.js';
 import { hasMath, parseMarkdown } from '../shared/markdown.js';
 
 const html = htm.bind(h);
@@ -40,7 +41,38 @@ function math(s) {
   return h('span', { class: `tex${cls}` }, s.text);
 }
 
-/** @param {Span[]} spans */
+/**
+ * @typedef {object} LinkEnv  Where a markdown link leads and how the viewer goes there.
+ * @property {string} base  The holding document's folder; empty for a description.
+ * @property {string|null} issueId  Short id of the holding issue, preferred for a listed document.
+ * @property {Map<string, string[]>} documents  `documentIndex` of the snapshot.
+ * @property {(change: Partial<import('../shared/params.js').Params>) => void} go
+ * @property {(change: Partial<import('../shared/params.js').Params>) => string} href
+ * @property {(frag: string) => void} [select]  Selects a fragment of the holding document.
+ */
+/** Links in markdown resolve through this; without it they open their raw href in a new tab. */
+export const LinkContext = createContext(/** @type {LinkEnv|null} */ (null));
+
+/** @param {{span: Extract<Span, {type: 'link'}>}} props */
+function MdLink({ span }) {
+  const env = useContext(LinkContext);
+  const text = inline(span.spans);
+  const t = env ? resolveLink(span.href, env) : /** @type {const} */ ({ kind: 'external', href: span.href });
+  if (t.kind === 'external') return html`<a class="mdlink" href=${t.href} target="_blank" rel="noopener noreferrer">${text}</a>`;
+  if (t.kind === 'unresolvable' || !env) return html`<span class="mdlink unresolved" title=${`Unresolvable link: ${span.href}`}>${text}</span>`;
+  const change = t.kind === 'anchor' ? null
+    : t.kind === 'item' ? { view: /** @type {const} */ ('item'), id: t.address, path: null, frag: '' }
+    : { view: /** @type {'doc'|'file'} */ (t.kind), id: t.kind === 'doc' ? t.issueId : null, path: t.path, frag: t.frag, sel: null };
+  const click = (/** @type {MouseEvent} */ e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    if (change) env.go(change);
+    else if (t.kind === 'anchor') env.select ? env.select(t.frag) : document.getElementById(t.frag)?.scrollIntoView({ block: 'start' });
+  };
+  return html`<a class="mdlink" href=${change ? env.href(change) : `#${t.kind === 'anchor' ? t.frag : ''}`} onClick=${click}>${text}</a>`;
+}
+
+/** @param {Span[]} spans @returns {any[]} */
 const inline = (spans) =>
   spans.map((s) =>
     s.type === 'math'
@@ -52,7 +84,7 @@ const inline = (spans) =>
         : s.type === 'em'
           ? html`<em>${s.text}</em>`
           : s.type === 'link'
-            ? html`<a class="mdlink" href=${s.href} target="_blank" rel="noopener noreferrer">${s.text}</a>`
+            ? h(MdLink, { span: s })
             : s.text,
   );
 

@@ -29,7 +29,7 @@ own origin, so no `api` parameter is needed. The page loads once; **Refresh**
 reloads. It does not subscribe to `/api/events/stream`, because the server's
 watcher reports its own reads as changes.
 
-URL parameters: `view` (`timeline`, `container`, `graph`, `doc`, `issue`,
+URL parameters: `view` (`timeline`, `container`, `graph`, `doc`, `file`, `issue`,
 `project`, `item`), `level`, `from`, `to`, `id`, `sel`, `tab`, `path`,
 `expand`, `kind`, `q`, `dkind`, `dsort`, `dtoggle`, and, for measurement,
 `threshold`, `font`, `orient`, and `limit`. An open document's fragment is the

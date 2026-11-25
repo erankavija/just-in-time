@@ -2,6 +2,7 @@
 // documents, dependencies, gates, then declared items, times, and labels collapsed.
 
 import { h } from 'preact';
+import { useContext } from 'preact/hooks';
 import htm from 'htm';
 import { formatTime } from '../shared/time.js';
 import { cardRoute } from '../shared/routes.js';
@@ -9,7 +10,7 @@ import { DocList } from './artifacts-view.js';
 import { CopyButton } from './copy-button.js';
 import { Gates } from './gates-view.js';
 import { IssueItems } from './item-view.js';
-import { Markdown } from './markdown-view.js';
+import { LinkContext, Markdown } from './markdown-view.js';
 
 const html = htm.bind(h);
 
@@ -23,6 +24,7 @@ const SHORT_LIST = 5;
 export function IssueDetail({ detail, update, params }) {
   const r = detail.rec;
   const api = params.api;
+  const links = useContext(LinkContext);
   /** @param {{title: string, items: typeof detail.dependsOn}} p */
   const list = ({ title, items }) =>
     items.length > 0 &&
@@ -36,7 +38,7 @@ export function IssueDetail({ detail, update, params }) {
     <div class="mono muted">${detail.type ?? ''} <${CopyButton} text=${r.short_id} /></div>
     <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${r.title}</div>
     <div class="status">${[r.state, r.assignee ?? 'unassigned', r.priority].join(' · ')}</div>
-    <${Markdown} source=${r.description} />
+    <${LinkContext.Provider} value=${links && { ...links, issueId: r.short_id }}><${Markdown} source=${r.description} /><//>
     ${(r.documents ?? []).length > 0 && html`<h4>Documents · ${r.documents?.length}</h4><${DocList} groups=${[{ rec: r, docs: r.documents ?? [] }]} params=${params} update=${update}
       open=${(/** @type {string} */ _, /** @type {string} */ path) => update({ view: 'doc', id: r.short_id, path, frag: '' })} />`}
     ${list({ title: 'Depends on', items: detail.dependsOn })}

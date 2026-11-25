@@ -115,3 +115,5 @@
 .md .tex { font: 12px/1.45 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; }
 .md .tex.error { color: var(--blocked); }
 .md .display { display: block; margin: 6px 0; overflow-x: auto; overflow-y: hidden; }
+.md .mdlink.unresolved { color: var(--muted); text-decoration: underline dotted; cursor: help; }
+.md .mdlink code { color: inherit; }
