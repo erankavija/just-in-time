@@ -13,10 +13,10 @@ use crate::domain::identity::IssueIdPrefix;
 use crate::domain::item::{
     index_items, index_project_sources, load_toml_scope_items, parse_kind_segmented_address,
     resolve_item_kinds, resolve_kind_alias, resolve_sugar_address, AddressableItem,
-    IssueItemAddress, ItemKind, ProjectSource, Scope, ISSUE_ADDRESS_SEGMENT,
+    IssueItemAddress, ItemError, ItemKind, ProjectSource, Scope, ISSUE_ADDRESS_SEGMENT,
     PROJECT_SCOPE_SENTINEL,
 };
-use crate::errors::ItemNotFoundError;
+use crate::errors::{InvalidArgumentError, ItemNotFoundError};
 
 /// Collection key of [`ItemListResult`].
 pub enum ItemsKey {}
@@ -315,8 +315,8 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     ///   [`AddressScope::bind_local`](crate::domain::item::AddressScope::bind_local):
     ///   it resolves identically to the bare-`@`
     ///   form when `<name>` is the repo's declared `[project] name`, and is an
-    ///   [`ItemError::NotResolvable`](crate::domain::item::ItemError::NotResolvable)
-    ///   error otherwise (no federation or remote lookup is attempted).
+    ///   item-not-found error naming the other project otherwise (no federation
+    ///   or remote lookup is attempted).
     /// - `@/issue/<short-id>/<kind>/<self-id>` — an issue-scope item of an explicit
     ///   kind; the issue reference is resolved through the SAME issue-id resolver the
     ///   rest of the CLI uses (full id, short id, or unique prefix).
@@ -440,9 +440,9 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     ///
     /// A non-`@` input is the `<short-id>/<self-id>` sugar, whose kind is inferred
     /// from the self-id's shape. An `@`-prefixed input is an explicit kind-segmented
-    /// address; a malformed one (including a kindless `@/<self-id>`) is the parser's
-    /// own [`ItemError::InvalidAddress`](crate::domain::item::ItemError::InvalidAddress),
-    /// never a self-id-only match.
+    /// address; a malformed one (including a kindless `@/<self-id>`) is an
+    /// invalid argument, never a self-id-only match. Each failure is reported
+    /// through [`address_error`].
     fn resolve_item_address(
         declarations: &Declarations,
         qualified: &str,
@@ -451,19 +451,17 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         // against the issue-scoped kinds (project-scoped kinds have no sugar form).
         if !qualified.starts_with(PROJECT_SCOPE_SENTINEL) {
             if !qualified.contains('/') {
-                return Err(crate::errors::InvalidArgumentError::new(format!(
+                return Err(InvalidArgumentError::new(format!(
                     "'{qualified}' is not a qualified id; expected '<short-id>/<self-id>'"
                 ))
                 .into());
             }
             return resolve_sugar_address(qualified, &Self::item_kinds(declarations)?)
                 .map(ResolvedItemAddress::Issue)
-                .map_err(|err| anyhow!("cannot resolve item address '{qualified}': {err}"));
+                .map_err(|err| address_error(qualified, err));
         }
 
-        // An `@`-prefixed input is an explicit kind-segmented address. A malformed
-        // one (including a kindless `@/<self-id>`) surfaces the parser's own
-        // InvalidAddress error.
+        // An `@`-prefixed input is an explicit kind-segmented address.
         match parse_kind_segmented_address(qualified) {
             Ok(addr) => {
                 // Canonicalize the parsed kind segment: it may be a config-declared
@@ -475,20 +473,13 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
                 // `@` or a `@<name>` naming the repo's own declared project both
                 // collapse to `Scope::Project`; a `@<name>` naming any other
                 // project is `ItemError::NotResolvable` (no federation or remote
-                // lookup — REQ-09, D5). The wrapping context keeps the kind and
-                // self-id visible so a caller can confirm the value was
-                // structurally routed, not mis-split, even on the error path.
+                // lookup — REQ-09, D5).
                 let scope = addr
                     .scope
                     .bind_local(crate::config_manager::project_name_from_config(
                         declarations.config(),
                     ))
-                    .map_err(|err| {
-                    anyhow!(
-                        "cannot resolve item address '{qualified}' (kind '{kind}', self-id '{}'): {err}",
-                        addr.self_id,
-                    )
-                })?;
+                    .map_err(|err| address_error(qualified, err))?;
                 match scope {
                     Scope::Project => Ok(ResolvedItemAddress::Project {
                         kind,
@@ -501,11 +492,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
                     })),
                 }
             }
-            // A malformed `@`-address surfaces the parser's own InvalidAddress
-            // error: a kindless `@/<self-id>` is an address missing its kind
-            // segment.
-            Err(parse_err) => Err(anyhow::Error::new(parse_err)
-                .context(format!("cannot resolve item address '{qualified}'"))),
+            Err(parse_err) => Err(address_error(qualified, parse_err)),
         }
     }
 
@@ -696,6 +683,20 @@ fn project_source(kind: &ItemKind) -> Option<&str> {
     match kind.source_of_truth() {
         SourceOfTruth::MarkdownFirst => kind.source(),
         SourceOfTruth::RegistryFirst => kind.toml_source().map(|d| d.toml.as_str()),
+    }
+}
+
+/// The failure to resolve `qualified`, typed by the caller error `error` is:
+/// a malformed address is an invalid argument, a refused issue prefix keeps
+/// the code it reports on an issue command, and another project's address is
+/// not found. The message names `qualified` as written.
+fn address_error(qualified: &str, error: ItemError) -> anyhow::Error {
+    let message = format!("cannot resolve item address '{qualified}': {error}");
+    match error {
+        ItemError::InvalidAddress { .. } => InvalidArgumentError::new(message).into(),
+        ItemError::InvalidIssuePrefix(prefix) => anyhow::Error::new(prefix).context(message),
+        ItemError::NotResolvable { .. } => ItemNotFoundError::new(message).into(),
+        other => anyhow::Error::new(other).context(message),
     }
 }
 
@@ -1119,8 +1120,8 @@ mod tests {
     fn test_show_item_named_project_other_name_is_not_resolvable() {
         // REQ-03 (task a1b6b3da): a named-project address naming a project OTHER
         // than the locally declared one is syntactically valid but not
-        // resolvable: the error is `ItemError::NotResolvable`, which names the
-        // unresolvable project and states resolution is local-only.
+        // resolvable: the error names the unresolvable project and states
+        // resolution is local-only.
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(
             &storage,
