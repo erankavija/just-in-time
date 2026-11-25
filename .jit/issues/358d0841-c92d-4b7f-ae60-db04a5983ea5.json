@@ -6,12 +6,26 @@
   "dependencies": [],
   "description": "The server reports a JSON Lines file as `application/octet-stream`, the binary fallback, so a client that picks a renderer from the content type treats a text file as a download.\n\n## Background\n\n`infer_content_type` in `crates/server/src/routes.rs` asks `mime_guess` for a type by extension and falls back to `application/octet-stream`. `mime_guess` knows no type for `.jsonl`. The function supplies the `content_type` of document-content responses and the `Content-Type` header of raw document responses. Repositories keep event logs and gate evidence as `.jsonl` files.\n\n## Success Criteria\n\n- [hard] REQ-01: A `.jsonl` path reports `application/jsonl` in a document-content response and in the `Content-Type` header of a raw document response.\n- [hard] REQ-02: A path with an extension the server recognizes nowhere still reports `application/octet-stream`.\n- [hard] REQ-03: One test owns the `.jsonl` content type.\n\n## Notes\n\n`application/jsonl` is the type the JSON Lines format documents for itself. One function decides the content type for every route.\n",
   "documents": [],
+  "done_at": "2026-11-25T23:06:32.633763377Z",
   "first_ready_at": "2026-11-25T21:58:36.922703907Z",
   "gates_required": [
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "4faee1b7-5be7-47c7-a927-8bcf6512956a",
+      "status": "passed",
+      "updated_at": "2026-11-25T23:04:08.757844908Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "58b23a10-3934-4f64-abe0-142f9d982b03",
+      "status": "passed",
+      "updated_at": "2026-11-25T23:06:32.452949257Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "358d0841-c92d-4b7f-ae60-db04a5983ea5",
   "labels": [
     "milestone:v1.0",
@@ -19,7 +33,7 @@
     "type:bug"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "The server reports a JSON Lines file as text content",
-  "updated_at": "2026-11-25T22:17:42.381125673Z"
+  "updated_at": "2026-11-25T23:06:32.633763377Z"
 }

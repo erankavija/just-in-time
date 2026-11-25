@@ -638,11 +638,21 @@ async fn get_document_by_path<S: IssueStore + RepositoryStateStore + Send + Sync
 }
 
 /// Infer content type from the path, with a binary-safe fallback.
+///
+/// `.jsonl` maps to `application/jsonl`, the type JSON Lines documents for
+/// itself, because `mime_guess` knows no type for it.
 pub(crate) fn infer_content_type(path: &str) -> String {
-    mime_guess::from_path(path)
-        .first_or_octet_stream()
-        .essence_str()
-        .to_string()
+    let is_jsonl = std::path::Path::new(path)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("jsonl"));
+    if is_jsonl {
+        "application/jsonl".to_string()
+    } else {
+        mime_guess::from_path(path)
+            .first_or_octet_stream()
+            .essence_str()
+            .to_string()
+    }
 }
 
 const PATH_SEGMENT_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
@@ -2461,6 +2471,15 @@ unique = false
         assert_eq!(infer_content_type("photo.jpg"), "image/jpeg");
         assert_eq!(infer_content_type("photo.jpeg"), "image/jpeg");
         assert_eq!(infer_content_type("readme.txt"), "text/plain");
+    }
+
+    #[test]
+    fn test_infer_content_type_jsonl_is_application_jsonl() {
+        assert_eq!(infer_content_type(".jit/events.jsonl"), "application/jsonl");
+        assert_eq!(
+            infer_content_type("evidence/RUN.JSONL"),
+            "application/jsonl"
+        );
     }
 
     #[test]
