@@ -1,0 +1,28 @@
+{
+  "branch": "worktree-agent-1f16c735",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "b4a62d801c46c74546fb21a9a67823bbb1e84734",
+  "completed_at": "2026-11-25T23:45:57.844369694Z",
+  "duration_ms": 102152,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "All hard success criteria are satisfied, and the prior empty-405 finding is resolved.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1f16c735-8185-415a-b953-1f196c3ac5d7",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "da4dcd50-e9fa-43a1-87cb-bb8c4b083f97",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-25T23:44:15.691574709Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: jit:1f16c735 — 673d000288dd, c98d1f074d6a, b4a62d801c46; uncommitted changes excluded.\nPolicy sources: AGENTS.md; no subtree AGENTS.md applies.\nResolved items: @/issue/1f16c735/requirement/REQ-01, @/issue/1f16c735/requirement/REQ-02, @/issue/1f16c735/requirement/REQ-03, @/issue/1f16c735/requirement/REQ-04, @/issue/1f16c735/requirement/REQ-05 → issue description; @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/shared-test-contracts, @/invariant/semantic-test-assertions, @/invariant/semantic-types, @/invariant/architecture-dependency-direction, @/invariant/one-computation, @/invariant/canonical-cutover, @/invariant/single-source-prose → .jit/invariants.toml; @/charter/D-13 → dev/vision/9db27a3a-charter.md; @/gate/cargo-ci, @/gate/jit-validate → .jit/gates.toml.\nGate evidence: cargo-ci passed, exit 0; supplied ancestry confirms coverage of every tagged commit. Prior code-review failed, exit 1; its 405 finding is addressed by the current fallback and regression coverage.\nTruncation recovery: narrower reads recovered both implementation patches and relevant current code; unrelated classifier search matches excluded as outside issue scope.\n\nNo findings. All five hard criteria are satisfied by the current implementation, tests, documentation, and recorded validation evidence.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"All hard success criteria are satisfied, and the prior empty-405 finding is resolved.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
