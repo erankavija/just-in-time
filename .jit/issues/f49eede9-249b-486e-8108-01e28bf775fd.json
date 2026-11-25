@@ -6,12 +6,26 @@
   "dependencies": [],
   "description": "A web UI served from a directory carries no `Cache-Control` header, so a browser caches the entry page heuristically and keeps showing the old UI after a rebuild until a forced reload.\n\n## Background\n\n`crates/server/src/main.rs` serves the `--web-dir` directory through a bare `tower_http::services::ServeDir`, which sends `Last-Modified` and no caching policy. The embedded web UI (`embedded_fallback` in `crates/server/src/embedded.rs`) already states one: `asset_metadata` marks the entry page as never cached and other assets as immutable, and an extensionless client route falls back to the entry page. The directory path has neither behavior, so the two ways of serving one UI differ. A build whose asset names carry no content hash cannot be served as immutable.\n\n## Success Criteria\n\n- [hard] REQ-01: The entry page served from `--web-dir`, at `/` and at `/index.html`, carries a `Cache-Control` value that makes the browser revalidate it on every load.\n- [hard] REQ-02: Every other file served from `--web-dir` carries a `Cache-Control` value under which a rebuilt file with an unchanged name reaches the browser on the next load without a forced reload.\n- [hard] REQ-03: The caching policy and the client-route fallback are each decided by one computation shared by the embedded and the directory web UI; a difference between the two is stated at that computation with its reason.\n- [hard] REQ-04: One test owns the entry page's header for the directory web UI, and one owns the header of another file.\n\n## Notes\n\nThe embedded assets are fixed for the life of the binary; a directory can change while the server runs. That difference is the reason a directory file may need revalidation where an embedded asset is immutable.\n",
   "documents": [],
+  "done_at": "2026-11-25T23:56:25.857775459Z",
   "first_ready_at": "2026-11-25T22:17:00.368318098Z",
   "gates_required": [
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "cf333831-275b-41da-8a7c-6e26bdbd8ecf",
+      "status": "passed",
+      "updated_at": "2026-11-25T23:54:49.340556972Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "ea953ad5-a126-4ee7-8923-ee54b9e208e2",
+      "status": "passed",
+      "updated_at": "2026-11-25T23:56:25.745957292Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "f49eede9-249b-486e-8108-01e28bf775fd",
   "labels": [
     "milestone:v1.0",
@@ -19,7 +33,7 @@
     "type:bug"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "A web UI served from a directory states its caching policy",
-  "updated_at": "2026-11-25T22:17:42.554124747Z"
+  "updated_at": "2026-11-25T23:56:25.857775459Z"
 }
