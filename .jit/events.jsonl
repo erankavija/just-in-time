@@ -27880,3 +27880,9 @@
 {"fields":["dependencies"],"id":"5a3cf271-51eb-48d1-98c6-da1540cbfd32","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-25T21:58:41.233036732Z","type":"issue_updated","updated_by":"dependency-add"}
 {"id":"6ee982f5-fbde-4381-a3d3-238f3e3a0e65","issue_id":"f49eede9-249b-486e-8108-01e28bf775fd","priority":"normal","timestamp":"2026-11-25T22:17:00.368318098Z","title":"A web UI served from a directory states its caching policy","type":"issue_created"}
 {"fields":["dependencies"],"id":"39f075f7-2d93-4257-afc4-266cf3dc5f0f","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-25T22:17:00.486503900Z","type":"issue_updated","updated_by":"dependency-add"}
+{"from":"ready","id":"b05d4279-9fc8-488f-8bc8-65bc575e5099","issue_id":"dfad368d-a640-4ea1-a0a2-d145b7fe911f","timestamp":"2026-11-25T22:17:42.212046382Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:jit-exec-lead","id":"fbf7a913-4017-4b3f-bfb5-a392fc7e1c0e","issue_id":"dfad368d-a640-4ea1-a0a2-d145b7fe911f","timestamp":"2026-11-25T22:17:42.212046382Z","type":"issue_claimed"}
+{"from":"ready","id":"0770553d-f95a-495f-80b7-a20ab3493abf","issue_id":"358d0841-c92d-4b7f-ae60-db04a5983ea5","timestamp":"2026-11-25T22:17:42.381125673Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:jit-exec-lead","id":"5a7205d5-5040-4144-95c3-a17173837135","issue_id":"358d0841-c92d-4b7f-ae60-db04a5983ea5","timestamp":"2026-11-25T22:17:42.381125673Z","type":"issue_claimed"}
+{"from":"ready","id":"b02dde46-7c34-430b-ab44-dfddf03f5462","issue_id":"f49eede9-249b-486e-8108-01e28bf775fd","timestamp":"2026-11-25T22:17:42.554124747Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:jit-exec-lead","id":"f6f36562-9d86-4191-b9d2-5fa56bc2f040","issue_id":"f49eede9-249b-486e-8108-01e28bf775fd","timestamp":"2026-11-25T22:17:42.554124747Z","type":"issue_claimed"}
