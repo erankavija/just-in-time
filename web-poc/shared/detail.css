@@ -30,7 +30,6 @@
 .tabs a.on { color: var(--text); border-bottom-color: var(--accent); }
 .docrow { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 4px 0; cursor: pointer; font-size: 12px; }
 .docrow .link { overflow-wrap: anywhere; }
-.artifacts { overflow-y: auto; padding-bottom: 16px; }
 .docview { position: absolute; inset: 0; overflow: auto; padding: 14px 20px; }
 .docview .addr { font-size: 12px; margin: 2px 0 8px; overflow-wrap: anywhere; }
 .notice { margin: 6px 0 10px; padding: 6px 10px; border: 1px solid var(--progress); border-radius: 4px; color: var(--progress); font-size: 12px; }
@@ -45,7 +44,9 @@
 .hit { background: rgba(227, 179, 65, 0.18); }
 .link-plain { cursor: pointer; }
 .link-plain:hover { color: var(--accent); }
-.main > .detail { overflow-y: auto; padding-bottom: 16px; }
+/* A tab's content fills the main column below the header and scrolls itself; .main clips. */
+.main > .detail, .main > .artifacts { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
+@media (max-width: 899.98px) { .main > .detail, .main > .artifacts { flex: none; overflow-y: visible; } }
 .gate-run .out summary { color: var(--muted); padding: 3px 0; }
 .gate-out { font: 12px/1.45 ui-monospace, monospace; max-height: 260px; overflow: auto; margin: 2px 0 6px;
   padding: 6px 8px; background: var(--card); border-radius: 4px; white-space: pre; }

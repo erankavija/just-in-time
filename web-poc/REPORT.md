@@ -830,7 +830,7 @@ issue detail's Documents. Its pure parts live in `shared/doclist.js`.
   chips, group and folder rows, and the sort switch as tap targets. A further
   view opens every group and checks that each level's roll-ups start within
   1 px of one x and sit below their titles. 96 of 96
-  cases pass on each data set.
+  cases pass on each data set (108 with the desktop pass added later).
 - Budget: the release bundle ships 94.3 KB, or 33.3 KB gzip, against the
   60 KB bound. `artifacts-view.js` has 92 lines, and `shared/doclist.js` has 76.
 
@@ -914,6 +914,30 @@ its own figure.
   view added later).
 - Budget: the release bundle ships 95.9 KB, or 33.9 KB gzip, against the 60 KB
   bound.
+
+## Main-column scrolling (Preact stack)
+
+An owner-reported bug: a container's Time tab did not scroll above 900 px,
+so the bottom issues could not be reached. `.main` clips (`overflow: hidden`)
+and expects one child to scroll. On the Time tab, `.hscroll` was `flex: none`
+and grew to the chart's full height, so the `.plot` inside it never overflowed.
+The Overview's `.detail` and the Artifacts list had `overflow-y: auto` but, as
+flex children without `min-height: 0`, they could also grow past the column.
+
+- `.hscroll` now fills the rest of the column and scrolls both ways. Its axis
+  is sticky at the top, so dates stay visible while the bars scroll.
+- `.main > .detail` and `.main > .artifacts` fill the column and scroll
+  themselves.
+- Below 900 px nothing changes: the column stacks and `.view` scrolls the
+  page.
+- `responsive.mjs` adds a 1440 × 900 desktop pass over the timeline, the
+  Time tab with and without a selected issue, Overview, and Artifacts (closed
+  and with every group open). In every view, mobile and desktop, whose last
+  row starts below the window, it resets the scroll positions and then scrolls
+  only containers whose `overflow` is `auto` or `scroll`. The last row must
+  then be the element hit at its centre. On the unfixed build, the desktop
+  Time tab fails with and without a selection. After the fix, 108 of 108
+  cases pass on each data set.
 
 ## Screenshots
 

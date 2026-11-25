@@ -123,8 +123,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 
 /* Phones and the inner screen of a foldable: side panels stack below, wide
    content scrolls sideways. 900px is `NARROW` in params.js. */
-.hscroll { overflow-x: auto; overflow-y: hidden; flex: none; }
+.hscroll { overflow: auto; flex: 1; min-height: 0; }
+/* The chart scrolls in both directions inside .hscroll; its axis stays on top. */
+.hscroll > .axis { position: sticky; top: 0; z-index: 3; background: var(--bg); }
 @media (max-width: 899.98px) {
+  .hscroll { overflow-y: hidden; flex: none; }
   .view { overflow-y: auto; }
   .split { flex-direction: column; height: auto; }
   .split > .main { overflow: visible; padding: 12px 12px 0; }

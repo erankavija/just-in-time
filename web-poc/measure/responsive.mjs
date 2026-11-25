@@ -6,7 +6,10 @@
 // screen's panels, and an item page at
 // outer-screen (360–412 px) and
 // inner-screen (700–800 px) widths under mobile emulation (device scale
-// factor 3, touch). Prints one JSON line per (width, view) and exits non-zero
+// factor 3, touch), then the container tabs and the timeline at a desktop
+// width. In every view with a last row (Time bars, Overview, Artifacts groups,
+// timeline lanes), that row must come into view by scrolling only containers a
+// user can scroll. Prints one JSON line per (width, view) and exits non-zero
 // on a failure.
 //
 // node responsive.mjs <page-url> <api-origin> [screenshot-dir]
@@ -20,17 +23,29 @@ const SIZES = [
   [700, 760],
   [760, 840],
   [800, 800],
+  [1440, 900, 'desktop'],
 ];
+/** Views the desktop pass covers; it checks overflow and reach only. */
+const DESKTOP_VIEWS = ['timeline', 'container', 'selectedTime', 'overview', 'artifacts', 'opened'];
+/** The last row of each view whose rows can outgrow the window. */
+const LAST_ROW = {
+  timeline: '.lanes .lane',
+  container: '.plot .bar-i',
+  selectedTime: '.plot .bar-i',
+  overview: '.main > .detail > *',
+  artifacts: '.doclist .docgroup > summary, .doclist > .entry',
+  opened: '.doclist .docgroup > summary, .doclist .docgroup > .entry',
+};
 const browser = await launch();
 let failed = false;
 
-for (const [width, height] of SIZES) {
-  const tab = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+for (const [width, height, desktop] of SIZES) {
+  const tab = await browser.newPage(desktop ? { viewport: { width, height } } : { viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   await tab.goto(`${page}?view=timeline&api=${encodeURIComponent(api)}`);
   await settle(tab);
   // The container view shows the container with the most children; the
   // document view, the first markdown document.
-  const { id, doc, json, open, item, math, documented } = await tab.evaluate(async () => {
+  const { id, doc, json, open, item, math, documented, child } = await tab.evaluate(async () => {
     const api = new URLSearchParams(location.search).get('api') ?? '';
     const graph = await fetch(`${api}/api/graph`).then((x) => x.json());
     const issues = await fetch(`${api}/api/issues`).then((x) => x.json());
@@ -45,12 +60,14 @@ for (const [width, height] of SIZES) {
     // The description with the most `$`, among those holding a TeX command.
     const dollars = (/** @type {string} */ d) => (d.match(/\$/g) ?? []).length;
     const math = issues.filter((i) => /\\[a-z]/.test(i.description ?? '')).sort((a, b) => dollars(b.description) - dollars(a.description))[0];
+    const id = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
     return {
+      child: graph.nodes.filter((n) => n.parent === id).at(-1)?.id ?? '',
       documented: issues.filter((i) => i.documents?.length).map((i) => i.short_id).join(','),
       math: math && dollars(math.description) ? math.id : '',
       open: open?.id ?? '',
       item: items.items[0]?.qualified_id ?? '',
-      id: [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
+      id,
       json: withJson ? { id: withJson.short_id, path: withJson.documents.find((d) => d.path.endsWith('.json')).path } : null,
       doc: withDoc ? { id: withDoc.short_id, path: withDoc.documents.find((d) => d.path.endsWith('.md')).path } : null,
     };
@@ -62,6 +79,7 @@ for (const [width, height] of SIZES) {
     issue: { view: 'issue', id: open },
     ...(math ? { math: { view: 'issue', id: math } } : {}),
     container: { view: 'container', id, tab: 'time' },
+    selectedTime: { view: 'container', id, tab: 'time', sel: child },
     overview: { view: 'container', id, tab: 'overview' },
     artifacts: { view: 'container', id, tab: 'artifacts' },
     added: { view: 'container', id, tab: 'artifacts', dsort: 'added' },
@@ -73,7 +91,7 @@ for (const [width, height] of SIZES) {
     namespaces: { view: 'project', kind: 'namespaces' },
     ...(item ? { item: { view: 'item', id: item } } : {}),
   };
-  for (const [view, query] of Object.entries(VIEWS)) {
+  for (const [view, query] of Object.entries(VIEWS).filter(([v]) => !desktop || DESKTOP_VIEWS.includes(v))) {
     const seq = await tab.evaluate(() => Number(document.body.dataset.renderSeq));
     await tab.evaluate(
       ({ query, api }) => {
@@ -89,7 +107,7 @@ for (const [width, height] of SIZES) {
         !document.querySelector('.loading') &&
         !document.querySelector('.md .tex:not(.error)'),
     );
-    const result = await tab.evaluate(() => {
+    const result = await tab.evaluate((rowSelector) => {
       const w = innerWidth;
       const inside = (/** @type {Element} */ el) => el.getBoundingClientRect().right <= w + 0.5;
       const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary, .doclist summary, .doclist .chip')]
@@ -114,9 +132,38 @@ for (const [width, height] of SIZES) {
         minTapPx: taps.length ? Math.min(...taps) : null,
         groupRolls,
         folderRolls,
+        reach: reach(rowSelector),
       };
-    });
-    const ok =
+      /**
+       * Whether the last row of a view taller than the window comes into view
+       * by scrolling only user-scrollable containers (`overflow` auto or
+       * scroll), and is then the element hit at its centre; null without rows
+       * or overflow. An `overflow: hidden` ancestor that clips it fails.
+       * @param {string|undefined} selector
+       */
+      function reach(selector) {
+        // Start from the top: an earlier view's scroll position carries over.
+        for (const el of document.querySelectorAll('*')) if (el.scrollTop || el.scrollLeft) el.scrollTo(0, 0);
+        scrollTo(0, 0);
+        const row = selector && [...document.querySelectorAll(selector)].filter((e) => e.getClientRects().length).at(-1);
+        if (!row || row.getBoundingClientRect().bottom <= innerHeight) return null;
+        for (let a = row.parentElement; a; a = a.parentElement) {
+          const s = getComputedStyle(a);
+          const r = row.getBoundingClientRect();
+          const box = a.getBoundingClientRect();
+          if (/auto|scroll/.test(s.overflowY)) a.scrollTop += r.top + r.height / 2 - (box.top + a.clientHeight / 2);
+          if (/auto|scroll/.test(s.overflowX)) a.scrollLeft += r.left + Math.min(r.width, 40) / 2 - (box.left + a.clientWidth / 2);
+        }
+        const r = row.getBoundingClientRect();
+        scrollBy(0, r.top + r.height / 2 - innerHeight / 2);
+        const end = row.getBoundingClientRect();
+        const hit = document.elementFromPoint(end.left + Math.min(end.width, 40) / 2, end.top + end.height / 2);
+        return Boolean(hit && (row === hit || row.contains(hit)));
+      }
+    }, LAST_ROW[view]);
+    const ok = desktop
+      ? result.pageOverflowPx <= 0 && result.reach !== false
+      : result.reach !== false &&
       result.pageOverflowPx <= 0 &&
       result.headerInside &&
       (result.mainWidthPx === null || result.mainWidthPx >= width - 1) &&
