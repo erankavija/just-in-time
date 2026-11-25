@@ -3,8 +3,8 @@
 use crate::capture_cache::CaptureCache;
 use axum::{
     body::Body,
-    extract::{FromRequestParts, State},
-    http::{request::Parts, HeaderValue, StatusCode},
+    extract::{FromRequestParts, OriginalUri, State},
+    http::{request::Parts, HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::get,
     Json, Router,
@@ -20,7 +20,7 @@ use jit::declarations::GateDefinition;
 use jit::domain::identity::{GateKey, GateRunId, IssueId, IssueIdPrefix};
 use jit::domain::issue_documents::ListedDocument;
 use jit::domain::{Issue, Priority, State as IssueState};
-use jit::errors::InvalidArgumentError;
+use jit::errors::{InvalidArgumentError, MethodNotAllowedError};
 use jit::graph::hierarchy::NodeHierarchy;
 use jit::output::failure::classify;
 use jit::output::{ErrorCode, GateRunSummary, JsonError};
@@ -43,6 +43,7 @@ fn status_of(code: ErrorCode) -> StatusCode {
         | ErrorCode::AmbiguousId
         | ErrorCode::InvalidIdPrefix
         | ErrorCode::DeletionNotConfirmed => StatusCode::BAD_REQUEST,
+        ErrorCode::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
         ErrorCode::CycleDetected
         | ErrorCode::AlreadyExists
         | ErrorCode::Blocked
@@ -232,7 +233,13 @@ pub fn create_routes<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         .route("/config/hierarchy", get(get_hierarchy))
         .route("/config/namespaces", get(get_namespaces))
         .route("/events/stream", get(events_stream))
+        .method_not_allowed_fallback(refuse_method)
         .with_state(state)
+}
+
+/// Refuse a method its route does not serve; axum adds the route's `Allow` header.
+async fn refuse_method(method: Method, OriginalUri(uri): OriginalUri) -> ApiFailure {
+    reject(MethodNotAllowedError::new(method.as_str(), uri.path()))
 }
 
 /// Health check endpoint
@@ -1255,6 +1262,7 @@ mod tests {
             (ErrorCode::DocumentNotFound, StatusCode::NOT_FOUND),
             (ErrorCode::InvalidArgument, StatusCode::BAD_REQUEST),
             (ErrorCode::AmbiguousId, StatusCode::BAD_REQUEST),
+            (ErrorCode::MethodNotAllowed, StatusCode::METHOD_NOT_ALLOWED),
             (ErrorCode::CycleDetected, StatusCode::CONFLICT),
             (
                 ErrorCode::ValidationFailed,
@@ -1385,7 +1393,8 @@ mod tests {
     }
 
     /// A failure's body is its classification, serialized as the CLI's
-    /// `--json` error envelope, whether a handler or an extractor refused it.
+    /// `--json` error envelope, whether a handler, an extractor, or the
+    /// router's method check refused it.
     #[tokio::test]
     async fn test_reject_answers_with_the_classification_as_the_body() {
         let classification = |error: anyhow::Error| serde_json::to_value(classify(&error)).unwrap();
@@ -1410,6 +1419,34 @@ mod tests {
             client_error.json::<serde_json::Value>(),
             classification(InvalidArgumentError::new(refusal.to_string()).into())
         );
+
+        let wrong_method = server.post("/issues").await;
+        assert!(wrong_method.status_code().is_client_error());
+        assert_eq!(
+            wrong_method.json::<serde_json::Value>(),
+            classification(MethodNotAllowedError::new("POST", "/issues").into())
+        );
+    }
+
+    #[tokio::test]
+    async fn test_create_routes_refuses_an_unserved_method_with_its_allow_header() {
+        let server = test_app(memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations::default(),
+        ));
+
+        let response = server.post("/issues").await;
+
+        response.assert_status(status_of_error(MethodNotAllowedError::new(
+            "POST", "/issues",
+        )));
+        assert_eq!(response.status_code(), StatusCode::METHOD_NOT_ALLOWED);
+        let allow = response.header(axum::http::header::ALLOW);
+        assert!(allow
+            .to_str()
+            .unwrap()
+            .split(',')
+            .any(|method| method == "GET"));
     }
 
     #[tokio::test]

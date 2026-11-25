@@ -124,6 +124,25 @@ impl InvalidArgumentError {
     }
 }
 
+/// A server request whose HTTP method its route does not serve; classified as
+/// `METHOD_NOT_ALLOWED`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("Method {method} is not allowed for {path}")]
+pub struct MethodNotAllowedError {
+    method: String,
+    path: String,
+}
+
+impl MethodNotAllowedError {
+    /// The refusal of `method` at the request path `path`.
+    pub fn new(method: impl Into<String>, path: impl Into<String>) -> Self {
+        Self {
+            method: method.into(),
+            path: path.into(),
+        }
+    }
+}
+
 /// A malformed label filter supplied to a query command.
 ///
 /// This dedicated type carries the `INVALID_LABEL_PATTERN` machine-readable

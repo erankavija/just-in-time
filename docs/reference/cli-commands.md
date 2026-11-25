@@ -2449,9 +2449,10 @@ server exposes the HTTP API under `/api` and the web UI at `/` — from built
 static files when a web directory is found, otherwise from assets embedded in the
 binary.
 
-A failed API request, including one refused for a malformed path or query,
-answers with a status derived from its error code and a JSON body holding the
-same error envelope `--json` emits (see [CLI JSON contracts](#cli-json-contracts)).
+A failed API request, including one refused for a malformed path or query or
+for a method its route does not serve, answers with a status derived from its
+error code and a JSON body holding the same error envelope `--json` emits (see
+[CLI JSON contracts](#cli-json-contracts)).
 The message can name a path inside the served repository.
 
 A start reports a running server once that server answers on its port. A server

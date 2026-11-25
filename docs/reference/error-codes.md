@@ -30,6 +30,7 @@ status taxonomy and command-specific exceptions, see [Exit Codes](exit-codes.md)
 | `REPOSITORY_FORMAT_UNSUPPORTED` | The repository format is not the one this binary supports. | `10` |
 | `DELETION_NOT_CONFIRMED` | Issue deletion lacks the required operator confirmation. | `2` |
 | `LINKED_CHECKOUT_WRITE_REFUSED` | The linked checkout's write stance refuses state-mutating commands. | `2` |
+| `METHOD_NOT_ALLOWED` | The server's route does not serve the request's HTTP method. | `2` |
 | `PROFILE_CONFLICT` | Profile planning found packages being applied that define one target or declaration differently. | `4` |
 | `PROFILE_UNCOMMITTED_TARGETS` | A profile application would overwrite paths that differ from HEAD; committing or discarding those changes lets it proceed. | `4` |
 | `ITEM_NOT_FOUND` | An issue item-address lookup did not resolve an item. | `1` |
