@@ -85,8 +85,8 @@ export function DocList({ groups, params, update, open }) {
           update({ dtoggle: next });
         };
         return html`<details key=${rec.id} class="docgroup" open=${opened} onToggle=${toggle}>
-          <summary><span class="mono">${rec.short_id}</span> <span class="t">${rec.title}</span>
-            <span class="muted mono">${mine.length} · ${rollup(mine)}</span></summary>
+          <summary><span class="gh"><span class="mono">${rec.short_id}</span> ${rec.title}</span>
+            <span class="roll">${mine.length} file${mine.length === 1 ? '' : 's'} · ${rollup(mine)}</span></summary>
           ${opened && rows(foldEntries(mine))}</details>`;
       })}
   </div>`;
@@ -100,8 +100,8 @@ function Entry({ entry, issue, dates, open }) {
   const who = issue && html`<span class="mono muted">${entry.rec.short_id}</span>`;
   const file = (/** @type {DocFile} */ f, /** @type {string} */ name) => html`<${DocRow} key=${f.key} file=${f} name=${name} onOpen=${() => open(f.rec.id, f.doc.path)} />`;
   if (lead && rest.length === 0) return html`<div class="entry">${who}${file(lead, (lead.folder ?? '') + lead.name)}${when}</div>`;
-  return html`<details class="entry folder"><summary>${who}${lead ? html`${file(lead, (folder ?? '') + lead.name)}
-    <span class="muted">+ ${foldedKinds(rest)}</span>` : html`<span class="mono">${folder}</span> <span class="muted">${folderCounts(files)}</span>`}${when}</summary>
+  return html`<details class="entry folder"><summary><span class="fh">${who}${lead ? file(lead, (folder ?? '') + lead.name) : html`<span class="mono">${folder}</span>`}${when}</span>
+    <span class="roll">${lead ? `+ ${foldedKinds(rest)}` : folderCounts(files)}</span></summary>
     ${rest.map((f) => file(f, f.name))}</details>`;
 }
 

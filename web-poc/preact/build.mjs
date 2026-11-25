@@ -1,32 +1,49 @@
 // Release build: esbuild bundles and minifies src/main.js with the vendored
-// runtime into dist/app.js, and the stylesheets into dist/app.css. KaTeX, an
-// on-demand renderer, is vendored apart into dist/katex/ (module, style sheet,
+// runtime into dist/app.<hash>.js, and the stylesheets into dist/app.<hash>.css,
+// so a changed bundle never meets a stale cache. KaTeX, an on-demand renderer,
+// is vendored apart into dist/katex/<version>/ (hashed module, style sheet,
 // woff2 fonts) and reached through a one-entry import map, so the server needs
 // no network. Development needs no build: index.html runs the sources through
 // its import map.
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const styles = ['shared/style.css', 'shared/detail.css'];
+const common = { bundle: true, minify: true, legalComments: 'none', logLevel: 'warning', write: false };
+const js = { ...common, format: /** @type {const} */ ('esm'), target: 'es2022' };
+
+/** Writes `text` as `<dir>/<stem>.<hash>.<ext>` and returns that name relative to `dist`. */
+function emit(dir, stem, ext, text) {
+  const name = `${dir ? `${dir}/` : ''}${stem}.${createHash('sha256').update(text).digest('hex').slice(0, 10)}.${ext}`;
+  writeFileSync(`dist/${name}`, text);
+  return name;
+}
+const only = async (options) => (await build(options)).outputFiles[0].contents;
+
 rmSync('dist', { recursive: true, force: true });
-mkdirSync('dist', { recursive: true });
-const common = { bundle: true, minify: true, legalComments: 'none', logLevel: 'warning' };
-await build({ ...common, entryPoints: ['src/main.js'], format: 'esm', target: 'es2022', outfile: 'dist/app.js', external: ['katex'] });
-const katex = 'node_modules/katex/dist';
-await build({ ...common, entryPoints: [`${katex}/katex.mjs`], format: 'esm', target: 'es2022', outfile: 'dist/katex/katex.js' });
-cpSync(`${katex}/katex.min.css`, 'dist/katex/katex.min.css');
-// Every supported browser takes woff2, the first source in each @font-face.
-readdirSync(`${katex}/fonts`)
-  .filter((f) => f.endsWith('.woff2'))
-  .forEach((f) => cpSync(`${katex}/fonts/${f}`, `dist/katex/fonts/${f}`));
-await build({
+const katex = 'node_modules/katex';
+const version = JSON.parse(readFileSync(`${katex}/package.json`, 'utf8')).version;
+const katexDir = `katex/${version}`;
+mkdirSync(`dist/${katexDir}/fonts`, { recursive: true });
+
+const app = emit('', 'app', 'js', await only({ ...js, entryPoints: ['src/main.js'], external: ['katex'], outfile: 'app.js' }));
+const css = emit('', 'app', 'css', await only({
   ...common,
   stdin: { contents: styles.map((s) => `@import "./${s}";`).join('\n'), resolveDir: '.', loader: 'css' },
-  outfile: 'dist/app.css',
-});
+  outfile: 'app.css',
+}));
+const katexJs = emit(katexDir, 'katex', 'js', await only({ ...js, entryPoints: [`${katex}/dist/katex.mjs`], outfile: 'katex.js' }));
+// The renderer loads the style sheet beside the module; its fonts sit in the version's directory.
+cpSync(`${katex}/dist/katex.min.css`, `dist/${katexDir}/katex.min.css`);
+// Every supported browser takes woff2, the first source in each @font-face.
+for (const f of readdirSync(`${katex}/dist/fonts`).filter((f) => f.endsWith('.woff2'))) {
+  cpSync(`${katex}/dist/fonts/${f}`, `dist/${katexDir}/fonts/${f}`);
+}
+
 const page = readFileSync('index.html', 'utf8')
   .replace(/\s*<link rel="stylesheet" href="shared\/[^"]+">/g, '')
-  .replace(/<script type="importmap">[\s\S]*?<\/script>/, '<script type="importmap">{ "imports": { "katex": "./katex/katex.js" } }</script>')
-  .replace('<script type="module" src="src/main.js"></script>', '<link rel="stylesheet" href="app.css">\n  <script type="module" src="app.js"></script>');
-if (!page.includes('app.js') || page.includes('node_modules') || page.includes('shared/')) throw new Error('index.html changed shape');
+  .replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">{ "imports": { "katex": "./${katexJs}" } }</script>`)
+  .replace('<script type="module" src="src/main.js"></script>', `<link rel="stylesheet" href="${css}">\n  <script type="module" src="${app}"></script>`);
+if (!page.includes(app) || page.includes('node_modules') || page.includes('shared/')) throw new Error('index.html changed shape');
 writeFileSync('dist/index.html', page);

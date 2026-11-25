@@ -1,4 +1,6 @@
-// Phone and foldable check: every view, the Artifacts tab (also by date added) and Overview tab, a
+// Phone and foldable check: every view, the Artifacts tab (also by date added,
+// and with every group open, where each level's roll-ups must start at one x
+// below their titles) and Overview tab, a
 // graph selection, an issue page, an issue with typeset math, a markdown and a
 // JSON document, the Project
 // screen's panels, and an item page at
@@ -28,7 +30,7 @@ for (const [width, height] of SIZES) {
   await settle(tab);
   // The container view shows the container with the most children; the
   // document view, the first markdown document.
-  const { id, doc, json, open, item, math } = await tab.evaluate(async () => {
+  const { id, doc, json, open, item, math, documented } = await tab.evaluate(async () => {
     const api = new URLSearchParams(location.search).get('api') ?? '';
     const graph = await fetch(`${api}/api/graph`).then((x) => x.json());
     const issues = await fetch(`${api}/api/issues`).then((x) => x.json());
@@ -44,6 +46,7 @@ for (const [width, height] of SIZES) {
     const dollars = (/** @type {string} */ d) => (d.match(/\$/g) ?? []).length;
     const math = issues.filter((i) => /\\[a-z]/.test(i.description ?? '')).sort((a, b) => dollars(b.description) - dollars(a.description))[0];
     return {
+      documented: issues.filter((i) => i.documents?.length).map((i) => i.short_id).join(','),
       math: math && dollars(math.description) ? math.id : '',
       open: open?.id ?? '',
       item: items.items[0]?.qualified_id ?? '',
@@ -62,6 +65,7 @@ for (const [width, height] of SIZES) {
     overview: { view: 'container', id, tab: 'overview' },
     artifacts: { view: 'container', id, tab: 'artifacts' },
     added: { view: 'container', id, tab: 'artifacts', dsort: 'added' },
+    opened: { view: 'container', id, tab: 'artifacts', dtoggle: documented },
     ...(doc ? { doc: { view: 'doc', ...doc } } : {}),
     ...(json ? { json: { view: 'doc', ...json } } : {}),
     project: { view: 'project' },
@@ -91,6 +95,15 @@ for (const [width, height] of SIZES) {
       const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary, .doclist summary, .doclist .chip')]
         .map((el) => parseFloat(getComputedStyle(el).fontSize));
       const main = document.querySelector('.split > .main');
+      // Roll-ups of one level start at one x, each below its title (1 px tolerance).
+      const rolls = (/** @type {string} */ row, /** @type {string} */ head) => {
+        const rows = [...document.querySelectorAll(row)].filter((r) => r.getClientRects().length);
+        const lefts = rows.map((r) => /** @type {Element} */ (r.querySelector(':scope > .roll')).getBoundingClientRect().left);
+        const below = rows.every((r) => /** @type {Element} */ (r.querySelector(':scope > .roll')).getBoundingClientRect().top >= /** @type {Element} */ (r.querySelector(head)).getBoundingClientRect().bottom - 1);
+        return rows.length ? { spread: Math.max(...lefts) - Math.min(...lefts), below } : null;
+      };
+      const groupRolls = rolls('.doclist .docgroup > summary', ':scope > .gh');
+      const folderRolls = rolls('.doclist .docgroup > .entry.folder > summary', ':scope > .fh');
       const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select')].map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
@@ -99,6 +112,8 @@ for (const [width, height] of SIZES) {
         minTextPx: fonts.length ? Math.min(...fonts) : null,
         titleOverlaps: window.__poc.measure(0).overlaps,
         minTapPx: taps.length ? Math.min(...taps) : null,
+        groupRolls,
+        folderRolls,
       };
     });
     const ok =
@@ -107,7 +122,8 @@ for (const [width, height] of SIZES) {
       (result.mainWidthPx === null || result.mainWidthPx >= width - 1) &&
       (result.minTextPx === null || result.minTextPx >= 12) &&
       result.titleOverlaps === 0 &&
-      (result.minTapPx === null || result.minTapPx >= 36);
+      (result.minTapPx === null || result.minTapPx >= 36) &&
+      [result.groupRolls, result.folderRolls].every((r) => r === null || (r.spread <= 1 && r.below));
     failed ||= !ok;
     console.log(JSON.stringify({ width, height, view, ok, ...result }));
     if (shots) await tab.screenshot({ path: `${shots}/${view}-${width}x${height}.png` });

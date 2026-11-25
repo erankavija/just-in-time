@@ -94,16 +94,21 @@
 .doclist .tools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 8px 0; }
 .doclist .kinds { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
 .doclist .chip.on { border-color: var(--accent); color: var(--accent); }
-.doclist .docgroup > summary { padding: 4px 0; font-size: 12px; cursor: pointer; overflow-wrap: anywhere; }
-.doclist .docgroup > summary .muted { margin-left: 6px; }
-.doclist .docgroup > :not(summary) { margin-left: 14px; }
+.doclist :is(.docgroup, .folder) > summary { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: baseline; list-style: none; cursor: pointer; padding: 4px 0; color: var(--text); }
+.doclist :is(.docgroup, .folder) > summary::-webkit-details-marker { display: none; }
+.doclist :is(.docgroup, .folder) > summary::before { content: '▸'; color: var(--muted); grid-row: 1; }
+.doclist :is(.docgroup, .folder)[open] > summary::before { content: '▾'; }
+.doclist .roll { grid-column: 2; font-size: 11px; color: var(--muted); }
+.doclist .gh { font-weight: bold; font-size: 12px; overflow-wrap: anywhere; }
+.doclist .docgroup { margin: 8px 0 0; }
+.doclist .docgroup > :not(summary), .doclist .entry.folder > :not(summary) { margin-left: 14px; }
 .doclist .entry { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; font-size: 12px; }
 .doclist .entry.folder { display: block; }
-.doclist .entry.folder > summary { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; cursor: pointer; padding: 4px 0; }
-.doclist .entry.folder > :not(summary) { margin-left: 14px; }
-.doclist .entry.folder > summary .docrow { padding: 0; }
+.doclist .fh { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; min-width: 0; }
+.doclist .fh .docrow { padding: 0; }
 @media (pointer: coarse) {
-  .doclist .docgroup > summary, .doclist .entry.folder > summary, .doclist .docrow { min-height: 36px; display: flex; align-items: center; }
+  .doclist :is(.docgroup, .folder) > summary { min-height: 36px; align-content: center; }
+  .doclist .entry > .docrow { min-height: 36px; display: flex; align-items: center; }
   .doclist select, .doclist .chip { min-height: 36px; }
 }
 .md .tex { font: 12px/1.45 ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; }

@@ -200,7 +200,7 @@ stack. The rebuild keeps the test and its numbers.
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 92 |
 | Lines in the app shell | ≤ 160 | 105 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 33.9 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 34.0 KB |
 | On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
@@ -537,6 +537,12 @@ The owner chose to bundle for release and keep the 60 KB bound.
   page without the import map, linking the two files. The build fails if the
   page changes shape so that the rewrite misses.
 - **No source changed.** Runtime dependencies stay at 2.
+- **Content-hashed names.** jit-server sends no `Cache-Control`, so browsers
+  kept a stale bundle until a forced reload. The build now names the bundle
+  `app.<hash>.js` and `app.<hash>.css`, with the first 10 hex digits of each
+  file's SHA-256, and `dist/index.html` references those names. KaTeX lives
+  under `dist/katex/<version>/` with a hashed module. `index.html` itself
+  still needs a no-cache header from the server; that is jit-steward's change.
 
 | Shipped from `dist/` | Files | Bytes | Gzip |
 |---|---|---|---|
@@ -750,8 +756,16 @@ issue detail's Documents. Its pure parts live in `shared/doclist.js`.
   `All 172 · Pages 2 · Markdown 102 · …`. A chip filters the list (`dkind` in
   the URL). The filter applies to files before folding, so a deck folder
   filtered to Pages shows the deck alone.
-- **Issue groups.** Each issue is one row with its id, title, file count, and
-  per-extension roll-up, such as `17 · md 12, json 3, sh 2`. Every group
+- **Issue groups.** Each issue is a two-line row. The first line is the
+  original Artifacts heading, bold `<short-id> <title>` at 12 px with the id in
+  monospace, after the disclosure marker. The second line is the roll-up,
+  muted at 11 px, with the count first, such as
+  `13 files · md 7, json 2, sh 2`. The marker sits in its own grid column, so
+  every roll-up starts at the title's x. On narrow screens the title wraps and
+  the roll-up stays below it; the whole row is the tap target. Folder rows use
+  the same two lines, with `+ 3 styles` or `3 svg + 1 py` below the name.
+  The roll-up's 11 px is under the 12 px floor that `responsive.mjs` holds for
+  primary text, which the owner's "smaller" asks for. Every group
   starts closed, on the owner's decision. **The open state is in the URL**:
   `dtoggle` lists the short ids of the open groups. A list of 79 groups stays
   under 720 characters even with every group open. A single-issue list (the
@@ -813,7 +827,9 @@ issue detail's Documents. Its pure parts live in `shared/doclist.js`.
   one, the filter, and the single-issue list. The URL
   round-trip test covers the three new parameters.
 - `responsive.mjs` adds the Artifacts tab by date added, and checks the
-  chips, group and folder rows, and the sort switch as tap targets: 84 of 84
+  chips, group and folder rows, and the sort switch as tap targets. A further
+  view opens every group and checks that each level's roll-ups start within
+  1 px of one x and sit below their titles. 96 of 96
   cases pass on each data set.
 - Budget: the release bundle ships 94.3 KB, or 33.3 KB gzip, against the
   60 KB bound. `artifacts-view.js` has 92 lines, and `shared/doclist.js` has 76.
@@ -840,11 +856,11 @@ math with KaTeX 0.16.47, the version in `web/`'s lockfile, loaded on demand.
   in monospace; a rejected formula is marked, with KaTeX's message as its
   title. A page without math requests nothing extra.
 - **Source: vendored.** `npm` pins `katex` exactly. The release build bundles
-  its ES module into `dist/katex/katex.js`, copies `katex.min.css`, and copies
+  its ES module into `dist/katex/<version>/katex.<hash>.js`, copies `katex.min.css`, and copies
   the 20 woff2 fonts. The woff and ttf files are left out because every
   supported browser takes woff2, the first source in each `@font-face`.
   `dist/index.html` keeps a one-entry import map, `katex` →
-  `./katex/katex.js`. In development the import map points at
+  that module. In development the import map points at
   `node_modules`. Vendoring keeps the server working offline, as D-10's Docker
   topology (`@/charter/D-10`) requires, and avoids a third-party origin. A
   pinned CDN would need the network and a content-security exception.
@@ -894,7 +910,8 @@ its own figure.
   fonts. Development mode loads the same files from `node_modules`. An issue
   without math requests no KaTeX file.
 - `responsive.mjs` adds the issue with the most math and waits for it to be
-  typeset: 90 of 90 cases pass on each data set.
+  typeset: 90 of 90 cases passed on each data set (96 with the open-groups
+  view added later).
 - Budget: the release bundle ships 95.9 KB, or 33.9 KB gzip, against the 60 KB
   bound.
 
