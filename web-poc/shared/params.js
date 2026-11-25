@@ -18,6 +18,9 @@
  * @property {'time'|'artifacts'|'overview'|null} tab  The container view's tab; null picks the default.
  * @property {string|null} kind  The Project screen's tab: an item kind, `hierarchy`, or `namespaces`; null picks the default.
  * @property {string} q  The Project screen's item search.
+ * @property {string|null} dkind  Document lists show only this kind; null shows all.
+ * @property {import('./doclist.js').DocSort} dsort  Document list order.
+ * @property {Set<string>} dtoggle  Document groups (issue short ids) opened or closed against their default.
  * @property {string} frag  The open document's fragment, kept as the URL hash.
  */
 /** @typedef {'timeline'|'container'|'graph'|'doc'|'issue'|'project'|'item'} View */
@@ -60,6 +63,9 @@ export function readParams(search, hash = '') {
     tab: /** @type {Params['tab']} */ (['time', 'artifacts', 'overview'].find((t) => t === q.get('tab')) ?? null),
     kind: q.get('kind'),
     q: q.get('q') ?? '',
+    dkind: q.get('dkind'),
+    dsort: /** @type {Params['dsort']} */ (['created', 'added'].find((t) => t === q.get('dsort')) ?? 'type'),
+    dtoggle: new Set((q.get('dtoggle') ?? '').split(',').filter(Boolean)),
     frag: decodeURIComponent(hash.replace(/^#/, '')),
   };
 }
@@ -83,6 +89,9 @@ export function writeParams(p) {
   if (p.tab) q.set('tab', p.tab);
   if (p.kind) q.set('kind', p.kind);
   if (p.q) q.set('q', p.q);
+  if (p.dkind) q.set('dkind', p.dkind);
+  if (p.dsort !== 'type') q.set('dsort', p.dsort);
+  if (p.dtoggle.size) q.set('dtoggle', [...p.dtoggle].join(','));
   return `?${q.toString()}${p.frag ? `#${encodeURIComponent(p.frag)}` : ''}`;
 }
 

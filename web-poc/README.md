@@ -31,7 +31,7 @@ watcher reports its own reads as changes.
 
 URL parameters: `view` (`timeline`, `container`, `graph`, `doc`, `issue`,
 `project`, `item`), `level`, `from`, `to`, `id`, `sel`, `tab`, `path`,
-`expand`, `kind`, `q`, and, for measurement,
+`expand`, `kind`, `q`, `dkind`, `dsort`, `dtoggle`, and, for measurement,
 `threshold`, `font`, `orient`, and `limit`. An open document's fragment is the
 URL hash.
 

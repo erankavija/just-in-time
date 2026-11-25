@@ -5,7 +5,7 @@
 import { h } from 'preact';
 import { useRef } from 'preact/hooks';
 import htm from 'htm';
-import { lineFragment, parseCsv, rowFragment, slugify } from '../shared/documents.js';
+import { extension, lineFragment, parseCsv, pickRenderer, rowFragment, slugify } from '../shared/documents.js';
 import { parseMarkdown } from '../shared/markdown.js';
 import { Markdown } from './markdown-view.js';
 import { treeRenderer } from './tree-view.js';
@@ -74,6 +74,16 @@ export const RENDERERS = [
   treeRenderer('toml', ['toml'], TEXT),
   TEXT,
 ];
+
+/** Document-list kind of each renderer; a text file is code unless its extension names a style sheet or a web font. */
+const KINDS = /** @type {Record<string, import('../shared/doclist.js').DocKind>} */ ({
+  html: 'page', markdown: 'markdown', image: 'image', csv: 'data', json: 'data', jsonl: 'data', toml: 'data',
+});
+const STYLES = ['css', 'scss', 'sass', 'less', 'woff', 'woff2', 'ttf', 'otf'];
+
+/** @param {import('../shared/documents.js').DocumentEntry} doc */
+export const docKind = (doc) =>
+  KINDS[pickRenderer(RENDERERS, doc, 'text').name] ?? (STYLES.includes(extension(doc.path)) ? 'style' : 'code');
 
 /** @param {RenderProps} props */
 function CsvTable({ text, fragment, select }) {

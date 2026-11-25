@@ -5,7 +5,7 @@ import { h } from 'preact';
 import htm from 'htm';
 import { formatTime } from '../shared/time.js';
 import { cardRoute } from '../shared/routes.js';
-import { DocRow } from './artifacts-view.js';
+import { DocList } from './artifacts-view.js';
 import { CopyButton } from './copy-button.js';
 import { Gates } from './gates-view.js';
 import { IssueItems } from './item-view.js';
@@ -19,9 +19,10 @@ const html = htm.bind(h);
 /** Dependencies listed in the detail pane before "and N more". */
 const SHORT_LIST = 5;
 
-/** @param {{detail: IssueDetailModel, update: (p: Partial<Params>) => void, api: string}} props */
-export function IssueDetail({ detail, update, api }) {
+/** @param {{detail: IssueDetailModel, update: (p: Partial<Params>) => void, params: Params}} props */
+export function IssueDetail({ detail, update, params }) {
   const r = detail.rec;
+  const api = params.api;
   /** @param {{title: string, items: typeof detail.dependsOn}} p */
   const list = ({ title, items }) =>
     items.length > 0 &&
@@ -36,8 +37,8 @@ export function IssueDetail({ detail, update, api }) {
     <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${r.title}</div>
     <div class="status">${[r.state, r.assignee ?? 'unassigned', r.priority].join(' · ')}</div>
     <${Markdown} source=${r.description} />
-    ${(r.documents ?? []).length > 0 && html`<h4>Documents · ${r.documents?.length}</h4>${r.documents?.map((d) => html`<${DocRow} key=${d.path}
-      doc=${d} shortId=${r.short_id} onOpen=${() => update({ view: 'doc', id: r.short_id, path: d.path, frag: '' })} />`)}`}
+    ${(r.documents ?? []).length > 0 && html`<h4>Documents · ${r.documents?.length}</h4><${DocList} groups=${[{ rec: r, docs: r.documents ?? [] }]} params=${params} update=${update}
+      open=${(/** @type {string} */ _, /** @type {string} */ path) => update({ view: 'doc', id: r.short_id, path, frag: '' })} />`}
     ${list({ title: 'Depends on', items: detail.dependsOn })}
     ${list({ title: 'Unblocks', items: detail.unblocks })}
     <${Gates} key=${r.id} rec=${r} api=${api} />

@@ -35,7 +35,7 @@ export function GraphView({ view, snapshot, params, update }) {
         e.preventDefault();
         update(cardRoute.now(detail.rec));
       }}>Open the issue page</a><button type="button" onClick=${() => update({ sel: null })}>Close</button></div>
-      <${IssueDetail} detail=${detail} update=${update} api=${params.api} />
+      <${IssueDetail} detail=${detail} update=${update} params=${params} />
     </aside>`}
   </div>`;
 }

@@ -3,6 +3,8 @@
 // the server's watcher counts its own reads as changes, so subscribing would
 // refetch in a loop.
 
+import { firstAdded } from './doclist.js';
+
 /** @typedef {import('./model.js').GraphData} GraphData */
 /** @typedef {import('./model.js').Hierarchy} Hierarchy */
 /** @typedef {import('./time.js').IssueRecord} IssueRecord */
@@ -32,6 +34,13 @@ async function getJson(url) {
  */
 export const loadGateRuns = (origin, issueId) =>
   getJson(`${origin}/api/issues/${encodeURIComponent(issueId)}/gate-runs`);
+
+/**
+ * When a document was first committed, from its git history; null when it has none.
+ * @param {string} origin @param {string} issueId @param {string} path
+ */
+export const loadAddedAt = (origin, issueId, path) =>
+  getJson(`${origin}/api/issues/${encodeURIComponent(issueId)}/documents/${encodeURIComponent(path)}/history`).then(firstAdded);
 
 /**
  * The Project screen's configuration reads: item kinds, gates, and namespaces.

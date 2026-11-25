@@ -26,6 +26,6 @@ export function IssueView({ snapshot, params, update }) {
       ${node.children.length > 0 && html`<button type="button"
         onClick=${() => update({ view: 'container', id: node.id, tab: null, sel: null })}>Container view</button>`}
     </div>
-    <${IssueDetail} detail=${detail} update=${update} api=${params.api} />
+    <${IssueDetail} detail=${detail} update=${update} params=${params} />
   </div>`;
 }

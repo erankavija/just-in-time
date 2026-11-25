@@ -197,10 +197,10 @@ stack. The rebuild keeps the test and its numbers.
 | Bound | Value | PoC today |
 |---|---|---|
 | Runtime dependencies, transitive | ≤ 2 | 2 |
-| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 81 |
+| Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 92 |
 | Lines in the app shell | ≤ 160 | 105 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) | ≤ 60 KB | 31.2 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) | ≤ 60 KB | 33.3 KB |
 
 The rebuild adds two structural checks:
 
@@ -401,7 +401,8 @@ On the owner's decision, the Preact stack displays documents in three places:
 - an **Artifacts tab** on a container.
 
 **Documents section.** It lists each `documents` entry with its label (the
-address path when there is none), `doc_type`, `format`, and `origin`.
+address path when there is none) and `doc_type`. It shares one list component
+with the Artifacts tab; see "Document lists" below.
 
 **Document view.** "Copy address" copies `<short-id>/doc/<path>[#fragment]`.
 Without the Clipboard API, as on plain HTTP off localhost such as a tailnet
@@ -430,8 +431,9 @@ element a fragment scrolls to:
   subtree walk.
 
 **Artifacts tab.** It lists the documents of the container and of every issue
-under it, grouped by issue and depth first. "Under it" follows the `children`
-that `/api/graph` resolves.
+under it, one group per issue. "Under it" follows the `children` that
+`/api/graph` resolves. "Document lists" below covers its chips, folding, and
+orders.
 
 **Checks.**
 - `measure/responsive.mjs` now also covers the Artifacts tab and a document:
@@ -729,6 +731,93 @@ Checks:
   set.
 - Budget: the release bundle ships 88.0 KB, or 31.2 KB gzip, against the
   60 KB bound. Of the 2.1 KB gzip this change adds, most is the TOML reader.
+
+## Document lists: roll-up, folding, order (Preact stack)
+
+The owner has not decided on core document types. This change tests how far
+collapsing and rolling up go without them. One component,
+`DocList` in `preact/src/artifacts-view.js`, serves the Artifacts tab and the
+issue detail's Documents. Its pure parts live in `shared/doclist.js`.
+
+- **Kinds.** Each file's kind follows from the renderer that would show it:
+  html is Pages, markdown is Markdown, image is Images, and csv, json, jsonl,
+  and toml are Data. A file left to the text renderer is Styles when its
+  extension is a style sheet or a web font (`css`, `scss`, `sass`, `less`,
+  `woff`, `woff2`, `ttf`, `otf`), and Code otherwise. That rule is one small
+  table next to `RENDERERS`.
+- **Roll-up chips.** The chips count files per kind, such as
+  `All 172 · Pages 2 · Markdown 102 · …`. A chip filters the list (`dkind` in
+  the URL). The filter applies to files before folding, so a deck folder
+  filtered to Pages shows the deck alone.
+- **Issue groups.** Each issue is one row with its id, title, file count, and
+  per-extension roll-up, such as `17 · md 12, json 3, sh 2`. A group with at
+  most 3 files after filtering starts open, and the rest start closed. **The
+  open state is in the URL**: `dtoggle` lists the short ids that differ from
+  their default. A list of 79 groups stays under 720 characters even if every
+  group is toggled. A single-issue list (the issue detail) has no group row.
+- **Folder folding.** A file below the issue's own directory folds under its
+  first folder there. Any other file folds under its directory.
+  - A folder whose top level holds exactly one page (html or md) shows as that
+    file, such as `presentation/talk.html + 3 styles`, and its other files
+    fold under it.
+  - Any other folder shows counts, such as `figures/ 3 svg + 1 py`.
+  - A folder of one file shows as the file.
+  - Folder open state is local to the page.
+- **Order** (`dsort`):
+  - **File type**, the default and the owner's priority: pages, markdown,
+    images, data, code, styles. Within a group, files and folders sort by
+    kind. A folder ranks by its page or, without one, by its highest-priority
+    file. Groups holding a higher-priority kind come first; otherwise they
+    keep the depth-first order.
+  - **Issue created**: groups by issue `created_at`, newest first.
+  - **Document added**: one flat list across issues, each row naming its
+    issue, newest first, with folders folded. A file's time is its first
+    commit, read from `/api/issues/:id/documents/:path/history`, one request
+    per file, 6 at a time. The reads start only when this order is chosen and
+    are cached for the page load. A file with no commit, or whose read fails,
+    goes last, marked "undated".
+
+**Findings.**
+
+1. **"Document added" walks git history.** Each request runs `git log` over
+   the file, so the cost grows with project history. A real version would
+   break D-19 (`@/charter/D-19`). The rebuild needs an "added at" read from
+   the core, listed with the documents.
+2. **The dates describe the store, not the work.** 1,169 of the 1,250
+   documents here date from 2026-11-21, the commit that moved area directories
+   into issue directories. gf2's owned documents date from its store
+   migration, not from when they were written. Any moved file dates from the
+   move, because the history read does not follow renames. In gf2, 53 of 211
+   documents have no history at all.
+3. **Most groups are small.** On gf2's largest milestone, 71 of 79 groups
+   hold at most 3 files, so the default opens them. The default state shows
+   164 rows for 172 files; with every group closed it shows 79. The roll-up
+   chips do more than the groups to shorten the list.
+
+**gf2, largest milestone (172 documents under 79 issues), numbers only.**
+
+| Measure | Value |
+|---|---|
+| Chips | All 172, Pages 2, Markdown 102, Images 3, Data 16, Code 43, Styles 6 |
+| Rows, every group closed | 79 |
+| Rows, default (groups of ≤ 3 open) | 164 |
+| Clicks from the Artifacts tab to the HTML decks | 1 click on Pages shows both decks; 1 more opens either |
+| Document added: history requests | 172, one per file |
+| Document added: time to sorted list | about 0.75 s (744 and 763 ms over two runs, 6 in flight) |
+| Document added: entries after folding, undated | 147, 15 undated |
+
+**Checks.**
+
+- 7 shared tests cover folding placement, page and count folders, kind and
+  extension roll-ups, both entry orders with undated last, group orders, the
+  open default and its toggle, and the first-commit read. 1 view test covers
+  open defaults, the filter, the toggle, and the single-issue list. The URL
+  round-trip test covers the three new parameters.
+- `responsive.mjs` adds the Artifacts tab by date added, and checks the
+  chips, group and folder rows, and the sort switch as tap targets: 84 of 84
+  cases pass on each data set.
+- Budget: the release bundle ships 94.3 KB, or 33.3 KB gzip, against the
+  60 KB bound. `artifacts-view.js` has 92 lines, and `shared/doclist.js` has 78.
 
 ## Screenshots
 

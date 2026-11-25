@@ -68,7 +68,7 @@ test('test_artifactsUnder_groups_documents_of_the_container_and_its_subtree_dept
     { id: 'other', docs: doc('other.md') },
   ]);
   const groups = artifactsUnder(s, fullId('top'));
-  assert.deepEqual(groups.map((g) => g.issue?.id), ['top', 'deep', 'side'].map(fullId));
+  assert.deepEqual(groups.map((g) => g.rec.id), ['top', 'deep', 'side'].map(fullId));
 });
 
 test('test_decodeText_reads_utf8_bodies_whatever_their_label_and_refuses_binary', () => {

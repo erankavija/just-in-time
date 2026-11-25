@@ -20,10 +20,10 @@ const TABS = /** @type {const} */ ([['overview', 'Overview'], ['time', 'Time'], 
 /** @typedef {import('../shared/params.js').Params} Params */
 
 /**
- * @param {{view: ContainerView, update: (p: Partial<Params>) => void, api: string,
+ * @param {{view: ContainerView, update: (p: Partial<Params>) => void, params: Params,
  *   snapshot: import('../shared/api.js').Snapshot}} props
  */
-export function ContainerView({ view, update, api, snapshot }) {
+export function ContainerView({ view, update, params, snapshot }) {
   const tab = view.tab;
   const [drag, setDrag] = useState(/** @type {{x0: number, x1: number} | null} */ (null));
   const c = view.container;
@@ -48,8 +48,8 @@ export function ContainerView({ view, update, api, snapshot }) {
         <div class="h2" style=${{ fontSize: '16px', margin: '4px 0' }}><span class="link-plain" onClick=${() => update({ tab: 'overview' })}>${c.label}</span>
           <span class="sub mono link-plain" onClick=${() => update({ tab: 'overview' })}>${c.type}</span> <${CopyButton} text=${c.short_id} /><span class="sub">${view.bars.length} issues</span></div>
         <nav class="tabs">${TABS.map(([t, label]) => html`<a key=${t} class=${tab === t ? 'on' : ''} onClick=${() => update({ tab: t })}>${label}</a>`)}</nav>
-        ${tab === 'overview' ? html`<div class="detail">${view.overview && html`<${IssueDetail} detail=${view.overview} update=${update} api=${api} />`}</div>`
-          : tab === 'artifacts' ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id}
+        ${tab === 'overview' ? html`<div class="detail">${view.overview && html`<${IssueDetail} detail=${view.overview} update=${update} params=${params} />`}</div>`
+          : tab === 'artifacts' ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id} params=${params} update=${update}
           open=${(/** @type {string} */ id, /** @type {string} */ path) => update({ view: 'doc', id, path, frag: '' })} />` : html`
         <div class="tools muted">Bars run from claim to close; hatched bars have no claim time. Drag with a mouse to zoom.
           <button type="button" onClick=${() => update(zoomIn(view.range))}>Zoom in</button>
@@ -85,6 +85,6 @@ export function ContainerView({ view, update, api, snapshot }) {
         </div>
         </div>`}
       </div>
-      ${tab === 'time' && html`<aside class="detail" ref=${aside}>${view.detail ? html`<${IssueDetail} detail=${view.detail} update=${update} api=${api} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>`}
+      ${tab === 'time' && html`<aside class="detail" ref=${aside}>${view.detail ? html`<${IssueDetail} detail=${view.detail} update=${update} params=${params} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>`}
     </div>`;
 }

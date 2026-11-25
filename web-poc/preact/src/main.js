@@ -75,7 +75,7 @@ function App() {
   const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
     onClick=${(/** @type {Event} */ e) => {
       e.preventDefault();
-      update({ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set(), kind: null, q: '' });
+      update({ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set(), kind: null, q: '', dkind: null, dtoggle: new Set() });
     }}>${label}</a>`;
   return html`
     <div class="app">
@@ -93,7 +93,7 @@ function App() {
         ${graph && html`<div class="view"><${GraphView} view=${graph} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'issue' && html`<div class="view"><${IssueView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${timeline && html`<div class="view"><${TimelineView} view=${timeline} update=${update} /></div>`}
-        ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} api=${params.api} snapshot=${snapshot} /></div>`}
+        ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} params=${params} snapshot=${snapshot} /></div>`}
         ${params.view === 'project' && html`<div class="view"><${ProjectView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
         ${params.view === 'item' && html`<div class="view"><${ItemView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
         ${params.view === 'doc' && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}

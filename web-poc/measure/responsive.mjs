@@ -1,4 +1,4 @@
-// Phone and foldable check: every view, the Artifacts and Overview tabs, a
+// Phone and foldable check: every view, the Artifacts tab (also by date added) and Overview tab, a
 // graph selection, an issue page, a markdown and a JSON document, the Project
 // screen's panels, and an item page at
 // outer-screen (360–412 px) and
@@ -55,6 +55,7 @@ for (const [width, height] of SIZES) {
     container: { view: 'container', id, tab: 'time' },
     overview: { view: 'container', id, tab: 'overview' },
     artifacts: { view: 'container', id, tab: 'artifacts' },
+    added: { view: 'container', id, tab: 'artifacts', dsort: 'added' },
     ...(doc ? { doc: { view: 'doc', ...doc } } : {}),
     ...(json ? { json: { view: 'doc', ...json } } : {}),
     project: { view: 'project' },
@@ -78,10 +79,10 @@ for (const [width, height] of SIZES) {
     const result = await tab.evaluate(() => {
       const w = innerWidth;
       const inside = (/** @type {Element} */ el) => el.getBoundingClientRect().right <= w + 0.5;
-      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary')]
+      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary, .doclist summary, .doclist .chip')]
         .map((el) => parseFloat(getComputedStyle(el).fontSize));
       const main = document.querySelector('.split > .main');
-      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary')].map((el) => el.getBoundingClientRect().height);
+      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select')].map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
         headerInside: [...document.querySelectorAll('.bar > *')].every(inside),

@@ -163,6 +163,7 @@ export function artifactsUnder(snapshot, rootId) {
   };
   visit(rootId);
   return order
-    .map((id) => ({ issue: snapshot.byId.get(id), docs: snapshot.records.get(id)?.documents ?? [] }))
-    .filter((g) => g.issue && g.docs.length > 0);
+    .map((id) => ({ rec: snapshot.records.get(id), docs: snapshot.records.get(id)?.documents ?? [] }))
+    .filter((g) => g.rec && g.docs.length > 0)
+    .map((g) => ({ rec: /** @type {import('./time.js').IssueRecord} */ (g.rec), docs: g.docs }));
 }
