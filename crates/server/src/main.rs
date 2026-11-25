@@ -19,7 +19,9 @@ use jit_server::routes::AppState;
 use jit_server::shutdown::{
     await_shutdown_signal, configured_drain_deadline, run_shutdown_sequence, ServerHandle,
 };
-use jit_server::{prepare_server_repository, resolve_listener, routes, watcher, ListenerSource};
+use jit_server::{
+    prepare_server_repository, resolve_listener, routes, watcher, web_ui, ListenerSource,
+};
 
 /// JIT REST API Server
 #[derive(Parser, Debug)]
@@ -121,7 +123,10 @@ async fn main() -> Result<()> {
     // Web UI: --web-dir override > embedded assets > API-only with warning
     if let Some(web_dir) = args.web_dir.filter(|d| d.exists()) {
         info!("Serving web UI from filesystem: {}", web_dir.display());
-        app = app.fallback_service(tower_http::services::ServeDir::new(web_dir));
+        let root: Arc<std::path::Path> = web_dir.into();
+        app = app.fallback(move |request: axum::extract::Request| {
+            web_ui::serve_directory(Arc::clone(&root), request)
+        });
     } else {
         #[cfg(feature = "embed-web")]
         if embedded::has_embedded_assets() {

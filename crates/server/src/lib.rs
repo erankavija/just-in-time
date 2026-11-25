@@ -14,6 +14,7 @@ pub mod routes;
 pub mod shutdown;
 pub mod sse;
 pub mod watcher;
+pub mod web_ui;
 
 // Re-export for convenience
 pub use routes::create_routes;
