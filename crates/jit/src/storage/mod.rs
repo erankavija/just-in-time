@@ -281,6 +281,22 @@ pub trait IssueStore: Clone {
     /// Returns an error if events cannot be read.
     fn read_events(&self) -> Result<Vec<Event>>;
 
+    /// The newest `limit` committed events before `before`, or before the
+    /// log's end, newest first, with the cursor of the next older page.
+    /// Reads backwards from that end, so its cost is bounded by the page,
+    /// never by the log's history (`@/charter/D-19`).
+    ///
+    /// # Errors
+    ///
+    /// An [`InvalidArgumentError`](crate::errors::InvalidArgumentError) for a
+    /// cursor that is not the start of a committed record; an error for a page
+    /// record outside the event vocabulary or a failed read.
+    fn read_event_page(
+        &self,
+        limit: usize,
+        before: Option<crate::domain::event_log::EventCursor>,
+    ) -> Result<crate::domain::event_log::EventPage>;
+
     /// Load a gate run result by issue and run ID.
     ///
     /// # Errors
@@ -333,6 +349,17 @@ pub trait IssueStore: Clone {
         path: &str,
         at_commit: Option<&str>,
     ) -> Result<(Vec<u8>, String), PathReadError>;
+}
+
+/// An event page read's failure as a storage error: a bad cursor is the
+/// caller's invalid argument.
+pub(crate) fn event_page_failure(error: crate::domain::event_log::EventPageError) -> anyhow::Error {
+    match error {
+        crate::domain::event_log::EventPageError::Cursor(_) => {
+            crate::errors::InvalidArgumentError::new(error.to_string()).into()
+        }
+        other => anyhow::Error::new(other).context("Failed to read an event page"),
+    }
 }
 
 #[cfg(test)]

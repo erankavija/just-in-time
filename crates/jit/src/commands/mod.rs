@@ -7,6 +7,7 @@ pub mod claim;
 mod config;
 mod dependency;
 mod document;
+mod event;
 #[cfg(test)]
 mod event_tail_tests;
 mod gate;
@@ -43,6 +44,7 @@ pub use config::{resolve_dotted_key, ConfigGetOutcome, ConfigKeyError, ConfigOps
 pub use dependency::{DependencyEdge, ImpliedDependency};
 pub use document::DocumentDirectoryResponse;
 pub use document::DocumentOps;
+pub use event::{EventOps, EVENT_PAGE_LIMIT};
 pub use gate::{
     GateNotRequiredError, GateOnTerminalIssueError, GateOps, GatePassFailed, GatePassOutcome,
     GateStatusArgumentsTransposedError, ManualGateAttestationRequiredError,

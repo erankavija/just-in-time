@@ -1106,6 +1106,34 @@ impl IssueStore for JsonFileStorage {
         parse_known_events(&contents).context("Failed to deserialize event log")
     }
 
+    fn read_event_page(
+        &self,
+        limit: usize,
+        before: Option<crate::domain::event_log::EventCursor>,
+    ) -> Result<crate::domain::event_log::EventPage> {
+        use std::os::unix::fs::FileExt;
+        let events_path = self.resolve_virtual_path(&VirtualPath::EVENTS)?;
+        // Lock-free like `read_events`: appends land past the length read here,
+        // and the page skips an unterminated final line.
+        let file = match fs::File::open(&events_path) {
+            Ok(file) => Some(file),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error).context("Failed to open events file"),
+        };
+        let length = match &file {
+            Some(file) => file.metadata().context("Failed to read events file")?.len(),
+            None => 0,
+        };
+        crate::domain::event_log::read_event_page(length, limit, before, |start, len| {
+            let mut bytes = vec![0; usize::try_from(len).map_err(std::io::Error::other)?];
+            if let Some(file) = &file {
+                file.read_exact_at(&mut bytes, start)?;
+            }
+            Ok(bytes)
+        })
+        .map_err(super::event_page_failure)
+    }
+
     fn load_gate_run_result(
         &self,
         issue_id: &IssueId,

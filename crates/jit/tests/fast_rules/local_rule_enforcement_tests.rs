@@ -1084,6 +1084,14 @@ impl IssueStore for FailingMutationStorage {
         self.inner.read_events()
     }
 
+    fn read_event_page(
+        &self,
+        limit: usize,
+        before: Option<jit::domain::event_log::EventCursor>,
+    ) -> anyhow::Result<jit::domain::event_log::EventPage> {
+        self.inner.read_event_page(limit, before)
+    }
+
     fn load_gate_run_result(
         &self,
         issue_id: &jit::domain::identity::IssueId,

@@ -227,6 +227,7 @@ pub fn create_routes<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         .route("/items", get(list_items))
         .route("/items/search", get(search_items))
         .route("/items/show", get(show_item))
+        .route("/events", get(list_events))
         .route("/events/stream", get(events_stream))
         .method_not_allowed_fallback(refuse_method)
         .with_state(state)
@@ -1114,6 +1115,53 @@ async fn show_item<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 ) -> Result<Json<jit::commands::ItemShowResult>, ApiFailure> {
     execute_blocking(&state, move |executor| {
         Ok(Json(executor.items().show_item(&params.id)?))
+    })
+    .await
+}
+
+/// Query parameters of an event page.
+#[derive(Debug, Deserialize)]
+struct EventPageQuery {
+    /// Most events to return; the core caps it.
+    limit: Option<usize>,
+    /// Cursor of the page's end: a `next` from an earlier page.
+    before: Option<String>,
+}
+
+/// Events in a page when the request names no `limit`.
+const DEFAULT_EVENT_PAGE: usize = 100;
+
+/// A page of the event log, newest first, in the list envelope, with the
+/// cursor of the next older page.
+#[derive(Debug, Serialize)]
+struct EventPageResponse {
+    count: usize,
+    events: Vec<jit::domain::Event>,
+    next: Option<jit::domain::event_log::EventCursor>,
+}
+
+/// The newest events before `before`, read backwards from the log's end.
+async fn list_events<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    Query(params): Query<EventPageQuery>,
+    RequestState(state): RequestState<S>,
+) -> Result<Json<EventPageResponse>, ApiFailure> {
+    execute_blocking(&state, move |executor| {
+        let before = params
+            .before
+            .map(|cursor| {
+                cursor
+                    .parse()
+                    .map_err(|error| InvalidArgumentError::new(format!("{error}")))
+            })
+            .transpose()?;
+        let page = executor
+            .events()
+            .page(params.limit.unwrap_or(DEFAULT_EVENT_PAGE), before)?;
+        Ok(Json(EventPageResponse {
+            count: page.events.len(),
+            events: page.events,
+            next: page.next,
+        }))
     })
     .await
 }
@@ -2433,6 +2481,37 @@ mod tests {
         found.assert_status_ok();
         assert_eq!(found.json::<serde_json::Value>(), expected);
         missing.assert_status(StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn test_list_events_pages_the_core_event_log_and_refuses_a_bad_cursor() {
+        let harness = item_harness();
+        harness.create_issue_with_desc("Second", "");
+        let head = harness.executor.events().page(1, None).unwrap();
+        let older = harness.executor.events().page(1, head.next).unwrap();
+        let server = test_app(harness.executor);
+
+        let first = server.get("/events").add_query_param("limit", "1").await;
+        let body: serde_json::Value = first.json();
+        let second = server
+            .get("/events")
+            .add_query_param("limit", "1")
+            .add_query_param("before", body["next"].to_string())
+            .await;
+        let refused =
+            ["x", "1"].map(|cursor| server.get("/events").add_query_param("before", cursor));
+
+        first.assert_status_ok();
+        assert_eq!(body["count"], 1);
+        assert_eq!(body["events"], serde_json::to_value(&head.events).unwrap());
+        assert_eq!(body["next"], serde_json::to_value(head.next).unwrap());
+        assert_eq!(
+            second.json::<serde_json::Value>()["events"],
+            serde_json::to_value(&older.events).unwrap()
+        );
+        for response in refused {
+            response.await.assert_status(StatusCode::BAD_REQUEST);
+        }
     }
 
     #[tokio::test]

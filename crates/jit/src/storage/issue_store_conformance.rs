@@ -521,6 +521,35 @@ fn test_read_events_rejects_unknown_tags_and_malformed_records<B: Backend>() {
     }
 }
 
+fn test_read_event_page_pages_the_stored_log_backwards_and_refuses_a_foreign_cursor<B: Backend>() {
+    let (first, second) = (issue_created("first"), issue_created("second"));
+    let log = format!(
+        "{}\n{}\n{{\"torn\":",
+        event_line(&first),
+        event_line(&second)
+    );
+    let repository = Repository::<B>::seeded(&[(VirtualPath::EVENTS, log)]);
+    let empty = Repository::<B>::seeded(&initialized());
+
+    let head = repository.store.read_event_page(1, None).unwrap();
+    let older = repository.store.read_event_page(5, head.next).unwrap();
+    let foreign = repository
+        .store
+        .read_event_page(5, Some("1".parse().unwrap()))
+        .unwrap_err();
+    let none = empty.store.read_event_page(5, None).unwrap();
+
+    assert_eq!(head.events, vec![second]);
+    assert_eq!((older.events, older.next), (vec![first], None));
+    assert!(
+        foreign
+            .downcast_ref::<crate::errors::InvalidArgumentError>()
+            .is_some(),
+        "{foreign:#}"
+    );
+    assert_eq!((none.events.len(), none.next), (0, None));
+}
+
 fn test_load_gate_run_result_reads_a_recorded_run_and_reports_others_not_found<B: Backend>() {
     let run = executed_run(
         &crate::test_utils::gate_run_id(1),
@@ -1283,6 +1312,7 @@ conformance_suite!(
         test_load_issue_rejects_a_non_canonical_stored_id_naming_the_record,
         test_list_issues_is_empty_before_any_issue_is_published,
         test_read_events_rejects_unknown_tags_and_malformed_records,
+        test_read_event_page_pages_the_stored_log_backwards_and_refuses_a_foreign_cursor,
         test_load_gate_run_result_reads_a_recorded_run_and_reports_others_not_found,
         test_list_gate_runs_for_issue_lists_only_that_issues_runs,
         test_list_gate_runs_for_issue_ignores_clutter_in_the_issue_directory,

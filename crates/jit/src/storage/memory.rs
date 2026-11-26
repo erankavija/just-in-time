@@ -791,6 +791,27 @@ impl IssueStore for InMemoryStorage {
         Self::load_events(&*self.read_repository_state()?)
     }
 
+    fn read_event_page(
+        &self,
+        limit: usize,
+        before: Option<crate::domain::event_log::EventCursor>,
+    ) -> Result<crate::domain::event_log::EventPage> {
+        let state = self.read_repository_state()?;
+        let log = match state.entries.get(&VirtualPath::EVENTS) {
+            Some(RepositoryEntry::File { content, .. }) => content.bytes(),
+            _ => &[],
+        };
+        crate::domain::event_log::read_event_page(log.len() as u64, limit, before, |start, len| {
+            usize::try_from(start)
+                .ok()
+                .zip(usize::try_from(start.saturating_add(len)).ok())
+                .and_then(|(start, end)| log.get(start..end))
+                .map(<[u8]>::to_vec)
+                .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::UnexpectedEof))
+        })
+        .map_err(super::event_page_failure)
+    }
+
     fn root(&self) -> &std::path::Path {
         &self.root_path
     }
