@@ -9,6 +9,7 @@ import { edgePath } from '../shared/layout.js';
 import { groupKey } from '../shared/model.js';
 import { frameKeys, stateCounts } from '../shared/openwork.js';
 import { CopyButton } from './copy-button.js';
+import { TypeChip } from './legend-view.js';
 
 const html = htm.bind(h);
 
@@ -16,6 +17,7 @@ const html = htm.bind(h);
 /** @typedef {import('../shared/model.js').GraphNode} GraphNode */
 /** @typedef {import('../shared/scene.js').Frame} Frame */
 /** @typedef {import('../shared/scene.js').Box} Box */
+/** @typedef {import('../shared/openwork.js').LevelTones} LevelTones */
 /** @typedef {import('../shared/model.js').Group} Group */
 
 /**
@@ -23,7 +25,7 @@ const html = htm.bind(h);
  *   onSelect: (issue: GraphNode) => void, selected: string|null}} props
  */
 export function OpenWorkGraph({ view, font, onToggle, onCollapse, onSelect, selected }) {
-  const { scene, layout, geometry: g, work } = view;
+  const { scene, layout, geometry: g, work, tones } = view;
   const at = (/** @type {string} */ key) => /** @type {Box} */ (layout.boxes.get(key));
   const box = (/** @type {string} */ key) => ({
     left: `${at(key).x}px`,
@@ -38,7 +40,7 @@ export function OpenWorkGraph({ view, font, onToggle, onCollapse, onSelect, sele
       '--font': `${font}px`,
       '--head': `${g.frameHead}px`,
     }}>
-      ${scene.frames.map((f) => html`<${FrameBox} key=${f.key} frame=${f} style=${box(f.key)} onCollapse=${() => onCollapse(frameKeys(scene, f.key))} />`)}
+      ${scene.frames.map((f) => html`<${FrameBox} key=${f.key} frame=${f} tones=${tones} style=${box(f.key)} onCollapse=${() => onCollapse(frameKeys(scene, f.key))} />`)}
       <svg class="edges" width=${layout.width} height=${layout.height}>
         ${scene.edges.map(
           (e) => html`<path key=${`${e.from}>${e.to}`} d=${edgePath(at(e.from), at(e.to), g)}
@@ -47,22 +49,22 @@ export function OpenWorkGraph({ view, font, onToggle, onCollapse, onSelect, sele
       </svg>
       ${scene.nodes.map((n) =>
         n.kind === 'card'
-          ? html`<${Card} key=${n.key} issue=${n.issue} style=${box(n.key)} frame=${n.frame}
+          ? html`<${Card} key=${n.key} issue=${n.issue} tones=${tones} style=${box(n.key)} frame=${n.frame}
               closed=${work.closedDeps.get(n.key) ?? 0} onSelect=${onSelect} selected=${selected === n.key} />`
-          : html`<${GroupNode} key=${n.key} group=${n.group} style=${box(n.key)} frame=${n.frame} onToggle=${onToggle} />`,
+          : html`<${GroupNode} key=${n.key} group=${n.group} tones=${tones} style=${box(n.key)} frame=${n.frame} onToggle=${onToggle} />`,
       )}
     </div></div>`;
 }
 
-/** @param {{issue: GraphNode, style: object, closed: number, frame: string|null, onSelect: (i: GraphNode) => void, selected: boolean}} props */
-function Card({ issue, style, closed, frame, onSelect, selected }) {
+/** @param {{issue: GraphNode, tones: LevelTones, style: object, closed: number, frame: string|null, onSelect: (i: GraphNode) => void, selected: boolean}} props */
+function Card({ issue, tones, style, closed, frame, onSelect, selected }) {
   return html`
-    <div class=${`node card s-${issue.state}${issue.blocked ? ' blocked' : ''}${selected ? ' picked' : ''}`}
+    <div class=${`node card ${tones.tone(issue.type)} s-${issue.state}${issue.blocked ? ' blocked' : ''}${selected ? ' picked' : ''}`}
       style=${style} title=${issue.label} data-frame=${frame ?? undefined}>
       <button type="button" class="stretch" aria-label=${`Show ${issue.short_id}: ${issue.label}`} onClick=${() => onSelect(issue)} />
       <div class="meta">
         <${CopyButton} text=${issue.short_id} class="sid" />
-        ${issue.type && html`<span class="type">${issue.type}</span>`}
+        <${TypeChip} type=${issue.type} tones=${tones} />
         <span class="state">${issue.blocked ? 'blocked' : issue.state}</span>
         ${closed > 0 && html`<span class="closed" title="closed dependencies">${closed} closed</span>`}
       </div>
@@ -70,30 +72,30 @@ function Card({ issue, style, closed, frame, onSelect, selected }) {
     </div>`;
 }
 
-/** @param {{group: Group, style: object, frame: string|null, onToggle: (key: string) => void}} props */
-function GroupNode({ group, style, frame, onToggle }) {
+/** @param {{group: Group, tones: LevelTones, style: object, frame: string|null, onToggle: (key: string) => void}} props */
+function GroupNode({ group, tones, style, frame, onToggle }) {
   const c = group.container;
   return html`
-    <div class=${`node group${c ? '' : ' ungrouped'}`} style=${style} data-key=${groupKey(group)} data-frame=${frame ?? undefined}>
+    <div class=${`node group ${tones.tone(c?.type)}${c ? '' : ' ungrouped'}`} style=${style} data-key=${groupKey(group)} data-frame=${frame ?? undefined}>
       <button type="button" class="stretch" aria-label=${`Expand ${c ? c.label : 'Ungrouped'}`}
         onClick=${() => onToggle(groupKey(group))} />
       <div class="meta">
         ${c && html`<${CopyButton} text=${c.short_id} class="sid" />`}
-        <span class="count">${c?.type ? `${c.type} · ` : ''}${group.members.length} open</span>
-        <span class="counts">${stateCounts(group).map(({ state, count }) => `${count} ${state}`).join('  ')}</span>
+        <${TypeChip} type=${c?.type} tones=${tones} />
+        <span class="count">${[`${group.members.length} open`, ...stateCounts(group).map(({ state, count }) => `${count} ${state}`)].join('  ')}</span>
       </div>
       <div class="title" data-title>${c ? c.label : 'Ungrouped'}</div>
     </div>`;
 }
 
-/** An expanded group's frame: a shaded box behind its members, with a header that collapses it. @param {{frame: Frame, style: object, onCollapse: () => void}} props */
-function FrameBox({ frame, style, onCollapse }) {
+/** An expanded group's frame: a box tinted by its container's level behind its members, with a header that collapses it. @param {{frame: Frame, tones: LevelTones, style: object, onCollapse: () => void}} props */
+function FrameBox({ frame, tones, style, onCollapse }) {
   const c = frame.group.container;
   const name = c ? c.label : 'Ungrouped';
-  return html`<div class="frame" style=${style} data-key=${frame.key} data-frame=${frame.frame ?? undefined}>
+  return html`<div class=${`frame ${tones.tone(c?.type)}`} style=${style} data-key=${frame.key} data-frame=${frame.frame ?? undefined}>
     <div class="fhead">
       ${c && html`<${CopyButton} text=${c.short_id} class="sid" />`}
-      ${c?.type && html`<span class="type">${c.type}</span>`}
+      <${TypeChip} type=${c?.type} tones=${tones} />
       <span class="ftitle" title=${name}>${name}</span>
       <button type="button" class="x" aria-label=${`Collapse ${name}`} title="Collapse" onClick=${onCollapse}>×</button>
     </div>

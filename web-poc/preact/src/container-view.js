@@ -46,7 +46,7 @@ export function ContainerView({ view, update, params, snapshot }) {
       <div class="main">
         <div class="mono muted"><span class="link" onClick=${() => update({ view: 'timeline', id: null, from: null, to: null, sel: null })}>All containers</span> / ${c.short_id}</div>
         <div class="h2" style=${{ fontSize: '16px', margin: '4px 0' }}><span class="link-plain" onClick=${() => update({ tab: 'overview' })}>${c.label}</span>
-          <span class="sub mono link-plain" onClick=${() => update({ tab: 'overview' })}>${c.type}</span> <${CopyButton} text=${c.short_id} /><span class="sub">${view.bars.length} issues</span></div>
+          <span class="sub mono link-plain" onClick=${() => update({ tab: 'overview' })}>${c.type}</span> <${CopyButton} text=${c.short_id} class="sid" /><span class="sub">${view.bars.length} issues</span></div>
         <nav class="tabs">${TABS.map(([t, label]) => html`<a key=${t} class=${tab === t ? 'on' : ''} onClick=${() => update({ tab: t })}>${label}</a>`)}</nav>
         ${tab === 'overview' ? html`<div class="detail">${view.overview && html`<${IssueDetail} detail=${view.overview} update=${update} params=${params} />`}</div>`
           : tab === 'artifacts' ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id} params=${params} update=${update}

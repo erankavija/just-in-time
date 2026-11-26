@@ -2,14 +2,15 @@
 // and with every group open, where each level's roll-ups must start at one x
 // below their titles) and Overview tab, a
 // graph selection, a graph with a group and its largest sub-group expanded
-// (each node wholly inside or outside each frame, no card type cut), an issue page, an issue with typeset math, a markdown and a
+// at the default, smallest, and largest fonts (each node wholly inside or
+// outside each frame, no card type cut), an issue page, an issue with typeset math, a markdown and a
 // JSON document, that JSON file as a repository file, the Project
 // screen's panels, and an item page at
 // outer-screen (360–412 px) and
 // inner-screen (700–800 px) widths under mobile emulation (device scale
 // factor 3, touch), then the container tabs and the timeline at a desktop
-// width, where the issue, item, project, and document views' scroll
-// containers must reach the window's right edge. In every view with a last row (Time bars, Overview, Artifacts groups,
+// width, with the graph views, where the issue, item, project, and document views' scroll
+// containers must reach the window's right edge. No short id is ever cut. In every view with a last row (Time bars, Overview, Artifacts groups,
 // timeline lanes), that row must come into view by scrolling only containers a
 // user can scroll. Prints one JSON line per (width, view) and exits non-zero
 // on a failure.
@@ -28,7 +29,9 @@ const SIZES = [
   [1440, 900, 'desktop'],
 ];
 /** Views the desktop pass covers; it checks overflow and reach only. */
-const DESKTOP_VIEWS = ['timeline', 'container', 'selectedTime', 'overview', 'artifacts', 'opened', 'issue', 'item', 'project', 'doc'];
+const DESKTOP_VIEWS = ['timeline', 'container', 'selectedTime', 'overview', 'artifacts', 'opened', 'issue', 'item', 'project', 'doc', 'graph', 'nested', 'nested11', 'nested14'];
+/** Views below the phones' 12 px text floor, checked at the desktop width only. */
+const DESKTOP_ONLY = ['nested11'];
 /** Full-view scroll containers: each must reach the view's right edge, its scrollbar with it. */
 const SCROLLERS = '.issue-page, .project, .docview';
 /** The last row of each view whose rows can outgrow the window. */
@@ -92,6 +95,8 @@ for (const [width, height, desktop] of SIZES) {
     graph: { view: 'graph' },
     selected: { view: 'graph', sel: open },
     ...(nested ? { nested: { view: 'graph', threshold: '0', ...nested } } : {}),
+    // The graph's smallest and largest supported title fonts.
+    ...(nested ? { nested11: { view: 'graph', threshold: '0', font: '11', ...nested }, nested14: { view: 'graph', threshold: '0', font: '14', ...nested } } : {}),
     issue: { view: 'issue', id: open },
     ...(math ? { math: { view: 'issue', id: math } } : {}),
     container: { view: 'container', id, tab: 'time' },
@@ -107,7 +112,7 @@ for (const [width, height, desktop] of SIZES) {
     namespaces: { view: 'project', kind: 'namespaces' },
     ...(item ? { item: { view: 'item', id: item } } : {}),
   };
-  for (const [view, query] of Object.entries(VIEWS).filter(([v]) => !desktop || DESKTOP_VIEWS.includes(v))) {
+  for (const [view, query] of Object.entries(VIEWS).filter(([v]) => (desktop ? DESKTOP_VIEWS.includes(v) : !DESKTOP_ONLY.includes(v)))) {
     const seq = await tab.evaluate(() => Number(document.body.dataset.renderSeq));
     await tab.evaluate(
       ({ query, api }) => {
@@ -148,7 +153,26 @@ for (const [width, height, desktop] of SIZES) {
       const open = new Set(openIds);
       const groupsOfOne = [...document.querySelectorAll('.node.group[data-key^="group:"]')].filter((n) =>
         /(^|· )1 open$/.test(n.querySelector('.meta > .count')?.textContent ?? '') && open.has(/** @type {string} */ (n.getAttribute('data-key')).slice(6))).length;
-      const countsCut = [...document.querySelectorAll('.node.group .meta > .count')].filter((e) => e.scrollWidth > e.clientWidth + 0.5 || e.getBoundingClientRect().right > /** @type {Element} */ (e.parentElement).getBoundingClientRect().right + 0.5).length;
+      // A group's "N open" is never cut; the state counts after it in the same text give way first.
+      const countsCut = [...document.querySelectorAll('.node.group .meta > .count')].filter((e) => {
+        const text = /** @type {Text} */ (e.firstChild);
+        const range = document.createRange();
+        range.setStart(text, 0);
+        range.setEnd(text, (text.textContent ?? '').indexOf(' open') + 5);
+        const ellipsis = e.scrollWidth > e.clientWidth + 0.5 ? parseFloat(getComputedStyle(e).fontSize) : 0;
+        return range.getBoundingClientRect().right > e.getBoundingClientRect().right - ellipsis + 0.5;
+      }).length;
+      // A short id is never cut: not by its own box, nor by a clipping ancestor.
+      const sidsCut = [...document.querySelectorAll('.sid')].filter((e) => e.getClientRects().length).filter((e) => {
+        const r = e.getBoundingClientRect();
+        if (e.scrollWidth > e.clientWidth + 0.5) return true;
+        for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+          if (getComputedStyle(a).overflowX === 'visible') continue;
+          const b = a.getBoundingClientRect();
+          return r.right > b.right + 0.5 && r.left < b.right;
+        }
+        return false;
+      }).length;
       const graphMain = document.querySelector('.graph-main');
       const graphOverflowXPx = graphMain ? graphMain.scrollWidth - graphMain.clientWidth : null;
       // Each frame's ×, once its header is scrolled into view from the left, lies inside the graph's visible box.
@@ -158,7 +182,7 @@ for (const [width, height, desktop] of SIZES) {
         const box = /** @type {Element} */ (graphMain).getBoundingClientRect();
         return x.left < box.left - 0.5 || x.right > Math.min(box.right, innerWidth) + 0.5 || x.top < box.top - 0.5 || x.bottom > Math.min(box.bottom, innerHeight) + 0.5;
       }).length;
-      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x')].map((el) => el.getBoundingClientRect().height);
+      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x, .legend > summary')].map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
         headerInside: [...document.querySelectorAll('.bar > *')].every(inside),
@@ -173,6 +197,7 @@ for (const [width, height, desktop] of SIZES) {
         straddling,
         typesCut,
         groupsOfOne,
+        sidsCut,
         countsCut,
         closersOut,
         graphOverflowXPx,
@@ -210,18 +235,20 @@ for (const [width, height, desktop] of SIZES) {
         return Boolean(hit && (row === hit || row.contains(hit)));
       }
     }, [LAST_ROW[view], SCROLLERS, openIds]);
-    if (view === 'nested') result.rankKept = await rankKept(tab, query);
+    if (view.startsWith('nested')) result.rankKept = await rankKept(tab, query);
     const scroller = result.scrollerGapPx === null || Math.abs(result.scrollerGapPx) <= 1;
     const ok = scroller && (desktop
-      ? result.pageOverflowPx <= 0 && result.reach !== false
+      ? result.pageOverflowPx <= 0 && result.reach !== false && result.sidsCut === 0 && result.closersOut === 0 &&
+        result.groupsOfOne === 0 && result.countsCut === 0 && result.typesCut === 0 && result.straddling === 0 && result.rankKept !== false
       : result.reach !== false &&
       result.straddling === 0 &&
       result.typesCut === 0 &&
       result.groupsOfOne === 0 &&
+      result.sidsCut === 0 &&
       result.countsCut === 0 &&
       result.closersOut === 0 &&
       result.rankKept !== false &&
-      (view !== 'nested' || result.graphOverflowXPx <= 1) &&
+      (!view.startsWith('nested') || result.graphOverflowXPx <= 1) &&
       result.pageOverflowPx <= 0 &&
       result.headerInside &&
       (result.mainWidthPx === null || result.mainWidthPx >= width - 1) &&

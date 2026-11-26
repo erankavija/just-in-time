@@ -198,9 +198,9 @@ stack. The rebuild keeps the test and its numbers.
 |---|---|---|
 | Runtime dependencies, transitive (on-demand renderers excluded) | ≤ 2 | 2 |
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 99 |
-| Lines in the app shell | ≤ 160 | 110 |
-| Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 146 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 36.9 KB |
+| Lines in the app shell | ≤ 160 | 112 |
+| Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 149 |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 38.1 KB |
 | On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
@@ -1213,6 +1213,84 @@ Measured at 1440, 800, 412, and 360 px:
 - Every graph view also checks for groups of one and cut open counts.
 - 124 of 124 cases pass on each data set. The release bundle ships 37.1 KB
   gzip.
+
+## Short ids and hierarchy levels (Preact stack)
+
+The owner approved two follow-ups to the graph work.
+
+**Short ids never shrink.** A `.sid` keeps its full width wherever it
+appears: on cards, group nodes, frame headers, the timeline's Now cards, and
+the container header. Each short id is a fixed-length monospace token, so its
+slot does not shrink. On a group node, the open count and the state counts are
+now one text span. It is cut from its end, so the state counts give way
+first and the open count only after them.
+
+A card is never narrower than its meta line needs. `metaWidth` sizes that
+line from the configuration: a short id, the longest declared type chip with
+its icon, and "NNN open". It overestimates on purpose, at 0.6 em per
+monospace character and 0.62 em per proportional character. The width is
+both the card's minimum and the phone column minimum. A repository with
+longer type names gets wider cards; nothing names a type.
+
+**Levels use a channel apart from state.** State keeps the left bar and the
+state word. Each declared level rank gets a tone. The rank comes from the
+sorted values of `types` in `/api/config/hierarchy`. The deepest level is
+neutral, and an undeclared type has no tone. The tone sets four things:
+
+- a top band whose thickness falls by level: 4, 3, then 2 px, and none for
+  the deepest level;
+- the type chip's fill and border;
+- the title weight: 650, 600, 550, then 400 for the deepest level;
+- an expanded frame's border and tint. Nested frames therefore read by
+  colour, for example rose milestone, then blue epic, then teal story.
+
+The palette is fixed and assigned by rank, not by type. A repository with
+other type names gets the same treatment level by level. The hues avoid the
+state colours. Teal and violet sit next to the ready and gated colours, but
+in a separate channel: a top band and a chip rather than the left bar.
+Declared icons appear in the chip; with none declared, the chip shows only
+the name.
+
+A Levels legend in the toolbar opens to list each level's swatch, number,
+types, and icons. It is built from the configuration.
+
+Why this combination:
+
+- A per-level node treatment is visible from across the screen, which a
+  chip alone is not.
+- A per-type hue in declared order would give gf2's 9 types 9 colours, and
+  types on one level would look unrelated.
+- A per-level hue keeps colour and level in step on cards, chips, frames,
+  and the legend.
+
+Contrast, computed against the card colour:
+
+- every band is at least 6.3:1;
+- chip text is at least 8.3:1;
+- chip borders are at least 3.8:1.
+
+The PoC has only a dark theme. Light values for the same tokens are proposed
+and computed against white: bands at least 4.7:1, chip text at least 13.7:1.
+They ship when the rebuild adds a light theme.
+
+**Frame headers** are opaque and sit above the edges, so a crossing edge no
+longer runs through a title.
+
+**Checks.**
+
+- Shared tests: tones by declared rank, a neutral deepest level, an
+  undeclared type, icons, legend rows, and a seven-level hierarchy.
+- A view test covers the chip, the tone classes, and the single count text.
+- `responsive.mjs` checks every view on both data sets at every width:
+  - no `.sid` is cut, either by its own box or by a clipping ancestor;
+  - no group's "N open" is cut, measured with a text range.
+- It adds the nested graph at font 11 (desktop only, below the phones'
+  12 px text floor) and at font 14.
+- The desktop pass now covers the graph views with their frame, count,
+  type, and rank checks.
+- The legend's summary is in the tap check.
+- 134 of 134 cases pass on each data set.
+- Budget: the release bundle ships 38.1 KB gzip.
 
 ## Screenshots
 

@@ -76,7 +76,7 @@ export function TimelineView({ view, update }) {
           <h3 class=${`s-${s.key}`}>${s.label} · ${s.count}</h3>
           ${s.cards.map((n) => html`<div class="nowcard" key=${n.id}>
             <button type="button" class="stretch" aria-label=${`Open ${n.short_id}: ${n.label}`} onClick=${() => update(cardRoute.now(n))} />
-            <div class="nm">${n.type ?? ''} <${CopyButton} text=${n.short_id} />${n.assignee ? ` · ${n.assignee}` : ''}</div>
+            <div class="nm"><span class="t">${n.type ?? ''}</span><${CopyButton} text=${n.short_id} class="sid" />${n.assignee && html`<span class="t">· ${n.assignee}</span>`}</div>
             <div class="nt" title=${n.label}>${n.label}</div></div>`)}
           ${s.groups.map((g) => html`<div class="nowcount" key=${g.container?.id ?? 'ungrouped'}>
             <span class="nt">${g.container?.label ?? 'Ungrouped'}</span><span class="muted">${g.count}</span></div>`)}

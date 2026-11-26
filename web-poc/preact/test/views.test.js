@@ -35,14 +35,17 @@ test('test_OpenWorkGraph_renders_one_title_per_scene_node', () => {
 test('test_OpenWorkGraph_names_container_types_first_and_frames_expanded_groups_with_a_collapse_control', () => {
   const params = { ...readParams(''), threshold: 0 };
   const grouped = renderToString(h(OpenWorkGraph, { view: prepareOpenWork(store, params, AREA), font: 12, onToggle: noop }));
-  assert.match(grouped, /<div class="meta">(?:(?!<\/div>).)*?<span class="count">inner · 3 open<\/span>/);
+  // A group node names its container's type in a chip before the open count, in its level's tone.
+  assert.match(grouped, /class="node group lv-1"(?:(?!<\/div>).)*?<span class="type">inner<\/span><span class="count">3 open  2 ready  1 backlog<\/span>/s);
   const view = prepareOpenWork(store, { ...params, expanded: new Set([`group:${fullId('box')}`]) }, AREA);
   const html = renderToString(h(OpenWorkGraph, { view, font: 12, onToggle: noop, onCollapse: noop }));
   assert.equal(view.scene.frames.length, 1);
-  assert.equal(count(html, /<div class="frame"/g), 1);
+  assert.equal(count(html, /<div class="frame[ "]/g), 1);
   assert.equal(count(html, /class="x" aria-label="Collapse Title box"/g), 1);
   // A card names its type before its state, so the state is never cut for it.
   assert.match(html, /<span class="type">leaf<\/span><span class="state">/);
+  assert.match(html, /class="frame lv-1"/);
+  assert.match(html, /class="node card lv-leaf /);
 });
 
 test('test_cards_are_keyboard_reachable_buttons_with_an_id_copy_control', () => {
