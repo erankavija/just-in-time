@@ -200,7 +200,7 @@ stack. The rebuild keeps the test and its numbers.
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 99 |
 | Lines in the app shell | ≤ 160 | 116 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 149 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 41.1 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 41.8 KB |
 | On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
@@ -1387,6 +1387,48 @@ cover:
 - Budget: the release bundle ships 40.4 KB gzip.
 
 The server needs a restart for the new route.
+
+### Feed follow-ups
+
+After a browser check, the owner approved five fixes.
+
+1. **Type filter.** Types open in a popover over the rows, so the filter row
+   no longer reflows. Each type is a wrapping toggle chip labelled in words
+   ("state changed", "gate passed") and coloured as its marker. A hidden type
+   is struck through. All, None, and Default shortcuts sit below the chips.
+2. **Paired events fold.** The log writes two pairs together: a completion
+   with its change to done (946 of this repository's 1,018 changes to done
+   sit beside one in the same second), and a claim with its change to in
+   progress (884 pairs for 854 changes to in progress). Each pair of the same
+   issue in the same second, in either order, is now one row named for the
+   completion or claim, with the transition as its detail.
+3. **Detail line.** It now starts at the title's x. A global `.sub` rule had
+   added a 10 px margin; the Feed's class is now `.fsub`.
+4. **Sparse filters.** A filter that matches fewer than a screenful (40) in
+   the loaded window widens the read once, to 1,000 events, then stops. The
+   feed then reads "N matches in the last M events · Load older", and only
+   Load older reads further. Any filter counts, including types hidden beyond
+   the default.
+5. **Phones.** Below 900 px the controls collapse into one bar: a
+   "Filters · N" button with the active-filter count, beside the match
+   summary. It opens the controls as a panel that closes on Done or a tap
+   outside. The desktop keeps the inline row. The controls moved to
+   `feed-filters.js` (45 lines).
+
+**Checks.**
+
+- A shared test folds both pairs in either order and leaves a change to done
+  five seconds later unfolded.
+- In the browser, on both data sets:
+  - every row's detail starts at its title's x;
+  - opening the types popover leaves the filter row's height unchanged;
+  - a sparse filter reads 1,000 events and stops;
+  - the closed phone bar is 52 px tall;
+  - an outside tap closes the panel.
+- `responsive.mjs` adds two checks:
+  - at desktop widths, each Feed row's detail line starts at its title's x;
+  - at phone widths, the closed filter bar is at most 52 px, one line with
+    padding.
 
 ## Light theme (Preact stack)
 

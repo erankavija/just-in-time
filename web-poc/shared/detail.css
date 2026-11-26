@@ -121,24 +121,42 @@
 
 /* Feed: filters, day headers, and two-line event rows; the short id keeps its width. */
 .feed { position: absolute; inset: 0; overflow-y: auto; padding: 12px max(16px, calc((100% - 1068px) / 2)); }
-.feed .filters { position: sticky; top: -12px; z-index: 2; background: var(--bg); padding: 8px 0; flex-wrap: wrap; }
+.feed .filters { position: sticky; top: -12px; z-index: 2; background: var(--bg); padding: 8px 0; }
+.feed .fctl { flex-wrap: wrap; margin: 0; }
+.feed .fbar, .feed .fctl .done { display: none; }
+/* Phones: one bar; the controls open as a panel below it. */
+@media (max-width: 899.98px) {
+  .feed .fbar { display: flex; gap: 10px; align-items: center; white-space: nowrap; overflow: hidden; }
+  .feed .fbar button { font: inherit; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 10px; }
+  .feed .fctl { display: none; }
+  .feed .filters.open .fctl { display: flex; position: absolute; left: 0; right: 0; top: 100%; padding: 10px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 6px; }
+  .feed .fctl .done { display: inline-block; } .feed .fctl .status { display: none; }
+}
 .feed .filters select, .feed .filters input { max-width: 100%; min-width: 0; font: inherit; background: var(--card); color: var(--text);
   border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; }
 .feed .types { position: relative; }
 .feed .types > summary { cursor: pointer; border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; list-style: none; }
-.feed .types[open] { display: grid; gap: 4px; }
+.types-pop { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; width: min(420px, 85vw); display: grid; gap: 8px;
+  padding: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
+.types-pop .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.types-pop .mark { font: inherit; font-size: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 3px; padding: 2px 8px; cursor: pointer; color: var(--text); }
+.types-pop .mark.off { opacity: 0.55; text-decoration: line-through; }
+.types-pop .shortcuts { display: flex; gap: 6px; }
+.types-pop .shortcuts button, .feed .older, .feed .fctl .done { font: inherit; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 .feed .day { margin: 14px 0 4px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 /* Fixed leading columns, so every row's title and detail start at one x. */
 .frow { display: grid; grid-template-columns: 5.4em 8.6em 5.8em minmax(0, 1fr); column-gap: 8px; align-items: baseline; padding: 4px 6px;
   border-radius: 4px; color: var(--text); text-decoration: none; }
 .frow:hover { background: var(--card); }
 .frow .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.frow .sub { grid-column: 3 / -1; font-size: 12px; overflow-wrap: anywhere; }
-.frow .mark { justify-self: start; font-size: 12px; border-radius: 3px; padding: 0 5px; border: 1px solid var(--line); white-space: nowrap; }
-.frow .mark.ok { color: var(--ready); border-color: var(--ready); } .frow .mark.bad { color: var(--blocked); border-color: var(--blocked); }
-.frow .mark.new { color: var(--accent); border-color: var(--accent); } .frow .mark.claim { color: var(--progress); border-color: var(--progress); }
+.frow .fsub { grid-column: 4 / -1; font-size: 12px; overflow-wrap: anywhere; }
+:is(.frow, .types-pop) .mark { justify-self: start; font-size: 12px; border-radius: 3px; padding: 0 5px; border: 1px solid var(--line); white-space: nowrap; }
+:is(.frow, .types-pop) .mark.ok { color: var(--ready); border-color: var(--ready); } :is(.frow, .types-pop) .mark.bad { color: var(--blocked); border-color: var(--blocked); }
+:is(.frow, .types-pop) .mark.new { color: var(--accent); border-color: var(--accent); } :is(.frow, .types-pop) .mark.claim { color: var(--progress); border-color: var(--progress); }
 .frow .mark.st.s-ready { color: var(--ready); } .frow .mark.st.s-in_progress { color: var(--progress); } .frow .mark.st.s-gated { color: var(--gated); }
-.frow .mark.st.s-done { color: var(--ready); } .frow .mark.st.s-backlog, .frow .mark.plain { color: var(--muted); }
-.feed .older { margin: 12px 0; } .feed .end { margin: 12px 0; }
-@media (pointer: coarse) { .feed .filters :is(select, input), .feed .types > summary, .feed .older { min-height: 36px; } }
-@media (max-width: 899.98px) { .frow { grid-template-columns: auto auto minmax(0, 1fr); } .frow .sid { grid-column: 3; } .frow .title { grid-column: 1 / -1; } .frow .sub { grid-column: 1 / -1; } }
+.frow .mark.st.s-done { color: var(--ready); } .frow .mark.st.s-backlog, :is(.frow, .types-pop) .mark.plain { color: var(--muted); }
+.feed .more { margin: 12px 0; }
+@media (pointer: coarse) { .feed .filters :is(select, input, button), .feed .types > summary, .feed .older { min-height: 36px; }
+  .feed .types > summary { display: flex; align-items: center; } }
+@media (max-width: 899.98px) { .frow { grid-template-columns: auto auto minmax(0, 1fr); } .frow .sid { grid-column: 3; } .frow .title { grid-column: 1 / -1; } .frow .fsub { grid-column: 1 / -1; } }

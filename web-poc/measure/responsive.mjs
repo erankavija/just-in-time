@@ -2,7 +2,8 @@
 // preference the browser reports): every view, the Artifacts tab (also by date added,
 // and with every group open, where each level's roll-ups must start at one x
 // below their titles) and Overview tab, a
-// graph selection, the Feed (its last row reachable), a graph with a group and its largest sub-group expanded
+// graph selection, the Feed (its last row reachable; on phones its closed
+// filter bar at most one line, 52 px with padding), a graph with a group and its largest sub-group expanded
 // at the default, smallest, and largest fonts (each node wholly inside or
 // outside each frame, no card type cut), an issue page, an issue with typeset math, a markdown and a
 // JSON document, that JSON file as a repository file, the Project
@@ -135,7 +136,7 @@ for (const theme of /** @type {const} */ (['dark', 'light'])) for (const [width,
     const result = await tab.evaluate(([rowSelector, scrollers, openIds]) => {
       const w = innerWidth;
       const inside = (/** @type {Element} */ el) => el.getBoundingClientRect().right <= w + 0.5;
-      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary, .doclist summary, .doclist .chip, .frow .title, .frow .sub, .frow .mark')]
+      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary, .doclist summary, .doclist .chip, .frow .title, .frow .fsub, .frow .mark')]
         .map((el) => parseFloat(getComputedStyle(el).fontSize));
       const main = document.querySelector('.split > .main');
       // Roll-ups of one level start at one x, each below its title (1 px tolerance).
@@ -186,7 +187,7 @@ for (const theme of /** @type {const} */ (['dark', 'light'])) for (const [width,
         const box = /** @type {Element} */ (graphMain).getBoundingClientRect();
         return x.left < box.left - 0.5 || x.right > Math.min(box.right, innerWidth) + 0.5 || x.top < box.top - 0.5 || x.bottom > Math.min(box.bottom, innerHeight) + 0.5;
       }).length;
-      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x, .levels > summary, .feed .filters select, .feed .filters input, .feed .types > summary, .feed .older')].map((el) => el.getBoundingClientRect().height);
+      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x, .levels > summary, .feed .filters select, .feed .filters input, .feed .types > summary, .feed .older, .feed .fbar button, .types-pop button')].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
         headerInside: [...document.querySelectorAll('.bar > *')].every(inside),
@@ -197,6 +198,10 @@ for (const theme of /** @type {const} */ (['dark', 'light'])) for (const [width,
         groupRolls,
         folderRolls,
         scrollerGapPx: scrollerGap(),
+        // Each Feed row's detail line starts at its title's x (1 px tolerance).
+        feedMisaligned: [...document.querySelectorAll('.frow')].filter((r) => r.querySelector('.fsub')?.textContent &&
+          Math.abs(/** @type {Element} */ (r.querySelector('.title')).getBoundingClientRect().left - /** @type {Element} */ (r.querySelector('.fsub')).getBoundingClientRect().left) > 1 && innerWidth >= 900).length,
+        feedFiltersPx: document.querySelector('.feed .filters') ? Math.round(document.querySelector('.feed .filters').getBoundingClientRect().height) : null,
         frames: boxes.length,
         straddling,
         typesCut,
@@ -241,10 +246,11 @@ for (const theme of /** @type {const} */ (['dark', 'light'])) for (const [width,
     }, [LAST_ROW[view], SCROLLERS, openIds]);
     if (view.startsWith('nested')) result.rankKept = await rankKept(tab, query);
     const scroller = result.scrollerGapPx === null || Math.abs(result.scrollerGapPx) <= 1;
-    const ok = scroller && (desktop
+    const ok = scroller && result.feedMisaligned === 0 && (desktop
       ? result.pageOverflowPx <= 0 && result.reach !== false && result.sidsCut === 0 && result.closersOut === 0 &&
         result.groupsOfOne === 0 && result.countsCut === 0 && result.typesCut === 0 && result.straddling === 0 && result.rankKept !== false
       : result.reach !== false &&
+      (result.feedFiltersPx === null || result.feedFiltersPx <= 52) &&
       result.straddling === 0 &&
       result.typesCut === 0 &&
       result.groupsOfOne === 0 &&

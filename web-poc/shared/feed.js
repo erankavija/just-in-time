@@ -4,7 +4,7 @@
 
 /**
  * @typedef {{id: string, timestamp: string, type: string, issue_id?: string, [field: string]: any}} JitEvent
- * @typedef {{events: JitEvent[], fields: string[]}} Row  One event, or a run of one issue's updates folded together.
+ * @typedef {{events: JitEvent[], fields: string[]}} Row  One event, a run of one issue's updates, or an event with the state change written with it.
  * @typedef {{day: string, rows: Row[]}} Day
  */
 
@@ -41,7 +41,21 @@ export function selectEvents(events, params, snapshot) {
 }
 
 /**
- * Rows of `events`: consecutive updates of one issue fold into one row.
+ * The state change the log writes with each of these events, for the same
+ * issue in the same second: a completion moves to done, a claim to in progress.
+ */
+const COMPANION = { issue_completed: 'done', issue_claimed: 'in_progress' };
+
+/** Whether `a` and `b` are one such pair, in either order. @param {JitEvent} a @param {JitEvent} b */
+function companions(a, b) {
+  const [lead, change] = a.type === 'issue_state_changed' ? [b, a] : [a, b];
+  return change.type === 'issue_state_changed' && COMPANION[/** @type {keyof typeof COMPANION} */ (lead.type)] === change.to &&
+    lead.issue_id === change.issue_id && lead.timestamp.slice(0, 19) === change.timestamp.slice(0, 19);
+}
+
+/**
+ * Rows of `events`: consecutive updates of one issue fold into one row, and
+ * a completion or claim folds with the state change written with it.
  * @param {JitEvent[]} events
  * @returns {Row[]}
  */
@@ -53,10 +67,22 @@ export function foldRows(events) {
     if (e.type === 'issue_updated' && last?.events[0].type === 'issue_updated' && last.events[0].issue_id === e.issue_id) {
       last.events.push(e);
       last.fields = [...new Set([...last.fields, ...(e.fields ?? [])])];
+    } else if (last?.events.length === 1 && companions(last.events[0], e)) {
+      last.events.push(e);
     } else rows.push({ events: [e], fields: e.fields ?? [] });
   }
   return rows;
 }
+
+/** The event a row is named for: the completion or claim of a folded pair, else its first. @param {Row} row */
+const lead = (row) => row.events.find((e) => e.type !== 'issue_state_changed') ?? row.events[0];
+
+/** An event type in words: `issue_state_changed` reads "state changed". @param {string} type */
+export const typeLabel = (type) => type.replace(/^issue_/, '').replaceAll('_', ' ');
+
+/** The tone class of an event type's marker. @param {string} type */
+export const typeTone = (type) =>
+  ({ gate_passed: 'ok', gate_failed: 'bad', issue_completed: 'ok', issue_created: 'new', issue_claimed: 'claim', transition_blocked: 'bad' })[type] ?? 'plain';
 
 /** Rows grouped by local day, newest first. @param {Row[]} rows @returns {Day[]} */
 export function byDay(rows) {
@@ -72,26 +98,17 @@ export function byDay(rows) {
 
 /** A row's marker: its label and tone class. @param {Row} row */
 export function marker(row) {
-  const e = row.events[0];
-  const tone = {
-    gate_passed: 'ok',
-    gate_failed: 'bad',
-    issue_completed: 'ok',
-    issue_created: 'new',
-    issue_claimed: 'claim',
-    transition_blocked: 'bad',
-  }[e.type];
-  const label = e.type === 'issue_state_changed' ? `→ ${e.to}` : e.type.replace(/^issue_/, '').replaceAll('_', ' ');
-  return {
-    label: row.events.length > 1 ? `${row.events.length} updates` : label,
-    tone: e.type === 'issue_state_changed' ? `st s-${e.to}` : (tone ?? 'plain'),
-  };
+  const e = lead(row);
+  if (e.type === 'issue_updated' && row.events.length > 1) return { label: `${row.events.length} updates`, tone: 'plain' };
+  if (e.type === 'issue_state_changed') return { label: `→ ${e.to}`, tone: `st s-${e.to}` };
+  return { label: typeLabel(e.type), tone: typeTone(e.type) };
 }
 
 /** What a row changed, in words. @param {Row} row */
 export function detail(row) {
+  const change = row.events.find((x) => x.type === 'issue_state_changed');
+  if (change) return `${change.from} → ${change.to}`;
   const e = row.events[0];
-  if (e.type === 'issue_state_changed') return `${e.from} → ${e.to}`;
   if (e.type === 'issue_updated') return row.fields.join(', ');
   if (e.type === 'dependency_reduced') return `dependencies ${e.old_count} → ${e.new_count}`;
   if (e.type === 'transition_blocked') return `${e.target} blocked by ${e.rule}`;

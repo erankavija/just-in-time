@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byDay, facets, foldRows, marker, selectEvents } from './feed.js';
+import { byDay, detail, facets, foldRows, marker, selectEvents, typeLabel } from './feed.js';
 import { fullId, makeSnapshot } from './fixture.js';
 import { readParams, writeParams } from './params.js';
 
@@ -54,4 +54,18 @@ test('test_feed_params_round_trip_through_the_url', () => {
     assert.deepEqual(readParams(writeParams(params).slice(1)), params, query);
   }
   assert.deepEqual([...readParams('view=feed').ehide], ['issue_updated']);
+});
+
+test('test_foldRows_folds_a_completion_or_claim_with_the_state_change_written_with_it', () => {
+  const at = (/** @type {string} */ t) => ({ timestamp: t });
+  const done = ev('issue_state_changed', 'a', { from: 'in_progress', to: 'done', ...at('2026-03-02T10:00:00.9Z') });
+  const completed = ev('issue_completed', 'a', at('2026-03-02T10:00:00.1Z'));
+  const claimed = ev('issue_claimed', 'loose', { assignee: 'agent:x', ...at('2026-03-02T09:00:00Z') });
+  const started = ev('issue_state_changed', 'loose', { from: 'ready', to: 'in_progress', ...at('2026-03-02T09:00:00Z') });
+  const later = ev('issue_state_changed', 'a', { from: 'in_progress', to: 'done', ...at('2026-03-02T10:00:05Z') });
+  const rows = foldRows([done, completed, started, claimed, later, completed]);
+  assert.deepEqual(rows.map((r) => r.events.length), [2, 2, 1, 1]);
+  assert.deepEqual([marker(rows[0]).label, detail(rows[0])], ['completed', 'in_progress → done']);
+  assert.deepEqual([marker(rows[1]).label, detail(rows[1])], ['claimed', 'ready → in_progress']);
+  assert.equal(typeLabel('issue_state_changed'), 'state changed');
 });
