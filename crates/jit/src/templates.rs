@@ -3,7 +3,7 @@
 //! Application checks declared prerequisites through [`GraphTemplate::requirements`].
 
 use crate::document::content_parser_for;
-use crate::domain::identity::{GateKey, IssueId};
+use crate::domain::identity::{GateKey, InvalidIssueSlugError, IssueId, IssueSlug};
 use crate::domain::item::{index_items, ItemKind};
 use crate::domain::{ContentFormat, Issue};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -103,6 +103,18 @@ pub enum TemplateConfigError {
     EmptyAppliesTo {
         /// Name of the offending template.
         template: String,
+    },
+
+    /// A node's slug, as declared or as resolved at apply, is not an
+    /// [`IssueSlug`].
+    #[error("template '{template}': node '{role}': {source}")]
+    InvalidNodeSlug {
+        /// Name of the offending template.
+        template: String,
+        /// Role of the offending node.
+        role: String,
+        /// The slug parse failure, naming the offending value.
+        source: InvalidIssueSlugError,
     },
 }
 
@@ -386,6 +398,10 @@ pub struct TemplateNode {
     /// container's inherited membership labels.
     #[serde(default)]
     pub labels: Vec<String>,
+    /// Interpolated slug stored on the created node, naming its document
+    /// directory; absent creates the node without one.
+    #[serde(default)]
+    pub slug: Option<String>,
     /// Roles of other nodes in this template that the node depends on (internal
     /// edges, e.g. breakdown `depends_on = ["planning"]` wires `B → P`).
     #[serde(default)]
@@ -504,6 +520,27 @@ impl TemplateRegistry {
 }
 
 impl GraphTemplate {
+    /// The [`IssueSlug`] `node`'s slug declaration resolves to under
+    /// `context`, or `None` for a node that declares none.
+    pub(crate) fn node_slug(
+        &self,
+        node: &TemplateNode,
+        context: &InterpolationContext,
+    ) -> Result<Option<IssueSlug>, TemplateConfigError> {
+        node.slug
+            .as_deref()
+            .map(|slug| {
+                IssueSlug::try_from(context.interpolate(slug)).map_err(|source| {
+                    TemplateConfigError::InvalidNodeSlug {
+                        template: self.name.clone(),
+                        role: node.role.clone(),
+                        source,
+                    }
+                })
+            })
+            .transpose()
+    }
+
     /// Decode one `[[template]]` entry, naming the template on a schema error.
     fn from_value(value: toml::Value) -> Result<Self, TemplateConfigError> {
         let name = value
@@ -612,8 +649,8 @@ impl GraphTemplate {
     }
 
     /// Validate one template's internal structure: unique roles/anchors, every
-    /// reference resolves, `applies_to` types are known, and `depends_on` is
-    /// acyclic.
+    /// reference resolves, `applies_to` types are known, token-free node slugs
+    /// are valid, and `depends_on` is acyclic.
     ///
     /// `known_type` answers whether a type name is declared in the hierarchy
     /// (always `true` when no hierarchy is configured). Pure: no I/O.
@@ -686,6 +723,21 @@ impl GraphTemplate {
                     role: edge.to.clone(),
                 });
             }
+        }
+
+        // A token-free slug resolves to itself, so it is checked at load.
+        if let Some((node, source)) = self.nodes.iter().find_map(|node| {
+            node.slug
+                .as_deref()
+                .filter(|slug| !slug.contains('{'))
+                .and_then(|slug| IssueSlug::try_from(slug).err())
+                .map(|source| (node, source))
+        }) {
+            return Err(TemplateConfigError::InvalidNodeSlug {
+                template: self.name.clone(),
+                role: node.role.clone(),
+                source,
+            });
         }
 
         // transforms reference a declared node role.
@@ -934,6 +986,7 @@ mod tests {
             doc: None,
             description: None,
             labels: vec![],
+            slug: None,
             depends_on: vec![],
         };
         InterpolationContext::for_container(&issue, "dir", kinds, ContentFormat::Markdown)
@@ -1050,6 +1103,7 @@ source-of-truth = "markdown-first"
             doc: Some("{container.dir}/{container.short_id}-plan.md".to_string()),
             description: Some("Plan {container.title} ({container.id}). Doc: {doc}.".to_string()),
             labels: vec![],
+            slug: None,
             depends_on: vec![],
         };
         let ctx = InterpolationContext::for_container(&issue, "dir", &[], ContentFormat::Markdown)
@@ -1303,6 +1357,28 @@ name = "container"
 "#;
         let err = TemplateRegistry::from_toml_str(toml, &HIERARCHY).unwrap_err();
         assert!(matches!(err, TemplateConfigError::DuplicateAnchor { .. }));
+    }
+
+    /// A token-free slug is checked at load; a slug carrying a token resolves
+    /// only at apply, so the load defers it.
+    #[test]
+    fn test_from_toml_str_rejects_a_token_free_node_slug_that_is_not_lowercase_kebab() {
+        let toml = |slug: &str| {
+            format!(
+                "[[template]]\nname = \"t\"\napplies_to = [\"epic\"]\n\
+                 [[template.nodes]]\nrole = \"planning\"\ntype = \"planning\"\nslug = \"{slug}\"\n"
+            )
+        };
+        let err = TemplateRegistry::from_toml_str(&toml("Plan Doc"), &HIERARCHY).unwrap_err();
+        match &err {
+            TemplateConfigError::InvalidNodeSlug { template, role, .. } => {
+                assert_eq!((template.as_str(), role.as_str()), ("t", "planning"));
+            }
+            other => panic!("expected InvalidNodeSlug, got {other:?}"),
+        }
+        for accepted in ["plan", "{container.title}"] {
+            TemplateRegistry::from_toml_str(&toml(accepted), &HIERARCHY).unwrap();
+        }
     }
 
     #[test]

@@ -1178,6 +1178,7 @@ fn project_planned_issue(planned: &PlannedNode, id: IssueId) -> Issue {
     let mut issue = Issue::draft(id, planned.title.clone(), planned.description.clone());
     issue.priority = planned.priority;
     issue.labels = planned.labels.clone();
+    issue.slug = planned.slug.clone();
     issue
 }
 
@@ -1524,6 +1525,7 @@ mod tests {
             description: "Plan it.".to_string(),
             labels: vec!["type:planning".to_string()],
             gates: vec![],
+            slug: None,
             priority: Priority::High,
         };
         let projected = project_planned_issue(&planned, crate::test_utils::issue_id(1));
