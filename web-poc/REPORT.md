@@ -198,9 +198,9 @@ stack. The rebuild keeps the test and its numbers.
 |---|---|---|
 | Runtime dependencies, transitive (on-demand renderers excluded) | ≤ 2 | 2 |
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 99 |
-| Lines in the app shell | ≤ 160 | 114 |
+| Lines in the app shell | ≤ 160 | 116 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 149 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 40.4 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 41.1 KB |
 | On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
@@ -1269,9 +1269,7 @@ Contrast, computed against the card colour:
 - chip text is at least 8.3:1;
 - chip borders are at least 3.8:1.
 
-The PoC has only a dark theme. Light values for the same tokens are proposed
-and computed against white: bands at least 4.7:1, chip text at least 13.7:1.
-They ship when the rebuild adds a light theme.
+The light theme (see the next sections) uses these light values.
 
 **Frame headers** are opaque and sit above the edges, so a crossing edge no
 longer runs through a title.
@@ -1389,6 +1387,55 @@ cover:
 - Budget: the release bundle ships 40.4 KB gzip.
 
 The server needs a restart for the new route.
+
+## Light theme (Preact stack)
+
+The owner approved a light theme, added after the Feed so its styling was
+done once.
+
+- **Choosing a theme.** The page follows `prefers-color-scheme`. A toolbar
+  menu offers System, Light, and Dark; the choice belongs to the viewer.
+  - It sets `data-theme` on the root and is stored in `localStorage` inside a
+    `try`, so the page renders the same when storage is unavailable.
+  - It is not in the URL.
+  - An explicit Dark choice overrides a light system preference and survives
+    a reload (checked in Chromium).
+- **Every colour is a token** in `shared/theme.css`, with a dark and a light
+  set. The tokens cover:
+  - surfaces, text, accent, and state colours;
+  - graph edges, frames, the level tones with their border strengths, and
+    chips;
+  - timeline bars and spans;
+  - markdown code and quotes, the JSON and TOML value colours, search hits,
+    gate verdicts, and the Feed's markers;
+  - the white paper behind images and frames.
+
+  KaTeX inherits the text colour. The PoC has no syntax highlighting; code
+  renders as plain text. The light set appears twice, once for the system
+  preference and once for the explicit choice. A test keeps the two equal and
+  checks that no other stylesheet holds a literal colour.
+- **Dark changed where it failed 3:1.** Hairlines stay `--line`, which is
+  decorative. Outlines of cards, chips, controls, and frames moved to a new
+  `--border`, and graph and timeline edges to `--edge`. Both are #6b7385, at
+  least 3:1 on every dark surface. The old values were #3a4150 and #5d6575,
+  near 1.8:1. Timeline spans moved from #4a5263 to the same grey, and open
+  spans from #8a5a2e to #b0703a. The level tones and everything else in dark
+  are unchanged.
+- **Contrast check.** `shared/theme.test.js` parses the tokens and computes,
+  in both themes:
+  - text pairs, at least 4.5:1: each text and state colour on each surface,
+    text on the translucent hit and window fills, and bar labels on bars;
+  - non-text pairs, at least 3:1: borders, edges, state bars, timeline bars
+    and spans, level bands, and chip and frame borders, mixed the way the
+    stylesheet mixes them.
+
+  All pass.
+- `responsive.mjs` now runs every case in both themes; the browser reports
+  the preference. 282 of 282 cases pass on each data set.
+- Budget: the release bundle ships 41.1 KB gzip. `theme.css` is 45 lines.
+
+My Levels legend had reused the `.legend` class of the TS stack's timeline
+legend; it is now `.levels`.
 
 ## Screenshots
 

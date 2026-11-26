@@ -21,6 +21,7 @@ import { ItemView } from './item-view.js';
 import { Legend } from './legend-view.js';
 import { LinkContext } from './markdown-view.js';
 import { ProjectView } from './project-view.js';
+import { ThemeToggle } from './theme-view.js';
 import { TimelineView } from './timeline-view.js';
 
 const html = htm.bind(h);
@@ -93,6 +94,7 @@ function App() {
         ${graph?.scene.frames.map((f) => html`<button type="button" key=${f.key} class="chip" onClick=${() => update(cardRoute.collapse(frameKeys(graph.scene, f.key), params.expanded))}>${chipLabel(f.key)} ×</button>`)}
         <span class="spacer"></span>
         <span class="muted">${snapshot.issues.length} issues</span>
+        <${ThemeToggle} />
         <button type="button" onClick=${refresh}>Refresh</button>
       </div>
       <${LinkContext.Provider} value=${{ base: '', issueId: null, documents, api: params.api, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) }}>

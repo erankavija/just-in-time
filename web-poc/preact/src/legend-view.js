@@ -18,7 +18,7 @@ export function TypeChip({ type, tones }) {
 
 /** The toolbar's legend: one row per declared level. @param {{tones: LevelTones}} props */
 export function Legend({ tones }) {
-  return html`<details class="legend"><summary>Levels</summary>
+  return html`<details class="levels"><summary>Levels</summary>
     <div class="legend-pop">
       ${tones.legend.map((row) => html`<div key=${row.level} class=${`lrow ${row.tone}`}>
         <span class="swatch" aria-hidden="true"></span><span class="muted">level ${row.level}</span>

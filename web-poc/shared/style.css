@@ -1,11 +1,5 @@
 /* Shared by both stacks so their rendering is identical and measurable. */
-:root {
-  --font: 12px;
-  --bg: #0f1115; --panel: #171a21; --card: #1d212b; --line: #3a4150; --text: #e6e8ee;
-  --muted: #9aa3b5; --accent: #7aa7ff; --ready: #59c38a; --progress: #e3b341; --backlog: #8b93a7;
-  --gated: #c58af9; --blocked: #ef6b73;
-  color-scheme: dark;
-}
+:root { --font: 12px; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -18,15 +12,15 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .bar h1 { font-size: 14px; margin: 0; font-weight: 600; }
 .muted { color: var(--muted); }
 .bar select, .bar button { background: var(--card); color: var(--text); border: 1px solid var(--line);
-  border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; }
-.chip { border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; cursor: pointer; }
+  border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; border-color: var(--border); }
+.chip { border: 1px solid var(--border); border-radius: 10px; padding: 1px 8px; cursor: pointer; }
 .spacer { flex: 1; }
 .canvas { flex: 1; position: relative; overflow: auto; padding: 16px; min-height: 0; }
 .stage { position: absolute; left: 16px; top: 16px; transform-origin: 0 0; }
 .edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.edges path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.edges path { fill: none; stroke: var(--edge); stroke-width: 1.5; }
 .edges text { fill: var(--muted); font-size: 11px; }
-.node { position: absolute; background-color: var(--card); border: 1px solid var(--line); border-left-width: 4px;
+.node { position: absolute; background-color: var(--card); border: 1px solid var(--border); border-left-width: 4px;
   border-radius: 5px; padding: calc(var(--font) * 0.35) calc(var(--font) * 0.5); overflow: hidden; }
 .node .meta { font-size: calc(var(--font) * 0.92); line-height: 1.2; color: var(--muted);
   display: flex; gap: 6px; white-space: nowrap; overflow: hidden; }
@@ -47,12 +41,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .node.s-gated { border-left-color: var(--gated); }
 .node.s-backlog { border-left-color: var(--backlog); }
 .node.blocked .meta .state { color: var(--blocked); }
-.node.group { cursor: pointer; border-left-color: var(--accent); background-color: #1a2233; }
+.node.group { cursor: pointer; border-left-color: var(--accent); background-color: var(--group-bg); }
 .node.group.ungrouped { border-left-color: var(--muted); border-style: dashed; }
 /* The TS stack's expanded-group cards. */
 .node.member { cursor: pointer; box-shadow: inset 0 0 0 1px var(--accent); }
 /* An expanded group: a shaded box behind its members, its header on top; the × follows the title, so it stays near the frame's left edge. */
-.frame { position: absolute; border: 1px solid var(--line); border-radius: 8px; background: rgb(110 140 200 / 7%); overflow: hidden; }
+.frame { position: absolute; border: 1px solid var(--border); border-radius: 8px; background: var(--frame-bg); overflow: hidden; }
 .frame .fhead { height: var(--head); display: flex; align-items: center; gap: 6px; padding: 0 0 0 calc(var(--font) * 0.6);
   font-size: calc(var(--font) * 0.92); color: var(--muted); white-space: nowrap; }
 .frame .fhead > .ftitle { flex: 0 1 auto; max-width: calc(var(--font) * 30); min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; }
@@ -79,30 +73,30 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 
 /* Timeline (screen 1) */
 .hist { position: relative; height: 60px; touch-action: none; border-bottom: 1px solid var(--line); cursor: crosshair; user-select: none; }
-.hist .wk { position: absolute; bottom: 0; background: #8b7fd6; border-radius: 1px 1px 0 0; }
+.hist .wk { position: absolute; bottom: 0; background: var(--hist); border-radius: 1px 1px 0 0; }
 .window { position: absolute; top: 0; bottom: -1px; border: 1px solid var(--accent);
-  background: rgba(122, 167, 255, 0.12); border-radius: 3px; pointer-events: none; }
+  background: var(--window-bg); border-radius: 3px; pointer-events: none; }
 .axis { position: relative; height: 18px; font-size: 11px; color: var(--muted); }
 .axis > .tick { position: absolute; top: 2px; padding-left: 3px; white-space: nowrap; border-left: 1px solid var(--line); }
 .lanes { flex: 1; overflow: auto; min-height: 0; }
 .lane { display: grid; grid-template-columns: var(--label, 260px) var(--track, minmax(0, 1fr)); width: max-content;
   min-width: 100%; height: 22px; align-items: center; cursor: pointer; }
 .lane.axisrow { position: sticky; top: 0; z-index: 2; height: 20px; cursor: default; background: var(--bg); }
-.lane:hover { background: #1a1f29; }
+.lane:hover { background: var(--hover); }
 .lane .name { display: flex; gap: 8px; padding-right: 10px; font-size: 12px; min-width: 0; align-self: stretch;
   align-items: center; position: sticky; left: 0; z-index: 1; background: var(--bg); }
 .lane .name .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lane .track { position: relative; height: 22px; }
-.lane .span { position: absolute; top: 18px; height: 2px; background: #4a5263; }
-.lane .span.open { background: #8a5a2e; }
-.lane .mark { position: absolute; bottom: 3px; width: 3px; background: #8b7fd6; border-radius: 1px; }
-.lane .openmark { position: absolute; right: 0; bottom: 3px; width: 6px; height: 14px; background: #f0883e; border-radius: 1px; }
+.lane .span { position: absolute; top: 18px; height: 2px; background: var(--span); }
+.lane .span.open { background: var(--span-open); }
+.lane .mark { position: absolute; bottom: 3px; width: 3px; background: var(--hist); border-radius: 1px; }
+.lane .openmark { position: absolute; right: 0; bottom: 3px; width: 6px; height: 14px; background: var(--open); border-radius: 1px; }
 .lane.ungrouped .name { color: var(--muted); font-style: italic; }
 .notstarted { color: var(--muted); font-size: 12px; padding: 6px 0; }
 .now h3 { margin: 10px 0 6px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
 .now .s-in_progress { color: var(--progress); } .now .s-gated { color: var(--gated); }
 .now .s-ready { color: var(--ready); } .now .s-waiting { color: var(--muted); }
-.nowcard { height: 52px; margin-bottom: 8px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--line);
+.nowcard { height: 52px; margin-bottom: 8px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border);
   border-radius: 6px; overflow: hidden; }
 .nowcard .nm { font-size: 11px; color: var(--muted); white-space: nowrap; display: flex; gap: 4px; overflow: hidden; }
 .nowcard .nm > .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -112,16 +106,16 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 
 /* Container in time (screen 2) */
 .plot { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; min-height: 0; cursor: crosshair; user-select: none; }
-.plot .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #222834; }
+.plot .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
 .plot svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.plot path { fill: none; stroke: #5d6575; stroke-width: 1.4; }
+.plot path { fill: none; stroke: var(--edge); stroke-width: 1.4; }
 .plot path.sel { stroke: var(--accent); stroke-width: 2; }
 .barrow { position: absolute; left: 0; right: 0; height: 30px; }
-.bar-i { position: absolute; top: 5px; height: 20px; background: #8b7fd6; border-radius: 4px; cursor: pointer;
-  color: #0d1117; font-size: 12px; line-height: 20px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar-i.inferred { background: repeating-linear-gradient(135deg, #8b7fd6 0 4px, #4b4380 4px 8px); }
-.bar-i.open { background: #f0883e; }
-.bar-i.open.inferred { background: repeating-linear-gradient(135deg, #f0883e 0 4px, #7a4520 4px 8px); }
+.bar-i { position: absolute; top: 5px; height: 20px; background: var(--hist); border-radius: 4px; cursor: pointer;
+  color: var(--bar-text); font-size: 12px; line-height: 20px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-i.inferred { background: repeating-linear-gradient(135deg, var(--hist) 0 4px, var(--hist-2) 4px 8px); }
+.bar-i.open { background: var(--open); }
+.bar-i.open.inferred { background: repeating-linear-gradient(135deg, var(--open) 0 4px, var(--open-2) 4px 8px); }
 .bar-i.sel { outline: 2px solid var(--text); }
 .bar-i .gate { position: absolute; top: -3px; width: 2px; height: 26px; background: var(--text); }
 .blabel { position: absolute; top: 5px; height: 20px; line-height: 20px; font-size: 12px; white-space: nowrap;
@@ -131,10 +125,10 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .detail .chips span { border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; }
 .detail h4 { margin: 14px 0 6px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .detail .ev { display: grid; grid-template-columns: 100px 1fr; row-gap: 4px; font-size: 12px; }
-.detail .desc { white-space: pre-wrap; font-size: 12px; color: #c9d1d9; max-height: 260px; overflow: hidden; }
+.detail .desc { white-space: pre-wrap; font-size: 12px; color: var(--text-2); max-height: 260px; overflow: hidden; }
 .tools { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
-.tools button { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; font: inherit; cursor: pointer; }
-.bar-i.inferred .lbl { background: rgba(13, 17, 23, 0.85); color: var(--text); border-radius: 3px; padding: 0 4px; }
+.tools button { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font: inherit; cursor: pointer; }
+.bar-i.inferred .lbl { background: var(--label-bg); color: var(--text); border-radius: 3px; padding: 0 4px; }
 .blabel > .c { background: var(--bg); padding: 2px 4px; border-radius: 3px; }
 
 /* Phones and the inner screen of a foldable: side panels stack below, wide

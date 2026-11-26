@@ -1,0 +1,46 @@
+/* Colour tokens, dark and light. Every colour the stylesheets use is one of
+   these; theme.test.js computes the contrast of their pairs in both themes.
+   The light block appears twice, for the system preference and for an
+   explicit choice (`data-theme` on the root), and the test keeps them equal.
+   --line is a decorative hairline; --border outlines a control or card. */
+:root {
+  --bg: #0f1115; --panel: #171a21; --card: #1d212b; --group-bg: #1a2233; --hover: #1a1f29; --paper: #ffffff;
+  --line: #3a4150; --border: #6b7385; --edge: #6b7385;
+  --text: #e6e8ee; --text-2: #c9d1d9; --muted: #9aa3b5; --accent: #7aa7ff;
+  --ready: #59c38a; --progress: #e3b341; --backlog: #8b93a7; --gated: #c58af9; --blocked: #ef6b73;
+  --hist: #8b7fd6; --hist-2: #4b4380; --open: #f0883e; --open-2: #7a4520; --span: #6b7385; --span-open: #b0703a;
+  --bar-text: #0d1117; --label-bg: rgb(13 17 23 / 85%); --window-bg: rgb(122 167 255 / 12%);
+  --hit: rgb(227 179 65 / 18%); --hit-strong: rgb(255 210 80 / 25%); --frame-bg: rgb(110 140 200 / 7%);
+  --tv-string: #a5d6a7; --tv-number: #90caf9; --tv-bool: #ce93d8;
+  --lv0: #f28cb8; --lv1: #6aaeff; --lv2: #3fc7c9; --lv3: #b39cff; --lv4: #c9b07a; --lvleaf: #9aa3b5;
+  --lv-border: 70%; --lv-frame: 60%;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f6f7f9; --panel: #eef0f4; --card: #ffffff; --group-bg: #eaf0fb; --hover: #e9ecf2; --paper: #ffffff;
+    --line: #d5d9e0; --border: #7d8696; --edge: #7d8696;
+    --text: #1b1f27; --text-2: #2f3542; --muted: #566070; --accent: #1f5fbf;
+    --ready: #1a7a43; --progress: #8a5a00; --backlog: #566070; --gated: #7a3fc0; --blocked: #c0262d;
+    --hist: #8275e0; --hist-2: #c9c3f2; --open: #d0601a; --open-2: #f1c7a8; --span: #7d8696; --span-open: #b0703a;
+    --bar-text: #0d1117; --label-bg: rgb(255 255 255 / 88%); --window-bg: rgb(31 95 191 / 10%);
+    --hit: rgb(138 90 0 / 14%); --hit-strong: rgb(138 90 0 / 22%); --frame-bg: rgb(31 95 191 / 4%);
+    --tv-string: #1a7a43; --tv-number: #1f5fbf; --tv-bool: #7a3fc0;
+    --lv0: #b0306a; --lv1: #1f63c6; --lv2: #0b7f86; --lv3: #6a4fd0; --lv4: #86662a; --lvleaf: #5b6475;
+    --lv-border: 100%; --lv-frame: 100%;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f6f7f9; --panel: #eef0f4; --card: #ffffff; --group-bg: #eaf0fb; --hover: #e9ecf2; --paper: #ffffff;
+  --line: #d5d9e0; --border: #7d8696; --edge: #7d8696;
+  --text: #1b1f27; --text-2: #2f3542; --muted: #566070; --accent: #1f5fbf;
+  --ready: #1a7a43; --progress: #8a5a00; --backlog: #566070; --gated: #7a3fc0; --blocked: #c0262d;
+  --hist: #8275e0; --hist-2: #c9c3f2; --open: #d0601a; --open-2: #f1c7a8; --span: #7d8696; --span-open: #b0703a;
+  --bar-text: #0d1117; --label-bg: rgb(255 255 255 / 88%); --window-bg: rgb(31 95 191 / 10%);
+  --hit: rgb(138 90 0 / 14%); --hit-strong: rgb(138 90 0 / 22%); --frame-bg: rgb(31 95 191 / 4%);
+  --tv-string: #1a7a43; --tv-number: #1f5fbf; --tv-bool: #7a3fc0;
+  --lv0: #b0306a; --lv1: #1f63c6; --lv2: #0b7f86; --lv3: #6a4fd0; --lv4: #86662a; --lvleaf: #5b6475;
+  --lv-border: 100%; --lv-frame: 100%;
+  color-scheme: light;
+}

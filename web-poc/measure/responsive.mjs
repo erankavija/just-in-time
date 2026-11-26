@@ -1,4 +1,5 @@
-// Phone and foldable check: every view, the Artifacts tab (also by date added,
+// Phone and foldable check, in the dark and the light theme (the system
+// preference the browser reports): every view, the Artifacts tab (also by date added,
 // and with every group open, where each level's roll-ups must start at one x
 // below their titles) and Overview tab, a
 // graph selection, the Feed (its last row reachable), a graph with a group and its largest sub-group expanded
@@ -47,8 +48,8 @@ const LAST_ROW = {
 const browser = await launch();
 let failed = false;
 
-for (const [width, height, desktop] of SIZES) {
-  const tab = await browser.newPage(desktop ? { viewport: { width, height } } : { viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+for (const theme of /** @type {const} */ (['dark', 'light'])) for (const [width, height, desktop] of SIZES) {
+  const tab = await browser.newPage({ colorScheme: theme, ...(desktop ? { viewport: { width, height } } : { viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }) });
   await tab.goto(`${page}?view=timeline&api=${encodeURIComponent(api)}`);
   await settle(tab);
   // The container view shows the container with the most children; the
@@ -185,7 +186,7 @@ for (const [width, height, desktop] of SIZES) {
         const box = /** @type {Element} */ (graphMain).getBoundingClientRect();
         return x.left < box.left - 0.5 || x.right > Math.min(box.right, innerWidth) + 0.5 || x.top < box.top - 0.5 || x.bottom > Math.min(box.bottom, innerHeight) + 0.5;
       }).length;
-      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x, .legend > summary, .feed .filters select, .feed .filters input, .feed .types > summary, .feed .older')].map((el) => el.getBoundingClientRect().height);
+      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x, .levels > summary, .feed .filters select, .feed .filters input, .feed .types > summary, .feed .older')].map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
         headerInside: [...document.querySelectorAll('.bar > *')].every(inside),
@@ -260,8 +261,8 @@ for (const [width, height, desktop] of SIZES) {
       (result.minTapPx === null || result.minTapPx >= 36) &&
       [result.groupRolls, result.folderRolls].every((r) => r === null || (r.spread <= 1 && r.below)));
     failed ||= !ok;
-    console.log(JSON.stringify({ width, height, view, ok, ...result }));
-    if (shots) await tab.screenshot({ path: `${shots}/${view}-${width}x${height}.png` });
+    console.log(JSON.stringify({ theme, width, height, view, ok, ...result }));
+    if (shots) await tab.screenshot({ path: `${shots}/${view}-${theme}-${width}x${height}.png` });
   }
   await tab.close();
 }

@@ -2,7 +2,6 @@
    rank's tone sets a top band, the type chip's fill, the title weight, and an
    expanded frame's tint. Ranks come from the declared hierarchy
    (openwork.js `levelTones`); the deepest level is neutral and unbanded. */
-:root { --lv0: #f28cb8; --lv1: #6aaeff; --lv2: #3fc7c9; --lv3: #b39cff; --lv4: #c9b07a; --lvleaf: #9aa3b5; }
 .lv-0 { --lv: var(--lv0); --band: 4px; --weight: 650; }
 .lv-1 { --lv: var(--lv1); --band: 3px; --weight: 600; }
 .lv-2 { --lv: var(--lv2); --band: 2px; --weight: 550; }
@@ -12,19 +11,19 @@
 .node { background-image: linear-gradient(var(--lv, transparent), var(--lv, transparent)); background-size: 100% var(--band, 0px);
   background-repeat: no-repeat; }
 .node .title { font-weight: var(--weight, 400); }
-.type { border: 1px solid color-mix(in srgb, var(--lv, var(--line)) 70%, var(--card)); border-radius: 4px; padding: 0 4px;
+.type { border: 1px solid color-mix(in srgb, var(--lv, var(--border)) var(--lv-border), var(--card)); border-radius: 4px; padding: 0 4px;
   background: color-mix(in srgb, var(--lv, var(--line)) 22%, var(--card)); color: var(--text); white-space: nowrap; }
-.frame:is(.lv-0, .lv-1, .lv-2, .lv-3, .lv-4, .lv-leaf) { border-color: color-mix(in srgb, var(--lv) 60%, transparent);
+.frame:is(.lv-0, .lv-1, .lv-2, .lv-3, .lv-4, .lv-leaf) { border-color: color-mix(in srgb, var(--lv) var(--lv-frame), var(--bg));
   background: color-mix(in srgb, var(--lv) 6%, transparent); }
 /* Opaque and above the edges, so a line crossing a header never runs through its title. */
 .frame .fhead { position: relative; z-index: 1; background: color-mix(in srgb, var(--lv, var(--line)) 16%, var(--bg)); }
 
 /* The toolbar legend: level → tone, types, and icons. */
-.legend { position: relative; }
-.legend > summary { cursor: pointer; border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; list-style: none; }
+.levels { position: relative; }
+.levels > summary { cursor: pointer; border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; list-style: none; }
 .legend-pop { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; width: max-content; max-width: min(360px, 90vw);
   display: grid; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
 .lrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.lrow .swatch { width: 28px; height: 14px; border-radius: 3px; border: 1px solid var(--line); background: var(--card)
+.lrow .swatch { width: 28px; height: 14px; border-radius: 3px; border: 1px solid var(--border); background: var(--card)
   linear-gradient(var(--lv), var(--lv)) top / 100% max(var(--band), 1px) no-repeat; }
-@media (pointer: coarse) { .legend > summary { min-height: 36px; display: flex; align-items: center; } }
+@media (pointer: coarse) { .levels > summary { min-height: 36px; display: flex; align-items: center; } }

@@ -6,6 +6,7 @@ const watch = process.argv.includes('--dev');
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/shared', { recursive: true });
 cpSync('index.html', 'dist/index.html');
+cpSync('shared/theme.css', 'dist/shared/theme.css');
 cpSync('shared/style.css', 'dist/shared/style.css');
 await build({
   entryPoints: ['src/main.ts'],
