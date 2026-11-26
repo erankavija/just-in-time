@@ -357,44 +357,32 @@ directory lists them, so they need no link to `P`:
 - `breakdown.json`: the authoritative bare batch-create array, including
   complete issue bodies, edges, and planning metadata.
 
-Validate the manifest, check the generated region, and run native validation
-without allocating ids or writing issues/events:
+Validate the manifest with the validation sequence in
+[`planning-rules.md`](../../.agents/skills/jit-planning-lead/references/planning-rules.md#validation-sequence).
+The validator derives the required criteria and decisions from `C` and the other
+sources from the plan, so it needs no per-source flags.
 
-```bash
-DIR="$(jit doc dir <C>)"
-.agents/skills/jit-planning-lead/scripts/breakdown_manifest.py validate \
-  "$DIR/breakdown.json" --config .jit/config.toml \
-  --plan "$DIR/plan.md" \
-  --known-source <every-valid-source-id> ... \
-  --required-source <mandatory-source-id> ... --deny-warnings
-jit issue batch-create --from-json "$DIR/breakdown.json" --dry-run --json
-```
-
-Then drive `P` through `plan-review`. Review fails missing/invalid manifests,
-stale generated output, duplicated task prose, terminal tasks one worker cannot
-deliver in one focused cycle, over-split chain links, and a manifest over the
-validator's issue budget (`--max-issues`, default 50). Missing hierarchy/source universes, invented references, tier-laundered
-leaves, and malformed/duplicate contract headings also fail. Per-code sizing
-overrides remain visible for reviewer judgment. Shared contracts are marked
-`plan-fixed` or `implementation-produced`; produced contracts require one
-dependency-reachable producer. Each terminal discloses created/touched paths or
-footprint uncertainty, including greenfield files. The placeholder checker is
-not approval; replace it as described in Step 4. Correct the manifest first,
-regenerate the plan, and rerun validation.
+Then drive `P` through `plan-review`, the one adversarial review of the plan; the
+same rules file states the sizing, contract, decision, and escalation rules it
+applies. A passing review reports the digest of the manifest it approved. The
+placeholder checker is not approval; replace it as described in Step 4. Correct
+the manifest first, regenerate the plan, and rerun validation.
 
 ## Step 7 — Break down after the plan checkpoint
 
 Once a real `plan-review` passes, the breakdown consumes both the pre-created `B`
-and `breakdown.json` in the directory `C` owns. Markdown-only plans are rejected. It then:
+and `breakdown.json` in the directory `C` owns. Markdown-only plans are rejected.
+The helper's `instantiate` command refuses a manifest other than the approved
+one, then:
 
 1. creates every implementation issue and intra-manifest edge in one
-   `jit issue batch-create` call, using its returned semantic key→id map;
-2. wires the **spine** — entry impl issues depend on `B` (sources), and the impl
-   sinks are what `C` depends on, added with `jit dep add <C> <sinks...>`
-   (also when wiring by hand), which removes the `C → B` anchor edge those sink edges
-   make redundant — yielding `C → impl → B → P`;
-3. re-homes recorded external dependencies through the key→id map, verifies
-   issues and edges against the manifest, then runs `B`'s gates.
+   `jit issue batch-create` call;
+2. wires the **spine** — entry impl issues depend on `B` (sources), and `C`
+   depends on the impl sinks through `jit dep add <C> <sinks...>`, which removes
+   the `C → B` anchor edge those sink edges make redundant — yielding
+   `C → impl → B → P`;
+3. re-homes recorded external dependencies and verifies issues and edges against
+   the manifest. Then run `B`'s gates.
 
 `coverage-preview` applies your preview rule with `B` as its sole firing issue.
 For the SDD rule declared in Step 3, reproduce the exact application directly

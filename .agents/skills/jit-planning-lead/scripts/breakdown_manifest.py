@@ -2,6 +2,7 @@
 """Validate and render JIT's authoritative breakdown manifest."""
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -21,20 +22,9 @@ ORDINAL = re.compile(r"^(?:[a-z]+-?)?\d+$")
 REQUIRED = {"key", "title", "description", "type", "priority", "labels", "gates", "depends_on", "planning"}
 ALLOWED = REQUIRED | {"slug"}
 PLANNING = {"outcome", "contract_refs", "produces_contracts", "source_refs", "landing_group", "terminal"}
-TERMINAL_TEXT = {"consumer_family", "test_boundary", "worker_sized_reason"}
-TERMINAL_REQUIRED = TERMINAL_TEXT | {"footprint"}
-TERMINAL_ALLOWED = TERMINAL_REQUIRED | {"warning_overrides"}
 DEFAULT_MAX_ISSUES = 50
-WARNING_CODES = {
-    "acceptance-clusters",
-    "broad-quantifier",
-    "chain-link",
-    "implementation-release",
-    "independent-verbs",
-    "multiple-consumer-families",
-    "multiple-test-boundaries",
-    "weak-worker-sized-reason",
-}
+DEFAULT_MAX_PLAN_CHARS = 12000
+DIGEST = re.compile(r"manifest-sha256:\s*([0-9a-f]{64})")
 
 
 # A same-manifest container reference, resolved by batch-create: {<key>.short_id}.
@@ -199,42 +189,6 @@ def chain_links(entries, terminal_types):
     }
 
 
-def sizing_warnings(entry, is_chain_link=False):
-    planning = entry["planning"]
-    terminal = planning.get("terminal")
-    if not terminal:
-        return []
-    title = str(entry.get("title", "")).lower()
-    outcome = str(planning.get("outcome", "")).lower()
-    text = f"{title} {outcome}"
-    description = entry.get("description") if isinstance(entry.get("description"), str) else ""
-    warnings = []
-    if re.search(r"\b(all|every|entire|repo-wide|across the (?:repo|codebase|project))\b", text):
-        warnings.append(("broad-quantifier", "uses a broad quantifier"))
-    verb = r"(?:add|build|create|define|delete|deploy|document|implement|migrate|publish|release|remove|render|update|validate|wire)"
-    # Only separate clauses are independent: a serial list (add, move callers, and
-    # delete) states one coherent change, and mixing deliverable classes is no warning.
-    independent_verbs = any(
-        re.search(rf"\b{verb}\w*\b.*(?:;|\.\s).*\b{verb}\w*\b", field)
-        for field in (title, outcome)
-    )
-    if independent_verbs:
-        warnings.append(("independent-verbs", "states independent clauses with separate verbs"))
-    if re.search(r"[,/]|\band\b", terminal["consumer_family"].lower()):
-        warnings.append(("multiple-consumer-families", "names more than one consumer family"))
-    if re.search(r"[,/]|\band\b", terminal["test_boundary"].lower()):
-        warnings.append(("multiple-test-boundaries", "names more than one test boundary"))
-    if is_chain_link:
-        warnings.append(("chain-link", "is a small link in an in-module chain; merge it with its neighbour"))
-    if len(re.findall(r"^###\s+", description, re.MULTILINE)) >= 3:
-        warnings.append(("acceptance-clusters", "contains three or more acceptance clusters"))
-    if re.search(r"\b(implement|migrate|update)\w*\b", text) and re.search(r"\b(release|publish|deploy)\w*\b", text):
-        warnings.append(("implementation-release", "combines implementation with release work"))
-    if len(terminal["worker_sized_reason"].split()) < 4:
-        warnings.append(("weak-worker-sized-reason", "does not explain why the work fits one focused cycle"))
-    return warnings
-
-
 def contract_modes(plan):
     section = list(re.finditer(r"^## Shared architectural contracts\s*$", plan, re.MULTILINE))
     if len(section) != 1:
@@ -310,12 +264,12 @@ def reaches_finer(key, level, by_key, type_levels):
     return False
 
 
-def validate(entries, terminal_types, type_levels, known_sources, required_sources, required_criteria, contracts, contract_errors=(), max_issues=DEFAULT_MAX_ISSUES):
-    errors, warnings, overridden, advisories = list(contract_errors), [], [], []
+def validate(entries, terminal_types, type_levels, known_sources, required_sources, required_criteria, contracts, contract_errors=(), max_issues=DEFAULT_MAX_ISSUES, known_criteria=()):
+    errors, warnings, advisories = list(contract_errors), [], []
     if not isinstance(entries, list):
-        return ["manifest root must be a bare JSON array"], [], [], []
+        return ["manifest root must be a bare JSON array"], [], []
     if not entries:
-        return ["manifest must contain at least one issue"], [], [], []
+        return ["manifest must contain at least one issue"], [], []
     if len(entries) > max_issues:
         errors.append(f"manifest has {len(entries)} issues, over the budget of {max_issues}; merge coherent changes or defer criteria")
     links = chain_links(entries, terminal_types)
@@ -406,29 +360,10 @@ def validate(entries, terminal_types, type_levels, known_sources, required_sourc
         if is_terminal and not isinstance(terminal, dict):
             errors.append(f"{at}.planning.terminal is required for finest-tier issues")
         if terminal is not None:
-            valid_terminal = (
-                isinstance(terminal, dict)
-                and TERMINAL_REQUIRED <= set(terminal) <= TERMINAL_ALLOWED
-                and all(isinstance(terminal.get(field), str) and terminal[field].strip() for field in TERMINAL_TEXT)
-                and footprint_is_valid(terminal.get("footprint"))
-            )
-            if not valid_terminal:
-                errors.append(f"{at}.planning.terminal must contain consumer_family, test_boundary, worker_sized_reason, a non-empty footprint, and optional warning_overrides")
-            else:
-                overrides = terminal.get("warning_overrides", {})
-                if not isinstance(overrides, dict) or any(code not in WARNING_CODES or not isinstance(reason, str) or not reason.strip() for code, reason in overrides.items()):
-                    errors.append(f"{at}.planning.terminal.warning_overrides must map stable warning codes to non-empty reasons")
-                    overrides = {}
-                findings = sizing_warnings(entry, key in links) if is_terminal else []
-                found_codes = {code for code, _ in findings}
-                for code, message in findings:
-                    if code in overrides:
-                        overridden.append(f"{at}: {code} overridden: {overrides[code]}")
-                    else:
-                        warnings.append(f"{at}: {code}: {message}")
-                unused = set(overrides) - found_codes
-                if unused:
-                    errors.append(f"{at}.planning.terminal.warning_overrides has unused codes: {', '.join(sorted(unused))}")
+            if not (isinstance(terminal, dict) and set(terminal) == {"footprint"} and footprint_is_valid(terminal["footprint"])):
+                errors.append(f"{at}.planning.terminal must contain exactly a non-empty footprint")
+            elif is_terminal and key in links:
+                warnings.append(f"{at}: chain-link: is a small link in an in-module chain; merge it with its neighbour")
     if cycle(key_set, entries):
         # Reachability in a cyclic graph makes almost every edge look implied, so the
         # reduction check would bury the cycle under noise. Report the cycle alone.
@@ -480,7 +415,7 @@ def validate(entries, terminal_types, type_levels, known_sources, required_sourc
     missing_criteria = set(required_criteria) - satisfied
     if missing_criteria:
         errors.append(f"satisfies coverage missing: {', '.join(sorted(missing_criteria))}")
-    unknown_criteria = satisfied - set(required_criteria) if required_criteria else set()
+    unknown_criteria = satisfied - set(required_criteria) - set(known_criteria) if required_criteria else set()
     if unknown_criteria:
         errors.append(f"unknown satisfies labels: {', '.join(sorted(unknown_criteria))}")
     if type_levels:
@@ -505,7 +440,7 @@ def validate(entries, terminal_types, type_levels, known_sources, required_sourc
     for path, owners in footprints.items():
         if len(owners) > 1:
             advisories.append(f"footprint overlap '{path}': {', '.join(owners)}")
-    return errors, warnings, overridden, advisories
+    return errors, warnings, advisories
 
 
 def cell(value):
@@ -553,6 +488,171 @@ def render(args):
         staged.replace(path)
 
 
+def jit_json(*args):
+    """Run a jit command with --json and return its parsed output."""
+    try:
+        result = subprocess.run(["jit", *args, "--json"], capture_output=True, check=False, text=True)
+    except OSError as error:
+        raise ValueError(f"cannot run jit {' '.join(args)}: {error}") from error
+    try:
+        output = json.loads(result.stdout) if result.stdout.strip() else {}
+    except json.JSONDecodeError as error:
+        raise ValueError(f"jit {' '.join(args)} printed no JSON: {result.stderr.strip()}") from error
+    if result.returncode:
+        message = output.get("error", {}).get("message") if isinstance(output, dict) else None
+        raise ValueError(f"jit {' '.join(args)} failed: {message or result.stderr.strip()}")
+    return output
+
+
+def container_sources(container):
+    """The container's criteria and hard criteria as qualified ids, and its decision ids."""
+    issue = jit_json("issue", "show", container)
+    short_id = issue["short_id"]
+
+    def scoped(kind):
+        return [item for item in jit_json("item", "list", "--kind", kind)["items"] if item.get("scope") == short_id]
+
+    requirements = scoped("requirement")
+    criteria = [f"{short_id}/{item['self_id']}" for item in requirements]
+    hard = [
+        f"{short_id}/{item['self_id']}"
+        for item in requirements
+        if re.match(r"^(?:\[[ xX]\]\s+)?\[hard\]", item.get("text", ""))
+    ]
+    decisions = [item["self_id"] for item in scoped("decision")]
+    return criteria, hard, decisions
+
+
+def plan_section(plan, heading):
+    match = re.search(rf"^## {re.escape(heading)}\s*$", plan, re.MULTILINE)
+    if not match:
+        return ""
+    following = re.search(r"^##\s+", plan[match.end():], re.MULTILINE)
+    return plan[match.end(): match.end() + following.start()] if following else plan[match.end():]
+
+
+def plan_sources(plan):
+    """Source ids the plan's 'Investigation sources' section declares in backticks."""
+    return re.findall(r"`([^`\s]+)`", plan_section(plan, "Investigation sources"))
+
+
+def plan_prose_chars(plan):
+    """Characters of the plan outside its generated overview region."""
+    if BEGIN in plan and END in plan:
+        plan = plan[: plan.index(BEGIN)] + plan[plan.index(END) + len(END):]
+    return len(plan)
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def approved_digest(planning):
+    """The manifest digest the newest passed gate run on the planning node reports."""
+    runs = jit_json("gate", "status", planning, "--all").get("results", [])
+    for run in runs:
+        if run.get("status") != "passed":
+            continue
+        text = " ".join(str(run.get(field) or "") for field in ("stdout", "stderr")) + json.dumps(run.get("findings") or {})
+        found = DIGEST.search(text)
+        if found:
+            return found.group(1)
+    raise ValueError(f"no passed gate run on {planning} reports 'manifest-sha256: <hex>'; rerun plan review")
+
+
+def spine(entries):
+    """Manifest sources (no in-manifest dependency) and sinks (nothing depends on them)."""
+    named = {dep for entry in entries for dep in entry["depends_on"]}
+    sources = [entry["key"] for entry in entries if not entry["depends_on"]]
+    sinks = [entry["key"] for entry in entries if entry["key"] not in named]
+    return sources, sinks
+
+
+def rehomes(pairs):
+    parsed = [pair.split("=", 1) for pair in pairs]
+    if any(len(pair) != 2 or not all(pair) for pair in parsed):
+        raise ValueError("--rehome takes <external-issue>=<manifest-key>")
+    return [(external, key) for external, key in parsed]
+
+
+def gate_keys(issue):
+    return sorted(gate["key"] if isinstance(gate, dict) else gate for gate in issue.get("gates") or [])
+
+
+def verify(entries, ids, container, breakdown, rehome):
+    """Every difference between the manifest plus its bracket wiring and the stored graph."""
+    mismatches = []
+    unmapped = [entry["key"] for entry in entries if entry["key"] not in ids]
+    if unmapped:
+        return [f"keys without a created issue: {', '.join(unmapped)}"]
+    breakdown_id = jit_json("issue", "show", breakdown)["id"]
+    external = {key: [] for key in ids}
+    for issue_id, key in rehome:
+        external[key].append(jit_json("issue", "show", issue_id)["id"])
+    sources, sinks = spine(entries)
+    for entry in entries:
+        key = entry["key"]
+        issue = jit_json("issue", "show", ids[key])
+        expected = {
+            "title": entry["title"],
+            "description": entry["description"],
+            "priority": entry["priority"],
+            "labels": sorted({*entry["labels"], f"type:{entry['type']}"}),
+            "gates": sorted(entry["gates"]),
+            "slug": entry.get("slug"),
+            "dependencies": sorted(
+                [ids[dep] for dep in entry["depends_on"]]
+                + ([breakdown_id] if key in sources else [])
+                + external[key]
+            ),
+        }
+        actual = {
+            "title": issue.get("title"),
+            "description": issue.get("description"),
+            "priority": issue.get("priority"),
+            "labels": sorted(issue.get("labels") or []),
+            "gates": gate_keys(issue),
+            "slug": issue.get("slug"),
+            "dependencies": sorted(dep["id"] if isinstance(dep, dict) else dep for dep in issue.get("dependencies") or []),
+        }
+        mismatches.extend(
+            f"{key}.{field}: manifest {expected[field]!r}, stored {actual[field]!r}"
+            for field in expected
+            if expected[field] != actual[field]
+        )
+    stored = jit_json("issue", "show", container)
+    container_deps = {dep["id"] if isinstance(dep, dict) else dep for dep in stored.get("dependencies") or []}
+    missing_sinks = [key for key in sinks if ids[key] not in container_deps]
+    if missing_sinks:
+        mismatches.append(f"container does not depend on sinks: {', '.join(missing_sinks)}")
+    if breakdown_id in container_deps:
+        mismatches.append("container still depends directly on the breakdown node")
+    return mismatches
+
+
+def instantiate(args):
+    entries = load(args.manifest)
+    if args.planning:
+        approved, actual = approved_digest(args.planning), digest(args.manifest)
+        if approved != actual:
+            raise ValueError(f"manifest digest {actual} differs from the approved {approved}; rerun plan review")
+    rehome = rehomes(args.rehome)
+    keys = {entry["key"] for entry in entries}
+    unknown = [key for _, key in rehome if key not in keys]
+    if unknown:
+        raise ValueError(f"--rehome names unknown keys: {', '.join(unknown)}")
+    ids = jit_json("issue", "batch-create", "--from-json", args.manifest)["ids"]
+    record = {"container": args.container, "breakdown": args.breakdown, "rehome": rehome, "ids": ids}
+    Path(args.map).write_text(json.dumps(record, indent=2) + "\n")
+    sources, sinks = spine(entries)
+    for key in sources:
+        jit_json("dep", "add", ids[key], args.breakdown)
+    jit_json("dep", "add", args.container, *(ids[key] for key in sinks))
+    for external, key in rehome:
+        jit_json("dep", "add", ids[key], external)
+    return verify(entries, ids, args.container, args.breakdown, rehome)
+
+
 def main():
     parser = argparse.ArgumentParser(prog="scripts/breakdown_manifest.py")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -563,12 +663,14 @@ def main():
         help="configuration file (defaults to config.toml in the store jit resolves)",
     )
     check.add_argument("--terminal-type", action="append", default=[])
-    check.add_argument("--known-source", action="append", required=True)
+    check.add_argument("--container", help="derive required criteria and decisions from this container")
+    check.add_argument("--known-source", action="append", default=[])
     check.add_argument("--required-source", action="append", default=[])
     check.add_argument("--required-criterion", action="append", default=[])
-    check.add_argument("--plan")
+    check.add_argument("--plan", help="derive contracts and investigation sources from this plan")
     check.add_argument("--deny-warnings", action="store_true")
     check.add_argument("--max-issues", type=int, default=DEFAULT_MAX_ISSUES)
+    check.add_argument("--max-plan-chars", type=int, default=DEFAULT_MAX_PLAN_CHARS)
     check.add_argument("--json", action="store_true")
     draw = sub.add_parser("render")
     draw.add_argument("manifest")
@@ -579,10 +681,25 @@ def main():
     suite = sub.add_parser("conformance")
     suite.add_argument("fixture")
     suite.add_argument("--json", action="store_true")
+    sha = sub.add_parser("digest")
+    sha.add_argument("manifest")
+    create = sub.add_parser("instantiate")
+    create.add_argument("manifest")
+    create.add_argument("--container", required=True)
+    create.add_argument("--breakdown", required=True)
+    create.add_argument("--planning", help="refuse unless a passed review of this node approved the manifest digest")
+    create.add_argument("--rehome", action="append", default=[], metavar="EXTERNAL=KEY")
+    create.add_argument("--map", required=True, help="where to record the wiring and key-to-id map")
+    compare = sub.add_parser("verify")
+    compare.add_argument("manifest")
+    compare.add_argument("--map", required=True, help="the record instantiate wrote")
     args = parser.parse_args()
     try:
         if args.command == "render":
             render(args)
+            return
+        if args.command == "digest":
+            print(f"manifest-sha256: {digest(args.manifest)}")
             return
         if args.command == "conformance":
             failures = check_conformance(args.fixture)
@@ -591,36 +708,60 @@ def main():
             if failures:
                 sys.exit(1)
             return
+        if args.command in ("instantiate", "verify"):
+            if args.command == "instantiate":
+                mismatches = instantiate(args)
+            else:
+                record = load(args.map)
+                mismatches = verify(
+                    load(args.manifest), record["ids"], record["container"], record["breakdown"],
+                    [tuple(pair) for pair in record["rehome"]],
+                )
+            print("\n".join(f"mismatch: {line}" for line in mismatches) or "faithful")
+            if mismatches:
+                sys.exit(1)
+            return
         config_path = args.config
         if config_path is None and not args.terminal_type:
             config_path = resolved_store_config()
         terminal, levels = type_levels(config_path, args.terminal_type)
+        known, required_sources, required_criteria = list(args.known_source), list(args.required_source), list(args.required_criterion)
+        known_criteria = []
+        if args.container:
+            known_criteria, hard, decisions = container_sources(args.container)
+            known += known_criteria + decisions
+            required_sources += hard + decisions
+            required_criteria += hard
         contracts = None
         contract_errors = []
         if args.plan:
             plan = Path(args.plan).read_text()
             contracts, contract_errors = contract_modes(plan)
-        errors, warnings, overridden, advisories = validate(
-            load(args.manifest), terminal, levels, args.known_source, args.required_source,
-            args.required_criterion, contracts, contract_errors, args.max_issues
+            known += plan_sources(plan)
+            size = plan_prose_chars(plan)
+            if size > args.max_plan_chars:
+                contract_errors.append(f"plan has {size} characters outside its generated overview, over the bound of {args.max_plan_chars}")
+        if not known:
+            raise ValueError("no source universe: pass --container, --plan with an 'Investigation sources' section, or --known-source")
+        errors, warnings, advisories = validate(
+            load(args.manifest), terminal, levels, known, required_sources,
+            required_criteria, contracts, contract_errors, args.max_issues, known_criteria
         )
         result = {
             "valid": not errors and not (args.deny_warnings and warnings),
             "errors": errors,
             "warnings": warnings,
-            "overridden_warnings": overridden,
             "advisories": advisories,
         }
         lines = [
             *(f"error: {error}" for error in errors),
             *(f"warning: {warning}" for warning in warnings),
-            *(f"overridden: {override}" for override in overridden),
             *(f"advisory: {advisory}" for advisory in advisories),
         ]
         print(json.dumps(result, indent=2) if args.json else "\n".join(lines) or "valid")
         if not result["valid"]:
             sys.exit(1)
-    except (OSError, ValueError, json.JSONDecodeError) as error:
+    except (OSError, ValueError, KeyError, json.JSONDecodeError) as error:
         print(f"error: {error}", file=sys.stderr)
         sys.exit(1)
 

@@ -13,13 +13,6 @@
       "not": { "pattern": "^(?:[a-z]+-?)?[0-9]+$" }
     },
     "semanticKeys": { "type": "array", "items": { "$ref": "#/$defs/semanticKey" }, "uniqueItems": true },
-    "warningOverrides": {
-      "type": "object",
-      "propertyNames": {
-        "enum": ["acceptance-clusters", "broad-quantifier", "chain-link", "implementation-release", "independent-verbs", "multiple-consumer-families", "multiple-test-boundaries", "weak-worker-sized-reason"]
-      },
-      "additionalProperties": { "type": "string", "minLength": 1 }
-    },
     "footprint": {
       "type": "object",
       "additionalProperties": false,
@@ -37,13 +30,9 @@
     "terminal": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["consumer_family", "test_boundary", "worker_sized_reason", "footprint"],
+      "required": ["footprint"],
       "properties": {
-        "consumer_family": { "type": "string", "minLength": 1 },
-        "test_boundary": { "type": "string", "minLength": 1 },
-        "worker_sized_reason": { "type": "string", "minLength": 1 },
-        "footprint": { "$ref": "#/$defs/footprint" },
-        "warning_overrides": { "$ref": "#/$defs/warningOverrides" }
+        "footprint": { "$ref": "#/$defs/footprint" }
       }
     },
     "planning": {

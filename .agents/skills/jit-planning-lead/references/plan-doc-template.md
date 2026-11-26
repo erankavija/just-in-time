@@ -25,16 +25,22 @@ contracts use `[implementation-produced]` instead and name one producer through
 <!-- jit:breakdown-overview:begin -->
 <!-- jit:breakdown-overview:end -->
 
-## Material risks and owner decisions
+## Material risks and decisions
 
-| Risk / decision | Resolution and rationale |
-|---|---|
-| ... | Chosen ...; rejected ... because ... |
+| Risk / decision | Provenance | Resolution and rationale |
+|---|---|---|
+| ... | owner / default | Chosen ...; rejected ... because ... |
 
 ## Investigation sources
 
-- [Investigation](<linked-path>) — exhaustive consumers/files remain there.
+- `INV-1`, `INV-2`: sections of [investigation.md](investigation.md);
+  exhaustive consumers and files remain there.
 ```
+
+Name every source id that `planning.source_refs` cites, outside the container's
+criteria and decisions, in backticks under `## Investigation sources`; the
+validator reads them from there. List each id; a range such as `INV-1` to
+`INV-6` declares only its two ends.
 
 The manifest is the sole authority for issue bodies, task criteria, keys, and
 edges. The plan states each shared fact once and contains no copied descriptions,

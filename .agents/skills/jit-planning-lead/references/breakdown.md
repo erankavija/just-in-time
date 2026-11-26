@@ -1,7 +1,7 @@
 # Breakdown
 
-Create the complete child graph in one native batch. For bracketed containers,
-the approved JSON manifest is authoritative; never reinterpret Markdown.
+Create the complete child graph from one manifest. For bracketed containers the
+approved JSON manifest is authoritative; never reinterpret Markdown.
 
 ## 1. Discover the contract
 
@@ -13,93 +13,48 @@ the approved JSON manifest is authoritative; never reinterpret Markdown.
 2. A parent is bracketed only when a live template applies to its configured
    type. Otherwise use the plain path. Derive node types, gate names, membership
    namespaces, and finest-tier types; hardcode none.
-3. For bracketed work, locate scaffold nodes `P` and `B`, require P's plan gate
-   passed, and resolve the artifact directory with `jit doc dir <C>`, then
-   locate `breakdown.json` in it. If the approved work has only Markdown, stop with:
-   “Missing authoritative breakdown manifest; author and review
-   `breakdown.json` first.”
+3. For bracketed work, locate scaffold nodes `P` and `B` and require P's plan
+   review passed. `breakdown.json` is in the directory `jit doc dir <C>`
+   resolves. If the approved work has only Markdown, stop with: “Missing
+   authoritative breakdown manifest; author and review `breakdown.json` first.”
 4. For plain work, dispatch the analyst with
    [breakdown-analysis-prompt.md](breakdown-analysis-prompt.md). It writes the
-   same bare manifest format before anything is created.
+   same manifest format, which passes the
+   [validation sequence](planning-rules.md#validation-sequence) before anything is
+   created.
 
-The manifest schema is
-[breakdown-manifest.schema.json](breakdown-manifest.schema.json).
+## 2. Instantiate
 
-## 2. Validate before creation
-
-Run all checks without mutation:
-
-```bash
-scripts/breakdown_manifest.py validate \
-  <manifest> --known-source <every-valid-source-id> ... \
-  --required-source <mandatory-source-id> ... \
-  --required-criterion <C-short-id>/<criterion-id> ... --deny-warnings  # {<key>.short_id}/<id> for a manifest container
-scripts/breakdown_manifest.py render \
-  <manifest> <plan> --check                 # bracketed work
-jit issue batch-create --from-json <manifest> --dry-run --json
-```
-
-Reject malformed fields, semantic-key violations, unknown/cyclic edges,
-incomplete criterion coverage, stale generated output, or unresolved sizing
-warnings. Missing hierarchy config, invented sources, non-aggregating non-finest
-entries, and malformed/duplicate contract headings also fail. Every issue
-description is the final standalone body. Every finest-tier
-entry is the largest coherent change one worker can implement and review in one
-focused cycle, with an observable test boundary. Adding a form, moving its
-callers, and deleting the old form within one module is one entry, with its
-tests and docs. Merge chain links and bridge producer/remover pairs; split only
-an entry one worker cannot deliver in one cycle, or one combining implementation
-with release. A manifest over the validator's issue budget fails.
-`landing_group` never changes that judgment. Per-code warning overrides and
-terminal footprints stay visible for review. Contract modes and producer reachability must be exact.
-
-## 3. Create once
-
-Run:
+For bracketed work, run once:
 
 ```bash
-jit issue batch-create --from-json <manifest> --json
+scripts/breakdown_manifest.py instantiate "$DIR/breakdown.json" \
+  --container <C> --breakdown <B> --planning <P> \
+  --rehome <external-issue>=<manifest-key> ... --map "$DIR/key-map.json"
 ```
 
-Capture the complete semantic key→UUID map. Native fields are persisted;
-`planning` is deliberately ignored. Intra-manifest edges are already wired—do
-not replay them with `jit dep add`.
+It refuses a manifest whose digest differs from the one P's passed plan review
+reports, creates every entry in one `jit issue batch-create`, makes each manifest
+source depend on `B` and `C` depend on each sink (which removes the scaffold's
+`C → B` anchor), adds each `--rehome` edge from the plan's Decisions, records the
+wiring and key→id map in `key-map.json`, and prints
+`faithful` or every mismatch between the manifest and the stored graph. Any
+mismatch is a hard stop.
 
-## 4. Wire only external geometry
+For plain work, run `jit issue batch-create --from-json <manifest> --json`, then
+make the parent depend on the manifest sinks unless the live ruleset defines
+another containment shape.
 
-For plain work, make the parent depend on manifest sinks unless the live ruleset
-defines another containment shape.
-
-For bracketed work, follow [bracket-spine.md](bracket-spine.md):
-
-- each manifest source depends on pre-created `B`;
-- `C` depends on each manifest sink via `jit dep add`, which atomically
-  removes the scaffold's redundant `C → B` anchor;
-- each external dependency recorded for re-home on a semantic key is attached to
-  that mapped issue;
-- no parent-centric containment edges are added.
-
-Use the returned map for every operation.
-
-## 5. Verify and review
-
-Compare the manifest with stored issues and graph before advancing:
-
-- one created issue per entry; no missing, extra, merged, or split work;
-- exact title, description, type, priority, labels, gates, and dependency edges;
-- no persisted/exported `planning` metadata;
-- exact source/sink bracket edges and recorded external re-homes;
-- content standards and terminal assignment simulation still pass.
+## 3. Review
 
 Run `jit validate`, then the configured coverage and breakdown-review gates on
-`B`. Review uses the manifest, not a reconstructed Markdown task list. On failure,
-edit the manifest first, replace or merge superseded issues/prose, report the
-issue-count change, regenerate/revalidate, and reconcile the graph. Rerun plan-review if a shared architectural contract or
-approved graph contract changed. Stop and escalate on the third recorded failure;
-never run a fourth review.
+`B`. After any later edit to a created issue, rerun
+`scripts/breakdown_manifest.py verify "$DIR/breakdown.json" --map "$DIR/key-map.json"`;
+drift from the manifest fails. To change the work, edit the manifest and return to plan
+review. Escalate by [planning-rules.md](planning-rules.md#approval-and-escalation).
 
-## 6. Report
+## 4. Report
 
-Report the manifest path, issue/edge counts, key→UUID map, external wiring,
-validation result, assignment simulation, and gate outcomes. Commit JIT state in
-the repository's required state-only batches.
+Report the manifest path, issue/edge counts, key→id map path, re-homed
+dependencies, and gate outcomes. Commit JIT state in the repository's required
+state-only batches.

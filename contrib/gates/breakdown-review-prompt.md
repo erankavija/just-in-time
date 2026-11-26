@@ -6,39 +6,29 @@ Find container `C` from the gated breakdown node's `brackets:` label; the plan i
 `jit doc dir <C>` resolves. Traverse the full implementation graph and read
 content standards. This is read-only.
 
-Fail a missing manifest; never reconstruct authority from Markdown. Run manifest
-validation, renderer `--check`, native batch dry-run, and `jit validate`.
+Fail a missing manifest; never reconstruct authority from Markdown. The planning
+rules are `.agents/skills/jit-planning-lead/references/planning-rules.md`. Run
+`jit validate` and, from the container's directory record `key-map.json`:
 
-Using the creation key→UUID evidence and stored records, verify:
+```bash
+.agents/skills/jit-planning-lead/scripts/breakdown_manifest.py verify <dir>/breakdown.json --map <dir>/key-map.json
+```
 
-- exactly one issue per manifest entry, with no missing/extra/merged/split work;
-- exact title, standalone description, type, priority, labels, and gates;
-- exact intra-manifest edges, neither missing nor over-constraining;
-- exact manifest-source→B, C→manifest-sink, and external re-home edges;
-- `planning` was not persisted or emitted by batch export;
-- every issue meets content standards and every root can start on a blank workspace.
+Any reported mismatch fails; it owns field, edge, spine, and re-home fidelity, so
+do not recompare them by hand. A missing `key-map.json` fails. Check that every
+issue meets content standards and every root can start on a blank workspace.
 
-Repeat the finest-tier assignment simulation:
+Repeat the assignment simulation of the rules' terminal sizing section. A shared
+`landing_group` or single final landing never excuses oversized implementation
+work. Do not recount criterion labels; the separate coverage gate owns
+deterministic coverage.
 
-| Key / issue | Coherent change | Observable test boundary | Footprint credible | One focused implementation/review cycle | Not a chain link | Result |
-|---|---|---|---|---|---|---|
-
-Fail a row only when the mis-sizing is material. Oversize: the worker could not
-deliver the issue in one focused cycle, or it combines implementation with
-release. Undersize: the issue only links a producer-to-remover chain or a bridge
-pair that one task within the module would deliver. Adding a form, moving its
-callers, and deleting the old form within one module is one coherent change. A
-created graph over the validator's issue budget is blocking. A borderline row or
-stylistic sizing concern is an advisory note.
-Judge every visible per-code override. A shared `landing_group` or single final
-landing never excuses oversized implementation work. Do not recount
-criterion labels; the separate coverage gate owns deterministic coverage.
-
-Obey a container decision the plan or manifest explicitly cites; it is settled.
+Obey an owner decision the plan or container cites; it is settled. A `default`
+decision is open to findings.
 Finding: the graph fails to implement it, or code contradicts its premise.
 Not a finding: preferring a different decision, or a shape the cited decision fixes.
 
-Recheck contract modes, unique producer reachability, and all footprint
+Recheck contract modes by the rules' contract-modes section, and all footprint
 creates/touches, uncertainties, and overlap advisories against the created graph.
 
 Check `run_history` cumulatively. Superseded prose/issues must be replaced or
@@ -47,7 +37,7 @@ reviewed revision is advisory.
 
 ## User decisions
 
-The issue description may record user decisions as `decision` items (`D-NN`) under a `## Decisions` heading. Decisions bind this review: treat the state a decision accepts as authoritative, and do not raise a blocking finding whose only remedy the decision forecloses. If evidence contradicts a decision's factual premise, surface that as an advisory finding citing the decision's address, `@/issue/<short-id>/decision/D-NN`.
+The issue description may record user decisions as `decision` items (`D-NN`) under a `## Decisions` heading. Decisions bind this review: treat the state a decision accepts as authoritative, and do not raise a blocking finding whose only remedy the decision forecloses. If evidence contradicts a decision's factual premise, surface that as an advisory finding citing the decision's address, `@/issue/<short-id>/decision/D-NN`. A decision whose recorded provenance is `default` is the planning lead's choice, not a user decision, and is open to findings.
 
 ## Finding and verdict policy
 

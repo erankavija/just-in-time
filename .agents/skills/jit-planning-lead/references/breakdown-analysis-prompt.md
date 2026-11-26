@@ -31,29 +31,12 @@ relationships only in `depends_on`.
 
 `planning` supplies one concise `outcome`, semantic `contract_refs` (possibly
 empty), optional `produces_contracts`, non-empty `source_refs`, optional
-`landing_group`, and terminal metadata.
-Every finest-tier issue has exactly one scalar `consumer_family`, one scalar
-`test_boundary`, and a concrete `worker_sized_reason`.
+`landing_group`, and, on each terminal, `terminal.footprint`. Greenfield files
+use `creates`.
 
-Each terminal also discloses non-empty `footprint.creates`/`touches` or a concrete
-`uncertainty` reason. Greenfield files use `creates`. Plan-fixed contracts have no
-producer; each implementation-produced contract has exactly one producer and
-every consumer depends transitively on it.
-
-Enumerate every valid criterion, finding, and design-section source id before
-validation. Non-finest entries aggregate strictly finer descendants. If a sizing
-heuristic is genuinely indivisible, override only its stable code with a concrete
-`warning_overrides` reason; the override remains visible to review.
-
-Before returning, simulate assigning every finest-tier entry to one worker. Each
-is the largest coherent change one worker can implement and review in one
-focused cycle, with one consumer family and one observable test boundary.
-Adding a form, moving its callers, and deleting the old form within one module
-is one entry, with its tests and docs. Merge entries that are only chain links
-or bridge producer/remover pairs. Split only when one worker cannot deliver the
-entry in one cycle, or when it combines implementation with release. Stay within
-the validator's issue budget; when the criteria cannot fit, list criteria to
-defer. A shared `landing_group` never combines tasks.
+Read [planning-rules.md](planning-rules.md) and apply its terminal sizing,
+contract modes, and validation sequence; before returning, run the assignment
+simulation it defines. Non-finest entries aggregate strictly finer descendants.
 
 Self-check unique/known keys, total source coverage, acyclicity, real parallelism,
 and blank-workspace roots.

@@ -86,18 +86,13 @@ python3 -c 'import json,sys; result=json.load(open(sys.argv[1])); assert result[
 assert_rejects "already implies" "$tool" validate "$fixtures/manifest-redundant-edge.json" --config "$config" --known-source REQ-01
 # A cyclic graph reports the cycle alone; reachability would otherwise imply nearly every edge.
 assert_rejects "contains a cycle" "$tool" validate "$fixtures/manifest-cyclic.json" --config "$config" --known-source REQ-01
-! "$tool" validate "$fixtures/manifest-oversized.json" --config "$config" --known-source REQ-03 --deny-warnings
 # An entry may name its document directory with a lowercase-kebab slug.
 python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m[0]["slug"]=sys.argv[3]; json.dump(m, open(sys.argv[2], "w"))' "$fixtures/manifest-valid.json" "$tmp_result" manifest-contract
 "$tool" validate "$tmp_result" --config "$config" --known-source REQ-01 --plan "$fixtures/plan-stale.md" > /dev/null
 python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m[0]["slug"]=sys.argv[3]; json.dump(m, open(sys.argv[2], "w"))' "$fixtures/manifest-valid.json" "$tmp_result" Manifest_Contract
 assert_rejects "slug must be lowercase-kebab" "$tool" validate "$tmp_result" --config "$config" --known-source REQ-01 --plan "$fixtures/plan-stale.md"
-assert_rejects "independent-verbs" "$tool" validate "$fixtures/manifest-independent-verbs.json" --config "$config" --known-source REQ-04 --deny-warnings
-"$tool" validate "$fixtures/manifest-indivisible-evidence.json" --config "$config" --known-source REQ-05 --deny-warnings --json > "$tmp_result"
-python3 -c 'import json,sys; result=json.load(open(sys.argv[1])); assert result["valid"] and result["overridden_warnings"]' "$tmp_result"
 
 # Adversarial bypass class: no mandatory dimension may silently go unchecked.
-assert_rejects "broad-quantifier" "$tool" validate "$fixtures/manifest-incant-indivisible.json" --config "$config" --known-source REQ-06 --deny-warnings
 assert_rejects "cannot resolve terminal types" "$tool" validate "$fixtures/manifest-valid.json" --config "$fixtures/dropped-config.toml" --known-source REQ-01 --plan "$fixtures/plan-stale.md"
 assert_rejects "unknown source refs: INVENTED-99" "$tool" validate "$fixtures/manifest-invent-source.json" --config "$config" --known-source REQ-08
 assert_rejects "strictly finer in-manifest descendant" "$tool" validate "$fixtures/manifest-relabel-tier.json" --config "$config" --known-source REQ-07
@@ -113,12 +108,62 @@ assert_rejects "cannot produce plan-fixed contract" "$tool" validate "$fixtures/
 assert_rejects "non-empty footprint" "$tool" validate "$fixtures/manifest-missing-footprint.json" --config "$config" --known-source REQ-12
 # Sizing cuts both ways: an in-module chain link and an over-budget manifest both fail.
 assert_rejects "chain-link" "$tool" validate "$fixtures/manifest-chain-link.json" --config "$config" --known-source REQ-13 --deny-warnings
-# Adding a form, moving its callers, and deleting the old form is one change, not independent verbs.
+# A terminal declares only its footprint.
+python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m[0]["planning"]["terminal"]["worker_sized_reason"]="x"; json.dump(m, open(sys.argv[2], "w"))' "$fixtures/manifest-valid.json" "$tmp_result"
+assert_rejects "must contain exactly a non-empty footprint" "$tool" validate "$tmp_result" --config "$config" --known-source REQ-01 --plan "$fixtures/plan-stale.md"
 "$tool" validate "$fixtures/manifest-form-lifecycle.json" --config "$config" --known-source REQ-14 --deny-warnings
 python3 -c 'import json,sys; base=json.load(open(sys.argv[1]))[0]; json.dump([dict(base, key=f"chunk-{chr(97 + i // 26)}{chr(97 + i % 26)}") for i in range(51)], open(sys.argv[2], "w"))' "$fixtures/manifest-form-lifecycle.json" "$tmp_result"
 assert_rejects "over the budget of 50" "$tool" validate "$tmp_result" --config "$config" --known-source REQ-14
 "$tool" validate "$tmp_result" --config "$config" --known-source REQ-14 --max-issues 51 > /dev/null
 assert_rejects "over the budget of 0" "$tool" validate "$fixtures/manifest-valid.json" --config "$config" --known-source REQ-01 --plan "$fixtures/plan-stale.md" --max-issues 0
+# The container and plan supply the source universe; no per-source flags.
+items="$tmp_root/items"
+mkdir -p "$items"
+(cd "$items" && jit init >/dev/null)
+items_store="$(cd "$items" && jit worktree info --field data_root)"
+cp "$fixtures/items.toml" "$items_store/config.toml"
+container="$(cd "$items" && jit issue create "Container" --type epic --description $'Body.\n\n## Success Criteria\n\n- [hard] REQ-01: covered\n- [aspirational] REQ-02: optional\n\n## Decisions\n\n- D-01: one choice' --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"][:8])')"
+python3 - "$fixtures/manifest-valid.json" "$tmp_result" "$container" <<'PY'
+import json, sys
+manifest = json.load(open(sys.argv[1]))
+manifest[0]["labels"] = [f"satisfies:{sys.argv[3]}/REQ-01"]
+manifest[0]["planning"]["source_refs"] = [f"{sys.argv[3]}/REQ-01", "D-01", "INV-1"]
+json.dump(manifest, open(sys.argv[2], "w"))
+PY
+printf '\n## Investigation sources\n\n- `INV-1`: the investigation.\n' | cat "$fixtures/plan-stale.md" - > "$tmp_plan"
+(cd "$items" && "$tool" validate "$tmp_result" --container "$container" --plan "$tmp_plan" > /dev/null)
+echo "PASS: container hard criteria, decisions and plan sources form the universe"
+python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m[0]["labels"].append(f"satisfies:{sys.argv[2]}/REQ-02"); m[0]["planning"]["source_refs"].append(f"{sys.argv[2]}/REQ-02"); json.dump(m, open(sys.argv[1], "w"))' "$tmp_result" "$container"
+(cd "$items" && "$tool" validate "$tmp_result" --container "$container" --plan "$tmp_plan" > /dev/null)
+echo "PASS: an aspirational criterion may be credited without being required"
+python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m[0]["planning"]["source_refs"].remove("D-01"); json.dump(m, open(sys.argv[1], "w"))' "$tmp_result"
+(cd "$items" && assert_rejects "source coverage missing: D-01" "$tool" validate "$tmp_result" --container "$container" --plan "$tmp_plan")
+python3 -c 'import sys; open(sys.argv[1], "a").write("x" * 200)' "$tmp_plan"
+(cd "$items" && assert_rejects "over the bound of 100" "$tool" validate "$tmp_result" --container "$container" --plan "$tmp_plan" --max-plan-chars 100)
+
+# Instantiation creates, wires the spine and re-homes, then verifies fidelity.
+breakdown="$(cd "$items" && jit issue create "Breakdown" --type story --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"][:8])')"
+upstream="$(cd "$items" && jit issue create "Upstream" --type task --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"][:8])')"
+(cd "$items" && jit dep add "$container" "$breakdown" >/dev/null)
+python3 - "$tmp_result" <<'PY'
+import json, sys
+def entry(key, deps, **extra):
+    return {"key": key, "title": key.title(), "description": f"{key}\n\n## Success Criteria\n\n- done", "type": "task",
+            "priority": "normal", "labels": [], "gates": [], "depends_on": deps,
+            "planning": {"outcome": key, "contract_refs": [], "source_refs": ["X"], "terminal": {"footprint": {"touches": [f"{key}.rs"]}}}, **extra}
+json.dump([entry("first-step", [], slug="first-step"), entry("second-step", ["first-step"])], open(sys.argv[1], "w"))
+PY
+map="$tmp_root/key-map.json"
+(cd "$items" && assert_rejects "no passed gate run" "$tool" instantiate "$tmp_result" --container "$container" --breakdown "$breakdown" --planning "$breakdown" --map "$map")
+(cd "$items" && "$tool" instantiate "$tmp_result" --container "$container" --breakdown "$breakdown" --rehome "$upstream=second-step" --map "$map" | grep -qx faithful)
+echo "PASS: instantiate wires the bracket spine and re-homes faithfully"
+second="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ids"]["second-step"])' "$map")"
+(cd "$items" && jit issue update "$second" --title "Drifted" >/dev/null)
+(cd "$items" && assert_rejects "second-step.title" "$tool" verify "$tmp_result" --map "$map")
+echo "PASS: verify reports drift from the manifest"
+"$tool" digest "$tmp_result" | grep -Eq '^manifest-sha256: [0-9a-f]{64}$'
+cp "$fixtures/plan-stale.md" "$tmp_plan"
+
 ! "$tool" render "$fixtures/manifest-valid.json" "$tmp_plan" --check
 "$tool" render "$fixtures/manifest-valid.json" "$tmp_plan" --write
 "$tool" render "$fixtures/manifest-valid.json" "$tmp_plan" --check

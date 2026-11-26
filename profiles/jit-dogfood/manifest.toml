@@ -575,10 +575,6 @@ source = "assets/live/.agents/skills/jit-planning-lead/SKILL.md"
 target = ".agents/skills/jit-planning-lead/SKILL.md"
 
 [[asset]]
-source = "assets/live/.agents/skills/jit-planning-lead/references/bracket-spine.md"
-target = ".agents/skills/jit-planning-lead/references/bracket-spine.md"
-
-[[asset]]
 source = "assets/live/.agents/skills/jit-planning-lead/references/breakdown-analysis-prompt.md"
 target = ".agents/skills/jit-planning-lead/references/breakdown-analysis-prompt.md"
 
@@ -603,12 +599,12 @@ source = "assets/live/.agents/skills/jit-planning-lead/references/plan-doc-templ
 target = ".agents/skills/jit-planning-lead/references/plan-doc-template.md"
 
 [[asset]]
-source = "assets/live/.agents/skills/jit-planning-lead/references/researcher-prompt.md"
-target = ".agents/skills/jit-planning-lead/references/researcher-prompt.md"
+source = "assets/live/.agents/skills/jit-planning-lead/references/planning-rules.md"
+target = ".agents/skills/jit-planning-lead/references/planning-rules.md"
 
 [[asset]]
-source = "assets/live/.agents/skills/jit-planning-lead/references/reviewer-prompt.md"
-target = ".agents/skills/jit-planning-lead/references/reviewer-prompt.md"
+source = "assets/live/.agents/skills/jit-planning-lead/references/researcher-prompt.md"
+target = ".agents/skills/jit-planning-lead/references/researcher-prompt.md"
 
 [[asset]]
 source = "assets/live/.agents/skills/jit-planning-lead/references/synthesizer-prompt.md"
