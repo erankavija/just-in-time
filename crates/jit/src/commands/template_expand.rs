@@ -14,7 +14,7 @@
 //!
 //! # Domain-agnostic
 //!
-//! Node types, gates, doc locations, descriptions, and labels all come from the
+//! Node types, gates, doc locations, descriptions, labels, and slugs all come from the
 //! template. The only interpretation this module applies is the fixed `{token}`
 //! substitution of `InterpolationContext`, whose `{container.dir}` value is
 //! the document directory the container owns, resolved by the caller.
@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{anyhow, Result};
 
-use crate::domain::identity::IssueId;
+use crate::domain::identity::{IssueId, IssueSlug};
 use crate::domain::item::ItemKind;
 use crate::domain::{ContentFormat, Issue, Priority};
 use crate::labels as label_utils;
@@ -72,6 +72,8 @@ pub struct PlannedNode {
     pub labels: Vec<String>,
     /// Gate names to attach (each a gate preset OR a registry gate key).
     pub gates: Vec<GateKey>,
+    /// Resolved document-directory slug, when the node declares one.
+    pub slug: Option<IssueSlug>,
     /// Priority inherited from the container.
     pub priority: Priority,
 }
@@ -136,7 +138,8 @@ pub struct TemplateDelta {
 /// Returns an error when the template references an unbound anchor or a role
 /// no node declares
 /// (the registry loader rejects both, so this is the defensive gate for
-/// hand-built templates), or when the container's items do not index under
+/// hand-built templates), when a node slug resolves to an invalid [`IssueSlug`],
+/// or when the container's items do not index under
 /// `item_kinds`.
 ///
 /// # Examples
@@ -202,16 +205,17 @@ pub fn expand_template(
         .iter()
         .map(|node| {
             let node_context = container_context.for_node(node);
-            PlannedNode {
+            Ok(PlannedNode {
                 role: node.role.clone(),
                 title: node_title(node, container),
                 description: node_description(node, &node_context),
                 labels: node_labels(node, &inherited, &node_context),
                 gates: node.gates.clone(),
+                slug: template.node_slug(node, &node_context)?,
                 priority: container.priority,
-            }
+            })
         })
-        .collect();
+        .collect::<Result<_>>()?;
 
     let declared_role = |role: &str| template.nodes.iter().any(|n| n.role == role);
 
@@ -753,6 +757,52 @@ applies_to = ["epic"]
         );
     }
 
+    /// A node's slug interpolates like its labels; a node without one plans none.
+    #[test]
+    fn test_expand_template_resolves_node_slug_tokens() {
+        let mut template = plan_template();
+        template.nodes[0].slug = Some("plan-{container.short_id}".to_string());
+        let container = container(&crate::test_utils::issue_id(
+            0x9129512fbefc1e8508dc79631590ce6c,
+        ));
+        let delta = expand(
+            &template,
+            &container,
+            &bindings(&container.id),
+            &snapshots(&[]),
+        )
+        .unwrap();
+        let slugs: Vec<Option<&str>> = delta
+            .creates
+            .iter()
+            .map(|planned| planned.slug.as_ref().map(IssueSlug::as_str))
+            .collect();
+        let expected = format!("plan-{}", container.short_id());
+        assert_eq!(slugs, vec![Some(expected.as_str()), None]);
+    }
+
+    #[test]
+    fn test_expand_template_rejects_a_resolved_slug_that_is_not_lowercase_kebab() {
+        let mut template = plan_template();
+        template.nodes[1].slug = Some("{container.title}".to_string());
+        let container = container(&crate::test_utils::issue_id(
+            0x9129512fbefc1e8508dc79631590ce6c,
+        ));
+        let err = expand(
+            &template,
+            &container,
+            &bindings(&container.id),
+            &snapshots(&[]),
+        )
+        .unwrap_err();
+        match err.downcast_ref::<crate::templates::TemplateConfigError>() {
+            Some(crate::templates::TemplateConfigError::InvalidNodeSlug {
+                template, role, ..
+            }) => assert_eq!((template.as_str(), role.as_str()), ("plan", "breakdown")),
+            other => panic!("expected InvalidNodeSlug, got {other:?}: {err}"),
+        }
+    }
+
     #[test]
     fn test_validate_delta_acyclic_rejects_a_prospective_cycle() {
         // `u1` depends on the breakdown node, B→P (internal), and the transform
@@ -905,6 +955,7 @@ applies_to = ["epic"]
             doc: None,
             description: None,
             labels: vec![],
+            slug: None,
             depends_on: vec![],
         };
         let ctx = InterpolationContext::for_container(
@@ -933,6 +984,7 @@ applies_to = ["epic"]
                 doc: None,
                 description: Some(desc.to_string()),
                 labels: vec![],
+                slug: None,
                 depends_on: vec![],
             };
             let ctx = InterpolationContext::for_container(
@@ -967,6 +1019,7 @@ applies_to = ["epic"]
             doc: None,
             description: None,
             labels: vec!["brackets:{container.short_id}".to_string()],
+            slug: None,
             depends_on: vec![],
         };
         let inherited = inherited_membership_labels(&container);

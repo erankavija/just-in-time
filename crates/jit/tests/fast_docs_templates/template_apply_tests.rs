@@ -527,6 +527,89 @@ fn test_force_refreshes_nodes_in_place_without_duplicating() {
     assert!(!planning.description.contains("Original title"));
 }
 
+/// `plan_template` with each node's `slug` set to the declaration given for
+/// its role.
+fn plan_template_with_slugs(slugs: &[(&str, &str)]) -> GraphTemplate {
+    let mut template = plan_template();
+    for node in &mut template.nodes {
+        node.slug = slugs
+            .iter()
+            .find(|(role, _)| *role == node.role)
+            .map(|(_, slug)| slug.to_string());
+    }
+    template
+}
+
+fn slug_of(issue: &jit::domain::Issue) -> Option<String> {
+    issue.slug.as_ref().map(|slug| slug.as_str().to_owned())
+}
+
+#[test]
+fn test_apply_template_stores_each_node_resolved_slug() {
+    let h = TestHarness::new();
+    let template = plan_template_with_slugs(&[("planning", "plan-{container.short_id}")]);
+    let epic = create_epic(&h, "Slugged epic");
+
+    let (result, _) = h
+        .executor
+        .templates()
+        .apply_template_with(&template, &epic, &container_binding(&epic), false)
+        .unwrap();
+
+    let short = h.get_issue(&epic).short_id().to_owned();
+    let planning = h.get_issue(&result.created_node_ids_by_role["planning"]);
+    let breakdown = h.get_issue(&result.created_node_ids_by_role["breakdown"]);
+    assert_eq!(slug_of(&planning), Some(format!("plan-{short}")));
+    assert_eq!(slug_of(&breakdown), None);
+}
+
+#[test]
+fn test_apply_template_rejects_an_invalid_resolved_slug_and_creates_nothing() {
+    let h = TestHarness::new();
+    let template = plan_template_with_slugs(&[("breakdown", "{container.title}")]);
+    let epic = create_epic(&h, "Not Kebab");
+
+    let before = h.all_issues().len();
+    h.executor
+        .templates()
+        .apply_template_with(&template, &epic, &container_binding(&epic), false)
+        .unwrap_err();
+    assert_eq!(h.all_issues().len(), before);
+}
+
+/// A slug names the node's document directory, so a refresh never rewrites it,
+/// even after the declaration changes.
+#[test]
+fn test_apply_template_force_refresh_keeps_each_node_slug() {
+    let h = TestHarness::new();
+    let epic = create_epic(&h, "Slugged epic");
+    let (first, _) = h
+        .executor
+        .templates()
+        .apply_template_with(
+            &plan_template_with_slugs(&[("planning", "plan")]),
+            &epic,
+            &container_binding(&epic),
+            false,
+        )
+        .unwrap();
+
+    h.executor
+        .templates()
+        .apply_template_with(
+            &plan_template_with_slugs(&[("planning", "renamed"), ("breakdown", "added")]),
+            &epic,
+            &container_binding(&epic),
+            true,
+        )
+        .unwrap();
+
+    let planning = h.get_issue(&first.created_node_ids_by_role["planning"]);
+    let breakdown = h.get_issue(&first.created_node_ids_by_role["breakdown"]);
+    assert_eq!(slug_of(&planning).as_deref(), Some("plan"));
+    assert_eq!(slug_of(&breakdown), None);
+}
+
 #[test]
 fn test_force_finds_breakdown_after_spine_reshaping_no_duplicate() {
     // After a breakdown splices the spine (C → child → … → B), transitive

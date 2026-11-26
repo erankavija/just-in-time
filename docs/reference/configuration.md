@@ -51,7 +51,8 @@ The optional table selects the root for issue document directories.
 
 Each issue owns one document directory, `<data root>/docs/<short-id>-<slug>`,
 or `<data root>/docs/<short-id>` for an issue created without a slug. The slug
-is chosen at creation (`jit issue create --slug`, or a batch entry's `slug`)
+is chosen at creation (`jit issue create --slug`, a batch entry's `slug`, or a
+template node's [`slug`](#node-document-fields))
 and stored on the issue, so a later change to its title, labels, dependencies,
 or state leaves the directory where it is. Filenames carry no short-id prefix:
 the directory already names the issue, so each file names its own document
@@ -297,10 +298,18 @@ document directory the container owns
 directory with the filename naming the document alone.
 `jit doc dir <container>` prints the directory the token resolves to.
 
+An entry's optional `slug` is stored on the node `jit apply` creates, naming the
+node's own document directory `<short-id>-<slug>`; a node without `slug` is
+created without one. The slug must resolve to a lowercase-kebab token
+(`slug = "plan"`, or `slug = "plan-{container.short_id}"`): a `slug` without
+tokens is checked when the template loads, and one that resolves to anything
+else fails the apply, naming the template and node role, before any node is
+created. `jit apply --force` leaves every existing node's slug unchanged.
+
 #### Node interpolation tokens
 
-A node's `description`, `labels`, and `doc` interpolate these tokens; any other
-`{...}` text is left verbatim.
+A node's `description`, `labels`, `slug`, and `doc` interpolate these tokens;
+any other `{...}` text is left verbatim.
 
 | Token | Expands to |
 |-------|------------|
@@ -309,7 +318,7 @@ A node's `description`, `labels`, and `doc` interpolate these tokens; any other
 | `{container.title}` | The container's title. |
 | `{container.criteria}` | The container's items of every `scope = "issue"` item kind that declares at least one marker: each kind's declared `section` is scanned, and a top-level list entry is kept when its text, with inline markup removed, begins with one of that kind's `markers` (optionally after a leading task-list checkbox `[ ]`, `[x]`, or `[X]`) and contains a match of its `id-pattern`. The description is parsed in the container's content format. Each item expands to its exact source text: a Markdown entry without its list bullet, or the content of an HTML `<li>` or XML `<item>` element without its tags. Items appear in description order, separated by newlines; an item's source text keeps its internal line breaks. Token text inside an expanded item is not substituted. Empty when no such kind is declared. |
 | `{container.dir}` | The document directory the container owns. |
-| `{doc}` | The node's interpolated `doc` path (in `description` and `labels`). |
+| `{doc}` | The node's interpolated `doc` path (in `description`, `labels`, and `slug`). |
 
 ### Rule selectors (`.jit/rules.toml` `when`)
 
