@@ -7,8 +7,8 @@ import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { errorText, loadEvents } from '../shared/api.js';
-import { actorOf, byDay, detail, facets, foldRows, marker, selectEvents } from '../shared/feed.js';
-import { FEED_HIDDEN, FEED_PAGE } from '../shared/params.js';
+import { actorOf, byDay, detail, facets, feedFiltered, feedSummary, foldRows, marker, selectEvents } from '../shared/feed.js';
+import { FEED_PAGE } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
 import { FeedFilters } from './feed-filters.js';
 
@@ -60,13 +60,13 @@ function useLog(api, depth) {
 /** @param {{snapshot: import('../shared/api.js').Snapshot, params: Params, update: (p: Partial<Params>) => void}} props */
 export function FeedView({ snapshot, params, update }) {
   // An active filter that matches less than a screenful widens the read once, to WIDE events; Load older goes further.
-  const filtered = Boolean(params.eissue || params.econt || params.egate || params.eactor) || [...params.ehide].join(',') !== FEED_HIDDEN;
+  const filtered = feedFiltered(params);
   const sparse = filtered && selectEvents(logs.get(params.api)?.events ?? [], params, snapshot).length < SCREEN;
   const log = useLog(params.api, sparse ? Math.max(params.edepth, WIDE) : params.edepth);
   const shown = selectEvents(log.events, params, snapshot);
   const choices = facets(log.events);
   const containers = snapshot.graph.nodes.filter((n) => n.children.length).sort((a, b) => a.label.localeCompare(b.label));
-  const status = filtered ? `${shown.length} matches in the last ${log.events.length} events` : `${log.events.length} events`;
+  const status = feedSummary(shown.length, log.events.length, filtered);
   return html`<div class="feed">
     <${FeedFilters} params=${params} update=${update} choices=${choices} containers=${containers} status=${status} />
     ${log.error && html`<div class="notice">Could not read the event log: ${log.error}</div>`}

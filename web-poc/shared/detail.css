@@ -127,6 +127,7 @@
 /* Phones: one bar; the controls open as a panel below it. */
 @media (max-width: 899.98px) {
   .feed .fbar { display: flex; gap: 10px; align-items: center; white-space: nowrap; overflow: hidden; }
+  .feed .fbar > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .feed .fbar button { font: inherit; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 10px; }
   .feed .fctl { display: none; }
   .feed .filters.open .fctl { display: flex; position: absolute; left: 0; right: 0; top: 100%; padding: 10px; background: var(--panel);
@@ -143,7 +144,7 @@
 .types-pop .mark { font: inherit; font-size: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 3px; padding: 2px 8px; cursor: pointer; color: var(--text); }
 .types-pop .mark.off { opacity: 0.55; text-decoration: line-through; }
 .types-pop .shortcuts { display: flex; gap: 6px; }
-.types-pop .shortcuts button, .feed .older, .feed .fctl .done { font: inherit; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.types-pop .shortcuts button, .feed .older, .feed .fctl .done, .feed .reset { font: inherit; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 .feed .day { margin: 14px 0 4px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 /* Fixed leading columns, so every row's title and detail start at one x. */
 .frow { display: grid; grid-template-columns: 5.4em 8.6em 5.8em minmax(0, 1fr); column-gap: 8px; align-items: baseline; padding: 4px 6px;

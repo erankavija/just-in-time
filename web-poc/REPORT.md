@@ -1430,6 +1430,19 @@ After a browser check, the owner approved five fixes.
   - at phone widths, the closed filter bar is at most 52 px, one line with
     padding.
 
+**Reset.** A Reset button clears every Feed filter and the depth at once,
+dropping their parameters from the URL. It shows only when something differs
+from the start: the types, the issue, container, gate, or actor filter, or a
+raised depth. It sits at the end of the inline filter row on the desktop. On
+phones it sits in the closed bar beside "Filters · N", where the summary
+truncates to make room, and in the open panel. Default still resets the types
+only, and Escape closes the panel. The summary now says "1 match" and
+"1 event". A view test renders the filters under eight parameter sets: Reset
+appears exactly for the six that differ from the start, and applying it
+leaves `?view=feed` for all of them. `responsive.mjs` adds a narrowed, deeper
+Feed. Reset must be visible at every width, and on phones the closed bar
+stays at most 52 px with it.
+
 ## Light theme (Preact stack)
 
 The owner approved a light theme, added after the Feed so its styling was

@@ -4,11 +4,13 @@ import { test } from 'node:test';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { prepareContainer } from '../shared/container.js';
+import { feedReset } from '../shared/feed.js';
 import { fullId, makeSnapshot } from '../shared/fixture.js';
 import { prepareOpenWork } from '../shared/openwork.js';
-import { readParams } from '../shared/params.js';
+import { readParams, writeParams } from '../shared/params.js';
 import { prepareTimeline } from '../shared/timeline.js';
 import { ContainerView } from '../src/container-view.js';
+import { FeedFilters } from '../src/feed-filters.js';
 import { OpenWorkGraph } from '../src/open-work-graph.js';
 import { TimelineView } from '../src/timeline-view.js';
 import { RENDERERS } from '../src/renderers.js';
@@ -245,4 +247,16 @@ test('test_addresses_and_link_labels_render_as_links_inside_a_link_context', asy
   assert.ok(md.includes('href="?view=issue&amp;id=ab12cd34"><code>@/issue/ab12cd34</code></a>'));
   const chips = renderToString(h(LinkContext.Provider, { value: env }, h(LabelChips, { labels: ['per:@/charter/D-11'] })));
   assert.ok(!chips.includes('<a'), 'without the item-kind configuration no namespace links');
+});
+
+test('test_FeedFilters_offers_reset_exactly_when_a_filter_or_the_depth_differs_and_reset_clears_them', () => {
+  const choices = { types: ['gate_passed', 'issue_updated'], gates: [], actors: [] };
+  const queries = ['view=feed', 'view=feed&ehide=issue_updated', 'view=feed&eissue=ab', 'view=feed&econt=cd', 'view=feed&egate=g',
+    'view=feed&eactor=x', 'view=feed&ehide=', 'view=feed&edepth=400'];
+  for (const [i, query] of queries.entries()) {
+    const params = readParams(query);
+    const html = renderToString(h(FeedFilters, { params, update: noop, choices, containers: [], status: '' }));
+    assert.equal(count(html, /class="reset"/g) > 0, i > 1, query);
+    assert.equal(writeParams({ ...params, ...feedReset() }), '?view=feed', query);
+  }
 });

@@ -2,6 +2,8 @@
 // events (newest first) and the snapshot in, rows out. Event types are the
 // engine's closed vocabulary; issue names and hierarchy come from the snapshot.
 
+import { FEED_HIDDEN, FEED_PAGE } from './params.js';
+
 /**
  * @typedef {{id: string, timestamp: string, type: string, issue_id?: string, [field: string]: any}} JitEvent
  * @typedef {{events: JitEvent[], fields: string[]}} Row  One event, a run of one issue's updates, or an event with the state change written with it.
@@ -122,3 +124,18 @@ export function facets(events) {
     [...new Set(events.map(f).filter((v) => typeof v === 'string'))].sort();
   return { types: sorted((e) => e.type), gates: sorted((e) => e.gate_key), actors: sorted(actorOf) };
 }
+
+/** The Feed's filters and depth as they start; a Reset applies this. */
+export const feedReset = () => ({ ehide: new Set([FEED_HIDDEN]), eissue: null, econt: null, egate: null, eactor: null, edepth: FEED_PAGE });
+
+/** Filters that narrow the events: any but the default types, issue, container, gate, actor. @param {import('./params.js').Params} p */
+export const feedFiltered = (p) => Boolean(p.eissue || p.econt || p.egate || p.eactor) || [...p.ehide].join(',') !== FEED_HIDDEN;
+
+/** Whether any filter or the depth differs from where the Feed starts. @param {import('./params.js').Params} p */
+export const feedChanged = (p) => feedFiltered(p) || p.edepth !== FEED_PAGE;
+
+/** "N matches in the last M events", or "M events" unfiltered, in the right number. @param {number} matches @param {number} events @param {boolean} filtered */
+export const feedSummary = (matches, events, filtered) => {
+  const of = `${events} event${events === 1 ? '' : 's'}`;
+  return filtered ? `${matches} match${matches === 1 ? '' : 'es'} in the last ${of}` : of;
+};

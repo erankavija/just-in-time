@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byDay, detail, facets, foldRows, marker, selectEvents, typeLabel } from './feed.js';
+import { byDay, detail, facets, feedSummary, foldRows, marker, selectEvents, typeLabel } from './feed.js';
 import { fullId, makeSnapshot } from './fixture.js';
 import { readParams, writeParams } from './params.js';
 
@@ -68,4 +68,10 @@ test('test_foldRows_folds_a_completion_or_claim_with_the_state_change_written_wi
   assert.deepEqual([marker(rows[0]).label, detail(rows[0])], ['completed', 'in_progress → done']);
   assert.deepEqual([marker(rows[1]).label, detail(rows[1])], ['claimed', 'ready → in_progress']);
   assert.equal(typeLabel('issue_state_changed'), 'state changed');
+});
+
+test('test_feedSummary_counts_in_the_right_number', () => {
+  assert.equal(feedSummary(1, 1000, true), '1 match in the last 1000 events');
+  assert.equal(feedSummary(0, 1, true), '0 matches in the last 1 event');
+  assert.equal(feedSummary(5, 200, false), '200 events');
 });
