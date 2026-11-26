@@ -1,11 +1,13 @@
 # Plan Review
 
-Adversarially review the planning issue, its container criteria, linked concise
-plan, linked authoritative breakdown JSON, investigation sources, dependencies,
-and `run_history`. Read actual code and `.jit/reference/content-standards.md`.
-This is read-only.
+Find container `C` from the `brackets:` label of the breakdown node that depends
+on the planning issue. The concise plan is `plan.md` and the authoritative
+breakdown JSON is `breakdown.json`, both in the directory `jit doc dir <C>`
+resolves. Adversarially review the planning issue, the criteria of `C`, both
+artifacts, investigation sources, dependencies, and `run_history`. Read actual
+code and `.jit/reference/content-standards.md`. This is read-only.
 
-Fail if either artifact is missing, empty, or unlinked. A Markdown-only plan is
+Fail if either artifact is missing or empty. A Markdown-only plan is
 not decomposable. Run the manifest helper's validation with warnings denied and
 all container criteria required, renderer `--check`, and:
 

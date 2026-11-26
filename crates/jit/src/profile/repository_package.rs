@@ -1187,7 +1187,6 @@ mod tests {
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             crate::domain::ContentFormat::Markdown,
             chrono::Utc::now(),
-            &std::collections::HashMap::new(),
         )
     }
 

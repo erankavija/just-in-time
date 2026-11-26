@@ -89,15 +89,14 @@ an unbounded tree. The image holds, per canonical path, a `RepositoryEntry` —
 `DirectoryListing`s, which hold child names only, and pinned-document evidence.
 
 A mutation reads the repository in one pass. What it reads first names what it
-reads next (the issues listing names the issue files, the issues name the plan documents
-their transition rules read), so the session grows the image with
+reads next (the issues listing names the issue files, a precheck target names its
+prompt files and gate runs), so the session grows the image with
 `RepositoryMutationSession::extend`, which reads only the requests the image does
 not already hold. Nothing is read twice, so no read is compared with an earlier
 one. The command-layer entries are `capture_mutation_preflight` and
 `capture_mutation_base` over `capture_proposed_base_inner` (`commands/validate.rs`).
-A mutation captures only the plan documents its transition rules read;
-issue-linked documents and pinned evidence are validation's reads
-(`@/issue/8454236c/decision/D-1`).
+Issue-linked documents and pinned evidence are validation's reads, never a
+mutation's (`@/issue/8454236c/decision/D-1`).
 
 The event log is the one path a mutation reads as a tail: an `EventLogTail`
 (`EventLogTail::read_tail`) holds the log's exact length and its last bytes,

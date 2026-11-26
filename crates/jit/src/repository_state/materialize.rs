@@ -244,9 +244,8 @@ pub struct ValidationCaptureClosure {
 /// [`CaptureSpec::discover_paths`](super::CaptureSpec::discover_paths) and each
 /// [`listings`](ValidationCaptureClosure::listings) entry to
 /// [`CaptureSpec::discover_listing`](super::CaptureSpec::discover_listing). Per-issue
-/// document, pinned-document, and derived plan-document evidence is enumerated by
-/// the command boundary from the captured issue records (a later capture phase),
-/// which owns the planning-node resolution the closure cannot express purely.
+/// document and pinned-document evidence is enumerated by the command boundary
+/// from the captured issue records (a later capture phase).
 pub fn validate_capture_closure(
     layout: &super::RepositoryLayout,
     config: &JitConfig,

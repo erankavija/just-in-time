@@ -193,11 +193,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                     .merge(plan_reduction_fixes(&mut projected)?);
                 let graph = CapturedGraphEvidence {
                     declarations,
-                    plan_content: plan_content_with_issues(
-                        image,
-                        declarations.config(),
-                        &projected,
-                    )?,
                     context,
                 };
                 let readiness = plan_readiness_fixes(original, &mut projected, &graph)?;
@@ -436,8 +431,8 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> CommandExecutor<S> {
     /// subsequent `apply` finds each action's captured preimage; `start` is an
     /// image this session's round has already read, which the base grows from.
     /// The base is returned with the configuration its discovery assembled.
-    /// Only rule-consumed plan documents enter here; other consuming passes
-    /// extend their selected references through [`discover_document_references`].
+    /// Consuming passes extend their selected document references through
+    /// [`discover_document_references`].
     /// Sharing one held session lets a caller capture and apply under the same guard.
     pub(crate) fn capture_proposed_base(
         &self,
@@ -484,8 +479,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> CommandExecutor<S> {
     }
 
     /// The base an issue mutation derives from: the registries, every issue,
-    /// the plan documents its transition rules read, and what the prechecks of
-    /// `precheck_targets` read.
+    /// and what the prechecks of `precheck_targets` read.
     pub(crate) fn capture_mutation_base(
         &self,
         session: &mut (dyn crate::storage::RepositoryReadSession + '_),
@@ -634,9 +628,8 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> CommandExecutor<S> {
     /// The round reads the registries, the event log's committed length and
     /// final-line tail, which determine the append offset, and the caller's
     /// paths (a `mutation` also parses issues strictly); then the closure those
-    /// registries plan. Validation and mutation passes also read linked plan
-    /// documents; a mutation's precheck targets add prompt files and gate-run
-    /// results.
+    /// registries plan. A mutation's precheck targets add prompt files and
+    /// gate-run results.
     /// Repair omits these rule-evaluation inputs. The configuration
     /// the closure planning assembled is returned with the image.
     fn capture_proposed_base_inner(
@@ -812,7 +805,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> CommandExecutor<S> {
                         image,
                         spec,
                         parsed.as_deref().unwrap_or_default(),
-                        config,
                         gates.as_ref(),
                         precheck_targets,
                     )?;
@@ -1176,20 +1168,18 @@ fn effective_configuration(
     })
 }
 
-/// Add what the captured `issues` name to `spec`: the plan documents, and each
-/// precheck target's prompt files and, when one of its precheck gates consumes
-/// run history, the runs its required gates' states name.
+/// Add what the captured `issues` name to `spec`: each precheck target's prompt
+/// files and, when one of its precheck gates consumes run history, the runs its
+/// required gates' states name.
 fn discover_issue_closure(
     image: &crate::repository_state::RepositoryImage,
     spec: &mut crate::repository_state::CaptureSpec,
     issues: &[Issue],
-    config: &JitConfig,
     gates: Option<&crate::declarations::GateRegistry>,
     precheck_targets: &[IssueId],
 ) -> Result<()> {
     use crate::declarations::{GateChecker, GateMode, GateStage};
 
-    spec.discover_paths(plan_document_paths(issues, config)?)?;
     let Some(gates) = gates else {
         return Ok(());
     };
@@ -1259,7 +1249,7 @@ const RECORD_FIDELITY_CAPTURE_BUDGET: crate::repository_state::CaptureBudget =
 /// The base an issue mutation derives from, from
 /// [`CommandExecutor::capture_mutation_base`].
 pub(crate) struct MutationBase {
-    /// Registries, issues, and the plan documents transition rules read.
+    /// Registries, issues, and what the prechecks read.
     pub(crate) image: crate::repository_state::RepositoryImage,
     /// Every issue the listing in `image` states, sorted by id.
     pub(crate) issues: Vec<Issue>,
@@ -1547,35 +1537,6 @@ fn capture_record_fidelity_validation(
         &records,
         events.as_deref(),
     )?))
-}
-
-/// Each breakable container's linked plan-document path.
-pub(super) fn plan_document_paths(
-    issues: &[Issue],
-    config: &JitConfig,
-) -> Result<Vec<crate::repository_state::VirtualPath>> {
-    let by_id = issues.iter().map(|issue| (&issue.id, issue)).collect();
-    issues
-        .iter()
-        .filter_map(|issue| crate::templates::plan_document_ref(issue, &by_id, &config.templates))
-        .map(|plan| Ok(crate::repository_state::VirtualPath::from_repository_relative(&plan.path)?))
-        .collect()
-}
-
-/// Plan content for the image's complete issue set under `config`, the
-/// image's own configuration. Its closure holds every path
-/// [`plan_document_paths`] derives.
-pub(crate) fn plan_content_with_issues(
-    image: &crate::repository_state::RepositoryImage,
-    config: &crate::config::JitConfig,
-    issues: &[Issue],
-) -> Result<std::collections::HashMap<IssueId, String>> {
-    crate::validation::repository::plan_content(
-        &|path| super::image_repo_bytes(image, path),
-        issues,
-        issues,
-        &config.templates,
-    )
 }
 
 impl<S: IssueStore> ValidationOps<'_, S> {

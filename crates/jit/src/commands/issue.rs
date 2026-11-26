@@ -399,7 +399,6 @@ struct DerivedIssueDeletion {
 /// Derive deletion, dependent-edge cleanup, and resulting automatic readiness
 /// transitions from one captured active graph and its declarations.
 fn derive_issue_deletion(
-    image: &crate::repository_state::RepositoryImage,
     declarations: &crate::repository_state::CapturedRepositoryDeclarations,
     context: &crate::repository_state::MutationContext,
     issues: &[Issue],
@@ -407,7 +406,7 @@ fn derive_issue_deletion(
 ) -> Result<DerivedIssueDeletion> {
     use crate::repository_state::MutationIntent;
 
-    let graph = super::CapturedGraphEvidence::capture(declarations, image, issues, context)?;
+    let graph = super::CapturedGraphEvidence::new(declarations, context);
     let index = crate::domain::queries::IssueIndex::new(issues);
     let base = index.view();
     let dependents = base
@@ -810,13 +809,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
                 std::slice::from_ref(&target_id),
                 claims_guard.as_ref(),
             )?;
-            let derived = derive_issue_deletion(
-                &base.image,
-                declarations,
-                &context,
-                &base.issues,
-                &target_id,
-            )?;
+            let derived = derive_issue_deletion(declarations, &context, &base.issues, &target_id)?;
             let plan = finalize(&layout, &base.image, &context, &derived.intents, None)?;
             if let AttemptOutcome::Retry = classify_apply(session.apply(&plan), ())? {
                 return Ok(AttemptOutcome::Retry);

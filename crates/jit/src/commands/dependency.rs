@@ -247,12 +247,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             let source = index
                 .get(issue_id)
                 .ok_or_else(|| IssueNotFoundError::new(issue_id.clone()))?;
-            let graph = super::CapturedGraphEvidence::capture(
-                base.declarations()?,
-                image,
-                issues,
-                &context,
-            )?;
+            let graph = super::CapturedGraphEvidence::new(base.declarations()?, &context);
             let warnings = refuse_foreign_leases_held(
                 graph.declarations.config().enforcement_mode(),
                 std::slice::from_ref(issue_id),
@@ -297,12 +292,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                 return Ok(AttemptOutcome::Retry);
             };
             let (image, issues) = (&base.image, &base.issues);
-            let graph = super::CapturedGraphEvidence::capture(
-                base.declarations()?,
-                image,
-                issues,
-                &context,
-            )?;
+            let graph = super::CapturedGraphEvidence::new(base.declarations()?, &context);
             let resolved_request: CapturedDependencyMutation = match &request {
                 CapturedDependencyMutation::RemoveSingle {
                     issue_id,

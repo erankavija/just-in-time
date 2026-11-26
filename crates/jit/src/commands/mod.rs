@@ -735,26 +735,22 @@ enum DerivedStateTransition {
     },
 }
 
-/// Declarations and plan content captured from one mutation image, over which
-/// the mutation evaluates graph rules at its timestamp.
+/// Declarations captured from one mutation image, over which the mutation
+/// evaluates graph rules at its timestamp.
 struct CapturedGraphEvidence<'a> {
     declarations: &'a crate::repository_state::CapturedRepositoryDeclarations,
-    plan_content: std::collections::HashMap<IssueId, String>,
     context: &'a crate::repository_state::MutationContext,
 }
 
 impl<'a> CapturedGraphEvidence<'a> {
-    fn capture(
+    fn new(
         declarations: &'a crate::repository_state::CapturedRepositoryDeclarations,
-        image: &crate::repository_state::RepositoryImage,
-        issues: &[Issue],
         context: &'a crate::repository_state::MutationContext,
-    ) -> Result<Self> {
-        Ok(Self {
+    ) -> Self {
+        Self {
             declarations,
-            plan_content: validate::plan_content_with_issues(image, declarations.config(), issues)?,
             context,
-        })
+        }
     }
 
     fn evaluate_graph(
@@ -775,7 +771,6 @@ impl<'a> CapturedGraphEvidence<'a> {
                 hierarchy: &hierarchy,
                 repo_default_format: config.content_format(),
                 now: self.context.timestamp(),
-                plan_content: &self.plan_content,
             },
         ))
     }
@@ -2421,19 +2416,6 @@ pub(crate) fn overrides_from_repo_changes(
         .collect()
 }
 
-/// Read a repo-relative path's bytes from the captured image.
-///
-/// A `.jit/`-prefixed path is a `Data(...)` entry and every other repo-relative
-/// path a `Worktree(...)` entry, matching the materialization producers' mapping.
-/// `Ok(None)` when the captured entry is absent or not a file.
-fn image_repo_bytes(
-    image: &crate::repository_state::RepositoryImage,
-    repo_rel: &str,
-) -> Result<Option<Vec<u8>>> {
-    let vpath = image.layout().classify_repository_relative(repo_rel)?;
-    Ok(image.file_bytes(&vpath)?.map(<[u8]>::to_vec))
-}
-
 /// Read a known virtual path from the captured image.
 pub(crate) fn image_virtual_bytes(
     image: &crate::repository_state::RepositoryImage,
@@ -2920,7 +2902,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             let mut issues = std::mem::take(&mut base.issues);
             let image = &base.image;
             let declarations = base.declarations()?;
-            let graph = CapturedGraphEvidence::capture(declarations, image, &issues, context)?;
+            let graph = CapturedGraphEvidence::new(declarations, context);
             let mut final_draft = draft.clone();
             // Local rules see the created state, so readiness precedes validation.
             let projected = issues
@@ -3351,8 +3333,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             {
                 return Ok(AttemptOutcome::Retry);
             }
-            let graph =
-                CapturedGraphEvidence::capture(base.declarations()?, image, issues, &context)?;
+            let graph = CapturedGraphEvidence::new(base.declarations()?, &context);
             let lease_warnings = if request.enforce_lease {
                 refuse_foreign_leases_held(
                     graph.declarations.config().enforcement_mode(),
@@ -3594,7 +3575,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                 _ => {}
             }
             let prechecks_changed = !recorded.runs.is_empty();
-            let graph = CapturedGraphEvidence::capture(declarations, image, issues, &context)?;
+            let graph = CapturedGraphEvidence::new(declarations, &context);
             let index = crate::domain::queries::IssueIndex::new(issues.as_slice());
             let evidence = CapturedTransitionEvidence {
                 issues: index.view(),
@@ -3961,7 +3942,6 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         let context = production_mutation_context();
         let graph = CapturedGraphEvidence {
             declarations: &declarations,
-            plan_content: std::collections::HashMap::new(),
             context: &context,
         };
         let make = |title: &str, kind: &str| {
@@ -4064,7 +4044,6 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         let context = production_mutation_context();
         let graph = CapturedGraphEvidence {
             declarations: &declarations,
-            plan_content: std::collections::HashMap::new(),
             context: &context,
         };
 

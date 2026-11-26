@@ -13,7 +13,6 @@ use jit::commands::CommandExecutor;
 use jit::domain::identity::{IssueId, IssueIdPrefix};
 use jit::domain::{DocumentReference, State};
 use jit::storage::{InMemoryStorage, IssueStore, RepositoryStateStore};
-use jit::test_utils::add_reducing_edge;
 use jit::test_utils::{document_reference, issue_id};
 use jit::validation::report::{BuiltInPass, Selection};
 use jit::validation::RuleReport;
@@ -29,86 +28,23 @@ fn scope_view<S: IssueStore + RepositoryStateStore>(
         .select(&Selection::Scope(IssueIdPrefix::from(container)))
 }
 
-trait ScopeFixtureStore: IssueStore + RepositoryStateStore {
-    fn publish_scope_issue(executor: &CommandExecutor<Self>, issue: jit::domain::Issue) -> IssueId;
-}
-
-impl ScopeFixtureStore for InMemoryStorage {
-    fn publish_scope_issue(executor: &CommandExecutor<Self>, issue: jit::domain::Issue) -> IssueId {
-        let id = issue.id.clone();
-        jit::test_harness::seed_memory_issue(executor.storage(), &issue);
-        id
-    }
-}
-
-impl ScopeFixtureStore for jit::storage::JsonFileStorage {
-    fn publish_scope_issue(executor: &CommandExecutor<Self>, issue: jit::domain::Issue) -> IssueId {
-        let dependencies = issue.dependencies.clone();
-        let documents = issue.documents.clone();
-        let target_state = issue.state;
-        let id = executor
-            .issues()
-            .create_issue(
-                issue.title,
-                issue.description,
-                issue.priority,
-                issue.gates_required,
-                issue.labels,
-                issue.content_format,
-                None,
-                issue.slug,
-                false,
-            )
-            .unwrap()
-            .issue
-            .id;
-        for dependency in dependencies {
-            add_reducing_edge(executor, &id, &dependency).unwrap();
-        }
-        if executor.storage().load_issue(&id).unwrap().state != target_state {
-            executor
-                .issues()
-                .update_issue(
-                    &id,
-                    None,
-                    None,
-                    None,
-                    Some(target_state),
-                    vec![],
-                    vec![],
-                    None,
-                    None,
-                    true,
-                )
-                .unwrap();
-        }
-        for document in documents {
-            executor
-                .documents()
-                .add_document_reference(
-                    &id,
-                    &document.path,
-                    document.commit.as_deref(),
-                    document.label.as_deref(),
-                    document.doc_type.as_deref(),
-                )
-                .unwrap();
-        }
-        id
-    }
+/// Seed an exact issue preimage into the in-memory aggregate, returning its id.
+fn publish_scope_issue(
+    executor: &CommandExecutor<InMemoryStorage>,
+    issue: jit::domain::Issue,
+) -> IssueId {
+    let id = issue.id.clone();
+    jit::test_harness::seed_memory_issue(executor.storage(), &issue);
+    id
 }
 
 /// Wire a `plan` bracket onto container `container_id`: a planning node `P`
 /// (`type:planning`, in `planning_state`) carrying a `plan`-labeled doc reference
 /// at `plan_path`, and a breakdown node `B` (`type:breakdown`,
 /// `brackets:<container-short-id>`) that depends on `P`. Returns the planning
-/// node id.
-///
-/// This is the bracket shape plan-doc resolution walks: the plan-doc location is
-/// read from `P`'s `plan` reference (the validation-time source of truth), NOT
-/// the template path. The container itself is not modified.
-fn wire_plan_bracket<S: ScopeFixtureStore>(
-    executor: &CommandExecutor<S>,
+/// node id. The container itself is not modified.
+fn wire_plan_bracket(
+    executor: &CommandExecutor<InMemoryStorage>,
     container_id: &IssueId,
     plan_path: &str,
     planning_state: State,
@@ -127,14 +63,14 @@ fn wire_plan_bracket<S: ScopeFixtureStore>(
         label: Some("plan".to_string()),
         ..document_reference(plan_path)
     });
-    let p_id = S::publish_scope_issue(executor, p);
+    let p_id = publish_scope_issue(executor, p);
 
     let mut b = crate::fixture_issue("breakdown".to_string(), String::new());
     b.id = derived_id(&["break", container_id.as_str()]);
     b.labels = vec!["type:breakdown".to_string(), format!("brackets:{c_short}")];
     b.dependencies = vec![p_id.clone()];
     b.state = State::Backlog;
-    S::publish_scope_issue(executor, b);
+    publish_scope_issue(executor, b);
 
     p_id
 }
@@ -195,7 +131,7 @@ fn seed(
     issue.labels = labels.iter().map(|s| s.to_string()).collect();
     issue.dependencies = deps.to_vec();
     issue.state = State::Backlog;
-    InMemoryStorage::publish_scope_issue(executor, issue)
+    publish_scope_issue(executor, issue)
 }
 
 /// A `label-coverage` rule keyed on the breakdown node `B`. It checks that the
@@ -584,7 +520,7 @@ fn seed_breakdown_bracketing(
     b.labels = vec!["type:breakdown".to_string(), format!("brackets:{pointer}")];
     b.dependencies = deps.to_vec();
     b.state = state;
-    InMemoryStorage::publish_scope_issue(executor, b)
+    publish_scope_issue(executor, b)
 }
 
 #[test]
@@ -648,25 +584,19 @@ fn test_scope_skips_unrelated_breakdown_whose_container_is_out_of_scope() {
 }
 
 // ---------------------------------------------------------------------------
-// External plan-doc resolution: a breakable container whose `## Success
-// Criteria` lives ONLY in an external plan file (its `description` has no
-// criteria) must validate against the criteria FROM THE FILE. The boundary
-// resolves the file and injects it; the pure engine reads the injected content.
-// (jit:1536006d)
+// A container's criteria come from its own description: a document its planning
+// node links, under any label, is never read as a criteria source.
 // ---------------------------------------------------------------------------
 
-/// A `plan` template whose planning node declares an EXTERNAL `doc`: the
-/// breakable container's plan/criteria live in `dev/active/{container.id}-plan.md`
-/// (the `{container.id}` token mirrors the production template), NOT inline. The
-/// breakdown node keeps `type:breakdown` as the scope-walk boundary.
-const PLAN_TEMPLATE_EXTERNAL: &str = r#"
+/// A `plan` template whose planning node declares a plan document location.
+const PLAN_TEMPLATE_WITH_DOC: &str = r#"
 [[template]]
 name = "plan"
 applies_to = ["epic"]
 [[template.nodes]]
 role = "planning"
 type = "planning"
-doc = "dev/active/{container.id}-plan.md"
+doc = "plans/{container.short_id}/plan.md"
 [[template.nodes]]
 role = "breakdown"
 type = "breakdown"
@@ -675,8 +605,6 @@ depends_on = ["planning"]
 "#;
 
 /// A `label-coverage` rule keyed on the breakable container itself (`type:epic`).
-/// The container declares the criteria; a dependency child satisfies them. This
-/// mirrors the SDD ruleset's `sdd-hard-criteria-covered`.
 const COVERAGE_ON_EPIC: &str = r#"
 [[rules]]
 name = "epic-criteria-covered"
@@ -686,401 +614,60 @@ enforce = true
 assert = { label-coverage = { satisfies-namespace = "satisfies", child-link = "dependencies" } }
 "#;
 
-/// Wire `C -> impl`, where C is a breakable container whose `description` carries
-/// NO criteria — its `## Success Criteria` section lives ONLY in the external
-/// plan file written at `dev/active/{C.id}-plan.md`. `impl_satisfies` decides
-/// whether the dependency child credits the container's REQ-77.
-fn container_with_external_plan(
-    executor: &CommandExecutor<InMemoryStorage>,
-    impl_satisfies: bool,
-) -> IssueId {
-    let body = "no criteria in the body — the plan lives in the external file";
-    let credit = credit("container", body, "REQ-77");
-    let impl_labels: Vec<&str> = if impl_satisfies {
-        vec!["type:task", &credit]
-    } else {
-        vec!["type:task"]
-    };
-    let impl_id = seed(executor, "impl", &impl_labels, "", &[]);
-    // The container's OWN body has no criteria; coverage must come from the file.
+fn plan_bracket_executor() -> CommandExecutor<InMemoryStorage> {
+    memory_executor_declaring(
+        InMemoryStorage::new(),
+        MemoryDeclarations {
+            rules: Some(COVERAGE_ON_EPIC),
+            templates: Some(PLAN_TEMPLATE_WITH_DOC),
+            ..Default::default()
+        },
+    )
+}
+
+#[test]
+fn test_scope_reads_container_criteria_from_description_despite_linked_plan() {
+    let executor = plan_bracket_executor();
+    let body = "## Success Criteria\n\n- [hard] REQ-01: declared on the container\n";
+    let impl_id = seed(&executor, "impl", &["type:task"], "", &[]);
     let c = seed(
-        executor,
+        &executor,
         "container",
         &["type:epic"],
         body,
         std::slice::from_ref(&impl_id),
     );
-
-    // Seed the repo-root-relative plan into the aggregate image captured by the
-    // in-memory mutation session.
-    let plan_path = format!("dev/active/{c}-plan.md");
+    let plan_path = format!("plans/{}/plan.md", c.short_id());
     executor.storage().add_worktree_file(
         &plan_path,
-        "## Success Criteria\n\n- [hard] REQ-77: declared only in the external plan\n",
+        "## Success Criteria\n\n- [hard] REQ-77: declared only in the linked plan\n",
     );
-    // Doc-ref-canonical resolution: the plan location comes from the planning
-    // node's `plan` reference, so wire a (done) bracket pointing at the file.
-    wire_plan_bracket(executor, &c, &plan_path, State::Done);
-    c
-}
-
-#[test]
-fn test_scope_reads_criteria_from_external_plan_uncovered_fails() {
-    // The criterion exists only in the external plan file; the child does NOT
-    // satisfy it -> the engine must read the FILE and report it uncovered. This
-    // is the failing-before-the-wiring case: with the resolver unwired the engine
-    // reads the (criteria-free) body and the scope is spuriously clean.
-    let executor = memory_executor_declaring(
-        InMemoryStorage::new(),
-        MemoryDeclarations {
-            rules: Some(COVERAGE_ON_EPIC),
-            templates: Some(PLAN_TEMPLATE_EXTERNAL),
-            ..Default::default()
-        },
-    );
-    let c = container_with_external_plan(&executor, false);
+    wire_plan_bracket(&executor, &c, &plan_path, State::Done);
 
     let report = scope_view(&executor, &c).expect("scope validation runs");
 
+    let names = |req: &str| report.findings.iter().any(|f| f.message.contains(req));
     assert!(
-        report.has_errors(),
-        "an uncovered criterion declared ONLY in the external plan must fail: {:?}",
-        report.findings
-    );
-    assert!(
-        report.findings.iter().any(|f| f.message.contains("REQ-77")),
-        "the finding names the criterion read from the external file: {:?}",
+        names("REQ-01") && !names("REQ-77"),
+        "coverage reads the container's description, not the linked plan: {:?}",
         report.findings
     );
 }
 
 #[test]
-fn test_scope_reads_criteria_from_external_plan_covered_clean() {
-    // The child satisfies the external-plan criterion, so scope validation is clean. Proves
-    // the file content (not the empty body) drove coverage.
-    let executor = memory_executor_declaring(
-        InMemoryStorage::new(),
-        MemoryDeclarations {
-            rules: Some(COVERAGE_ON_EPIC),
-            templates: Some(PLAN_TEMPLATE_EXTERNAL),
-            ..Default::default()
-        },
-    );
-    let c = container_with_external_plan(&executor, true);
-
-    let report = scope_view(&executor, &c).expect("scope validation runs");
-
-    assert!(
-        !report.has_errors(),
-        "a covered external-plan criterion must leave the scope clean: {:?}",
-        report.findings
-    );
-}
-
-#[test]
-fn test_scope_missing_external_plan_before_planning_done_is_not_an_error() {
-    // The container is breakable + the location is external, but the plan file the
-    // planning node's `plan` reference points at is absent AND the bracket's
-    // planning node has NOT completed -> the plan is legitimately not authored
-    // yet, so the boundary skips it rather than erroring. This is the
-    // freshly-applied-bracket case: validate must stay clean before the plan exists.
-    let executor = memory_executor_declaring(
-        InMemoryStorage::new(),
-        MemoryDeclarations {
-            rules: Some(COVERAGE_ON_EPIC),
-            templates: Some(PLAN_TEMPLATE_EXTERNAL),
-            ..Default::default()
-        },
-    );
-    let impl_id = seed(&executor, "impl", &["type:task"], "", &[]);
-    let c = seed(
-        &executor,
-        "container",
-        &["type:epic"],
-        "body without criteria",
-        std::slice::from_ref(&impl_id),
-    );
-    // A backlog planning node references a plan that has not been written yet.
+fn test_scope_validates_clean_when_done_planning_node_links_a_missing_plan() {
+    let executor = plan_bracket_executor();
+    let c = seed(&executor, "container", &["type:epic"], "", &[]);
     wire_plan_bracket(
         &executor,
         &c,
-        &format!("dev/active/{c}-plan.md"),
-        State::Backlog,
-    );
-    let report = scope_view(&executor, &c)
-        .expect("a not-yet-authored plan must not surface as a hard error");
-    assert!(
-        !report.has_errors(),
-        "a not-yet-authored plan must validate clean: {:?}",
-        report.findings
-    );
-}
-
-#[test]
-fn test_scope_missing_external_plan_after_planning_done_surfaces_error() {
-    // Once the bracket's planning node is `done`, the plan it references MUST
-    // exist (downstream coverage reads it). A still-missing plan file then
-    // surfaces as a contextual error rather than silently passing.
-    let executor = memory_executor_declaring(
-        InMemoryStorage::new(),
-        MemoryDeclarations {
-            rules: Some(COVERAGE_ON_EPIC),
-            templates: Some(PLAN_TEMPLATE_EXTERNAL),
-            ..Default::default()
-        },
-    );
-
-    let c = seed(
-        &executor,
-        "container",
-        &["type:epic"],
-        "body without criteria",
-        &[],
-    );
-    // The (done) planning node references a plan file that was never written.
-    wire_plan_bracket(
-        &executor,
-        &c,
-        &format!("dev/active/{c}-plan.md"),
+        &format!("plans/{}/plan.md", c.short_id()),
         State::Done,
     );
 
-    let err = scope_view(&executor, &c).unwrap_err();
-    let message = err.to_string();
-    assert!(
-        message.contains("plan document") && message.contains(c.short_id()),
-        "a plan missing after planning completed must surface as a contextual error: {message}"
-    );
-}
+    let report = scope_view(&executor, &c).expect("a linked plan is never read");
 
-#[test]
-fn test_scope_resolves_plan_from_relinked_nondefault_path() {
-    // Doc-ref-canonical resolution: the planning node's `plan` reference points at
-    // a NON-default (archive-style) path, and NO file exists at the template's
-    // `dev/active/{id}-plan.md` default. Validate must read the criteria from the
-    // re-linked path (proving the template path is not consulted at validation
-    // time). The criterion there is uncovered, so the scope must fail naming it.
-    let executor = memory_executor_declaring(
-        InMemoryStorage::new(),
-        MemoryDeclarations {
-            rules: Some(COVERAGE_ON_EPIC),
-            templates: Some(PLAN_TEMPLATE_EXTERNAL),
-            ..Default::default()
-        },
-    );
-    let impl_id = seed(&executor, "impl", &["type:task"], "", &[]);
-    let c = seed(
-        &executor,
-        "container",
-        &["type:epic"],
-        "body without criteria",
-        std::slice::from_ref(&impl_id),
-    );
-
-    // Write the plan ONLY at the archived path; leave the template default absent.
-    let archived = format!("dev/archive/features/{c}/plan.md");
-    executor.storage().add_worktree_file(
-        &archived,
-        "## Success Criteria\n\n- [hard] REQ-77: lives only at the archived path\n",
-    );
-
-    // The (done) planning node's `plan` reference points at the archived path.
-    wire_plan_bracket(&executor, &c, &archived, State::Done);
-
-    let report = scope_view(&executor, &c).expect("scope validation runs");
-    assert!(
-        report.has_errors() && report.findings.iter().any(|f| f.message.contains("REQ-77")),
-        "the criterion read from the re-linked archived plan must drive coverage: {:?}",
-        report.findings
-    );
-}
-
-#[test]
-fn test_scope_relinked_nondefault_plan_covered_is_clean() {
-    // The re-linked archived plan has its criterion satisfied by the
-    // child, leaves the scope clean — a moved/archived + re-linked plan keeps
-    // `jit validate` green with no leniency.
-    let executor = memory_executor_declaring(
-        InMemoryStorage::new(),
-        MemoryDeclarations {
-            rules: Some(COVERAGE_ON_EPIC),
-            templates: Some(PLAN_TEMPLATE_EXTERNAL),
-            ..Default::default()
-        },
-    );
-    let impl_id = seed(
-        &executor,
-        "impl",
-        &[
-            "type:task",
-            &credit("container", "body without criteria", "REQ-77"),
-        ],
-        "",
-        &[],
-    );
-    let c = seed(
-        &executor,
-        "container",
-        &["type:epic"],
-        "body without criteria",
-        std::slice::from_ref(&impl_id),
-    );
-
-    let archived = format!("dev/archive/features/{c}/plan.md");
-    executor.storage().add_worktree_file(
-        &archived,
-        "## Success Criteria\n\n- [hard] REQ-77: lives only at the archived path\n",
-    );
-    wire_plan_bracket(&executor, &c, &archived, State::Done);
-
-    let report = scope_view(&executor, &c).expect("scope validation runs");
-    assert!(
-        !report.has_errors(),
-        "a covered criterion in the re-linked archived plan must leave the scope clean: {:?}",
-        report.findings
-    );
-}
-
-#[test]
-fn test_inline_template_still_validates_from_body() {
-    // With a `plan` template whose planning node declares no `doc` (an inline
-    // plan), the engine must keep reading the issue body: the inline plan is
-    // read from the body.
-    let executor = memory_executor_declaring(
-        InMemoryStorage::new(),
-        MemoryDeclarations {
-            rules: Some(COVERAGE_ON_BREAKDOWN),
-            templates: Some(PLAN_TEMPLATE_INLINE),
-            ..Default::default()
-        },
-    );
-    let (c, _b) = spine_with_breakdown_criteria(&executor, false);
-
-    let report = scope_view(&executor, &c).expect("scope validation runs");
-
-    assert!(
-        report.has_errors() && report.findings.iter().any(|f| f.message.contains("REQ-01")),
-        "inline criteria in the body must still validate: {:?}",
-        report.findings
-    );
-}
-
-// ---------------------------------------------------------------------------
-// File-backed coverage resolves external plan files from the repository root,
-// while the store itself is rooted at `.jit`.
-// ---------------------------------------------------------------------------
-
-mod file_backed_external_plan {
-    use super::{scope_view, COVERAGE_ON_EPIC, PLAN_TEMPLATE_EXTERNAL};
-    use jit::commands::CommandExecutor;
-    use jit::domain::identity::IssueId;
-    use jit::domain::State;
-    use jit::storage::JsonFileStorage;
-    use jit::test_utils::setup_test_repo_with_config;
-    use tempfile::TempDir;
-
-    const CONFIG: &str =
-        "[type_hierarchy]\ntypes = { epic = 2, planning = 3, breakdown = 3, task = 4 }\n";
-
-    /// Declares the external-`doc` `plan` template and the coverage rule in
-    /// the repository's `.jit/` (the doc location comes from the template registry).
-    fn declare_external_plan(repo_root: &TempDir) {
-        let jit_dir = repo_root.path().join(".jit");
-        std::fs::write(jit_dir.join("templates.toml"), PLAN_TEMPLATE_EXTERNAL).unwrap();
-        std::fs::write(jit_dir.join("rules.toml"), COVERAGE_ON_EPIC).unwrap();
-    }
-
-    fn seed(
-        executor: &CommandExecutor<JsonFileStorage>,
-        title: &str,
-        labels: &[&str],
-        description: &str,
-        deps: &[IssueId],
-    ) -> IssueId {
-        let mut issue = crate::fixture_issue(title.to_string(), description.to_string());
-        issue.id = super::seed_id(title, description);
-        issue.slug = Some("scope-fixture".parse().unwrap());
-        issue.labels = labels.iter().map(|s| s.to_string()).collect();
-        issue.dependencies = deps.to_vec();
-        issue.state = State::Backlog;
-        <JsonFileStorage as super::ScopeFixtureStore>::publish_scope_issue(executor, issue)
-    }
-
-    /// Wire `C -> impl`, with C's criteria in the external plan file at
-    /// `<repo_root>/dev/active/{C.id}-plan.md`, outside the `.jit` data root.
-    fn container_with_repo_root_plan(
-        repo_root: &TempDir,
-        executor: &CommandExecutor<JsonFileStorage>,
-        impl_satisfies: bool,
-    ) -> IssueId {
-        let c = seed(
-            executor,
-            "container",
-            &["type:epic"],
-            "no criteria in the body — the plan lives in the external file",
-            &[],
-        );
-        let credit = format!("satisfies:{}/REQ-77", c.short_id());
-        let impl_labels: Vec<&str> = if impl_satisfies {
-            vec!["type:task", &credit]
-        } else {
-            vec!["type:task"]
-        };
-        let impl_id = seed(executor, "impl", &impl_labels, "", &[]);
-        super::add_reducing_edge(executor, &c, &impl_id).unwrap();
-
-        // Write the plan under the REPO ROOT, NOT under `.jit/`.
-        let plan_dir = repo_root.path().join("dev/active");
-        std::fs::create_dir_all(&plan_dir).unwrap();
-        let plan_path = format!("dev/active/{c}-plan.md");
-        std::fs::write(
-            repo_root.path().join(&plan_path),
-            "## Success Criteria\n\n- [hard] REQ-77: declared only in the external plan\n",
-        )
-        .unwrap();
-        // Doc-ref-canonical: wire a (done) bracket whose `plan` reference points at
-        // the repo-root-relative plan file.
-        super::wire_plan_bracket(executor, &c, &plan_path, State::Done);
-        c
-    }
-
-    #[test]
-    fn test_file_backed_external_plan_at_repo_root_uncovered_fails() {
-        let (repo_root, executor) = setup_test_repo_with_config(CONFIG).unwrap();
-        declare_external_plan(&repo_root);
-        let c = container_with_repo_root_plan(&repo_root, &executor, false);
-
-        let report = scope_view(&executor, &c).expect("scope validation runs");
-
-        assert!(
-            report.has_errors(),
-            "an uncovered criterion in the repo-root plan file must fail: {:?}",
-            report.findings
-        );
-        assert!(
-            report.findings.iter().any(|f| f.message.contains("REQ-77")),
-            "the finding names the criterion read from the repo-root file: {:?}",
-            report.findings
-        );
-    }
-
-    #[test]
-    fn test_file_backed_external_plan_at_repo_root_covered_clean() {
-        // The child satisfies the repo-root plan criterion, so scope validation is clean,
-        // proving the file content (not the empty body) drove coverage AND that
-        // the file was found at the repo root rather than under `.jit/`.
-        let (repo_root, executor) = setup_test_repo_with_config(CONFIG).unwrap();
-        declare_external_plan(&repo_root);
-        let c = container_with_repo_root_plan(&repo_root, &executor, true);
-
-        let report = scope_view(&executor, &c).expect("scope validation runs");
-
-        assert!(
-            !report.has_errors(),
-            "a covered repo-root-plan criterion must leave the scope clean: {:?}",
-            report.findings
-        );
-    }
+    assert!(!report.has_errors(), "{:?}", report.findings);
 }
 
 // ---------------------------------------------------------------------------

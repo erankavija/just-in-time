@@ -76,7 +76,6 @@ fn issue_graph_findings(rules: &[&Rule], issues: &[Issue]) -> Vec<GraphFinding> 
         &jit::test_taxonomy::test_taxonomy().hierarchy_config(),
         ContentFormat::Markdown,
         fixed_now(),
-        &std::collections::HashMap::new(),
     );
     assert!(
         findings.iter().all(|f| !f.is_config_error()),
@@ -171,7 +170,7 @@ fn test_research_example_declares_planning_template_no_epic() {
         "the research example declares goal (NOT epic) as its breakable container"
     );
     assert_eq!(
-        plan.planning_type(&reg.roles),
+        plan.planning_node(&reg.roles).map(|n| n.type_name.as_str()),
         Some("planning"),
         "the planning bracket node type"
     );

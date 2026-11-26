@@ -248,7 +248,6 @@ impl GraphFinding {
 ///     &HierarchyConfig::empty(),
 ///     jit::domain::ContentFormat::Markdown,
 ///     chrono::Utc::now(),
-///     &std::collections::HashMap::new(),
 /// );
 /// assert_eq!(findings.len(), 1);
 /// assert_eq!(findings[0].finding.rule, "task-needs-design-dep");
@@ -269,25 +268,12 @@ impl GraphFinding {
 /// each gate result's age. The engine stays pure and deterministic because the
 /// clock is supplied by the caller. Callers pass `Utc::now()` at the
 /// boundary; tests pass a fixed instant.
-///
-/// `plan_content` is the injected plan-document content map (issue-id → resolved
-/// criteria-source string). It keeps the engine PURE while still honoring a
-/// container whose criteria live in an EXTERNAL plan file: the boundary (the
-/// validate / gate-checker context) locates each external plan from its planning
-/// node's recorded plan-document reference, reads it out of the captured
-/// repository image, and hands the loaded strings in here. When a
-/// `label-coverage` (or `criteria-*`) rule reads a source issue's
-/// criteria, the engine parses the injected content for that id if present, else
-/// falls back to the issue's own [`description`](crate::domain::Issue). An EMPTY
-/// map therefore reproduces the description-only behavior exactly, so callers with
-/// no bracket config pass `&HashMap::new()`.
 pub fn evaluate_graph(
     rules: &[&Rule],
     issues: &[Issue],
     hierarchy: &HierarchyConfig,
     repo_default_format: ContentFormat,
     now: DateTime<Utc>,
-    plan_content: &HashMap<IssueId, String>,
 ) -> Vec<GraphFinding> {
     let index = IssueIndex::new(issues);
     let context = GraphEvaluationContext {
@@ -295,7 +281,6 @@ pub fn evaluate_graph(
         hierarchy,
         repo_default_format,
         now,
-        plan_content,
     };
     evaluate_graph_with_context(rules, issues, &context)
 }
@@ -368,8 +353,6 @@ pub struct GraphEvaluationContext<'a> {
     pub repo_default_format: ContentFormat,
     /// Clock supplied to recency assertions.
     pub now: DateTime<Utc>,
-    /// Captured external plan content keyed by issue id.
-    pub plan_content: &'a HashMap<IssueId, String>,
 }
 
 /// Evaluate a single graph rule, dispatching on its assertion kind.
@@ -385,7 +368,6 @@ fn evaluate_one(
             firing_issues,
             context.issues,
             context.repo_default_format,
-            context.plan_content,
         ),
         Assertion::LabelReference { config } => {
             evaluate_label_reference(rule, config, firing_issues, context.issues)
@@ -413,7 +395,6 @@ fn evaluate_one(
             id_pattern,
             firing_issues,
             context.repo_default_format,
-            context.plan_content,
         ),
         Assertion::CriteriaToCheck {
             criteria_section,
@@ -428,7 +409,6 @@ fn evaluate_one(
             check_namespace,
             firing_issues,
             context.repo_default_format,
-            context.plan_content,
         ),
         Assertion::LabelUniqueness { namespace } => {
             evaluate_label_uniqueness(rule, namespace, firing_issues)
@@ -583,7 +563,6 @@ fn evaluate_label_coverage(
     firing_issues: &[Issue],
     graph_context: IssueView<'_>,
     repo_default_format: ContentFormat,
-    plan_content: &HashMap<IssueId, String>,
 ) -> Vec<GraphFinding> {
     let section_slug = config.criteria_section();
     let marker = config.marker.as_deref();
@@ -667,7 +646,6 @@ fn evaluate_label_coverage(
                 marker,
                 id_pattern,
                 repo_default_format,
-                plan_content,
             ) {
                 Ok(ids) => ids,
                 Err(err) => return vec![config_error(rule, &source.id, err.to_string())],
@@ -723,15 +701,8 @@ fn describe_link(link: ChildLink) -> &'static str {
 /// [`text_after_checkbox`]) — and the first match of `id_pattern` in the item text
 /// is the criterion id. Ids are returned de-duplicated in first-seen order.
 ///
-/// The criteria source is the issue's own [`description`](crate::domain::Issue)
-/// UNLESS `plan_content` carries an entry for `source.id` — then that injected
-/// string (a plan document the boundary resolved from an external location) is
-/// parsed instead. This is how a container whose criteria live in an external
-/// plan file is validated WITHOUT the engine doing any I/O: the content arrives
-/// pre-resolved in the map. An empty map reproduces the description-only behavior.
-///
-/// The body is parsed with the [`ContentParser`](crate::document::ContentParser)
-/// selected by [`content_parser_for`]: the source's own `content_format` → else
+/// The issue's own [`description`](crate::domain::Issue) is parsed with the
+/// [`ContentParser`](crate::document::ContentParser) selected by [`content_parser_for`]: the source's own `content_format` → else
 /// `repo_default_format` → else [`ContentFormat::DEFAULT`]. A selected format
 /// whose parser feature is not compiled returns
 /// [`ContentParserError`](crate::document::ContentParserError) rather than a
@@ -742,15 +713,9 @@ fn criterion_ids(
     marker: Option<&str>,
     id_pattern: &regex::Regex,
     repo_default_format: ContentFormat,
-    plan_content: &HashMap<IssueId, String>,
 ) -> Result<Vec<String>, crate::document::ContentParserError> {
     let parser = content_parser_for(source.content_format, repo_default_format)?;
-    // The resolved plan content for this source (external location), else its
-    // own body. The boundary injects external content; the engine stays pure.
-    let content = plan_content
-        .get(&source.id)
-        .map_or(source.description.as_str(), String::as_str);
-    let projection = project(source).with_sections(content, parser.as_ref());
+    let projection = project(source).with_sections(&source.description, parser.as_ref());
     let Some(sections) = projection.sections else {
         return Ok(Vec::new());
     };
@@ -1101,7 +1066,6 @@ fn evaluate_criteria_to_check(
     check_namespace: &str,
     issues: &[Issue],
     repo_default_format: ContentFormat,
-    plan_content: &HashMap<IssueId, String>,
 ) -> Vec<GraphFinding> {
     issues
         .iter()
@@ -1113,7 +1077,6 @@ fn evaluate_criteria_to_check(
                 marker,
                 id_pattern.regex(),
                 repo_default_format,
-                plan_content,
             ) {
                 Ok(ids) => ids,
                 Err(err) => return vec![config_error(rule, &issue.id, err.to_string())],
@@ -1216,7 +1179,6 @@ fn evaluate_criteria_label_match(
     id_pattern: &IdPattern,
     issues: &[Issue],
     repo_default_format: ContentFormat,
-    plan_content: &HashMap<IssueId, String>,
 ) -> Vec<GraphFinding> {
     // The section heading displayed in the finding is the human-readable form of
     // the slug: convert underscores back to spaces and title-case each word so
@@ -1237,7 +1199,6 @@ fn evaluate_criteria_label_match(
                 marker,
                 id_pattern.regex(),
                 repo_default_format,
-                plan_content,
             ) {
                 Ok(ids) => ids.into_iter().collect(),
                 Err(err) => return vec![config_error(rule, &issue.id, err.to_string())],
@@ -1549,7 +1510,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
                 &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
                 ContentFormat::Markdown,
                 fixed_now(),
-                &HashMap::new(),
             )
         };
         let kind_findings = eval(&kind_rule);
@@ -1567,7 +1527,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
                 &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
                 ContentFormat::Markdown,
                 fixed_now(),
-                &HashMap::new(),
             )
         };
         let kind2 = eval2(&kind_rule);
@@ -1629,7 +1588,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -1653,7 +1611,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(findings.is_empty(), "covered criterion: {findings:?}");
     }
@@ -1690,7 +1647,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
                 &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
                 ContentFormat::Markdown,
                 fixed_now(),
-                &HashMap::new(),
             )
             .into_iter()
             .filter_map(|f| f.issue_id)
@@ -1728,7 +1684,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         // REQ-02 is uncovered.
         assert_eq!(findings.len(), 1);
@@ -1752,7 +1707,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "wrong-state child does not cover");
     }
@@ -1774,7 +1728,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -1801,7 +1754,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -1830,7 +1782,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(findings.is_empty(), "any link covers regardless of edges");
     }
@@ -1864,7 +1815,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -1889,7 +1839,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -1917,7 +1866,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -1949,7 +1897,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -1978,7 +1925,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -2016,7 +1962,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -2048,7 +1993,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -2083,7 +2027,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -2108,7 +2051,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert!(findings[0].finding.message.contains("config error"));
@@ -2136,7 +2078,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "uncovered criterion: {findings:?}");
         assert_eq!(findings[0].issue_id, Some(container_id));
@@ -2160,7 +2101,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "dangling pointer: {findings:?}");
         assert!(findings[0].is_config_error());
@@ -2190,7 +2130,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
                 &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
                 ContentFormat::Markdown,
                 fixed_now(),
-                &HashMap::new(),
             );
             proptest::prop_assert_eq!(findings.len(), 1, "{:?}", findings);
             proptest::prop_assert!(!findings[0].is_config_error());
@@ -2223,7 +2162,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
                     &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
                     ContentFormat::Markdown,
                     fixed_now(),
-                    &HashMap::new(),
                 )
             };
             let missing = "missing";
@@ -2270,7 +2208,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "exact short-id collision: {findings:?}");
         assert!(findings[0].finding.message.contains("config error"));
@@ -2301,7 +2238,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(findings.is_empty(), "resolved reference: {findings:?}");
     }
@@ -2318,7 +2254,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert!(findings[0].finding.message.contains("REQ-99"));
@@ -2338,7 +2273,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "linked scope: unlinked source dangles");
 
@@ -2352,7 +2286,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(findings.is_empty(), "linked edge resolves: {findings:?}");
     }
@@ -2380,7 +2313,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -2400,7 +2332,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert!(findings[0].finding.message.contains("depend"));
@@ -2424,7 +2355,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "direct-only must not see transitive dep");
 
@@ -2436,7 +2366,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -2484,7 +2413,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(findings.is_empty(), "fresh gate must pass: {findings:?}");
     }
@@ -2502,7 +2430,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].issue_id.as_ref(), Some(&id));
@@ -2527,7 +2454,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert_eq!(
@@ -2550,7 +2476,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         findings.sort_by(|a, b| a.finding.message.cmp(&b.finding.message));
         assert_eq!(
@@ -2576,7 +2501,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert_eq!(
@@ -2597,7 +2521,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert_eq!(
@@ -2618,7 +2541,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         let b = evaluate_graph(
             &rules,
@@ -2626,7 +2548,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(a, b);
     }
@@ -2644,7 +2565,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert_eq!(
@@ -2666,7 +2586,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -2687,7 +2606,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert_eq!(
@@ -2708,7 +2626,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -2731,7 +2648,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -2759,7 +2675,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(findings.is_empty(), "local + off rules produce nothing");
     }
@@ -2804,7 +2719,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "a gate alone must not cover a criterion");
         assert!(findings[0]
@@ -2828,7 +2742,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -2850,7 +2763,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -2874,7 +2786,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "one unmapped criterion: {findings:?}");
         assert_eq!(findings[0].issue_id.as_ref(), Some(&id));
@@ -2905,7 +2816,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -2937,7 +2847,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         let msg = &findings[0].finding.message;
@@ -2972,7 +2881,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -3000,7 +2908,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "orphan leaf must fire: {findings:?}");
         assert_eq!(findings[0].finding.rule, "orphan-leaf-fixture");
@@ -3048,7 +2955,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         // REQ-77 is stray; REQ-01 matches.
         assert_eq!(
@@ -3095,7 +3001,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -3118,7 +3023,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -3147,7 +3051,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -3172,7 +3075,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "stray id must be reported: {findings:?}");
         let msg = &findings[0].finding.message;
@@ -3196,7 +3098,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -3227,7 +3128,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(
             findings.len(),
@@ -3263,7 +3163,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "one collision: {findings:?}");
         let msg = &findings[0].finding.message;
@@ -3289,7 +3188,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1, "one collision: {findings:?}");
         assert_eq!(findings[0].subject, None);
@@ -3309,7 +3207,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -3338,7 +3235,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert!(
             findings.is_empty(),
@@ -3364,7 +3260,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         let msg = &findings[0].finding.message;
@@ -3421,7 +3316,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         // Exactly 50 findings — one per colliding value, none for the unique ones.
         assert_eq!(
@@ -3477,7 +3371,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
                 &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
                 ContentFormat::Markdown,
                 fixed_now(),
-                &HashMap::new(),
             )
         };
 
@@ -3645,7 +3538,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             ContentFormat::Markdown,
             fixed_now(),
-            &HashMap::new(),
         );
         assert_eq!(findings.len(), 1);
         assert!(

@@ -374,7 +374,7 @@ fn derive_captured_template_apply(
     let bindings = captured_anchor_bindings(request, config, container_id, anchor_bindings);
     let issues = parse_template_issues(image)?;
     let presets = GatePresetCatalog::from_image(image)?;
-    let graph = super::CapturedGraphEvidence::capture(&declarations, image, &issues, context)?;
+    let graph = super::CapturedGraphEvidence::new(&declarations, context);
     let derived = derive_template_apply(
         &template,
         container_id,
@@ -535,7 +535,6 @@ fn template_operation_capture_paths(
                 .collect::<Vec<_>>(),
         );
     }
-    paths.extend(super::validate::plan_document_paths(&issues, config)?);
     paths.extend(template_document_parent_paths(&paths)?);
     paths.sort();
     paths.dedup();

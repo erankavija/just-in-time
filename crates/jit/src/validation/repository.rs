@@ -555,7 +555,7 @@ pub fn report(captured: &CapturedValidation<'_>, inputs: &ReportInputs) -> Valid
     let mut rule_pass_error = None;
     if rules_loaded {
         if let Some(issues) = issues {
-            match collect_rule_findings(read, issues, rules, &namespaces, config, inputs.now)
+            match collect_rule_findings(issues, rules, &namespaces, config, inputs.now)
                 .context("namespace-and-hierarchy validation pass")
             {
                 Ok(rule_findings) => findings.extend(rule_findings),
@@ -792,7 +792,6 @@ fn validate_integrity(
 }
 
 fn collect_rule_findings(
-    read: &ReadBytes<'_>,
     issues: &[Issue],
     rules: &RuleSet,
     namespaces: &crate::domain::LabelNamespaces,
@@ -822,14 +821,12 @@ fn collect_rule_findings(
         .filter(|rule| rule.scope == crate::declarations::rules::RuleScope::Graph)
         .collect();
     let hierarchy = crate::domain::type_taxonomy::HierarchyConfig::from_declarations(namespaces)?;
-    let plan_content = plan_content(read, issues, issues, &config.templates)?;
     let graph_findings = crate::validation::graph::evaluate_graph(
         &graph_rules,
         issues,
         &hierarchy,
         repo_format,
         now,
-        &plan_content,
     );
     reported.extend(graph_findings.iter().map(|finding| {
         let repo_wide = graph_rules.iter().any(|rule| {
@@ -962,34 +959,6 @@ fn collect_review_placeholder_findings(gates: &GateRegistry) -> Vec<ReportFindin
             ),
         )]
     }
-}
-
-/// Plan content of each container in `emit_for` with a linked plan document,
-/// resolving planning nodes over `all_issues`. An absent plan is omitted until
-/// its planning node is `done`, then it is an error.
-pub(crate) fn plan_content(
-    read: &ReadBytes<'_>,
-    all_issues: &[Issue],
-    emit_for: &[Issue],
-    templates: &crate::templates::TemplateRegistry,
-) -> Result<HashMap<IssueId, String>> {
-    let by_id = all_issues.iter().map(|issue| (&issue.id, issue)).collect();
-    emit_for
-        .iter()
-        .filter_map(|issue| {
-            crate::templates::plan_document_ref(issue, &by_id, templates).map(|plan| (issue, plan))
-        })
-        .map(|(issue, plan)| {
-            Ok(match read_text(read, &plan.path)? {
-                Some(text) => Some((issue.id.clone(), text)),
-                None if plan.planning_done => {
-                    return Err(anyhow!("required plan document '{}' is missing", plan.path))
-                }
-                None => None,
-            })
-        })
-        .filter_map(Result::transpose)
-        .collect()
 }
 
 fn collect_item_link_findings(

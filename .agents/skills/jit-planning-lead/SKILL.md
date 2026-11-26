@@ -10,13 +10,13 @@ description: >
 
 Paths in this skill are relative to its base directory; sibling skill paths start with `../<skill>/`.
 
-Deliver two linked artifacts for each breakable container `C`, inside the
+Deliver two artifacts for each breakable container `C`, inside the
 directory `jit doc dir <C>` resolves:
 
 - `plan.md`: shared design, decisions, risks, and a generated overview.
 - `breakdown.json`: the complete authoritative issue graph, directly consumable by `jit issue batch-create`.
 
-Planning is complete only when `P` and `B` are done, both artifacts are linked,
+Planning is complete only when `P` and `B` are done, both artifacts exist,
 every manifest issue/edge was created exactly, and every finest-tier issue is
 worker-sized. Never implement the planned work.
 
@@ -51,9 +51,9 @@ Read [interview-protocol.md](references/interview-protocol.md) when eliciting in
 End every dispatch prompt, including rework and ad-hoc prompts, with the return contract in `../jit-execution-lead/references/return-contract.md`.
 
 Dispatch the investigator with
-[investigator-prompt.md](references/investigator-prompt.md). It writes and links
-`investigation.md`, inside the directory `jit doc dir <C>` resolves, to
-`P`. Consumer and file inventories live there; the plan only cites them. Dispatch
+[investigator-prompt.md](references/investigator-prompt.md). It writes
+`investigation.md` inside the directory `jit doc dir <C>` resolves. Consumer
+and file inventories live there; the plan only cites them. Dispatch
 [researcher-prompt.md](references/researcher-prompt.md) only for external
 dependencies, real option selection, or unfamiliar architectural work.
 
@@ -80,7 +80,7 @@ scripts/breakdown_manifest.py render \
 jit issue batch-create --from-json "$DIR/breakdown.json" --dry-run --json
 ```
 
-Link both artifacts to `P`. The plan contains only outcome/criterion approach,
+The plan contains only outcome/criterion approach,
 named shared contracts, the generated overview, material risks, owner decisions,
 and investigation links. Never copy issue bodies, exhaustive inventories,
 acceptance criteria, DAG prose, or review history into it.
@@ -133,7 +133,7 @@ failure stop and escalate. On pass, mark `P` done and commit.
 
 ## 5. Instantiate and approve B
 
-Follow [breakdown.md](references/breakdown.md) for `C`. Bracketed work must consume the linked manifest
+Follow [breakdown.md](references/breakdown.md) for `C`. Bracketed work must consume `breakdown.json`
 directly; a Markdown-only plan is an actionable hard failure with no fallback or
 backfill. Plain breakdown analysis produces the same manifest before creation.
 

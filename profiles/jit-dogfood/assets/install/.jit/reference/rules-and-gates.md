@@ -12,5 +12,5 @@
 - **@/gate/code-review** — Code Review: Review issue-attributable implementation changes against repository policy and success criteria.
 - **@/gate/coverage-preview** — Coverage Preview: Evaluate the coverage-preview rule with the gated breakdown as its sole firing issue.
 - **@/gate/jit-validate** — Issue Validation: Run declarative validation for the gated issue.
-- **@/gate/plan-review** — Plan Review: External-review placeholder for the linked plan before implementation work fans out.
+- **@/gate/plan-review** — Plan Review: External-review placeholder for the plan before implementation work fans out.
 - **@/gate/repo-validate** — Repository Validation: Run structural and declarative validation for the whole repository.

@@ -288,7 +288,8 @@ dependencies onto whichever declared role that entry names.
 
 #### Node document fields
 
-A `[[template.nodes]]` entry's `doc` names the document the created node carries.
+A `[[template.nodes]]` entry's `doc` names a document path that the node's
+`description` and `labels` cite through `{doc}`; it records no document reference.
 The `{container.dir}` token inside `doc` interpolates to the repository-relative
 document directory the container owns
 ([Issue document directories](#issue-document-directories)), so

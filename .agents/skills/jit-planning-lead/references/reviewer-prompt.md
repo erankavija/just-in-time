@@ -1,10 +1,10 @@
 # Adversarial Plan Reviewer Prompt
 
-Review planning node `[P_ID]`, container `[C_ID]`, linked plan `[PLAN_PATH]`,
+Review planning node `[P_ID]`, container `[C_ID]`, plan `[PLAN_PATH]`,
 manifest `[MANIFEST_PATH]`, investigation, criteria, and prior gate history. Read
 the actual code and content standards. This is read-only.
 
-Fail when either artifact is missing/unlinked; a Markdown-only plan has no fallback.
+Fail when either artifact is missing or empty; a Markdown-only plan has no fallback.
 Run the canonical manifest validator with warnings denied, renderer `--check`, and
 `jit issue batch-create --from-json <manifest> --dry-run --json`. Any invalid
 manifest, incomplete source/contract coverage, native validation failure, or stale

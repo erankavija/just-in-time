@@ -14,8 +14,8 @@ issues.
 
 Qualified addresses (`@/…`) resolve with `jit item show`.
 
-Write `research.md` in the container's artifact directory and link it to the
-planning node. For each question give:
+Write `research.md` in the directory `jit doc dir <C>` resolves for the
+container. For each question give:
 
 - the question and the decision it blocks;
 - the options, each with evidence;

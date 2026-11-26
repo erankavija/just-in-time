@@ -458,7 +458,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
             .collect::<Vec<_>>();
         let mut result = BulkUpdateResult::new();
         result.matched = matched.clone();
-        let graph = CapturedGraphEvidence::capture(base.declarations()?, image, &issues, context)?;
+        let graph = CapturedGraphEvidence::new(base.declarations()?, context);
         let enforcement_mode = graph.declarations.config().enforcement_mode();
         let comparison = super::gate_check::EvidenceComparison::new(image, base.documents());
         let derivation = BulkDerivation {

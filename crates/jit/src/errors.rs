@@ -172,8 +172,8 @@ impl InvalidLabelPatternError {
 /// A generic "resource not found" failure carrying its user-facing message.
 ///
 /// This is the shared typed carrier for the long tail of lookup failures that do
-/// not warrant a bespoke type (document references, gate keys, plan documents,
-/// git paths, the `jit-server` binary, …). The structured storage resources keep
+/// not warrant a bespoke type (document references, gate keys, git paths,
+/// the `jit-server` binary, …). The structured storage resources keep
 /// their dedicated errors (e.g. [`crate::storage::IssueNotFoundError`]); this
 /// covers the rest. `Display` renders its message verbatim, and the CLI
 /// downcasts to it to classify the failure as a not-found condition

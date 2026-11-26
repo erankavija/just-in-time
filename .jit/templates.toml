@@ -37,7 +37,12 @@ role = "planning"
 type = "planning"
 gates = ["plan-review"]
 doc = "{container.dir}/plan.md"
-description = "Plan {container.title} ({container.short_id}) against every hard success criterion, write the concise design at {doc} and its authoritative sibling breakdown manifest, and link both to this planning issue."
+description = """
+Plan {container.title} ({container.short_id}): write the concise design at {doc} and the authoritative issue manifest `breakdown.json` beside it.
+
+## Success Criteria
+
+- [hard] REQ-01: {doc} and `breakdown.json` beside it exist, and every hard criterion of {container.short_id} is credited by at least one manifest entry."""
 labels = []
 depends_on = []
 
@@ -45,7 +50,12 @@ depends_on = []
 role = "breakdown"
 type = "breakdown"
 gates = ["coverage-preview", "breakdown-review"]
-description = "After the plan-review checkpoint passes, decompose the plan for {container.title} ({container.short_id}) into well-ordered implementation issues."
+description = """
+Decompose the plan for {container.title} ({container.short_id}) into the implementation issues `breakdown.json` in {container.dir} declares.
+
+## Success Criteria
+
+- [hard] REQ-01: Every entry of `breakdown.json` exists as exactly one issue with the entry's title, description, type, priority, labels, gates, and dependency edges."""
 labels = ["brackets:{container.short_id}"]
 depends_on = ["planning"]
 

@@ -1,8 +1,9 @@
 # Breakdown Review
 
 Adversarially compare the created breakdown with the authoritative JSON manifest.
-Find container `C` from the gated breakdown node's `brackets:` label, locate `P`
-and its linked plan/manifest, traverse the full implementation graph, and read
+Find container `C` from the gated breakdown node's `brackets:` label; the plan is
+`plan.md` and the manifest `breakdown.json`, both in the directory
+`jit doc dir <C>` resolves. Traverse the full implementation graph and read
 content standards. This is read-only.
 
 Fail a missing manifest; never reconstruct authority from Markdown. Run manifest

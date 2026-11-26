@@ -231,7 +231,7 @@ checkout:
 version = 1
 key = "plan-review"
 title = "Plan Review"
-description = "External-review placeholder for the linked plan before implementation work fans out."
+description = "External-review placeholder for the plan before implementation work fans out."
 stage = "postcheck"
 mode = "auto"
 priority = 100
@@ -326,7 +326,8 @@ This reads the `plan` template (the node types, gate names, doc location, and
 the `brackets:` label all come from `.jit/templates.toml`) and in one step:
 
 - creates the planning node `P` (`type:planning`), requires the `plan-review`
-  gate on it, and sets `P`'s plan-doc location from the template's `doc`;
+  gate on it, and names the plan document the template's `doc` resolves to in
+  `P`'s description;
 - creates the breakdown node `B` (`type:breakdown`, labelled `brackets:<C-short-id>`),
   requiring the `coverage-preview` and `breakdown-review` gates, depending on `P`;
 - wires the anchor edge `C → B` and **moves `C`'s pre-existing upstream

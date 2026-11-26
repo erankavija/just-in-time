@@ -5,8 +5,9 @@ the approved JSON manifest is authoritative; never reinterpret Markdown.
 
 ## 1. Discover the contract
 
-1. Run `jit recover` and `jit validate`. Read the parent, linked documents,
-   the store from `jit worktree info --field data_root`; read its `config.toml`,
+1. Run `jit recover` and `jit validate`. Read the parent and the documents in
+   the directory `jit doc dir <parent>` resolves. Get the store from
+   `jit worktree info --field data_root`; read its `config.toml`,
    `templates.toml`, gate registry/presets, rules, and
    `reference/content-standards.md`.
 2. A parent is bracketed only when a live template applies to its configured

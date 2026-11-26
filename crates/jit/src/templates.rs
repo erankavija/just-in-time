@@ -5,7 +5,7 @@
 use crate::document::content_parser_for;
 use crate::domain::identity::{GateKey, IssueId};
 use crate::domain::item::{index_items, ItemKind};
-use crate::domain::{ContentFormat, Issue, State};
+use crate::domain::{ContentFormat, Issue};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
@@ -374,7 +374,7 @@ pub struct TemplateNode {
     /// existence is checked at apply time.
     #[serde(default)]
     pub gates: Vec<GateKey>,
-    /// Plan-doc location template for the node, with `{...}` interpolation
+    /// Document path the node's `{doc}` token cites, with `{...}` interpolation
     /// tokens resolved at apply time; `{container.dir}` is the document
     /// directory the container owns (e.g. `"{container.dir}/plan.md"`).
     #[serde(default)]
@@ -606,20 +606,9 @@ impl GraphTemplate {
         self.node(roles.breakdown_role())
     }
 
-    /// The issue type carried by the planning node `P` (e.g. `"planning"`).
-    pub fn planning_type(&self, roles: &RoleBindings) -> Option<&str> {
-        self.planning_node(roles).map(|n| n.type_name.as_str())
-    }
-
     /// The issue type carried by the breakdown node `B` (e.g. `"breakdown"`).
     pub fn breakdown_type(&self, roles: &RoleBindings) -> Option<&str> {
         self.breakdown_node(roles).map(|n| n.type_name.as_str())
-    }
-
-    /// The planning node's doc-location template (e.g.
-    /// `"{container.dir}/plan.md"`), with `{...}` tokens resolved at apply time.
-    pub fn plan_doc_location(&self, roles: &RoleBindings) -> Option<&str> {
-        self.planning_node(roles).and_then(|n| n.doc.as_deref())
     }
 
     /// Validate one template's internal structure: unique roles/anchors, every
@@ -735,65 +724,6 @@ impl GraphTemplate {
                 roles: cycle.into_iter().map(str::to_string).collect(),
             })
     }
-}
-
-/// Find the planning dependency of a breakdown node carrying the template-declared
-/// container label. `by_id` must cover the whole repository, even for scoped validation.
-fn find_planning_node<'a>(
-    container: &Issue,
-    template: &GraphTemplate,
-    roles: &RoleBindings,
-    by_id: &HashMap<&IssueId, &'a Issue>,
-) -> Option<&'a Issue> {
-    let planning_type = template.planning_type(roles)?;
-    let bracket_label = declared_container_label(template, roles, container).ok()?;
-    let planning_type_label = crate::labels::type_label(planning_type);
-
-    by_id
-        .values()
-        .filter(|b| b.labels.contains(&bracket_label))
-        .find_map(|b| {
-            b.dependencies.iter().find_map(|dep_id| {
-                by_id
-                    .get(dep_id)
-                    .copied()
-                    .filter(|p| p.labels.contains(&planning_type_label))
-            })
-        })
-}
-
-/// Linked plan documents remain authoritative when moved or archived.
-const PLAN_DOC_LABEL: &str = "plan";
-
-/// A breakable container's linked plan document.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct PlanDocumentRef {
-    /// Repository-relative path.
-    pub(crate) path: String,
-    /// Whether the planning node is `done`, which makes an absent plan an error.
-    pub(crate) planning_done: bool,
-}
-
-/// The `plan`-labelled document of `container`'s planning node, when its template
-/// declares a plan-document location; `None` for an inline plan. `by_id` must
-/// cover the whole repository.
-pub(crate) fn plan_document_ref(
-    container: &Issue,
-    by_id: &HashMap<&IssueId, &Issue>,
-    templates: &TemplateRegistry,
-) -> Option<PlanDocumentRef> {
-    let template = crate::labels::type_label_value(&container.labels)
-        .and_then(|container_type| templates.template_for_container(container_type))
-        .filter(|template| template.plan_doc_location(&templates.roles).is_some())?;
-    let planning = find_planning_node(container, template, &templates.roles, by_id)?;
-    planning
-        .documents
-        .iter()
-        .find(|d| d.label.as_deref() == Some(PLAN_DOC_LABEL))
-        .map(|d| PlanDocumentRef {
-            path: d.path.clone(),
-            planning_done: planning.state == State::Done,
-        })
 }
 
 /// Fixed template-token substitution shared by container lookup and node expansion.
@@ -978,88 +908,6 @@ mod tests {
                 "{error}"
             );
         }
-    }
-
-    /// An epic bracketed by a template whose planning node declares a plan
-    /// location, with its planning and breakdown nodes.
-    fn bracket_fixture() -> (TemplateRegistry, Issue, Issue, Issue) {
-        let template_toml = r#"
-[[template]]
-name = "custom-plan"
-applies_to = ["epic"]
-[[template.nodes]]
-role = "planning"
-type = "planning"
-doc = "plans/{container.short_id}.md"
-[[template.nodes]]
-role = "breakdown"
-type = "breakdown"
-labels = ["scaffold:{container.short_id}"]
-depends_on = ["planning"]
-"#;
-        let registry = TemplateRegistry::from_toml_str(template_toml, &[] as &[&str]).unwrap();
-
-        let mut container =
-            crate::test_utils::fixture_issue("container".to_string(), String::new());
-        container.id = crate::test_utils::issue_id(0xcd81_56d8_b74a_832a_9736_5c98_69cf_16b3);
-        container.labels = vec!["type:epic".to_string()];
-
-        let mut planning = crate::test_utils::fixture_issue("planning".to_string(), String::new());
-        planning.id = crate::test_utils::issue_id(0xb4cb_51e2_ab13_a142_2f78_4c62_d893_6a00);
-        planning.labels = vec!["type:planning".to_string()];
-
-        let mut breakdown =
-            crate::test_utils::fixture_issue("breakdown".to_string(), String::new());
-        breakdown.id = crate::test_utils::issue_id(0x3573_5a7e_98c3_97b9_ba56_46af_e8f2_0edc);
-        breakdown.labels = vec![
-            "type:breakdown".to_string(),
-            format!("scaffold:{}", container.short_id()),
-        ];
-        breakdown.dependencies = vec![planning.id.clone()];
-        (registry, container, planning, breakdown)
-    }
-
-    #[test]
-    fn test_find_planning_node_resolves_template_declared_container_label() {
-        let (registry, container, planning, breakdown) = bracket_fixture();
-        let template = registry.get("custom-plan").unwrap();
-        let by_id = HashMap::from([(&planning.id, &planning), (&breakdown.id, &breakdown)]);
-
-        let resolved = find_planning_node(&container, template, &registry.roles, &by_id).unwrap();
-
-        assert_eq!(resolved.id, planning.id);
-    }
-
-    #[test]
-    fn test_plan_document_ref_follows_planning_node_plan_link_and_state() {
-        let (registry, container, planning, breakdown) = bracket_fixture();
-        let resolve = |planning: &Issue| {
-            let by_id = HashMap::from([(&planning.id, planning), (&breakdown.id, &breakdown)]);
-            plan_document_ref(&container, &by_id, &registry)
-        };
-
-        assert_eq!(resolve(&planning), None, "an inline plan has no reference");
-
-        let relinked = Issue {
-            documents: vec![crate::domain::DocumentReference {
-                label: Some(PLAN_DOC_LABEL.to_string()),
-                ..crate::test_utils::document_reference("archive/moved-plan.md")
-            }],
-            ..planning.clone()
-        };
-        assert_eq!(
-            resolve(&relinked),
-            Some(PlanDocumentRef {
-                path: "archive/moved-plan.md".to_string(),
-                planning_done: false,
-            })
-        );
-
-        let done = Issue {
-            state: State::Done,
-            ..relinked
-        };
-        assert!(resolve(&done).is_some_and(|plan| plan.planning_done));
     }
 
     /// Resolve `[item_kinds]` declarations authored as TOML.
@@ -1785,12 +1633,7 @@ applies_to = ["epic"]
         let plan = reg.get("plan").unwrap();
         assert_eq!(plan.planning_node(&reg.roles).unwrap().role, "spec");
         assert_eq!(plan.breakdown_node(&reg.roles).unwrap().role, "split");
-        assert_eq!(plan.planning_type(&reg.roles), Some("planning"));
         assert_eq!(plan.breakdown_type(&reg.roles), Some("breakdown"));
-        assert_eq!(
-            plan.plan_doc_location(&reg.roles),
-            Some("dev/{container.id}.md")
-        );
 
         // With the DEFAULT bindings, the same template exposes no bracket nodes.
         let defaults = RoleBindings::default();
@@ -1867,12 +1710,7 @@ applies_to = ["epic"]
     fn test_accessors_derive_bracket_vocabulary_for_epic() {
         let reg = TemplateRegistry::from_toml_str(plan_template_toml(), &HIERARCHY).unwrap();
         let t = reg.template_for_container("epic").unwrap();
-        assert_eq!(t.planning_type(&reg.roles), Some("planning"));
         assert_eq!(t.breakdown_type(&reg.roles), Some("breakdown"));
-        assert_eq!(
-            t.plan_doc_location(&reg.roles),
-            Some("dev/active/{container.id}-plan.md")
-        );
         assert_eq!(reg.breakable_types(), vec!["epic".to_string()]);
     }
 
