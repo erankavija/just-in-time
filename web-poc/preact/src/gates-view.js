@@ -5,7 +5,7 @@
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import htm from 'htm';
-import { loadGateRuns } from '../shared/api.js';
+import { errorText, loadGateRuns } from '../shared/api.js';
 import { gateRows, latestRun } from '../shared/gates.js';
 import { formatTime } from '../shared/time.js';
 
@@ -15,18 +15,18 @@ const html = htm.bind(h);
 
 /** @param {{rec: import('../shared/time.js').IssueRecord, api: string}} props */
 export function Gates({ rec, api }) {
-  const [runs, setRuns] = useState(/** @type {GateRun[] | 'loading' | 'error' | null} */ (null));
+  const [runs, setRuns] = useState(/** @type {GateRun[] | 'loading' | {error: string} | null} */ (null));
   const rows = gateRows(rec);
   if (!rows.length) return null;
   const load = () => {
     if (runs !== null) return;
     setRuns('loading');
-    loadGateRuns(api, rec.id).then(setRuns, () => setRuns('error'));
+    loadGateRuns(api, rec.id).then(setRuns, (e) => setRuns({ error: errorText(e) }));
   };
   /** @param {string} key */
   const run = (key) => {
     if (runs === null || runs === 'loading') return html`<div class="muted">Loading…</div>`;
-    if (runs === 'error') return html`<div class="muted">Could not load the gate runs.</div>`;
+    if (!Array.isArray(runs)) return html`<div class="muted">Could not load the gate runs: ${runs.error}</div>`;
     const r = latestRun(runs, key);
     if (!r) return html`<div class="muted">No run recorded.</div>`;
     return html`<div class="gate-run">

@@ -19,10 +19,29 @@ import { firstAdded } from './doclist.js';
  * @property {number} loadedAt
  */
 
+/** A failed API read: its status, and the server's `{error: {code, message}}` when the body carries one. */
+export class ApiError extends Error {
+  /** @param {number} status @param {string|null} code @param {string} message */
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** The error a failed response describes. @param {Response} response */
+export async function failure(response) {
+  const body = await response.json().catch(() => null);
+  return new ApiError(response.status, body?.error?.code ?? null, body?.error?.message ?? `HTTP ${response.status}`);
+}
+
+/** A failure as one line of text. @param {unknown} e */
+export const errorText = (e) => (e instanceof Error ? e.message : String(e));
+
 /** @param {string} url */
 async function getJson(url) {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  if (!response.ok) throw await failure(response);
   return response.json();
 }
 

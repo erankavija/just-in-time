@@ -48,8 +48,10 @@ export const isTextual = (type) => /^text\/|json|xml|javascript|toml|yaml|csv|ma
 
 /**
  * The body as text when its content type says text or it decodes as UTF-8
- * without NUL bytes; null for binary content. The server labels some text
- * formats (`.jsonl`) `application/octet-stream`.
+ * without NUL bytes; null for binary content. The server types files by
+ * extension, so shell scripts, extensionless files, and formats it does not
+ * know (`.lean`, `.sage`, `.patch`) arrive as `application/x-sh` or
+ * `application/octet-stream`.
  * @param {string} type
  * @param {ArrayBuffer} bytes
  */

@@ -5,7 +5,7 @@
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
-import { loadItems, loadProject } from '../shared/api.js';
+import { errorText, loadItems, loadProject } from '../shared/api.js';
 import { capItems, defaultKind, hierarchyLevels, listsAll, orderKinds } from '../shared/project.js';
 import { CopyButton } from './copy-button.js';
 
@@ -42,7 +42,7 @@ export function ItemRow({ item, update }) {
 /** @param {{params: Params, update: (p: Partial<Params>) => void, snapshot: import('../shared/api.js').Snapshot}} props */
 export function ProjectView({ params, update, snapshot }) {
   const project = useProject(params.api);
-  const [items, setItems] = useState(/** @type {{count: number, items: Item[]}|'loading'|'error'|null} */ (null));
+  const [items, setItems] = useState(/** @type {{count: number, items: Item[]}|'loading'|{error: string}|null} */ (null));
   const kinds = project && project !== 'error' ? orderKinds(project.kinds) : [];
   const tab = params.kind ?? defaultKind(kinds) ?? 'hierarchy';
   const kind = kinds.find((k) => k.name === tab);
@@ -50,7 +50,7 @@ export function ProjectView({ params, update, snapshot }) {
   useEffect(() => {
     if (!kind || !fetches) return setItems(null);
     setItems('loading');
-    loadItems(params.api, kind.name, params.q).then(setItems, () => setItems('error'));
+    loadItems(params.api, kind.name, params.q).then(setItems, (e) => setItems({ error: errorText(e) }));
   }, [kind?.name, params.q, params.api]);
   if (project === null) return html`<div class="message loading">Loading…</div>`;
   if (project === 'error') return html`<div class="message">Could not load the project configuration.</div>`;
@@ -59,7 +59,7 @@ export function ProjectView({ params, update, snapshot }) {
     e.preventDefault();
     update({ q: String(new FormData(/** @type {HTMLFormElement} */ (e.currentTarget)).get('q') ?? '').trim() });
   };
-  const list = items && typeof items === 'object' ? capItems(items.items) : null;
+  const list = items && typeof items === 'object' && 'items' in items ? capItems(items.items) : null;
   return html`<div class="project detail">
     <nav class="tabs wrap">${tabs.map(([t, label]) => html`<a key=${t} class=${tab === t ? 'on' : ''}
       onClick=${() => update({ kind: t, q: '' })}>${label}</a>`)}</nav>
@@ -69,7 +69,7 @@ export function ProjectView({ params, update, snapshot }) {
         <button type="submit">Search</button></form></div>
       ${!fetches && html`<p class="muted">Issue-scoped items are many; search for one, or open it from its issue.</p>`}
       ${items === 'loading' && html`<p class="muted loading">Loading…</p>`}
-      ${items === 'error' && html`<p class="muted">Could not load the items.</p>`}
+      ${items && typeof items === 'object' && 'error' in items && html`<p class="muted">Could not load the items: ${items.error}</p>`}
       ${list && html`<p class="muted">${list.total} item${list.total === 1 ? '' : 's'}${list.total > list.shown.length ? `, first ${list.shown.length} shown` : ''}</p>
         ${list.shown.map((i) => html`<${ItemRow} key=${i.qualified_id} item=${i} update=${update} />`)}`}`}
     ${tab === 'hierarchy' && html`<table class="ref"><thead><tr><th>Level</th><th>Types</th></tr></thead><tbody>

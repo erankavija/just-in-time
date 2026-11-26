@@ -5,7 +5,7 @@
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
-import { loadItems, showItem } from '../shared/api.js';
+import { ApiError, errorText, loadItems, showItem } from '../shared/api.js';
 import { capItems, gateFor, linkingIssues, requiredBy } from '../shared/project.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
@@ -29,12 +29,14 @@ const IssueLink = ({ issue, update, children }) => html`<a class="mono link" hre
 /** @param {{params: Params, update: Update, snapshot: import('../shared/api.js').Snapshot}} props */
 export function ItemView({ params, update, snapshot }) {
   const project = useProject(params.api);
-  const [shown, setShown] = useState(/** @type {Awaited<ReturnType<typeof showItem>>|'error'|null} */ (null));
+  const [shown, setShown] = useState(/** @type {Awaited<ReturnType<typeof showItem>>|{error: string, status: number}|null} */ (null));
   useEffect(() => {
     setShown(null);
-    if (params.id) showItem(params.api, params.id).then(setShown, () => setShown('error'));
+    if (params.id) showItem(params.api, params.id).then(setShown, (e) => setShown({ error: errorText(e), status: e instanceof ApiError ? e.status : 0 }));
   }, [params.id, params.api]);
-  if (shown === 'error' || !params.id) return html`<div class="message">No item ${params.id ?? ''}.</div>`;
+  if (!params.id) return html`<div class="message">No item.</div>`;
+  if (shown && 'error' in shown) return html`<div class="message">${shown.status === 400 ? 'Not an item address' : 'No item'}: <span class="mono">${params.id}</span>
+    <div class="muted">${shown.error}</div></div>`;
   if (!shown || !project) return html`<div class="message loading">Loading…</div>`;
   const { item } = shown;
   const kinds = project === 'error' ? [] : project.kinds;
@@ -72,16 +74,16 @@ export function ItemView({ params, update, snapshot }) {
 
 /** The items an issue declares, read when the section is first opened. @param {{shortId: string, api: string, update: Update}} props */
 export function IssueItems({ shortId, api, update }) {
-  const [items, setItems] = useState(/** @type {Item[]|'loading'|'error'|null} */ (null));
+  const [items, setItems] = useState(/** @type {Item[]|'loading'|{error: string}|null} */ (null));
   const load = () => {
     if (items !== null) return;
     setItems('loading');
-    loadItems(api, '', shortId).then((r) => setItems(r.items.filter((i) => i.scope === shortId)), () => setItems('error'));
+    loadItems(api, '', shortId).then((r) => setItems(r.items.filter((i) => i.scope === shortId)), (e) => setItems({ error: errorText(e) }));
   };
   return html`<details class="items" onToggle=${(/** @type {Event} */ e) => /** @type {HTMLDetailsElement} */ (e.currentTarget).open && load()}>
     <summary>Declared items${Array.isArray(items) ? ` · ${items.length}` : ''}</summary>
     ${items === 'loading' && html`<div class="muted">Loading…</div>`}
-    ${items === 'error' && html`<div class="muted">Could not load the items.</div>`}
+    ${items && typeof items === 'object' && 'error' in items && html`<div class="muted">Could not load the items: ${items.error}</div>`}
     ${Array.isArray(items) && items.length === 0 && html`<div class="muted">This issue declares no items.</div>`}
     ${Array.isArray(items) && items.map((i) => html`<${ItemRow} key=${i.qualified_id} item=${i} update=${update} />`)}
   </details>`;

@@ -7,6 +7,7 @@ import { h } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
 import { findIssue } from '../shared/container.js';
+import { failure } from '../shared/api.js';
 import { decodeText, docAddress, pickRenderer, rawUrl, repoRawUrl } from '../shared/documents.js';
 import { folderOf } from '../shared/links.js';
 import { CopyButton } from './copy-button.js';
@@ -33,7 +34,7 @@ export function DocView({ snapshot, params, update }) {
     if (!url || spec?.binary) return;
     fetch(url)
       .then(async (r) => {
-        if (!r.ok) throw new Error(r.status === 404 ? 'not found' : `HTTP ${r.status}`);
+        if (!r.ok) throw r.status === 404 ? new Error('not found') : await failure(r);
         const text = decodeText(r.headers.get('content-type') ?? '', await r.arrayBuffer());
         setBody({ url, binary: text === null, text: text ?? '' });
       })

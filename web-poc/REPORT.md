@@ -296,6 +296,12 @@ a view or a renderer.
     store required `git init` around it.
 11. **The change stream reports the server's own reads** (known, see the
     draft). The PoC loads once and offers **Refresh**.
+12. **Failures carried no error body** before 3a0f1a15a. Every route now
+    answers a failure with `{"error": {code, message}}`. The PoC reads it in
+    one place (`failure` in `shared/api.js`), and shows the server's
+    message where it showed a bare failure: gate runs, the item page, item
+    lists, documents and repository files, and the snapshot load. The PoC had
+    no special case for empty 500 bodies to remove.
 
 ## Phone and foldable layout (Preact stack)
 
@@ -537,12 +543,14 @@ The owner chose to bundle for release and keep the 60 KB bound.
   page without the import map, linking the two files. The build fails if the
   page changes shape so that the rewrite misses.
 - **No source changed.** Runtime dependencies stay at 2.
-- **Content-hashed names.** jit-server sends no `Cache-Control`, so browsers
+- **Content-hashed names.** jit-server sent no `Cache-Control`, so browsers
   kept a stale bundle until a forced reload. The build now names the bundle
   `app.<hash>.js` and `app.<hash>.css`, with the first 10 hex digits of each
   file's SHA-256, and `dist/index.html` references those names. KaTeX lives
-  under `dist/katex/<version>/` with a hashed module. `index.html` itself
-  still needs a no-cache header from the server; that is jit-steward's change.
+  under `dist/katex/<version>/` with a hashed module. Since 3a0f1a15a,
+  `--web-dir` serves every file with `Cache-Control: no-cache`, so
+  `index.html` revalidates; the hashed names keep a changed bundle from
+  meeting an old cache entry.
 
 | Shipped from `dist/` | Files | Bytes | Gzip |
 |---|---|---|---|
@@ -582,8 +590,11 @@ Gaps in the core, recorded and left unfixed:
   text is `#[serde(skip)]`, and a registry entry's other fields (an
   invariant's own kind or its enforcer) are dropped. `links` survives only for
   registry kinds that declare `link-fields`.
-- **A malformed address is a server error.** `jit item show @/nope` fails with
-  `GENERIC_ERROR`, so the route answers 500 instead of 400.
+- **A malformed address was a server error.** `jit item show @/nope` failed
+  with `GENERIC_ERROR`, so the route answered 500 instead of 400. Fixed on
+  main (3a0f1a15a): it answers 400 `INVALID_ARGUMENT`, and another project's
+  address answers 404 `ITEM_NOT_FOUND`. The item page shows the server's
+  message under "Not an item address" or "No item".
 - **No read lists the issues that link to an item.** The viewer derives them
   from labels in the snapshot (see the Project screen below), which is
   tracker semantics in the viewer (`@/inv/one-computation`).
@@ -715,11 +726,14 @@ Three new entries in the renderer table share one collapsible-tree component,
 
 Two findings:
 
-- **The server labels `.jsonl` `application/octet-stream`.** The document
-  view used to offer such a file as a download. It now reads any body that
-  decodes as UTF-8 without NUL bytes as text (`decodeText` in
-  `shared/documents.js`). Fixing the server's type table would be a
-  one-line change, left out here.
+- **The server labeled `.jsonl` `application/octet-stream`.** The document
+  view used to offer such a file as a download, so it began reading any body
+  that decodes as UTF-8 without NUL bytes as text (`decodeText` in
+  `shared/documents.js`). Fixed on main (3a0f1a15a): `.jsonl` is
+  `application/jsonl`. The sniffing stays, because the server types files by
+  extension. 73 documents here and 16 in gf2 are text that arrives as
+  `application/x-sh` or `application/octet-stream`: shell scripts,
+  extensionless files, `.lean`, `.sage`, `.g`, and `.patch`.
 - **The one `.jsonl` document in this repository is not JSON Lines.** It holds
   pretty-printed objects spread over many lines, so it renders as text under
   the notice.
