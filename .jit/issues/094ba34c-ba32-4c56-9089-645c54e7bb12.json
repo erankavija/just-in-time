@@ -1,0 +1,24 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-26T23:47:03.106788145Z",
+  "dependencies": [],
+  "description": "Each planning rule (terminal sizing, the validation command sequence, contract modes) is stated in one place that the skill and review prompts cite.\n\n## Background\n\nThe terminal sizing rule appears in the jit-planning-lead skill's `SKILL.md`, `references/breakdown.md`, `references/synthesizer-prompt.md`, `references/breakdown-analysis-prompt.md`, `references/reviewer-prompt.md`, and both planning gate prompts. The validation command block and the contract-mode rule are repeated the same way, so a change to one copy leaves the others stale.\n\n## Success Criteria\n\n- [hard] REQ-01: The terminal sizing rule, the validation command sequence, and the contract-mode rule each have one authoritative text.\n- [hard] REQ-02: Every other skill file and gate prompt that applies one of these rules cites that text instead of restating it.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-26T23:47:03.106788145Z",
+  "gates_required": [
+    "doc-review",
+    "package-drift"
+  ],
+  "gates_status": {},
+  "id": "094ba34c-ba32-4c56-9089-645c54e7bb12",
+  "labels": [
+    "milestone:v1.0",
+    "component:docs",
+    "type:enhancement"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "State each planning rule once and cite it from skill and gate prompts",
+  "updated_at": "2026-11-26T23:47:03.106788145Z"
+}

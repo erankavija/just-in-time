@@ -1,0 +1,25 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-26T23:47:02.877840738Z",
+  "dependencies": [],
+  "description": "The breakdown manifest validator derives its coverage universe from the container and the plan, so a lead passes no per-criterion flags.\n\n## Background\n\n`scripts/breakdown_manifest.py validate` takes the criterion, decision, contract, and investigation-section universe as repeated `--known-source`, `--required-source`, and `--required-criterion` flags. In one observed adopter run a single validation needed about 80 flags, which the lead saved to a file to reuse. The container's hard criteria are recorded on the container; contracts and decisions are recorded in the plan.\n\n## Success Criteria\n\n- [hard] REQ-01: Given a manifest and its plan, validation resolves the container and requires coverage of every container hard criterion and every plan decision and contract without flags naming them.\n- [hard] REQ-02: Flags remain only for sources outside the container and plan, and adding one extends the derived universe without replacing it.\n- [hard] REQ-03: A manifest that leaves a derived criterion, decision, or contract uncovered fails, naming the missing item.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-26T23:47:02.877840738Z",
+  "gates_required": [
+    "manifest-tool-test",
+    "code-review",
+    "package-drift"
+  ],
+  "gates_status": {},
+  "id": "284936f1-4129-4744-823b-443efa6c81b2",
+  "labels": [
+    "milestone:v1.0",
+    "component:tooling",
+    "type:enhancement"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Manifest validation derives its coverage universe from the container and plan",
+  "updated_at": "2026-11-26T23:47:02.877840738Z"
+}

@@ -1,0 +1,25 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-26T23:47:02.649608885Z",
+  "dependencies": [],
+  "description": "Instantiating a reviewed breakdown manifest is one deterministic command that creates the issues, wires the bracket spine, re-homes recorded external dependencies, and verifies fidelity.\n\n## Background\n\nAfter `jit issue batch-create`, a planning lead computes manifest sources and sinks by hand, adds the spine edges with separate dependency commands, and writes its own script to compare stored issues with the manifest. The breakdown-review gate then spends an AI review on fidelity that a comparison decides exactly. In one observed adopter run the AI review took four minutes and found no fidelity defect. Every past breakdown-review failure in that adopter's history was drift from hand edits after creation. Removing the hand steps removes that failure class, the skill's `references/breakdown.md` and `references/bracket-spine.md` procedures, and the fidelity part of the AI review.\n\n## Success Criteria\n\n- [hard] REQ-01: One command takes a manifest and a breakdown node and creates every entry, the intra-manifest edges, the edges from manifest sources to the breakdown node, and the container's edges to manifest sinks, all-or-nothing.\n- [hard] REQ-02: The same command re-homes the container's recorded upstream dependencies as the manifest declares, and removes the container's direct edge to the breakdown node.\n- [hard] REQ-03: A fidelity check reports every difference between the manifest and the stored issues and edges (title, description, type, priority, labels, gates, slug, dependencies), and reports none for a graph the command created unchanged.\n- [hard] REQ-04: The planning skill instructs no hand wiring or hand comparison, and the breakdown review prompt leaves fidelity to the deterministic check.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-26T23:47:02.649608885Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "doc-review"
+  ],
+  "gates_status": {},
+  "id": "7f13143f-ccc2-4721-bc4e-8752d535866c",
+  "labels": [
+    "milestone:v1.0",
+    "component:cli",
+    "type:enhancement"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Instantiate a breakdown manifest with one deterministic command",
+  "updated_at": "2026-11-26T23:47:02.649608885Z"
+}
