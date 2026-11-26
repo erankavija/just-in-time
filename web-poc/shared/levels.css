@@ -21,7 +21,7 @@
 /* The toolbar legend: level → tone, types, and icons. */
 .levels { position: relative; }
 .levels > summary { cursor: pointer; border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; list-style: none; }
-.legend-pop { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; width: max-content; max-width: min(360px, 90vw);
+.legend-pop { position: fixed; z-index: 5; width: max-content; max-width: min(360px, 90vw);
   display: grid; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
 .lrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .lrow .swatch { width: 28px; height: 14px; border-radius: 3px; border: 1px solid var(--border); background: var(--card)

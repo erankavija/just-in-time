@@ -9,11 +9,21 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
 .bar label { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 .bar select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
-.bar h1 { font-size: 14px; margin: 0; font-weight: 600; }
+.bar h1 { font-size: 14px; margin: 0; font-weight: 600; white-space: nowrap; }
 .muted { color: var(--muted); }
 .bar select, .bar button { background: var(--card); color: var(--text); border: 1px solid var(--line);
   border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; border-color: var(--border); }
 .chip { border: 1px solid var(--border); border-radius: 10px; padding: 1px 8px; cursor: pointer; }
+/* The Preact bar is one line: what does not fit scrolls sideways in the strip; low-frequency controls sit in the menu. */
+.bar.one { flex-wrap: nowrap; }
+.bar .strip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px 12px; overflow-x: auto; scrollbar-width: thin; align-self: stretch; }
+.bar .strip > * { flex: none; }
+.bar .strip select { max-width: 16em; }
+.menu { position: relative; flex: none; }
+.menu > summary { list-style: none; cursor: pointer; border: 1px solid var(--border); border-radius: 4px; padding: 3px 10px; }
+@media (pointer: coarse) { .menu > summary { min-height: 36px; display: flex; align-items: center; } }
+.menu-pop { position: absolute; z-index: 6; right: 0; top: calc(100% + 4px); display: grid; gap: 8px; padding: 10px;
+  min-width: 180px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
 .spacer { flex: 1; }
 .canvas { flex: 1; position: relative; overflow: auto; padding: 16px; min-height: 0; }
 .stage { position: absolute; left: 16px; top: 16px; transform-origin: 0 0; }

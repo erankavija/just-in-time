@@ -3,7 +3,8 @@
 // and with every group open, where each level's roll-ups must start at one x
 // below their titles) and Overview tab, a
 // graph selection, the Feed (its last row reachable; on phones its closed
-// filter bar at most one line, 52 px with padding), a graph with a group and its largest sub-group expanded
+// filter bar at most one line, 52 px with padding), the toolbar one line in
+// every view (the nested graph brings its expand chips), a graph with a group and its largest sub-group expanded
 // at the default, smallest, and largest fonts (each node wholly inside or
 // outside each frame, no card type cut), an issue page, an issue with typeset math, a markdown and a
 // JSON document, that JSON file as a repository file, the Project
@@ -187,7 +188,7 @@ for (const theme of /** @type {const} */ (['dark', 'light'])) for (const [width,
         const box = /** @type {Element} */ (graphMain).getBoundingClientRect();
         return x.left < box.left - 0.5 || x.right > Math.min(box.right, innerWidth) + 0.5 || x.top < box.top - 0.5 || x.bottom > Math.min(box.bottom, innerHeight) + 0.5;
       }).length;
-      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x, .levels > summary, .feed .filters select, .feed .filters input, .feed .types > summary, .feed .older, .feed .fbar button, .types-pop button')].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().height);
+      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x, .levels > summary, .feed .filters select, .feed .filters input, .feed .types > summary, .feed .older, .feed .fbar button, .types-pop button, .menu > summary')].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
         headerInside: [...document.querySelectorAll('.bar > *')].every(inside),
@@ -201,6 +202,7 @@ for (const theme of /** @type {const} */ (['dark', 'light'])) for (const [width,
         // Each Feed row's detail line starts at its title's x (1 px tolerance).
         feedMisaligned: [...document.querySelectorAll('.frow')].filter((r) => r.querySelector('.fsub')?.textContent &&
           Math.abs(/** @type {Element} */ (r.querySelector('.title')).getBoundingClientRect().left - /** @type {Element} */ (r.querySelector('.fsub')).getBoundingClientRect().left) > 1 && innerWidth >= 900).length,
+        barPx: Math.round(/** @type {Element} */ (document.querySelector('.bar')).getBoundingClientRect().height),
         feedFiltersPx: document.querySelector('.feed .filters') ? Math.round(document.querySelector('.feed .filters').getBoundingClientRect().height) : null,
         frames: boxes.length,
         straddling,
@@ -246,7 +248,8 @@ for (const theme of /** @type {const} */ (['dark', 'light'])) for (const [width,
     }, [LAST_ROW[view], SCROLLERS, openIds]);
     if (view.startsWith('nested')) result.rankKept = await rankKept(tab, query);
     const scroller = result.scrollerGapPx === null || Math.abs(result.scrollerGapPx) <= 1;
-    const ok = scroller && result.feedMisaligned === 0 && (desktop
+    // The toolbar is one line: 52 px at most with its padding, chips and all.
+    const ok = scroller && result.feedMisaligned === 0 && result.barPx <= 52 && (desktop
       ? result.pageOverflowPx <= 0 && result.reach !== false && result.sidsCut === 0 && result.closersOut === 0 &&
         result.groupsOfOne === 0 && result.countsCut === 0 && result.typesCut === 0 && result.straddling === 0 && result.rankKept !== false
       : result.reach !== false &&

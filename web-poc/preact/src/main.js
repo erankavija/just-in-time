@@ -13,6 +13,7 @@ import { readParams, writeParams } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
 import { prepareTimeline } from '../shared/timeline.js';
 import { ContainerView } from './container-view.js';
+import { BarMenu } from './bar-menu.js';
 import { DocView } from './doc-view.js';
 import { FeedView } from './feed-view.js';
 import { GraphView } from './graph-view.js';
@@ -21,7 +22,6 @@ import { ItemView } from './item-view.js';
 import { Legend } from './legend-view.js';
 import { LinkContext } from './markdown-view.js';
 import { ProjectView } from './project-view.js';
-import { ThemeToggle } from './theme-view.js';
 import { TimelineView } from './timeline-view.js';
 
 const html = htm.bind(h);
@@ -85,17 +85,16 @@ function App() {
     }}>${label}</a>`;
   return html`
     <div class="app">
-      <div class="bar">
+      <div class="bar one">
+        <div class="strip">
         <h1>${snapshot.project}</h1>
         <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}${tab('feed', 'Feed')}${tab('project', 'Project')}</nav>
         ${graph && html`<span class="muted">${graph.work.issues.length} open · ${graph.scene.mode}</span>`}
         ${grouping && grouping.levels.length > 0 && html`<${LevelSelect} view=${grouping} update=${update} />`}
         ${graph && html`<${Legend} tones=${graph.tones} />`}
         ${graph?.scene.frames.map((f) => html`<button type="button" key=${f.key} class="chip" onClick=${() => update(cardRoute.collapse(frameKeys(graph.scene, f.key), params.expanded))}>${chipLabel(f.key)} ×</button>`)}
-        <span class="spacer"></span>
-        <span class="muted">${snapshot.issues.length} issues</span>
-        <${ThemeToggle} />
-        <button type="button" onClick=${refresh}>Refresh</button>
+        </div>
+        <${BarMenu} count=${snapshot.issues.length} refresh=${refresh} />
       </div>
       <${LinkContext.Provider} value=${{ base: '', issueId: null, documents, api: params.api, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) }}>
       <div class="canvas" ref=${canvas}>

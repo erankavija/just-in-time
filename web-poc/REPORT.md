@@ -198,9 +198,9 @@ stack. The rebuild keeps the test and its numbers.
 |---|---|---|
 | Runtime dependencies, transitive (on-demand renderers excluded) | ≤ 2 | 2 |
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 99 |
-| Lines in the app shell | ≤ 160 | 116 |
-| Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 149 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 41.8 KB |
+| Lines in the app shell | ≤ 160 | 115 |
+| Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 152 |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 42.2 KB |
 | On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
@@ -1478,6 +1478,35 @@ done once.
 
 My Levels legend had reused the `.legend` class of the TS stack's timeline
 legend; it is now `.levels`.
+
+## One-line toolbar (Preact stack)
+
+With three expand chips on gf2's graph at 1148 px, plus the theme menu, the
+toolbar wrapped and Refresh dropped to a second line. The owner approved
+keeping it to one line at every width:
+
+- The project name, tabs, view summary, Group by, Levels, and the expand
+  chips sit in one strip that scrolls sideways when it does not fit. It
+  scrolls on phones, and on the desktop only with many chips. Group by is
+  capped at 16 em.
+- The issue count, the theme menu, and Refresh moved into a ⋯ menu at the
+  right (`bar-menu.js`), which closes on a tap outside it.
+- The Levels popover is now fixed under its button, because the scrolling
+  strip would otherwise clip it.
+
+On phones the tabs, Group by, and Levels are reached by scrolling the strip;
+a 360 px bar has no room for all of them at once.
+
+Measured on gf2 with the three chips, at widths from 360 to 1440 px:
+
+- the bar is 44 px tall on the desktop and 49 px on phones;
+- the page never scrolls sideways;
+- the Levels popover and the menu stay inside the window.
+
+`responsive.mjs` now checks every view, in both themes, for a toolbar at most
+52 px tall, one line with its padding; the nested-graph cases bring their
+chips. The menu button is in the tap check. The release bundle ships 42.2 KB
+gzip.
 
 ## Screenshots
 
