@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "The `plan` graph template tells the planning node to link its plan and breakdown manifest to itself, and the planning workflow fails a plan whose artifacts are unlinked. The link duplicates a structural fact: both files live in the container's document directory, which lists them without a reference.\n\n## Background\n\nThe engine reads one such link. When a container's planning node carries a document reference labelled exactly `plan`, coverage reads the container's hard criteria from that document instead of from the container's description, and repository validation errors when the planning node is done and the linked file is absent. Plans carry no `## Success Criteria` section, so a container whose planning node has that link passes coverage with no criteria. No workflow step writes that label; the planning workflow links with free-text labels, so the external-criteria path is inert in practice and wrong when triggered. Container criteria live in the container's description.\n\nThe planning node's text also names the manifest only as the plan's \"authoritative sibling\", while every later step locates it as `breakdown.json`, and the template's nodes carry no success criteria although the content standards require them.\n\nAn adopter repository (gf2) reported these defects from a live planning run.\n\n## Success Criteria\n\n- [hard] REQ-01: Coverage reads a container's criteria only from the container's own description; no document reference on any issue changes the criteria source.\n- [hard] REQ-02: Repository validation and mutation capture derive nothing from a planning node's document references: a done planning node with no linked plan validates clean, and no command reads a file because a planning node links it.\n- [hard] REQ-03: The `plan` template's planning node text names `plan.md` and `breakdown.json` in the container's document directory and asks for no document link; each node of the template carries a `## Success Criteria` section with one marked criterion that adds a condition its gates do not already state.\n- [hard] REQ-04: The plan-review and breakdown-review gate prompts and the jit-planning-lead skill locate the plan, the manifest, and investigation notes through the container's document directory, and no text there requires or instructs linking them to the planning node.\n- [hard] REQ-05: Documentation and code comments describe no plan-document link and no external plan criteria source.\n\n## Notes\n\nTemplate-created nodes keep no slug; a node's document directory is named, never created, until a file is written to it, so no empty directory results. A slug requirement on every issue is adopter policy. Adopters keeping their own copy of the template update it themselves.\n",
   "documents": [],
+  "done_at": "2026-11-26T23:10:45.884708944Z",
   "first_ready_at": "2026-11-26T22:49:55.013978641Z",
   "gates_required": [
     "cargo-ci",
@@ -27,9 +28,9 @@
       "updated_by": "auto:executor"
     },
     "doc-review": {
-      "run_id": "1376a46f-9e09-4a78-b1a5-16b7a779765b",
-      "status": "failed",
-      "updated_at": "2026-11-26T23:08:40.521494865Z",
+      "run_id": "13790b7f-15a9-442a-94d8-d0fd120b4de8",
+      "status": "passed",
+      "updated_at": "2026-11-26T23:10:45.802462991Z",
       "updated_by": "auto:executor"
     },
     "package-drift": {
@@ -46,7 +47,7 @@
     "type:bug"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Planning artifacts need no document link to the planning node",
-  "updated_at": "2026-11-26T23:09:01.676960882Z"
+  "updated_at": "2026-11-26T23:10:45.884708944Z"
 }

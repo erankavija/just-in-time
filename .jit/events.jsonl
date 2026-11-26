@@ -27923,3 +27923,6 @@
 {"gate_key":"cargo-ci","id":"57546d8a-7361-450c-bd87-abd8c3bfc918","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:06:19.399302973Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"doc-review","id":"bf35545d-6873-4165-a216-da55c90a81f3","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:08:40.521494865Z","type":"gate_failed","updated_by":"auto:executor"}
 {"gate_key":"code-review","id":"a0382507-d9f7-496c-938f-24030eea5c6f","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:09:01.676960882Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"doc-review","id":"42143e51-08be-4520-b18f-4d49815fc342","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:10:45.802462991Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"1a2e8413-679d-4939-bc7d-6a0f131c3786","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:10:45.884708944Z","to":"done","type":"issue_state_changed"}
+{"id":"0f8347ec-258d-48e1-805d-dbf588372163","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:10:45.884708944Z","type":"issue_completed"}
