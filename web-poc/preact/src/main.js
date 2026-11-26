@@ -14,6 +14,7 @@ import { cardRoute } from '../shared/routes.js';
 import { prepareTimeline } from '../shared/timeline.js';
 import { ContainerView } from './container-view.js';
 import { DocView } from './doc-view.js';
+import { FeedView } from './feed-view.js';
 import { GraphView } from './graph-view.js';
 import { IssueView } from './issue-view.js';
 import { ItemView } from './item-view.js';
@@ -75,7 +76,7 @@ function App() {
   const timeline = params.view === 'timeline' && ready ? prepareTimeline(snapshot, params, size) : null;
   const container = params.view === 'container' && ready ? prepareContainer(snapshot, params, size) : null;
   const grouping = graph ?? timeline;
-  /** @param {'timeline'|'graph'|'project'} view @param {string} label */
+  /** @param {'timeline'|'graph'|'feed'|'project'} view @param {string} label */
   const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'file', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
     onClick=${(/** @type {Event} */ e) => {
       e.preventDefault();
@@ -85,7 +86,7 @@ function App() {
     <div class="app">
       <div class="bar">
         <h1>${snapshot.project}</h1>
-        <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}${tab('project', 'Project')}</nav>
+        <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}${tab('feed', 'Feed')}${tab('project', 'Project')}</nav>
         ${graph && html`<span class="muted">${graph.work.issues.length} open · ${graph.scene.mode}</span>`}
         ${grouping && grouping.levels.length > 0 && html`<${LevelSelect} view=${grouping} update=${update} />`}
         ${graph && html`<${Legend} tones=${graph.tones} />`}
@@ -100,6 +101,7 @@ function App() {
         ${params.view === 'issue' && html`<div class="view"><${IssueView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${timeline && html`<div class="view"><${TimelineView} view=${timeline} update=${update} /></div>`}
         ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} params=${params} snapshot=${snapshot} /></div>`}
+        ${params.view === 'feed' && html`<div class="view"><${FeedView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
         ${params.view === 'project' && html`<div class="view"><${ProjectView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
         ${params.view === 'item' && html`<div class="view"><${ItemView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
         ${(params.view === 'doc' || params.view === 'file') && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}

@@ -29,9 +29,10 @@ own origin, so no `api` parameter is needed. The page loads once; **Refresh**
 reloads. It does not subscribe to `/api/events/stream`, because the server's
 watcher reports its own reads as changes.
 
-URL parameters: `view` (`timeline`, `container`, `graph`, `doc`, `file`, `issue`,
+URL parameters: `view` (`timeline`, `container`, `graph`, `feed`, `doc`, `file`, `issue`,
 `project`, `item`), `level`, `from`, `to`, `id`, `sel`, `tab`, `path`,
-`expand`, `kind`, `q`, `dkind`, `dsort`, `dtoggle`, and, for measurement,
+`expand`, `kind`, `q`, `dkind`, `dsort`, `dtoggle`, the Feed's `ehide`, `eissue`,
+`econt`, `egate`, `eactor`, and `edepth`, and, for measurement,
 `threshold`, `font`, `orient`, and `limit`. An open document's fragment is the
 URL hash. `expand` lists expanded groups as `group:<issue-id>`, nested ones
 included; a nested key applies while its parent group is expanded.

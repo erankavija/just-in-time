@@ -198,9 +198,9 @@ stack. The rebuild keeps the test and its numbers.
 |---|---|---|
 | Runtime dependencies, transitive (on-demand renderers excluded) | ≤ 2 | 2 |
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 99 |
-| Lines in the app shell | ≤ 160 | 112 |
+| Lines in the app shell | ≤ 160 | 114 |
 | Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 149 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 38.1 KB |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 40.4 KB |
 | On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
@@ -1291,6 +1291,104 @@ longer runs through a title.
 - The legend's summary is in the tap check.
 - 134 of 134 cases pass on each data set.
 - Budget: the release bundle ships 38.1 KB gzip.
+
+## Feed: the event log's tail (core and Preact stack)
+
+The owner approved a Feed tab: a selected, styled tail of `.jit/events.jsonl`.
+Before this, no route or CLI command read events, and
+`IssueStore::read_events()` returned the whole log. The log is 27,912 events
+(5.8 MB) here and 33,371 (7.0 MB) in gf2.
+
+**Core: a main-branch candidate.**
+
+- `domain::event_log::read_event_page` is one pure function. Given the log's
+  length and a `read(start, len)` reader, it returns the newest `limit`
+  committed records before a cursor, or before the log's committed end. It
+  reads backwards in 16 KiB windows, so the bytes it reads are bounded by the
+  page and one torn final line, never by the log's length (`@/charter/D-19`,
+  `@/inv/history-independent-cost`).
+- A cursor is the byte offset at which a committed record starts. A cursor
+  anywhere else is refused, and the API answers 400 `INVALID_ARGUMENT`.
+- Torn and blank lines follow `parse_known_events`: a final line without its
+  newline is an uncommitted append and is skipped, which matches how appends
+  publish (`@/inv/atomic-writes`).
+- `IssueStore::read_event_page` implements it for both backends. The JSON
+  store opens the file lock-free like `read_events` and reads with
+  `read_exact_at`. The in-memory store slices its image without copying it.
+  One conformance case runs both (`@/inv/shared-test-contracts`).
+- `executor.events().page(limit, before)` caps a page at 500 events. A later
+  `jit` CLI reader would call the same function.
+- `GET /api/events?limit=N&before=<cursor>` answers
+  `{"count", "events", "next"}`, with events newest first. The default
+  `limit` is 100.
+
+The cost check counts bytes rather than time. A page of 50, from the end and
+from a cursor, reads the same number of bytes from logs of 2,000 and 20,000
+records. The repository's cost-slope gate times CLI commands from the release
+binary, so it does not cover a read that has no command yet. Other tests
+cover:
+
+- paging back through every record at limits 1, 7, 150, and 1000, with a torn
+  tail, trailing blank lines, and neither;
+- refused cursors: mid-record, after a torn tail, and past the end;
+- a malformed record named by its byte offset when it falls in the page and
+  never read when it does not;
+- a server test that pages through the route and checks both 400 cases.
+
+**Web: the Feed tab**, beside Timeline, Graph, and Project.
+
+- **Rows.** Each row shows:
+  - the time;
+  - a type marker: gate passed and completed in the ready colour, gate failed
+    and transition blocked in the blocked colour, a state change in the colour
+    of its target state, created, and claimed;
+  - the short id, never cut;
+  - the title, from the snapshot;
+  - a detail line: the state transition, gate key, fields changed,
+    dependency counts, or published paths, plus the actor.
+
+  Rows are grouped under day headers, and each row opens its issue page.
+- **Selection.**
+  - Event types are checkboxes over the types seen, with `issue_updated`
+    hidden by default.
+  - The issue filter matches a short-id prefix.
+  - The container filter matches the container and every issue under it,
+    through the snapshot's `parent` chain.
+  - The gate and actor filters list the values seen.
+  - Consecutive updates of one issue fold into one row ("5 updates"), with
+    the union of the fields they changed.
+  - All filters, and `edepth` (events read so far), live in the URL.
+- **Live.** The tab subscribes to `/api/events/stream`. On each change
+  signal it reads one head page and puts the new events on top. When more
+  than one page of events is new, it starts again from the end. "Load older"
+  raises `edepth` by 200. Reading events does not trigger change signals,
+  measured with 3 page reads (snapshot reads still do, as noted earlier), so
+  the subscription cannot loop.
+- Issue names and hierarchy come from the snapshot. An event for an issue
+  newer than the snapshot says so and suggests Refresh. Only the engine's
+  event types are styled; nothing names a repository type.
+
+**Measured, numbers only.**
+
+- The first 200 events render in about 0.5 s on gf2 and 0.6 s here, at 1440
+  and 412 px. They make 153 and 192 rows by default.
+- An event written to a scratch copy of gf2 appeared at the top within
+  0.23 s.
+- At `edepth=400`, the tab read 400 events in two pages.
+
+**Checks.**
+
+- Shared tests cover the filters (default types, container, issue, gate,
+  actor), folding, markers, days, facets, and the URL round trip.
+- `responsive.mjs` adds the Feed at every width, including the desktop pass:
+  - its "Load older" or start-of-log row is reachable;
+  - its controls meet the tap check and its text the 12 px floor;
+  - its scroll container reaches the window's edge.
+
+  141 of 141 cases pass on each data set.
+- Budget: the release bundle ships 40.4 KB gzip.
+
+The server needs a restart for the new route.
 
 ## Screenshots
 

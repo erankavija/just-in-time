@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { byDay, facets, foldRows, marker, selectEvents } from './feed.js';
+import { fullId, makeSnapshot } from './fixture.js';
+import { readParams, writeParams } from './params.js';
+
+const store = makeSnapshot([
+  { id: 'box', type: 'inner' },
+  { id: 'a', parent: 'box' },
+  { id: 'loose' },
+]);
+let n = 0;
+/** @param {string} type @param {string} issue @param {object} [extra] */
+const ev = (type, issue, extra = {}) => ({ id: `e${n++}`, timestamp: '2026-03-02T10:00:00Z', type, issue_id: fullId(issue), ...extra });
+const events = [
+  ev('gate_passed', 'a', { gate_key: 'tests', updated_by: 'agent:x' }),
+  ev('issue_updated', 'a', { fields: ['title'], updated_by: 'agent:x' }),
+  ev('issue_updated', 'a', { fields: ['labels'], updated_by: 'agent:x' }),
+  ev('issue_state_changed', 'loose', { from: 'ready', to: 'in_progress' }),
+  ev('issue_claimed', 'box', { assignee: 'agent:y' }),
+];
+const select = (/** @type {string} */ query) => selectEvents(events, readParams(query), store).map((e) => e.id);
+
+test('test_selectEvents_hides_updates_by_default_and_applies_each_filter', () => {
+  assert.deepEqual(select(''), ['e0', 'e3', 'e4']);
+  assert.deepEqual(select('ehide='), ['e0', 'e1', 'e2', 'e3', 'e4']);
+  assert.deepEqual(select('econt=nosuch'), []);
+  assert.deepEqual(select('econt=box00000'), ['e0', 'e4']);
+  assert.deepEqual(select('eissue=loose'), ['e3']);
+  assert.deepEqual(select('egate=tests'), ['e0']);
+  assert.deepEqual(select('eactor=agent:y'), ['e4']);
+});
+
+test('test_foldRows_folds_only_consecutive_updates_of_one_issue', () => {
+  const rows = foldRows([...events, ev('issue_updated', 'loose', { fields: ['title'] })]);
+  assert.deepEqual(rows.map((r) => r.events.length), [1, 2, 1, 1, 1]);
+  assert.deepEqual(rows[1].fields, ['title', 'labels']);
+  assert.equal(marker(rows[1]).label, '2 updates');
+  assert.deepEqual(marker(rows[2]), { label: '→ in_progress', tone: 'st s-in_progress' });
+  assert.equal(byDay(rows).length, 1);
+});
+
+test('test_facets_lists_types_gates_and_actors_seen', () => {
+  assert.deepEqual(facets(events), {
+    types: ['gate_passed', 'issue_claimed', 'issue_state_changed', 'issue_updated'],
+    gates: ['tests'],
+    actors: ['agent:x', 'agent:y'],
+  });
+});
+
+test('test_feed_params_round_trip_through_the_url', () => {
+  for (const query of ['view=feed', 'view=feed&ehide=', 'view=feed&ehide=gate_passed%2Cissue_updated&eissue=ab&econt=cd&egate=g&eactor=x&edepth=400']) {
+    const params = readParams(query);
+    assert.deepEqual(readParams(writeParams(params).slice(1)), params, query);
+  }
+  assert.deepEqual([...readParams('view=feed').ehide], ['issue_updated']);
+});

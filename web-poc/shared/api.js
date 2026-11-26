@@ -94,6 +94,15 @@ export function loadItems(origin, kind, q) {
 export const showItem = (origin, address) => getJson(`${origin}/api/items/show?${new URLSearchParams({ id: address })}`);
 
 /**
+ * A page of the event log, newest first: `limit` events before `before`
+ * (a `next` from an earlier page), or from the log's end.
+ * @param {string} origin @param {number} limit @param {number|null} [before]
+ * @returns {Promise<{count: number, events: import('./feed.js').JitEvent[], next: number|null}>}
+ */
+export const loadEvents = (origin, limit, before = null) =>
+  getJson(`${origin}/api/events?${new URLSearchParams({ limit: String(limit), ...(before === null ? {} : { before: String(before) }) })}`);
+
+/**
  * The snapshot reads. `/api/issues` leaves archived issues out by default, so
  * their records are read separately; the graph already holds their nodes.
  * @param {string} origin

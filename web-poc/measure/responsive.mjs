@@ -1,7 +1,7 @@
 // Phone and foldable check: every view, the Artifacts tab (also by date added,
 // and with every group open, where each level's roll-ups must start at one x
 // below their titles) and Overview tab, a
-// graph selection, a graph with a group and its largest sub-group expanded
+// graph selection, the Feed (its last row reachable), a graph with a group and its largest sub-group expanded
 // at the default, smallest, and largest fonts (each node wholly inside or
 // outside each frame, no card type cut), an issue page, an issue with typeset math, a markdown and a
 // JSON document, that JSON file as a repository file, the Project
@@ -29,11 +29,11 @@ const SIZES = [
   [1440, 900, 'desktop'],
 ];
 /** Views the desktop pass covers; it checks overflow and reach only. */
-const DESKTOP_VIEWS = ['timeline', 'container', 'selectedTime', 'overview', 'artifacts', 'opened', 'issue', 'item', 'project', 'doc', 'graph', 'nested', 'nested11', 'nested14'];
+const DESKTOP_VIEWS = ['feed', 'timeline', 'container', 'selectedTime', 'overview', 'artifacts', 'opened', 'issue', 'item', 'project', 'doc', 'graph', 'nested', 'nested11', 'nested14'];
 /** Views below the phones' 12 px text floor, checked at the desktop width only. */
 const DESKTOP_ONLY = ['nested11'];
 /** Full-view scroll containers: each must reach the view's right edge, its scrollbar with it. */
-const SCROLLERS = '.issue-page, .project, .docview';
+const SCROLLERS = '.issue-page, .project, .docview, .feed';
 /** The last row of each view whose rows can outgrow the window. */
 const LAST_ROW = {
   timeline: '.lanes .lane',
@@ -42,6 +42,7 @@ const LAST_ROW = {
   overview: '.main > .detail > *',
   artifacts: '.doclist .docgroup > summary, .doclist > .entry',
   opened: '.doclist .docgroup > summary, .doclist .docgroup > .entry',
+  feed: '.feed .older, .feed .end',
 };
 const browser = await launch();
 let failed = false;
@@ -93,6 +94,7 @@ for (const [width, height, desktop] of SIZES) {
   const VIEWS = {
     timeline: { view: 'timeline' },
     graph: { view: 'graph' },
+    feed: { view: 'feed' },
     selected: { view: 'graph', sel: open },
     ...(nested ? { nested: { view: 'graph', threshold: '0', ...nested } } : {}),
     // The graph's smallest and largest supported title fonts.
@@ -126,12 +128,13 @@ for (const [width, height, desktop] of SIZES) {
       () =>
         !document.querySelector('.docview')?.textContent?.includes('Loading…') &&
         !document.querySelector('.loading') &&
-        !document.querySelector('.md .tex:not(.error)'),
+        !document.querySelector('.md .tex:not(.error)') &&
+        (!document.querySelector('.feed') || Boolean(document.querySelector('.frow'))),
     );
     const result = await tab.evaluate(([rowSelector, scrollers, openIds]) => {
       const w = innerWidth;
       const inside = (/** @type {Element} */ el) => el.getBoundingClientRect().right <= w + 0.5;
-      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary, .doclist summary, .doclist .chip')]
+      const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary, .doclist summary, .doclist .chip, .frow .title, .frow .sub, .frow .mark')]
         .map((el) => parseFloat(getComputedStyle(el).fontSize));
       const main = document.querySelector('.split > .main');
       // Roll-ups of one level start at one x, each below its title (1 px tolerance).
@@ -182,7 +185,7 @@ for (const [width, height, desktop] of SIZES) {
         const box = /** @type {Element} */ (graphMain).getBoundingClientRect();
         return x.left < box.left - 0.5 || x.right > Math.min(box.right, innerWidth) + 0.5 || x.top < box.top - 0.5 || x.bottom > Math.min(box.bottom, innerHeight) + 0.5;
       }).length;
-      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x, .legend > summary')].map((el) => el.getBoundingClientRect().height);
+      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x, .legend > summary, .feed .filters select, .feed .filters input, .feed .types > summary, .feed .older')].map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
         headerInside: [...document.querySelectorAll('.bar > *')].every(inside),
