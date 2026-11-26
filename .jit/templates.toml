@@ -42,7 +42,7 @@ Plan {container.title} ({container.short_id}): write the concise design at {doc}
 
 ## Success Criteria
 
-- [hard] REQ-01: {doc} and `breakdown.json` beside it exist, and every hard criterion of {container.short_id} is credited by at least one manifest entry."""
+- [hard] REQ-01: {doc} records every owner decision taken while planning, with the option chosen and the options rejected."""
 labels = []
 depends_on = []
 
@@ -55,7 +55,7 @@ Decompose the plan for {container.title} ({container.short_id}) into the impleme
 
 ## Success Criteria
 
-- [hard] REQ-01: Every entry of `breakdown.json` exists as exactly one issue with the entry's title, description, type, priority, labels, gates, and dependency edges."""
+- [hard] REQ-01: The issues are created from the revision of `breakdown.json` that passed plan review, unedited."""
 labels = ["brackets:{container.short_id}"]
 depends_on = ["planning"]
 

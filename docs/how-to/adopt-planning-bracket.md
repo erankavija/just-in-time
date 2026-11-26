@@ -326,8 +326,8 @@ This reads the `plan` template (the node types, gate names, doc location, and
 the `brackets:` label all come from `.jit/templates.toml`) and in one step:
 
 - creates the planning node `P` (`type:planning`), requires the `plan-review`
-  gate on it, and names the plan document the template's `doc` resolves to in
-  `P`'s description;
+  gate on it, and resolves the template's `doc` into the `{doc}` token of `P`'s
+  description and labels;
 - creates the breakdown node `B` (`type:breakdown`, labelled `brackets:<C-short-id>`),
   requiring the `coverage-preview` and `breakdown-review` gates, depending on `P`;
 - wires the anchor edge `C → B` and **moves `C`'s pre-existing upstream
@@ -349,8 +349,8 @@ jit graph deps epic-123
 
 ## Step 6 — Write and review the plan
 
-Author and link two artifacts to `P`, both inside the directory
-`jit doc dir <C>` resolves:
+Author two artifacts inside the directory `jit doc dir <C>` resolves; the
+directory lists them, so they need no link to `P`:
 
 - `plan.md`: concise shared architecture, decisions, risks, sources, and a
   generated overview;
@@ -385,7 +385,7 @@ regenerate the plan, and rerun validation.
 ## Step 7 — Break down after the plan checkpoint
 
 Once a real `plan-review` passes, the breakdown consumes both the pre-created `B`
-and the linked manifest. Markdown-only plans are rejected. It then:
+and `breakdown.json` in the directory `C` owns. Markdown-only plans are rejected. It then:
 
 1. creates every implementation issue and intra-manifest edge in one
    `jit issue batch-create` call, using its returned semantic key→id map;

@@ -86,8 +86,9 @@ graph LR
   B -->|depends on| P
 ```
 
-After plan review, breakdown feeds the linked manifest directly to one native
-batch-create call, then uses its key→id map only for external wiring. Entry impl
+After plan review, breakdown feeds `breakdown.json` from the directory `C` owns
+directly to one native batch-create call, then uses its key→id map only for
+external wiring. Entry impl
 issues depend on `B`, impl sinks become what `C` depends on, and the
 `jit dep add` that adds `C → sinks` removes the `C → B` anchor those edges
 make redundant, yielding `C → impl → B → P`:
@@ -241,8 +242,9 @@ Two mechanics make the preview rule fire on `B` yet evaluate `C`'s criteria:
 
 - **`container-from-label = "brackets"`.** The preview rule is *keyed* on
   `type:breakdown`, so it fires only while `B` exists — never on an in-progress
-  container. But a breakdown node has no success criteria of its own; this knob
-  redirects the criteria source from `B` to its container `C`, recovered from the
+  container. Coverage counts the container's criteria, not any criteria `B`
+  carries itself; this knob redirects the criteria source from `B` to its
+  container `C`, recovered from the
   `brackets:<C-short-id>` label. The value must equal the container's
   8-character short id and identify exactly one issue; a shared short id is
   ambiguous. So a rule keyed on the breakdown node evaluates `C`'s coverage.
