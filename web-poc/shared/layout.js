@@ -1,7 +1,8 @@
 // Layered DAG layout, the PoC's replacement for dagre. Pure: keys and edges in,
 // coordinates out. Connected nodes take longest-path layers ordered by
 // barycenter sweeps, wrapped to the cross axis; nodes without edges, then the
-// `last` nodes, pack into a grid after the layers, shaped to the available area.
+// `last` nodes, pack into columns after the layers, shaped to the available
+// area. Nodes are geometry-sized unless `sizes` gives one, as for a frame.
 
 /**
  * @typedef {object} Geometry
@@ -9,9 +10,12 @@
  * @property {number} height  Node height.
  * @property {number} gapMain  Gap between layers.
  * @property {number} gapCross  Gap between nodes of one layer.
+ * @property {number} framePad  Inset of a frame's members from its border.
+ * @property {number} frameHead  Height of a frame's header.
  * @property {'lr'|'tb'} orientation  Dependencies left of (`lr`) or above (`tb`) dependents.
  */
 /** @typedef {{x: number, y: number}} Point */
+/** @typedef {{width: number, height: number}} Size */
 /** @typedef {{positions: Map<string, Point>, width: number, height: number, scale: number}} Layout */
 
 const SWEEPS = 4;
@@ -21,55 +25,59 @@ const SWEEPS = 4;
  * @param {{from: string, to: string}[]} edges  `from` is laid out before `to`.
  * @param {Set<string>} last  Keys placed at the end of the grid, edges or not.
  * @param {Geometry} geometry
- * @param {{width: number, height: number}} available
+ * @param {Size} available
+ * @param {Map<string, Size>} [sizes]  Nodes larger than the geometry's.
  * @returns {Layout}
  */
-export function layoutDag(keys, edges, last, geometry, available) {
+export function layoutDag(keys, edges, last, geometry, available, sizes = new Map()) {
   const known = new Set(keys);
   const inner = edges.filter((e) => known.has(e.from) && known.has(e.to) && e.from !== e.to);
   const preds = adjacency(inner, 'to', 'from');
   const succs = adjacency(inner, 'from', 'to');
   const linked = (/** @type {string} */ k) => !last.has(k) && (preds.has(k) || succs.has(k));
-  const connected = keys.filter(linked);
-  const isolated = keys.filter((k) => !linked(k));
   const lr = geometry.orientation === 'lr';
-  const main = lr ? geometry.width : geometry.height;
-  const cross = lr ? geometry.height : geometry.width;
+  const { gapMain, gapCross } = geometry;
+  const size = (/** @type {string} */ k) => sizes.get(k) ?? geometry;
+  const main = (/** @type {string} */ k) => (lr ? size(k).width : size(k).height);
+  const cross = (/** @type {string} */ k) => (lr ? size(k).height : size(k).width);
   const availMain = lr ? available.width : available.height;
   const availCross = lr ? available.height : available.width;
-  // A layer longer than the cross axis holds wraps into consecutive layers.
-  const capacity = Math.max(1, Math.floor((availCross + geometry.gapCross) / (cross + geometry.gapCross)));
-  const layers = orderLayers(assignLayers(connected, preds), preds, succs, keys).flatMap((layer) =>
-    Array.from({ length: Math.ceil(layer.length / capacity) }, (_, i) => layer.slice(i * capacity, (i + 1) * capacity)),
-  );
-  const layeredRows = Math.max(0, ...layers.map((l) => l.length));
-  const extent = (/** @type {number} */ n, /** @type {number} */ size, /** @type {number} */ gap) =>
-    n === 0 ? 0 : n * size + (n - 1) * gap;
-  const rows = bestGridRows(isolated.length, layeredRows, (r) => {
-    const cols = layers.length + Math.ceil(isolated.length / r);
-    const rowCount = Math.max(layeredRows, r);
-    const mainRatio = extent(cols, main, geometry.gapMain) / availMain;
-    const crossRatio = extent(rowCount, cross, geometry.gapCross) / availCross;
-    // Fit across first; what does not fit scrolls along the main axis.
-    return Math.max(crossRatio, 1) * 1e6 + Math.max(mainRatio, crossRatio);
-  });
+  // A layer longer than the cross axis holds wraps into consecutive columns.
+  const layered = orderLayers(assignLayers(keys.filter(linked), preds), preds, succs, keys).flatMap((l) => pack(l, cross, gapCross, availCross));
+  const layeredCross = Math.max(0, ...layered.map((c) => c.extent));
+  const isolated = keys.filter((k) => !linked(k));
   const grid = [...isolated.filter((k) => !last.has(k)), ...isolated.filter((k) => last.has(k))];
-  const cells = [
-    ...layers.flatMap((layer, col) => layer.map((key, row) => ({ key, col, row }))),
-    ...grid.map((key, i) => ({ key, col: layers.length + Math.floor(i / rows), row: i % rows })),
-  ];
-  const cols = layers.length + Math.ceil(isolated.length / Math.max(rows, 1));
-  const totalMain = extent(cols, main, geometry.gapMain);
-  const totalCross = extent(Math.max(layeredRows, isolated.length ? rows : 0), cross, geometry.gapCross);
-  const positions = new Map(
-    cells.map(({ key, col, row }) => {
-      const m = col * (main + geometry.gapMain);
-      const c = row * (cross + geometry.gapCross);
-      return [key, lr ? { x: m, y: c } : { x: c, y: m }];
-    }),
-  );
-  const width = lr ? totalMain : totalCross;
-  const height = lr ? totalCross : totalMain;
+  const total = grid.reduce((n, k) => n + cross(k), 0) + Math.max(0, grid.length - 1) * gapCross;
+  const tallest = Math.max(0, ...grid.map(cross));
+  const unit = lr ? geometry.height : geometry.width;
+  // Candidate grid heights: whole numbers of geometry-sized rows, never shorter than the layered block.
+  const heights = [...new Set([...grid.map((_, i) => Math.max(tallest, (i + 1) * (unit + gapCross) - gapCross)), total])]
+    .filter((t) => t >= Math.min(layeredCross, total));
+  const columnsFor = (/** @type {number} */ t) => [...layered, ...pack(grid, cross, gapCross, t)];
+  const extentOf = (/** @type {{keys: string[], extent: number}[]} */ cols) => ({
+    main: cols.reduce((n, c) => n + Math.max(...c.keys.map(main)), 0) + Math.max(0, cols.length - 1) * gapMain,
+    cross: Math.max(0, ...cols.map((c) => c.extent)),
+  });
+  const cost = (/** @type {number} */ t) => {
+    const e = extentOf(columnsFor(t));
+    const crossRatio = e.cross / availCross;
+    // Fit across first; what does not fit scrolls along the main axis.
+    return Math.max(crossRatio, 1) * 1e6 + Math.max(e.main / availMain, crossRatio);
+  };
+  const scored = heights.map((t) => ({ t, cost: cost(t) }));
+  const columns = columnsFor(scored.reduce((best, s) => (s.cost < best.cost ? s : best), scored[0] ?? { t: 0, cost: 0 }).t);
+  /** @type {Map<string, Point>} */
+  const positions = new Map();
+  columns.reduce((m, col) => {
+    col.keys.reduce((c, key) => {
+      positions.set(key, lr ? { x: m, y: c } : { x: c, y: m });
+      return c + cross(key) + gapCross;
+    }, 0);
+    return m + Math.max(...col.keys.map(main)) + gapMain;
+  }, 0);
+  const extent = extentOf(columns);
+  const width = lr ? extent.main : extent.cross;
+  const height = lr ? extent.cross : extent.main;
   return {
     positions,
     width,
@@ -79,17 +87,25 @@ export function layoutDag(keys, edges, last, geometry, available) {
 }
 
 /**
- * Grid row count with the smallest required down-scale; never shorter than the layered block.
- * @param {number} count
- * @param {number} minRows
- * @param {(rows: number) => number} cost
+ * `keys` in order, cut into columns whose cross extent stays within `limit`; a column holds at least one key.
+ * @param {string[]} keys
+ * @param {(key: string) => number} cross
+ * @param {number} gap
+ * @param {number} limit
+ * @returns {{keys: string[], extent: number}[]}
  */
-function bestGridRows(count, minRows, cost) {
-  if (count === 0) return Math.max(minRows, 1);
-  const candidates = Array.from({ length: count }, (_, i) => i + 1).filter(
-    (r) => r >= Math.min(minRows, count),
-  );
-  return candidates.reduce((best, r) => (cost(r) < cost(best) ? r : best), candidates[0]);
+function pack(keys, cross, gap, limit) {
+  /** @type {{keys: string[], extent: number}[]} */
+  const cols = [];
+  for (const key of keys) {
+    const col = cols.at(-1);
+    const next = col ? col.extent + gap + cross(key) : Infinity;
+    if (col && next <= limit + 1e-6) {
+      col.keys.push(key);
+      col.extent = next;
+    } else cols.push({ keys: [key], extent: cross(key) });
+  }
+  return cols;
 }
 
 /**
@@ -180,6 +196,8 @@ export function geometryFor(font, orientation) {
     height: 4.75 * font,
     gapMain: (orientation === 'lr' ? 3 : 2.5) * font,
     gapCross: 0.75 * font,
+    framePad: 0.75 * font,
+    frameHead: 2.25 * font,
     orientation,
   };
 }

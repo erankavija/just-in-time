@@ -71,7 +71,7 @@ These are non-blank, non-comment lines from `measure/metrics.mjs`.
 | **Stack total** | **315** | **345** | |
 
 Shared modules used by more than one screen: `model.js` 157 (open work,
-levels, coverage, grouping, scene), `layout.js` 126, `time.js` 133,
+levels, coverage, grouping, and then the scene, since moved to `scene.js`), `layout.js` 126, `time.js` 133,
 `brush.js` 14, `measure.js` 37, and `style.css` 108. Shared total: 853 lines.
 
 ### Render time
@@ -199,8 +199,8 @@ stack. The rebuild keeps the test and its numbers.
 | Runtime dependencies, transitive (on-demand renderers excluded) | ≤ 2 | 2 |
 | Lines per view module (non-blank, non-comment) | ≤ 120 | ≤ 99 |
 | Lines in the app shell | ≤ 160 | 110 |
-| Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 157 |
-| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 35.8 KB |
+| Lines per shared module (view model, layout, model) | ≤ 160 | ≤ 146 |
+| Shipped bytes, gzip, all files in `dist/` (the release bundle) except on-demand renderers | ≤ 60 KB | 36.9 KB |
 | On-demand renderers, gzip: JS, CSS, and fonts (KaTeX) | ≤ 400 KB | 340.2 KB |
 
 The rebuild adds two structural checks:
@@ -1080,6 +1080,76 @@ candidates. The difference is shapes the grammar rejects.
     item page.
 - `responsive.mjs`: 114 of 114 cases pass on each data set.
 - Budget: the release bundle ships 35.8 KB gzip against the 60 KB bound.
+
+## Graph hierarchy: types, frames, nested expansion (Preact stack)
+
+The owner approved four changes after comparing the graph side by side with
+the React graph on gf2:
+
+- **Types are visible.** A group node's first meta token names its
+  container's type, for example "epic · 22 open". A card shows its type
+  before its state. When a row runs short of room, later tokens shrink first
+  and the state shrinks last, with an ellipsis; the type never shrinks. Type
+  names come from each node's `type` in `/api/graph`. No code names a type or
+  an icon.
+- **An expanded group is a frame.** A shaded box surrounds the group's
+  members. Its header carries the container's short id, type, and title, and
+  a collapse ×. Collapsing a frame also clears the keys of the frames nested
+  inside it, so reopening it starts at the next level. The toolbar chips list
+  the frames on screen, and a chip collapses its frame the same way.
+- **Expansion nests one declared level at a time.** An expanded group at
+  level *n* shows its members grouped at the next declared container level,
+  as group nodes that can be expanded in turn. Members with no container at
+  that level are cards, and so is the container itself. At the deepest
+  container level every member is a card. The keys stay in `expand=` as
+  `group:<id>`, nested ones included. A key whose parent group is collapsed
+  has no effect.
+- **Members stay together.** `shared/scene.js` lays out each frame's
+  contents as their own DAG. The frame then becomes one node of its parent's
+  DAG, sized to hold that layout under its header. `layoutDag` takes
+  per-node sizes:
+  - a layer or grid column is as wide as its widest node;
+  - layers and grid columns wrap by extent rather than by count.
+
+  In the parent DAG, an edge to a frame's member counts as an edge to the
+  frame, but it is drawn to the member itself. `buildScene` and its nesting
+  moved from `model.js` to `scene.js`. The TS stack uses the same scene but
+  draws no frames.
+
+Counts, numbers only, for gf2 grouped at level 1:
+
+- **Before.** Expanding its largest milestone placed all 144 open members as
+  loose cards in the main layout.
+- **One level.** The same expansion now draws one frame holding 9 group
+  nodes and 2 cards: the milestone and one member with no container at the
+  next level.
+- **Nested.** Also expanding the largest group inside that frame adds a
+  nested frame of 64 cards.
+
+Measured at 1440, 800, 412, and 360 px:
+
+- no node straddles a frame border;
+- no card's type is cut;
+- the outer frame's × collapses both levels and removes `expand` from the URL.
+
+**Checks.**
+
+- Shared tests:
+  - cards versus groups;
+  - a deepest-level expansion into a frame of cards;
+  - nested expansion, and a nested key under a collapsed group;
+  - `frameKeys`.
+- A layout property, over 100 random three-level stores in each
+  orientation: each frame's members lie inside it, below its header, and
+  every other node lies outside it.
+- A view test covers the type-first tokens, the frame, and its collapse
+  control.
+- `responsive.mjs` adds a `nested` case. It expands the top-level container
+  with the most children, together with that container's largest child
+  container. It then checks that each node lies wholly inside or wholly
+  outside each frame, and that no card type is cut.
+- On a phone, the frame's × is as tall as the frame header: 2.25 × the font,
+  or 27 px at 12 px. The 36 px tap check covers only the bar and the tools.
 
 ## Screenshots
 

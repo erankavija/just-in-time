@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fullId, HIERARCHY, makeSnapshot } from './fixture.js';
-import { buildScene, containerLevels, coverage, defaultLevel, groupAt, openWork, UNGROUPED_KEY } from './model.js';
+import { containerLevels, coverage, defaultLevel, groupAt, openWork } from './model.js';
 
 /** Two inner containers under one outer, plus loose leaves. */
 const store = () =>
@@ -60,28 +60,4 @@ test('test_groupAt_puts_issues_without_a_container_in_one_ungrouped_group_last',
   assert.equal(groups.at(-1)?.id, null);
   assert.equal(groups.filter((g) => g.id === null).length, 1);
   assert.ok(groups.at(-1)?.members.some((m) => m.id === fullId('loose')));
-});
-
-test('test_buildScene_shows_cards_up_to_the_threshold_and_groups_above_it', () => {
-  const s = store();
-  const work = openWork(s.graph);
-  const at = (/** @type {number} */ threshold) => buildScene(work, s.hierarchy, { level: 2, threshold, expanded: new Set() });
-  assert.equal(at(work.issues.length).mode, 'cards');
-  assert.equal(at(work.issues.length).nodes.length, work.issues.length);
-  const grouped = at(work.issues.length - 1);
-  assert.equal(grouped.mode, 'groups');
-  assert.ok(grouped.nodes.every((n) => n.kind === 'group'));
-});
-
-test('test_buildScene_expands_a_group_into_cards_and_weights_edges_between_groups', () => {
-  const s = store();
-  const work = openWork(s.graph);
-  const key = `group:${fullId('i1')}`;
-  const scene = buildScene(work, s.hierarchy, { level: 2, threshold: 0, expanded: new Set([key]) });
-  const cards = scene.nodes.filter((n) => n.kind === 'card').map((n) => n.key);
-  assert.deepEqual(new Set(cards), new Set(['i1', 'a', 'b'].map(fullId)));
-  assert.ok(scene.edges.some((e) => e.from === fullId('b') && e.to === `group:${fullId('i2')}`));
-  const collapsed = buildScene(work, s.hierarchy, { level: 2, threshold: 0, expanded: new Set() });
-  assert.ok(collapsed.edges.every((e) => e.from !== e.to && e.weight >= 1));
-  assert.ok(collapsed.last.has(UNGROUPED_KEY));
 });

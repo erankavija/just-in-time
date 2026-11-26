@@ -33,7 +33,8 @@ URL parameters: `view` (`timeline`, `container`, `graph`, `doc`, `file`, `issue`
 `project`, `item`), `level`, `from`, `to`, `id`, `sel`, `tab`, `path`,
 `expand`, `kind`, `q`, `dkind`, `dsort`, `dtoggle`, and, for measurement,
 `threshold`, `font`, `orient`, and `limit`. An open document's fragment is the
-URL hash.
+URL hash. `expand` lists expanded groups as `group:<issue-id>`, nested ones
+included; a nested key applies while its parent group is expanded.
 
 ## Validate
 

@@ -35,16 +35,6 @@
  * @property {GraphNode[]} members
  */
 
-/**
- * @typedef {object} SceneNode
- * @property {string} key
- * @property {'card'|'group'} kind
- * @property {GraphNode} [issue]
- * @property {Group} [group]
- */
-/** @typedef {{from: string, to: string, weight: number}} SceneEdge  `from` is laid out before `to`. */
-/** @typedef {{mode: 'cards'|'groups', nodes: SceneNode[], edges: SceneEdge[], groups: Group[], last: Set<string>}} Scene */
-
 /** The product's non-terminal states; terminal states are done, rejected, and archived. */
 export const OPEN_STATES = new Set(['backlog', 'ready', 'in_progress', 'gated']);
 
@@ -193,64 +183,6 @@ export function groupAt(work, hierarchy, level) {
 
 /** @param {Group} group */
 export const groupKey = (group) => (group.id === null ? UNGROUPED_KEY : `group:${group.id}`);
-
-/**
- * Cards up to `threshold` open issues; above it, one node per group except the
- * expanded groups, whose members appear as cards.
- * @param {OpenWork} work
- * @param {Hierarchy} hierarchy
- * @param {{level: number|null, threshold: number, expanded: Set<string>}} options
- *   `expanded` holds group keys.
- * @returns {Scene}
- */
-export function buildScene(work, hierarchy, { level, threshold, expanded }) {
-  const groups = level === null ? [] : groupAt(work, hierarchy, level);
-  const mode = work.issues.length <= threshold || level === null ? 'cards' : 'groups';
-  /** @type {Map<string, string>} */
-  const keyOf = new Map();
-  /** @type {SceneNode[]} */
-  const nodes = [];
-  if (mode === 'cards') {
-    work.issues.forEach((issue) => {
-      keyOf.set(issue.id, issue.id);
-      nodes.push({ key: issue.id, kind: 'card', issue });
-    });
-  } else {
-    groups.forEach((group) => {
-      const key = groupKey(group);
-      if (expanded.has(key)) {
-        group.members.forEach((issue) => {
-          keyOf.set(issue.id, issue.id);
-          nodes.push({ key: issue.id, kind: 'card', issue });
-        });
-      } else {
-        group.members.forEach((issue) => {
-          keyOf.set(issue.id, key);
-        });
-        nodes.push({ key, kind: 'group', group });
-      }
-    });
-  }
-  /** @type {Map<string, SceneEdge>} */
-  const edges = new Map();
-  work.openDeps.forEach((deps, dependent) => {
-    deps.forEach((dependency) => {
-      const from = /** @type {string} */ (keyOf.get(dependency));
-      const to = /** @type {string} */ (keyOf.get(dependent));
-      if (from === to) return;
-      const id = `${from}\u0000${to}`;
-      const edge = edges.get(id);
-      edges.set(id, { from, to, weight: (edge?.weight ?? 0) + 1 });
-    });
-  });
-  return {
-    mode,
-    nodes,
-    edges: [...edges.values()],
-    groups,
-    last: new Set(mode === 'groups' ? [UNGROUPED_KEY] : []),
-  };
-}
 
 /**
  * Kahn's algorithm; ties and any cycle remainder fall back to short-id order.

@@ -20,4 +20,6 @@ export const cardRoute = {
     else next.add(key);
     return { expanded: next };
   },
+  /** A frame's collapse removes its key and those of the frames it holds. @param {Set<string>} keys @param {Set<string>} expanded @returns {Partial<Params>} */
+  collapse: (keys, expanded) => ({ expanded: new Set([...expanded].filter((k) => !keys.has(k))) }),
 };

@@ -1,7 +1,8 @@
 // Phone and foldable check: every view, the Artifacts tab (also by date added,
 // and with every group open, where each level's roll-ups must start at one x
 // below their titles) and Overview tab, a
-// graph selection, an issue page, an issue with typeset math, a markdown and a
+// graph selection, a graph with a group and its largest sub-group expanded
+// (each node wholly inside or outside each frame, no card type cut), an issue page, an issue with typeset math, a markdown and a
 // JSON document, that JSON file as a repository file, the Project
 // screen's panels, and an item page at
 // outer-screen (360–412 px) and
@@ -45,7 +46,7 @@ for (const [width, height, desktop] of SIZES) {
   await settle(tab);
   // The container view shows the container with the most children; the
   // document view, the first markdown document.
-  const { id, doc, json, open, item, math, documented, child } = await tab.evaluate(async () => {
+  const { id, doc, json, open, item, math, documented, child, nested } = await tab.evaluate(async () => {
     const api = new URLSearchParams(location.search).get('api') ?? '';
     const graph = await fetch(`${api}/api/graph`).then((x) => x.json());
     const issues = await fetch(`${api}/api/issues`).then((x) => x.json());
@@ -61,7 +62,14 @@ for (const [width, height, desktop] of SIZES) {
     const dollars = (/** @type {string} */ d) => (d.match(/\$/g) ?? []).length;
     const math = issues.filter((i) => /\\[a-z]/.test(i.description ?? '')).sort((a, b) => dollars(b.description) - dollars(a.description))[0];
     const id = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+    // A nested expansion: the top-level container with the most children, and its child container with the most.
+    const hierarchy = await fetch(`${api}/api/config/hierarchy`).then((x) => x.json());
+    const top = Math.min(...Object.values(hierarchy.types));
+    const most = (/** @type {any[]} */ ns) => ns.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))[0];
+    const outer = most(graph.nodes.filter((n) => hierarchy.types[n.type] === top));
+    const inner = outer && most(graph.nodes.filter((n) => n.parent === outer.id && counts.get(n.id)));
     return {
+      nested: outer ? { level: String(top), expand: [outer, inner].filter(Boolean).map((n) => `group:${n.id}`).join(',') } : null,
       child: graph.nodes.filter((n) => n.parent === id).at(-1)?.id ?? '',
       documented: issues.filter((i) => i.documents?.length).map((i) => i.short_id).join(','),
       math: math && dollars(math.description) ? math.id : '',
@@ -76,6 +84,7 @@ for (const [width, height, desktop] of SIZES) {
     timeline: { view: 'timeline' },
     graph: { view: 'graph' },
     selected: { view: 'graph', sel: open },
+    ...(nested ? { nested: { view: 'graph', threshold: '0', ...nested } } : {}),
     issue: { view: 'issue', id: open },
     ...(math ? { math: { view: 'issue', id: math } } : {}),
     container: { view: 'container', id, tab: 'time' },
@@ -122,6 +131,12 @@ for (const [width, height, desktop] of SIZES) {
       };
       const groupRolls = rolls('.doclist .docgroup > summary', ':scope > .gh');
       const folderRolls = rolls('.doclist .docgroup > .entry.folder > summary', ':scope > .fh');
+      // Each node lies wholly inside a frame or wholly outside it; a card's type is never cut.
+      const boxes = [...document.querySelectorAll('.frame')].map((f) => f.getBoundingClientRect());
+      const straddling = [...document.querySelectorAll('.node')].map((n) => n.getBoundingClientRect()).filter((n) => boxes.some((f) =>
+        !(n.left >= f.left - 0.5 && n.right <= f.right + 0.5 && n.top >= f.top - 0.5 && n.bottom <= f.bottom + 0.5) &&
+        !(n.right <= f.left + 0.5 || n.left >= f.right - 0.5 || n.bottom <= f.top + 0.5 || n.top >= f.bottom - 0.5))).length;
+      const typesCut = [...document.querySelectorAll('.node .meta > .type')].filter((e) => e.scrollWidth > e.clientWidth + 0.5 || e.getBoundingClientRect().right > /** @type {Element} */ (e.parentElement).getBoundingClientRect().right + 0.5).length;
       const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select')].map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
@@ -132,6 +147,9 @@ for (const [width, height, desktop] of SIZES) {
         minTapPx: taps.length ? Math.min(...taps) : null,
         groupRolls,
         folderRolls,
+        frames: boxes.length,
+        straddling,
+        typesCut,
         reach: reach(rowSelector),
       };
       /**
@@ -164,6 +182,8 @@ for (const [width, height, desktop] of SIZES) {
     const ok = desktop
       ? result.pageOverflowPx <= 0 && result.reach !== false
       : result.reach !== false &&
+      result.straddling === 0 &&
+      result.typesCut === 0 &&
       result.pageOverflowPx <= 0 &&
       result.headerInside &&
       (result.mainWidthPx === null || result.mainWidthPx >= width - 1) &&

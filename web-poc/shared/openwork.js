@@ -1,8 +1,9 @@
 // Everything the open-work graph view renders, as one pure function of the
 // snapshot, the URL parameters, and the available area.
 
-import { UNGROUPED_KEY, buildScene, chooseLevel, containerLevels, coverage, defaultLevel, openWork } from './model.js';
-import { fitColumns, geometryFor, layoutDag } from './layout.js';
+import { UNGROUPED_KEY, chooseLevel, containerLevels, coverage, defaultLevel, openWork } from './model.js';
+import { fitColumns, geometryFor } from './layout.js';
+import { buildScene, layoutScene } from './scene.js';
 import { NARROW } from './params.js';
 import { DETAIL_WIDTH } from './container.js';
 
@@ -28,13 +29,7 @@ export function prepareOpenWork(snapshot, params, available) {
   const narrow = available.width < NARROW;
   const base = geometryFor(params.font, params.orientation ?? (narrow ? 'tb' : 'lr'));
   const geometry = narrow && base.orientation === 'tb' ? fitColumns(base, available.width, 13 * params.font) : base;
-  const layout = layoutDag(
-    scene.nodes.map((n) => n.key),
-    scene.edges,
-    scene.last,
-    geometry,
-    available,
-  );
+  const layout = layoutScene(scene, geometry, available);
   return {
     work,
     levels,
@@ -73,3 +68,15 @@ export function stateCounts(group) {
 
 /** Short label of an expanded group key. @param {string} key */
 export const chipLabel = (key) => (key === UNGROUPED_KEY ? 'Ungrouped' : key.slice('group:'.length, 'group:'.length + 8));
+
+/**
+ * Keys a frame's collapse removes: its own and those of the frames it holds,
+ * so reopening it starts from its next level.
+ * @param {import('./scene.js').Scene} scene
+ * @param {string} key
+ */
+export function frameKeys(scene, key) {
+  const keys = new Set([key]);
+  for (const f of scene.frames) if (f.frame !== null && keys.has(f.frame)) keys.add(f.key);
+  return keys;
+}
