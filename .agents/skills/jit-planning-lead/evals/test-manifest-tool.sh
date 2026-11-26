@@ -87,6 +87,11 @@ assert_rejects "already implies" "$tool" validate "$fixtures/manifest-redundant-
 # A cyclic graph reports the cycle alone; reachability would otherwise imply nearly every edge.
 assert_rejects "contains a cycle" "$tool" validate "$fixtures/manifest-cyclic.json" --config "$config" --known-source REQ-01
 ! "$tool" validate "$fixtures/manifest-oversized.json" --config "$config" --known-source REQ-03 --deny-warnings
+# An entry may name its document directory with a lowercase-kebab slug.
+python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m[0]["slug"]=sys.argv[3]; json.dump(m, open(sys.argv[2], "w"))' "$fixtures/manifest-valid.json" "$tmp_result" manifest-contract
+"$tool" validate "$tmp_result" --config "$config" --known-source REQ-01 --plan "$fixtures/plan-stale.md" > /dev/null
+python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m[0]["slug"]=sys.argv[3]; json.dump(m, open(sys.argv[2], "w"))' "$fixtures/manifest-valid.json" "$tmp_result" Manifest_Contract
+assert_rejects "slug must be lowercase-kebab" "$tool" validate "$tmp_result" --config "$config" --known-source REQ-01 --plan "$fixtures/plan-stale.md"
 assert_rejects "independent-verbs" "$tool" validate "$fixtures/manifest-independent-verbs.json" --config "$config" --known-source REQ-04 --deny-warnings
 "$tool" validate "$fixtures/manifest-indivisible-evidence.json" --config "$config" --known-source REQ-05 --deny-warnings --json > "$tmp_result"
 python3 -c 'import json,sys; result=json.load(open(sys.argv[1])); assert result["valid"] and result["overridden_warnings"]' "$tmp_result"

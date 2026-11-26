@@ -19,7 +19,8 @@ paths are resolved from the repository root. Use the manifest schema
 [breakdown-manifest.schema.json](breakdown-manifest.schema.json). Write only a bare JSON array to
 `[MANIFEST_PATH]`. Every entry uses native batch-create fields
 `key`, `title`, `description`, `type`, `priority`, `labels`, `gates`, and
-`depends_on`, plus `planning`.
+`depends_on`, plus `planning`, and optionally `slug`: the lowercase-kebab name
+of the issue's document directory, required for a type a template applies to.
 
 Use semantic kebab-case keys, never `T1`/`C2`. Descriptions are final standalone
 issue bodies with observable `## Success Criteria`; labels include membership

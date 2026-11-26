@@ -19,6 +19,7 @@ END = "<!-- jit:breakdown-overview:end -->"
 KEY = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 ORDINAL = re.compile(r"^(?:[a-z]+-?)?\d+$")
 REQUIRED = {"key", "title", "description", "type", "priority", "labels", "gates", "depends_on", "planning"}
+ALLOWED = REQUIRED | {"slug"}
 PLANNING = {"outcome", "contract_refs", "produces_contracts", "source_refs", "landing_group", "terminal"}
 TERMINAL_TEXT = {"consumer_family", "test_boundary", "worker_sized_reason"}
 TERMINAL_REQUIRED = TERMINAL_TEXT | {"footprint"}
@@ -328,7 +329,7 @@ def validate(entries, terminal_types, type_levels, known_sources, required_sourc
         if not isinstance(entry, dict):
             errors.append(f"{at} must be an object")
             continue
-        missing, extra = REQUIRED - set(entry), set(entry) - REQUIRED
+        missing, extra = REQUIRED - set(entry), set(entry) - ALLOWED
         if missing:
             errors.append(f"{at} missing: {', '.join(sorted(missing))}")
         if extra:
@@ -336,6 +337,8 @@ def validate(entries, terminal_types, type_levels, known_sources, required_sourc
         key = entry.get("key", "")
         if not isinstance(key, str) or not KEY.fullmatch(key) or ORDINAL.fullmatch(key):
             errors.append(f"{at}.key must be semantic kebab-case, not an ordinal")
+        if "slug" in entry and not (isinstance(entry["slug"], str) and KEY.fullmatch(entry["slug"])):
+            errors.append(f"{at}.slug must be lowercase-kebab")
         for field in ("title", "description", "type"):
             if not isinstance(entry.get(field), str) or not entry.get(field, "").strip():
                 errors.append(f"{at}.{field} must be non-empty")
