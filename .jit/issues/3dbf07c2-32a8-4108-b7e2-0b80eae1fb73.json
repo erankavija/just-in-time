@@ -15,27 +15,27 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "313ca096-881a-45fb-9835-447c5d16eb7d",
-      "status": "failed",
-      "updated_at": "2026-11-26T23:00:59.998280238Z",
+      "run_id": "ab20f961-b0ff-4eb4-ae54-11a9b33e06e9",
+      "status": "passed",
+      "updated_at": "2026-11-26T23:06:19.399302973Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "07968f72-5268-4005-b705-1de31979cce7",
-      "status": "failed",
-      "updated_at": "2026-11-26T23:01:47.725146266Z",
+      "run_id": "f156c058-e3fa-425f-a519-2002ab038011",
+      "status": "passed",
+      "updated_at": "2026-11-26T23:09:01.676960882Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
-      "run_id": "8d6c92a5-671a-4663-a886-8e12fda74a94",
+      "run_id": "1376a46f-9e09-4a78-b1a5-16b7a779765b",
       "status": "failed",
-      "updated_at": "2026-11-26T23:01:36.092231450Z",
+      "updated_at": "2026-11-26T23:08:40.521494865Z",
       "updated_by": "auto:executor"
     },
     "package-drift": {
-      "run_id": "349fc3f6-d497-4d67-be6d-1f5d104012c8",
+      "run_id": "0deecac0-65b7-4cec-84f7-9e46ddda80c4",
       "status": "passed",
-      "updated_at": "2026-11-26T22:59:09.929672173Z",
+      "updated_at": "2026-11-26T23:04:59.342713991Z",
       "updated_by": "auto:executor"
     }
   },
@@ -48,5 +48,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Planning artifacts need no document link to the planning node",
-  "updated_at": "2026-11-26T23:01:47.725146266Z"
+  "updated_at": "2026-11-26T23:09:01.676960882Z"
 }

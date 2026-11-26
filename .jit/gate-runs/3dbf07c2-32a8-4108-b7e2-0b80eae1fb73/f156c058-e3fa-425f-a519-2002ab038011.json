@@ -1,0 +1,28 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "5238566c0b04ea5b2d767d5fabf55442fda0da3f",
+  "completed_at": "2026-11-26T23:09:01.673851524Z",
+  "duration_ms": 157874,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "REQ-01–REQ-05 are satisfied and prior blocking findings F1–F3 are resolved; no unresolved issue-impact defects found.",
+    "verdict": "pass"
+  },
+  "gate_key": "code-review",
+  "issue_id": "3dbf07c2-32a8-4108-b7e2-0b80eae1fb73",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "f156c058-e3fa-425f-a519-2002ab038011",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-26T23:06:23.798936593Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Attribution: `jit:3dbf07c2` — `a23f4814`, `6cfb6369`, `615c3d94`, `125ca1c1`, `5238566c`; uncommitted changes excluded.\nPolicy sources: `AGENTS.md`, `dev/TESTING.md`, `.jit/reference/content-standards.md`, `.jit/config.toml`, `.jit/invariants.toml`, `.jit/gates.toml`.\nResolved items: `.jit/invariants.toml` — @/inv/canonical-cutover, @/inv/architecture-dependency-direction, @/inv/orthogonal-tests, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/essential-code-prose, @/inv/one-computation, @/inv/derived-state-coherence, @/inv/domain-agnostic; `.jit/gates.toml` — @/gate/jit-validate; issue descriptions — @/issue/8454236c/decision/D-1, @/issue/3dbf07c2/requirement/REQ-01, @/issue/3dbf07c2/requirement/REQ-02, @/issue/3dbf07c2/requirement/REQ-03, @/issue/3dbf07c2/requirement/REQ-04, @/issue/3dbf07c2/requirement/REQ-05.\nGate evidence: cargo-ci passed (exit 0, 2026-11-26T23:04:59.519425425Z); package-drift passed (exit 0, 2026-11-26T23:04:59.139412956Z); both cover all five tagged commits. Doc-review failed (exit 1, 2026-11-26T22:59:20.654873133Z), excludes the corrective commit; its status alone does not establish a defect. Passing gates were not rerun.\nTruncation recovery: recovered relevant patches through individual paths, partitioned line ranges, and zero-context graph hunks; historical execution transcripts excluded from current-behavior judgment.\n\nNo findings. Current implementation, templates, prompts, and documentation satisfy REQ-01–REQ-05. Prior blocking findings F1–F3 are resolved.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"REQ-01–REQ-05 are satisfied and prior blocking findings F1–F3 are resolved; no unresolved issue-impact defects found.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
