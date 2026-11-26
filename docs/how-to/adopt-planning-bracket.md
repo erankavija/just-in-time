@@ -87,6 +87,7 @@ applies_to  = ["epic"]           # container types that require a bracket
   type        = "planning"       # P's issue type (must exist in [type_hierarchy])
   gates       = ["plan-review"]  # review checkpoint applied to P
   doc         = "{container.dir}/plan.md"  # inside the directory C owns
+  description = "Plan {container.title}: write {doc} and breakdown.json beside it."
 
   [[template.nodes]]
   role        = "breakdown"      # node B
@@ -115,8 +116,7 @@ The engine hardcodes **none** of these names — `epic`/`goal`, `planning`,
 `jit doc dir <C>` prints — so the filename beside it is the document's own
 name, `plan.md`. The field is specified under
 [Node document fields](../reference/configuration.md#node-document-fields).
-To make `P`'s plan an inline body rather than an external file, omit the `doc`
-field.
+Without `doc`, the template names no plan path.
 
 The `planning` / `breakdown` node `role`s and the `container` anchor `name` above
 are the defaults the bracket tooling assumes. To use your own vocabulary, name
@@ -327,7 +327,7 @@ the `brackets:` label all come from `.jit/templates.toml`) and in one step:
 
 - creates the planning node `P` (`type:planning`), requires the `plan-review`
   gate on it, and resolves the template's `doc` into the `{doc}` token of `P`'s
-  description and labels;
+  description;
 - creates the breakdown node `B` (`type:breakdown`, labelled `brackets:<C-short-id>`),
   requiring the `coverage-preview` and `breakdown-review` gates, depending on `P`;
 - wires the anchor edge `C → B` and **moves `C`'s pre-existing upstream

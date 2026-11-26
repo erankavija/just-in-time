@@ -27,7 +27,7 @@ applies_to  = ["goal"]           # container types this template may be applied 
   type        = "planning"       # must exist in [type_hierarchy] at apply
   gates       = ["plan-review"]  # gate names: a project preset, or a registry key
   doc         = "{container.dir}/plan.md"  # inside the directory the container owns
-  description = "Planning node for {container.title} ({container.short_id}). Produce the plan that decomposes this goal before fan-out: address its [hard] success criteria and make it concrete enough to break into well-ordered work. Author the plan at {doc}."
+  description = "Planning node for {container.title} ({container.short_id}). Produce the plan that decomposes this goal before fan-out: address its [hard] success criteria and make it concrete enough to break into well-ordered work. Author the plan at {doc} and the issue manifest `breakdown.json` beside it."
 
   [[template.nodes]]
   role        = "breakdown"

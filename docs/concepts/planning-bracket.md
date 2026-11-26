@@ -242,12 +242,10 @@ Two mechanics make the preview rule fire on `B` yet evaluate `C`'s criteria:
 
 - **`container-from-label = "brackets"`.** The preview rule is *keyed* on
   `type:breakdown`, so it fires only while `B` exists — never on an in-progress
-  container. Coverage counts the container's criteria, not any criteria `B`
-  carries itself; this knob redirects the criteria source from `B` to its
-  container `C`, recovered from the
-  `brackets:<C-short-id>` label. The value must equal the container's
-  8-character short id and identify exactly one issue; a shared short id is
-  ambiguous. So a rule keyed on the breakdown node evaluates `C`'s coverage.
+  container. This knob makes the criteria source the container `C`, recovered
+  from the `brackets:<C-short-id>` label, instead of `B`. The value must equal
+  the container's 8-character short id and identify exactly one issue; a shared
+  short id is ambiguous.
 
 - **`child-type-exclude = ["planning", "breakdown"]`.** Coverage traversal is
   **transitive by default** — it walks `C`'s dependency closure, so a criterion
