@@ -30,10 +30,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   border-radius: 5px; padding: calc(var(--font) * 0.35) calc(var(--font) * 0.5); overflow: hidden; }
 .node .meta { font-size: calc(var(--font) * 0.92); line-height: 1.2; color: var(--muted);
   display: flex; gap: 6px; white-space: nowrap; overflow: hidden; }
-/* Short of room, later tokens give way first; the type never does. */
+/* Short of room, later tokens give way first; the type and a group's open count never do. */
 .node .meta > span { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.node .meta > .type { flex: none; }
-.node .meta > :is(.state, .count) { flex-shrink: 1; }
+.node .meta > :is(.type, .count) { flex: none; }
+.node .meta > .state { flex-shrink: 1; }
+/* On a narrow group node the short id gives way before the open count. */
+.node.group .meta > .sid { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; }
+.node .meta > .counts { white-space: pre; }
 .node .meta > .closed { margin-left: auto; }
 .node .sid { font-family: ui-monospace, monospace; color: var(--accent); }
 .node .title { font-size: var(--font); line-height: 1.25; margin-top: 2px; display: -webkit-box;
@@ -47,12 +50,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .node.group.ungrouped { border-left-color: var(--muted); border-style: dashed; }
 /* The TS stack's expanded-group cards. */
 .node.member { cursor: pointer; box-shadow: inset 0 0 0 1px var(--accent); }
-/* An expanded group: a shaded box behind its members, its header on top. */
+/* An expanded group: a shaded box behind its members, its header on top; the × follows the title, so it stays near the frame's left edge. */
 .frame { position: absolute; border: 1px solid var(--line); border-radius: 8px; background: rgb(110 140 200 / 7%); }
 .frame .fhead { height: var(--head); display: flex; align-items: center; gap: 6px; padding: 0 0 0 calc(var(--font) * 0.6);
   font-size: calc(var(--font) * 0.92); color: var(--muted); white-space: nowrap; }
-.frame .fhead > .ftitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; }
-.frame .fhead > .x { flex: none; align-self: stretch; min-width: var(--head); background: none; border: 0; color: var(--muted);
+.frame .fhead > .ftitle { flex: 0 1 auto; max-width: calc(var(--font) * 30); min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; }
+.frame .fhead > .x { flex: none; align-self: stretch; min-width: var(--head); margin-right: auto; background: none; border: 0; color: var(--muted);
   font: inherit; font-size: var(--font); cursor: pointer; }
 .frame .fhead > .x:hover { color: var(--text); }
 .frame .sid { font-family: ui-monospace, monospace; color: var(--accent); }

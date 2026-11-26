@@ -7,6 +7,9 @@ import { buildScene, layoutScene } from './scene.js';
 import { NARROW } from './params.js';
 import { DETAIL_WIDTH } from './container.js';
 
+/** Least height and width of a touch control, in px. */
+const TAP = 36;
+
 /** @typedef {import('./api.js').Snapshot} Snapshot */
 /** @typedef {import('./params.js').Params} Params */
 
@@ -27,8 +30,13 @@ export function prepareOpenWork(snapshot, params, available) {
     expanded: params.expanded,
   });
   const narrow = available.width < NARROW;
-  const base = geometryFor(params.font, params.orientation ?? (narrow ? 'tb' : 'lr'));
-  const geometry = narrow && base.orientation === 'tb' ? fitColumns(base, available.width, 13 * params.font) : base;
+  const font = geometryFor(params.font, params.orientation ?? (narrow ? 'tb' : 'lr'));
+  // A touch-sized frame header; on top-to-bottom phones, columns sized to fit at every frame depth.
+  const base = narrow ? { ...font, frameHead: Math.max(font.frameHead, TAP) } : font;
+  /** @type {(f: string|null) => number} */
+  const depth = (f) => (f === null ? 0 : 1 + depth(scene.frames.find((x) => x.key === f)?.frame ?? null));
+  const inset = 2 * base.framePad * Math.max(0, ...scene.frames.map((f) => depth(f.key)));
+  const geometry = narrow && base.orientation === 'tb' ? fitColumns(base, available.width - inset, 13 * params.font) : base;
   const layout = layoutScene(scene, geometry, available);
   return {
     work,

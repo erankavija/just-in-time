@@ -32,7 +32,7 @@ export function OpenWorkGraph({ view, font, onToggle, onCollapse, onSelect, sele
     height: `${at(key).height}px`,
   });
   return html`<div class="sizer" style=${{ width: `${layout.width}px`, height: `${layout.height}px` }}>
-    <div class="stage" style=${{
+    <div class="stage" data-orient=${g.orientation} style=${{
       width: `${layout.width}px`,
       height: `${layout.height}px`,
       '--font': `${font}px`,
@@ -80,7 +80,7 @@ function GroupNode({ group, style, frame, onToggle }) {
       <div class="meta">
         ${c && html`<${CopyButton} text=${c.short_id} class="sid" />`}
         <span class="count">${c?.type ? `${c.type} · ` : ''}${group.members.length} open</span>
-        ${stateCounts(group).map(({ state, count }) => html`<span key=${state}>${count} ${state}</span>`)}
+        <span class="counts">${stateCounts(group).map(({ state, count }) => `${count} ${state}`).join('  ')}</span>
       </div>
       <div class="title" data-title>${c ? c.label : 'Ungrouped'}</div>
     </div>`;
@@ -90,7 +90,7 @@ function GroupNode({ group, style, frame, onToggle }) {
 function FrameBox({ frame, style, onCollapse }) {
   const c = frame.group.container;
   const name = c ? c.label : 'Ungrouped';
-  return html`<div class="frame" style=${style} data-key=${frame.key}>
+  return html`<div class="frame" style=${style} data-key=${frame.key} data-frame=${frame.frame ?? undefined}>
     <div class="fhead">
       ${c && html`<${CopyButton} text=${c.short_id} class="sid" />`}
       ${c?.type && html`<span class="type">${c.type}</span>`}

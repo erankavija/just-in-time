@@ -1162,8 +1162,57 @@ Measured at 1440, 800, 412, and 360 px:
   with the most children, together with that container's largest child
   container. It then checks that each node lies wholly inside or wholly
   outside each frame, and that no card type is cut.
-- On a phone, the frame's × is as tall as the frame header: 2.25 × the font,
-  or 27 px at 12 px. The 36 px tap check covers only the bar and the tools.
+
+**Follow-ups after a browser check on gf2.**
+
+1. **The × follows the title.** The header reads short id, type, title, ×.
+   The title is capped at 30 × the font, so the × stays near the frame's left
+   edge. On gf2 at 1124 px, the × of a 3042 px frame now ends at x = 720
+   instead of past x = 3000.
+2. **No group of one.** A container whose only open member is itself is
+   drawn as its own card, at every level. On gf2, 5 such containers inside
+   one epic's frame are now cards.
+3. **The open count stays whole.** A group node's state counts sit in one
+   span that gives way first. The short id comes next, then the open count.
+   The count can still be cut only when a declared type name alone fills
+   the card.
+4. **An expanded frame keeps its rank.** `layoutScene` used to order a
+   frame's members as nodes first and frames last. Expanding a group
+   therefore moved it to the end of its column. The scene now records one
+   placement order for nodes and frames (`order`), so a frame takes its
+   group node's place. On gf2, the group at rank 0 of its column stays at
+   rank 0 when expanded.
+5. **The × is tap-sized on phones.** On a narrow screen the frame header,
+   and with it the ×, is at least 36 px tall and wide. The tap check now
+   covers the ×.
+6. **Nested frames on phones.** Before, each frame's padding cost an inner
+   column, so a nested frame fell to one column. On a top-to-bottom phone
+   layout, card widths now leave room for the padding of the deepest open
+   frame, so every depth holds as many columns as the outermost frame:
+   - 2 at 390 and 412 px;
+   - 4 at 760 and 800 px;
+   - 1 at 360 px, where two cards no longer fit beside a frame's padding.
+
+   The graph never scrolls sideways at those widths.
+
+**Checks added.**
+
+- Shared tests:
+  - a group of one becomes a card;
+  - a property over 100 random stores per orientation: collapsing any frame
+    leaves its siblings in the same reading order. It fails on the previous
+    member order.
+- In `responsive.mjs`, the `nested` case (now the largest child with open
+  members) must also pass:
+  - each frame's × lies inside the graph's visible box once its header
+    scrolls into view;
+  - no group of one;
+  - no open count cut;
+  - siblings in the same reading order with the innermost group collapsed;
+  - no sideways scroll of the graph at phone widths.
+- Every graph view also checks for groups of one and cut open counts.
+- 124 of 124 cases pass on each data set. The release bundle ships 37.1 KB
+  gzip.
 
 ## Screenshots
 

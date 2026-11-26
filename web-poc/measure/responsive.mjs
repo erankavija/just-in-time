@@ -49,7 +49,7 @@ for (const [width, height, desktop] of SIZES) {
   await settle(tab);
   // The container view shows the container with the most children; the
   // document view, the first markdown document.
-  const { id, doc, json, open, item, math, documented, child, nested } = await tab.evaluate(async () => {
+  const { id, doc, json, open, item, math, documented, child, nested, openIds } = await tab.evaluate(async () => {
     const api = new URLSearchParams(location.search).get('api') ?? '';
     const graph = await fetch(`${api}/api/graph`).then((x) => x.json());
     const issues = await fetch(`${api}/api/issues`).then((x) => x.json());
@@ -69,9 +69,13 @@ for (const [width, height, desktop] of SIZES) {
     const hierarchy = await fetch(`${api}/api/config/hierarchy`).then((x) => x.json());
     const top = Math.min(...Object.values(hierarchy.types));
     const most = (/** @type {any[]} */ ns) => ns.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0))[0];
+    const isOpen = (/** @type {any} */ n) => ['ready', 'backlog', 'in_progress', 'gated'].includes(n.state);
+    const openKids = new Map();
+    graph.nodes.filter(isOpen).forEach((n) => n.parent && openKids.set(n.parent, (openKids.get(n.parent) ?? 0) + 1));
     const outer = most(graph.nodes.filter((n) => hierarchy.types[n.type] === top));
-    const inner = outer && most(graph.nodes.filter((n) => n.parent === outer.id && counts.get(n.id)));
+    const inner = outer && graph.nodes.filter((n) => n.parent === outer.id && openKids.get(n.id)).sort((a, b) => openKids.get(b.id) - openKids.get(a.id))[0];
     return {
+      openIds: graph.nodes.filter(isOpen).map((n) => n.id),
       nested: outer ? { level: String(top), expand: [outer, inner].filter(Boolean).map((n) => `group:${n.id}`).join(',') } : null,
       child: graph.nodes.filter((n) => n.parent === id).at(-1)?.id ?? '',
       documented: issues.filter((i) => i.documents?.length).map((i) => i.short_id).join(','),
@@ -119,7 +123,7 @@ for (const [width, height, desktop] of SIZES) {
         !document.querySelector('.loading') &&
         !document.querySelector('.md .tex:not(.error)'),
     );
-    const result = await tab.evaluate(([rowSelector, scrollers]) => {
+    const result = await tab.evaluate(([rowSelector, scrollers, openIds]) => {
       const w = innerWidth;
       const inside = (/** @type {Element} */ el) => el.getBoundingClientRect().right <= w + 0.5;
       const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary, .doclist summary, .doclist .chip')]
@@ -140,7 +144,21 @@ for (const [width, height, desktop] of SIZES) {
         !(n.left >= f.left - 0.5 && n.right <= f.right + 0.5 && n.top >= f.top - 0.5 && n.bottom <= f.bottom + 0.5) &&
         !(n.right <= f.left + 0.5 || n.left >= f.right - 0.5 || n.bottom <= f.top + 0.5 || n.top >= f.bottom - 0.5))).length;
       const typesCut = [...document.querySelectorAll('.node .meta > .type')].filter((e) => e.scrollWidth > e.clientWidth + 0.5 || e.getBoundingClientRect().right > /** @type {Element} */ (e.parentElement).getBoundingClientRect().right + 0.5).length;
-      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select')].map((el) => el.getBoundingClientRect().height);
+      // A group node holds an open member besides its container: "1 open" with an open container is a group of one.
+      const open = new Set(openIds);
+      const groupsOfOne = [...document.querySelectorAll('.node.group[data-key^="group:"]')].filter((n) =>
+        /(^|· )1 open$/.test(n.querySelector('.meta > .count')?.textContent ?? '') && open.has(/** @type {string} */ (n.getAttribute('data-key')).slice(6))).length;
+      const countsCut = [...document.querySelectorAll('.node.group .meta > .count')].filter((e) => e.scrollWidth > e.clientWidth + 0.5 || e.getBoundingClientRect().right > /** @type {Element} */ (e.parentElement).getBoundingClientRect().right + 0.5).length;
+      const graphMain = document.querySelector('.graph-main');
+      const graphOverflowXPx = graphMain ? graphMain.scrollWidth - graphMain.clientWidth : null;
+      // Each frame's ×, once its header is scrolled into view from the left, lies inside the graph's visible box.
+      const closersOut = [...document.querySelectorAll('.frame')].filter((f) => {
+        /** @type {Element} */ (f.querySelector('.fhead')).scrollIntoView({ block: 'nearest', inline: 'start' });
+        const x = /** @type {Element} */ (f.querySelector('.fhead > .x')).getBoundingClientRect();
+        const box = /** @type {Element} */ (graphMain).getBoundingClientRect();
+        return x.left < box.left - 0.5 || x.right > Math.min(box.right, innerWidth) + 0.5 || x.top < box.top - 0.5 || x.bottom > Math.min(box.bottom, innerHeight) + 0.5;
+      }).length;
+      const taps = [...document.querySelectorAll('.bar button, .bar select, .tools button, .tabs a, .search input, .doc-tree summary, .doclist .chip, .doclist summary, .doclist select, .frame .x')].map((el) => el.getBoundingClientRect().height);
       return {
         pageOverflowPx: document.documentElement.scrollWidth - w,
         headerInside: [...document.querySelectorAll('.bar > *')].every(inside),
@@ -154,6 +172,10 @@ for (const [width, height, desktop] of SIZES) {
         frames: boxes.length,
         straddling,
         typesCut,
+        groupsOfOne,
+        countsCut,
+        closersOut,
+        graphOverflowXPx,
         reach: reach(rowSelector),
       };
       /**
@@ -187,13 +209,19 @@ for (const [width, height, desktop] of SIZES) {
         const hit = document.elementFromPoint(end.left + Math.min(end.width, 40) / 2, end.top + end.height / 2);
         return Boolean(hit && (row === hit || row.contains(hit)));
       }
-    }, [LAST_ROW[view], SCROLLERS]);
+    }, [LAST_ROW[view], SCROLLERS, openIds]);
+    if (view === 'nested') result.rankKept = await rankKept(tab, query);
     const scroller = result.scrollerGapPx === null || Math.abs(result.scrollerGapPx) <= 1;
     const ok = scroller && (desktop
       ? result.pageOverflowPx <= 0 && result.reach !== false
       : result.reach !== false &&
       result.straddling === 0 &&
       result.typesCut === 0 &&
+      result.groupsOfOne === 0 &&
+      result.countsCut === 0 &&
+      result.closersOut === 0 &&
+      result.rankKept !== false &&
+      (view !== 'nested' || result.graphOverflowXPx <= 1) &&
       result.pageOverflowPx <= 0 &&
       result.headerInside &&
       (result.mainWidthPx === null || result.mainWidthPx >= width - 1) &&
@@ -209,3 +237,30 @@ for (const [width, height, desktop] of SIZES) {
 }
 await browser.close();
 process.exit(failed ? 1 : 0);
+
+/**
+ * Whether the innermost frame of a nested view sits at its group node's rank
+ * among its siblings: their reading order (columns, then down each) is the
+ * same with that group collapsed. Null without a nested frame.
+ * @param {import('playwright-core').Page} tab
+ * @param {Record<string, string>} query
+ */
+async function rankKept(tab, query) {
+  const keys = query.expand.split(',');
+  if (keys.length < 2) return null;
+  const order = () => tab.evaluate((holder) => {
+    const lr = document.querySelector('.stage')?.getAttribute('data-orient') === 'lr';
+    return [...document.querySelectorAll(`.stage > [data-frame="${holder}"]`)]
+      .map((e) => ({ k: e.getAttribute('data-key') ?? e.querySelector('.sid')?.textContent, x: /** @type {HTMLElement} */ (e).offsetLeft, y: /** @type {HTMLElement} */ (e).offsetTop }))
+      .sort((a, b) => (lr ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x)).map((e) => e.k);
+  }, keys.at(-2));
+  const open = await order();
+  const seq = await tab.evaluate(() => Number(document.body.dataset.renderSeq));
+  await tab.evaluate(({ q, api }) => {
+    history.pushState(null, '', `?${new URLSearchParams({ ...q, api })}`);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, { q: { ...query, expand: keys.slice(0, -1).join(',') }, api });
+  await settle(tab, seq);
+  const shut = await order();
+  return open.length > 0 && JSON.stringify(open) === JSON.stringify(shut);
+}

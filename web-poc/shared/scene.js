@@ -21,8 +21,9 @@ import { layoutDag } from './layout.js';
 /** @typedef {{key: string, group: Group, frame: string|null}} Frame  An expanded group; `frame` holds it. */
 /** @typedef {{from: string, to: string, weight: number}} SceneEdge  `from` is laid out before `to`. */
 /**
- * @typedef {{mode: 'cards'|'groups', nodes: SceneNode[], frames: Frame[], edges: SceneEdge[], groups: Group[], last: Set<string>}} Scene
- *   `frames` lists each frame before the frames it holds.
+ * @typedef {{mode: 'cards'|'groups', nodes: SceneNode[], frames: Frame[], order: string[], edges: SceneEdge[], groups: Group[], last: Set<string>}} Scene
+ *   `frames` lists each frame before the frames it holds; `order` has every node and frame key in placement
+ *   order, so a frame takes its group node's rank among its siblings.
  */
 
 /**
@@ -30,6 +31,7 @@ import { layoutDag } from './layout.js';
  * `level`. An expanded group is a frame holding its members grouped at the
  * next declared level, those groups expandable in turn; members with no
  * container at that level, or every member at the deepest level, are cards.
+ * A group whose only open member is its container is that container's card.
  * @param {OpenWork} work
  * @param {Hierarchy} hierarchy
  * @param {{level: number|null, threshold: number, expanded: Set<string>}} options  `expanded` holds group keys.
@@ -45,13 +47,18 @@ export function buildScene(work, hierarchy, { level, threshold, expanded }) {
   const nodes = [];
   /** @type {Frame[]} */
   const frames = [];
+  /** @type {string[]} */
+  const order = [];
   const card = (/** @type {GraphNode} */ issue, /** @type {string|null} */ frame) => {
     keyOf.set(issue.id, issue.id);
+    order.push(issue.id);
     nodes.push({ key: issue.id, kind: 'card', issue, frame });
   };
   /** @param {Group} group @param {number} at @param {string|null} frame */
   const place = (group, at, frame) => {
     const key = groupKey(group);
+    if (group.members.length === 1 && group.members[0].id === group.id) return card(group.members[0], frame);
+    order.push(key);
     if (!expanded.has(key)) {
       for (const m of group.members) keyOf.set(m.id, key);
       nodes.push({ key, kind: 'group', group, frame });
@@ -78,7 +85,7 @@ export function buildScene(work, hierarchy, { level, threshold, expanded }) {
       edges.set(id, { from, to, weight: (edges.get(id)?.weight ?? 0) + 1 });
     }
   });
-  return { mode, nodes, frames, edges: [...edges.values()], groups, last: new Set(mode === 'groups' ? [UNGROUPED_KEY] : []) };
+  return { mode, nodes, frames, order, edges: [...edges.values()], groups, last: new Set(mode === 'groups' ? [UNGROUPED_KEY] : []) };
 }
 
 /** @typedef {{x: number, y: number, width: number, height: number}} Box */
@@ -105,7 +112,7 @@ export function layoutScene(scene, g, available) {
   const boxes = new Map();
   /** Lays out `frame`'s members at the origin; returns its layout. @param {string|null} frame @param {{width: number, height: number}} area */
   const lay = (frame, area) => {
-    const keys = [...parent].filter(([, f]) => f === frame).map(([k]) => k);
+    const keys = scene.order.filter((k) => parent.get(k) === frame);
     const inner = { width: area.width - 2 * g.framePad, height: area.height - 2 * g.framePad - g.frameHead };
     const sizes = new Map(scene.frames.filter((f) => f.frame === frame).map((f) => {
       const l = lay(f.key, inner);
