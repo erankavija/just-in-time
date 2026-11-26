@@ -1,0 +1,25 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-26T00:19:02.220057409Z",
+  "dependencies": [],
+  "description": "A compiler-cache server that a `cargo-ci` run starts inherits the caller's temporary directory, and when that directory is removed every compile through the server fails for every checkout on the host.\n\n## Background\n\n`scripts/cargo-ci.sh` runs each step with `TMPDIR` set to a directory the run owns and removes. A compiler-wrapper server started during the run outlives it, so `scripts/caller-tmpdir-wrapper.sh` starts the wrapper with the caller's `TMPDIR` instead (`CARGO_CI_CALLER_TMPDIR`). That assumes the caller's directory outlives the server. A caller can be a worker whose own temporary directory is removed when the worker is reclaimed. On 2026-11-26 an `sccache` server started this way kept a reclaimed worker's directory as `TMPDIR`, and every later compile through it, in this repository and in another one sharing the server, failed with \"Failed to create temp dir\". The server is shared by the whole host and lives until it is stopped, so no directory that belongs to one run or one caller is a safe place for it.\n\nThe contract is stated in the header of `scripts/cargo-ci.sh`, in `dev/TESTING.md`, and in the `cargo-ci` gate description in `.jit/gates.toml`.\n\n## Success Criteria\n\n- [hard] REQ-01: A compiler-wrapper server started during a `cargo-ci` run has a temporary directory that is the same for every run and every caller on the host, and that neither the run nor its caller's `TMPDIR` determines.\n- [hard] REQ-02: After the caller's `TMPDIR` and the run's own temporary directory are removed, a compile through the server the run started still succeeds; the self-test of `cargo-ci` shows this.\n- [hard] REQ-03: Every other process of the run still uses the run's own temporary directory, which is removed when the run exits.\n- [hard] REQ-04: The header of `scripts/cargo-ci.sh`, `dev/TESTING.md` and the `cargo-ci` gate description state the server's temporary directory as implemented, and no text says the server keeps the caller's `TMPDIR`.\n\n## Notes\n\nThis changes the checker of a gate every Rust change runs. A server already running keeps the directory it was started with until it is restarted; restarting it ends compiles in flight on the whole host, so it is announced first.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-26T00:19:02.220057409Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review",
+    "cargo-ci-selftest"
+  ],
+  "gates_status": {},
+  "id": "2699c6c2-c6c9-433f-b6a0-f21b9a649e79",
+  "labels": [
+    "milestone:v1.0",
+    "component:tooling",
+    "type:bug"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "A compiler-cache server started by cargo-ci keeps a temporary directory no caller removes",
+  "updated_at": "2026-11-26T00:19:02.220057409Z"
+}

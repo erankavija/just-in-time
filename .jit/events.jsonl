@@ -27908,3 +27908,5 @@
 {"gate_key":"code-review","id":"59ea71c4-d2be-48b6-8297-8c8843c47372","issue_id":"dfad368d-a640-4ea1-a0a2-d145b7fe911f","timestamp":"2026-11-26T00:00:38.847652739Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"3f235715-61bf-45e2-90ed-ac3b8ff98389","issue_id":"dfad368d-a640-4ea1-a0a2-d145b7fe911f","timestamp":"2026-11-26T00:00:38.953453028Z","to":"done","type":"issue_state_changed"}
 {"id":"73fcc482-25a3-4a34-8f8c-e61478a93ca6","issue_id":"dfad368d-a640-4ea1-a0a2-d145b7fe911f","timestamp":"2026-11-26T00:00:38.953453028Z","type":"issue_completed"}
+{"id":"9c1a9d15-e0bc-4dc1-9ec1-9edfb7403707","issue_id":"2699c6c2-c6c9-433f-b6a0-f21b9a649e79","priority":"normal","timestamp":"2026-11-26T00:19:02.220057409Z","title":"A compiler-cache server started by cargo-ci keeps a temporary directory no caller removes","type":"issue_created"}
+{"fields":["dependencies"],"id":"33cd8093-2ef3-405c-b0a8-71d74a08c594","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-26T00:19:02.782226804Z","type":"issue_updated","updated_by":"dependency-add"}
