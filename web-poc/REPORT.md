@@ -952,6 +952,20 @@ flex children without `min-height: 0`, they could also grow past the column.
   then be the element hit at its centre. On the unfixed build, the desktop
   Time tab fails with and without a selection. After the fix, 108 of 108
   cases pass on each data set.
+- **Full-width scroll containers.** The issue and item pages scrolled
+  inside a box capped at 920 px. On a wide window, the scrollbar sat
+  mid-screen, and a wheel over the empty strip to its right did nothing.
+  The Project screen was capped at 1100 px in the same way. Each now spans
+  the view, and its padding caps the reading column instead: 880 px, flush
+  left, on the issue and item pages, and 1068 px, centred, on Project.
+- `responsive.mjs` now checks that the scroll container of each of these
+  views reaches the window's right edge, within 1 px:
+  - views: issue, item, Project, and document;
+  - widths: every mobile width, plus the desktop pass, which now includes
+    these views.
+
+  At 1407 px, the unfixed rule leaves the issue page's edge 487 px short of
+  the window's. 124 of 124 cases pass on each data set.
 
 ## Links in markdown (Preact stack)
 

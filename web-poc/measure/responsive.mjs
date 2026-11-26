@@ -8,7 +8,8 @@
 // outer-screen (360–412 px) and
 // inner-screen (700–800 px) widths under mobile emulation (device scale
 // factor 3, touch), then the container tabs and the timeline at a desktop
-// width. In every view with a last row (Time bars, Overview, Artifacts groups,
+// width, where the issue, item, project, and document views' scroll
+// containers must reach the window's right edge. In every view with a last row (Time bars, Overview, Artifacts groups,
 // timeline lanes), that row must come into view by scrolling only containers a
 // user can scroll. Prints one JSON line per (width, view) and exits non-zero
 // on a failure.
@@ -27,7 +28,9 @@ const SIZES = [
   [1440, 900, 'desktop'],
 ];
 /** Views the desktop pass covers; it checks overflow and reach only. */
-const DESKTOP_VIEWS = ['timeline', 'container', 'selectedTime', 'overview', 'artifacts', 'opened'];
+const DESKTOP_VIEWS = ['timeline', 'container', 'selectedTime', 'overview', 'artifacts', 'opened', 'issue', 'item', 'project', 'doc'];
+/** Full-view scroll containers: each must reach the view's right edge, its scrollbar with it. */
+const SCROLLERS = '.issue-page, .project, .docview';
 /** The last row of each view whose rows can outgrow the window. */
 const LAST_ROW = {
   timeline: '.lanes .lane',
@@ -116,7 +119,7 @@ for (const [width, height, desktop] of SIZES) {
         !document.querySelector('.loading') &&
         !document.querySelector('.md .tex:not(.error)'),
     );
-    const result = await tab.evaluate((rowSelector) => {
+    const result = await tab.evaluate(([rowSelector, scrollers]) => {
       const w = innerWidth;
       const inside = (/** @type {Element} */ el) => el.getBoundingClientRect().right <= w + 0.5;
       const fonts = [...document.querySelectorAll('[data-title], .lane .name .t, .nt, .blabel, .bar-i .lbl, .md p, .docrow, .itemrow, .ref td, .doc-tree .tl, .doc-tree summary, .doclist summary, .doclist .chip')]
@@ -147,6 +150,7 @@ for (const [width, height, desktop] of SIZES) {
         minTapPx: taps.length ? Math.min(...taps) : null,
         groupRolls,
         folderRolls,
+        scrollerGapPx: scrollerGap(),
         frames: boxes.length,
         straddling,
         typesCut,
@@ -159,6 +163,11 @@ for (const [width, height, desktop] of SIZES) {
        * or overflow. An `overflow: hidden` ancestor that clips it fails.
        * @param {string|undefined} selector
        */
+      /** Space between the full-view scroll container's right edge and the window's; null without one. */
+      function scrollerGap() {
+        const el = document.querySelector(scrollers);
+        return el ? Math.round(innerWidth - el.getBoundingClientRect().right) : null;
+      }
       function reach(selector) {
         // Start from the top: an earlier view's scroll position carries over.
         for (const el of document.querySelectorAll('*')) if (el.scrollTop || el.scrollLeft) el.scrollTo(0, 0);
@@ -178,8 +187,9 @@ for (const [width, height, desktop] of SIZES) {
         const hit = document.elementFromPoint(end.left + Math.min(end.width, 40) / 2, end.top + end.height / 2);
         return Boolean(hit && (row === hit || row.contains(hit)));
       }
-    }, LAST_ROW[view]);
-    const ok = desktop
+    }, [LAST_ROW[view], SCROLLERS]);
+    const scroller = result.scrollerGapPx === null || Math.abs(result.scrollerGapPx) <= 1;
+    const ok = scroller && (desktop
       ? result.pageOverflowPx <= 0 && result.reach !== false
       : result.reach !== false &&
       result.straddling === 0 &&
@@ -190,7 +200,7 @@ for (const [width, height, desktop] of SIZES) {
       (result.minTextPx === null || result.minTextPx >= 12) &&
       result.titleOverlaps === 0 &&
       (result.minTapPx === null || result.minTapPx >= 36) &&
-      [result.groupRolls, result.folderRolls].every((r) => r === null || (r.spread <= 1 && r.below));
+      [result.groupRolls, result.folderRolls].every((r) => r === null || (r.spread <= 1 && r.below)));
     failed ||= !ok;
     console.log(JSON.stringify({ width, height, view, ok, ...result }));
     if (shots) await tab.screenshot({ path: `${shots}/${view}-${width}x${height}.png` });
