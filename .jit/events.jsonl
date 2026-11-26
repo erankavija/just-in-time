@@ -27912,3 +27912,5 @@
 {"fields":["dependencies"],"id":"33cd8093-2ef3-405c-b0a8-71d74a08c594","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-26T00:19:02.782226804Z","type":"issue_updated","updated_by":"dependency-add"}
 {"id":"82b71515-c279-4a1c-8ef9-c6528f65043d","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","priority":"normal","timestamp":"2026-11-26T22:49:55.013978641Z","title":"Planning artifacts need no document link to the planning node","type":"issue_created"}
 {"fields":["dependencies"],"id":"a1c7df06-47fa-484c-a322-ebed273ed347","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-26T22:50:00.572141908Z","type":"issue_updated","updated_by":"dependency-add"}
+{"from":"ready","id":"8946715e-10ea-466e-b111-bec3cc4f1231","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T22:50:11.295583033Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:jit-worker","id":"d4f51da6-1561-4363-bc02-3a65e851f961","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T22:50:11.295583033Z","type":"issue_claimed"}
