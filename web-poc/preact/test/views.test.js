@@ -36,7 +36,7 @@ test('test_OpenWorkGraph_names_container_types_first_and_frames_expanded_groups_
   const params = { ...readParams(''), threshold: 0 };
   const grouped = renderToString(h(OpenWorkGraph, { view: prepareOpenWork(store, params, AREA), font: 12, onToggle: noop }));
   // A group node names its container's type in a chip before the open count, in its level's tone.
-  assert.match(grouped, /class="node group lv-1"(?:(?!<\/div>).)*?<span class="type">inner<\/span><span class="count">3 open  2 ready  1 backlog<\/span>/s);
+  assert.match(grouped, /class="node group lv-1"(?:(?!<\/div>).)*?<span class="type">inner<\/span><span class="count">3 open {2}2 ready {2}1 backlog<\/span>/s);
   const view = prepareOpenWork(store, { ...params, expanded: new Set([`group:${fullId('box')}`]) }, AREA);
   const html = renderToString(h(OpenWorkGraph, { view, font: 12, onToggle: noop, onCollapse: noop }));
   assert.equal(view.scene.frames.length, 1);

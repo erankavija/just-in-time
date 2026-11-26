@@ -37,8 +37,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .node .meta > :is(.state, .count) { flex-shrink: 1; }
 .node .meta > .count { white-space: pre; }
 .node .meta > .closed { margin-left: auto; }
-.node .sid, /* A short id is fixed-length: it keeps its whole width wherever it sits. */
+/* A short id is fixed-length: it keeps its whole width wherever it sits. */
 .sid { flex: none; white-space: nowrap; min-width: max-content; }
+.node .sid, .frame .sid { font-family: ui-monospace, monospace; color: var(--accent); }
 .node .title { font-size: var(--font); line-height: 1.25; margin-top: 2px; display: -webkit-box;
   -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .node.s-ready { border-left-color: var(--ready); }
