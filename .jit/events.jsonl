@@ -27914,3 +27914,8 @@
 {"fields":["dependencies"],"id":"a1c7df06-47fa-484c-a322-ebed273ed347","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-26T22:50:00.572141908Z","type":"issue_updated","updated_by":"dependency-add"}
 {"from":"ready","id":"8946715e-10ea-466e-b111-bec3cc4f1231","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T22:50:11.295583033Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:jit-worker","id":"d4f51da6-1561-4363-bc02-3a65e851f961","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T22:50:11.295583033Z","type":"issue_claimed"}
+{"gate_key":"package-drift","id":"7f1fde99-0655-4e14-9328-7031452884b3","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T22:59:09.929672173Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"a8ab2c83-0eee-4509-a217-a019d9f9bc20","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:00:59.998280238Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"doc-review","id":"d7c69899-b9cd-4174-89f1-62542ad5b65c","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:01:36.092231450Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"8bf77b4b-6811-4b7d-b1e5-320a09cd31fb","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:01:47.725146266Z","type":"gate_failed","updated_by":"auto:executor"}
+{"id":"6280bfbf-bcc4-4dc5-bf41-8ec960e710fd","paths":["docs/reference/rules-and-gates.md"],"timestamp":"2026-11-26T23:02:56.591527476Z","type":"files_published"}

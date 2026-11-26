@@ -1,0 +1,62 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "615c3d94fc4b308d4e1a0a5cf755f23f78e427a0",
+  "completed_at": "2026-11-26T23:01:47.721826367Z",
+  "duration_ms": 147039,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/validation/selection_proptests.rs",
+        "id": "F1",
+        "line": 193,
+        "origin": "issue-impact",
+        "severity": "high",
+        "summary": "Selection property-test oracle still expects missing linked plans to fail validation."
+      },
+      {
+        "disposition": "blocking",
+        "file": "profiles/jit-dogfood/manifest.toml",
+        "id": "F2",
+        "line": 262,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/3dbf07c2/requirement/REQ-03"
+        ],
+        "severity": "medium",
+        "summary": "Both plan-template criteria repeat conditions already required by their gates."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/examples/sdd/templates.toml",
+        "id": "F3",
+        "line": 28,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/3dbf07c2/requirement/REQ-05"
+        ],
+        "severity": "medium",
+        "summary": "Maintained examples and planning guides still instruct or describe planning-node artifact links."
+      }
+    ],
+    "summary": "The selection property-test oracle retains removed behavior, template criteria duplicate gate requirements, and documentation still requires plan links.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "3dbf07c2-32a8-4108-b7e2-0b80eae1fb73",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "07968f72-5268-4005-b705-1de31979cce7",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-26T22:59:20.682510578Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 7751 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a21a15-b893-73b2-a9a7-138e0ac42cda\n--------\nuser\n--- 7738 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:3dbf07c2` — `a23f4814`, `6cfb6369`, `615c3d94`; uncommitted changes excluded\nPolicy sources: `AGENTS.md`, `dev/TESTING.md`, `.jit/reference/content-standards.md`, `.jit/config.toml`, `.jit/invariants.toml`, `.jit/gates.toml`\nResolved items: `.jit/invariants.toml` — @/inv/canonical-cutover, @/inv/architecture-dependency-direction, @/inv/orthogonal-tests, @/inv/semantic-test-assertions, @/inv/shared-test-contracts, @/inv/essential-code-prose, @/inv/one-computation, @/inv/derived-state-coherence, @/inv/domain-agnostic; `.jit/gates.toml` — @/gate/jit-validate; issue descriptions — @/issue/8454236c/decision/D-1, @/issue/3dbf07c2/requirement/REQ-01, @/issue/3dbf07c2/requirement/REQ-02, @/issue/3dbf07c2/requirement/REQ-03, @/issue/3dbf07c2/requirement/REQ-04, @/issue/3dbf07c2/requirement/REQ-05\nGate evidence: cargo-ci pending (exit none; ancestry unavailable); package-drift passed (exit 0, 2026-11-26T22:59:06.423715601+00:00; covers all attributable commits); doc-review pending (exit none; ancestry unavailable); stdout none\nTruncation recovery: recovered oversized patch output through individual paths, zero-context graph hunks, and partitioned scope-test patch reads\n\n1. **F1 — High; blocking; issue-impact. Selection property test still requires the removed failure.** `crates/jit/src/validation/selection_proptests.rs:193` sets `rule_pass_fails` when a done planning node links a missing plan. The changed validation no longer produces that error, so generated cases with valid records and rules contradict the assertion at line 410. Update the fixture and oracle to exercise a supported structural failure while preserving selection coverage. This conclusion follows from static inspection; tests were not run during this review.\n\n2. **F2 — Medium; blocking; issue-impact. Both template criteria duplicate their gates.** `profiles/jit-dogfood/manifest.toml:262` requires artifact existence and criterion coverage, already required by `contrib/gates/plan-review-prompt.md:10–19`. The breakdown criterion at line 269 repeats the exact manifest fidelity checks in `contrib/gates/breakdown-review-prompt.md:14–17`. Neither adds the independent condition explicitly required by REQ-03. Revise the authoritative template contribution and regenerate its projection.\n\n3. **F3 — Medium; blocking; issue-impact. Required documentation cleanup remains incomplete.** `docs/examples/sdd/templates.toml:28` and `docs/examples/research/templates.toml:30` still instruct linking the plan to the planning node. `docs/concepts/planning-bracket.md:89` and `docs/how-to/adopt-planning-bracket.md:388` still direct breakdown to a “linked manifest.” These repository-maintained instructions contradict REQ-05 and continue teaching the workflow this issue removes. Update them to locate artifacts through the container’s document directory.\n\nTotal findings: 3\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"The selection property-test oracle retains removed behavior, template criteria duplicate gate requirements, and documentation still requires plan links.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Selection property-test oracle still expects missing linked plans to fail validation.\",\"file\":\"crates/jit/src/validation/selection_proptests.rs\",\"line\":193,\"references\":[]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Both plan-template criteria repeat conditions already required by their gates.\",\"file\":\"profiles/jit-dogfood/manifest.toml\",\"line\":262,\"references\":[\"@/issue/3dbf07c2/requirement/REQ-03\"]},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Maintained examples and planning guides still instruct or describe planning-node artifact links.\",\"file\":\"docs/examples/sdd/templates.toml\",\"line\":28,\"references\":[\"@/issue/3dbf07c2/requirement/REQ-05\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

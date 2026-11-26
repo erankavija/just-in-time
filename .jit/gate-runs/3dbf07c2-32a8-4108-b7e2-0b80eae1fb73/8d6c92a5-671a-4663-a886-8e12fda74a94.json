@@ -1,0 +1,65 @@
+{
+  "branch": "main",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "615c3d94fc4b308d4e1a0a5cf755f23f78e427a0",
+  "completed_at": "2026-11-26T23:01:36.088968812Z",
+  "duration_ms": 135434,
+  "evaluation_stability": "inputs_moved",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/adopt-planning-bracket.md",
+        "id": "F1",
+        "line": 352,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Planning workflow prose and the gate reference still describe required artifact links; use container-directory discovery and update the registry projection."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/examples/sdd/templates.toml",
+        "id": "F2",
+        "line": 28,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Both copy-ready planning templates still instruct linking the plan to the planning node; remove linking and name both artifacts in the container directory."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/concepts/planning-bracket.md",
+        "id": "F3",
+        "line": 244,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "The concept page says breakdown nodes lack success criteria, contradicting the updated packaged template; explain that coverage selects the container's criteria."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/adopt-planning-bracket.md",
+        "id": "F4",
+        "line": 328,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "The updated scaffolding claim promises a plan path in the node description, but the displayed template omits a description using {doc}."
+      }
+    ],
+    "summary": "Four blocking documentation gaps remain: obsolete linking instructions, stale adoption templates, an incorrect criteria claim, and missing example wiring.",
+    "verdict": "fail"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "3dbf07c2-32a8-4108-b7e2-0b80eae1fb73",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "8d6c92a5-671a-4663-a886-8e12fda74a94",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-26T22:59:20.654873133Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 31388 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /home/vkaskivuo/Projects/just-in-time\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a21a15-b879-7ed2-ae1f-29194b6b3bf4\n--------\nuser\n--- 31375 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Documentation updates are incomplete. The configured hierarchy makes `bug` a leaf at level 4; the resolved DAG shows no children. Attribution uses the individually inspected, rename-aware patches of `a23f4814`, `6cfb6369`, and `615c3d94`, all tagged `jit:3dbf07c2`. Uncommitted tracker changes were excluded.\n\n1. **F1 — Medium, blocking, issue-impact: obsolete linking instructions remain.** `docs/how-to/adopt-planning-bracket.md:352` still says “Author and link two artifacts to `P`”; line 388 and `docs/concepts/planning-bracket.md:89` still require a “linked manifest.” Replace these with instructions to write and consume the files in `jit doc dir <C>`. Also remove “linked design document” from `docs/reference/rules-and-gates.md:56` by updating its gate-registry source and rendering the projection.\n\n2. **F2 — Medium, blocking, issue-impact: copy-ready templates reproduce the removed requirement.** `docs/examples/sdd/templates.toml:28` and `docs/examples/research/templates.toml:30` instruct users to link the plan to the planning node. Remove that instruction and name `plan.md` and `breakdown.json` in the container’s document directory. These are directly linked adoption examples, so leaving them unchanged perpetuates the issue’s defect.\n\n3. **F3 — Medium, blocking, issue-impact: the coverage explanation contradicts the updated template.** `docs/concepts/planning-bracket.md:244` says a breakdown node “has no success criteria of its own,” although the updated packaged template supplies one. Replace the passage with: “This setting evaluates the container’s criteria rather than the breakdown node’s own criteria.”\n\n4. **F4 — Medium, blocking, issue-impact: the updated scaffolding claim lacks example wiring.** `docs/how-to/adopt-planning-bracket.md:328` says applying the displayed template names the plan path in `P`’s description. Its Step 1 template has no `description`; current code produces a generic role/title sentence without the path. Add a planning-node `description` using `{doc}` to the example so the documented result follows.\n\nTotal findings: 4\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Four blocking documentation gaps remain: obsolete linking instructions, stale adoption templates, an incorrect criteria claim, and missing example wiring.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Planning workflow prose and the gate reference still describe required artifact links; use container-directory discovery and update the registry projection.\",\"file\":\"docs/how-to/adopt-planning-bracket.md\",\"line\":352},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Both copy-ready planning templates still instruct linking the plan to the planning node; remove linking and name both artifacts in the container directory.\",\"file\":\"docs/examples/sdd/templates.toml\",\"line\":28},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The concept page says breakdown nodes lack success criteria, contradicting the updated packaged template; explain that coverage selects the container's criteria.\",\"file\":\"docs/concepts/planning-bracket.md\",\"line\":244},{\"id\":\"F4\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The updated scaffolding claim promises a plan path in the node description, but the displayed template omits a description using {doc}.\",\"file\":\"docs/how-to/adopt-planning-bracket.md\",\"line\":328}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

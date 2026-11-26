@@ -13,7 +13,32 @@
     "package-drift",
     "doc-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "313ca096-881a-45fb-9835-447c5d16eb7d",
+      "status": "failed",
+      "updated_at": "2026-11-26T23:00:59.998280238Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "07968f72-5268-4005-b705-1de31979cce7",
+      "status": "failed",
+      "updated_at": "2026-11-26T23:01:47.725146266Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "8d6c92a5-671a-4663-a886-8e12fda74a94",
+      "status": "failed",
+      "updated_at": "2026-11-26T23:01:36.092231450Z",
+      "updated_by": "auto:executor"
+    },
+    "package-drift": {
+      "run_id": "349fc3f6-d497-4d67-be6d-1f5d104012c8",
+      "status": "passed",
+      "updated_at": "2026-11-26T22:59:09.929672173Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "3dbf07c2-32a8-4108-b7e2-0b80eae1fb73",
   "labels": [
     "milestone:v1.0",
@@ -23,5 +48,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Planning artifacts need no document link to the planning node",
-  "updated_at": "2026-11-26T22:50:11.295583033Z"
+  "updated_at": "2026-11-26T23:01:47.725146266Z"
 }
