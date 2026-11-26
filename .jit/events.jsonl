@@ -27910,3 +27910,5 @@
 {"id":"73fcc482-25a3-4a34-8f8c-e61478a93ca6","issue_id":"dfad368d-a640-4ea1-a0a2-d145b7fe911f","timestamp":"2026-11-26T00:00:38.953453028Z","type":"issue_completed"}
 {"id":"9c1a9d15-e0bc-4dc1-9ec1-9edfb7403707","issue_id":"2699c6c2-c6c9-433f-b6a0-f21b9a649e79","priority":"normal","timestamp":"2026-11-26T00:19:02.220057409Z","title":"A compiler-cache server started by cargo-ci keeps a temporary directory no caller removes","type":"issue_created"}
 {"fields":["dependencies"],"id":"33cd8093-2ef3-405c-b0a8-71d74a08c594","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-26T00:19:02.782226804Z","type":"issue_updated","updated_by":"dependency-add"}
+{"id":"82b71515-c279-4a1c-8ef9-c6528f65043d","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","priority":"normal","timestamp":"2026-11-26T22:49:55.013978641Z","title":"Planning artifacts need no document link to the planning node","type":"issue_created"}
+{"fields":["dependencies"],"id":"a1c7df06-47fa-484c-a322-ebed273ed347","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-26T22:50:00.572141908Z","type":"issue_updated","updated_by":"dependency-add"}
