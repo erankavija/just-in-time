@@ -100,7 +100,6 @@ pub enum ClaimOp {
         lease_id: LeaseId,
         released_at: DateTime<Utc>,
     },
-    /// Automatically evict expired lease
     AutoEvict {
         lease_id: LeaseId,
         evicted_at: DateTime<Utc>,
