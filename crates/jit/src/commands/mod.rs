@@ -1,31 +1,4 @@
 //! Command execution logic for all CLI operations.
-//!
-//! The `CommandExecutor` handles all business logic for issue management,
-//! dependency manipulation, gate operations, and event logging.
-//!
-//! This module is organized into submodules by functional area:
-//! - `bootstrap`: Repository opening for one CLI invocation
-//! - `issue`: Issue CRUD operations and lifecycle management
-//! - `dependency`: Dependency graph operations  
-//! - `breakdown`: Bracket-aware breakdown operations
-//! - `template`: Graph-template apply engine (`jit apply <template> <container>`):
-//!   the plan-before-fan-out scaffold (planning node `P` + breakdown node `B`),
-//!   validating, snapshotting anchors, and committing the expanded delta
-//! - `template_expand`: pure expansion of a graph template into the delta the
-//!   apply engine commits (issues to create, edges to add/remove, anchor gates)
-//! - `config`: `jit config get`'s generic dotted-path accessor over the whole
-//!   configuration surface, and the configuration check `jit validate` runs
-//!   before it opens a repository
-//! - `gate`: Quality gate operations
-//! - `graph`: Graph visualization and traversal
-//! - `query`: Issue query operations
-//! - `validate`: Validation and status operations
-//! - `labels`: Label operations
-//! - `document`: Document reference operations
-//! - `events`: Event log operations
-//! - `search`: Issue search operations
-//! - `item`: Addressable-item queries (`jit item list/show/search`) over the pure
-//!   item model
 
 pub mod batch_create;
 mod bootstrap;
@@ -132,8 +105,6 @@ use std::cell::RefCell;
 use std::sync::OnceLock;
 
 thread_local! {
-    /// The one production-context factory for the current dispatch thread.
-    ///
     /// CLI dispatch is synchronous, while the thread-local boundary prevents parallel
     /// in-process invocations from sharing annotations. Scoped replacement below restores
     /// the previous value for nested calls and during unwinding.
@@ -141,8 +112,6 @@ thread_local! {
         RefCell::new(crate::repository_state::MutationContextFactory::default());
 }
 
-/// Construct the operation-scoped production mutation context.
-///
 /// Every command and integration helper uses this factory boundary. The context receives
 /// whichever annotation dispatch installed, and an invocation whose dispatch found no fact
 /// worth annotating builds an unannotated context.
@@ -224,8 +193,6 @@ fn gate_verdict_record_paths(
 pub struct DispatchMutationAnnotation(Option<crate::repository_state::MutationContextAnnotation>);
 
 impl DispatchMutationAnnotation {
-    /// Install `annotation` for every production mutation context built until the
-    /// returned guard is dropped.
     pub fn install(annotation: crate::repository_state::MutationContextAnnotation) -> Self {
         Self(
             PRODUCTION_MUTATION_CONTEXT_FACTORY
@@ -242,11 +209,6 @@ impl Drop for DispatchMutationAnnotation {
     }
 }
 
-/// Run one dispatch with an annotation stamped into every production mutation context it
-/// constructs.
-///
-/// The prior annotation is restored when `dispatch` returns or unwinds, so nested and
-/// repeated in-process invocations cannot leak facts into one another.
 pub fn with_dispatch_mutation_annotation<T>(
     annotation: crate::repository_state::MutationContextAnnotation,
     dispatch: impl FnOnce() -> T,
@@ -255,7 +217,6 @@ pub fn with_dispatch_mutation_annotation<T>(
     dispatch()
 }
 
-// ── Mutation-session retry contract (mutation-session-contract) ──────────────
 //
 // One owner of the command-layer capture/plan/apply/retry protocol: the retry
 // bound, the apply-conflict classification, and the terminal "did not converge"
@@ -264,17 +225,6 @@ pub fn with_dispatch_mutation_annotation<T>(
 // `for _ in 0..MUTATION_SESSION_RETRY_LIMIT` loop or a per-site
 // `RetryableConflict => continue` arm.
 //
-// Two entry points share the same bound and terminal error:
-//
-// * [`with_mutation_attempts`] — the retry driver. It holds NO session, so a
-//   caller may open and release a preflight session, take a claims guard, and
-//   run an external subprocess between attempts without inverting lock ordering.
-// * [`with_mutation_session`] — the session-passed convenience for pure
-//   single-session sites: it opens one fresh mutation session per attempt and
-//   applies the plan the closure returns through [`classify_apply`].
-
-/// Maximum capture/apply attempts before a mutation session is reported
-/// non-convergent.
 const MUTATION_SESSION_RETRY_LIMIT: usize = 8;
 
 pub(super) const CAPTURE_MAX_BYTES: u64 = 512 * 1024 * 1024;
@@ -498,9 +448,6 @@ pub(crate) fn map_occupied_export_error(
     }
 }
 
-/// Drive `attempt` up to `MUTATION_SESSION_RETRY_LIMIT` times, owning the
-/// retry bound and the terminal [`MutationSessionExhausted`] error.
-///
 /// Each call returns [`AttemptOutcome::Done`] to stop with a value,
 /// [`AttemptOutcome::Retry`] to try again, or an error to abort immediately.
 /// The driver holds no session, so the closure may open and release sessions,
@@ -547,9 +494,6 @@ pub enum SessionStep<T> {
 /// session per attempt, hand it to `attempt`, and apply the returned plan
 /// through [`classify_apply`].
 ///
-/// Built on [`with_mutation_attempts`], so the retry bound and terminal error
-/// stay shared with the self-managed sites. The store generic keeps this a free
-/// function usable from both methods and the free-function command entry points.
 pub fn with_mutation_session<S: crate::storage::RepositoryStateStore, T>(
     store: &S,
     layout: &crate::repository_state::RepositoryLayout,
@@ -2374,13 +2318,10 @@ pub(crate) fn image_virtual_bytes(
     Ok(image.file_bytes(path)?.map(<[u8]>::to_vec))
 }
 
-/// Parse the issues the captured listing names, in listing order, reporting a
-/// missing record as issue-not-found.
 fn captured_active_issues(image: &crate::repository_state::RepositoryImage) -> Result<Vec<Issue>> {
     captured_issues(image, &crate::repository_state::captured_issue_ids(image)?)
 }
 
-/// [`captured_active_issues`] beside the JSON value each record decoded from.
 fn captured_active_records(
     image: &crate::repository_state::RepositoryImage,
 ) -> Result<Vec<(Issue, serde_json::Value)>> {
@@ -2559,12 +2500,6 @@ impl<S: IssueStore> CommandExecutor<S> {
         self
     }
 
-    /// Construct this executor over its canonical [`crate::repository_state::RepositoryLayout`].
-    ///
-    /// The permanent construction surface for the layout every session-opening
-    /// command mutates through (see the `layout` field). The CLI
-    /// supplies it at startup from the Git-optional worktree root plus the selected
-    /// data root; tests supply a fixture layout over a temporary worktree.
     pub fn with_layout(
         mut self,
         layout: crate::repository_state::RepositoryLayout,
@@ -2584,8 +2519,6 @@ impl<S: IssueStore> CommandExecutor<S> {
         self
     }
 
-    /// This executor serving another command, whose declarations parse
-    /// through `memo`.
     pub fn with_declaration_memo(
         &self,
         memo: std::sync::Arc<crate::declarations::DeclarationMemo>,
