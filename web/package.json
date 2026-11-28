@@ -1,56 +1,27 @@
 {
-  "name": "web",
+  "name": "jit-web",
   "private": true,
   "version": "1.0.0",
   "author": "erankavija",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "preview": "vite preview",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "lint": "biome lint src shared test && tsc -p .",
+    "test": "node --test 'shared/*.test.js' test/views.test.js",
+    "build": "node build.mjs",
+    "budget": "node --test test/budget.test.js"
   },
   "dependencies": {
-    "@types/dagre": "^0.7.53",
-    "@types/react-syntax-highlighter": "^15.5.13",
-    "axios": "^1.18.1",
-    "dagre": "^0.8.5",
-    "katex": "^0.16.25",
-    "mermaid": "^11.16.0",
-    "papaparse": "^5.5.3",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-markdown": "^10.1.0",
-    "react-split": "^2.0.14",
-    "react-syntax-highlighter": "^16.1.0",
-    "reactflow": "^11.11.4",
-    "rehype-katex": "^7.0.1",
-    "remark-gfm": "^4.0.1",
-    "remark-math": "^6.0.0"
+    "htm": "3.1.1",
+    "katex": "0.16.47",
+    "preact": "11.2.0"
   },
+  "onDemand": [
+    "katex"
+  ],
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
-    "@testing-library/jest-dom": "^6.9.1",
-    "@testing-library/react": "^16.3.0",
-    "@testing-library/user-event": "^14.6.1",
-    "@types/node": "^24.10.1",
-    "@types/papaparse": "^5.5.2",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^5.1.1",
-    "eslint": "^9.39.1",
-    "eslint-plugin-react-hooks": "^7.0.1",
-    "eslint-plugin-react-refresh": "^0.4.24",
-    "globals": "^16.5.0",
-    "jsdom": "^27.2.0",
-    "typescript": "~5.9.3",
-    "typescript-eslint": "^8.46.4",
-    "vite": "^7.2.6",
-    "vitest": "^4.0.15"
-  },
-  "allowScripts": {
-    "esbuild@0.25.12": true
+    "@biomejs/biome": "2.6.8",
+    "esbuild": "0.28.2",
+    "preact-render-to-string": "6.8.3",
+    "typescript": "7.0.2"
   }
 }
