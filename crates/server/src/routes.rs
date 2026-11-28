@@ -291,32 +291,23 @@ impl From<Issue> for IssueResponse {
                 .cloned()
                 .map(ListedDocument::external)
                 .collect(),
-            issue: IssueBody {
-                issue,
-                brief: false,
-            },
+            issue: IssueBody(issue),
         }
     }
 }
 
 /// An [`Issue`] serialized without its `dependencies` and `documents`, which
-/// [`IssueResponse`] serves expanded, and without its description when brief.
+/// [`IssueResponse`] serves expanded.
 #[derive(Clone, Debug)]
-struct IssueBody {
-    issue: Issue,
-    brief: bool,
-}
+struct IssueBody(Issue);
 
 impl Serialize for IssueBody {
     fn serialize<Ser: serde::Serializer>(&self, serializer: Ser) -> Result<Ser::Ok, Ser::Error> {
         use serde::ser::Error;
-        match serde_json::to_value(&self.issue).map_err(Ser::Error::custom)? {
+        match serde_json::to_value(&self.0).map_err(Ser::Error::custom)? {
             serde_json::Value::Object(mut fields) => {
                 fields.remove("dependencies");
                 fields.remove("documents");
-                if self.brief {
-                    fields.remove("description");
-                }
                 fields.serialize(serializer)
             }
             _ => Err(Ser::Error::custom("issue did not serialize as an object")),
@@ -332,18 +323,25 @@ struct IssueListQuery {
     /// With `closed_before`: issues first completed in `[closed_after, closed_before)`.
     closed_after: Option<chrono::DateTime<chrono::Utc>>,
     closed_before: Option<chrono::DateTime<chrono::Utc>>,
-    /// Leave descriptions out, for a reader that lays records out in time.
+    /// Keep only [`BRIEF_FIELDS`] of each record and [`BRIEF_NODE_FIELDS`] of
+    /// each node, for a reader that lays records out in time.
     #[serde(default)]
     brief: bool,
 }
+
+/// The record fields a brief issue list keeps: when work was claimed and done.
+const BRIEF_FIELDS: [&str; 3] = ["id", "claimed_at", "done_at"];
+/// The node fields a brief issue list keeps: what names a record and places
+/// it under its containers.
+const BRIEF_NODE_FIELDS: [&str; 6] = ["id", "short_id", "label", "state", "type", "parent"];
 
 /// The `{count, issues}` envelope of an issue list, with the graph nodes of
 /// the listed issues and their ancestors, which place each record.
 #[derive(Debug, Serialize)]
 struct IssueListResponse {
     count: usize,
-    issues: Vec<IssueResponse>,
-    nodes: Vec<GraphNode>,
+    issues: Vec<serde_json::Value>,
+    nodes: Vec<serde_json::Value>,
 }
 
 /// List visible issues, or the explicitly requested state, with documents;
@@ -390,23 +388,37 @@ async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
     let named = ReadScope::Named(issues.iter().map(|issue| issue.id.clone()).collect());
     let placed = scope_ids(&state, &snapshot, &named).await?;
     let nodes = scoped_nodes(cached_graph(&state, &snapshot).await?.nodes, &placed);
-    let mut responses: Vec<_> = issues
-        .iter()
-        .cloned()
-        .map(IssueResponse::from)
-        .map(|mut response| {
-            response.issue.brief = query.brief;
-            response
-        })
-        .collect();
+    let mut responses: Vec<_> = issues.iter().cloned().map(IssueResponse::from).collect();
+    let brief = query.brief;
     execute_blocking(&state, move |executor| {
         let listings = executor.documents().with_issue_documents(issues)?;
         for (response, (_, documents)) in responses.iter_mut().zip(listings) {
             response.documents = documents;
         }
+        let keep = |value: &mut serde_json::Value, kept: &[&str]| {
+            if let (true, Some(fields)) = (brief, value.as_object_mut()) {
+                fields.retain(|key, _| kept.contains(&key.as_str()));
+            }
+        };
+        let issues = responses
+            .iter()
+            .map(|response| {
+                let mut value = serde_json::to_value(response)?;
+                keep(&mut value, &BRIEF_FIELDS);
+                Ok(value)
+            })
+            .collect::<Result<Vec<_>, serde_json::Error>>()?;
+        let nodes = nodes
+            .iter()
+            .map(|node| {
+                let mut value = serde_json::to_value(node)?;
+                keep(&mut value, &BRIEF_NODE_FIELDS);
+                Ok(value)
+            })
+            .collect::<Result<Vec<_>, serde_json::Error>>()?;
         Ok(Json(IssueListResponse {
-            count: responses.len(),
-            issues: responses,
+            count: issues.len(),
+            issues,
             nodes,
         }))
     })
@@ -3224,7 +3236,27 @@ mod tests {
                     .add_query_param("brief", "true")
                     .await,
             );
-            assert!(brief.iter().all(|issue| issue.get("description").is_none()));
+            assert!(brief.iter().all(|issue| {
+                issue
+                    .as_object()
+                    .unwrap()
+                    .keys()
+                    .all(|key| BRIEF_FIELDS.contains(&key.as_str()))
+            }));
+            let brief_nodes: serde_json::Value = f
+                .server
+                .get("/issues")
+                .add_query_param("under", f.container.as_str())
+                .add_query_param("brief", "true")
+                .await
+                .json();
+            assert!(brief_nodes["nodes"].as_array().unwrap().iter().all(|node| {
+                node.as_object()
+                    .unwrap()
+                    .keys()
+                    .all(|key| BRIEF_NODE_FIELDS.contains(&key.as_str()))
+            }));
+            assert!(brief.iter().all(|issue| issue.get("id").is_some()));
         }
         scoped_fixture(0)
             .server
