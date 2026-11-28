@@ -3,41 +3,16 @@
 use super::event_catalog::EventTag;
 use super::Event;
 
-/// Structural failure while reading a known event-log record.
+/// Structural failure while reading a known event-log record: the line and
+/// why its record is not a current-vocabulary event.
 #[derive(Debug, thiserror::Error)]
-pub enum EventLogError {
-    /// A newline-terminated line is not JSON.
-    #[error("invalid event JSON on line {line}: {source}")]
-    InvalidJson {
-        /// One-based physical line number.
-        line: usize,
-        /// JSON parser failure.
-        #[source]
-        source: serde_json::Error,
-    },
-    /// A syntactically valid record lacks its tag.
-    #[error("event line {line} is missing a string type")]
-    MissingType {
-        /// One-based physical line number.
-        line: usize,
-    },
-    /// A record's tag is outside the current vocabulary.
-    #[error("unknown event tag '{tag}' on line {line}")]
-    UnknownTag {
-        /// One-based physical line number.
-        line: usize,
-        /// The tag the record carries.
-        tag: String,
-    },
-    /// A current-vocabulary record does not match its typed event shape.
-    #[error("invalid known event on line {line}: {source}")]
-    InvalidKnownEvent {
-        /// One-based physical line number.
-        line: usize,
-        /// Typed deserialization failure.
-        #[source]
-        source: serde_json::Error,
-    },
+#[error("event log line {line}: {source}")]
+pub struct EventLogError {
+    /// One-based physical line number.
+    pub line: usize,
+    /// Why the record is not an event.
+    #[source]
+    pub source: EventRecordError,
 }
 
 /// Parse the event log, skipping blank lines.
@@ -59,14 +34,7 @@ pub fn parse_known_events(contents: &[u8]) -> Result<Vec<Event>, EventLogError> 
 }
 
 fn parse_record(line: usize, record: &[u8]) -> Result<Event, EventLogError> {
-    decode_record(record).map_err(|fault| match fault {
-        EventRecordError::InvalidJson(source) => EventLogError::InvalidJson { line, source },
-        EventRecordError::MissingType => EventLogError::MissingType { line },
-        EventRecordError::UnknownTag(tag) => EventLogError::UnknownTag { line, tag },
-        EventRecordError::InvalidKnownEvent(source) => {
-            EventLogError::InvalidKnownEvent { line, source }
-        }
-    })
+    decode_record(record).map_err(|source| EventLogError { line, source })
 }
 
 /// Why one record is not an event of the current vocabulary, wherever it sits.
@@ -297,7 +265,10 @@ mod tests {
             assert!(
                 matches!(
                     parse_known_events(&log),
-                    Err(EventLogError::InvalidJson { line: 1, .. })
+                    Err(EventLogError {
+                        line: 1,
+                        source: EventRecordError::InvalidJson(_)
+                    })
                 ),
                 "fragment {:?}",
                 String::from_utf8_lossy(fragment)
@@ -309,12 +280,7 @@ mod tests {
     fn test_parse_known_events_skips_blank_lines_and_names_the_line_of_a_malformed_record() {
         let event = line(&EventTag::ALL[0].sample());
         let log = |bad: &str| format!("\n{event}\n  \n{bad}\n{event}\n").into_bytes();
-        let line_of = |error: EventLogError| match error {
-            EventLogError::InvalidJson { line, .. }
-            | EventLogError::MissingType { line }
-            | EventLogError::UnknownTag { line, .. }
-            | EventLogError::InvalidKnownEvent { line, .. } => line,
-        };
+        let line_of = |error: EventLogError| error.line;
 
         assert_eq!(parse_known_events(log("").as_slice()).unwrap().len(), 2);
         for bad in [
