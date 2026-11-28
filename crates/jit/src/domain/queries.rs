@@ -1412,7 +1412,6 @@ mod tests {
         assert_eq!(single, via_labels);
     }
 
-    /// Build an issue with the given id, type label, and dependency ids.
     fn scope_issue(id: IssueId, type_: &str, deps: &[IssueId]) -> Issue {
         let mut issue = crate::test_utils::fixture_issue(format!("issue {id}"), String::new());
         issue.id = id;

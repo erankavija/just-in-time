@@ -120,10 +120,7 @@ pub enum RuleConfigError {
     InvalidRuleName { name: String },
 
     /// Two or more rules share the same `name`. Rule names MUST be unique so
-    /// that every finding attributes unambiguously to exactly one rule: a
-    /// finding naming rule `"foo"` must refer to a single rule. (The engine
-    /// keys its validator cache by schema identity, not by name, so this guard
-    /// is about attribution clarity rather than cache correctness.)
+    /// every finding naming rule `"foo"` refers to exactly one rule.
     #[error("duplicate rule name '{name}': rule names must be unique")]
     DuplicateRuleName { name: String },
 
@@ -566,8 +563,7 @@ pub enum Assertion {
     /// A duplicate value yields one finding naming it and the colliding short-ids.
     /// Repo-wide rules run in `jit validate`, not during transitions.
     LabelUniqueness {
-        /// The label namespace whose values must be unique across all matching
-        /// issues (e.g. `"req"`).
+        /// Namespace whose values are compared (e.g. `"req"`).
         namespace: String,
     },
 }

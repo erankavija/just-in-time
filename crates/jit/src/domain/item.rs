@@ -22,8 +22,7 @@ pub const PROJECT_SCOPE_SENTINEL: &str = "@";
 /// Reserved address segment that introduces issue-scoped item addresses.
 pub const ISSUE_ADDRESS_SEGMENT: &str = "issue";
 
-/// The substrate of an addressable item: one issue by short-id or the whole project (`@`).
-/// Self-id uniqueness is per `(scope, kind)`; [`qualified_id`] derives the address.
+/// The issue or project scope an addressable item is projected from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Scope {
     /// An issue scope, carrying the issue's short-id (the qualified-id prefix).
@@ -844,10 +843,8 @@ pub(crate) fn text_after_checkbox(text: &str) -> &str {
         .unwrap_or(trimmed)
 }
 
-/// Mint the canonical address: `@/<kind>/<self-id>` for project scope or
-/// `@/issue/<short-id>/<kind>/<self-id>` for issue scope (`issue` is reserved;
-/// `jit:2821e177`). This pure projection is unique per `(scope, kind, self-id)`;
-/// `<short-id>/<self-id>` sugar is accepted as input but never minted.
+/// Mint an address as documented by [`AddressableItem::qualified_id`]. The
+/// `<short-id>/<self-id>` input sugar is never minted (`jit:2821e177`).
 pub fn qualified_id(scope: &Scope, kind: &str, self_id: &str) -> String {
     match scope {
         Scope::Project => format!("{PROJECT_SCOPE_SENTINEL}/{kind}/{self_id}"),
@@ -951,12 +948,8 @@ pub struct AddressableItem {
     pub links: Vec<String>,
 }
 
-/// A candidate addressable item extracted from a scope's source, before
-/// per-(scope, kind) uniqueness has been enforced and the qualified id derived.
-///
-/// This is the single shape every substrate (issue-scope markdown, project-scope
-/// registry) funnels into [`derive_scope_items`], so the dedup + qualified-id
-/// derivation lives in exactly one place (REQ-03, REQ-04, REQ-05).
+/// A candidate scope item before [`derive_scope_items`] enforces uniqueness and
+/// derives its qualified id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawScopeItem {
     /// The kind this candidate belongs to (display name).
@@ -973,9 +966,7 @@ pub struct RawScopeItem {
 }
 
 /// Enforce per-(scope, kind) self-id uniqueness over raw candidates and derive
-/// their uniform kind-segmented qualified ids (`@/<kind>/<self-id>` for project
-/// scope, `@/issue/<short-id>/<kind>/<self-id>` for issue scope) via
-/// [`qualified_id`] (REQ-03, REQ-04, REQ-05).
+/// their qualified ids via [`qualified_id`] (REQ-03, REQ-04, REQ-05).
 ///
 /// This is the one code path that turns extracted candidates into addressable
 /// items, shared by [`index_items`] (issue scope) and [`index_markdown_items`]

@@ -421,12 +421,9 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_strictness_warn_only_violation_is_distinct_per_level() {
-        // The SAME warning-only violation must produce a DIFFERENT block/allow
-        // outcome at each level — otherwise a level would be silently inert.
         let rules = rules_from(EPIC_REQ_WARN);
         let issue = epic_without_req();
 
-        // Loose: a warning never blocks; it is surfaced as a warning.
         let loose = evaluate_local(&issue, &rules, ContentFormat::Markdown)
             .unwrap()
             .with_strictness(Strictness::Loose);
@@ -441,8 +438,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
         assert!(strict.warnings().is_empty());
         assert!(strict.rejection_message().is_some());
 
-        // Permissive: the same warning is advisory again (identical to loose here,
-        // but see the enforced-error test where permissive diverges from loose).
         let permissive = evaluate_local(&issue, &rules, ContentFormat::Markdown)
             .unwrap()
             .with_strictness(Strictness::Permissive);
@@ -452,8 +447,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_strictness_enforced_error_is_distinct_per_level() {
-        // The SAME enforced-error violation separates loose from permissive: loose
-        // blocks it, permissive downgrades it to advisory.
         let rules = rules_from(EPIC_REQ_ENFORCE);
         let issue = epic_without_req();
 
@@ -484,9 +477,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_default_strictness_is_loose() {
-        // An evaluation built without `with_strictness` behaves as loose, so no
-        // existing repo changes meaning: an enforced error blocks, a warning does
-        // not.
         let enforce = evaluate_local(
             &epic_without_req(),
             &rules_from(EPIC_REQ_ENFORCE),
@@ -562,8 +552,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_error_without_enforce_does_not_block() {
-        // An `error` severity rule with enforce=false (the default) reports but
-        // never blocks the write.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -581,8 +569,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_graph_rule_not_evaluated_on_write() {
-        // A graph-scope rule must be skipped entirely; even though it matches the
-        // issue's selector it produces no findings on the write path.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -628,7 +614,6 @@ enforce = true
 assert = { require-label = { label = "req:*", min = 1 } }
 "#,
         );
-        // The issue is an epic, not a task, so the rule does not match.
         let evaluation =
             evaluate_local(&epic_without_req(), &rules, ContentFormat::Markdown).unwrap();
         assert!(evaluation.findings().is_empty());
@@ -636,8 +621,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_require_section_blocks_when_section_missing() {
-        // A require-section rule needs the parsed body; it fails when the heading
-        // is absent and passes when present.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -700,8 +683,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
         // A description that WOULD parse into sections if touched.
         issue.description = "## Success Criteria\n\n- [hard] REQ-01\n".to_string();
 
-        // Reproduce the selection+resolution the evaluator performs and assert no
-        // matching rule needs the body, so the description is never parsed.
         let resolved: Vec<_> = rules
             .matching_rules(&issue)
             .into_iter()
@@ -713,7 +694,6 @@ assert = { require-label = { label = "req:*", min = 1 } }
             "a label-only rule must not require body parsing"
         );
 
-        // And the projection built for this case has no sections populated.
         let projection = build_projection(&issue, false, ContentFormat::Markdown).unwrap();
         assert!(projection.sections.is_none());
     }
@@ -732,7 +712,6 @@ assert = { require-doc-type = { doc-type = "design" } }
         );
         let mut task = fixture_issue("A task".to_string(), String::new());
         task.labels = vec!["type:task".to_string()];
-        // No design doc -> blocks.
         assert!(evaluate_local(&task, &rules, ContentFormat::Markdown)
             .unwrap()
             .is_blocking());
@@ -805,7 +784,6 @@ assert = { require-section = { heading = "Success Criteria" } }
 
     #[test]
     fn test_write_path_did_you_mean_on_typo_heading() {
-        // A typo'd heading on the write path surfaces a did-you-mean hint.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -831,8 +809,6 @@ assert = { require-section = { heading = "Success Criteria" } }
 
     #[test]
     fn test_invalid_schema_surfaces_error() {
-        // A raw schema file that is not a valid JSON Schema must surface as an
-        // evaluation error rather than silently passing.
         let toml = r#"
 [[rules]]
 name = "bad"

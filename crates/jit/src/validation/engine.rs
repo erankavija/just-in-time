@@ -1,5 +1,5 @@
-//! JSON Schema evaluation for issue projections. Validators pin Draft 2020-12,
-//! with format keywords annotation-only; SchemaEngine owns caching and custom keywords.
+//! JSON Schema evaluation for issue projections with Draft 2020-12 and
+//! annotation-only formats. Caching is documented on [`SchemaEngine`].
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -72,18 +72,10 @@ pub struct SchemaCompileError {
 /// evaluations within a command for the cache to be effective.
 #[derive(Default)]
 pub struct SchemaEngine {
-    /// Compiled validators keyed by schema identity — the schema's canonical
-    /// serialized form itself (not a lossy hash), so two distinct schemas can
-    /// never collide onto one cached validator. Keying by the schema rather than
-    /// the rule name makes validator aliasing impossible. Interior mutability
-    /// lets evaluation populate the cache behind a shared `&self`.
+    /// Interior mutability lets evaluation populate the cache through `&self`.
     cache: RefCell<HashMap<String, Arc<Validator>>>,
     /// Custom `x-jit-*` keyword factories registered via
-    /// [`SchemaEngine::with_keyword`], in registration order. These are FIXED for
-    /// the lifetime of the engine instance and applied to every validator the
-    /// engine compiles, so the schema-identity cache key remains correct: a given
-    /// schema always compiles to the same validator under one engine. An empty
-    /// vec (the default) means the engine behaves as a standard validator.
+    /// [`SchemaEngine::with_keyword`], in registration order.
     keywords: Vec<(String, Arc<KeywordFactory>)>,
 }
 
@@ -116,14 +108,11 @@ impl SchemaEngine {
     /// `factory` is threaded into the `jsonschema` `options()` builder via
     /// [`jsonschema::ValidationOptions::with_keyword`] every time the engine
     /// compiles a schema, so any schema referencing `name` is validated by the
-    /// supplied [`Keyword`] implementation. Keywords are FIXED once the engine is
-    /// built (this is a consuming builder), which keeps the schema-identity cache
-    /// correct: under a given engine a schema always compiles to the same
-    /// validator, so caching by schema alone remains valid.
+    /// supplied [`Keyword`] implementation. The factory set is fixed for each
+    /// engine instance (this is a consuming builder).
     ///
     /// The default [`SchemaEngine::new`] registers no keywords and behaves as a
-    /// standard validator; unknown `x-jit-*` keywords then degrade to annotations
-    /// (see the degradation test).
+    /// standard validator.
     ///
     /// By convention `name` should start with `x-jit-`, but no naming check is
     /// imposed here — `jsonschema` accepts any keyword name.
@@ -205,11 +194,10 @@ impl SchemaEngine {
     /// Validate a serialized [`Projection`](crate::domain::projection::Projection) against a
     /// rule's JSON Schema, returning one [`Finding`] per violation.
     ///
-    /// The rule's compiled validator is fetched from (or inserted into) the cache
-    /// via [`SchemaEngine::validator_for`]. Each schema error becomes a
-    /// [`Finding`] carrying the rule's name and severity. A schema that fails to
-    /// compile surfaces as [`SchemaCompileError`]; a valid projection yields an
-    /// empty `Vec`.
+    /// Validator lookup follows [`SchemaEngine`]'s cache contract. Each schema
+    /// error becomes a [`Finding`] carrying the rule's name and severity. A schema
+    /// that fails to compile surfaces as [`SchemaCompileError`]; a valid projection
+    /// yields an empty `Vec`.
     ///
     /// Only the schema embedded in a [`Rule::assert`](crate::declarations::rules::Rule)
     /// of kind [`Assertion::JsonSchema`](crate::declarations::rules::Assertion::JsonSchema)
@@ -222,13 +210,9 @@ impl SchemaEngine {
     ) -> Result<Vec<Finding>, SchemaCompileError> {
         let schema = match rule_schema(rule) {
             Some(schema) => schema,
-            // No JSON Schema to evaluate (shorthand/graph kind): no findings.
             None => return Ok(Vec::new()),
         };
 
-        // Key the cache by the schema's identity, NOT the rule name, so two rules
-        // sharing a name but carrying different schemas can never alias onto one
-        // compiled validator.
         let key = schema_key(schema);
         let validator = self.validator_for(&key, &rule.name, schema)?;
 
@@ -244,9 +228,8 @@ impl SchemaEngine {
         Ok(findings)
     }
 
-    /// Return the cached validator for the key, compiling and caching the schema
-    /// on a miss. Compile failures are attributed to the rule name, which does not
-    /// affect cache identity.
+    /// Resolve a validator under [`SchemaEngine`]'s schema-identity cache contract.
+    /// Compilation failures are attributed to `rule_name`.
     pub fn validator_for(
         &self,
         schema_key: &str,
@@ -257,11 +240,8 @@ impl SchemaEngine {
             return Ok(Arc::clone(cached));
         }
 
-        // Apply any registered `x-jit-*` custom keywords. Each factory is cloned
-        // (cheap `Arc` clone) into an owned `'static` closure so every compiled
-        // validator carries its own handle; the keyword set is fixed for the
-        // engine, so this does not affect schema-identity caching. The builder
-        // consumes and returns `self`, so it is folded over the keyword list.
+        // Clone each factory into an owned closure for the compiled validator.
+        // The builder consumes and returns `self`, so fold over the keyword list.
         let options = self.keywords.iter().fold(
             jsonschema::options().with_draft(Draft::Draft202012),
             |options, (name, factory)| {
@@ -284,25 +264,12 @@ impl SchemaEngine {
     }
 }
 
-/// Compute a stable cache key from a JSON Schema's identity.
-///
-/// The key is the schema's canonical serialized form itself
-/// (`serde_json::to_string`, which emits object keys in insertion order — stable
-/// for a given parsed [`serde_json::Value`]). Returning the full serialized
-/// schema rather than a hash means the key is a true identity: two schemas that
-/// serialize identically share a key (and therefore a compiled validator), and
-/// any difference in content yields a different key. There is no hash, so
-/// distinct schemas can never collide on the cache regardless of the rule names
-/// that carry them.
+/// Return the key used by [`SchemaEngine`] for this schema.
 pub fn schema_key(schema: &serde_json::Value) -> String {
     serde_json::to_string(schema).unwrap_or_default()
 }
 
-/// Extract the JSON Schema a rule validates against, if it carries one.
-///
-/// Only [`Assertion::JsonSchema`](crate::declarations::rules::Assertion::JsonSchema)
-/// carries a raw schema at this layer; shorthand kinds desugar to schemas in a
-/// downstream task, and graph kinds have no schema at all.
+/// Return the raw schema from a JSON Schema assertion, if present.
 fn rule_schema(rule: &Rule) -> Option<&serde_json::Value> {
     use crate::declarations::rules::Assertion;
     match &rule.assert {
@@ -699,8 +666,6 @@ mod tests {
     use crate::declarations::rules::RuleSet;
     use crate::domain::{Priority, State};
 
-    /// Build a `RuleSet` from a single `json-schema` rule whose schema holds
-    /// `schema_json`.
     fn rule_set_with_schema(name: &str, severity: &str, schema_json: &str) -> RuleSet {
         let toml = format!(
             "[[rules]]\nname = \"{name}\"\nseverity = \"{severity}\"\nassert = {{ json-schema = \"schemas/s.json\" }}\n"
@@ -761,7 +726,6 @@ mod tests {
 
     #[test]
     fn test_multiple_violations_yield_multiple_findings() {
-        // Two required properties both absent => two findings.
         let set = rule_set_with_schema(
             "needs-both",
             "error",
@@ -823,8 +787,6 @@ mod tests {
 
     #[test]
     fn test_non_schema_assertion_yields_no_findings() {
-        // A shorthand rule carries no schema; the engine returns no findings
-        // rather than erroring.
         let toml = r#"
 [[rules]]
 name = "shorthand"
@@ -851,9 +813,6 @@ assert = { require-label = { label = "type:*" } }
 
     #[test]
     fn test_validator_is_cached_not_recompiled() {
-        // The compiled validator for a rule must be compiled at most once: the
-        // cached Arc is pointer-identical across repeated lookups, and the cache
-        // holds exactly one entry no matter how many times we validate.
         let set = rule_set_with_schema(
             "cached",
             "error",
@@ -870,13 +829,11 @@ assert = { require-label = { label = "type:*" } }
         let key = schema_key(schema);
         let first = engine.validator_for(&key, "cached", schema).unwrap();
         let second = engine.validator_for(&key, "cached", schema).unwrap();
-        // Pointer identity proves the same compiled validator was reused.
         assert!(
             Arc::ptr_eq(&first, &second),
             "validator must be cached, not recompiled"
         );
 
-        // Repeated full validations do not add cache entries or recompile.
         let projection = serde_json::json!({ "state": "ready" });
         for _ in 0..5 {
             engine.validate(&set.rules[0], &projection).unwrap();
@@ -895,8 +852,6 @@ assert = { require-label = { label = "type:*" } }
 
     #[test]
     fn test_distinct_rules_get_distinct_validators() {
-        // Two rules carrying *different* schemas must each compile their own
-        // validator, so the cache ends with two entries.
         let toml = r#"
 [[rules]]
 name = "rule-a"
@@ -930,9 +885,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_distinct_rules_with_same_schema_share_one_validator() {
-        // Two distinct rules carrying the *same* schema must share a single
-        // compiled validator: keying by schema identity collapses them to one
-        // cache entry (still satisfying "no per-call recompile").
         let toml = r#"
 [[rules]]
 name = "rule-a"
@@ -970,16 +922,10 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_same_name_different_schema_does_not_alias() {
-        // Construct TWO Rules with the SAME `name` but DIFFERENT JSON schemas
-        // DIRECTLY through the public Rule/RuleSet/Assertion::JsonSchema API,
-        // bypassing the TOML loader (which would reject the duplicate name). Each
-        // rule must validate against ITS OWN schema — no validator reuse across
-        // the two schemas.
+        // Construct rules directly because the TOML loader rejects duplicate names.
         use crate::declarations::rules::{Assertion, Rule, SchemaSource, Selector};
         use std::path::PathBuf;
 
-        // Rule one requires property "alpha"; rule two requires property "beta".
-        // Both rules deliberately share the name "dup".
         let rule_alpha = Rule {
             name: "dup".to_string(),
             origin: None,
@@ -1014,9 +960,6 @@ assert = { json-schema = "schemas/b.json" }
 
         let engine = SchemaEngine::new();
 
-        // A projection that has "alpha" but not "beta": rule one passes, rule two
-        // fails. If the cache aliased on name, rule two would reuse rule one's
-        // validator and (wrongly) pass.
         let has_alpha = serde_json::json!({ "alpha": 1 });
         let alpha_findings = engine.validate(&set.rules[0], &has_alpha).unwrap();
         assert!(
@@ -1030,7 +973,6 @@ assert = { json-schema = "schemas/b.json" }
             "rule with schema requiring 'beta' must FAIL when only 'alpha' is present (no aliasing), got {beta_findings:?}"
         );
 
-        // Symmetric check: a projection with "beta" but not "alpha".
         let has_beta = serde_json::json!({ "beta": 1 });
         let alpha_findings2 = engine.validate(&set.rules[0], &has_beta).unwrap();
         assert_eq!(
@@ -1044,7 +986,6 @@ assert = { json-schema = "schemas/b.json" }
             "rule requiring 'beta' must pass when 'beta' is present, got {beta_findings2:?}"
         );
 
-        // Two distinct schemas => two distinct cache entries despite the shared name.
         assert_eq!(
             engine.cache.borrow().len(),
             2,
@@ -1123,7 +1064,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_max_contains_enforces_upper_bound() {
-        // maxContains: 1 means at most one matching item; two [hard] items fail.
         let schema = r#"{
   "type": "object",
   "properties": {
@@ -1149,9 +1089,7 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_unknown_keyword_is_treated_as_annotation() {
-        // An `x-jit-*` style unknown keyword must NOT cause a compile error or a
-        // finding: jsonschema 0.46 treats unknown keywords as annotations and the
-        // core adds no strict-keyword rejection (custom keywords are task 33f23ec7).
+        // jsonschema 0.46 treats unknown keywords as annotations (jit:33f23ec7).
         let schema = r#"{ "type": "object", "x-jit-custom": { "anything": true } }"#;
         let set = rule_set_with_schema("annotation", "warn", schema);
         let engine = SchemaEngine::new();
@@ -1201,11 +1139,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_degradation_x_jit_keyword_validates_under_standard_validator() {
-        // A schema that uses an `x-jit-*` custom keyword must still compile and
-        // validate STRUCTURALLY under a STANDARD validator that has NOT registered
-        // that keyword. jsonschema 0.46 treats unknown keywords as annotations
-        // (never errors), so the custom keyword degrades to a no-op rather than a
-        // hard failure.
         let schema = serde_json::json!({
             "type": "object",
             "properties": {
@@ -1213,31 +1146,23 @@ assert = { json-schema = "schemas/b.json" }
             }
         });
 
-        // A STANDARD engine: no custom keywords registered at all.
         let standard = SchemaEngine::new();
         assert!(
             standard.registered_keywords().is_empty(),
             "the default engine must register no custom keywords"
         );
 
-        // Compiling the schema under the standard engine must succeed: the unknown
-        // `x-jit-non-empty` keyword is an annotation, not a compile error.
         let key = schema_key(&schema);
         let validator = standard
             .validator_for(&key, "degradation", &schema)
             .expect("schema using x-jit-* must compile under a standard validator");
 
-        // And it must still enforce the STANDARD keywords (`type: string`). The
-        // custom keyword silently does nothing, but `title: 7` violates `string`.
         let structurally_bad = serde_json::json!({ "title": 7 });
         assert!(
             validator.iter_errors(&structurally_bad).next().is_some(),
             "standard keywords must still be enforced even with an x-jit-* annotation present"
         );
 
-        // An EMPTY string would violate the custom keyword, but under the standard
-        // validator (no registration) it must PASS — proving the keyword degraded
-        // to a no-op rather than being enforced or erroring.
         let empty_title = serde_json::json!({ "title": "" });
         assert!(
             validator.iter_errors(&empty_title).next().is_none(),
@@ -1247,7 +1172,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_with_keyword_registers_named_keyword() {
-        // The registration point records the keyword name on the engine instance.
         let engine = SchemaEngine::new().with_keyword("x-jit-non-empty", non_empty_string_factory);
         assert_eq!(
             engine.registered_keywords(),
@@ -1257,11 +1181,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_custom_keyword_enforced_end_to_end() {
-        // SAMPLE CUSTOM KEYWORD END-TO-END (success criterion 3):
-        //
-        // With the `x-jit-non-empty` keyword registered, a schema using it must
-        // actually enforce the rule: an empty string fails, a non-empty string
-        // passes, and a non-string is left to the standard `type` keyword.
         let schema = serde_json::json!({
             "type": "object",
             "properties": {
@@ -1289,14 +1208,12 @@ assert = { json-schema = "schemas/b.json" }
 
         let engine = SchemaEngine::new().with_keyword("x-jit-non-empty", non_empty_string_factory);
 
-        // Non-empty title: passes.
         let ok = serde_json::json!({ "title": "Ship it" });
         assert!(
             engine.validate(&set.rules[0], &ok).unwrap().is_empty(),
             "a non-empty title must satisfy the custom keyword"
         );
 
-        // Empty title: the custom keyword fires.
         let bad = serde_json::json!({ "title": "" });
         let findings = engine.validate(&set.rules[0], &bad).unwrap();
         assert_eq!(
@@ -1310,9 +1227,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_custom_keyword_engine_still_caches_by_schema() {
-        // Registering custom keywords must not break schema-identity caching: the
-        // keywords are fixed for the engine instance, so each distinct schema is
-        // still compiled at most once.
         let engine = SchemaEngine::new().with_keyword("x-jit-non-empty", non_empty_string_factory);
         let schema = serde_json::json!({
             "type": "object",
@@ -1330,10 +1244,8 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_with_keyword_invalidates_warm_cache() {
-        // A keyword registered AFTER the engine has already compiled a validator
-        // for a schema must still take effect: `with_keyword` clears the cache so
-        // the schema recompiles with the new keyword set (warm-engine
-        // correctness — the gap a prior review flagged).
+        // A warm engine must use the newly registered keyword, so `with_keyword`
+        // clears validators compiled under the previous keyword set.
         let schema = serde_json::json!({
             "type": "object",
             "properties": { "title": { "type": "string", "x-jit-non-empty": true } },
@@ -1366,8 +1278,6 @@ assert = { json-schema = "schemas/b.json" }
         );
         assert_eq!(engine.cache.borrow().len(), 1, "cache is warm");
 
-        // Register the keyword on the SAME (warmed) engine. The stale validator
-        // must be discarded so the schema recompiles with the keyword active.
         let engine = engine.with_keyword("x-jit-non-empty", non_empty_string_factory);
         assert!(
             engine.cache.borrow().is_empty(),
@@ -1448,10 +1358,7 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_empty_section_names_heading_and_demands_bullets() {
-        // Prose-without-bullets: the section parsed but yielded an empty `items`
-        // array. The message must carry the instance path prefix, name the heading,
-        // and state that items must be Markdown bullets — not the content-free
-        // `[] has less than 1 item`.
+        // Prose without bullets parses to a section with no items.
         let rule = rule_for(spec_body_schema());
         let projection = serde_json::json!({
             "sections": { "success_criteria": { "heading": "Success Criteria", "items": [] } }
@@ -1461,7 +1368,6 @@ assert = { json-schema = "schemas/b.json" }
             .iter()
             .find(|m| m.contains("no list items"))
             .unwrap_or_else(|| panic!("expected an empty-section message, got {msgs:?}"));
-        // Must carry the readable instance path prefix.
         assert!(
             empty_msg.starts_with("at sections.success_criteria.items:"),
             "must be prefixed with instance path: {empty_msg}"
@@ -1474,7 +1380,6 @@ assert = { json-schema = "schemas/b.json" }
             empty_msg.contains("must be Markdown bullets (lines starting with '- ')"),
             "{empty_msg}"
         );
-        // It must not leak the raw json-schema wording.
         assert!(
             !empty_msg.contains("less than") && !empty_msg.contains("None of"),
             "raw schema wording leaked: {empty_msg}"
@@ -1518,8 +1423,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_instance_path_is_prefixed_on_findings() {
-        // A non-empty items array whose entry violates the item `pattern` must
-        // carry the readable instance path of the failing field.
         let rule = rule_for(spec_body_schema());
         let projection = serde_json::json!({
             "sections": {
@@ -1558,7 +1461,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_missing_section_no_hint_when_no_near_miss() {
-        // No present heading is close to the required one: no spurious hint.
         let rule = rule_for(spec_body_schema());
         let projection = serde_json::json!({
             "sections": { "goals": { "heading": "Goals", "items": ["ship"] } }
@@ -1576,12 +1478,9 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_humanize_regex_preserves_classes_and_escapes_control() {
-        // `\s` survives verbatim; a literal tab and zero-width space become
-        // visible escapes rather than raw control characters.
         assert_eq!(humanize_regex(r"^\s+REQ"), r"^\s+REQ");
         assert_eq!(humanize_regex("col1\tcol2"), r"col1\tcol2");
         assert_eq!(humanize_regex("a\u{200b}b"), r"a\u{200b}b");
-        // The output of any pattern must never contain a raw control char.
         let rendered = humanize_regex("x\ty\nz\u{feff}");
         assert!(
             !rendered.chars().any(|c| c.is_control()),
@@ -1591,8 +1490,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_pattern_finding_renders_regex_readably() {
-        // A `pattern` failure whose regex contains whitespace classes must render
-        // the class readably (no raw control characters in the message).
         let schema = serde_json::json!({
             "type": "object",
             "properties": { "code": { "type": "string", "pattern": "^REQ-[0-9]+$" } }
@@ -1642,9 +1539,6 @@ assert = { json-schema = "schemas/b.json" }
     #[test]
     fn test_nonempty_contains_failure_names_heading_and_pattern() {
         // The production SDD path: all items are [aspirational]; none is [hard].
-        // The message must (a) carry the instance path prefix,
-        // (b) name the section heading, (c) state at least one entry must match
-        // the [hard] pattern, and (d) NOT dump the full array / contain 'None of'.
         let rule = rule_for(spec_body_schema());
         let projection = serde_json::json!({
             "sections": {
@@ -1663,22 +1557,18 @@ assert = { json-schema = "schemas/b.json" }
             .find(|m| m.contains("must include at least one entry"))
             .unwrap_or_else(|| panic!("expected a contains message, got {msgs:?}"));
 
-        // (a) carries the readable instance path prefix
         assert!(
             contains_msg.starts_with("at sections.success_criteria.items:"),
             "must be prefixed with instance path: {contains_msg}"
         );
-        // (b) names the section heading
         assert!(
             contains_msg.contains("section 'Success Criteria'"),
             "must name the heading: {contains_msg}"
         );
-        // (c) states the required pattern (humanized)
         assert!(
             contains_msg.contains("^\\[hard\\]"),
             "must state the required pattern: {contains_msg}"
         );
-        // (d) must not dump the full array
         assert!(
             !contains_msg.contains("None of"),
             "must not dump the array: {contains_msg}"
@@ -1691,8 +1581,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_nonempty_contains_failure_falls_back_to_slug_without_heading_annotation() {
-        // Same as above but the schema has no `x-jit-section-heading` annotation.
-        // The message must carry the instance path prefix and fall back to the slug.
         let rule = rule_for(sdd_shaped_schema_no_heading());
         let projection = serde_json::json!({
             "sections": {
@@ -1707,22 +1595,18 @@ assert = { json-schema = "schemas/b.json" }
             .find(|m| m.contains("must include at least one entry"))
             .unwrap_or_else(|| panic!("expected a contains message, got {msgs:?}"));
 
-        // Must carry the instance path prefix
         assert!(
             contains_msg.starts_with("at sections.success_criteria.items:"),
             "must be prefixed with instance path: {contains_msg}"
         );
-        // Falls back to slug
         assert!(
             contains_msg.contains("success_criteria"),
             "must name the slug: {contains_msg}"
         );
-        // States the pattern
         assert!(
             contains_msg.contains("^\\[hard\\]"),
             "must state the required pattern: {contains_msg}"
         );
-        // Must not dump the array
         assert!(
             !contains_msg.contains("None of"),
             "must not dump the array: {contains_msg}"
@@ -1731,9 +1615,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_nonempty_contains_failure_no_pattern_generic_message() {
-        // A `contains` schema without a `pattern` — e.g. requires at least one
-        // object item matching a shape. The message must name the path and say
-        // "satisfying the required shape", without dumping the full array.
         let schema = serde_json::json!({
             "type": "object",
             "required": ["sections"],
@@ -1774,7 +1655,6 @@ assert = { json-schema = "schemas/b.json" }
             .find(|m| m.contains("must include at least one entry"))
             .unwrap_or_else(|| panic!("expected a contains message, got {msgs:?}"));
 
-        // Must carry the instance path prefix
         assert!(
             contains_msg.starts_with("at sections.success_criteria.items:"),
             "must be prefixed with instance path: {contains_msg}"
@@ -1787,7 +1667,6 @@ assert = { json-schema = "schemas/b.json" }
             contains_msg.contains("satisfying the required shape"),
             "must say 'required shape': {contains_msg}"
         );
-        // Must not dump the array
         assert!(
             !contains_msg.contains("None of"),
             "must not dump the array: {contains_msg}"
@@ -1796,8 +1675,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_nonempty_contains_failure_non_section_path_names_path() {
-        // A `contains` failure outside of `sections.<slug>.items` — the message
-        // must still name the instance path and avoid dumping the array.
         let schema = serde_json::json!({
             "type": "object",
             "properties": {
@@ -1816,17 +1693,14 @@ assert = { json-schema = "schemas/b.json" }
             .find(|m| m.contains("must include at least one entry"))
             .unwrap_or_else(|| panic!("expected a contains message, got {msgs:?}"));
 
-        // Must name the path
         assert!(
             contains_msg.contains("at tags:"),
             "must prefix with the path: {contains_msg}"
         );
-        // Must state the pattern
         assert!(
             contains_msg.contains("^important:"),
             "must state the required pattern: {contains_msg}"
         );
-        // Must not dump the array
         assert!(
             !contains_msg.contains("None of"),
             "must not dump the array: {contains_msg}"
@@ -1835,14 +1709,9 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_sloppy_epic_steering_reaches_valid_write_in_two_iterations() {
-        // Simulate the sloppy-epic steering loop using ONLY the error text, per
-        // the task: an agent must be able to self-correct in <=2 iterations.
-        //
-        // The projection mirrors what `jit` would project from each body; we
-        // assert the message content drives the next fix at each step.
+        // Drive each repair using only the previous finding text.
         let rule = rule_for(spec_body_schema());
 
-        // --- Iteration 0: prose, no bullets. The section parsed but is empty.
         let step0 = serde_json::json!({
             "sections": {
                 "success_criteria": {
@@ -1852,14 +1721,12 @@ assert = { json-schema = "schemas/b.json" }
             }
         });
         let msgs0 = messages(&rule, &step0);
-        // The message tells the agent EXACTLY what to do: use Markdown bullets.
         assert!(
             msgs0.iter().any(|m| m.contains("must be Markdown bullets")),
             "step 0 must guide toward bullets, got {msgs0:?}"
         );
 
-        // --- Iteration 1: agent adds bullets, but they lack the [hard] marker
-        // and REQ id shape (it followed "use bullets" but not the item shape yet).
+        // Iteration 1 adds a bullet without the required marker and id.
         let step1 = serde_json::json!({
             "sections": {
                 "success_criteria": {
@@ -1869,8 +1736,6 @@ assert = { json-schema = "schemas/b.json" }
             }
         });
         let msgs1 = messages(&rule, &step1);
-        // The findings name the failing field and expected pattern, so the
-        // agent knows the items themselves are malformed (not the section).
         assert!(
             msgs1
                 .iter()
@@ -1882,7 +1747,7 @@ assert = { json-schema = "schemas/b.json" }
             "the empty-section error must be gone once bullets exist, got {msgs1:?}"
         );
 
-        // --- Iteration 2: agent fixes item shape per the surfaced pattern.
+        // Iteration 2 follows the surfaced pattern.
         let step2 = serde_json::json!({
             "sections": {
                 "success_criteria": {
