@@ -3,7 +3,7 @@
   "context": {},
   "created_at": "2026-11-28T10:51:22.444423943Z",
   "dependencies": [],
-  "description": "Measurement evidence accumulated in version control because no standard says where raw captures belong, and removing it took a repository-wide sweep.\n\n## Background\n\nLeads and workers recorded benchmark and profiling runs by committing them. By 2026-11-28 `dev/benchmarks/` held 681 files (65 MB) of raw nextest logs, JSONL dumps and per-sample outputs, and issue documents held 30 more benchmark files (3.5 MB). Several scripts wrote their output there by default, and code comments, gate descriptions and `dev/TESTING.md` cited the raw files as provenance. Commit `79bc9fc20` removed them, moved the one gate input to `scripts/cost-slope-baseline.json`, pointed the scripts at `target/`, and replaced the citations with the measuring issues' ids. `.jit/reference/content-standards.md` and the execution lead's return contract say nothing about measurement evidence, so nothing keeps the next measurement out.\n\n## Success Criteria\n\n- [hard] REQ-01: The content standards state that a document recording a measurement holds its method, environment, revision and result figures, and that raw captures (logs, per-sample dumps, profiler output) stay out of version control.\n- [hard] REQ-02: The content standards state that a measured limit or choice cites the issue that measured it rather than a committed capture.\n- [hard] REQ-03: The execution lead's return contract asks a worker that measures something for the summarized result in that form, not for committed raw output.\n- [hard] REQ-04: The skill files changed by this issue remain consistent with the package that ships them.\n\n## Notes\n\nFile boundary: `.jit/reference/content-standards.md` and `.agents/skills/jit-execution-lead/references/return-contract.md`. A gate input that a check reads, such as a recorded baseline, is configuration, not evidence. The skill ships in the `jit-dogfood` package.\n",
+  "description": "Measurement evidence accumulated in version control because no standard says where raw captures belong, and removing it took a repository-wide sweep.\n\n## Background\n\nLeads and workers recorded benchmark and profiling runs by committing them. By 2026-11-28 `dev/benchmarks/` held 681 files (65 MB) of raw nextest logs, JSONL dumps and per-sample outputs, and issue documents held 30 more benchmark files (3.5 MB). Several scripts wrote their output there by default, and code comments, gate descriptions and `dev/TESTING.md` cited the raw files as provenance. Commit `79bc9fc20` removed them, moved the one gate input to `scripts/cost-slope-baseline.json`, pointed the scripts at `target/`, and replaced the citations with the measuring issues' ids. `.jit/reference/content-standards.md` and the execution lead's return contract say nothing about measurement evidence, so nothing keeps the next measurement out.\n\n## Success Criteria\n\n- [hard] REQ-01: The content standards state that a document recording a measurement holds its method, environment, revision and result figures, and that raw captures (logs, per-sample dumps, profiler output) stay out of version control.\n- [hard] REQ-02: The content standards state that a measured limit or choice cites the issue that measured it rather than a committed capture.\n- [hard] REQ-03: The execution lead's return contract asks a worker that measures something for the summarized result in that form, not for committed raw output.\n- [hard] REQ-04: The skill files changed by this issue remain consistent with the package that ships them.\n\n## Notes\n\nFile boundary: `.jit/reference/content-standards.md` and `.agents/skills/jit-execution-lead/references/return-contract.md`. A gate input that a check reads, such as a recorded baseline, is configuration, not evidence. The skill ships in the `jit-dogfood` package.\n\n\n## Resolution\n\nRejected on steward review: it answers a one-off incident by adding prose or mechanism, against `@/charter/D-18`.",
   "documents": [],
   "first_ready_at": "2026-11-28T10:51:22.444423943Z",
   "gates_required": [
@@ -15,10 +15,11 @@
   "labels": [
     "milestone:v1.0",
     "component:docs",
-    "type:enhancement"
+    "type:enhancement",
+    "resolution:wont-fix"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "rejected",
   "title": "Content standards keep raw measurement captures out of version control",
-  "updated_at": "2026-11-28T10:51:22.444423943Z"
+  "updated_at": "2026-11-28T10:59:04.656677669Z"
 }

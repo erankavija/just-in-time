@@ -5,7 +5,7 @@
   "dependencies": [
     "67ab7cfd-9ce5-4179-897f-e6fba2a774b8"
   ],
-  "description": "The rule to commit tracker state apart from code cannot be followed for projection renders, whose source and rendered files sit on both sides of the split and whose freshness check reads the committed tree.\n\n## Background\n\nThe workflow guidance says to commit tracker state (`.jit/`) apart from code changes (`profiles/jit-dogfood/assets/regions/agents-jit-guidance.md`, projected into `AGENTS.md`). A projection breaks that split. Changing `.jit/gates.toml` re-renders `docs/reference/rules-and-gates.md`. Rendering the charter writes `AGENTS.md` and appends a `files_published` event to `.jit/events.jsonl`. The projection-freshness check compares the committed copy with a fresh render, so it fails until source and rendered files are committed together. On 2026-11-28 this forced a choice. Tracker commit `aa52214f0` carried `docs/reference/rules-and-gates.md`, a non-tracker file, to stay fresh. The charter change committed `AGENTS.md` with the code in `b9e83f7b1` and needed a separate tracker-only commit, `cb944dae6`, for one render event.\n\n## Success Criteria\n\n- [hard] REQ-01: The workflow guidance states which commit a projection's rendered files and its render event belong in, so that every commit leaves projections fresh.\n- [hard] REQ-02: The guidance stays a single rule set: the projected `AGENTS.md` region and its package source state the same text.\n- [hard] REQ-03: The package that ships the guidance remains consistent with this repository's projected copy.\n\n## Notes\n\nFile boundary: `profiles/jit-dogfood/assets/regions/agents-jit-guidance.md` and the guidance region of `AGENTS.md`. This changes adopter-facing guidance shipped in the `jit-dogfood` package. The render event follows `@/inv/event-log`; whether a render should log an event at all is out of scope here.\n",
+  "description": "The rule to commit tracker state apart from code cannot be followed for projection renders, whose source and rendered files sit on both sides of the split and whose freshness check reads the committed tree.\n\n## Background\n\nThe workflow guidance says to commit tracker state (`.jit/`) apart from code changes (`profiles/jit-dogfood/assets/regions/agents-jit-guidance.md`, projected into `AGENTS.md`). A projection breaks that split. Changing `.jit/gates.toml` re-renders `docs/reference/rules-and-gates.md`. Rendering the charter writes `AGENTS.md` and appends a `files_published` event to `.jit/events.jsonl`. The projection-freshness check compares the committed copy with a fresh render, so it fails until source and rendered files are committed together. On 2026-11-28 this forced a choice. Tracker commit `aa52214f0` carried `docs/reference/rules-and-gates.md`, a non-tracker file, to stay fresh. The charter change committed `AGENTS.md` with the code in `b9e83f7b1` and needed a separate tracker-only commit, `cb944dae6`, for one render event.\n\n## Success Criteria\n\n- [hard] REQ-01: The workflow guidance states which commit a projection's rendered files and its render event belong in, so that every commit leaves projections fresh.\n- [hard] REQ-02: The guidance stays a single rule set: the projected `AGENTS.md` region and its package source state the same text.\n- [hard] REQ-03: The package that ships the guidance remains consistent with this repository's projected copy.\n\n## Notes\n\nFile boundary: `profiles/jit-dogfood/assets/regions/agents-jit-guidance.md` and the guidance region of `AGENTS.md`. This changes adopter-facing guidance shipped in the `jit-dogfood` package. The render event follows `@/inv/event-log`; whether a render should log an event at all is out of scope here.\n\n\n## Resolution\n\nRejected on steward review: it answers a one-off incident by adding prose or mechanism, against `@/charter/D-18`.",
   "documents": [],
   "first_ready_at": "2026-11-28T10:51:22.559801567Z",
   "gates_required": [
@@ -18,10 +18,11 @@
   "labels": [
     "milestone:v1.0",
     "component:docs",
-    "type:enhancement"
+    "type:enhancement",
+    "resolution:wont-fix"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "rejected",
   "title": "Workflow guidance states where a projection render is committed",
-  "updated_at": "2026-11-28T10:51:30.686717815Z"
+  "updated_at": "2026-11-28T10:59:04.746205070Z"
 }
