@@ -38,14 +38,11 @@ wire_vocabulary! {
 /// Where a report finding came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FindingOrigin {
-    /// A local rule.
     Local,
-    /// A graph rule.
     Graph {
         /// Whether the rule needs the whole repository at transition time.
         repo_wide_at_transition: bool,
     },
-    /// A built-in validation pass.
     BuiltIn(BuiltInPass),
 }
 

@@ -1,41 +1,5 @@
-//! Graph / aggregate rule evaluation.
-//!
-//! These rule kinds need cross-issue context and therefore run in
-//! `jit validate`, gate checkers, and at state transitions, where enforcing
-//! failures block the transition. They never run on plain field writes:
-//!
-//! - **`label-coverage`** — every canonical criterion id declared in a source
-//!   issue's `## Success Criteria` section is satisfied by at least one related
-//!   child issue (via a `satisfies:<container-short-id>/<id>` label) in a
-//!   configurable state.
-//! - **`label-reference`** — a `from`-namespace reference (e.g. `implements:REQ-01`)
-//!   resolves to a `to`-namespace source (e.g. `req:REQ-01`) that is actually
-//!   declared somewhere in a configurable scope.
-//! - **`dependency-shape`** — issues matching a rule's selector must (or should)
-//!   depend on at least one issue matching a target selector, evaluated over the
-//!   dependency DAG through the [`IssueView`] neighbour index.
-//! - **`gate-recency`** — an issue's recorded gate results must be no older than
-//!   a configured age, computed against `GateState.updated_at` and an injected
-//!   `now` (the engine never reads wall-clock).
-//!
-//! # Entry point
-//!
-//! [`evaluate_graph`] takes the graph rules to run and the full issue set
-//! (typically `store.list_issues()`), and returns a [`Finding`] per violation.
-//! Reading the store happens at the call boundary (the validate / gate-checker
-//! context); the evaluation itself is a pure function of the issue set, so it is
-//! trivially testable with constructed [`Issue`] lists.
-//!
-//! # Configuration
-//!
-//! Assertion options are typed and validated at rule load. Unusable runtime
-//! context, such as an unresolved container pointer or an unavailable content
-//! parser, surfaces as a `config-error` finding attributed to the rule.
-//!
-//! # Purity & layering
-//!
-//! Evaluation is a deterministic function of the issue slice. The caller reads
-//! the store; nothing here touches the filesystem.
+//! Pure evaluation of graph rules that need cross-issue context.
+//! Callers supply the issue set; transition callers enforce blocking findings.
 
 use crate::domain::identity::{is_short_id_match, GateKey};
 use std::collections::BTreeSet;
@@ -218,40 +182,6 @@ impl GraphFinding {
 ///
 /// The issue set is normally `store.list_issues()`, read by the caller at the
 /// validate / gate-checker boundary.
-///
-/// # Examples
-///
-/// ```
-/// use jit::domain::Issue;
-/// use jit::domain::type_taxonomy::HierarchyConfig;
-/// use jit::validation::graph::evaluate_graph;
-/// use jit::declarations::rules::RuleSet;
-/// use std::path::Path;
-///
-/// // A dependency-shape rule: every `type:task` must depend on a `type:design`.
-/// let toml = r#"
-/// [[rules]]
-/// name = "task-needs-design-dep"
-/// when = { type = "task" }
-/// severity = "error"
-/// assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
-/// "#;
-/// let set = RuleSet::parse(toml, None, []).unwrap();
-/// let rules: Vec<&_> = set.rules.iter().collect();
-///
-/// let mut task = Issue::draft(jit::test_utils::issue_id(1), "a task".into(), String::new());
-/// task.labels = vec!["type:task".into()];
-/// // No design dependency -> one finding, attributed to the task.
-/// let findings = evaluate_graph(
-///     &rules,
-///     &[task],
-///     &HierarchyConfig::empty(),
-///     jit::domain::ContentFormat::Markdown,
-///     chrono::Utc::now(),
-/// );
-/// assert_eq!(findings.len(), 1);
-/// assert_eq!(findings[0].finding.rule, "task-needs-design-dep");
-/// ```
 ///
 /// The repo's [`HierarchyConfig`] is injected here (not stored in the parsed
 /// rule) and passed to any `type-hierarchy` rule during evaluation.

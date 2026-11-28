@@ -1,43 +1,5 @@
-//! JSON Schema evaluation core: compile a rule's schema once, validate a
-//! projection against it, and report a [`Finding`] per failure.
-//!
-//! This is the engine's evaluation primitive (DR §5). It does exactly one thing:
-//! given a [`Rule`] carrying a JSON Schema and a [`crate::domain::projection::Projection`] serialized to a
-//! [`serde_json::Value`], it returns one [`Finding`] for every schema violation,
-//! carrying the rule's name and severity into each finding.
-//!
-//! # Draft pinning and format handling
-//!
-//! Validators are built deterministically with
-//! `jsonschema::options().with_draft(Draft::Draft202012).build(&schema)` (DR
-//! §5.1). Format validation is left at the 2020-12 default (annotation-only), so
-//! `format` keywords never cause failures here.
-//!
-//! # Caching (DR §5.2)
-//!
-//! Compiling a schema is the documented perf pitfall; validating is cheap. The
-//! compiled [`jsonschema::Validator`] (which is `Clone + Send + Sync`) is
-//! therefore compiled at most ONCE per distinct schema and cached behind an
-//! [`Arc`]. The cache is keyed by the **schema's identity** (the schema's
-//! canonical serialized form itself, not a lossy hash), never by rule name. This makes validator
-//! aliasing impossible regardless of how a [`Rule`] is constructed: two rules
-//! that share the same schema correctly reuse one compiled validator (so the same
-//! rule never recompiles), while two rules carrying different schemas NEVER share
-//! a validator — even if they happen to have identical names. See
-//! [`SchemaEngine::validator_for`] and the `test_validator_is_cached_not_recompiled`
-//! and `test_same_name_different_schema_does_not_alias` unit tests.
-//!
-//! # Custom keywords (`x-jit-*`) extension point
-//!
-//! By default the engine registers NO custom keywords, so unknown `x-jit-*`
-//! keywords are treated as annotations — the `jsonschema` 0.46 default — and
-//! schemas using them validate without error (graceful degradation). To attach
-//! domain-specific behavior, register a keyword via
-//! [`SchemaEngine::with_keyword`]; the supplied [`Keyword`]
-//! factory is threaded into the `options()` builder on every compile. Keywords
-//! are fixed for the engine instance, so the schema-identity cache key stays
-//! correct. The `test_degradation_x_jit_keyword_validates_under_standard_validator`
-//! test checks the standard validator's handling of unknown keywords.
+//! JSON Schema evaluation for issue projections. Validators pin Draft 2020-12,
+//! with format keywords annotation-only; SchemaEngine owns caching and custom keywords.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -77,7 +39,6 @@ pub type KeywordFactory = dyn for<'a> Fn(
 /// without re-consulting the rule set.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
-    /// Name of the rule that produced this finding.
     pub rule: String,
     /// Severity carried over from the rule that produced this finding.
     pub severity: Severity,
@@ -145,9 +106,6 @@ impl SchemaEngine {
         Self::default()
     }
 
-    /// Returns whether the validator cache is currently empty.
-    ///
-    /// Primarily useful for tests asserting lazy compilation behavior.
     pub fn is_empty(&self) -> bool {
         self.cache.borrow().is_empty()
     }
@@ -286,20 +244,9 @@ impl SchemaEngine {
         Ok(findings)
     }
 
-    /// Return the compiled validator for the schema identified by `schema_key`,
-    /// compiling `schema` and caching it on first request and reusing the cached
-    /// [`Arc`] thereafter.
-    ///
-    /// This is the caching primitive. The cache is keyed by `schema_key` — the
-    /// schema's canonical serialized form, obtained from
-    /// [`schema_key`] — so the returned
-    /// `Arc<Validator>` is pointer-identical across calls for the **same schema**,
-    /// and the schema is compiled at most once (DR §5.2). Because the key is the
-    /// full serialized schema (not a lossy hash), two distinct schemas can never
-    /// collide onto one validator. The validator is built with the 2020-12 draft
-    /// pinned explicitly. `rule_name` is used only to attribute a
-    /// [`SchemaCompileError`] to a rule; it does NOT affect caching, so two rules
-    /// sharing a name but different schemas never alias.
+    /// Return the cached validator for the key, compiling and caching the schema
+    /// on a miss. Compile failures are attributed to the rule name, which does not
+    /// affect cache identity.
     pub fn validator_for(
         &self,
         schema_key: &str,
@@ -364,37 +311,13 @@ fn rule_schema(rule: &Rule) -> Option<&serde_json::Value> {
     }
 }
 
-/// Render a single [`ValidationError`] into an actionable [`Finding`] message
-/// (CC-4).
+/// Render a schema failure as an actionable message, using one renderer for
+/// local evaluation and jit validate (CC-4).
 ///
-/// This is the one renderer shared by [`SchemaEngine::validate`],
-/// [`evaluate_local`](crate::validation::local)'s write-path `iter_errors` loop,
-/// and the `jit validate` command path, so message quality is fixed in exactly
-/// one place and cannot drift. It is pure: a deterministic function of the error,
-/// the rule's `schema`, and the validated `projection`, with no I/O.
-///
-/// Five behaviors, in priority order:
-///
-/// 1. **Empty-projection special case.** A `minItems`/`contains` failure on an
-///    empty `sections.<slug>.items` array (the prose-without-bullets case) emits
-///    `section '<Heading>' has no list items; items must be Markdown bullets
-///    (lines starting with '- ')`. The heading is recovered from the section
-///    schema's `x-jit-section-heading` annotation, falling back to the slug.
-/// 2. **Non-empty contains failure.** A `contains` failure on a non-empty
-///    `sections.<slug>.items` array emits `section '<Heading>' items must include
-///    at least one entry matching <humanized pattern>` when the `contains`
-///    subschema carries a `pattern`. When no pattern is present, emits a generic
-///    path-prefixed message naming the path without dumping the full array.
-/// 3. **did-you-mean for a missing section.** A `required` failure naming an
-///    absent section slug appends `did you mean '<Present Heading>'?` when a
-///    present section heading is a near-miss (Levenshtein on slugified forms,
-///    threshold `max(2, 20% of heading length)`).
-/// 4. **Readable character classes.** Any `pattern`-keyword message is passed
-///    through [`humanize_regex`] so control/zero-width characters render as
-///    escapes (`\t`, `\u{200b}`) and `\s` survives intact.
-/// 5. **Instance-path prefix.** Every other finding is prefixed with the
-///    readable instance path, e.g. `at sections.success_criteria.items: <msg>`;
-///    an empty path renders as the projection root (no prefix change).
+/// Empty section-item arrays require Markdown bullets; non-empty contains
+/// failures name the expected pattern when available without dumping the array.
+/// Missing sections may include a nearest-heading hint, pattern failures
+/// humanize regexes, and all other findings include the readable instance path.
 pub fn render_finding_message(
     error: &ValidationError,
     schema: &serde_json::Value,

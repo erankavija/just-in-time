@@ -1,33 +1,4 @@
-//! Desugar shorthand rule kinds into equivalent JSON Schema (Draft 2020-12).
-//!
-//! The validation engine has exactly one evaluation primitive: a JSON Schema run
-//! against the canonical [`Projection`](crate::domain::projection::Projection) shape (DR §5,
-//! §5.2). The ergonomic shorthand assertion kinds (`require-label`,
-//! `label-value-pattern`, `require-section`, `require-doc-type`) are therefore
-//! NOT a parallel mechanism — they are sugar that lowers to JSON Schema here, so
-//! a single cached validator underlies every local rule.
-//!
-//! This module is **pure**: [`desugar`] is a deterministic function of its
-//! input [`Assertion`] with no I/O. It does not touch the filesystem, compile
-//! schemas, or evaluate anything; it only produces the schema
-//! [`serde_json::Value`] that a downstream task (`local-eval`) will feed to the
-//! [`SchemaEngine`](crate::validation::engine::SchemaEngine).
-//!
-//! # Target shape
-//!
-//! Generated schemas validate against the [`crate::domain::projection::Projection`] contract
-//! (`type`/`state`/`priority`/`labels.<ns>`/`doc_types`/`sections.<slug>.items`).
-//! Each desugaring constrains exactly the slice of that shape its shorthand
-//! addresses and leaves the rest unconstrained (`type: object`), so unrelated
-//! projection fields never trigger spurious findings.
-//!
-//! # Coverage
-//!
-//! Only the four LOCAL shorthand kinds desugar. [`desugar`] returns `None` for
-//! [`Assertion::JsonSchema`] (already a schema), [`Assertion::CheckerCommand`]
-//! (an escape hatch, not schema-expressible), and the graph kinds
-//! ([`Assertion::LabelCoverage`], [`Assertion::LabelReference`],
-//! [`Assertion::DependencyShape`]) which need the whole store and have no schema.
+//! Lowers local shorthand assertions to JSON Schema for the shared validation engine.
 
 use serde_json::{json, Value};
 
