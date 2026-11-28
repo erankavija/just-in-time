@@ -24,9 +24,8 @@ fn already_running(pid: u32, port: u16) -> ServeResponse {
     }
 }
 
-/// Stop, status, foreground and daemon start share one command. The caller has
-/// released its retained mutation session, which the server child's own
-/// bootstrap would otherwise deadlock against.
+/// The caller has released its retained mutation session, which the server
+/// child's own bootstrap would otherwise deadlock against.
 fn serve<S: IssueStore>(
     ctx: &CommandContext<'_, S>,
     args: ServeArgs,
