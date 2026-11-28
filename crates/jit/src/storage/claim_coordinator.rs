@@ -1,14 +1,5 @@
-//! Claim coordination for multi-agent parallel work
-//!
-//! This module implements atomic, race-free claim acquisition using file locks
-//! to ensure only one agent can hold a lease on an issue at a time.
-//!
-//! # Design
-//!
-//! - Uses exclusive file locks (`fs4` crate) for atomicity
-//! - Each issue's lease is one record under `leases/`, changed only under the lock
-//! - Claim operations append their history to `claims.jsonl`, which no command reads
-//! - Monotonic time semantics for expiration (immune to NTP)
+//! Coordinates issue leases through a shared lock and per-issue records; changes
+//! append audit entries to `claims.jsonl`.
 
 use crate::storage::clock::{Clock, SystemClock};
 use anyhow::{bail, Context, Result};
@@ -136,16 +127,13 @@ pub enum ClaimOp {
     },
 }
 
-/// Claim operation with metadata
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClaimLogEntry {
     /// Schema version for future compatibility
     pub schema_version: u32,
     /// Sequence number for total ordering
     pub seq: u64,
-    /// Timestamp of operation
     pub timestamp: DateTime<Utc>,
-    /// The operation
     #[serde(flatten)]
     pub operation: ClaimOp,
 }
@@ -191,7 +179,6 @@ pub fn read_active_lease(
     Ok(read_lease_record(paths, issue_id)?.filter(|lease| lease.is_active(now)))
 }
 
-/// The issue's lease record, or `None` when it has none.
 fn read_lease_record(paths: &WorktreePaths, issue_id: &IssueId) -> Result<Option<Lease>> {
     let path = WorktreePaths::lease_path(&paths.shared_jit, issue_id);
     let Some(bytes) = read_control_file(paths, &path)
@@ -265,7 +252,6 @@ impl LeaseInterruptionInjector for NoLeaseInterruptions {
     }
 }
 
-/// Claim coordinator for atomic lease operations
 #[derive(Clone)]
 pub struct ClaimCoordinator {
     paths: WorktreePaths,
@@ -530,14 +516,6 @@ impl ClaimsMutationGuard {
 }
 
 impl ClaimCoordinator {
-    /// Create a new claim coordinator
-    ///
-    /// # Arguments
-    ///
-    /// * `paths` - Worktree paths (for control plane location)
-    /// * `locker` - File locker for atomic operations
-    /// * `worktree_id` - Current worktree ID
-    /// * `agent_id` - Current agent ID
     pub fn new(
         paths: WorktreePaths,
         locker: FileLocker,
@@ -592,7 +570,6 @@ impl ClaimCoordinator {
         self
     }
 
-    /// Initialize control plane directories
     pub fn init(&self) -> Result<()> {
         create_control_dir(&self.paths, &self.paths.shared_jit.join("locks"))
             .context("Failed to create locks directory")?;
@@ -781,7 +758,6 @@ impl ClaimCoordinator {
             .ok_or_else(|| no_active_lease(issue_id))
     }
 
-    /// Append `lines` to the claims log in one write.
     fn append_claim_log(&self, lines: &[u8]) -> Result<()> {
         use std::io::Write;
         let mut file =
@@ -916,33 +892,9 @@ impl ClaimCoordinator {
     }
 }
 
-/// Acquires a claim, treating an expired lock wait as "this caller has not
-/// reached the critical section yet" rather than as the coordinator's answer.
-///
-/// The concurrency tests below are about what the coordinator decides once
-/// callers contend: that distinct issues are every one of them grantable, and
-/// that a single issue is granted once. Neither is a statement about elapsed
-/// time. A [`LockTimeout`](super::lock::LockTimeout) reports only that this
-/// caller was still queued when its wait ran out — a fact about the host's
-/// scheduler, not about coordination — so waiting again is what puts the
-/// question back to the coordinator. Load on the machine therefore changes how
-/// many attempts a caller makes and nothing else about the result.
-///
-/// The retry ends when nothing at all is happening. `claimants` counts the
-/// callers this coordinator has answered, and any answer — a claim granted or a
-/// claim refused — is a critical section entered and left, so a rising count is
-/// proof the lock is still changing hands. That count is the progress the
-/// [`ProgressWatch`] measures: while it moves this caller waits, however long
-/// the machine takes about it, and a stall of
-/// [`CONTENTION_STALL_LIMIT`](super::contention_probe::CONTENTION_STALL_LIMIT)
-/// means the lock is held by something that is not going to release it, which
-/// this caller says and fails on.
-///
-/// That bound measures the whole set of claimants for progress rather than
-/// racing this caller against a clock. Load slows claimants down without
-/// stopping them, so a stall of that length with claimants still queued is a
-/// stuck lock — the one shape of defect this loop could otherwise wait out
-/// forever.
+/// Retry lock timeouts because they mean the caller is still queued, not that
+/// the coordinator decided the claim. Panics when the claimant set makes no
+/// progress for [`CONTENTION_STALL_LIMIT`](super::contention_probe::CONTENTION_STALL_LIMIT).
 #[cfg(test)]
 fn acquire_claim_when_reached(
     coordinator: &ClaimCoordinator,
@@ -984,16 +936,7 @@ fn acquire_claim_when_reached(
     }
 }
 
-/// The claimants contending for one coordinator's claims lock, and what they
-/// have achieved against it.
-///
-/// Shared between the threads of one test so each can see the others making
-/// progress. The [`Contenders`](super::contention_probe::Contenders) record
-/// beneath it holds both halves: which claimants have had a wait for the lock
-/// expire, so a test can establish that contention happened rather than assume
-/// a schedule produced it, and how many the coordinator has decided about. A
-/// claimant that dies without an answer stops contributing progress — which is
-/// what it should look like to everyone waiting behind it.
+/// Progress of callers contending for one coordinator's claims lock.
 #[cfg(test)]
 #[derive(Debug, Default)]
 struct Claimants {
@@ -1260,7 +1203,6 @@ mod tests {
             )
             .map(|(lease, ())| lease)
             .unwrap();
-        // A different agent cannot acquire the same issue.
         let locker = FileLocker::new(StdDuration::from_secs(
             crate::runtime_defaults::LOCK_TIMEOUT_SECS,
         ));
@@ -1334,7 +1276,6 @@ mod tests {
             )
             .unwrap();
 
-        // The append-only claim log lives in the shared control plane.
         assert!(temp_dir.path().join(".git/jit/claims.jsonl").exists());
     }
 
@@ -1387,10 +1328,8 @@ mod tests {
 
                     coordinator.init().unwrap();
 
-                    // Synchronize start
                     barrier.wait();
 
-                    // All try to claim same issue
                     if let Ok(lease) = acquire_claim_when_reached(
                         &coordinator,
                         &crate::test_utils::issue_id(19),
@@ -1407,7 +1346,6 @@ mod tests {
             handle.join().unwrap();
         }
 
-        // Exactly one should succeed
         let successes = successes.lock().unwrap();
         assert_eq!(
             successes.len(),
@@ -1416,10 +1354,6 @@ mod tests {
         );
     }
 
-    /// An expired wait is the caller's report that it never reached the
-    /// coordinator, and the coordinator answers the same question once the lock
-    /// is free. This is the condition the two tests below hold their claimants
-    /// in, and the one an arbitrarily busy host produces on its own.
     #[test]
     fn test_acquire_claim_reports_an_expired_wait_while_the_claims_lock_is_held() {
         let temp_dir = TempDir::new().unwrap();
@@ -1459,14 +1393,6 @@ mod tests {
         );
     }
 
-    /// Coordination decides who gets a claim; the lock wait only decides how
-    /// long a caller queues for the chance to be decided about. These two tests
-    /// pin that separation by holding the claims lock until every claimant's
-    /// wait for it has expired, so each one meets the condition an arbitrarily
-    /// busy host produces and no realistic timeout can rule out. Both once
-    /// failed here for want of time rather than for want of coordination;
-    /// whoever puts a bound back into the deciding path will see them fail
-    /// again.
     #[test]
     fn test_acquire_claim_grants_every_distinct_issue_when_every_lock_wait_expires() {
         let temp_dir = TempDir::new().unwrap();
@@ -1613,7 +1539,6 @@ mod tests {
         }
     }
 
-    /// One acquire entry of the claims log, encoded as a JSON object.
     fn acquire_entry_value() -> serde_json::Value {
         let now = Utc::now();
         serde_json::to_value(ClaimLogEntry {
@@ -1733,7 +1658,6 @@ mod tests {
             .unwrap()
     }
 
-    /// `lease` is gone from the store, and the claims log evicted it exactly once.
     fn assert_evicted_once(temp_dir: &TempDir, coordinator: &ClaimCoordinator, lease: &Lease) {
         assert!(read_leases(&coordinator.paths)
             .unwrap()
@@ -1929,7 +1853,6 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp_dir);
 
-        // Acquire a finite lease
         let (lease, ()) = coordinator
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(26),
@@ -1941,13 +1864,10 @@ mod tests {
             .unwrap();
         let original_expiry = lease.expires_at.unwrap();
 
-        // Wait a bit
         thread::sleep(StdDuration::from_millis(100));
 
-        // Renew the lease
         let renewed = coordinator.renew_lease(&lease.issue_id, 600).unwrap();
 
-        // Expiry should be extended
         assert!(renewed.expires_at.unwrap() > original_expiry);
         assert_eq!(renewed.issue_id, lease.issue_id);
         assert_eq!(renewed.agent_id, lease.agent_id);
@@ -1958,7 +1878,6 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp_dir);
 
-        // Acquire an indefinite lease
         let (lease, ()) = coordinator
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(27),
@@ -1970,13 +1889,10 @@ mod tests {
             .unwrap();
         let original_heartbeat = lease.last_beat;
 
-        // Wait a bit
         thread::sleep(StdDuration::from_millis(100));
 
-        // Renew (heartbeat) the lease
         let renewed = coordinator.renew_lease(&lease.issue_id, 0).unwrap();
 
-        // Heartbeat should be updated
         assert!(renewed.last_beat > original_heartbeat);
         assert_eq!(renewed.ttl_secs, 0);
         assert!(renewed.expires_at.is_none());
@@ -2028,7 +1944,6 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let coordinator1 = setup_coordinator(&temp_dir);
 
-        // Agent 1 acquires lease
         let (lease, ()) = coordinator1
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(31),
@@ -2039,7 +1954,6 @@ mod tests {
             )
             .unwrap();
 
-        // Create admin coordinator
         let paths = crate::test_utils::primary_checkout_paths(temp_dir.path());
         let admin_coordinator = ClaimCoordinator::new(
             paths,
@@ -2050,16 +1964,13 @@ mod tests {
             "admin:alice".parse().unwrap(),
         );
 
-        // Admin force evicts (no ownership check)
         let evicted = admin_coordinator
             .force_evict_lease(&IssueIdPrefix::from(&lease.issue_id), "stale after crash")
             .unwrap();
         assert_eq!(evicted, lease);
 
-        // Verify lease is gone
         assert!(read_leases(&coordinator1.paths).unwrap().is_empty());
 
-        // Should be able to claim again
         coordinator1
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(31),
@@ -2118,7 +2029,6 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp_dir);
 
-        // Perform various operations
         let (lease, ()) = coordinator
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(32),
@@ -2133,7 +2043,6 @@ mod tests {
             .force_evict_lease(&IssueIdPrefix::from(&lease.issue_id), "test release")
             .unwrap();
 
-        // Check audit log
         let log_path = temp_dir.path().join(".git/jit/claims.jsonl");
         let content = fs::read_to_string(log_path).unwrap();
 
@@ -2150,8 +2059,6 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp_dir);
 
-        // Default limit is 2 indefinite leases per agent
-        // First two should succeed
         coordinator
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(7),
@@ -2171,7 +2078,6 @@ mod tests {
             )
             .unwrap();
 
-        // Third should fail - exceeds per-agent limit
         let result = coordinator
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(44),
@@ -2189,7 +2095,6 @@ mod tests {
             err
         );
 
-        // But finite TTL should still work
         coordinator
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(47),
@@ -2206,7 +2111,6 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp_dir);
 
-        // TTL=0 without reason should fail
         let result = coordinator
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(7),
@@ -2224,7 +2128,6 @@ mod tests {
             err
         );
 
-        // TTL=0 with reason should succeed
         coordinator
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(7),
@@ -2241,7 +2144,6 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp_dir);
 
-        // Acquire indefinite lease
         let (lease, ()) = coordinator
             .acquire_claim_synchronized(
                 &crate::test_utils::issue_id(7),
@@ -2253,18 +2155,14 @@ mod tests {
             .unwrap();
         let original_beat = lease.last_beat;
 
-        // Wait a bit
         std::thread::sleep(StdDuration::from_millis(50));
 
-        // Send heartbeat
         let updated = coordinator.heartbeat(&lease.issue_id).unwrap();
 
-        // last_beat should be updated
         assert!(
             updated.last_beat > original_beat,
             "Heartbeat should update last_beat"
         );
-        // expires_at should remain None
         assert!(
             updated.expires_at.is_none(),
             "Indefinite lease should not get expiry"
@@ -2288,7 +2186,6 @@ mod tests {
 
         coordinator.heartbeat(&lease.issue_id).unwrap();
 
-        // Check audit log contains heartbeat operation
         let log_path = temp_dir.path().join(".git/jit/claims.jsonl");
         let content = fs::read_to_string(log_path).unwrap();
         assert!(

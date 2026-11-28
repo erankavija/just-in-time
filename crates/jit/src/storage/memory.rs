@@ -1,7 +1,4 @@
-//! In-memory storage implementation for testing.
-//!
-//! This backend stores all data in RAM using HashMaps, providing 10-100x faster
-//! test execution compared to JSON file I/O. Thread-safe for concurrent access.
+//! In-memory implementation of [`IssueStore`] and repository-state sessions.
 
 use super::gate_run_reader::TreeNode;
 use crate::domain::event_log::parse_known_events;
@@ -22,11 +19,6 @@ use anyhow::{anyhow, Context, Result};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-/// In-memory storage backend using HashMaps.
-///
-/// All data is stored in memory and lost when the instance is dropped.
-/// Uses `Arc<Mutex<>>` for thread-safe shared interior mutability.
-///
 /// Every repository-owned typed record — issues, the gate registry, the audit
 /// log, and gate-run results — is held solely as its canonical bytes in the
 /// aggregate `MemoryRepositoryState` image, the single store a
@@ -77,14 +69,11 @@ pub(crate) struct MemoryRepositoryState {
     /// the state the record moves away from, because the record is applied
     /// forward.
     pub(crate) record: Option<RedoRecord>,
-    /// The entries [`InMemoryStorage::record_commit`] recorded, by commit id.
     pub(crate) commits: BTreeMap<String, BTreeMap<VirtualPath, RepositoryEntry>>,
 }
 
 impl InMemoryStorage {
-    /// Create a new in-memory storage instance.
     pub fn new() -> Self {
-        // Generate unique root path for parallel test isolation
         let unique_id = uuid::Uuid::new_v4();
         let root = std::path::PathBuf::from(format!("/tmp/jit-test-{unique_id}"));
         Self {
@@ -909,7 +898,6 @@ impl IssueStore for InMemoryStorage {
     }
 
     fn root(&self) -> &std::path::Path {
-        // Return unique root path for parallel test isolation.
         &self.root_path
     }
 
@@ -996,9 +984,6 @@ mod tests {
     #[test]
     fn test_unseeded_store_models_absent_root_seeding_marks_existing() {
         use crate::repository_state::{RepositoryEntry, VirtualPath};
-        // Guardrail: a fresh, unseeded store models an ABSENT data root, so a
-        // mutation session on it exercises the fresh-init path — the implicit
-        // seeded-means-existing flag must never silently flip this.
         let storage = InMemoryStorage::new();
         assert!(
             !storage.repository_state().data_root_exists,
@@ -1009,8 +994,6 @@ mod tests {
             .entries
             .contains_key(&VirtualPath::data("").unwrap()));
 
-        // Seeding any repository-owned file marks the data root as existing and
-        // publishes the Data("") directory entry.
         storage.add_data_file(
             VirtualPath::CONFIG.relative().as_str(),
             "[project]\nname = \"x\"\n",
