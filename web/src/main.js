@@ -107,7 +107,7 @@ function App() {
   const tab = (
     view,
     label,
-  ) => html`<${Go} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'file', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
+  ) => html`<${Go} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'file'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
     to=${{ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set(), kind: null, q: '', dkind: null, dtoggle: new Set() }}>${label}<//>`;
   const links = {
     issue: null,
