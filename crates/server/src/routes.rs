@@ -290,21 +290,32 @@ impl From<Issue> for IssueResponse {
                 .cloned()
                 .map(ListedDocument::external)
                 .collect(),
-            issue: IssueBody(issue),
+            issue: IssueBody {
+                issue,
+                brief: false,
+            },
         }
     }
 }
 
+/// An [`Issue`] serialized without its `dependencies` and `documents`, which
+/// [`IssueResponse`] serves expanded, and without its description when brief.
 #[derive(Clone, Debug)]
-struct IssueBody(Issue);
+struct IssueBody {
+    issue: Issue,
+    brief: bool,
+}
 
 impl Serialize for IssueBody {
     fn serialize<Ser: serde::Serializer>(&self, serializer: Ser) -> Result<Ser::Ok, Ser::Error> {
         use serde::ser::Error;
-        match serde_json::to_value(&self.0).map_err(Ser::Error::custom)? {
+        match serde_json::to_value(&self.issue).map_err(Ser::Error::custom)? {
             serde_json::Value::Object(mut fields) => {
                 fields.remove("dependencies");
                 fields.remove("documents");
+                if self.brief {
+                    fields.remove("description");
+                }
                 fields.serialize(serializer)
             }
             _ => Err(Ser::Error::custom("issue did not serialize as an object")),
@@ -320,6 +331,9 @@ struct IssueListQuery {
     /// With `closed_before`: issues first completed in `[closed_after, closed_before)`.
     closed_after: Option<chrono::DateTime<chrono::Utc>>,
     closed_before: Option<chrono::DateTime<chrono::Utc>>,
+    /// Leave descriptions out, for a reader that lays records out in time.
+    #[serde(default)]
+    brief: bool,
 }
 
 /// The `{count, issues}` envelope of an issue list, with the graph nodes of
@@ -374,13 +388,16 @@ async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
     };
     let named = ReadScope::Named(issues.iter().map(|issue| issue.id.clone()).collect());
     let placed = scope_ids(&state, &snapshot, &named).await?;
-    let nodes = cached_graph(&state, &snapshot)
-        .await?
-        .nodes
-        .into_iter()
-        .filter(|node| placed.contains(&node.id))
+    let nodes = scoped_nodes(cached_graph(&state, &snapshot).await?.nodes, &placed);
+    let mut responses: Vec<_> = issues
+        .iter()
+        .cloned()
+        .map(IssueResponse::from)
+        .map(|mut response| {
+            response.issue.brief = query.brief;
+            response
+        })
         .collect();
-    let mut responses: Vec<_> = issues.iter().cloned().map(IssueResponse::from).collect();
     execute_blocking(&state, move |executor| {
         let listings = executor.documents().with_issue_documents(issues)?;
         for (response, (_, documents)) in responses.iter_mut().zip(listings) {
@@ -591,6 +608,22 @@ async fn scope_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
     ))
 }
 
+/// The nodes `ids` selects, each listing only the children selected with it,
+/// so a scoped node never carries its container's whole membership.
+fn scoped_nodes(
+    nodes: Vec<GraphNode>,
+    ids: &std::collections::BTreeSet<IssueId>,
+) -> Vec<GraphNode> {
+    nodes
+        .into_iter()
+        .filter(|node| ids.contains(&node.id))
+        .map(|mut node| {
+            node.hierarchy.children.retain(|child| ids.contains(child));
+            node
+        })
+        .collect()
+}
+
 /// The issue a path or query names, by id or unique prefix.
 async fn resolve_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     state: &AppState<S>,
@@ -646,7 +679,7 @@ impl GraphQuery {
 /// the canonical hierarchy resolved by the jit library over the whole
 /// repository (`jit::graph::hierarchy::resolve_hierarchy`), so a scoped node's
 /// placement matches the unscoped one's; a scope also returns every selected
-/// node's ancestors.
+/// node's ancestors, and a node's `children` are those the scope selects.
 async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
     Query(query): Query<GraphQuery>,
@@ -658,11 +691,7 @@ async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
         return Ok(Json(graph));
     };
     let ids = scope_ids(&state, &snapshot, &scope).await?;
-    let nodes: Vec<GraphNode> = graph
-        .nodes
-        .into_iter()
-        .filter(|node| ids.contains(&node.id))
-        .collect();
+    let nodes = scoped_nodes(graph.nodes, &ids);
     let edges = graph
         .edges
         .into_iter()
@@ -1407,12 +1436,7 @@ async fn list_events<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         .collect();
     let snapshot = capture_snapshot(&state).await?;
     let ids = scope_ids(&state, &snapshot, &ReadScope::Named(named)).await?;
-    let nodes = cached_graph(&state, &snapshot)
-        .await?
-        .nodes
-        .into_iter()
-        .filter(|node| ids.contains(&node.id))
-        .collect();
+    let nodes = scoped_nodes(cached_graph(&state, &snapshot).await?.nodes, &ids);
     Ok(Json(EventPageResponse {
         count: page.events.len(),
         events: page.events,
@@ -2857,6 +2881,7 @@ mod tests {
                 .find(|node| node["id"] == f.container.as_str())
                 .unwrap();
             assert_eq!(container["closed_dependencies"], 1);
+            assert_eq!(container["children"], serde_json::json!([f.open]));
             assert_eq!(open["total"], 4 + 3 * history as u64);
             assert!(open["edges"].as_array().unwrap().iter().all(|edge| {
                 let selected = node_ids(&open);
@@ -2925,6 +2950,14 @@ mod tests {
                 .await
                 .json();
             assert_eq!(node_ids(&placed), ids(&[&f.closed, &f.container]));
+            let brief = issue_list(
+                f.server
+                    .get("/issues")
+                    .add_query_param("under", f.container.as_str())
+                    .add_query_param("brief", "true")
+                    .await,
+            );
+            assert!(brief.iter().all(|issue| issue.get("description").is_none()));
         }
         scoped_fixture(0)
             .server
