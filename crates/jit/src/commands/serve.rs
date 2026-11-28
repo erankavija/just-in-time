@@ -1,9 +1,4 @@
 //! `jit serve` — Start the JIT API and web UI server as a background daemon process.
-//!
-//! Manages a `jit-server` process per repository through its data-root PID
-//! record for lifecycle tracking and collision detection.
-//! Auto-selects an available port in the range 3000–3099 when the preferred
-//! port is already bound.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -31,7 +26,6 @@ pub struct ServerPidFile {
     pub log_file: PathBuf,
 }
 
-/// Outcome of a `jit serve` (start) invocation.
 #[derive(Debug, PartialEq)]
 pub enum ServeOutcome {
     /// Server was successfully started as a background daemon.
@@ -208,9 +202,6 @@ pub fn inherit_listener(cmd: &mut std::process::Command, listener: &TcpListener)
     Ok(())
 }
 
-/// Spawns `cmd` as the `jit-server` child, handing it `listener` as its
-/// pre-bound serving socket, and returns the running child.
-///
 /// The child inherits the exact socket via [`inherit_listener`] — it
 /// performs no bind of its own, so the port `find_available_port` probed is
 /// held continuously across the process boundary and cannot be stolen in a
@@ -230,8 +221,6 @@ pub fn spawn_with_listener(
     Ok(child)
 }
 
-/// Finds the `jit-server` binary.
-///
 /// Search order:
 /// 1. Sibling of the current executable (covers `cargo install` and release builds)
 /// 2. `which jit-server` (covers PATH-based installs)
@@ -296,9 +285,6 @@ const HEALTH_REQUEST: &[u8] = b"GET /api/health HTTP/1.0\r\nHost: localhost\r\n\
 
 const HTTP_STATUS_PREFIX: [u8; 5] = *b"HTTP/";
 
-/// Answers whether a `jit-server` is serving on `port` of the loopback
-/// interface.
-///
 /// A completed HTTP exchange is what decides it. The parent binds the listening
 /// socket and hands it to the child ([`spawn_with_listener`]), so the kernel
 /// accepts a connection into the listen backlog throughout the child's startup:
@@ -436,7 +422,6 @@ fn terminate_child(child: &mut Child) {
     let _ = child.wait();
 }
 
-/// Options for starting the server as a background daemon.
 #[derive(Debug)]
 pub struct ServeOptions {
     /// Selected repository roots used to resolve the data directory and server files.
@@ -448,8 +433,6 @@ pub struct ServeOptions {
     pub server_binary: Option<PathBuf>,
 }
 
-/// Tries to locate the built web UI `dist/` directory.
-///
 /// Search order:
 /// 1. Sibling `web/dist/` next to the current executable
 /// 2. `web/dist/` relative to the current working directory
@@ -605,8 +588,6 @@ pub fn start_server(opts: ServeOptions, watch: StartupWatch<'_>) -> Result<Serve
     })
 }
 
-/// Runs the server in the foreground until it exits.
-///
 /// `on_bound` runs once the port is bound and the binary and web dir are
 /// resolved; the child is then spawned and awaited. A live server recorded in
 /// the PID file short-circuits to [`ForegroundOutcome::AlreadyRunning`].
@@ -661,8 +642,6 @@ pub fn run_foreground(
     Ok(ForegroundOutcome::Exited { port, status })
 }
 
-/// Stops the running server for the given data directory.
-///
 /// Sends `SIGTERM` to the server process and removes the PID file.
 /// Returns [`StopOutcome::NotRunning`] if no server was running or the PID
 /// file is stale.
@@ -703,8 +682,6 @@ fn stop_server_with_signal(
     Ok(StopOutcome::Stopped { pid, port })
 }
 
-/// Returns the current server status for the given data directory.
-///
 /// Returns `Some(ServerPidFile)` when a live server is found, `None` when
 /// no server is running or the PID file is stale (stale files are cleaned up).
 pub fn server_status(layout: &RepositoryLayout) -> Result<Option<ServerPidFile>> {
@@ -1051,8 +1028,6 @@ mod tests {
         assert!(test_pid_path(data_dir).exists());
     }
 
-    // ── liveness probe ───────────────────────────────────────────────────────
-
     /// Serves one HTTP status line on an OS-assigned loopback port and returns
     /// that port. The thread accepts exactly one connection and ends.
     fn serve_one_status_line() -> u16 {
@@ -1131,8 +1106,6 @@ mod tests {
         path
     }
 
-    /// Options that start `server_binary` in `data_dir` on an OS-assigned port.
-    ///
     /// Port 0 leaves the choice to the kernel: no case here cares which port is
     /// chosen, and it means no case shares a fixed range with a sibling running
     /// in parallel.
@@ -1235,9 +1208,6 @@ mod tests {
         );
     }
 
-    /// A child that exits after the watch has already observed it running is
-    /// reported as a startup failure too.
-    ///
     /// The ordering is established rather than timed. The fake server blocks
     /// reading a FIFO, and the readiness observation the watch makes on every
     /// round is what opens the write end and releases that read, so the child's
@@ -1284,9 +1254,6 @@ mod tests {
         );
     }
 
-    /// A child that answers the readiness probe and then dies is a child that
-    /// exited during startup, not a running server.
-    ///
     /// Answering and exiting are not exclusive, so a start that concluded on
     /// the probe alone would publish a PID for a process already gone. The
     /// probe here returns only once the child has reached its post-run state,
@@ -1361,9 +1328,6 @@ mod tests {
         }
     }
 
-    /// A child that neither serves nor exits ends the start at the watch's
-    /// bound, terminated rather than left running untracked.
-    ///
     /// Nothing here is timed. The child sleeps rather than serving or exiting,
     /// the first observation reads the child's PID announcement from a FIFO,
     /// and the watch runs on a [`SteppedWatchClock`] whose one wait between
