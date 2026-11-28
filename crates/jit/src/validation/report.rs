@@ -49,7 +49,6 @@ pub enum FindingOrigin {
 /// A report finding with the provenance selections filter on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportFinding {
-    /// Where the finding came from.
     pub origin: FindingOrigin,
     /// The issue whose rule application fired the finding.
     pub subject: Option<IssueId>,
@@ -60,7 +59,6 @@ pub struct ReportFinding {
 }
 
 impl ReportFinding {
-    /// A local rule's finding on `issue_id`.
     pub(crate) fn local(issue_id: &IssueId, finding: &Finding) -> Self {
         Self {
             origin: FindingOrigin::Local,
@@ -70,7 +68,6 @@ impl ReportFinding {
         }
     }
 
-    /// A graph rule's finding.
     pub(crate) fn graph(finding: &GraphFinding, repo_wide_at_transition: bool) -> Self {
         Self {
             origin: FindingOrigin::Graph {
@@ -122,7 +119,6 @@ pub struct ReportedFinding {
 }
 
 impl ReportedFinding {
-    /// Build a [`ReportedFinding`] from a [`Finding`] and an optional issue id.
     pub fn new(issue_id: Option<IssueId>, finding: &Finding) -> Self {
         Self {
             issue_id,
@@ -157,7 +153,6 @@ impl RuleReport {
         self.findings.iter().any(ReportedFinding::is_error)
     }
 
-    /// The number of error-severity findings.
     pub fn error_count(&self) -> usize {
         self.findings.iter().filter(|f| f.is_error()).count()
     }
@@ -238,12 +233,7 @@ pub enum Selection {
     /// The findings of a container's bracket scope.
     Scope(IssueIdPrefix),
     /// One graph rule's findings fired by one issue.
-    Rule {
-        /// The firing issue.
-        issue: IssueIdPrefix,
-        /// The rule's name.
-        rule: String,
-    },
+    Rule { issue: IssueIdPrefix, rule: String },
 }
 
 impl Selection {
@@ -404,11 +394,8 @@ pub struct StructuralFailure {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct RuleSelectionFault {
-    /// The selected issue.
     pub issue_id: IssueId,
-    /// The requested rule.
     pub rule: String,
-    /// Why the rule cannot be selected.
     pub message: String,
 }
 
@@ -690,8 +677,6 @@ mod tests {
     use crate::declarations::rules::{RuleScope, Severity};
     use crate::validation::engine::Finding;
 
-    // --- ReportedFinding JSON byte-identical round-trip ----------------------
-
     /// Keep the serialized severity token stable on the wire.
     #[test]
     fn test_reported_finding_json_severity_is_snake_case_token() {
@@ -732,8 +717,6 @@ mod tests {
         assert_eq!(back["issue_id"], issue_id.as_str());
     }
 
-    // --- RuleOutcome JSON byte-identical round-trip --------------------------
-
     #[test]
     fn test_rule_outcome_json_scope_severity_byte_identical() {
         let outcome = RuleOutcome {
@@ -763,8 +746,6 @@ mod tests {
             "error severity token: {local_json}"
         );
     }
-
-    // --- is_error / has_errors enum comparisons ------------------------------
 
     #[test]
     fn test_reported_finding_is_error_enum_comparison() {
@@ -846,8 +827,6 @@ mod tests {
         };
         assert_eq!(render_selector(&sel), format!("state={first}|{second}"));
     }
-
-    // --- Selection membership ---------------------------------------------------
 
     const RULES: &str = r#"
 [[rules]]

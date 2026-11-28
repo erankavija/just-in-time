@@ -55,26 +55,19 @@ pub fn desugar(assertion: &Assertion) -> Option<Value> {
 /// A label with no `:` is treated as a bare namespace with no value (wildcard
 /// semantics on the whole namespace).
 fn desugar_require_label(label: &str, min: Option<u32>, max: Option<u32>) -> Value {
-    // Default `min` to 1: a "require-label" with no explicit minimum still
-    // requires the label to be present at least once.
     let effective_min = min.unwrap_or(1);
 
     match label.split_once(':') {
-        // Wildcard: bound the SIZE of the namespace's array.
         Some((namespace, "*")) | Some((namespace, "")) => {
             label_size_schema(namespace, effective_min, max)
         }
-        // Exact `ns:value`: bound the COUNT of array entries equal to `value`.
         Some((namespace, value)) => label_count_schema(namespace, value, effective_min, max),
-        // Bare namespace with no `:` — treat as wildcard over the whole namespace.
         None => label_size_schema(label, effective_min, max),
     }
 }
 
-/// Build a schema bounding the size of `labels.<namespace>` (the `ns:*` form).
 fn label_size_schema(namespace: &str, min: u32, max: Option<u32>) -> Value {
-    // Build the array sub-schema directly as a JSON object so no fallible
-    // downcast (and therefore no panic path) is needed in library code.
+    // Direct construction avoids a fallible downcast.
     let mut obj = serde_json::Map::new();
     obj.insert("type".to_string(), json!("array"));
     if min > 0 {
@@ -101,12 +94,8 @@ fn label_size_schema(namespace: &str, min: u32, max: Option<u32>) -> Value {
     schema
 }
 
-/// Build a schema bounding how many `labels.<namespace>` entries equal `value`
-/// (the exact `ns:value` form), using Draft 2020-12 `contains`/`minContains`/
-/// `maxContains`.
 fn label_count_schema(namespace: &str, value: &str, min: u32, max: Option<u32>) -> Value {
-    // Build the array sub-schema directly as a JSON object so no fallible
-    // downcast (and therefore no panic path) is needed in library code.
+    // Use direct construction as in `label_size_schema`.
     let mut obj = serde_json::Map::new();
     obj.insert("type".to_string(), json!("array"));
     obj.insert("contains".to_string(), json!({ "const": value }));
@@ -131,8 +120,7 @@ fn label_count_schema(namespace: &str, value: &str, min: u32, max: Option<u32>) 
             }
         }
     });
-    // The value must appear at least once unless `min` was explicitly 0, which
-    // requires the namespace array to exist.
+    // Apply the same required-property rule as `label_size_schema`.
     if min >= 1 {
         schema["properties"]["labels"]["required"] = json!([namespace]);
     }
@@ -184,10 +172,7 @@ fn desugar_require_section(heading: &str) -> Value {
                 "properties": {
                     slug: {
                         "type": "object",
-                        // Carry the original heading so the message renderer can
-                        // name the section in a finding without a lossy
-                        // de-slugify (CC-4 point 1). It is an annotation keyword:
-                        // jsonschema treats it as a no-op during validation.
+                        // Preserve the authored heading for findings; JSON Schema ignores annotations.
                         SECTION_HEADING_ANNOTATION: heading,
                         "required": ["items"],
                         "properties": {
@@ -249,7 +234,6 @@ mod tests {
         }
     }
 
-    /// Returns whether the schema ACCEPTS the projection (no findings).
     fn accepts(engine: &SchemaEngine, schema: &Value, projection: &Value) -> bool {
         let rule = rule_for_schema("under-test", schema.clone());
         engine
@@ -258,9 +242,6 @@ mod tests {
             .is_empty()
     }
 
-    /// Assert that the desugared schema and a hand-written schema agree on
-    /// accept/reject for every projection in `cases`, driving BOTH through the
-    /// `SchemaEngine`. This is the core equivalence harness for every kind.
     fn assert_equivalent(desugared: &Value, handwritten: &Value, cases: &[Value]) {
         let engine = SchemaEngine::new();
         for projection in cases {
@@ -273,11 +254,8 @@ mod tests {
         }
     }
 
-    // --- require-label: wildcard form -------------------------------------
-
     #[test]
     fn test_require_label_wildcard_matches_handwritten() {
-        // `req:*` with min=1, max=2: the `req` namespace must hold 1..=2 labels.
         let desugared = desugar(&Assertion::RequireLabel {
             label: "req:*".to_string(),
             min: Some(1),
@@ -334,11 +312,8 @@ mod tests {
         assert_equivalent(&desugared, &handwritten, &cases);
     }
 
-    // --- require-label: exact form ----------------------------------------
-
     #[test]
     fn test_require_label_exact_matches_handwritten() {
-        // `profile:sdd` exact: the `profile` namespace must contain "sdd".
         let desugared = desugar(&Assertion::RequireLabel {
             label: "profile:sdd".to_string(),
             min: None,
@@ -373,7 +348,6 @@ mod tests {
 
     #[test]
     fn test_require_label_exact_with_max_count() {
-        // `profile:sdd` with max=1: "sdd" must appear exactly once (min default 1).
         let desugared = desugar(&Assertion::RequireLabel {
             label: "profile:sdd".to_string(),
             min: Some(1),
@@ -408,10 +382,7 @@ mod tests {
 
     #[test]
     fn test_require_label_exact_at_prefixed_value_matches_handwritten() {
-        // Audit (jit:7a2bbe4f) REQ-01: `desugar_require_label`'s
-        // `label.split_once(':')` stops at the first colon, so a
-        // widened-grammar `@`-prefixed value (itself carrying `/`-delimited
-        // segments) becomes the schema's `const` whole, unsplit any further.
+        // A colon in this authored item id does not split the value again (jit:7a2bbe4f).
         let desugared = desugar(&Assertion::RequireLabel {
             label: "enforces:@/rule/label-format".to_string(),
             min: None,
@@ -442,8 +413,6 @@ mod tests {
         ];
         assert_equivalent(&desugared, &handwritten, &cases);
     }
-
-    // --- label-value-pattern ----------------------------------------------
 
     #[test]
     fn test_label_value_pattern_matches_handwritten() {
@@ -477,11 +446,8 @@ mod tests {
         assert_equivalent(&desugared, &handwritten, &cases);
     }
 
-    // --- require-section ---------------------------------------------------
-
     #[test]
     fn test_require_section_matches_handwritten() {
-        // Heading slugifies to "success_criteria" (the projection's section key).
         let desugared = desugar(&Assertion::RequireSection {
             heading: "Success Criteria".to_string(),
         })
@@ -519,9 +485,6 @@ mod tests {
 
     #[test]
     fn test_require_section_carries_heading_annotation() {
-        // The desugared schema must carry the original heading on the section
-        // subschema so the message renderer can name it (CC-4 point 1). The
-        // annotation is a no-op for validation but readable downstream.
         let desugared = desugar(&Assertion::RequireSection {
             heading: "Success Criteria".to_string(),
         })
@@ -535,7 +498,6 @@ mod tests {
 
     #[test]
     fn test_require_section_slug_matches_real_projection() {
-        // The body heading differs in punctuation and case but slugifies identically.
         use crate::document::MarkdownContentParser;
         use crate::domain::projection::project;
 
@@ -556,8 +518,6 @@ mod tests {
             "slug from heading must match the projection's section key, projection={value}"
         );
     }
-
-    // --- require-doc-type --------------------------------------------------
 
     #[test]
     fn test_require_doc_type_matches_handwritten() {
@@ -581,8 +541,6 @@ mod tests {
         ];
         assert_equivalent(&desugared, &handwritten, &cases);
     }
-
-    // --- non-shorthand kinds return None ----------------------------------
 
     #[test]
     fn test_non_shorthand_kinds_return_none() {
@@ -634,8 +592,6 @@ mod tests {
         .is_none());
     }
 
-    // --- generated schemas compile under Draft 2020-12 --------------------
-
     #[test]
     fn test_all_desugared_schemas_compile() {
         let schemas = [
@@ -668,8 +624,6 @@ mod tests {
         let engine = SchemaEngine::new();
         for schema in &schemas {
             let rule = rule_for_schema("compiles", schema.clone());
-            // A schema that fails to compile surfaces as Err; just-an-empty-object
-            // projection is enough to force compilation.
             engine
                 .validate(&rule, &json!({}))
                 .unwrap_or_else(|e| panic!("schema failed to compile: {e}; schema={schema}"));
