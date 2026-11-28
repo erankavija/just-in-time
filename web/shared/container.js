@@ -16,6 +16,8 @@ const MIN_PLOT = 600;
 export const MIN_BAR = 6;
 /** Bars at least this wide carry their label inside. */
 const LABEL_INSIDE = 280;
+/** Width, in px, an end mark takes after a bar. */
+const CUE_ROOM = 16;
 
 /**
  * The node `id` names: a full id, or an id a read named, by the full id the
@@ -58,6 +60,9 @@ export function prepareContainer(snapshot, params, available) {
       left,
       width,
       inside: width >= LABEL_INSIDE,
+      // Room left for the end mark after the bar inside the plot; none puts the mark inside the bar's visible end.
+      cueInside: left + width + CUE_ROOM > plot.width,
+      visibleEnd: Math.min(width, plot.width - left),
       labelLeft: left + width < plot.width * 0.6,
       gateXs: r.gates.map((g) => ({ key: g.key, x: x(g.at) })),
     };

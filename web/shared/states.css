@@ -23,6 +23,8 @@
 .bar-i:is(.st-backlog, .st-blocked, .st-archived) { outline: var(--outline-width) var(--outline-style) var(--on-state); outline-offset: calc(-1 * var(--outline-width) - 1px); }
 .bar-i.st-rejected { background: linear-gradient(var(--on-state), var(--on-state)) center / 100% 2px no-repeat, var(--st); }
 .bar-i[class*="st-"]::after { content: var(--cue, none); position: absolute; left: 100%; margin-left: var(--space-2); color: var(--st); font-size: var(--text-md); line-height: 20px; }
+/* A bar that reaches the plot's edge carries its mark inside its visible end, where zooming cannot clip it. */
+.bar-i.cue-inside::after { left: calc(var(--visible-end) - 1.1em); margin-left: 0; color: var(--on-state); }
 /* A start the record does not hold: a dotted cap, leaving the state's fill and cue as they are. */
 .bar-i.inferred::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--space-6);
   background: repeating-linear-gradient(90deg, var(--bg) 0 1px, transparent 1px 3px); border-radius: var(--radius-4) 0 0 var(--radius-4); }

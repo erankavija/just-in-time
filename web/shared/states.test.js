@@ -54,3 +54,11 @@ test('test_never_ready_markers_carry_their_states_outline_so_backlog_and_blocked
   const outline = (/** @type {string} */ key) => declarationsOf(`.st-${key}`).replace(/--st:[^;]*;/, '');
   assert.notEqual(outline('backlog'), outline('blocked'));
 });
+
+test('test_a_selected_bar_rings_outside_it_so_a_states_inner_outline_stays', () => {
+  const style = readFileSync(new URL('style.css', import.meta.url), 'utf8');
+  const selected = style.match(/\.bar-i\.sel \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(selected, /box-shadow/);
+  assert.doesNotMatch(selected, /outline/);
+  assert.match(css, /\.bar-i:is\([^)]*\) \{ outline:/);
+});

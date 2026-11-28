@@ -124,7 +124,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .barrow { position: absolute; left: 0; right: 0; height: 30px; }
 .bar-i { position: absolute; top: 5px; height: 20px; border-radius: var(--radius-4); cursor: pointer;
   font-size: var(--text-sm); line-height: 20px; padding: 0 var(--space-6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar-i.sel { outline: 2px solid var(--text); }
+/* A ring outside the bar, so it never competes with a state's inner outline. */
+.bar-i.sel { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 .bar-i .gate { position: absolute; top: -3px; width: 2px; height: 26px; background: var(--text); }
 .blabel { position: absolute; top: 5px; height: 20px; line-height: 20px; font-size: var(--text-sm); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; padding: 0 var(--space-8); cursor: pointer; }
