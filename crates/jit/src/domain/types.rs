@@ -1,5 +1,4 @@
 //! Core domain types for the issue tracker.
-//!
 //! This module defines the fundamental data structures used throughout the system:
 //! issues, gates, events, and their associated states and priorities.
 
@@ -229,20 +228,16 @@ impl Assignee {
 /// path.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AssigneeParseError {
-    /// The input was empty.
     #[error("Assignee cannot be empty")]
     Empty,
-    /// The input had no `:` separating kind from identifier.
     #[error(
         "Assignee must be in format 'type:identifier' (e.g. 'agent:copilot', 'human:alice'); got '{0}'"
     )]
     MissingSeparator(String),
-    /// The kind segment (before the colon) was empty.
     #[error(
         "Assignee kind cannot be empty; expected 'type:identifier' (e.g. 'agent:copilot'); got '{0}'"
     )]
     EmptyKind(String),
-    /// The identifier segment (after the colon) was empty.
     #[error(
         "Assignee identifier cannot be empty; expected 'type:identifier' (e.g. 'agent:copilot'); got '{0}'"
     )]
@@ -444,7 +439,6 @@ struct IssueWire {
     archived_from: Option<State>,
 }
 
-/// An archived issue record that does not say which state it was archived from.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("missing field `archived_from` on archived issue {0}")]
 pub struct MissingArchivedFrom(pub IssueId);
@@ -538,23 +532,14 @@ impl Issue {
         self.id.short_id().to_string()
     }
 
-    /// The terminal state this issue counts as for dependency, readiness, and
-    /// delivery accounting — its effective terminal state
-    /// ([`effective_terminal_state`]). `Some(Done)`/`Some(Rejected)` when
-    /// literally terminal or archived from one of those; `None` otherwise.
     pub fn effective_terminal_state(&self) -> Option<State> {
         effective_terminal_state(self.state, self.archived_from)
     }
 
-    /// Whether this issue is terminal for dependency and readiness purposes,
-    /// accounting for terminality-preserving `Archived`
-    /// ([`is_effectively_terminal`]).
     pub fn is_effectively_terminal(&self) -> bool {
         is_effectively_terminal(self.state, self.archived_from)
     }
 
-    /// Check if this issue is blocked by unmet dependencies
-    ///
     /// Returns true if any dependency is unmet by [`is_dependency_met`], including
     /// a dependency whose id resolves to no issue.
     /// Note: Gates do not block work from starting, only from completing.
@@ -564,8 +549,6 @@ impl Issue {
         })
     }
 
-    /// Check if this issue has unpassed gates
-    ///
     /// Returns true if any required gate hasn't passed.
     /// Used to determine if issue can transition to Done.
     pub fn has_unpassed_gates(&self) -> bool {
@@ -574,9 +557,6 @@ impl Issue {
             .any(|gate_key| !matches!(self.gates_status.get(gate_key), Some(gate_state) if gate_state.status == GateStatus::Passed))
     }
 
-    /// Get list of unpassed gates
-    ///
-    /// Returns a vector of gate keys that have not yet passed.
     pub fn get_unpassed_gates(&self) -> Vec<GateKey> {
         self.gates_required
             .iter()
@@ -671,7 +651,6 @@ pub struct MinimalIssue {
     pub archived_from: Option<State>,
 }
 
-// Custom serialization to add computed short_id
 impl Serialize for MinimalIssue {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -714,14 +693,10 @@ impl From<&Issue> for MinimalIssue {
 }
 
 impl MinimalIssue {
-    /// Get short ID (first 8 characters of UUID)
     pub fn short_id(&self) -> String {
         self.id.short_id().to_string()
     }
 
-    /// Whether this issue is terminal for dependency and readiness purposes,
-    /// accounting for terminality-preserving `Archived`
-    /// ([`is_effectively_terminal`]).
     pub fn is_effectively_terminal(&self) -> bool {
         is_effectively_terminal(self.state, self.archived_from)
     }
@@ -740,7 +715,6 @@ pub struct MinimalBlockedIssue {
     pub blocked_reasons: Vec<String>,
 }
 
-// Custom serialization to add computed short_id (mirrors MinimalIssue)
 impl Serialize for MinimalBlockedIssue {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -786,7 +760,6 @@ impl From<(&Issue, Vec<String>)> for MinimalBlockedIssue {
     }
 }
 
-/// Implement GraphNode for Issue to enable dependency graph operations
 impl crate::graph::GraphNode for Issue {
     type Id = IssueId;
 
@@ -1444,17 +1417,14 @@ impl Event {
         }
     }
 
-    /// The tagged body this event records.
     pub fn body(&self) -> &EventBody {
         &self.body
     }
 
-    /// This event's id.
     pub fn id(&self) -> &str {
         self.id.as_str()
     }
 
-    /// When this event occurred.
     pub fn timestamp(&self) -> DateTime<Utc> {
         self.timestamp
     }
@@ -1471,7 +1441,6 @@ impl Event {
 }
 
 impl EventBody {
-    /// Create an issue created event
     pub fn draft_issue_created(issue: &Issue) -> Self {
         EventBody::IssueCreated {
             issue_id: issue.id.clone(),
@@ -1480,8 +1449,6 @@ impl EventBody {
         }
     }
 
-    /// Create an issue claimed event.
-    ///
     /// Takes a typed [`Assignee`] so a malformed actor can never be logged; the
     /// caller parses (and thereby validates) the actor before constructing the
     /// event.
@@ -1489,13 +1456,10 @@ impl EventBody {
         EventBody::IssueClaimed { issue_id, assignee }
     }
 
-    /// Create an issue state changed event
     pub fn draft_issue_state_changed(issue_id: IssueId, from: State, to: State) -> Self {
         EventBody::IssueStateChanged { issue_id, from, to }
     }
 
-    /// Create a gate passed event.
-    ///
     /// `updated_by` is a typed [`Assignee`] (the actor who passed the gate), so
     /// no malformed actor can be logged.
     pub fn draft_gate_passed(
@@ -1510,8 +1474,6 @@ impl EventBody {
         }
     }
 
-    /// Create a gate failed event.
-    ///
     /// `updated_by` is a typed [`Assignee`] (the actor who failed the gate), so
     /// no malformed actor can be logged.
     pub fn draft_gate_failed(
@@ -1526,22 +1488,18 @@ impl EventBody {
         }
     }
 
-    /// Create a gate added event
     pub fn draft_gate_added(issue_id: IssueId, gate_key: GateKey) -> Self {
         EventBody::GateAdded { issue_id, gate_key }
     }
 
-    /// Create a gate removed event
     pub fn draft_gate_removed(issue_id: IssueId, gate_key: GateKey) -> Self {
         EventBody::GateRemoved { issue_id, gate_key }
     }
 
-    /// Create an issue completed event
     pub fn draft_issue_completed(issue_id: IssueId) -> Self {
         EventBody::IssueCompleted { issue_id }
     }
 
-    /// Create a dependency reduced event
     pub fn draft_dependency_reduced(
         issue_id: IssueId,
         old_count: usize,
@@ -1556,7 +1514,6 @@ impl EventBody {
         }
     }
 
-    /// Create an issue updated event
     pub fn draft_issue_updated(issue_id: IssueId, updated_by: String, fields: Vec<String>) -> Self {
         EventBody::IssueUpdated {
             issue_id,
@@ -1565,24 +1522,18 @@ impl EventBody {
         }
     }
 
-    /// Create an issue deleted event.
-    ///
     /// Records that an issue was permanently deleted, preserving an audit trail
     /// of the removal in the event log (the issue file itself is gone).
     pub fn draft_issue_deleted(issue_id: IssueId) -> Self {
         EventBody::IssueDeleted { issue_id }
     }
 
-    /// Create a local-rule-bypassed event.
-    ///
     /// Records that a `--force` write deliberately bypassed an `enforce` rule
     /// whose `error` finding would otherwise have blocked the write (DR §7.6).
     pub fn draft_local_rule_bypassed(issue_id: IssueId, rule: String) -> Self {
         EventBody::LocalRuleBypassed { issue_id, rule }
     }
 
-    /// Create a transition-blocked event.
-    ///
     /// Records that an enforcing graph rule blocked the issue's transition into
     /// `target` (CC-2). Appended before the blocking error is returned, one per
     /// blocking rule.
@@ -1594,8 +1545,6 @@ impl EventBody {
         }
     }
 
-    /// Create a graph-rule-bypassed event.
-    ///
     /// Records that a `--force` transition deliberately bypassed an enforcing
     /// graph rule whose `error` finding would otherwise have blocked the
     /// transition into `target` (CC-2).
@@ -1618,9 +1567,6 @@ impl EventBody {
         }
     }
 
-    /// Draft the record of an override that permitted a mutation inside a linked
-    /// checkout.
-    ///
     /// `checkout` is the linked checkout's root as reported by the selected-root
     /// worktree authority; `declared_stance` is the repository's declaration and
     /// `invocation_override` the per-invocation stance that outranked it under
@@ -1666,8 +1612,6 @@ impl EventBody {
         }
     }
 
-    /// Get the event type as a string.
-    ///
     /// The string is the value serde writes into the record's `type` field, and
     /// the value of the `type` field of each `.jit/events.jsonl` line. It is supplied
     /// by [`EventTag::as_str`](crate::domain::event_catalog::EventTag::as_str), the single
@@ -2159,9 +2103,7 @@ mod tests {
 
         let resolved = HashMap::new();
 
-        // Gates don't block work from starting
         assert!(!issue.is_blocked(&resolved));
-        // But gates do prevent completion
         assert!(issue.has_unpassed_gates());
     }
 
@@ -2181,9 +2123,7 @@ mod tests {
 
         let resolved = HashMap::new();
 
-        // Gates don't block work from starting
         assert!(!issue.is_blocked(&resolved));
-        // But gates do prevent completion
         assert!(issue.has_unpassed_gates());
     }
 
@@ -2203,9 +2143,7 @@ mod tests {
 
         let resolved = HashMap::new();
 
-        // Gates don't block work from starting
         assert!(!issue.is_blocked(&resolved));
-        // But gates do prevent completion
         assert!(issue.has_unpassed_gates());
     }
 
@@ -2267,7 +2205,6 @@ mod tests {
         assert_eq!(issue.documents[0], deserialized.documents[0]);
     }
 
-    // State model tests for Backlog and Gated states
 
     #[test]
     fn test_new_issue_starts_in_backlog() {
@@ -2399,7 +2336,6 @@ mod tests {
         assert_eq!(issue.labels[0], "priority:high");
     }
 
-    // Tests for Rejected state
     #[test]
     fn test_rejected_state_serialization() {
         let json = serde_json::to_string(&State::Rejected).unwrap();
@@ -2447,9 +2383,6 @@ mod tests {
 
     #[test]
     fn test_effective_terminality_preserves_archived_origin() {
-        // Archived is terminality-preserving: a dependency archived from a
-        // terminal state stays met; one archived from a non-terminal state does
-        // not.
         assert!(is_dependency_met(State::Archived, Some(State::Done)));
         assert!(is_dependency_met(State::Archived, Some(State::Rejected)));
         assert!(!is_dependency_met(State::Archived, Some(State::InProgress)));
@@ -2466,7 +2399,6 @@ mod tests {
             effective_terminal_state(State::Archived, Some(State::Gated)),
             None
         );
-        // A non-archived state ignores any archived_from value.
         assert_eq!(
             effective_terminal_state(State::Done, None),
             Some(State::Done)
@@ -2488,7 +2420,6 @@ mod tests {
         let mut resolved = HashMap::new();
         resolved.insert(dependency.id.clone(), &dependency);
 
-        // Rejected dependencies should unblock, like Done
         assert!(!issue.is_blocked(&resolved));
     }
 
@@ -2706,31 +2637,25 @@ wire_vocabulary! {
 /// A role that does not resolve to exactly one declaring namespace.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NamespaceRoleError {
-    /// No namespace declares the role.
     #[error(
         "no label namespace declares role = \"{role}\"; declare it on one [namespaces.<ns>] entry"
     )]
     Undeclared {
-        /// The undeclared role.
         role: NamespaceRole,
     },
-    /// Several namespaces declare the role.
     #[error(
         "label namespaces {} each declare role = \"{role}\"; exactly one may declare it",
         namespaces.join(", ")
     )]
     Ambiguous {
-        /// The role declared more than once.
         role: NamespaceRole,
         /// Every declaring namespace, sorted.
         namespaces: Vec<String>,
     },
 }
 
-/// Label namespace configuration
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LabelNamespace {
-    /// Human-readable description
     pub description: String,
     /// Whether only one label from this namespace can be applied per issue
     pub unique: bool,
@@ -2750,12 +2675,10 @@ impl LabelNamespace {
     }
 }
 
-/// Container for all label namespaces
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LabelNamespaces {
     /// Schema version for future migrations
     pub schema_version: u32,
-    /// Map of namespace name to configuration
     pub namespaces: HashMap<String, LabelNamespace>,
     /// Type hierarchy the repository declared, absent when it declared none
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2794,7 +2717,6 @@ impl LabelNamespaces {
     pub fn sync_membership_namespaces(&mut self) {
         if let Some(ref associations) = self.label_associations {
             for (type_name, namespace) in associations {
-                // Only create namespace if it doesn't already exist
                 if !self.namespaces.contains_key(namespace) {
                     self.namespaces.insert(
                         namespace.clone(),
@@ -2845,12 +2767,10 @@ impl LabelNamespaces {
         self.type_hierarchy.clone().unwrap_or_default()
     }
 
-    /// Add or update a namespace
     pub fn add(&mut self, name: String, namespace: LabelNamespace) {
         self.namespaces.insert(name, namespace);
     }
 
-    /// Get a namespace by name
     pub fn get(&self, name: &str) -> Option<&LabelNamespace> {
         self.namespaces.get(name)
     }
