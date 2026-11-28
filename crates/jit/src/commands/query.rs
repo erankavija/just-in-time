@@ -1,5 +1,3 @@
-//! Issue query operations
-//!
 //! This module provides CLI orchestration wrappers around domain query functions.
 //! The wrappers handle storage access and delegate to pure domain functions.
 
@@ -60,11 +58,6 @@ pub struct RollupTotals {
 }
 
 impl ListEnvelope<ByStateKey, StateCount, RollupTotals> {
-    /// `by_state` is [`count_by_state`](crate::domain::queries::count_by_state)
-    /// (every variant, zero-count states kept); the [`RollupTotals`] follow the
-    /// effective-terminal semantics documented on the type, folding an
-    /// `Archived` issue into its pre-archive terminal origin
-    /// ([`Issue::effective_terminal_state`]).
     pub fn from_issues(issues: &[Issue]) -> Self {
         let by_state: Vec<StateCount> = crate::domain::queries::count_by_state(issues)
             .into_iter()

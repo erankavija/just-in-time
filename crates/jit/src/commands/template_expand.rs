@@ -1,24 +1,4 @@
 //! Pure expansion of a graph template into a [`TemplateDelta`].
-//!
-//! [`expand_template`] takes a template, a CONTAINER SNAPSHOT, the resolved
-//! anchor bindings, and each bound anchor's pre-apply dependency snapshot, and
-//! returns the complete set of writes an apply would perform: the issues to
-//! create, the edges to add, the edges to remove, and the gates to attach to
-//! bound anchors. It performs no storage access, so the whole shape of an apply
-//! is computable, testable, and checkable (see [`validate_delta_acyclic`])
-//! before the first mutation.
-//!
-//! The executor ([`apply_template_with`](crate::commands::TemplateOps::apply_template_with))
-//! is the only layer that touches storage: it validates the delta, then commits
-//! it under one repository lock.
-//!
-//! # Domain-agnostic
-//!
-//! Node types, gates, doc locations, descriptions, labels, and slugs all come from the
-//! template. The only interpretation this module applies is the fixed `{token}`
-//! substitution of `InterpolationContext`, whose `{container.dir}` value is
-//! the document directory the container owns, resolved by the caller.
-
 use crate::domain::identity::GateKey;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -179,6 +159,14 @@ pub struct TemplateDelta {
 /// assert_eq!(delta.creates[0].description, "Plan Auth epic.");
 /// assert_eq!(delta.add_edges.len(), 1);
 /// ```
+///
+/// [`expand_template`] takes a template, a CONTAINER SNAPSHOT, the resolved
+/// anchor bindings, and each bound anchor's pre-apply dependency snapshot, and
+/// returns the complete set of writes an apply would perform: the issues to
+/// create, the edges to add, the edges to remove, and the gates to attach to
+/// bound anchors. It performs no storage access, so the whole shape of an apply
+/// is computable, testable, and checkable (see [`validate_delta_acyclic`])
+/// before the first mutation.
 pub fn expand_template(
     template: &GraphTemplate,
     container: &Issue,
@@ -509,7 +497,6 @@ applies_to = ["epic"]
         BTreeMap::from([("container".to_string(), container_id.clone())])
     }
 
-    /// The container anchor's pre-apply dependency snapshot.
     pub(crate) fn snapshots(container_deps: &[IssueId]) -> BTreeMap<String, Vec<IssueId>> {
         BTreeMap::from([("container".to_string(), container_deps.to_vec())])
     }
@@ -946,8 +933,6 @@ applies_to = ["epic"]
     #[test]
     fn test_node_description_falls_back_when_blank_or_whitespace() {
         let issue = crate::test_utils::fixture_issue("Epic Y".to_string(), String::new());
-        // An explicitly empty template and a whitespace-only one must both fall
-        // back to the non-empty role/title line (APPA-02).
         for desc in ["", "   \n\t "] {
             let node = TemplateNode {
                 role: "planning".to_string(),
