@@ -27981,3 +27981,9 @@
 {"fields":["description"],"id":"55590c0f-735d-4eb6-8215-d7dc016a9adc","issue_id":"a968e98c-8702-4bed-809e-15b5cc84cd5c","timestamp":"2026-11-28T11:00:08.525130510Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["title"],"id":"750001d7-e12d-4d0a-8cd0-1d7a384c65f1","issue_id":"a968e98c-8702-4bed-809e-15b5cc84cd5c","timestamp":"2026-11-28T11:00:08.626697497Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["dependencies"],"id":"0d256cbc-72c6-437a-b0cc-0088c4495cc4","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-28T11:00:27.629387404Z","type":"issue_updated","updated_by":"dependency-add"}
+{"assignee":"agent:lead-docker-removal","id":"6821e9b9-d6e6-47f3-93c0-d1a2c6f6031c","issue_id":"48e5b07b-5192-4938-87a5-ddcd2cdea14e","timestamp":"2026-11-28T11:01:21.465254882Z","type":"issue_claimed"}
+{"assignee":"agent:lead-docker-removal","id":"6029491c-3ecc-454c-b71b-c1d32911d97c","issue_id":"409b26c2-8be9-46fd-a571-8598831a8763","timestamp":"2026-11-28T11:01:21.575089663Z","type":"issue_claimed"}
+{"from":"ready","id":"c41f676f-2832-4017-b60d-6158cc16c541","issue_id":"48e5b07b-5192-4938-87a5-ddcd2cdea14e","timestamp":"2026-11-28T11:01:28.182746684Z","to":"in_progress","type":"issue_state_changed"}
+{"from":"ready","id":"e7d38e73-5c51-4442-ac33-2b2642a7985c","issue_id":"409b26c2-8be9-46fd-a571-8598831a8763","timestamp":"2026-11-28T11:01:28.380674759Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:lead-docker-removal","id":"db8e973c-684c-41e7-adb6-335eea4bd44e","issue_id":"a968e98c-8702-4bed-809e-15b5cc84cd5c","timestamp":"2026-11-28T11:01:28.431783329Z","type":"issue_claimed"}
+{"from":"ready","id":"eca9f61b-b393-4b79-9a61-40fe1946ad85","issue_id":"a968e98c-8702-4bed-809e-15b5cc84cd5c","timestamp":"2026-11-28T11:01:28.584548006Z","to":"in_progress","type":"issue_state_changed"}
