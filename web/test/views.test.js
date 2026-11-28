@@ -8,7 +8,7 @@ import { feedReset } from '../shared/feed.js';
 import { fullId, makeSnapshot } from '../shared/fixture.js';
 import { prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
-import { prepareTimeline } from '../shared/timeline.js';
+import { NOT_STARTED_OPEN, prepareTimeline } from '../shared/timeline.js';
 import { ContainerView } from '../src/container-view.js';
 import { FeedFilters } from '../src/feed-filters.js';
 import { OpenWorkGraph } from '../src/open-work-graph.js';
@@ -69,6 +69,22 @@ test('test_TimelineView_renders_one_lane_per_lane_and_the_ungrouped_lane', () =>
   const view = prepareTimeline(store, readParams(''), AREA);
   const html = renderToString(h(TimelineView, { view, update: noop }));
   assert.equal(count(html, /class="lane(?: ungrouped)?"/g), view.lanes.length + (view.ungrouped ? 1 : 0));
+});
+
+test('test_TimelineView_lists_not_started_containers_as_label_column_rows_collapsed_past_the_cutoff', () => {
+  for (const n of [1, NOT_STARTED_OPEN, NOT_STARTED_OPEN + 1]) {
+    const names = Array.from({ length: n }, (_, i) => `n${String.fromCharCode(97 + i)}`);
+    const s = makeSnapshot(names.flatMap((id) => [{ id, type: 'inner' }, { id: `${id}x`, parent: id, state: 'ready' }]));
+    const view = prepareTimeline(s, readParams(''), AREA);
+    const html = renderToString(h(TimelineView, { view, update: noop }));
+    assert.equal(view.notStarted.length, n);
+    assert.equal(count(html, /class="lane idle /g), n);
+    assert.equal(count(html, /<span class="sid">/g), n);
+    assert.equal(/<details class="notstarted" open/.test(html), n <= NOT_STARTED_OPEN);
+    const open = view.notStarted.reduce((sum, l) => sum + l.open, 0);
+    assert.ok(html.includes(`· ${n} container${n === 1 ? '' : 's'}, ${open} open issues`));
+    assert.ok(!/class="link"[^>]*>[^<]*,/.test(html), 'no comma inside a link');
+  }
 });
 
 test('test_ContainerView_detail_puts_the_description_first_and_collapses_time_and_labels', () => {

@@ -7,7 +7,8 @@ import htm from 'htm';
 import { brushRange } from '../shared/brush.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
-import { markHeight, NOW_WIDTH, pct } from '../shared/timeline.js';
+import { markHeight, NOT_STARTED_OPEN, NOW_WIDTH, pct } from '../shared/timeline.js';
+import { TypeChip } from './legend-view.js';
 
 const html = htm.bind(h);
 
@@ -64,10 +65,15 @@ export function TimelineView({ view, update }) {
           <div class="lane axisrow"><span class="name" /><${Axis} ticks=${view.rangeTicks} /></div>
           ${view.lanes.map((l) => lane(l, l.container?.label ?? ''))}
           ${view.ungrouped && lane(view.ungrouped, `Ungrouped · ${view.ungrouped.total}`)}
-          ${view.notStarted.length > 0 && html`<div class="notstarted">Not started in this range · ${view.notStarted.length} containers,
-            ${view.notStarted.reduce((n, l) => n + l.open, 0)} open issues:
-            ${view.notStarted.map((l, i) => html`<span key=${l.key} class="link"
-              onClick=${() => update({ view: 'container', id: l.key, from: null, to: null, sel: null, tab: null })}>${i ? ', ' : ' '}${l.container?.label} (${l.open})</span>`)}</div>`}
+          ${view.notStarted.length > 0 && html`<details class="notstarted" open=${view.notStarted.length <= NOT_STARTED_OPEN}>
+            <summary class="h2">Not started in this range <span class="sub">· ${view.notStartedSummary}</span></summary>
+            ${view.notStarted.map((l) => html`<div class=${`lane idle ${view.tones.tone(l.container?.type)}`} key=${l.key}
+              onClick=${() => update({ view: 'container', id: l.key, from: null, to: null, sel: null, tab: null })}>
+              <div class="name"><span class="sid">${l.container?.short_id}</span><${TypeChip} type=${l.container?.type} tones=${view.tones} />
+                <span class="t" title=${l.container?.label}>${l.container?.label}</span><span class="muted">${l.open}</span></div>
+              <div class="track"><span class="muted">not started</span></div>
+            </div>`)}
+          </details>`}
         </div>
       </div>
       <aside class="now">

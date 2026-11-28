@@ -3,12 +3,16 @@
 
 import { chooseLevel, containerAt, containerLevels, coverage, defaultLevel } from './model.js';
 import { NARROW } from './params.js';
+import { levelTones } from './openwork.js';
+import { counted } from './plural.js';
 import { buildLanes, DAY, dayStart, isOpenState, timeTicks, weeklyCompletions } from './time.js';
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
 /** @typedef {import('./params.js').Params} Params */
 /** @typedef {import('./model.js').GraphNode} GraphNode */
 
+/** Not-started containers listed open under their heading; a longer list starts collapsed. */
+export const NOT_STARTED_OPEN = 10;
 /** Default range: the last 25 weeks. */
 export const DEFAULT_SPAN = 175 * DAY;
 /** Width of the "Now" column; height of one of its cards and section headers, px. */
@@ -73,6 +77,8 @@ export function prepareTimeline(snapshot, params, available) {
     defaultLevel: fallback,
     coverage: covered,
     ...lanes,
+    notStartedSummary: `${counted(lanes.notStarted.length, 'container')}, ${counted(lanes.notStarted.reduce((n, l) => n + l.open, 0), 'open issue')}`,
+    tones: levelTones(hierarchy),
     openCount: open.length,
     total: snapshot.issues.length,
     now: sections.map((s) => ({
