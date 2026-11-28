@@ -449,8 +449,7 @@ fn unexpired_leases(
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Lists unexpired leases across all agents and worktrees, stale ones
-    /// marked. Takes no lock and writes nothing.
+    /// Takes no lock and writes nothing.
     ///
     /// # Errors
     ///
@@ -554,14 +553,12 @@ pub enum RecoverySkipReason {
 fn execute_git_recovery(paths: &WorktreePaths, report: &mut RecoveryReport) -> Result<()> {
     use crate::storage::lock_cleanup;
 
-    // Get current branch for identity.
     let branch = claim_branch(paths.write_checkout())?;
 
     let (identity, identity_warnings) =
         load_or_create_worktree_identity_with_warnings(paths, &branch)?;
     report.warnings.extend(identity_warnings);
 
-    // Create claim coordinator.
     let agent = crate::domain::Assignee::SYSTEM_RECOVERY;
     let locker = FileLocker::with_configured_timeout();
     let coordinator = ClaimCoordinator::new(paths.clone(), locker, identity.worktree_id, agent);
@@ -1169,7 +1166,6 @@ mod tests {
         let renewed = execute_claim_renew_test(&temp, &issue_id, 1200, "agent:test")?;
 
         assert_eq!(renewed.lease_id, lease_id);
-        // Note: ttl_secs stays the same (original 600), but expires_at is extended by extension_secs
         assert_eq!(renewed.ttl_secs, 600);
         assert!(renewed.expires_at.unwrap() > original.expires_at.unwrap());
 

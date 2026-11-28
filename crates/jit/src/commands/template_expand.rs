@@ -592,7 +592,6 @@ applies_to = ["epic"]
         )
         .unwrap();
 
-        // Two nodes, in template order, with interpolated prose and labels.
         assert_eq!(delta.creates.len(), 2);
         assert_eq!(delta.creates[0].role, "planning");
         assert_eq!(
@@ -630,7 +629,6 @@ applies_to = ["epic"]
             ]
         );
 
-        // The container loses the upstream dep the transform moved.
         assert_eq!(
             delta.remove_edges,
             vec![DeltaEdge {
@@ -643,7 +641,6 @@ applies_to = ["epic"]
             }]
         );
 
-        // The anchor's gates ride along, bound to the container's id.
         assert_eq!(
             delta.anchor_gates,
             vec![AnchorGates {
@@ -1017,12 +1014,9 @@ applies_to = ["epic"]
         .for_node(&node);
         let labels = node_labels(&node, &inherited, &ctx);
 
-        // Inherited non-type label is carried; the container's `type:epic` is not.
         assert!(labels.contains(&"area:auth".to_string()));
         assert!(!labels.iter().any(|l| l == "type:epic"));
-        // The node's own type label is present.
         assert!(labels.contains(&"type:breakdown".to_string()));
-        // The node label's `{container.short_id}` token resolved.
         assert!(labels.contains(&format!("brackets:{short}")));
         assert!(!labels.iter().any(|l| l.contains("{container.")));
     }

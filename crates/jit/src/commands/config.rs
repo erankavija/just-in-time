@@ -123,12 +123,10 @@ pub enum ConfigKeyError {
 ///     resolve_dotted_key(&snapshot, "documentation.root").unwrap(),
 ///     json!("dev")
 /// );
-/// // An intermediate key returns the whole subtree, not an error.
 /// assert_eq!(
 ///     resolve_dotted_key(&snapshot, "documentation").unwrap(),
 ///     json!({"root": "dev"})
 /// );
-/// // An unknown top-level key lists the sections that ARE valid.
 /// let err = resolve_dotted_key(&snapshot, "bogus").unwrap_err();
 /// assert!(err.to_string().contains("documentation, type_hierarchy"));
 /// ```

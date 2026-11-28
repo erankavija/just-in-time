@@ -967,7 +967,6 @@ mod tests {
         assert_eq!(result.summary.total_matched, 1);
         assert_eq!(result.summary.total_modified, 0);
         assert_eq!(result.summary.total_errors, 1);
-        // The typed gate blocker from the transition chokepoint, rendered.
         assert!(result.errors[0]
             .1
             .to_string()
@@ -1065,7 +1064,6 @@ mod tests {
             .apply_bulk_update(&filter, &ops, false)
             .unwrap();
 
-        // The always-enforced `label-format` default rule rejects the label.
         assert_eq!(result.summary.total_matched, 1);
         assert_eq!(result.summary.total_modified, 0);
         assert_eq!(result.summary.total_errors, 1);

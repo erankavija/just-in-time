@@ -971,11 +971,9 @@ mod tests {
         let map = outcome.as_map();
         assert_eq!(map.len(), 2);
 
-        // Both issues exist.
         let impl_id = &map["impl"];
         let spec_id = &map["spec"];
         let impl_issue = exec.storage().load_issue(impl_id).unwrap();
-        // The edge impl -> spec was wired.
         assert!(impl_issue.dependencies.contains(spec_id));
     }
 
@@ -1207,7 +1205,6 @@ mod tests {
         let defs = vec![def("a", &[]), def("a", &[])]; // duplicate key
         let err = exec.issues().batch_create_from_json(defs).unwrap_err();
         assert!(err.downcast_ref::<BatchValidationError>().is_some());
-        // Zero issues created.
         assert_eq!(exec.storage().list_issues().unwrap().len(), 0);
     }
 

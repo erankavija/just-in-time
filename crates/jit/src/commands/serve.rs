@@ -46,7 +46,7 @@ pub enum ServeOutcome {
 pub struct ForegroundOptions {
     /// Selected repository roots used to resolve the data directory and PID record.
     pub layout: RepositoryLayout,
-    /// Preferred starting port (auto-selects if unavailable).
+    /// Falls back to an available port when this one cannot be bound.
     pub preferred_port: u16,
     /// Explicit web UI directory; `None` auto-detects with [`find_web_dir`].
     pub web_dir: Option<PathBuf>,
