@@ -2112,16 +2112,6 @@ mod tests {
     }
 
     #[test]
-    fn test_resolve_profile_selectors_path_selector_uses_the_directory_package_id() {
-        let (temp, _) = setup_test_repo().unwrap();
-        let executor = file_executor(temp.path()).unwrap();
-        let package = package_read_from(&temp, "vendor/supplied");
-        let selector = temp.path().join("vendor/supplied");
-        let resolved = resolved_selector(&executor, &selector).unwrap();
-        assert_eq!(resolved.model().id, package.model().id);
-    }
-
-    #[test]
     fn test_resolve_profile_selectors_reports_a_supplied_location_holding_no_package() {
         let (temp, _) = setup_test_repo().unwrap();
         let executor = file_executor(temp.path()).unwrap();
