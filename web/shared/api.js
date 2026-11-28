@@ -137,7 +137,7 @@ export const loadCompletions = (origin) => getJson(`${origin}/api/completions`);
 /**
  * @typedef {{kind: 'issue', id: string} | {kind: 'item', address: string}
  *   | {kind: 'document', issue: string, path: string, fragment: string} | {kind: 'file', path: string, fragment: string}
- *   | {kind: 'external', href: string} | {kind: 'anchor', fragment: string}} Destination
+ *   | {kind: 'external', href: string} | {kind: 'anchor', fragment: string} | {kind: 'dangling', address: string}} Destination  `dangling`: an address naming no existing item.
  * @typedef {{links: Record<string, Destination|null>, addresses: Record<string, {address: string, destination: Destination}|null>,
  *   labels: Record<string, Destination|null>}} Resolution
  */

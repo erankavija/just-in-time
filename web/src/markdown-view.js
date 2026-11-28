@@ -71,6 +71,7 @@ const follow = (go) => (/** @type {MouseEvent} */ e) => {
 export function DestinationLink({ to, children }) {
   const env = useContext(LinkContext);
   if (to.kind === 'external') return html`<a class="mdlink" href=${to.href} target="_blank" rel="noopener noreferrer">${children}</a>`;
+  if (to.kind === 'dangling') return html`<span class="mdlink dangling" title=${`No item at ${to.address}`}>${children}</span>`;
   if (!env) return children;
   const change = destinationRoute(to);
   const go = () => {

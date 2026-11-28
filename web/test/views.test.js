@@ -244,7 +244,7 @@ test('test_MarkdownBody_links_each_reference_where_the_resolution_says_and_marks
   const { LinkContext, MarkdownBody } = await import('../src/markdown-view.js');
   const { parseMarkdown } = await import('../shared/markdown.js');
   const env = { issue: null, document: null, api: '', go: noop, href: (/** @type {any} */ c) => `?view=${c.view}&id=${c.id}&path=${c.path}` };
-  const blocks = parseMarkdown('[`plan.md`](plan.md) [code](src/a.rs) [up](../x) [web](https://example.org) as @/charter/D-11; `@/issue/ab12cd34` too.');
+  const blocks = parseMarkdown('[`plan.md`](plan.md) [code](src/a.rs) [up](../x) [web](https://example.org) as @/charter/D-11; `@/issue/ab12cd34` too, not @/charter/D-99.');
   /** @type {import('../shared/api.js').Resolution} */
   const resolved = {
     links: {
@@ -256,6 +256,7 @@ test('test_MarkdownBody_links_each_reference_where_the_resolution_says_and_marks
     addresses: {
       '@/charter/D-11;': { address: '@/charter/D-11', destination: { kind: 'item', address: '@/charter/D-11' } },
       '@/issue/ab12cd34': { address: '@/issue/ab12cd34', destination: { kind: 'issue', id: 'ab12cd34' } },
+      '@/charter/D-99.': { address: '@/charter/D-99', destination: { kind: 'dangling', address: '@/charter/D-99' } },
     },
     labels: {},
   };
@@ -266,6 +267,7 @@ test('test_MarkdownBody_links_each_reference_where_the_resolution_says_and_marks
   assert.equal(count(html, /target="_blank"/g), 1);
   assert.ok(html.includes('href="?view=item&amp;id=@/charter/D-11&amp;path=null">@/charter/D-11</a>;'), 'the trailing ; stays outside');
   assert.ok(html.includes('href="?view=issue&amp;id=ab12cd34&amp;path=null"><code>@/issue/ab12cd34</code></a>'));
+  assert.ok(html.includes('<span class="mdlink dangling" title="No item at @/charter/D-99">@/charter/D-99</span>.'), 'a dangling address is muted, not a link');
   const pending = renderToString(h(LinkContext.Provider, { value: env }, h(MarkdownBody, { blocks })));
   assert.ok(!pending.includes('<a '), 'nothing links before the server answers');
 });
