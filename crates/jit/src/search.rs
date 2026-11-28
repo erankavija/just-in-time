@@ -1,12 +1,4 @@
-//! Full-text search using ripgrep.
-//!
-//! Provides search across issues and referenced documents using `ripgrep` as the backend.
-//! This approach requires no index management and always searches the current state.
-//!
-//! # Ripgrep Requirement
-//!
-//! This module requires `ripgrep` (command `rg`) to be installed on the system.
-//! If not found, search operations return a helpful error message with installation instructions.
+//! Search current repository files with `ripgrep`, without maintaining an index.
 
 use crate::domain::identity::IssueId;
 use crate::domain::relative_path::RootRelativePath;
@@ -66,20 +58,18 @@ pub struct SearchMatch {
     pub end: usize,
 }
 
-/// Configuration options for search
+/// Search matching and result-limit options.
 #[derive(Debug, Clone, Default)]
 pub struct SearchOptions {
-    /// Case-sensitive search
     pub case_sensitive: bool,
-    /// Use regex pattern matching (default: literal string)
     pub regex: bool,
-    /// Maximum number of results to return
     pub max_results: Option<usize>,
 }
 
 /// Search only explicit repository-relative files; an empty list searches nothing.
 ///
 /// Each result's `path` is the repository-relative path it was requested under.
+/// Requires `rg` on `PATH`; absence returns installation guidance.
 pub fn search_files(
     data_dir: &Path,
     query: &str,
@@ -121,12 +111,10 @@ fn search_selected(
     options: SearchOptions,
     paths: &[std::path::PathBuf],
 ) -> Result<Vec<SearchResult>> {
-    // Check if ripgrep is available
     if which::which("rg").is_err() {
         return Err(SearchError::RipgrepNotInstalled.into());
     }
 
-    // Build ripgrep command
     let mut cmd = Command::new("rg");
     cmd.arg("--json").arg("--no-heading").arg("--with-filename");
 
@@ -149,7 +137,6 @@ fn search_selected(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    // Execute command
     let output = cmd.output()?;
 
     // Exit code 1 means no matches (not an error)
@@ -158,11 +145,9 @@ fn search_selected(
         return Err(SearchError::Failed(stderr.into_owned()).into());
     }
 
-    // Parse JSON output
     parse_ripgrep_json(&output.stdout, options.max_results)
 }
 
-/// Parse ripgrep JSON output into SearchResult structs
 fn parse_ripgrep_json(json: &[u8], max: Option<usize>) -> Result<Vec<SearchResult>> {
     use std::io::BufRead;
 
@@ -172,10 +157,8 @@ fn parse_ripgrep_json(json: &[u8], max: Option<usize>) -> Result<Vec<SearchResul
     for line in reader.lines() {
         let line = line?;
 
-        // Parse each JSON line
         let value: serde_json::Value = serde_json::from_str(&line)?;
 
-        // Only process "match" events
         if value["type"] != "match" {
             continue;
         }
@@ -183,7 +166,6 @@ fn parse_ripgrep_json(json: &[u8], max: Option<usize>) -> Result<Vec<SearchResul
         let data = &value["data"];
         let path = data["path"]["text"].as_str().unwrap_or("");
 
-        // Extract issue ID from filename
         let issue_id = extract_issue_id(path);
 
         let result = SearchResult {
@@ -219,11 +201,10 @@ fn parse_ripgrep_json(json: &[u8], max: Option<usize>) -> Result<Vec<SearchResul
     Ok(results)
 }
 
-/// Extract issue ID from a file path
+/// Extract an issue ID only from a path under `issues/`; other paths return `None`.
 pub fn extract_issue_id(path: &str) -> Option<IssueId> {
     let path_obj = Path::new(path);
 
-    // Only extract from files in "issues/" directory
     if !path.contains("issues/") {
         return None;
     }
@@ -378,10 +359,6 @@ mod tests {
         let deserialized: SearchMatch = serde_json::from_str(&json).unwrap();
         assert_eq!(search_match, deserialized);
     }
-
-    // SearchError exists so the CLI can pick the JSON `error_code` by downcast
-    // rather than by scanning the message. Each variant keeps its message through
-    // an `anyhow::Error` round trip and remains available for downcasting.
 
     #[test]
     fn test_search_error_ripgrep_not_installed_display_is_verbatim() {

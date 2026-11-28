@@ -1,26 +1,4 @@
-//! The artifacts this repository generates into its own checkout, and the entry
-//! point that brings each one back into agreement with its source.
-//!
-//! Each artifact is committed, and each carries a drift assertion that fails
-//! when the committed bytes differ from what its source now renders; a registry
-//! region's is the `package-drift` example, which a gate runs. That
-//! assertion makes drift visible; the entry point declared here repairs it. Both
-//! sides read the render named in [`ArtifactRender::InCrate`], so the repair and
-//! the assertion cannot disagree about what the artifact should hold.
-//!
-//! Every entry point is a script in `scripts/`, named after the artifact, taking
-//! no arguments. It prints one `updated: <path>` line per file it rewrote and
-//! then one `OK: …` summary; exit 0 means the artifact holds its rendered
-//! values, 1 that the render or the publication failed, and 2 that the run was
-//! refused or the environment could not support it.
-//!
-//! [`GENERATED_ARTIFACTS`] is the declaration of the set. The `regenerate`
-//! example is the I/O around the renders it names, and `dev/index.md` states the
-//! convention for contributors.
-//!
-//! This module compiles only for the crate's own tests and for the
-//! dev-dependency-active builds the example needs, so an adopter build carries
-//! none of it.
+//! Declare committed generated artifacts and the render shared by each drift assertion and repair command.
 
 use crate::profile::registry_region;
 
@@ -79,9 +57,10 @@ pub enum ArtifactRender {
 pub struct GeneratedArtifact {
     /// The name its entry point selects it by.
     pub name: &'static str,
-    /// The command that regenerates it, as a contributor types it from the
-    /// repository root. Drift assertions name this so a failure carries its own
-    /// repair.
+    /// No-argument script run from the repository root. It prints one
+    /// `updated: <path>` per changed file, then an `OK: ...` summary; exits 0 when aligned,
+    /// 1 on render or publication failure, and 2 when refused or unsupported.
+    /// Drift assertions name this command as the repair.
     pub generator: &'static str,
     /// What the artifact holds, as a noun phrase: "already carries {holds}" and
     /// "rendered from {holds}" are the two reports an entry point prints.

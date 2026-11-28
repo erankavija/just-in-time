@@ -1,7 +1,4 @@
-//! Configuration declarations and effective values.
-//!
-//! JIT supports repository-level configuration through `.jit/config.toml`.
-//! If no config file exists, the system falls back to sensible defaults.
+//! Parse repository configuration and resolve effective values, using built-in defaults where specified.
 
 use crate::domain::item::KindScope;
 use crate::domain::vocabulary::wire_vocabulary;
@@ -24,13 +21,9 @@ pub struct JitConfig {
     /// `.jit/config.toml` does not already exist, and never touches an
     /// existing `[project]` table on a later `init`. See [`ProjectConfig`].
     pub project: Option<ProjectConfig>,
-    /// Type hierarchy configuration (optional).
     pub type_hierarchy: Option<HierarchyConfigToml>,
-    /// Validation behavior configuration (optional).
     pub validation: Option<ValidationConfig>,
-    /// Documentation lifecycle configuration (optional).
     pub documentation: Option<DocumentationConfig>,
-    /// Label namespace registry (optional).
     pub namespaces: Option<HashMap<String, NamespaceConfig>>,
     /// Addressable item-kind registry (optional).
     ///
@@ -54,9 +47,7 @@ pub struct JitConfig {
     /// target path and delimiters live ONLY here in config. See
     /// [`ProjectionConfig`].
     pub projection: Option<std::collections::BTreeMap<String, ProjectionConfig>>,
-    /// Worktree and parallel work configuration (optional).
     pub worktree: Option<WorktreeConfig>,
-    /// Coordination settings for leases and agents (optional).
     pub coordination: Option<CoordinationConfig>,
     /// Record classification of the data root (optional).
     pub storage: Option<StorageConfig>,
@@ -79,11 +70,9 @@ pub struct JitConfig {
     pub invariants: crate::declarations::invariants::InvariantRegistry,
 }
 
-/// Schema version configuration.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct VersionConfig {
-    /// Schema version number.
     pub schema: u32,
 }
 
@@ -207,7 +196,6 @@ pub fn slugify_project_name(input: &str) -> String {
     }
 }
 
-/// Type hierarchy configuration from TOML.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct HierarchyConfigToml {
@@ -221,7 +209,6 @@ pub struct HierarchyConfigToml {
     pub icons: Option<IconConfigToml>,
 }
 
-/// Icon configuration from TOML.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct IconConfigToml {
@@ -955,7 +942,6 @@ pub enum EnforcementModeError {
     },
 }
 
-/// Worktree and parallel work configuration.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorktreeConfig {
@@ -1231,14 +1217,10 @@ impl EffectiveConfig {
         }
     }
 
-    /// Get the effective enforcement mode: the repository config's
-    /// [`JitConfig::enforcement_mode`].
     pub fn enforcement_mode(&self) -> EnforcementMode {
         resolve_enforcement_mode(self.repo_config.as_ref().and_then(|c| c.worktree.as_ref()))
     }
 
-    /// Get the effective lease limits: the repository config's
-    /// [`JitConfig::coordination`].
     pub fn coordination(&self) -> EffectiveCoordination {
         resolve_coordination(
             self.repo_config
@@ -1471,7 +1453,6 @@ default_type = "task"
         }
     }
 
-    /// Every table of `config.toml` rejects an undeclared key by name.
     #[test]
     fn test_parse_rejects_unknown_key_by_name_in_every_table() {
         let key = "undeclared_key";
@@ -1530,7 +1511,6 @@ epic = "epic"
 
     #[test]
     fn test_parse_validation_behavioral_fields() {
-        // `[validation]` accepts its behavioral keys.
         let config_toml = r#"
 [validation]
 default_type = "task"
@@ -1662,7 +1642,6 @@ scope = "issue"
 source-of-truth = "markdown-first"
 "#;
         let config: JitConfig = toml::from_str(config_toml).unwrap();
-        // A complete registry validates.
         config
             .validate_item_kinds()
             .expect("complete kinds validate");
@@ -1678,7 +1657,6 @@ source-of-truth = "markdown-first"
         assert_eq!(req.source_of_truth, Some(SourceOfTruth::MarkdownFirst));
         assert!(req.missing_required_fields().is_empty());
 
-        // An empty `markers = []` is a PRESENT value (not missing).
         let decision = &kinds["custom-decision"];
         assert_eq!(decision.markers, Some(vec![]));
         assert!(decision.missing_required_fields().is_empty());
@@ -1690,8 +1668,6 @@ source-of-truth = "markdown-first"
             ItemKindConfig::default().missing_required_fields(),
             REQUIRED_ITEM_KIND_FIELDS
         );
-        // REQ-01: an explicitly-declared kind missing any of the six required
-        // fields is rejected by validation, naming the kind and the missing keys.
         let config_toml = r#"
 [item_kinds.custom-requirement]
 section = "success_criteria"
@@ -1703,7 +1679,6 @@ section = "success_criteria"
         match err {
             ItemKindConfigError::MissingFields { kind, missing } => {
                 assert_eq!(kind, "custom-requirement");
-                // Every absent required field is named; `section` (present) is not.
                 for field in [
                     "id-pattern",
                     "markers",
@@ -1738,8 +1713,6 @@ section = "success_criteria"
 
     #[test]
     fn test_item_kinds_aliases_parse_and_validate() {
-        // REQ-01: `aliases` parses from `[item_kinds.<kind>]` and a non-colliding
-        // alias validates cleanly.
         let body = complete_kind_body();
         let config_toml = format!("[item_kinds.custom-invariant]\n{body}aliases = [\"cinv\"]\n");
         let config: JitConfig = toml::from_str(&config_toml).unwrap();
@@ -1755,8 +1728,6 @@ section = "success_criteria"
 
     #[test]
     fn test_item_kinds_alias_colliding_with_kind_name_is_rejected() {
-        // REQ-02: an alias equal to a declared kind NAME is rejected — aliases
-        // share the kind-name namespace.
         let body = complete_kind_body();
         let config_toml = format!(
             "[item_kinds.custom-requirement]\n{body}\n[item_kinds.custom-decision]\n{body}aliases = [\"custom-requirement\"]\n"
@@ -1784,7 +1755,6 @@ section = "success_criteria"
 
     #[test]
     fn test_item_kinds_alias_colliding_with_another_alias_is_rejected() {
-        // REQ-02: an alias equal to ANOTHER kind's alias is rejected.
         let body = complete_kind_body();
         let config_toml = format!(
             "[item_kinds.custom-requirement]\n{body}aliases = [\"rq\"]\n[item_kinds.custom-decision]\n{body}aliases = [\"rq\"]\n"
@@ -1809,8 +1779,6 @@ section = "success_criteria"
 
     #[test]
     fn test_item_kinds_source_of_truth_resolves_both_directions() {
-        // REQ-01: both typed directions parse from their kebab-case tokens and are
-        // DISTINCT from the `source` file path field. Each kind declares all six.
         let config_toml = format!(
             r#"
 [item_kinds.custom-requirement]
@@ -1834,8 +1802,6 @@ source-of-truth = "registry-first"
             issue = KindScope::Issue,
             project = KindScope::Project,
         );
-        // Uses a custom `policy` kind for the registry-first example: the
-        // direction (`source-of-truth`) is independent of the `source` field.
         let config: JitConfig = toml::from_str(&config_toml).unwrap();
         config
             .validate_item_kinds()
@@ -1849,7 +1815,6 @@ source-of-truth = "registry-first"
         let pol = &kinds["policy"];
         assert_eq!(pol.source_of_truth, Some(SourceOfTruth::RegistryFirst));
         assert_eq!(pol.source_of_truth(), SourceOfTruth::RegistryFirst);
-        // The direction is independent of the `source` PATH.
         assert_eq!(
             pol.source.as_ref().and_then(|s| s.path()),
             Some("policies.toml")
@@ -1858,8 +1823,6 @@ source-of-truth = "registry-first"
 
     #[test]
     fn test_item_kinds_source_of_truth_defaults_when_unset() {
-        // `source_of_truth()` resolves to markdown-first when the field is unset
-        // (relied on by direct struct construction).
         assert_eq!(
             ItemKindConfig::default().source_of_truth(),
             SourceOfTruth::MarkdownFirst
@@ -1868,8 +1831,6 @@ source-of-truth = "registry-first"
 
     #[test]
     fn test_item_kinds_source_of_truth_invalid_value_is_error() {
-        // REQ-01: an unrecognized direction is a descriptive parse error, not a
-        // silent default.
         let config_toml = r#"
 [item_kinds.custom-requirement]
 source-of-truth = "both"
@@ -1888,9 +1849,6 @@ source-of-truth = "both"
 
     #[test]
     fn test_item_kinds_absent_is_none() {
-        // A config with no `[item_kinds]` table leaves the registry None; the
-        // domain layer then resolves an EMPTY kind set (the engine bakes in no
-        // kinds) in that case.
         let config_toml = r#"
 [type_hierarchy]
 types = { task = 1 }
@@ -1902,7 +1860,6 @@ types = { task = 1 }
 
     #[test]
     fn test_item_kind_scope_parses_both_tokens() {
-        // The typed scope field deserializes both valid tokens.
         let issue: ItemKindConfig = toml::from_str("scope = \"issue\"").unwrap();
         assert_eq!(issue.scope, Some(KindScope::Issue));
 
@@ -1912,8 +1869,6 @@ types = { task = 1 }
 
     #[test]
     fn test_item_kind_scope_invalid_token_is_parse_error() {
-        // REQ: an unrecognised scope token is a TOML parse/deserialize error,
-        // not a silent fallback to issue scope.
         // `thing` is a custom kind; the default package does not ship it.
         let err =
             toml::from_str::<JitConfig>("[item_kinds.thing]\nscope = \"global\"\n").unwrap_err();
@@ -2126,10 +2081,6 @@ types = { task = 1 }
         assert!(config.worktree.is_none());
     }
 
-    // ============================================================
-    // [coordination] and [worktree] section tests
-    // ============================================================
-
     #[test]
     fn test_coordination_config_full() {
         let config_toml = r#"
@@ -2154,13 +2105,11 @@ max_indefinite_leases_per_agent = 3
 "#;
         let config: JitConfig = toml::from_str(config_toml).unwrap();
 
-        // All sections present
         assert!(config.worktree.is_some());
         assert!(config.coordination.is_some());
 
         assert_eq!(config.enforcement_mode(), EnforcementMode::Strict);
 
-        // Verify coordination
         let coord = config.coordination.unwrap();
         assert_eq!(coord.max_indefinite_leases_per_agent, Some(3));
     }
@@ -2218,10 +2167,6 @@ max_indefinite_leases_per_agent = 3
             );
         }
     }
-
-    // ============================================================
-    // [project] table tests
-    // ============================================================
 
     #[test]
     fn test_project_name_accepts_valid_tokens() {
