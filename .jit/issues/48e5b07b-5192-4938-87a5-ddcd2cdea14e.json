@@ -11,7 +11,20 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "4bf94dd1-e631-4cd1-a40d-14892ec5459d",
+      "status": "passed",
+      "updated_at": "2026-11-28T11:31:50.216297012Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "ea7824bc-59bf-48fb-866c-59708c160d09",
+      "status": "failed",
+      "updated_at": "2026-11-28T11:34:33.424245714Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "48e5b07b-5192-4938-87a5-ddcd2cdea14e",
   "labels": [
     "milestone:v1.0",
@@ -23,5 +36,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Remove redundant tests in the gate, issue, profile and storage suites",
-  "updated_at": "2026-11-28T11:01:28.182746684Z"
+  "updated_at": "2026-11-28T11:34:33.424245714Z"
 }

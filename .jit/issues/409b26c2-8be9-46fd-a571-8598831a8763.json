@@ -11,7 +11,20 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "c4fb34e0-3716-4701-9074-67122dd48af6",
+      "status": "passed",
+      "updated_at": "2026-11-28T11:29:24.937346539Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "8725ae00-28b2-4720-a2ba-a1a93ff847fb",
+      "status": "failed",
+      "updated_at": "2026-11-28T11:31:50.158337523Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "409b26c2-8be9-46fd-a571-8598831a8763",
   "labels": [
     "milestone:v1.0",
@@ -23,5 +36,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Remove redundant tests in the validation, rule, item and template suites",
-  "updated_at": "2026-11-28T11:01:28.380674759Z"
+  "updated_at": "2026-11-28T11:31:50.158337523Z"
 }
