@@ -61,8 +61,10 @@ pub(super) fn selection_profile_results(
     Ok(ProfileComposedApplyResult::new(observations))
 }
 
+/// A malformed `--profile` selector.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProfileSelectorError {
+    /// The selector names no directory.
     #[error("invalid profile selector: the package directory path is empty")]
     EmptyPath,
 }
@@ -111,20 +113,26 @@ pub struct ProfileNotFoundError {
     pub profile: ProfileId,
 }
 
-/// Location as the caller supplied it.
+/// Failure resolving which package bytes a command reads.
+///
+/// Resolution names the route a selector addressed together with what failed.
 #[derive(Debug, thiserror::Error)]
 pub enum ProfileResolutionError {
+    /// A supplied location holds no readable package.
     #[error("profile package location '{location}' cannot be read: {source}")]
     UnreadableLocation {
         location: String,
         source: ProfilePackageError,
     },
+    /// A supplied archive could not be opened or read.
     #[error("cannot read profile package archive '{location}': {source}")]
     UnreadableArchive {
         location: String,
         #[source]
         source: std::io::Error,
     },
+    /// A package whose live sources are drawn from repository content could
+    /// not be assembled for an archive.
     #[error("profile package location '{location}' cannot be captured: {source}")]
     UncapturableLocation {
         location: String,
@@ -163,13 +171,16 @@ pub enum ProfileApplyError {
     /// Final overlay produced error-severity rule findings.
     #[error("final profile application validation produced {error_count} error finding(s)")]
     FinalValidationFindings { error_count: usize },
+    /// Package targets overlap application-owned audit or scratch state.
     #[error("profile package target '{path}' is reserved for application state")]
     ReservedApplicationTarget {
         /// Conflicting repository-relative package target.
         path: String,
     },
+    /// A package's bytes were read from outside the repository worktree.
     #[error("profile package directory '{path}' is not inside the repository worktree")]
     PackageOutsideWorktree { path: String },
+    /// An archived package's destination already holds something.
     #[error("profile package destination '{path}' already exists")]
     PackageDestinationOccupied {
         /// Repository-relative destination the add would have published at.

@@ -35,8 +35,13 @@ pub struct ItemShowResult {
     pub issue_title: Option<String>,
 }
 
+/// An address classified for project or issue item lookup.
 enum ResolvedItemAddress {
-    Project { kind: String, self_id: String },
+    /// A project-scope address `@/<kind>/<self-id>` of an explicit kind.
+    Project {
+        kind: String,
+        self_id: String,
+    },
     Issue(IssueItemAddress),
 }
 
@@ -512,6 +517,7 @@ fn resolving_addresses(addresses: &[String]) -> String {
     format!("addresses that resolve: {}", addresses.join(", "))
 }
 
+/// A failed item-address input shape that a repair hint answers.
 enum RepairTarget<'a> {
     /// A value without `/`: an issue reference or a project item's self-id.
     Bare(&'a str),

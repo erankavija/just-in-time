@@ -213,8 +213,11 @@ pub struct MutationSessionExhausted {
     attempts: usize,
 }
 
+/// Outcome of one retry attempt: a converged value, or a signal to retry.
 pub enum AttemptOutcome<T> {
+    /// The attempt converged with this value; stop retrying.
     Done(T),
+    /// The attempt lost a capture/apply race; retry against a fresh capture.
     Retry,
 }
 
@@ -431,6 +434,9 @@ pub fn with_mutation_attempts<T>(
     .into())
 }
 
+/// One step of a session-passed mutation attempt driven by
+/// [`with_mutation_session`].
+///
 /// The plan carried by `Apply` is the dominant field, but this enum is a
 /// transient control value returned once per attempt and immediately consumed by
 /// the driver — never stored in a collection — so the inline
@@ -438,8 +444,12 @@ pub fn with_mutation_attempts<T>(
 /// carried by value rather than boxed onto the retry hot path.
 #[allow(clippy::large_enum_variant)]
 pub enum SessionStep<T> {
+    /// Apply this plan through [`classify_apply`]; on success the attempt
+    /// converges with the carried value.
     Apply(crate::repository_state::MaterializationPlan, T),
+    /// The attempt converged without applying a plan (e.g. a read-only path).
     Done(T),
+    /// The captured base is stale; open a fresh session and retry.
     Retry,
 }
 
@@ -559,6 +569,9 @@ fn read_optimistically<S: crate::storage::RepositoryStateStore, T>(
     )
 }
 
+/// Closed issue-local operations whose final record is derived from the issue
+/// captured by the mutation session: a field update's gate and assignee steps,
+/// and manual gate status.
 #[derive(Clone)]
 enum CapturedIssueMutation {
     Assign {

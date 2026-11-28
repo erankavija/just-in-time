@@ -80,6 +80,7 @@ impl Lease {
     }
 }
 
+/// Claim operation types for audit log
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "kebab-case")]
 pub enum ClaimOp {
@@ -92,6 +93,7 @@ pub enum ClaimOp {
         new_expires_at: Option<DateTime<Utc>>,
         new_last_beat: DateTime<Utc>,
     },
+    /// Heartbeat for indefinite leases (updates last_beat only)
     Heartbeat {
         lease_id: LeaseId,
         new_last_beat: DateTime<Utc>,
@@ -105,11 +107,13 @@ pub enum ClaimOp {
         evicted_at: DateTime<Utc>,
         reason: String,
     },
+    /// Force evict a lease (admin operation)
     ForceEvict {
         lease_id: LeaseId,
         evicted_at: DateTime<Utc>,
         reason: String,
     },
+    /// Recovery reclaims an indefinite lease whose heartbeat lapsed
     Reclaim {
         lease_id: LeaseId,
         reclaimed_at: DateTime<Utc>,
@@ -203,14 +207,18 @@ fn lease_record_issues(paths: &WorktreePaths) -> Result<Vec<IssueId>> {
 }
 
 /// One step of [`LeaseLock::apply`]'s publication, named so an interruption
-/// matrix can stop the operation at it.
+/// matrix can stop the operation at it. A point names the state before its step.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LeasePoint {
     /// The change is resolved, before the stage file of a stored lease is written.
     BeforeStage,
+    /// Before the rename or unlink that commits the lease record.
     BeforeCommit,
+    /// The record is committed, before `claims.seq` advances.
     BeforeSequence,
+    /// Before the history lines are appended.
     BeforeHistory,
+    /// The history lines are appended: the operation is complete.
     AfterHistory,
 }
 
@@ -241,12 +249,17 @@ pub struct ClaimCoordinator {
     interruptions: Arc<dyn LeaseInterruptionInjector>,
 }
 
+/// What a [`LeaseLock::apply`] operation does to its issue's lease.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LeaseChange {
     Keep,
+    /// Store this lease: a new lease when none is current, otherwise the current
+    /// lease with a new expiry or heartbeat.
     Put(Lease),
     /// Remove the current lease, recording the reason in the claims log.
     Remove(String),
+    /// Remove the current lease as reclaimed for a stale heartbeat, recording
+    /// the reason in the claims log.
     Reclaim(String),
 }
 

@@ -17,8 +17,12 @@ use std::collections::HashMap;
 
 const MAX_PROMPT_FILE_SIZE: u64 = 100_000;
 
+/// Where an evaluation is allowed to obtain its verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerdictSource {
+    /// Take the verdict of a prior run of this gate whose declared inputs
+    /// digest to the same value, executing the checker only when no such run
+    /// exists. A gate declaring no inputs has nothing to match, so it executes.
     ReuseUnchangedInputs,
     /// Execute the checker, whatever any prior run recorded.
     Execute,
@@ -1723,6 +1727,7 @@ impl<S: IssueStore> GateOps<'_, S> {
     }
 }
 
+/// The latest run a gate state names, as its reader found it.
 #[derive(Debug)]
 pub enum NamedGateRun {
     Recorded(Box<GateRunResult>),

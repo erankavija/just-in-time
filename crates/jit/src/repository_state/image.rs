@@ -236,9 +236,11 @@ impl EventLogTail {
     }
 }
 
+/// One exact captured path state, including typed absence.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum RepositoryEntry {
     Absent,
+    /// An ordinary file and its exact bytes.
     File {
         content: CapturedBytes,
         mode: FileMode,
@@ -252,6 +254,7 @@ pub enum RepositoryEntry {
         tail: EventLogTail,
         mode: FileMode,
     },
+    /// An ordinary file read as its kind alone ([`ReadMode::Kind`]).
     FileKind {
         mode: FileMode,
     },
@@ -287,8 +290,11 @@ impl RepositoryEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepositoryTargetKind {
+    /// An ordinary file with readable bytes.
     File,
+    /// A directory navigation target.
     Directory,
+    /// No target exists at the named version.
     Missing,
     /// A present target which is not an ordinary file or directory.
     Unsupported,
@@ -334,10 +340,13 @@ impl DirectoryListing {
     }
 }
 
+/// Origin class for immutable pinned-document evidence.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PinnedSourceClass {
+    /// A Git object database entry.
     GitObject,
+    /// Git was unavailable at the boundary.
     GitUnavailable,
 }
 
@@ -504,7 +513,11 @@ pub struct CaptureBudget {
 /// How much of an ordinary file a capture reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadMode {
+    /// Every byte.
     Whole,
+    /// The exact length and the last [`EVENT_LOG_TAIL_WINDOW`] bytes, reaching
+    /// back to the final line's start, as an [`EventLogTail`] that determines
+    /// the committed length where an event append is positioned.
     Tail,
     /// The target's kind alone: a working-tree file captures as
     /// [`RepositoryEntry::FileKind`], and pinned file evidence carries no bytes.
@@ -1145,26 +1158,32 @@ impl TargetClaim {
     }
 }
 
+/// Exact expected preimage for a delta action.
+///
+/// Mirrors the captured [`RepositoryEntry`] kinds so a preimage distinguishes an
+/// absent path, an ordinary file (identity + mode), a directory, a symlink
+/// (identity + payload), and an occupant unsafe for mutation — the kinds the plan
+/// delta vocabulary enumerates. A later publication boundary verifies this
+/// preimage against the live occupant before applying the action.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum ExpectedPreimage {
+    /// Path must remain absent.
     Absent,
+    /// An ordinary file with exact identity and mode.
     File {
         identity: EntryIdentity,
         mode: FileMode,
     },
-    FileTail {
-        tail: EventLogTail,
-        mode: FileMode,
-    },
+    /// An ordinary file with exact length, tail, and mode.
+    FileTail { tail: EventLogTail, mode: FileMode },
     /// An ordinary file known by its kind and mode alone, which no action
     /// may write over.
-    FileKind {
-        mode: FileMode,
-    },
+    FileKind { mode: FileMode },
     Directory {
         identity: EntryIdentity,
         mode: FileMode,
     },
+    /// A symbolic link with exact payload, never followed.
     Symlink {
         identity: EntryIdentity,
         target: Vec<u8>,
@@ -1223,6 +1242,7 @@ impl ExpectedPreimage {
 }
 
 wire_vocabulary! {
+    /// Producer of an exact repository-state action.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     pub enum RepositoryActionOwner {
         RepositoryStateMutation = "repository-state-mutation",
@@ -1269,6 +1289,8 @@ pub enum RepositoryAction {
         owner: RepositoryActionOwner,
         expected: ExpectedPreimage,
     },
+    /// Write `bytes` into the event log at `offset`, the committed length its
+    /// capture read.
     AppendEvents {
         owner: RepositoryActionOwner,
         expected: ExpectedPreimage,
@@ -1504,6 +1526,7 @@ fn serialize_content_digest<S: serde::Serializer>(
     (format!("{:x}", Sha256::digest(bytes)), bytes.len()).serialize(serializer)
 }
 
+/// Capture closure failure.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CaptureError {
     #[error(transparent)]

@@ -315,7 +315,10 @@ impl GateStatusEntry {
     }
 }
 
-/// `Append` adds text to the end of whatever
+/// How `update_issue` should apply a new description value.
+///
+/// `Replace` overwrites the existing description entirely (`--description` /
+/// `--description-file`). `Append` adds text to the end of whatever
 /// description already exists (`--append-description` /
 /// `--append-description-file`), separated by exactly one blank line; when
 /// the existing description is empty the result is just the new text, with

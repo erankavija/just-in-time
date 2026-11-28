@@ -61,6 +61,10 @@ pub struct BatchIssueDef {
     pub planning: Option<serde_json::Value>,
 }
 
+/// A single pre-validation problem, attributed to the offending entry/entries.
+///
+/// Collected exhaustively (validation does not stop at the first problem) and
+/// rendered together by [`BatchValidationError`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BatchValidationProblem {
     /// A `key` value appears on more than one entry.
@@ -83,7 +87,8 @@ pub enum BatchValidationProblem {
     /// An entry's FINAL issue shape would be rejected by the same write-time
     /// validation [`create_issue`](crate::commands::IssueOps::create_issue)
     /// runs (label format, namespace-uniqueness such as a single `type:*`, and
-    /// every other enforcing local rule).
+    /// every other enforcing local rule). Catching this before finalization gives
+    /// callers a complete, entry-attributed validation report.
     WriteValidation { key: String, message: String },
     /// An entry whose final type is breakable has no `slug` field.
     MissingSlug { key: String, issue_type: String },
@@ -478,8 +483,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
             .flatten()
             .for_each(|draft| candidate.replace(draft.clone()));
         let mut implied = Vec::new();
-        //     A cyclic batch is rejected, so its drafts keep
-        //     the stated edges.
+        // A cyclic batch is rejected, so its drafts keep the stated edges.
         if acyclic {
             let mut events = Vec::new();
             for edge in &stated {

@@ -332,7 +332,6 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    // Default to the current agent when no filter is given.
     pub fn status(
         &self,
         issue: Option<&IssueIdPrefix>,
@@ -343,6 +342,7 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 
         claim_branch(paths.write_checkout())?;
 
+        // Default to the current agent when no filter is given.
         let filter_agent = match (issue, agent_id) {
             (None, None) => Some(resolve_agent_id(None)?.to_string()),
             (_, agent_id) => agent_id.map(str::to_string),

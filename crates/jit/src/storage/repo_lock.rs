@@ -30,9 +30,12 @@ fn canonical_lock_key(base: &Path, path: &Path) -> Result<PathBuf, RepositoryLay
         .map_err(|error| RepositoryLayoutError::from_lexical(error, path))
 }
 
+/// What a file-backed [`RepoWriteLock`] holds its OS lock on.
 #[derive(Debug)]
 enum LockTarget {
+    /// A lock file, created on first acquisition inside its existing directory.
     File(PathBuf),
+    /// An existing directory, locked in place.
     Directory(PathBuf),
 }
 

@@ -32,6 +32,10 @@ pub(crate) mod test_support {
 const _: () = assert!(SHORT_ID_LENGTH >= IssueIdPrefix::MIN_ID_PREFIX_LENGTH);
 
 /// The fields of a recorded gate run: one variant per [`GateRunResult`] field.
+///
+/// [`GateRunField::as_str`] is the JSON key serde writes for the field.
+/// Conformance tests hold this list against the schema schemars derives from
+/// [`GateRunResult`], so the record and the projection cannot diverge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GateRunField {
     SchemaVersion,
@@ -265,10 +269,17 @@ fn record_field_rows(fields: &[RecordField]) -> String {
         .join("\n")
 }
 
+/// How a field appears in the stored JSON when it carries no value.
+///
+/// Read off the sample records this module serializes rather than declared, so it
+/// tracks the record's serde attributes instead of mirroring them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Presence {
+    /// The field always carries a value.
     Always,
+    /// The key is written with a `null` value when the field is unset.
     NullWhenUnset,
+    /// The key is left out of the object entirely when the field is unset.
     OmittedWhenUnset,
 }
 

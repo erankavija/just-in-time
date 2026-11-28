@@ -25,8 +25,10 @@ pub struct ServerPidFile {
     pub log_file: PathBuf,
 }
 
+/// Outcome of a `jit serve` (start) invocation.
 #[derive(Debug, PartialEq)]
 pub enum ServeOutcome {
+    /// Server was successfully started as a background daemon.
     Started {
         pid: u32,
         port: u16,
@@ -54,10 +56,12 @@ pub struct ForegroundLaunch {
     pub web_dir: Option<PathBuf>,
 }
 
+/// Outcome of `jit serve --fg`.
 #[derive(Debug, PartialEq)]
 pub enum ForegroundOutcome {
     /// A live server was already running; nothing was spawned.
     AlreadyRunning { pid: u32, port: u16 },
+    /// The foreground server ran and exited.
     Exited {
         port: u16,
         status: std::process::ExitStatus,
@@ -85,6 +89,7 @@ impl ServeActionFailed {
     }
 }
 
+/// Outcome of `jit serve --stop`.
 #[derive(Debug, PartialEq)]
 pub enum StopOutcome {
     /// Server was killed successfully.
@@ -306,10 +311,14 @@ impl StartupWatch<'static> {
     }
 }
 
+/// What a [`StartupWatch`] saw.
 #[derive(Debug)]
 enum StartupOutcome {
+    /// The server answered on its port.
     Serving,
+    /// The child exited before it answered.
     Exited(std::process::ExitStatus),
+    /// The bound expired with the child running and its port unanswered.
     Unreached,
 }
 
