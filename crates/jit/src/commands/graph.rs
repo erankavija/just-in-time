@@ -10,11 +10,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
 collection_keys! {
-    /// Collection key of [`GraphDepsTreeResponse`].
     GraphDepsNodesKey = "nodes" as "GraphDepsTreeResponse";
-    /// Collection key of [`GraphTreeResponse`].
     GraphTreeNodesKey = "nodes" as "GraphTreeResponse";
-    /// Collection key of [`DivergenceResponse`].
     MembershipDivergencesKey = "divergences" as "DivergenceResponse";
 }
 
@@ -220,7 +217,6 @@ impl DivergenceResponse {
     }
 }
 
-/// Graph and dependency operations of a [`CommandExecutor`].
 pub struct GraphOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
@@ -232,8 +228,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> GraphOps<'_, S> {
-    /// Build a dependency tree with specified depth
-    ///
     /// Returns preorder occurrences with parent indices
     /// and marks shared dependencies (diamonds in the DAG).
     ///
@@ -251,7 +245,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
         let graph = DependencyGraph::new(&issue_refs);
 
         let forest = graph.expand(issue_id, Direction::Dependencies, depth);
-        // An issue occurring along several paths is a diamond in the DAG.
         let occurrences = Expansion::occurrences(&forest);
         let mut pending: Vec<_> = forest.iter().rev().map(|node| (node, None)).collect();
         let mut nodes = Vec::new();
@@ -275,18 +268,10 @@ impl<S: IssueStore> GraphOps<'_, S> {
         Ok(nodes)
     }
 
-    /// Show what depends on an issue with depth control.
-    ///
-    /// # Arguments
-    ///
-    /// * `issue_id` - Issue ID to show dependents for
-    /// * `depth` - Maximum depth to traverse (1 = immediate, 0 = unlimited)
     pub fn show_rdeps_with_depth(&self, issue_id: &IssueId, depth: u32) -> Result<Vec<Issue>> {
         self.traverse_dependency_edges(issue_id, Direction::Dependents, depth)
     }
 
-    /// Walk the repository's dependency graph from `issue_id`, following edges in
-    /// `direction` up to `depth` (0 = unlimited), and return the issues reached.
     fn traverse_dependency_edges(
         &self,
         issue_id: &IssueId,
@@ -364,9 +349,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
         let issue_refs: Vec<&Issue> = issues.iter().collect();
         let resolution = crate::graph::hierarchy::resolve_hierarchy(&issue_refs, &config)?;
 
-        // When scoped to a root, keep the root plus its transitive dependency
-        // closure (the DAG subtree it contains). Resolution itself stays
-        // repository-wide; only the listed node set is filtered.
         let root_id = root.cloned();
         let scope: Option<std::collections::HashSet<IssueId>> = root_id.as_ref().map(|root_id| {
             let graph = DependencyGraph::new(&issue_refs);
@@ -419,7 +401,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
     /// let (repo, storage, taxonomy) = setup_test_repo_with_taxonomy().unwrap();
     /// let layout = discover_repository_layout(repo.path(), repo.path().join(".jit")).unwrap();
     /// let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();
-    /// // An epic that contains nothing, plus a task that claims to belong to it.
     /// let container_type = taxonomy.type_at_level(2);
     /// let leaf_type = taxonomy.type_at_level(4);
     /// let membership_namespace = taxonomy
@@ -450,7 +431,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
     }
 }
 
-/// Count unique dependencies by state.
 pub fn compute_dependency_summary(
     tree: &[DependencyOccurrence],
 ) -> crate::commands::DependencySummary {
@@ -534,7 +514,6 @@ mod tests {
 
     #[test]
     fn test_compute_dependency_summary_deduplicates_shared_ids() {
-        // Same ID appearing as both a direct and nested dep should count once.
         let mut child = make_node(
             &crate::test_utils::issue_id(0x315a_50d0_9915_3228_5331_aff3_5bd5_5d8a),
             State::Done,
