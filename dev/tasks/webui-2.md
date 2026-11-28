@@ -255,13 +255,13 @@ cannot be mistaken for an engine address. The engine's sugar form
 
 | Thing | Address | Example |
 |---|---|---|
-| Issue | `<id>` | `e4849f07` |
-| Declared item | the engine's item address, unchanged | `@/issue/e4849f07/requirement/REQ-01`, `@/inv/dag-acyclic` |
-| Built-in field | `<id>/field/<name>` | `e4849f07/field/description` |
-| Description section | `<id>/section/<heading-slug>` | `e4849f07/section/success-criteria` |
-| Gate status on an issue | `<id>/gate/<key>` | `e4849f07/gate/cargo-ci` |
-| Artifact | `<id>/doc/<path>` | `e4849f07/doc/results/curve_1_2_16qam.csv` |
-| Part of an artifact | artifact address, `#`, fragment | `e4849f07/doc/results/curve_1_2_16qam.csv#row-6` |
+| Issue | `<id>` | `1fd8b9a4` |
+| Declared item | the engine's item address, unchanged | `@/issue/1fd8b9a4/requirement/REQ-01`, `@/inv/dag-acyclic` |
+| Built-in field | `<id>/field/<name>` | `1fd8b9a4/field/description` |
+| Description section | `<id>/section/<heading-slug>` | `1fd8b9a4/section/success-criteria` |
+| Gate status on an issue | `<id>/gate/<key>` | `1fd8b9a4/gate/cargo-ci` |
+| Artifact | `<id>/doc/<path>` | `1fd8b9a4/doc/results/curve_1_2_16qam.csv` |
+| Part of an artifact | artifact address, `#`, fragment | `1fd8b9a4/doc/results/curve_1_2_16qam.csv#row-6` |
 
 - A field name is a key of `jit issue show <id> --json`.
 - An artifact's `<path>` is its path under the issue's document directory. A
@@ -269,7 +269,7 @@ cannot be mistaken for an engine address. The engine's sugar form
   `doc/` is the path, slashes included. An owned file and a linked file with
   the same path clash, and the UI reports it.
 - The file stem is an accepted input alias when exactly one artifact of the
-  issue has it: `e4849f07/doc/curve_1_2_16qam`. The UI always copies the full
+  issue has it: `1fd8b9a4/doc/curve_1_2_16qam`. The UI always copies the full
   path.
 - The viewer defines fragments only for formats it renders itself: `#row-6` in
   a table, `#<heading-slug>` in markdown, `#L10-L20` in text and code. Each
@@ -302,7 +302,7 @@ its seed.
 - The control copies the address alone. For a declared item it copies the
   engine's canonical form.
 - URLs use reserved prefixes: `/issue/<address>` for an issue or a part of it
-  (`/issue/e4849f07/doc/results/curve_1_2_16qam.csv#row-6`), `/item/<address>`
+  (`/issue/1fd8b9a4/doc/results/curve_1_2_16qam.csv#row-6`), `/item/<address>`
   for a declared item, and `/view/...` for views. Pasting an address into the
   search box opens it.
 - Views (a timeline range, a container's time view, a graph scope) have URLs
