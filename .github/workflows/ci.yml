@@ -376,7 +376,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '20'
+          node-version: '22'
           # Note: cache disabled for act compatibility
           # Real GitHub Actions will still benefit from npm's own cache
       
@@ -395,6 +395,10 @@ jobs:
       - name: Build for production
         working-directory: web
         run: npm run build
+
+      - name: Check the size budget
+        working-directory: web
+        run: npm run budget
 
   # Security audit moved to separate weekly workflow (security-audit.yml)
   # This reduces CI time by ~2 minutes per run

@@ -5,8 +5,8 @@ set -euo pipefail
 #
 # `cargo install --path` for crates/jit and crates/server, resolved relative to
 # this script rather than the caller's working directory, so it works from
-# anywhere inside the repository. `jit-server` embeds `web/dist/` as compiled;
-# build the web UI first when the bundle should be current.
+# anywhere inside the repository. The web UI is built first, because
+# `jit-server` embeds `web/dist/` as compiled; that step needs npm.
 #
 # Usage:
 #   scripts/install-jit.sh [extra cargo install args]
@@ -16,6 +16,9 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
+
+command -v npm >/dev/null || { echo "install-jit: npm is required to build the web UI" >&2; exit 1; }
+(cd "$repo_root/web" && npm ci && npm run build)
 
 cargo install --path "$repo_root/crates/jit" "$@"
 cargo install --path "$repo_root/crates/server" "$@"

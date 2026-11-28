@@ -454,15 +454,15 @@ exclude = []
 [[gates]]
 version = 1
 key = "npm-ci"
-title = "NPM CI (test + lint + build)"
-description = "Web workspace checks: vitest suite, ESLint, and production build all clean. Web-side equivalent of cargo-ci. Scoped to web/."
+title = "NPM CI (test + lint + build + budget)"
+description = "Web workspace checks: node test suite, Biome lint and type checks, production build, and size budget all clean. Web-side equivalent of cargo-ci. Scoped to web/."
 stage = "postcheck"
 mode = "auto"
 priority = 100
 
 [gates.checker]
 type = "exec"
-command = "cd web && npm test -- --run && npm run lint && npm run build"
+command = "cd web && npm ci && npm test && npm run lint && npm run build && npm run budget"
 timeout_seconds = 600
 pass_context = false
 
