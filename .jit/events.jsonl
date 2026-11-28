@@ -28074,3 +28074,7 @@
 {"fields":["dependencies"],"id":"8ed551a8-452e-4e48-85f2-c90bc4d94ae0","issue_id":"0735879a-ed40-450e-9959-5cfe80653745","timestamp":"2026-11-28T01:32:56.371958015Z","type":"issue_updated","updated_by":"dependency-add"}
 {"from":"ready","id":"b5142324-b906-456c-a024-e93cab0d2f92","issue_id":"b14a4956-ca7f-4112-b206-458e97e01580","timestamp":"2026-11-28T01:32:56.485073794Z","to":"backlog","type":"issue_state_changed"}
 {"id":"ed072754-c7b0-41bd-8eff-c9c42f248a6e","paths":["docs/reference/rules-and-gates.md"],"timestamp":"2026-11-28T02:24:33.258135365Z","type":"files_published"}
+{"gate_key":"jit-validate","id":"49ba4761-3014-4afd-a8cc-10057a0d86f5","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T02:34:09.372793997Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"docs-mechanical","id":"46df779e-e7fd-462a-8dcc-7782a8a11c73","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T02:34:10.618562539Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"npm-ci","id":"1de53560-4a80-4256-a69f-b39ae1b13a9c","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T02:34:12.768098305Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"4214ea28-85df-41d6-bae6-354575e13987","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T02:35:19.618524077Z","type":"gate_passed","updated_by":"auto:executor"}

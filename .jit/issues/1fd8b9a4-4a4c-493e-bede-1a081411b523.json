@@ -17,10 +17,28 @@
     "security-review"
   ],
   "gates_status": {
-    "npm-ci": {
-      "run_id": "89510623-07be-4c7e-a286-1977ca3159fa",
+    "cargo-ci": {
+      "run_id": "e272b574-3042-4e83-9c24-3477586472ac",
       "status": "passed",
-      "updated_at": "2026-11-28T00:16:47.632691691Z",
+      "updated_at": "2026-11-28T02:35:19.618524077Z",
+      "updated_by": "auto:executor"
+    },
+    "docs-mechanical": {
+      "run_id": "ba9f3e1e-2d3d-4d7d-b9d0-17347415ce67",
+      "status": "passed",
+      "updated_at": "2026-11-28T02:34:10.618562539Z",
+      "updated_by": "auto:executor"
+    },
+    "jit-validate": {
+      "run_id": "18d67548-b7f9-42ed-801c-cf8f7ccf4114",
+      "status": "passed",
+      "updated_at": "2026-11-28T02:34:09.372793997Z",
+      "updated_by": "auto:executor"
+    },
+    "npm-ci": {
+      "run_id": "a9ccf80e-243a-4551-a042-8613d18679ed",
+      "status": "passed",
+      "updated_at": "2026-11-28T02:34:12.768098305Z",
       "updated_by": "auto:executor"
     },
     "security-review": {
@@ -39,5 +57,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Replace the React web UI with the Preact web UI",
-  "updated_at": "2026-11-28T00:16:47.632691691Z"
+  "updated_at": "2026-11-28T02:35:19.618524077Z"
 }
