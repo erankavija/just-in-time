@@ -288,7 +288,6 @@ impl ProfileSelection {
         &self.members
     }
 
-    /// Every member's composition input, in closure order.
     pub(super) fn application_inputs(&self) -> Vec<ProfileApplicationInput> {
         self.members
             .iter()
@@ -953,10 +952,6 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         }
     }
 
-    /// Capture and close the complete selection once. A retry restarts from a
-    /// fresh session image; no member of the selection is published until
-    /// the final aggregate plan reaches `session.apply`.
-    ///
     /// `mode` decides what a decision that cannot be published does here. A
     /// publication and its rehearsal refuse it, final validation included, and
     /// the difference report alone carries it through.
@@ -1310,10 +1305,6 @@ fn is_unreadable_location(error: &anyhow::Error) -> bool {
         })
 }
 
-/// A package directory is repository material an adopter reads and commits, so
-/// the separate data root and anything outside the repository are refused —
-/// the same rule [`package_origin`] applies to the directory a package's bytes
-/// were read from, applied here to a directory the caller only named.
 /// Resolution goes through the shared export classifier, so a relative path
 /// means what the invoking shell means by it.
 fn worktree_directory(
@@ -1912,9 +1903,6 @@ mod tests {
             .unwrap()
             .retain(|rule| rule["assert"].get("type-hierarchy").is_none());
         fs::write(&rules_path, rules.to_string()).unwrap();
-        // The workflow package and the package it depends on, side by side
-        // inside the worktree, which is where a declared dependency is
-        // looked for.
         shipped_package_in(temp.path(), "jit-default");
         let workflow = shipped_package_in(temp.path(), "jit-dogfood");
 
@@ -3721,8 +3709,6 @@ template = true
     // before anything is published.
     // =======================================================================
 
-    /// A package publishing one file per named target, authored so a case can
-    /// state exactly how many targets a selection decides.
     fn package_publishing_each(
         temp: &TempDir,
         relative: &str,
@@ -4187,8 +4173,6 @@ template = true
         );
     }
 
-    /// A root package depending on one sibling, selected by its directory,
-    /// with the size of the closure that selector reaches.
     fn dependent_selection(
         temp: &TempDir,
         executor: &CommandExecutor<JsonFileStorage>,
