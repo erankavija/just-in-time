@@ -1,4 +1,8 @@
-//! Pure queries and indexed views over issue collections, independent of storage and CLI orchestration.
+//! Pure query operations on issue collections.
+//!
+//! This module provides domain-level query functions that operate on slices of issues
+//! without requiring storage access. These are pure functions that can be used
+//! independently of the CLI orchestration layer.
 
 use crate::domain::identity::GateKey;
 use crate::domain::identity::IssueId;
@@ -71,7 +75,10 @@ pub fn query_available(issues: &[Issue], filter: AvailableFilter<'_>) -> Vec<Iss
     matches
 }
 
-/// Index issues by id for dependency checks.
+/// Build a HashMap of issue ID to issue reference for dependency resolution.
+///
+/// This is a common pattern used throughout query and validation code to enable
+/// efficient lookups when checking if issues are blocked by dependencies.
 pub fn build_issue_map(issues: &[Issue]) -> HashMap<IssueId, &Issue> {
     issues.iter().map(|i| (i.id.clone(), i)).collect()
 }
@@ -456,7 +463,7 @@ impl<'a> IssueView<'a> {
         self.index.get(id)
     }
 
-    /// See [`IssueIndex::issues`] for the record order.
+    /// Every issue: the capture's in its order, then the added ones.
     pub fn issues(&self) -> impl Iterator<Item = &'a Issue> + 'a {
         self.index.issues()
     }
@@ -921,14 +928,70 @@ pub fn count_by_state(issues: &[Issue]) -> Vec<(State, usize)> {
         .collect()
 }
 
-/// Compute membership for `jit validate --scope`: the container and its dependency
-/// closure, including a reached breakdown node but not that node's dependencies.
-/// A missing container yields its id; `None` for `breakdown_type` means no boundary.
+/// Compute the bracket-scope membership for `jit validate --scope <container>`:
+/// the container's transitive dependency closure, **including** any breakdown
+/// boundary node `B` reached, but **bounded** so the walk does not descend
+/// through `B` into its dependencies (`P` / upstream). The container id itself is
+/// always a member.
 ///
-/// The caller supplies the configured breakdown type from the applicable graph
-/// template, keeping the generated label domain-agnostic (@/inv/domain-agnostic).
-/// This scope selects issues for `when` rules (D14); coverage's `child-type-exclude`
-/// controls only candidate traversal.
+/// The breakdown boundary type is supplied by the caller, not baked in: `B` is
+/// the node carrying `type:<breakdown_type>`, where `breakdown_type` is the
+/// caller's configured breakdown-node type (e.g. `"breakdown"`, or any custom
+/// name) — derived by the caller from the applicable graph template's breakdown
+/// node. The label string is built at runtime from that name, so the engine stays
+/// domain-agnostic.
+///
+/// When `breakdown_type` is `None` — i.e. no applicable graph template, so the
+/// container is not bracketed — there is no breakdown boundary: the walk is the
+/// full transitive dependency closure of the container, with no halt.
+///
+/// This is a pure graph walk over dependency edges (no I/O), resolving each id
+/// through `resolve`: a walk from the
+/// container that adds each dependency it reaches and continues descending,
+/// except that (when a boundary type is configured) it never enqueues the
+/// dependencies OF a boundary node — so `B` is collected as the boundary but
+/// everything strictly upstream of it is excluded. The container is matched by
+/// its full id (the caller resolves partial ids before calling). A missing
+/// container yields just that id.
+///
+/// Membership here decides whose `when` rules are evaluated (D14); it is
+/// independent of `child-type-exclude`, which governs only the coverage rule's
+/// candidate traversal.
+///
+/// # Examples
+///
+/// ```rust
+/// use jit::domain::queries::bracket_scope_ids;
+/// use jit::domain::Issue;
+/// use jit::test_utils::issue_id;
+///
+/// // A spine `C -> I -> B -> P`: container, an impl task, a breakdown node,
+/// // and the plan upstream of the breakdown. Edges point dependent -> dependency.
+/// let mut c = Issue::draft(issue_id(1), "container".to_string(), String::new());
+/// c.labels = vec!["type:epic".to_string()];
+/// c.dependencies = vec![issue_id(2)];
+///
+/// let mut i = Issue::draft(issue_id(2), "impl".to_string(), String::new());
+/// i.dependencies = vec![issue_id(3)];
+///
+/// let mut b = Issue::draft(issue_id(3), "breakdown".to_string(), String::new());
+/// b.labels = vec!["type:breakdown".to_string()];
+/// b.dependencies = vec![issue_id(4)];
+///
+/// let p = Issue::draft(issue_id(4), "plan".to_string(), String::new());
+///
+/// let issues = jit::domain::queries::IndexedIssues::new(vec![c, i, b, p]);
+/// let resolve = |id: &_| issues.get(id);
+///
+/// // The walk halts AT the breakdown node: C, I and B are in scope, P is not.
+/// let ids = bracket_scope_ids(&issue_id(1), resolve, Some("breakdown"));
+/// assert!(ids.contains(&issue_id(1)) && ids.contains(&issue_id(2)) && ids.contains(&issue_id(3)));
+/// assert!(!ids.contains(&issue_id(4)));
+///
+/// // With no configured boundary the walk descends the full closure.
+/// let full = bracket_scope_ids(&issue_id(1), resolve, None);
+/// assert!(full.contains(&issue_id(4)));
+/// ```
 pub fn bracket_scope_ids<'a>(
     container_id: &IssueId,
     resolve: impl Fn(&IssueId) -> Option<&'a Issue>,

@@ -1,5 +1,34 @@
-//! Evaluates matching local rules for issue writes, parsing the body only when
-//! needed. The command layer applies strictness and handles forced-write logging.
+//! Local rule evaluation for the write path (create / update / batch).
+//!
+//! This module composes the existing pure pieces into the single capability the
+//! write path needs (DR §7.5, plan step 5 "local"):
+//!
+//! 1. project the [`Issue`] into the canonical
+//!    [`Projection`] (cheap selector fields only);
+//! 2. select the [`RuleScope::Local`] rules whose selector matches the issue —
+//!    graph-scope rules are SKIPPED entirely on write (DR §7.4);
+//! 3. lazily add the parsed `sections` view to the projection ONLY when a
+//!    matching rule actually needs body content (a `require-section` shorthand,
+//!    or a raw schema that references `sections`) — a write with no body rule
+//!    never parses the Markdown description (perf, DR §6.1);
+//! 4. obtain each rule's JSON Schema (raw [`Assertion::JsonSchema`] uses its
+//!    schema directly; the shorthand kinds are lowered via
+//!    [`desugar`]) and validate the
+//!    projection through a
+//!    [`SchemaEngine`], collecting
+//!    [`Finding`]s carrying the rule's severity.
+//!
+//! [`evaluate_local`] owns an engine; [`evaluate_local_with_engine`] shares a
+//! caller's engine across issues in a report.
+//!
+//! # Enforcement helpers
+//!
+//! [`LocalEvaluation`] bundles the findings with the convenience predicates the
+//! write path uses to decide whether to block ([`LocalEvaluation::blocking_rules`])
+//! and which warnings to surface ([`LocalEvaluation::warnings`]). Blocking
+//! semantics (an `error` finding from an `enforce=true` rule blocks unless
+//! `--force`, in which case a bypass event is logged) live in the command layer
+//! so this module stays free of I/O.
 
 use crate::declarations::rules::{Assertion, Rule, RuleScope, RuleSet, Severity};
 use crate::document::{content_parser_for, ContentParserError};
@@ -29,8 +58,13 @@ pub enum LocalEvalError {
     ContentParser(#[from] ContentParserError),
 }
 
-/// The command layer applies the configured [`Strictness`] to decide which
-/// findings block writes. Construct with [`evaluate_local`].
+/// The outcome of evaluating an issue against the local rules.
+///
+/// Carries every [`Finding`] produced (across all matching local rules) plus the
+/// `enforce` flag of each rule, so the command layer can decide which findings
+/// block a write. The block/allow decision is modulated by the evaluation's
+/// [`Strictness`] level (defaulting to [`Strictness::DEFAULT`]); set the repository's level with [`LocalEvaluation::with_strictness`].
+/// Construct via [`evaluate_local`].
 #[derive(Debug, Clone, Default)]
 pub struct LocalEvaluation {
     findings: Vec<EnforcedFinding>,
@@ -47,9 +81,10 @@ impl LocalEvaluation {
     /// Apply the repository's [`Strictness`] level to this evaluation, returning
     /// it for chaining.
     ///
-    /// It changes only the block/allow decision, never the findings:
-    /// [`Strictness::Loose`] blocks enforced errors, [`Strictness::Strict`] blocks
-    /// every violation, and [`Strictness::Permissive`] blocks none.
+    /// Strictness modulates ONLY the block/allow decision ([`blocking_rules`],
+    /// [`is_blocking`], [`warnings`], [`rejection_message`]); it never alters the
+    /// findings themselves. [`Strictness::Loose`] blocks on enforced errors
+    /// alone.
     ///
     /// [`blocking_rules`]: LocalEvaluation::blocking_rules
     /// [`is_blocking`]: LocalEvaluation::is_blocking
@@ -66,17 +101,28 @@ impl LocalEvaluation {
             .blocks(finding.enforce, finding.finding.severity)
     }
 
-    /// Findings in rule order.
+    /// Every finding produced, in rule order.
     pub fn findings(&self) -> Vec<&Finding> {
         self.findings.iter().map(|f| &f.finding).collect()
     }
 
-    /// Whether any finding blocks under this evaluation's strictness.
+    /// Returns whether any finding blocks a non-forced write under this
+    /// evaluation's [`Strictness`] level (loose: an enforced error; strict: any
+    /// violation; permissive: none).
     pub fn is_blocking(&self) -> bool {
         !self.blocking_rules().is_empty()
     }
 
-    /// Distinct blocking rule names, in first-seen order.
+    /// The distinct names of rules whose findings block a write under this
+    /// evaluation's [`Strictness`] level, in first-seen order. Empty when nothing
+    /// blocks.
+    ///
+    /// Under [`Strictness::Loose`] this is exactly the `enforce`
+    /// rules with `error` findings; [`Strictness::Strict`] widens it to every
+    /// violating rule, and [`Strictness::Permissive`] empties it.
+    ///
+    /// This drives both the rejection message (which rules failed) and, on a
+    /// `--force` write, the per-rule bypass events to log.
     pub fn blocking_rules(&self) -> Vec<String> {
         self.findings
             .iter()
@@ -89,7 +135,12 @@ impl LocalEvaluation {
             })
     }
 
-    /// Findings that do not block; [`Severity::Off`] findings are omitted.
+    /// The findings that do NOT block the write under this evaluation's
+    /// [`Strictness`] level, so callers can surface them without rejecting.
+    ///
+    /// The partition tracks strictness: under [`Strictness::Permissive`] every
+    /// violation is a warning; under [`Strictness::Strict`] a blocking finding is
+    /// not also surfaced here.
     pub fn warnings(&self) -> Vec<&Finding> {
         self.findings
             .iter()
@@ -99,8 +150,10 @@ impl LocalEvaluation {
             .collect()
     }
 
-    /// A rejection message listing blocking rules and findings, or `None` if
-    /// nothing blocks.
+    /// A single rejection message listing the blocking rules and their findings.
+    ///
+    /// Returns `None` when nothing blocks. Used by the write path to build the
+    /// error surfaced when an `enforce` rule fails and `--force` was not passed.
     pub fn rejection_message(&self) -> Option<String> {
         let blocking: Vec<&EnforcedFinding> = self
             .findings
@@ -166,8 +219,7 @@ pub fn evaluate_local(
     evaluate_local_with_engine(issue, rules, repo_default_format, &SchemaEngine::new())
 }
 
-/// Evaluate local rules using the caller's schema cache; semantics match
-/// [`evaluate_local`].
+/// Evaluate local rules using the caller's compiled-schema cache.
 pub fn evaluate_local_with_engine(
     issue: &Issue,
     rules: &RuleSet,
@@ -204,7 +256,10 @@ pub fn evaluate_local_with_engine(
         }
     }
 
-    // Resolve schemas first to decide whether a matching rule needs parsed body content.
+    // Resolve each rule's schema up front (desugar shorthand). This also lets us
+    // detect whether ANY matching rule needs the parsed body before we decide to
+    // parse the description (laziness, DR §6.1). Rules with no evaluable schema
+    // (checker-command) are handled above.
     let resolved: Vec<(&Rule, serde_json::Value)> = local_rules
         .iter()
         .filter_map(|&rule| rule_schema(rule).map(|schema| (rule, schema)))
@@ -267,21 +322,31 @@ fn rule_schema(rule: &Rule) -> Option<serde_json::Value> {
 /// Whether a resolved schema references the projection's `sections` view and so
 /// requires the description to be parsed before validation.
 ///
-/// Matching is conservative: it may parse unnecessarily, but will not skip a
-/// needed parse. Desugared `require-section` schemas always trigger parsing.
+/// Checks for the literal `sections` property name anywhere in the schema. This
+/// is conservative: a schema that merely mentions the word would parse the body
+/// needlessly, but it never SKIPS a needed parse (correctness over a marginal
+/// perf win). The desugared `require-section` schema always carries `sections`,
+/// so section rules always trigger the parse.
 fn schema_needs_sections(schema: &serde_json::Value) -> bool {
     fn walk(value: &serde_json::Value) -> bool {
         match value {
             serde_json::Value::Object(map) => map.iter().any(|(key, child)| {
                 key == "sections"
-                    // Regex-based matching can target `sections` without naming it.
+                    // Regex-based property matching can target `sections`
+                    // without the literal ever appearing. Conservatively treat
+                    // its presence as a body need (over-parsing is a tiny cost;
+                    // missing it would silently validate a body-less projection).
                     || key == "patternProperties"
                     || key == "propertyNames"
                     || walk(child)
             }),
             serde_json::Value::Array(items) => items.iter().any(walk),
-            // String constraints such as `required` and `const` can reference
-            // `sections` without using it as an object key.
+            // A raw schema can reference the body without `sections` ever being
+            // an object key — e.g. `"required": ["sections"]` or
+            // `"const": "sections"`. Treat any string occurrence as a body need
+            // too: over-parsing the body is merely a tiny cost, whereas missing
+            // it would silently validate against a body-less projection and
+            // falsely reject valid descriptions.
             serde_json::Value::String(s) => s == "sections",
             _ => false,
         }

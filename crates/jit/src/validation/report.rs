@@ -677,7 +677,11 @@ mod tests {
     use crate::declarations::rules::{RuleScope, Severity};
     use crate::validation::engine::Finding;
 
-    /// Keep the serialized severity token stable on the wire.
+    // --- ReportedFinding JSON byte-identical round-trip ----------------------
+
+    /// Serialized `severity` MUST be the snake_case token, not the enum variant
+    /// name. This test locks the JSON output so the refactoring cannot silently
+    /// change the wire format.
     #[test]
     fn test_reported_finding_json_severity_is_snake_case_token() {
         let cases: &[(Severity, &str)] = &[

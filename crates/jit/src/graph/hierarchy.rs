@@ -1,5 +1,146 @@
-//! Resolves containment from the dependency DAG; label disagreements are reported by
-//! [`detect_membership_divergences`].
+//! Canonical hierarchy resolution over the dependency DAG.
+//!
+//! # The DAG is authoritative; membership labels are advisory
+//!
+//! Containment in JIT can be read two ways, and they can disagree:
+//!
+//! 1. **The dependency DAG** — a container issue *depends on* the work it
+//!    contains (an epic depends on its stories/tasks, a milestone on its epics).
+//!    Following a container's outgoing dependency edges into more-tactical nodes
+//!    yields its contents.
+//! 2. **Membership labels** — an advisory grouping tag (`epic:auth`,
+//!    `milestone:v1.0`) an issue carries to say "I belong to this group".
+//!
+//! This module resolves hierarchy **exclusively from the dependency DAG**. The
+//! dependency graph is the single source of truth for parent, children, cluster,
+//! and rank; membership labels are never consulted here. Where a label claims a
+//! membership the DAG does not back, that disagreement is *reported* (see
+//! [`detect_membership_divergences`]) rather than silently reconciled — the label
+//! does not change the resolved hierarchy.
+//!
+//! The core library holds the one canonical resolver; the CLI, the web UI, and
+//! exports all project its result.
+//!
+//! # Resolution is defined on the transitively-reduced graph
+//!
+//! [`resolve_hierarchy`] reduces the input edge set before resolving, so every
+//! resolved fact is a function of the **reachability relation** alone. Two edge
+//! sets with the same reachability, a graph and any transitively-redundant
+//! superset of it, resolve identically. This decouples resolution from edge
+//! hygiene: `jit dep add` removes the redundancy its edges cause and
+//! `jit validate --fix` removes any other redundant edge in storage, and whether
+//! either has run yet cannot move a node's parent.
+//!
+//! The reduction is internal. A caller's stored `dependencies` are read, never
+//! rewritten.
+//!
+//! # What "container" means
+//!
+//! Container-ness comes from the configured [type hierarchy
+//! levels](crate::domain::type_taxonomy::HierarchyConfig), never from label namespaces
+//! (@/inv/domain-agnostic). A type is a **container** iff its level is strictly
+//! less than the deepest (leaf) configured level. Under a declared
+//! `milestone=1, epic=2, story=3, task=4`, the leaf level is `4`, so
+//! `milestone`, `epic`, and `story` are containers and `task` is a leaf. Nodes
+//! whose type is unknown to the config (or that carry no `type:` label) have no
+//! level and are treated as leaves, so a repository declaring no hierarchy
+//! resolves every node as a leaf with no container.
+//!
+//! # Resolution rules
+//!
+//! For every node the resolver produces a [`NodeHierarchy`]:
+//!
+//! - **parent** — the *nearest dominating container*: among all containers whose
+//!   dependency closure includes the node, the one that most directly contains
+//!   it. Containment descends the type hierarchy — a container contains only
+//!   nodes at a strictly deeper level (plus level-less leaves), so a dependency
+//!   into a same- or higher-tier node (an epic that depends on a milestone to
+//!   sequence its work after the release) is *not* containment: it bounds the
+//!   closure, and the higher-tier node keeps its own parent rather than nesting
+//!   under the depender. Directness is read off the reduced graph, where a
+//!   **direct** edge is an
+//!   irreducible one: the container reaches the node by no other route. Such an
+//!   edge outranks a container that reaches the node through intermediate nodes,
+//!   so a task stays under the epic that solely owns it even when a deeper
+//!   container elsewhere reaches it via a cross edge. A redundant direct edge is
+//!   gone by then and confers no claim. Among equally-direct candidates the
+//!   deepest level wins, then the fewest hops from container to node, then the
+//!   lexicographically smallest container id.
+//! - **children** — the inverse of `parent`: the nodes whose resolved parent is
+//!   this node, sorted by id. A node that is a direct dependency of a container
+//!   but resolves to a *nearer* container is that nearer container's child, so
+//!   `parent`/`children` always form a consistent forest.
+//! - **cluster** — the strategic root of the node's parent chain: follow `parent`
+//!   pointers upward to the topmost container. A leaf with no container ancestor
+//!   has no cluster (`None`); a root container is its own cluster.
+//! - **rank** — the longest dependency path length from the node to a sink (a
+//!   node with no in-set dependencies), which the reduction leaves unchanged.
+//!   Sinks have rank `0`. Used as a stable layout depth.
+//!
+//! ## Defined edge cases
+//!
+//! - **Root nodes** (no container ancestor): `parent = None`. A root *container*
+//!   is its own `cluster`; a root *leaf* has `cluster = None` (an orphan).
+//! - **Multi-parent / diamond containment** (two containers both contain a node):
+//!   exactly one is chosen as the canonical `parent` by the deterministic tie
+//!   break above (deepest level, then fewest hops, then smallest id); the node
+//!   appears under only that one container's `children`.
+//! - **Cyclic input** has no hierarchy: resolution fails with the cycle the
+//!   detector reports.
+//! - **Rejected / archived containers**: resolution is purely structural and
+//!   does **not** consult issue state. A rejected or archived container still
+//!   contains its DAG descendants; consumers that want to hide such subtrees
+//!   filter by state themselves.
+//!
+//! ## Deliberate divergence from the web UI's clustering
+//!
+//! The web UI, for display, clusters on the declared strategic type with the
+//! greatest level among the types present in the graph, so more strategic types
+//! stay visible nodes rather than containers. The canonical core instead treats
+//! **every** non-leaf level as a container, so a node clusters to the strategic
+//! root of its parent chain. The DAG-authoritative rule wins; the UI's choice is
+//! a presentation concern layered on top.
+//!
+//! # Examples
+//!
+//! ```
+//! use jit::domain::Issue;
+//! use jit::graph::hierarchy::resolve_hierarchy;
+//! use jit::test_utils::issue_id;
+//! use jit::domain::type_taxonomy::HierarchyConfig;
+//!
+//! // milestone → epic → task (each container depends on what it contains)
+//! let mut milestone = Issue::draft(issue_id(56), "Release".into(), String::new());
+//! milestone.labels = vec!["type:milestone".into()];
+//! let mut epic = Issue::draft(issue_id(57), "Auth".into(), String::new());
+//! epic.labels = vec!["type:epic".into()];
+//! let mut task = Issue::draft(issue_id(58), "Login".into(), String::new());
+//! task.labels = vec!["type:task".into()];
+//!
+//! milestone.dependencies = vec![epic.id.clone()];
+//! epic.dependencies = vec![task.id.clone()];
+//!
+//! // Whatever `[type_hierarchy]` declares; here three levels.
+//! let config = HierarchyConfig::new(
+//!     std::collections::HashMap::from([
+//!         ("milestone".to_string(), 1),
+//!         ("epic".to_string(), 2),
+//!         ("task".to_string(), 3),
+//!     ]),
+//!     std::collections::HashMap::new(),
+//! )
+//! .unwrap();
+//! let nodes = [&milestone, &epic, &task];
+//! let resolution = resolve_hierarchy(&nodes, &config).unwrap();
+//!
+//! // The task's nearest container is the epic, not the milestone.
+//! assert_eq!(resolution.parent(&task.id), Some(&epic.id));
+//! assert_eq!(resolution.parent(&epic.id), Some(&milestone.id));
+//! assert_eq!(resolution.parent(&milestone.id), None);
+//!
+//! // The whole chain clusters to the strategic root (the milestone).
+//! assert_eq!(resolution.cluster(&task.id), Some(&milestone.id));
+//! ```
 
 use crate::domain::identity::IssueId;
 use crate::domain::type_taxonomy::HierarchyConfig;
@@ -25,8 +166,13 @@ impl HierarchyNode for crate::domain::Issue {
 
 /// The resolved hierarchy facts for one node.
 ///
-/// The single serialization path for node hierarchy facts; `graph tree` and
-/// server `GET /graph` flatten these fields. Missing nodes default to root orphan sinks.
+/// See the [module docs](self) for how each field is derived from the DAG.
+///
+/// This type is the **single serialization path** for resolved hierarchy: every
+/// surface that publishes a node's parent/children/cluster/rank flattens this
+/// struct into its own node shape (`graph tree` and the server's `GET /graph`), so the four fields cannot drift
+/// apart. [`Default`] is the resolution of a node absent from the input: a root
+/// orphan sink.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeHierarchy<Id = IssueId> {
     /// The nearest dominating container's id, or `None` for a root node.
@@ -53,7 +199,10 @@ impl<Id> Default for NodeHierarchy<Id> {
     }
 }
 
-/// Every input node, including roots and orphans, has an entry keyed by id.
+/// The resolved hierarchy for a whole set of nodes.
+///
+/// Every input node has an entry (roots and orphans included). Look facts up by
+/// id through the accessors; the map is keyed by node id.
 #[derive(Debug, Clone)]
 pub struct HierarchyResolution<'a, T: HierarchyNode> {
     nodes: HashMap<T::Id, NodeHierarchy<T::Id>>,
@@ -70,7 +219,7 @@ impl<T: HierarchyNode> Default for HierarchyResolution<'_, T> {
 }
 
 impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
-    /// The facts for an input node, or `None` if `id` is absent.
+    /// The full [`NodeHierarchy`] for `id`, if the node was in the input.
     pub fn get(&self, id: &T::Id) -> Option<&NodeHierarchy<T::Id>> {
         self.nodes.get(id)
     }
@@ -112,8 +261,9 @@ impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
         self.nodes.is_empty()
     }
 
-    /// The subtree rooted at `root`, including `root` itself and all resolved
-    /// descendants at any depth.
+    /// The DAG-authoritative containment membership of `root`: `root` itself
+    /// plus every node reachable by descending resolved [`children`](Self::children)
+    /// edges (its whole subtree, at any depth).
     ///
     /// This is containment membership, not the raw dependency closure: it
     /// follows the resolved parent/child relation, so a dependency that points
@@ -143,19 +293,11 @@ impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
 
 /// Resolve the canonical hierarchy for `nodes` using the dependency DAG.
 ///
-/// Edges are transitively reduced internally, so results depend only on node ids,
-/// reachability, and configured type levels; input dependencies are unchanged.
-/// Membership labels and issue state do not affect resolution.
-///
-/// A configured type is a container when its level is below the deepest level;
-/// unknown and untyped nodes are leaves (@/inv/domain-agnostic). Traversal follows
-/// reduced edges only to strictly deeper nodes or level-less leaves; same- or
-/// higher-tier dependencies are sequencing edges and stop containment traversal.
-/// Parents prefer an irreducible direct edge, then a deeper level, fewer hops,
-/// and the lexicographically smaller id. Children invert parents and sort by id;
-/// cluster is the topmost container ancestor, or `None`, and rank is the longest
-/// dependency path to an in-set sink (sink rank `0`). A root container is its own
-/// cluster.
+/// The input edge set is transitively reduced first, so the result depends only
+/// on the node ids, the *reachability relation* their edges induce, and their
+/// configured type levels. Pure and deterministic; membership labels are not
+/// consulted and the input is left untouched. See the [module docs](self) for the
+/// resolution rules and edge-case semantics.
 ///
 /// # Errors
 ///
@@ -177,7 +319,11 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
             .and_then(|n| n.type_name())
             .and_then(|t| config.get_level(t))
     };
-    // Returning a level only for containers avoids a second lookup in the loop.
+    // The container level of `id`, i.e. `Some(level)` only when the node is a
+    // container (its level is strictly above a leaf). Returning the level and the
+    // container-ness together lets the loop below extract the level with no
+    // fallible re-lookup — the "container has a level" fact is proven by the
+    // `Some` rather than asserted with a panic.
     let container_level = |id: &T::Id| -> Option<u8> {
         match (level_of(id), leaf_level) {
             (Some(l), Some(max)) if l < max => Some(l),
@@ -282,7 +428,12 @@ fn is_better_parent<Id: Ord>(a: (u8, u32, &Id), b: (u8, u32, &Id)) -> bool {
     (a.1 == 1, a.0, Reverse(a.1), Reverse(a.2)) > (b.1 == 1, b.0, Reverse(b.1), Reverse(b.2))
 }
 
-/// A membership label that claims DAG containment the issue does not have.
+/// A membership label whose claim the dependency DAG does not back.
+///
+/// Produced by [`detect_membership_divergences`]. The issue carries a membership
+/// label `namespace:value`, and a container that owns that label exists, but the
+/// issue is **not** in that container's dependency closure — so the label says
+/// "member" while the authoritative DAG says "not a member".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MembershipDivergence {
     /// The id of the issue carrying the unsupported membership label.
@@ -295,14 +446,22 @@ pub struct MembershipDivergence {
     pub value: String,
 }
 
-/// Find unsupported membership claims (see [`MembershipDivergence`]).
+/// Report membership labels that disagree with DAG-resolved containment.
 ///
-/// A label's anchor is a container whose type maps to the label namespace and
-/// which carries that label. Issues carrying the label outside every matching
-/// anchor's dependency closure are reported, sorted by `(issue_id, label)`.
+/// For each configured membership namespace (from
+/// [`label_associations`](crate::domain::type_taxonomy::HierarchyConfig::membership_namespaces)),
+/// the *anchor* of a label `ns:val` is the container issue whose type maps to
+/// `ns` and that carries `ns:val` (e.g. the `type:epic` issue labeled
+/// `epic:auth`). An issue that carries `ns:val` but does not sit in any such
+/// anchor's dependency closure is reported as a divergence.
 ///
-/// A DAG descendant may omit the advisory label. Labels without an anchor are
-/// left to membership-reference validation.
+/// Only the label-claims-membership-but-DAG-disagrees direction is flagged. The
+/// reverse (a DAG descendant that does not repeat its container's label) is
+/// **not** a divergence: labels are advisory, and children normally rely on the
+/// DAG rather than re-declaring the label. A label with no anchor at all is left
+/// to the membership-reference validation, not reported here.
+///
+/// The result is sorted by `(issue_id, label)` for deterministic reporting.
 pub fn detect_membership_divergences(
     issues: &[&crate::domain::Issue],
     config: &HierarchyConfig,
@@ -544,7 +703,8 @@ mod tests {
 
     #[test]
     fn test_nearest_container_wins_over_strategic() {
-        // Both containers directly depend on `t`; the deeper one is its parent.
+        // Both the initiative and the objective directly depend on the action; the
+        // NEAREST (deepest level) container — the initiative — is the parent.
         let m = TestNode::typed("m", 1, &["e", "t"]);
         let e = TestNode::typed("e", 2, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
@@ -619,7 +779,11 @@ mod tests {
 
     #[test]
     fn test_cross_tier_sequencing_dep_does_not_reparent_higher_tier() {
-        // m2 → e_late → m1 is cross-tier sequencing; m1 keeps its own child.
+        // A later initiative depends on an objective so its work sequences after that
+        // release ships (m2 → e_late → m1). The dependency is sequencing, not
+        // containment: the objective m1 must stay a root, keep its own child t,
+        // and never nest under the initiative. The initiative itself stays under its own
+        // objective m2.
         let m2 = TestNode::typed("m2", 1, &["e_late"]);
         let e_late = TestNode::typed("e_late", 2, &["m1"]);
         let m1 = TestNode::typed("m1", 1, &["t"]);
@@ -666,7 +830,8 @@ mod tests {
 
     #[test]
     fn test_rejected_container_still_resolves_structurally() {
-        // Issue state must not affect structural resolution.
+        // State is out of scope for resolution: a rejected initiative still contains
+        // its action. Resolution operates on Issues, so build them here.
         let mut initiative = typed_issue("Initiative", 2);
         initiative.state = crate::domain::State::Rejected;
         let action = typed_issue("Action", 4);

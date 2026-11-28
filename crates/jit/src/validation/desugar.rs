@@ -1,4 +1,33 @@
-//! Lowers local shorthand assertions to JSON Schema for the shared validation engine.
+//! Desugar shorthand rule kinds into equivalent JSON Schema (Draft 2020-12).
+//!
+//! The validation engine has exactly one evaluation primitive: a JSON Schema run
+//! against the canonical [`Projection`](crate::domain::projection::Projection) shape (DR §5,
+//! §5.2). The ergonomic shorthand assertion kinds (`require-label`,
+//! `label-value-pattern`, `require-section`, `require-doc-type`) are therefore
+//! NOT a parallel mechanism — they are sugar that lowers to JSON Schema here, so
+//! a single cached validator underlies every local rule.
+//!
+//! This module is **pure**: [`desugar`] is a deterministic function of its
+//! input [`Assertion`] with no I/O. It does not touch the filesystem, compile
+//! schemas, or evaluate anything; it only produces the schema
+//! [`serde_json::Value`] that a downstream task (`local-eval`) will feed to the
+//! [`SchemaEngine`](crate::validation::engine::SchemaEngine).
+//!
+//! # Target shape
+//!
+//! Generated schemas validate against the [`crate::domain::projection::Projection`] contract
+//! (`type`/`state`/`priority`/`labels.<ns>`/`doc_types`/`sections.<slug>.items`).
+//! Each desugaring constrains exactly the slice of that shape its shorthand
+//! addresses and leaves the rest unconstrained (`type: object`), so unrelated
+//! projection fields never trigger spurious findings.
+//!
+//! # Coverage
+//!
+//! Only the four LOCAL shorthand kinds desugar. [`desugar`] returns `None` for
+//! [`Assertion::JsonSchema`] (already a schema), [`Assertion::CheckerCommand`]
+//! (an escape hatch, not schema-expressible), and the graph kinds
+//! ([`Assertion::LabelCoverage`], [`Assertion::LabelReference`],
+//! [`Assertion::DependencyShape`]) which need the whole store and have no schema.
 
 use serde_json::{json, Value};
 
@@ -67,7 +96,8 @@ fn desugar_require_label(label: &str, min: Option<u32>, max: Option<u32>) -> Val
 }
 
 fn label_size_schema(namespace: &str, min: u32, max: Option<u32>) -> Value {
-    // Direct construction avoids a fallible downcast.
+    // Build the array sub-schema directly as a JSON object so no fallible
+    // downcast (and therefore no panic path) is needed in library code.
     let mut obj = serde_json::Map::new();
     obj.insert("type".to_string(), json!("array"));
     if min > 0 {
@@ -95,7 +125,8 @@ fn label_size_schema(namespace: &str, min: u32, max: Option<u32>) -> Value {
 }
 
 fn label_count_schema(namespace: &str, value: &str, min: u32, max: Option<u32>) -> Value {
-    // Use direct construction as in `label_size_schema`.
+    // Build the array sub-schema directly as a JSON object so no fallible
+    // downcast (and therefore no panic path) is needed in library code.
     let mut obj = serde_json::Map::new();
     obj.insert("type".to_string(), json!("array"));
     obj.insert("contains".to_string(), json!({ "const": value }));
@@ -120,7 +151,8 @@ fn label_count_schema(namespace: &str, value: &str, min: u32, max: Option<u32>) 
             }
         }
     });
-    // Apply the same required-property rule as `label_size_schema`.
+    // The value must appear at least once unless `min` was explicitly 0, which
+    // requires the namespace array to exist.
     if min >= 1 {
         schema["properties"]["labels"]["required"] = json!([namespace]);
     }
@@ -172,7 +204,10 @@ fn desugar_require_section(heading: &str) -> Value {
                 "properties": {
                     slug: {
                         "type": "object",
-                        // Preserve the authored heading for findings; JSON Schema ignores annotations.
+                        // Carry the original heading so the message renderer can
+                        // name the section in a finding without a lossy
+                        // de-slugify (CC-4 point 1). It is an annotation keyword:
+                        // jsonschema treats it as a no-op during validation.
                         SECTION_HEADING_ANNOTATION: heading,
                         "required": ["items"],
                         "properties": {
@@ -382,7 +417,10 @@ mod tests {
 
     #[test]
     fn test_require_label_exact_at_prefixed_value_matches_handwritten() {
-        // A colon in this authored item id does not split the value again (jit:7a2bbe4f).
+        // Audit (jit:7a2bbe4f) REQ-01: `desugar_require_label`'s
+        // `label.split_once(':')` stops at the first colon, so a
+        // widened-grammar `@`-prefixed value (itself carrying `/`-delimited
+        // segments) becomes the schema's `const` whole, unsplit any further.
         let desugared = desugar(&Assertion::RequireLabel {
             label: "enforces:@/rule/label-format".to_string(),
             min: None,
