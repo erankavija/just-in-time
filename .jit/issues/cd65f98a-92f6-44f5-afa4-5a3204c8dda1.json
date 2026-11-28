@@ -15,15 +15,15 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "538bfb7e-1504-4801-abfe-797051adde2b",
+      "run_id": "f0fa32c7-530c-414e-aca4-fc5c44eff57a",
       "status": "passed",
-      "updated_at": "2026-11-28T12:45:11.761163961Z",
+      "updated_at": "2026-11-28T13:26:02.824598936Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "18c894bb-3d6b-4fbb-bb04-2ee9a8090e3c",
+      "run_id": "bcb56b5f-2788-42ad-9ecf-ae6a9c374f6d",
       "status": "failed",
-      "updated_at": "2026-11-28T12:51:15.474464585Z",
+      "updated_at": "2026-11-28T13:32:01.573687080Z",
       "updated_by": "auto:executor"
     }
   },
@@ -37,5 +37,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cut non-essential comments in the domain, graph, validation and declaration modules",
-  "updated_at": "2026-11-28T12:51:15.474464585Z"
+  "updated_at": "2026-11-28T13:32:01.573687080Z"
 }
