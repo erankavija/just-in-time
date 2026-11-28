@@ -19,6 +19,12 @@
       "status": "passed",
       "updated_at": "2026-11-28T12:09:14.460120350Z",
       "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "57a7deed-026c-4d00-a59c-241949a138c6",
+      "status": "failed",
+      "updated_at": "2026-11-28T12:13:57.565429288Z",
+      "updated_by": "auto:executor"
     }
   },
   "id": "cd65f98a-92f6-44f5-afa4-5a3204c8dda1",
@@ -31,5 +37,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cut non-essential comments in the domain, graph, validation and declaration modules",
-  "updated_at": "2026-11-28T12:09:14.460120350Z"
+  "updated_at": "2026-11-28T12:13:57.565429288Z"
 }
