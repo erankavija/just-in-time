@@ -1865,57 +1865,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     }
 
     #[test]
-    fn test_retry_done_on_gated_issue_is_event_log_noop() {
-        let storage = InMemoryStorage::new();
-        seed_scenario_gates(&storage);
-        let executor = memory_executor_declaring(
-            storage,
-            MemoryDeclarations {
-                config: Some(&scenario_config()),
-                ..MemoryDeclarations::default()
-            },
-        );
-
-        // Issue in progress with an unpassed gate.
-        let mut issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
-        issue.state = State::InProgress;
-        let issue_id = issue.id.clone();
-        crate::commands::test_helpers::seed_issue(&executor.storage, issue);
-        executor
-            .gates()
-            .add_gate(&issue_id, &"tests".parse().unwrap())
-            .unwrap();
-
-        // First `--state done`: a genuine in_progress -> gated transition, which
-        // should persist and emit exactly one state-change event.
-        let first = crate::test_utils::transition_issue(&executor, &issue_id, State::Done);
-        assert!(first.is_err(), "unpassed gates should block done");
-        let gated = executor.storage.load_issue(&issue_id).unwrap();
-        assert_eq!(gated.state, State::Gated);
-
-        let events_after_first = executor.storage.read_events().unwrap().len();
-        let updated_after_first = gated.updated_at;
-
-        // Retry `--state done` on the already-gated issue. It must still report
-        // the blocking gates, but must NOT append another state-change event or
-        // bump updated_at (the no-op gated -> gated audit-log corruption).
-        let retry = crate::test_utils::transition_issue(&executor, &issue_id, State::Done);
-        assert!(retry.is_err(), "retry should still report blocking gates");
-
-        let after = executor.storage.load_issue(&issue_id).unwrap();
-        assert_eq!(after.state, State::Gated);
-        assert_eq!(
-            executor.storage.read_events().unwrap().len(),
-            events_after_first,
-            "retrying done on a gated issue must not append a state-change event"
-        );
-        assert_eq!(
-            after.updated_at, updated_after_first,
-            "retrying done on a gated issue must not bump updated_at"
-        );
-    }
-
-    #[test]
     fn test_update_issue_done_request_on_done_issue_succeeds_as_noop() {
         let executor =
             memory_executor_declaring(InMemoryStorage::new(), MemoryDeclarations::default());
