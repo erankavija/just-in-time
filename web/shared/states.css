@@ -35,8 +35,7 @@
   background: repeating-linear-gradient(90deg, var(--bg) 0 1px, transparent 1px 3px); border-radius: var(--radius-4) 0 0 var(--radius-4); }
 .bar-i .lbl { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top;
   box-sizing: border-box; padding-left: var(--space-6); color: var(--on-state); }
-/* The strike runs through the bar and breaks behind the label, which stays legible. */
-.bar-i.st-rejected .lbl { background: var(--st); padding-right: var(--space-4); }
+/* The strike runs the bar's full length, through its label as on the rejected chip, so no label can hide it. */
 /* A label after a bar leaves its end mark the room cuePlace allows (CUE_ROOM) plus a gap. */
 .blabel.after { padding-left: var(--space-20); }
 /* A label left of a bar whose mark sits before it leaves the mark its room. */

@@ -62,3 +62,8 @@ test('test_a_selected_bar_rings_outside_it_so_a_states_inner_outline_stays', () 
   assert.doesNotMatch(selected, /outline/);
   assert.match(css, /\.bar-i:is\([^)]*\) \{ outline:/);
 });
+
+test('test_a_rejected_bars_label_never_covers_its_strike', () => {
+  assert.doesNotMatch(css, /\.bar-i\.st-rejected \.lbl \{[^}]*background/);
+  assert.match(declarationsOf('.bar-i.st-rejected'), /linear-gradient\(var\(--on-state\), var\(--on-state\)\) center \/ 100% 2px/);
+});
