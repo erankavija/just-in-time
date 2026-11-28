@@ -643,10 +643,6 @@ fn repair_target<'a>(kinds: &'a [ItemKind], address: &'a str) -> Option<RepairTa
     }
 }
 
-/// The repository-relative source a project kind reads its items from: the
-/// markdown `source` of a markdown-first kind, the `.toml` registry of a
-/// registry-first kind; `None` for an issue-scope kind. Kind resolution rejects
-/// a project kind without the source its `source-of-truth` needs.
 /// One scope's items and the issue owning them, `None` for the project scope.
 type ScopeItems = (Option<Issue>, Vec<AddressableItem>);
 
@@ -725,6 +721,10 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> crate::domain::item::
     }
 }
 
+/// The repository-relative source a project kind reads its items from: the
+/// markdown `source` of a markdown-first kind, the `.toml` registry of a
+/// registry-first kind; `None` for an issue-scope kind. Kind resolution rejects
+/// a project kind without the source its `source-of-truth` needs.
 fn project_source(kind: &ItemKind) -> Option<&str> {
     if !kind.kind_scope().is_project() {
         return None;

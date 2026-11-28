@@ -1376,8 +1376,9 @@ pub struct LinkFacts {
     referenced: std::collections::HashMap<String, Vec<IssueId>>,
     /// Positions of the issues carrying each label.
     labelled: std::collections::HashMap<String, Vec<usize>>,
-    /// The distinct labels of each namespace.
-    namespaces: std::collections::HashMap<String, Vec<String>>,
+    /// The distinct labels of each namespace, by the last `/` segment of
+    /// their value: where an item address or its sugar names the self-id.
+    by_target: std::collections::HashMap<(String, String), Vec<String>>,
 }
 
 /// The repository facts [`crate::document::LinkContext`] reads, over issues a
@@ -1507,12 +1508,17 @@ impl<'a> RepositoryLinks<'a> {
         let named = LinkDestination::Item {
             address: address.to_string(),
         };
-        // The kind's link labels that name the address, each resolved once,
-        // then only the issues carrying one of them.
+        // The kind's link labels whose value ends in the address's self-id,
+        // each resolved once, then only the issues carrying one that names it.
+        let self_id = address.rsplit('/').next().unwrap_or(address);
         let naming: std::collections::HashSet<&str> = kind
             .link_namespaces()
             .iter()
-            .filter_map(|namespace| self.facts.namespaces.get(namespace))
+            .filter_map(|namespace| {
+                self.facts
+                    .by_target
+                    .get(&(namespace.clone(), self_id.to_string()))
+            })
             .flatten()
             .filter(|label| resolve_label(label, self).as_ref() == Some(&named))
             .map(String::as_str)
@@ -1626,16 +1632,17 @@ impl<'e, S: IssueStore> DocumentOps<'e, S> {
                 labelled
             },
         );
-        let namespaces = labelled.keys().fold(
-            std::collections::HashMap::<String, Vec<String>>::new(),
-            |mut namespaces, label| {
-                if let Some((namespace, _)) = label.split_once(':') {
-                    namespaces
-                        .entry(namespace.to_string())
+        let by_target = labelled.keys().fold(
+            std::collections::HashMap::<(String, String), Vec<String>>::new(),
+            |mut by_target, label| {
+                if let Some((namespace, value)) = label.split_once(':') {
+                    let target = value.rsplit('/').next().unwrap_or(value);
+                    by_target
+                        .entry((namespace.to_string(), target.to_string()))
                         .or_default()
                         .push(label.clone());
                 }
-                namespaces
+                by_target
             },
         );
         Ok(LinkFacts {
@@ -1643,7 +1650,7 @@ impl<'e, S: IssueStore> DocumentOps<'e, S> {
             directories,
             referenced,
             labelled,
-            namespaces,
+            by_target,
         })
     }
 }
@@ -1708,6 +1715,60 @@ mod tests {
         assert!(links.owners(&directory).is_empty());
         assert!(links.owners("README.md").is_empty());
         assert_eq!(links.issue(&owner.short_id().parse().unwrap()), Some(owner));
+    }
+
+    /// Linking an item resolves only the link labels that end in its self-id,
+    /// so issues declaring other items are never read for it.
+    #[test]
+    fn test_linking_reads_only_the_scopes_of_labels_naming_the_items_self_id() {
+        let harness = crate::test_harness::TestHarness::new().with_item_kinds();
+        let host =
+            harness.create_issue_with_desc("Host", "## Success Criteria\n\n- [hard] REQ-01: one\n");
+        let other = harness
+            .create_issue_with_desc("Other", "## Success Criteria\n\n- [hard] REQ-02: two\n");
+        let items = harness.executor.items().list_items(None).unwrap().items;
+        let address_of = |scope: &IssueId| {
+            items
+                .iter()
+                .find(|item| item.scope == scope.short_id().to_string())
+                .unwrap()
+                .clone()
+        };
+        let (target, elsewhere) = (address_of(&host), address_of(&other));
+        let namespace = harness
+            .executor
+            .items()
+            .kinds()
+            .unwrap()
+            .into_iter()
+            .find(|kind| kind.name() == target.kind)
+            .and_then(|kind| kind.link_namespaces().first().cloned())
+            .unwrap();
+        let seed = |n: u128, label: String| {
+            let mut issue = crate::domain::Issue::draft(
+                crate::test_utils::issue_id(n),
+                format!("Linker {n}"),
+                String::new(),
+            );
+            issue.labels = vec![label];
+            crate::test_harness::seed_memory_issue(harness.executor.storage(), &issue);
+            issue.id
+        };
+        let linker = seed(91, format!("{namespace}:{}", target.qualified_id));
+        seed(92, format!("{namespace}:{}", elsewhere.qualified_id));
+        let issues = harness.executor.queries().capture_issues().unwrap();
+        let links = harness.executor.documents().link_context(&issues).unwrap();
+
+        let linking = links.linking(&target.kind, &target.qualified_id);
+
+        assert_eq!(
+            linking
+                .iter()
+                .map(|(issue, _)| issue.id.clone())
+                .collect::<Vec<_>>(),
+            vec![linker]
+        );
+        assert!(!links.items.borrow().contains_key(&other.to_string()));
     }
 
     #[test]
