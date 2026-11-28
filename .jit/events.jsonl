@@ -28033,3 +28033,5 @@
 {"gate_key":"cargo-ci","id":"f7243948-8e4c-4ac5-99c0-2741d0ad992e","issue_id":"a968e98c-8702-4bed-809e-15b5cc84cd5c","timestamp":"2026-11-28T16:48:47.418154653Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"cargo-ci","id":"9cacec6a-089f-4a8b-98da-ea616ed11486","issue_id":"42e49d64-b5b0-4e47-afd1-bf61e017874f","timestamp":"2026-11-28T16:48:56.781986439Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"cargo-ci","id":"a41f3297-bdca-4dcd-804c-a9b1f27ae31f","issue_id":"cd65f98a-92f6-44f5-afa4-5a3204c8dda1","timestamp":"2026-11-28T16:48:56.932968138Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"afd4d0a5-3006-40e3-a9b0-3f2fc4abc448","issue_id":"a968e98c-8702-4bed-809e-15b5cc84cd5c","timestamp":"2026-11-28T16:53:37.596455695Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"4e14456f-12ec-4cc1-810b-6a945cdae926","issue_id":"a968e98c-8702-4bed-809e-15b5cc84cd5c","timestamp":"2026-11-28T16:58:20.089321155Z","type":"gate_passed","updated_by":"auto:executor"}
