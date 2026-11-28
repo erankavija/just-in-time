@@ -63,10 +63,14 @@ function useLog(api, depth) {
   }, [api, generation, depth]);
   useEffect(() => {
     const run = { live: true };
+    // Only the latest head read applies: an earlier one that settles later carries older events.
+    let heads = 0;
     // Prepend the events newer than the log's head: on each change signal, and
     // on opening the feed, since the stream does not replay what it missed.
     const readHead = async () => {
+      const read = ++heads;
       const page = await loadEvents(api, 100).catch(() => null);
+      if (read !== heads) return;
       const current = cachedLog(api);
       if (!page || !current || current.next === undefined) return;
       const seen = page.events.findIndex((e) => e.id === current.events[0]?.id);

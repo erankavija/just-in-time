@@ -52,13 +52,13 @@ const TOKENIZED =
   /^(font|font-size|font-family|letter-spacing|padding|margin|gap|row-gap|column-gap)(-[a-z-]+)?$|^border(-[a-z]+)*-radius$/;
 /** A length written in place: a number with a unit. A percentage sizes against the container, so a layout may use it. */
 const LENGTH = /(?<![\w-])\d*\.?\d+[a-z]+/i;
-/** Values a font declaration may name besides a token. */
-const FONT_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert']);
+/** Words a font, font-family or font-size declaration may write besides a token: a family or size keyword is a literal. */
+const FONT_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', 'calc', 'min', 'max', 'clamp']);
 /** Whether `value`, its `var()`s removed, still writes a length or a font in place. @param {string} prop @param {string} value */
 const literalIn = (prop, value) =>
   LENGTH.test(value) ||
   /["']/.test(value) ||
-  (/^font(-family)?$/.test(prop) && (value.match(/[a-z][\w-]*/gi) ?? []).some((w) => !FONT_KEYWORDS.has(w)));
+  (/^font(-family|-size)?$/.test(prop) && (value.match(/[a-z][\w-]*/gi) ?? []).some((w) => !FONT_KEYWORDS.has(w)));
 /** The CSS named colours. */
 const NAMED_COLOURS =
   'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen'.split(
@@ -117,7 +117,7 @@ function inlineStyles(source) {
 test('test_components_write_no_colour_font_spacing_or_radius_literal_in_inline_styles', () => {
   const dir = new URL('../src/', import.meta.url);
   const key =
-    /\b(color|background\w*|border\w*Color|fill|stroke|font\w*|letterSpacing|margin\w*|padding\w*|gap|rowGap|columnGap|border\w*Radius)\s*:\s*(['"`])/;
+    /\b(color|background\w*|border\w*Color|fill|stroke|font\w*|letterSpacing|margin\w*|padding\w*|gap|rowGap|columnGap|border\w*Radius)\s*:\s*(['"`]|-?\.?\d)/;
   // A custom property that a tokenized declaration reads, set to a length or a name in place.
   const variable = new RegExp(`'(${[...TOKENIZED_VARIABLES].join('|') || '(?!)'})'\\s*:\\s*['"\`]`);
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { completionDays, fullId, makeSnapshot, NOW } from './fixture.js';
 import { isOpenState } from './model.js';
@@ -30,6 +31,19 @@ test('test_weeklyCompletions_counts_every_done_issue_once_in_contiguous_weeks', 
     3,
   );
   weeks.slice(1).forEach((w, i) => assert.equal(w.start - weeks[i].start, 7 * DAY));
+});
+
+test('test_weeklyCompletions_puts_each_day_in_the_week_its_date_names_west_of_utc', () => {
+  // A child process carries the time zone, so this process's environment stays as it is.
+  const script = `
+    const { weeklyCompletions } = await import(${JSON.stringify(new URL('./time.js', import.meta.url).href)});
+    const weeks = weeklyCompletions([{ day: '2026-01-05', count: 1 }, { day: '2026-01-12', count: 2 }], new Date(2026, 0, 14).getTime());
+    console.log(JSON.stringify(weeks.map((w) => [new Date(w.start).toDateString(), w.count])));`;
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, TZ: 'America/Los_Angeles' } });
+  assert.deepEqual(JSON.parse(String(out)), [
+    ['Mon Jan 05 2026', 1],
+    ['Mon Jan 12 2026', 2],
+  ]);
 });
 
 test('test_buildLanes_orders_by_first_activity_with_not_started_and_ungrouped_apart', () => {

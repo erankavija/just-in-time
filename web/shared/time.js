@@ -67,7 +67,11 @@ export function barSpan(rec, now) {
  */
 export function weeklyCompletions(days, now) {
   if (!days.length) return [];
-  const at = days.map((d) => ({ t: Date.parse(d.day), count: d.count }));
+  // A day is a calendar date: its local midnight, so it falls in the local week its label names.
+  const at = days.map((d) => {
+    const [y, m, dd] = d.day.split('-').map(Number);
+    return { t: new Date(y, m - 1, dd).getTime(), count: d.count };
+  });
   const first = weekStart(at[0].t);
   const weeks = Math.floor((weekStart(now) - first) / WEEK) + 1;
   const counts = at.reduce(
