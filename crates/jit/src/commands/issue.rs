@@ -275,7 +275,6 @@ pub struct IssueStatusResponse {
 }
 
 impl IssueStatusResponse {
-    /// Project a full [`IssueShowResponse`] down to the compact status shape.
     pub fn from_show(show: &IssueShowResponse) -> Self {
         Self {
             short_id: show.short_id.clone(),
@@ -316,9 +315,6 @@ pub struct GateStatusEntry {
 }
 
 impl GateStatusEntry {
-    /// Build the `{key, status}` entry for one required gate: its recorded
-    /// [`GateState`] status, or `pending` when no run or attestation exists.
-    ///
     /// Centralizes the pending-default so the compact `gates` projection shared
     /// by `issue status` and `issue show --summary` matches the status the full
     /// [`GateView`] reports for the same gate.
@@ -554,8 +550,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         self.exec.storage.load_issue(&full_id)
     }
 
-    /// Get enriched dependency information for an issue.
-    ///
     /// Only ids that resolve to a stored issue are returned. External edits or
     /// a merge can leave a stored dependency id without a target record;
     /// [`IssueShowResponse::from_issue`](crate::commands::IssueShowResponse::from_issue)
@@ -724,8 +718,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// Delete the issue `requested` resolves to, once `allowed` confirms
     /// operator intent ([`Self::confirm_deletion_allowed`]).
     ///
-    /// Returns the deleted id and any warnings (e.g., lease warnings).
-    ///
     /// Also removes `id` from the stored dependencies of every issue that
     /// referenced it. The requested issue's lease is checked; the dependent
     /// rewrites are part of the same deletion and do not check each dependent's
@@ -756,8 +748,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
                 let config = crate::repository_state::assemble_config(&preflight.image)?;
                 (preflight.target.id, config.enforcement_mode())
             };
-            // Claims coordination is acquired before repository serialization;
-            // the target and policy are then re-resolved from the held image.
             let claims_guard = (expected_mode != crate::config::EnforcementMode::Off)
                 .then(|| claims_mutation_guard(self.exec.require_worktree_paths()?))
                 .transpose()?
@@ -2396,7 +2386,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 .map(|n| crate::test_utils::issue_id(0x1000 + n))
                 .collect::<Vec<_>>();
             (0..dependencies).for_each(|n| seed(0x1000 + n, State::Done, vec![]));
-            // Half are promoted once unblocked; half need no transition.
             (1..=dependents).for_each(|n| {
                 seed(
                     n,
@@ -2442,8 +2431,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         };
         let target_id = seed("Target", State::Ready, vec![]);
         let dependent_id = seed("Dependent", State::Backlog, vec![target_id.clone()]);
-        // A stale backlog issue a whole-repository readiness pass would
-        // promote, and a transitive dependent of the target.
         let unrelated_ids = [
             seed("Stale", State::Backlog, vec![]),
             seed("Transitive", State::Backlog, vec![dependent_id.clone()]),
@@ -2800,7 +2787,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         let b_id = create("B");
         add_reducing_edge(&executor, &a_id, &b_id).unwrap();
 
-        // Snapshot AFTER the add so we isolate the removal's event.
         let events_before = executor.storage.read_events().unwrap().len();
         executor.graph().remove_dependency(&a_id, &b_id).unwrap();
 
@@ -2826,8 +2812,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_remove_dependencies_logs_issue_updated_event() {
-        // The CLI `jit dep rm` path goes through the plural `remove_dependencies`,
-        // which must also event-log the edit.
         let storage = InMemoryStorage::new();
         seed_scenario_gates(&storage);
         let executor = memory_executor_declaring(
@@ -3207,8 +3191,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 ..MemoryDeclarations::default()
             },
         );
-        // The kind the fixture repository declares at the leaf level, read from
-        // the declaration it was configured from.
         let declared = crate::test_taxonomy::test_taxonomy()
             .type_at_level(4)
             .to_string();
@@ -3667,9 +3649,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         assert_eq!(executor.storage.load_issue(&id).unwrap().state, State::Done);
     }
 
-    /// Move a `Done` blocker back to `InProgress`, optionally with a `Ready`
-    /// dependent; returns the session opens the update took and the
-    /// dependent's state.
     fn reopen_done_blocker(with_dependent: bool) -> (usize, Option<State>) {
         let counter = crate::commands::test_helpers::SessionOpenCounter::new();
         let executor = crate::commands::test_helpers::memory_executor(
@@ -3724,9 +3703,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    /// Reject a blocker with `reason`, optionally blocking a `Backlog`
-    /// dependent; returns the session opens the rejection took and the
-    /// dependent's state.
     fn reject_blocker(reason: Option<&str>, with_dependent: bool) -> (usize, Option<State>) {
         let counter = crate::commands::test_helpers::SessionOpenCounter::new();
         let executor = memory_executor_declaring(
@@ -4053,8 +4029,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    /// Reject `reason` in a repository declaring `config`, asserting the
-    /// refusal writes nothing, and answer the error.
     fn refused_rejection(config: &str, reason: Option<&str>) -> anyhow::Error {
         let executor = memory_executor_declaring(
             InMemoryStorage::new(),

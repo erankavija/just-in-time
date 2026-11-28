@@ -1,10 +1,4 @@
 //! Graph-template apply engine.
-//!
-//! Expansion is pure. Publication derives issues, gates, and events from one
-//! captured repository image, then submits one typed materialization plan so the
-//! complete scaffold is published atomically. Force-refresh updates prose only;
-//! replaying transforms over a live scaffold would corrupt its dependency spine.
-//!
 //! Types, gates, document locations, labels, roles, and anchors come from the
 //! repository template rather than hardcoded workflow vocabulary
 //! (`@/inv/domain-agnostic`).
@@ -1191,9 +1185,6 @@ mod tests {
         declared::planned_document(&delta).to_string()
     }
 
-    /// An already-applied bracket over `container`: a planning node carrying
-    /// stale prose and the breakdown node that brackets the container and
-    /// depends on it, with their ids.
     fn applied_bracket(container: &Issue) -> (Vec<Issue>, IssueId, IssueId) {
         let mut planning = crate::test_utils::fixture_issue(
             "planning: Auth epic".to_string(),
@@ -1220,9 +1211,6 @@ mod tests {
         let container = declared::container(&crate::test_utils::issue_id(
             0x9129512fbefc1e8508dc79631590ce6c,
         ));
-        // Declarations spanning what a capture path has to resolve: the
-        // container's directory alone, beside another container field, and a
-        // flat declaration naming no directory.
         let cases = [
             "{container.dir}/plan.md",
             "{container.dir}/{container.short_id}-notes.md",
