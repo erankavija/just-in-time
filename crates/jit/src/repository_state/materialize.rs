@@ -37,8 +37,6 @@ pub(crate) struct ConfiguredProjections {
     pub(crate) counts: BTreeMap<String, usize>,
 }
 
-/// Map a repo-relative producer path onto its canonical [`VirtualPath`].
-///
 /// The projection producers address the engine registries and worktree targets by
 /// their logical `.jit/...` / worktree-relative spellings; a `.jit/`-prefixed path
 /// is a `Data(...)` target and every other repo-relative path is `Worktree(...)`.
@@ -46,8 +44,6 @@ fn image_path(image: &RepositoryImage, repo_relative: &str) -> Result<VirtualPat
     Ok(image.layout().classify_repository_relative(repo_relative)?)
 }
 
-/// Read a repo-relative path as UTF-8 text from the captured image.
-///
 /// `Ok(None)` when the captured entry is absent; a producer requesting a path the
 /// image never captured fails with `UndiscoveredRepositoryPath`, never silent
 /// absence.
@@ -121,8 +117,6 @@ pub(crate) fn schema_requests_of(
         .transpose()?)
 }
 
-/// Enumerate the capture closure for `jit project render`.
-///
 /// Given the captured configuration and the selected projection names (an empty
 /// slice selects every declared projection), this returns every additional
 /// canonical path the render must capture so it reads only image-projected
@@ -213,8 +207,6 @@ pub struct ValidationCaptureClosure {
     pub listings: Vec<VirtualPath>,
 }
 
-/// Enumerate the validation closure from the captured declarations.
-///
 /// Given the captured configuration, the issue ids the listing states, and (when present)
 /// the captured `rules.toml` bytes, this returns every additional canonical path
 /// and listing whole-repository validation reads so it consumes only
@@ -285,8 +277,6 @@ pub fn validate_capture_closure(
         }
     }
 
-    // Every project-scope item-kind source the item-link pass indexes to build the
-    // addressable-item set (issue-scope kinds parse from the captured issue bytes).
     for kind in all_kinds
         .iter()
         .filter(|kind| kind.kind_scope().is_project())
@@ -310,8 +300,6 @@ pub fn validate_capture_closure(
     Ok(ValidationCaptureClosure { paths, listings })
 }
 
-/// Compose every configured projection into exact target actions.
-///
 /// Each projection's body is rendered by the single relocated
 /// [`render_projection_body`] producer, and its target claim is composed through the
 /// one [`managed_document`](super::managed_document) engine: a separate-file
@@ -1726,8 +1714,6 @@ kind = "advisory"
             })
     }
 
-    /// A repository whose ignore file holds `ignore` (absent when `None`), with
-    /// no `rules.toml` so the default-rule family contributes nothing.
     fn image_with_ignore(ignore: Option<&str>) -> RepositoryImage {
         let agents = agents_with_region("invariants", EXPECTED_ROWS.trim_end());
         ImageBuilder::new()
