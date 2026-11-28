@@ -27980,3 +27980,4 @@
 {"fields":["description"],"id":"00dd609a-d6b8-4868-a7b8-90709b72f795","issue_id":"cd65f98a-92f6-44f5-afa4-5a3204c8dda1","timestamp":"2026-11-28T11:00:08.433077826Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["description"],"id":"55590c0f-735d-4eb6-8215-d7dc016a9adc","issue_id":"a968e98c-8702-4bed-809e-15b5cc84cd5c","timestamp":"2026-11-28T11:00:08.525130510Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["title"],"id":"750001d7-e12d-4d0a-8cd0-1d7a384c65f1","issue_id":"a968e98c-8702-4bed-809e-15b5cc84cd5c","timestamp":"2026-11-28T11:00:08.626697497Z","type":"issue_updated","updated_by":"issue-update"}
+{"fields":["dependencies"],"id":"0d256cbc-72c6-437a-b0cc-0088c4495cc4","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-28T11:00:27.629387404Z","type":"issue_updated","updated_by":"dependency-add"}
