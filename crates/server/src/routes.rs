@@ -322,11 +322,13 @@ struct IssueListQuery {
     closed_before: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-/// The `{count, issues}` envelope of an issue list.
+/// The `{count, issues}` envelope of an issue list, with the graph nodes of
+/// the listed issues and their ancestors, which place each record.
 #[derive(Debug, Serialize)]
 struct IssueListResponse {
     count: usize,
     issues: Vec<IssueResponse>,
+    nodes: Vec<GraphNode>,
 }
 
 /// List visible issues, or the explicitly requested state, with documents;
@@ -370,6 +372,14 @@ async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
             )))
         }
     };
+    let named = ReadScope::Named(issues.iter().map(|issue| issue.id.clone()).collect());
+    let placed = scope_ids(&state, &snapshot, &named).await?;
+    let nodes = cached_graph(&state, &snapshot)
+        .await?
+        .nodes
+        .into_iter()
+        .filter(|node| placed.contains(&node.id))
+        .collect();
     let mut responses: Vec<_> = issues.iter().cloned().map(IssueResponse::from).collect();
     execute_blocking(&state, move |executor| {
         let listings = executor.documents().with_issue_documents(issues)?;
@@ -379,6 +389,7 @@ async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         Ok(Json(IssueListResponse {
             count: responses.len(),
             issues: responses,
+            nodes,
         }))
     })
     .await
@@ -2906,6 +2917,14 @@ mod tests {
 
             assert_eq!(under, ids(&[&f.container, &f.open, &f.closed]));
             assert_eq!(range, ids(&[&f.closed]));
+            let placed: serde_json::Value = f
+                .server
+                .get("/issues")
+                .add_query_param("closed_after", "2026-01-01T00:00:00Z")
+                .add_query_param("closed_before", "2026-01-10T00:00:00Z")
+                .await
+                .json();
+            assert_eq!(node_ids(&placed), ids(&[&f.closed, &f.container]));
         }
         scoped_fixture(0)
             .server
