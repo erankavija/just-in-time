@@ -1,7 +1,4 @@
-//! Just-In-Time Issue Tracker Library
-//!
-//! This library provides the core functionality for JIT issue tracking.
-//! It is primarily used for testing, but can also be embedded in other applications.
+//! Core library for Just-In-Time issue tracking, used by tests and embeddable applications.
 
 pub mod agent_config;
 pub mod build_info;
@@ -49,7 +46,6 @@ pub mod test_utils;
 pub mod type_icons;
 pub mod validation;
 
-// Re-export commonly used types
 pub use commands::{CommandExecutor, CommitInfo};
 pub use output::{ExitCode, JsonError, JsonOutput};
 pub use schema::CommandSchema;

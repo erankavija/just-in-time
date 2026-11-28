@@ -1,11 +1,4 @@
-//! Actionable error formatting for improved user experience.
-//!
-//! This module provides utilities for creating error messages with:
-//! - Clear error description
-//! - Possible causes (diagnostics)
-//! - Remediation steps (actionable fixes)
-//!
-//! Designed to help users understand what went wrong and how to fix it.
+//! Typed errors keep user-facing diagnostics and machine-readable classifications together.
 
 use crate::domain::identity::GateKey;
 use std::fmt;
@@ -14,22 +7,15 @@ use crate::declarations::GateMode;
 use crate::domain::identity::IssueId;
 use crate::domain::{GateStatus, Issue, State};
 
-/// An error with diagnostic context and remediation steps.
-///
-/// This struct wraps an error message with additional context to help users
-/// diagnose and fix the problem.
+/// An error rendered with optional causes and remediation steps.
 #[derive(Debug, Clone)]
 pub struct ActionableError {
-    /// The main error message
     error: String,
-    /// Possible causes (diagnostic hints)
     causes: Vec<String>,
-    /// Remediation steps (how to fix)
     remediation: Vec<String>,
 }
 
 impl ActionableError {
-    /// Create a new actionable error with the given message.
     pub fn new(error: impl Into<String>) -> Self {
         Self {
             error: error.into(),
@@ -38,29 +24,17 @@ impl ActionableError {
         }
     }
 
-    /// Add a possible cause (diagnostic hint).
-    ///
-    /// This helps users understand why the error might have occurred.
     pub fn with_cause(mut self, cause: impl Into<String>) -> Self {
         self.causes.push(cause.into());
         self
     }
 
-    /// Add a remediation step (actionable fix).
-    ///
-    /// This tells users what they can do to fix the problem.
     pub fn with_remedy(mut self, remedy: impl Into<String>) -> Self {
         self.remediation.push(remedy.into());
         self
     }
 
-    /// Convert to a formatted error message suitable for display.
-    ///
-    /// Renders the error text verbatim, with no "Error: " prefix: the single
-    /// prefix is added exactly once, by the top-level CLI printer
-    /// (`main::main`), so wrapping this in another error type (as
-    /// [`RequiresGitError`] and [`LeaseNotFoundError`] do) never produces
-    /// a doubled "Error: Error: " line.
+    /// Render without a prefix; the top-level CLI printer adds the single `Error: ` prefix.
     pub fn to_error_message(&self) -> String {
         let mut msg = format!("{}\n", self.error);
 
@@ -93,15 +67,8 @@ impl std::error::Error for ActionableError {}
 /// A user-supplied argument or configuration value that failed to parse or
 /// validate.
 ///
-/// This is the shared typed carrier for "invalid argument" conditions. `Display`
-/// renders the human-readable message verbatim; the CLI downcasts to this type
-/// to classify the failure as an invalid-argument condition (exit code `2`)
-/// without scanning the message text.
-///
-/// Use [`InvalidArgumentError::new`] at every origin whose error message the CLI
-/// maps to exit code `2` (enum `FromStr` parse failures, config parse failures,
-/// malformed CLI values), so the classification is driven by type rather than by
-/// substring matching.
+/// The CLI downcasts this carrier for exit code `2`, without scanning message text.
+/// Every origin mapped to that code must use [`InvalidArgumentError::new`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct InvalidArgumentError {
@@ -109,16 +76,12 @@ pub struct InvalidArgumentError {
 }
 
 impl InvalidArgumentError {
-    /// Build an [`InvalidArgumentError`] carrying the user-facing message.
-    ///
-    /// The message is reproduced verbatim by `Display`.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
         }
     }
 
-    /// The user-facing message describing what was invalid.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -134,7 +97,6 @@ pub struct MethodNotAllowedError {
 }
 
 impl MethodNotAllowedError {
-    /// The refusal of `method` at the request path `path`.
     pub fn new(method: impl Into<String>, path: impl Into<String>) -> Self {
         Self {
             method: method.into(),
@@ -145,10 +107,8 @@ impl MethodNotAllowedError {
 
 /// A malformed label filter supplied to a query command.
 ///
-/// This dedicated type carries the `INVALID_LABEL_PATTERN` machine-readable
-/// code, which the top-level CLI classifier selects structurally. Its display
-/// text is the exact validation message produced by
-/// [`crate::labels::validate_label_pattern`].
+/// The CLI downcasts this carrier to select `INVALID_LABEL_PATTERN`, without
+/// scanning message text; display text comes from [`crate::labels::validate_label_pattern`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct InvalidLabelPatternError {
@@ -156,14 +116,12 @@ pub struct InvalidLabelPatternError {
 }
 
 impl InvalidLabelPatternError {
-    /// Build an [`InvalidLabelPatternError`] carrying the user-facing message.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
         }
     }
 
-    /// The user-facing explanation of the malformed label filter.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -171,13 +129,9 @@ impl InvalidLabelPatternError {
 
 /// A generic "resource not found" failure carrying its user-facing message.
 ///
-/// This is the shared typed carrier for the long tail of lookup failures that do
-/// not warrant a bespoke type (document references, gate keys, git paths,
-/// the `jit-server` binary, …). The structured storage resources keep
-/// their dedicated errors (e.g. [`crate::storage::IssueNotFoundError`]); this
-/// covers the rest. `Display` renders its message verbatim, and the CLI
-/// downcasts to it to classify the failure as a not-found condition
-/// (exit code `3`) without scanning the message text.
+/// The CLI downcasts this shared carrier for exit code `3`, without scanning
+/// message text; structured storage resources keep dedicated errors such as
+/// [`crate::storage::IssueNotFoundError`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct NotFoundError {
@@ -185,14 +139,12 @@ pub struct NotFoundError {
 }
 
 impl NotFoundError {
-    /// Build a [`NotFoundError`] carrying the user-facing message verbatim.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
         }
     }
 
-    /// The user-facing not-found message.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -200,9 +152,8 @@ impl NotFoundError {
 
 /// An addressed item that no scope declares.
 ///
-/// The CLI downcasts to this type to classify the failure as
-/// [`ErrorCode::ItemNotFound`](crate::output::ErrorCode::ItemNotFound) without
-/// scanning the message text.
+/// The CLI selects [`ErrorCode::ItemNotFound`](crate::output::ErrorCode::ItemNotFound)
+/// by downcast, without scanning the message text.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct ItemNotFoundError {
@@ -210,7 +161,6 @@ pub struct ItemNotFoundError {
 }
 
 impl ItemNotFoundError {
-    /// Build an [`ItemNotFoundError`] carrying the user-facing message verbatim.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -220,9 +170,7 @@ impl ItemNotFoundError {
 
 /// A generic "resource already exists" failure carrying its user-facing message.
 ///
-/// Shared typed carrier for already-exists conditions, e.g. a snapshot output
-/// path that is already occupied. Carries the message verbatim; the CLI downcasts
-/// to it to classify the failure as an already-exists condition (exit code `6`).
+/// The CLI downcasts this carrier for exit code `6`, without scanning message text.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct AlreadyExistsError {
@@ -230,14 +178,12 @@ pub struct AlreadyExistsError {
 }
 
 impl AlreadyExistsError {
-    /// Build an [`AlreadyExistsError`] carrying the user-facing message verbatim.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
         }
     }
 
-    /// The user-facing already-exists message.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -246,12 +192,9 @@ impl AlreadyExistsError {
 /// Error returned when `jit issue delete` is refused for missing operator
 /// confirmation.
 ///
-/// Deletion is a destructive, discouraged operation: the
-/// caller's process environment must set `JIT_ALLOW_DELETION=1` or the delete
-/// is refused before anything is written (jit:0daba57d). This typed wrapper is
-/// downcastable in `output::failure::classify` (→ `ExitCode::InvalidArgument`,
-/// exit `2`) and renders as `DELETION_NOT_CONFIRMED` under `--json`, so both
-/// output modes let a script distinguish "refused" from "deleted" reliably.
+/// Deletion is refused before writing unless `JIT_ALLOW_DELETION=1` is set
+/// (jit:0daba57d). The CLI downcasts this carrier for exit `2` and JSON code
+/// `DELETION_NOT_CONFIRMED`.
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{message}")]
 pub struct DeletionNotConfirmedError {
@@ -260,8 +203,6 @@ pub struct DeletionNotConfirmedError {
 }
 
 impl DeletionNotConfirmedError {
-    /// Build the refusal for `issue_id`, naming it in the example remediation
-    /// command.
     pub fn new(issue_id: IssueId) -> Self {
         let actionable = ActionableError::new(
             "Issue deletion is discouraged and requires explicit confirmation.",
@@ -278,12 +219,10 @@ impl DeletionNotConfirmedError {
         }
     }
 
-    /// The issue whose deletion was refused.
     pub fn issue_id(&self) -> &IssueId {
         &self.issue_id
     }
 
-    /// The fully-rendered, user-facing refusal message.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -293,15 +232,9 @@ impl DeletionNotConfirmedError {
 /// non-primary checkout whose effective write stance is
 /// [`LinkedCheckoutWriteStance::Refuse`](crate::domain::LinkedCheckoutWriteStance::Refuse).
 ///
-/// The refusal is raised at dispatch, before the repository mutation session
-/// opens, so it is not a state change: nothing is written, locked, leased, or
-/// appended, and there is no residue for recovery to converge (`@/inv/event-log`
-/// is preserved rather than excepted).
-///
-/// It carries the three facts a caller needs to act — the checkout it refused
-/// in, the stance that refused it, and how to permit the operation — and the CLI
-/// renders those same three into the `--json` envelope's `details` and
-/// `suggestions`, so the two output modes cannot drift.
+/// Raised before the mutation session, so refusal writes, locks, or leases nothing
+/// (`@/inv/event-log`).
+/// The CLI renders the checkout, stance, and permit guidance in text and JSON.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct LinkedCheckoutWriteRefusedError {
@@ -311,18 +244,8 @@ pub struct LinkedCheckoutWriteRefusedError {
 }
 
 impl LinkedCheckoutWriteRefusedError {
-    /// Both ways to permit the refused operation, in the order they are offered:
-    /// declare the allowing stance for every linked checkout of the repository,
-    /// or supply it for one invocation.
-    ///
-    /// This is the single source both output modes render — the rendered
-    /// message's remediation list and the `--json` envelope's `suggestions` — so
-    /// neither can name a surface the other does not.
-    ///
-    /// The per-invocation override is offered second because it is the narrower
-    /// of the two, and because it is the one that works in the case the first
-    /// does not cover: an invocation whose own stance is the one that refused
-    /// cannot be permitted by editing the declaration it already outranks.
+    /// Shared guidance for both output modes: repository stance first, then the
+    /// narrower per-invocation override, which works when the repository stance refuses.
     pub fn permit_guidance() -> [String; 2] {
         [
             "Declare write_policy = \"allow\" under [worktree] in .jit/config.toml to permit \
@@ -335,8 +258,6 @@ impl LinkedCheckoutWriteRefusedError {
         ]
     }
 
-    /// Build the refusal for a state-mutating invocation in `checkout`, whose
-    /// effective write stance resolved to `stance`.
     pub fn new(
         checkout: impl Into<std::path::PathBuf>,
         stance: crate::domain::LinkedCheckoutWriteStance,
@@ -363,12 +284,10 @@ impl LinkedCheckoutWriteRefusedError {
         }
     }
 
-    /// The linked checkout the invocation was refused in.
     pub fn checkout(&self) -> &std::path::Path {
         &self.checkout
     }
 
-    /// The write stance that refused the invocation.
     pub const fn stance(&self) -> crate::domain::LinkedCheckoutWriteStance {
         self.stance
     }
@@ -379,12 +298,9 @@ impl LinkedCheckoutWriteRefusedError {
 /// required gate, dangling document reference, cyclic/isolated DAG, …) or a
 /// write-time rule rejection (an `enforce` rule blocking a create/update).
 ///
-/// These are validation failures by design (exit code `4`): this typed wrapper
-/// carries the underlying message, which `Display` renders verbatim, while the
-/// CLI downcasts to it to classify the failure without scanning the message text.
-/// Structured validation failures keep their dedicated types (e.g.
-/// [`TransitionBlockedError`], [`crate::graph::GraphError`]); this covers the
-/// message-only cases.
+/// The CLI downcasts this message carrier for exit code `4`, without scanning
+/// text. Structured failures retain dedicated types such as
+/// [`TransitionBlockedError`] and [`crate::graph::GraphError`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct ValidationFailedError {
@@ -392,14 +308,12 @@ pub struct ValidationFailedError {
 }
 
 impl ValidationFailedError {
-    /// Build a [`ValidationFailedError`] carrying the violation message verbatim.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
         }
     }
 
-    /// The user-facing validation-failure message.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -422,7 +336,6 @@ impl LeaseNotFoundError {
         }
     }
 
-    /// The fully-rendered, user-facing lease-not-found message.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -447,7 +360,6 @@ impl ForeignLeaseError {
         Self { leases }
     }
 
-    /// Each refused issue with its holder.
     pub fn leases(&self) -> &[ForeignLease] {
         &self.leases
     }
@@ -510,28 +422,15 @@ impl RequiresGitError {
         }
     }
 
-    /// The fully-rendered, user-facing message.
     pub fn message(&self) -> &str {
         &self.message
     }
 }
 
-/// A `jit dep add` batch where at least one requested edge failed validation.
-///
-/// [`add_dependencies`](crate::commands::GraphOps::add_dependencies)
-/// validates every requested edge against the would-be-final graph BEFORE
-/// writing anything: id resolution (ambiguous or not found) and cycle
-/// detection both run for every edge first. If any edge
-/// fails either check, this error is returned and NONE of the batch's edges
-/// are applied and no event is logged for any of them (jit:c8518f2a, REQ-01).
-/// Every rejected edge is named, not only the first (REQ-02). The CLI raises
-/// it too, naming every target it cannot resolve before calling the executor.
-///
-/// Each rejected edge keeps its own originating typed error so a caller (the
-/// CLI) can still classify it individually — by downcast, never by message
-/// text — for a per-edge JSON `code`, while `output::failure::classify`
-/// can downcast this wrapper directly and pick a single dominant exit code
-/// across the whole batch.
+/// Every requested edge is validated before writing; any failure rejects the
+/// batch with no edges or events applied (jit:c8518f2a, REQ-01). Each rejected
+/// edge is named (REQ-02), retains its typed JSON classification, and the wrapper
+/// supplies the batch's dominant exit code.
 #[derive(Debug, thiserror::Error)]
 #[error("{message}")]
 pub struct DependencyBatchRejectedError {
@@ -541,8 +440,7 @@ pub struct DependencyBatchRejectedError {
 }
 
 impl DependencyBatchRejectedError {
-    /// Pair each rejected target's as-supplied request text with its typed
-    /// error, in request order.
+    /// Pair each supplied target request with its typed error, in request order.
     pub fn new(from_id: IssueId, rejected: Vec<(String, anyhow::Error)>) -> Self {
         let mut message = format!(
             "Rejected {} dependency edge{} for {}; none were added:\n",
@@ -560,13 +458,11 @@ impl DependencyBatchRejectedError {
         }
     }
 
-    /// The issue the batch targeted (the `<from>` of `jit dep add`).
     pub fn from_id(&self) -> &IssueId {
         &self.from_id
     }
 
-    /// Every rejected edge: the as-supplied target request text paired with the
-    /// typed error that rejected it, in request order.
+    /// Every rejected target request and its typed error, in request order.
     pub fn rejected(&self) -> &[(String, anyhow::Error)] {
         &self.rejected
     }
@@ -574,10 +470,8 @@ impl DependencyBatchRejectedError {
 
 /// A state-transition failure with structured blocker details.
 ///
-/// Command logic uses this error to report why an issue cannot move to the
-/// requested lifecycle state without embedding CLI or JSON rendering in the
-/// command layer. Human-readable formatting is provided through `Display`, while
-/// JSON serialization is handled by `crate::output`.
+/// Command logic reports blockers without depending on CLI or JSON rendering;
+/// `Display` formats text and `crate::output` serializes JSON.
 #[derive(Debug, Clone)]
 pub struct TransitionBlockedError {
     issue_id: IssueId,
@@ -608,20 +502,16 @@ pub(crate) enum TransitionBlocker {
         /// required `--by <attestor>` form for a manual gate (jit:1d59070d REQ-03).
         mode: GateMode,
     },
-    /// An enforcing graph rule (`enforce = true`, severity error) produced a
-    /// finding attributed to this issue in its target state, blocking the
-    /// transition (CC-2). Carries the rule name and the rule's finding message.
+    /// An error-severity enforcing rule found a target-state violation (CC-2);
+    /// carries the rule and finding message.
     GraphRule {
         rule: String,
         message: String,
     },
-    /// A revive out of [`State::Archived`] targeted a state other than the
-    /// recorded pre-archive origin. `Archived` is terminality-preserving
-    /// (`jit:45a140ae`): reviving restores the pre-archive state exactly, so
-    /// the round-trip cannot resurrect a completed issue into the active
-    /// lifecycle. Carries the only legal revive target.
+    /// Revival must target the recorded pre-archive origin (`jit:45a140ae`);
+    /// restoring it preserves Archived terminality and prevents completed work
+    /// from returning to the active lifecycle.
     ArchivedRevive {
-        /// The recorded pre-archive origin, the sole permitted revive target.
         origin: State,
     },
 }
@@ -664,11 +554,7 @@ impl TransitionBlockedError {
         }
     }
 
-    /// A transition blocked by one or more enforcing graph rules (CC-2).
-    ///
-    /// Each `(rule, message)` pair becomes a [`TransitionBlocker::GraphRule`].
-    /// The error maps to exit 4 via [`TransitionBlockedError::error_code`] and
-    /// the existing downcast in `main.rs`.
+    /// Build graph-rule blockers; this refusal maps to exit code `4` (CC-2).
     pub(crate) fn graph_rules(
         issue_id: IssueId,
         requested_state: State,
@@ -687,11 +573,8 @@ impl TransitionBlockedError {
         }
     }
 
-    /// A revive out of [`State::Archived`] refused because it targeted a state
-    /// other than the recorded pre-archive origin (`jit:45a140ae`).
-    ///
-    /// `requested_state` is the attempted target, `origin` the only legal revive
-    /// target. Maps to exit 4 like the other transition refusals.
+    /// Refuse revival to any state except the recorded origin (exit code `4`,
+    /// `jit:45a140ae`).
     pub(crate) fn archived_revive(
         issue_id: IssueId,
         requested_state: State,
@@ -706,7 +589,6 @@ impl TransitionBlockedError {
         }
     }
 
-    /// Attach non-blocking findings observed during the blocked transition.
     pub(crate) fn with_warnings(mut self, warnings: Vec<String>) -> Self {
         self.warnings = warnings;
         self
@@ -805,9 +687,7 @@ impl TransitionBlockedError {
             _ => format!("jit graph deps {}", self.issue_id),
         };
 
-        // When the transition is blocked by an unmet (or missing)
-        // dependency, surface how to assign the issue without starting work.
-        // This is the actionable answer to a failed `jit issue claim`.
+        // Only dependency blockers allow assignment without starting work.
         let assign_hint = self.is_dependency_blocked().then(|| {
             format!(
                 "To assign without starting work (no state change): jit issue update {} --assignee <assignee>",
@@ -827,8 +707,7 @@ impl TransitionBlockedError {
                     )]
                 }
                 TransitionBlocker::Gate { gate_key, mode, .. } => {
-                    // Name the required attested form for manual gates
-                    // (jit:1d59070d REQ-03).
+                    // jit:1d59070d REQ-03: manual gates require the attested `--by` form.
                     let evaluate_hint = match mode {
                         GateMode::Manual => format!(
                             "jit gate evaluate {} {} --by <attestor>",
@@ -864,11 +743,7 @@ impl TransitionBlockedError {
             .collect()
     }
 
-    /// True when any blocker is an unmet or missing dependency.
-    ///
-    /// Used to gate the "assign without starting work" remediation so it only
-    /// appears for the dependency-blocked (claim-blocked) case, not for gate or
-    /// graph-rule failures.
+    /// Controls whether dependency-specific assignment guidance is included.
     fn is_dependency_blocked(&self) -> bool {
         self.blockers.iter().any(|blocker| {
             matches!(
@@ -957,8 +832,6 @@ impl fmt::Display for TransitionBlocker {
     }
 }
 
-/// Helper to create "no acting identity" errors with standard remediation.
-///
 /// Used by `jit claim release <issue-id>` when neither a configured agent id
 /// (`JIT_AGENT_ID` / `~/.config/jit/agent.toml`) nor a git `user.name` is
 /// available. A release must be attributable in the audit trail, so the command
@@ -971,8 +844,6 @@ pub fn no_acting_identity() -> ActionableError {
         .with_remedy("Or configure git: git config user.name \"Your Name\"")
 }
 
-/// Helper to create "issue has no active lease" errors with standard remediation.
-///
 /// Used by the lease commands addressed by issue (`jit claim release`, `renew`,
 /// `heartbeat` and `force-evict`) when the issue has no unexpired lease.
 pub fn no_active_lease(issue: impl std::fmt::Display) -> ActionableError {
@@ -985,7 +856,6 @@ pub fn no_active_lease(issue: impl std::fmt::Display) -> ActionableError {
         .with_remedy("List all active leases: jit claim list --json")
 }
 
-/// Helper to create already claimed errors with standard remediation.
 pub fn already_claimed(issue_id: &IssueId, agent_id: &str, expires_info: &str) -> ActionableError {
     ActionableError::new(format!(
         "Issue {} already claimed by {} {}",
@@ -1007,7 +877,6 @@ pub fn already_claimed(issue_id: &IssueId, agent_id: &str, expires_info: &str) -
     ))
 }
 
-/// Helper to create git command failure errors with standard remediation.
 pub fn git_command_failed(command: &str, stderr: &str) -> ActionableError {
     ActionableError::new(format!("Git command failed: {}", command))
         .with_cause(format!("Git error: {}", stderr.trim()))
@@ -1018,7 +887,6 @@ pub fn git_command_failed(command: &str, stderr: &str) -> ActionableError {
         .with_remedy(format!("Try running the command manually: {}", command))
 }
 
-/// Helper to create ownership errors with standard remediation.
 pub fn not_owner(resource: &str, owner: &str, requester: &str) -> ActionableError {
     ActionableError::new(format!(
         "Cannot modify {}: owned by {}, not {}",
@@ -1051,9 +919,6 @@ mod tests {
 
         let msg = error.to_error_message();
 
-        // `to_error_message` renders the text verbatim; the top-level CLI
-        // printer is the sole place that adds the "Error: " prefix (REQ-01),
-        // so no prefix should appear here.
         assert!(!msg.contains("Error:"));
         assert!(msg.contains("Test error"));
         assert!(msg.contains("Possible causes:"));
@@ -1103,7 +968,6 @@ mod tests {
             )],
         );
 
-        // A graph-rule block is a validation failure (exit 4 via error_code).
         assert_eq!(
             error.error_code(),
             crate::output::ErrorCode::ValidationFailed
@@ -1113,10 +977,8 @@ mod tests {
         assert!(rendered.contains("Graph rule validation failed"));
         assert!(rendered.contains("epic-done-needs-design-dep"));
         assert!(rendered.contains("must depend on a type:design issue"));
-        // The remediation suggests explaining the rule and a forced override.
         assert!(rendered.contains(&format!("jit validate --explain {id}")));
         assert!(rendered.contains("--force"));
-        // It is NOT misreported as a gate or dependency block.
         assert!(!rendered.contains("unmet dependencies"));
         assert!(!rendered.contains("gate(s) not passed"));
     }
@@ -1137,7 +999,6 @@ mod tests {
         assert!(rendered.contains(&format!("jit issue update {id} --assignee <assignee>")));
         assert!(rendered.contains("no state change"));
 
-        // The same hint is present in the remediation list (the JSON path).
         assert!(error
             .remediation_commands()
             .iter()
@@ -1160,8 +1021,6 @@ mod tests {
         assert!(!error.to_string().contains("jit issue update"));
     }
 
-    /// REQ-03 (jit:1d59070d): manual-gate remediation names the attested
-    /// `--by` form.
     #[test]
     fn test_gate_block_remediation_names_by_for_manual_gate() {
         let id = crate::test_utils::issue_id(0x1234_4234_8234_1234_5678_9abc_1234_5678);
@@ -1182,8 +1041,6 @@ mod tests {
             .any(|cmd| cmd == &format!("jit gate evaluate {id} code-review --by <attestor>")));
     }
 
-    /// The auto-gate counterpart: no `--by` in the remediation, since the
-    /// checker supplies the verdict.
     #[test]
     fn test_gate_block_remediation_omits_by_for_auto_gate() {
         let id = crate::test_utils::issue_id(0x1234_4234_8234_1234_5678_9abc_1234_5678);
@@ -1216,11 +1073,6 @@ mod tests {
         assert!(msg.contains("jit claim status --issue"));
         assert!(msg.contains(&format!("jit claim force-evict {id} ")));
     }
-
-    // The generic message-carrier errors exist so the top-level exit-code
-    // classifier can downcast (rather than scan the message text) while
-    // `Display` renders the user-facing message verbatim. These tests pin both halves of that contract: `Display` equals the
-    // message verbatim, and the type survives an `anyhow::Error` round trip.
 
     #[test]
     fn test_invalid_argument_error_display_is_message_verbatim() {
@@ -1266,7 +1118,6 @@ mod tests {
         assert!(msg.contains("discouraged"));
         assert!(msg.contains("JIT_ALLOW_DELETION=1"));
         assert!(msg.contains(&format!("jit issue delete {id}")));
-        // ActionableError's rendering, not a bespoke format: no doubled prefix.
         assert!(!msg.contains("Error:"));
 
         let any: anyhow::Error = err.into();
@@ -1288,8 +1139,6 @@ mod tests {
 
     #[test]
     fn test_lease_not_found_error_renders_actionable_message_verbatim() {
-        // LeaseNotFoundError captures the full rendered ActionableError text so
-        // the rich remediation block is preserved while remaining downcastable.
         let actionable = no_active_lease(crate::test_utils::issue_id(
             0x123442348234123456789abcabc12345,
         ));

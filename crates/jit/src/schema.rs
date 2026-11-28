@@ -1,8 +1,4 @@
-//! Command schema export for AI agent introspection.
-//!
-//! This module provides automatic JSON schema generation from CLI definitions
-//! using clap's introspection API. The schema enables AI agents to discover
-//! available commands, arguments, and types.
+//! Export clap command definitions and response schemas for machine introspection.
 
 use crate::domain::event_catalog::EventTagDoc;
 use crate::output::ExitCode;
@@ -12,18 +8,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-/// Complete command schema for the JIT CLI
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CommandSchema {
-    /// CLI version
     pub version: String,
-    /// Global options available on all commands
     pub global_options: Vec<Flag>,
-    /// Available commands mapped by name
     pub commands: BTreeMap<String, Command>,
-    /// Type definitions (Issue, State, Priority, etc.)
     pub types: BTreeMap<String, Value>,
-    /// Exit code documentation
     pub exit_codes: Vec<ExitCodeDoc>,
     /// Per-command-family exit-code mappings, including exceptions to the global
     /// taxonomy in `exit_codes`.
@@ -35,69 +25,49 @@ pub struct CommandSchema {
     pub events: Vec<EventTagDoc>,
 }
 
-/// Command definition
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Command {
-    /// Command description
     pub description: String,
-    /// Subcommands (for issue, dep, gate, etc.)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subcommands: Option<BTreeMap<String, Command>>,
-    /// Command arguments
     #[serde(default)]
     pub args: Vec<Argument>,
-    /// Command flags
     #[serde(default)]
     pub flags: Vec<Flag>,
-    /// Output schema reference
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output: Option<OutputSchema>,
 }
 
-/// Argument definition
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Argument {
-    /// Argument name
     pub name: String,
-    /// Argument type (string, number, boolean, array)
     #[serde(rename = "type")]
     pub arg_type: String,
-    /// Whether argument is required
     pub required: bool,
-    /// Default value if any
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default: Option<String>,
-    /// Description
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
 
-/// Flag definition
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Flag {
-    /// Flag name (without --)
     pub name: String,
-    /// Flag type
     #[serde(rename = "type")]
     pub flag_type: String,
-    /// Whether flag is required
     pub required: bool,
-    /// Description
     pub description: String,
     /// The closed set of accepted values, when the flag declares one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub values: Vec<String>,
 }
 
-/// Output schema - contains actual JSON Schema for structured responses
 #[derive(Debug, Serialize, Deserialize)]
 pub struct OutputSchema {
     /// Success output JSON Schema (full schema, not just a reference)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub success_schema: Option<Value>,
-    /// Success output type name (for documentation)
     pub success: String,
-    /// Error output type reference
     pub error: String,
 }
 
@@ -171,12 +141,9 @@ impl UnionMember {
     }
 }
 
-/// Exit code documentation
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ExitCodeDoc {
-    /// Exit code number
     pub code: i32,
-    /// Description
     pub description: String,
 }
 
@@ -192,7 +159,6 @@ pub struct CommandExitCode {
     /// Exit code emitted (always a member of the global taxonomy in
     /// [`CommandSchema::exit_codes`]).
     pub code: i32,
-    /// Condition that produces the code.
     pub condition: String,
     /// True for a declared findings code and for the broken-pipe status.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -200,12 +166,9 @@ pub struct CommandExitCode {
 }
 
 impl CommandSchema {
-    /// Generate schema automatically from clap definitions
     pub fn generate() -> Self {
         let cli = crate::cli::Cli::command();
 
-        // Extract global options: every non-positional flag accepted at the
-        // top level, including `--schema` and `--quiet`.
         let mut global_options: Vec<Flag> = cli
             .get_arguments()
             .filter(|arg| !arg.is_positional() && !arg.is_hide_set())
@@ -220,11 +183,9 @@ impl CommandSchema {
 
         let mut commands = BTreeMap::new();
 
-        // Extract top-level commands
         for subcmd in cli.get_subcommands() {
             let name = subcmd.get_name();
 
-            // Skip help command and clap-hidden commands
             if name == "help" || subcmd.is_hide_set() {
                 continue;
             }
@@ -264,14 +225,12 @@ impl CommandSchema {
             .collect()
     }
 
-    /// Extract a command and its output schema from clap.
     fn extract_command_with_path(clap_cmd: &clap::Command, cmd_path: &str) -> Command {
         let description = clap_cmd
             .get_about()
             .map(|s| s.to_string())
             .unwrap_or_default();
 
-        // Check if this has subcommands
         let subcommands_vec: Vec<_> = clap_cmd.get_subcommands().collect();
 
         let subcommands = if !subcommands_vec.is_empty() {
@@ -279,7 +238,6 @@ impl CommandSchema {
             for subcmd in subcommands_vec {
                 let name = subcmd.get_name();
                 if name != "help" && !subcmd.is_hide_set() {
-                    // Build path for subcommand (e.g., "issue_show")
                     let sub_path = format!("{}_{}", cmd_path, name);
                     sub_map.insert(
                         name.to_string(),
@@ -292,12 +250,10 @@ impl CommandSchema {
             None
         };
 
-        // Extract arguments and flags
         let mut args = Vec::new();
         let mut flags = Vec::new();
 
         for arg in clap_cmd.get_arguments() {
-            // Skip built-in help/version flags and clap-hidden arguments
             if arg.get_id() == "help" || arg.get_id() == "version" || arg.is_hide_set() {
                 continue;
             }
@@ -318,7 +274,6 @@ impl CommandSchema {
         }
     }
 
-    /// Extract argument from clap Arg
     fn extract_argument(arg: &Arg) -> Argument {
         let name = arg.get_id().to_string();
         let arg_type = Self::infer_arg_type(arg);
@@ -342,7 +297,6 @@ impl CommandSchema {
         }
     }
 
-    /// Extract flag from clap Arg
     fn extract_flag(arg: &Arg) -> Flag {
         // Use the long flag name if available (--doc-type), otherwise use ID (doc_type)
         let name = arg
@@ -375,14 +329,11 @@ impl CommandSchema {
         }
     }
 
-    /// Infer argument type from clap Arg
     fn infer_arg_type(arg: &Arg) -> String {
-        // Check if it's a repeating argument
         if matches!(arg.get_action(), ArgAction::Append) {
             return "array<string>".to_string();
         }
 
-        // Check value parser hints
         let value_parser = arg.get_value_parser();
         let type_id = value_parser.type_id();
 
@@ -398,19 +349,14 @@ impl CommandSchema {
         } else if type_id == std::any::TypeId::of::<bool>() {
             "boolean".to_string()
         } else {
-            // Default to string
             "string".to_string()
         }
     }
 
-    /// Infer flag type from clap Arg
     fn infer_flag_type(arg: &Arg) -> String {
         match arg.get_action() {
             ArgAction::SetTrue | ArgAction::SetFalse | ArgAction::Count => "boolean".to_string(),
-            ArgAction::Append => {
-                // For repeatable flags, use array<string> format for consistency
-                "array<string>".to_string()
-            }
+            ArgAction::Append => "array<string>".to_string(),
             _ => Self::infer_arg_type(arg),
         }
     }

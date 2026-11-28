@@ -1,7 +1,4 @@
-//! Project-defined bundles of quality gates applied to issues together.
-//! [`GatePresetCatalog`] lists and looks up presets from captured repository
-//! files; a preset names registry gate keys, and every definition belongs to
-//! the project's gate registry (`@/inv/domain-agnostic`, `@/charter/D-2`).
+//! Resolve repository-defined gate presets against registry-owned definitions (`@/inv/domain-agnostic`, `@/charter/D-2`).
 
 mod catalog;
 #[cfg(any(test, feature = "test-support"))]
@@ -23,27 +20,21 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GatePresetDefinition {
-    /// Unique preset name
     pub name: String,
-    /// Human-readable description
     pub description: String,
-    /// Registry gate keys, in application order
     pub gates: Vec<GateKey>,
 }
 
 /// A preset with each key resolved to its current registry definition.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedGatePreset {
-    /// Preset name
     pub name: String,
-    /// Description
     pub description: String,
     /// Registry definitions, in preset order
     pub gates: Vec<GateDefinition>,
 }
 
 impl GatePresetDefinition {
-    /// Validate preset structure
     pub fn validate(&self) -> Result<()> {
         validate_preset_name(&self.name)?;
 
@@ -72,8 +63,6 @@ impl GatePresetDefinition {
             .collect()
     }
 
-    /// Resolve every key against `registry`.
-    ///
     /// # Errors
     ///
     /// [`GateNotFoundError::InPreset`] naming the preset and every absent key.
@@ -129,7 +118,6 @@ pub fn validate_preset_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Parse one preset file's TOML bytes.
 fn parse_preset(bytes: &[u8]) -> Result<GatePresetDefinition> {
     Ok(toml::from_str(std::str::from_utf8(bytes)?)?)
 }
@@ -171,8 +159,6 @@ fn load_presets_from_custom_files(
 mod tests {
     use super::*;
 
-    /// A misspelled table and a misspelled field each fail the load, naming
-    /// what was misspelled.
     #[test]
     fn test_parse_preset_rejects_a_misspelled_table_and_field() {
         for (toml, misspelled) in [

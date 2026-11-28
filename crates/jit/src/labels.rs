@@ -1,8 +1,4 @@
-//! Label validation and parsing for issue categorization and hierarchy.
-//!
-//! Labels follow a strict `namespace:value` format to enable deterministic
-//! querying and AI-friendly semantics. This module provides validation,
-//! parsing, and error handling with helpful suggestions.
+//! Validate and match `namespace:value` labels; values may carry qualified item addresses.
 
 use anyhow::{anyhow, Result};
 use regex::Regex;
@@ -47,10 +43,7 @@ pub(crate) fn label_regex() -> &'static Regex {
     })
 }
 
-/// Validate a label format
-///
-/// Returns an error if the label doesn't match the expected format,
-/// naming the violated format rule.
+/// Reject labels outside the shared namespace and value grammar, naming the violated rule.
 pub fn validate_label(label: &str) -> Result<()> {
     if !label_regex().is_match(label) {
         let mut msg = format!(
@@ -97,7 +90,6 @@ pub fn validate_label_pattern(pattern: &str) -> Result<()> {
     })
 }
 
-/// Parse a label into namespace and value components
 pub fn parse_label(label: &str) -> Result<(String, String)> {
     validate_label(label)?;
 
@@ -133,96 +125,53 @@ pub fn validate_label_value(value: &str) -> Result<()> {
     .into())
 }
 
-/// The namespace used for the issue type label.
-///
-/// Type labels have the form `type:<value>` (e.g. `type:task`, `type:epic`).
-/// Use this const — not a raw `"type:"` string — anywhere the type namespace is
-/// referenced so the encoding is centralized in a single place.
+/// Canonical namespace for issue type labels; use it to keep the encoding in one place.
 pub const TYPE_NAMESPACE: &str = "type";
 
-/// Build the `type:*` label for a type value.
-///
-/// This is the ONE constructor that owns the `type:` label encoding on the
-/// write side — the inverse of [`type_value_of`]. Build type labels with this
-/// helper rather than a raw `format!("type:{value}")` so the encoding lives in
-/// a single place. The round-trip `type_value_of(&type_label(v)) == Some(v)`
-/// holds for any non-empty `v`.
+/// Construct the canonical type label; [`type_value_of`] borrows back any non-empty value.
 pub fn type_label(value: &str) -> String {
     format!("{TYPE_NAMESPACE}:{value}")
 }
 
-/// Extract the value of a single `type:*` label, borrowing from the original string.
-///
-/// This is the ONE primitive that owns the `type:` label encoding. All other
-/// type-label helpers build on it. Returns `None` when `label` is not a valid
-/// `type:*` label (wrong namespace, missing value, or invalid format).
-///
-/// Internally delegates to [`parse_label`] for format validation and namespace
-/// identification; `split_once` is used only to borrow the value portion of the
-/// original string without allocating.
+/// Borrow a valid type-label value, returning `None` for another namespace or invalid label.
+/// Parsing uses [`parse_label`]; the returned slice borrows from the input.
 pub fn type_value_of(label: &str) -> Option<&str> {
-    // parse_label is the canonical encoding primitive; split_once borrows the
-    // value from the original string without allocating.
     let (ns, _) = parse_label(label).ok()?;
     (ns == TYPE_NAMESPACE)
         .then(|| label.split_once(':').map(|(_, v)| v))
         .flatten()
 }
 
-/// Return `true` when `label` is a valid `type:*` label.
-///
-/// Convenience wrapper around [`type_value_of`]. Returns `false` for invalid
-/// label formats.
 pub fn is_type_label(label: &str) -> bool {
     type_value_of(label).is_some()
 }
 
 /// Extract the value of the first `type:*` label from a label list.
 ///
-/// Returns a reference to the value part (after the colon) of the first
-/// `type:*` label found in `labels`, or `None` when no type label is present.
-/// Presence checks become `.is_some()`.
-///
-/// Built on [`type_value_of`] — the single encoding primitive.
+/// Returns the first valid type-label value, or `None` when the list has none.
 pub fn type_label_value(labels: &[String]) -> Option<&str> {
     labels.iter().find_map(|l| type_value_of(l))
 }
 
-/// Iterate over the values of ALL `type:*` labels in a label list.
-///
-/// Each yielded `&str` is the value portion of one `type:*` label. The
-/// per-issue invariant is a single `type:*` label, but this iterator handles
-/// the general case (e.g. exclusion checks over a heterogeneous set of issues).
-///
-/// Built on [`type_value_of`] — the single encoding primitive.
+/// Iterate over all valid type-label values; issues normally carry at most one.
 pub fn type_label_values(labels: &[String]) -> impl Iterator<Item = &str> {
     labels.iter().filter_map(|l| type_value_of(l))
 }
 
-/// Check if a pattern matches any label in a collection
-///
-/// Supports:
-/// - Exact match: `"epic:auth"` matches only `"epic:auth"`
-/// - Wildcard: `"epic:*"` matches any label in epic namespace
-///
-/// Invalid labels in the collection are silently ignored during matching.
+/// Exact patterns compare text directly; `namespace:*` matches valid labels in that namespace.
+/// Wildcards ignore invalid labels, while exact matching does not parse them.
 pub fn matches_pattern(issue_labels: &[String], pattern: &str) -> bool {
     if let Some(namespace) = pattern.strip_suffix(":*") {
-        // Wildcard: match any label in namespace
         issue_labels.iter().any(|label| {
             parse_label(label)
                 .map(|(ns, _)| ns == namespace)
                 .unwrap_or(false)
         })
     } else {
-        // Exact match
         issue_labels.contains(&pattern.to_string())
     }
 }
 
-/// Check if a single label matches a pattern
-///
-/// Convenience wrapper around `matches_pattern` for single label checks.
 pub fn label_matches(label: &str, pattern: &str) -> bool {
     matches_pattern(&[label.to_string()], pattern)
 }
@@ -303,33 +252,27 @@ mod tests {
         assert!(validate_label("ns:val_with_underscore").is_ok());
         assert!(validate_label("ns:val.with.dots").is_ok());
         assert!(validate_label("ns:MixedCase").is_ok());
-        // Qualified link-reference value `<issue>/<self-id>` (REQ-05).
         assert!(validate_label("satisfies:56ab0224/REQ-01").is_ok());
     }
 
     #[test]
     fn test_validate_label_accepts_at_prefixed_address_bare() {
-        // `@` scope token with no project name, followed by kind + self-id segments.
         assert!(validate_label("enforces:@/rule/label-format").is_ok());
     }
 
     #[test]
     fn test_validate_label_accepts_at_prefixed_address_with_project() {
-        // `@` scope token qualified with a project name, then kind + self-id segments.
         assert!(validate_label("enforces:@myproject/gate/cargo-ci").is_ok());
     }
 
     #[test]
     fn test_validate_label_rejects_at_prefixed_address_degenerate() {
-        // Bare `@` and `@/` lack the required kind/self-id segments.
         assert!(validate_label("enforces:@").is_err());
         assert!(validate_label("enforces:@/").is_err());
     }
 
     #[test]
     fn test_validate_label_rejects_colon_in_at_prefixed_value() {
-        // Colon remains the sole namespace separator; the widened grammar must
-        // not admit a colon anywhere inside an `@`-prefixed value.
         assert!(validate_label("enforces:@/rule:label-format").is_err());
         assert!(validate_label("enforces:@bad:name/rule/x").is_err());
     }
@@ -399,10 +342,7 @@ mod tests {
 
     #[test]
     fn test_parse_label_at_prefixed_address_value_unsplit() {
-        // Audit (jit:7a2bbe4f) REQ-01: `parse_label`'s `splitn(2, ':')` stops at
-        // the first colon, so a widened-grammar `@`-prefixed value — which itself
-        // carries `/`-delimited segments but never a `:` — passes through whole,
-        // unsplit any further.
+        // jit:7a2bbe4f REQ-01 covers preserving the validated qualified value.
         let (ns, val) = parse_label("enforces:@/rule/label-format").unwrap();
         assert_eq!(ns, "enforces");
         assert_eq!(val, "@/rule/label-format");
@@ -429,7 +369,6 @@ mod tests {
         );
     }
 
-    // Tests for is_type_label
     #[test]
     fn test_is_type_label_true_for_type_labels() {
         assert!(is_type_label("type:task"));
@@ -453,10 +392,7 @@ mod tests {
 
     #[test]
     fn test_type_value_of_at_prefixed_address_value_unsplit() {
-        // Audit (jit:7a2bbe4f) REQ-01: `type_value_of`'s `split_once(':')` only
-        // borrows the value `parse_label` already validated as a whole; a
-        // widened-grammar `@`-prefixed value passes through unsplit, same as
-        // `parse_label` itself.
+        // jit:7a2bbe4f REQ-01 covers preserving the validated qualified value.
         assert_eq!(type_value_of("type:@/kind/self-id"), Some("@/kind/self-id"));
     }
 
@@ -465,7 +401,6 @@ mod tests {
         assert_eq!(type_value_of("type:Epic"), Some("Epic"));
     }
 
-    // Tests for TYPE_NAMESPACE and type_label_value
     #[test]
     fn test_type_label_value_type_present() {
         let labels = vec!["type:task".to_string(), "priority:high".to_string()];
@@ -485,7 +420,6 @@ mod tests {
 
     #[test]
     fn test_type_label_value_multiple_labels_returns_first_type() {
-        // First type: label in the list wins
         let labels = vec![
             "epic:auth".to_string(),
             "type:story".to_string(),
@@ -503,7 +437,6 @@ mod tests {
         assert_eq!(type_label_value(&labels), Some("feature-request"));
     }
 
-    // Tests for matches_pattern function
     #[test]
     fn test_matches_pattern_exact_match() {
         let labels = vec!["epic:auth".to_string(), "type:task".to_string()];
@@ -522,12 +455,10 @@ mod tests {
             "component:backend".to_string(),
         ];
 
-        // Should match any label in namespace
         assert!(matches_pattern(&labels, "epic:*"));
         assert!(matches_pattern(&labels, "type:*"));
         assert!(matches_pattern(&labels, "component:*"));
 
-        // Should not match namespaces not present
         assert!(!matches_pattern(&labels, "milestone:*"));
         assert!(!matches_pattern(&labels, "priority:*"));
     }
@@ -542,18 +473,15 @@ mod tests {
 
     #[test]
     fn test_matches_pattern_invalid_label_in_collection() {
-        // Collection contains an invalid label
         let labels = vec![
             "epic:auth".to_string(),
             "invalid_no_colon".to_string(),
             "type:task".to_string(),
         ];
 
-        // Should still match valid labels
         assert!(matches_pattern(&labels, "epic:auth"));
         assert!(matches_pattern(&labels, "type:task"));
 
-        // Wildcard should ignore invalid labels
         assert!(matches_pattern(&labels, "epic:*"));
     }
 
@@ -561,11 +489,9 @@ mod tests {
     fn test_matches_pattern_case_sensitive() {
         let labels = vec!["epic:Auth".to_string()];
 
-        // Exact match is case-sensitive
         assert!(matches_pattern(&labels, "epic:Auth"));
         assert!(!matches_pattern(&labels, "epic:auth"));
 
-        // Wildcard matching namespace is case-sensitive
         assert!(matches_pattern(&labels, "epic:*"));
         assert!(!matches_pattern(&labels, "Epic:*"));
     }
@@ -578,11 +504,9 @@ mod tests {
             "type:task".to_string(),
         ];
 
-        // Exact matches
         assert!(matches_pattern(&labels, "epic:auth"));
         assert!(matches_pattern(&labels, "epic:payments"));
 
-        // Wildcard should match if any label in namespace
         assert!(matches_pattern(&labels, "epic:*"));
     }
 
@@ -590,20 +514,15 @@ mod tests {
     fn test_matches_pattern_edge_cases() {
         let labels = vec!["ns:value".to_string()];
 
-        // Pattern without colon should not match
         assert!(!matches_pattern(&labels, "ns"));
 
-        // Empty pattern should not match
         assert!(!matches_pattern(&labels, ""));
 
-        // Just wildcard without namespace should not match
         assert!(!matches_pattern(&labels, ":*"));
 
-        // Pattern with multiple colons
         assert!(!matches_pattern(&labels, "ns:val:extra"));
     }
 
-    // Tests for label_matches function
     #[test]
     fn test_label_matches_exact() {
         assert!(label_matches("epic:auth", "epic:auth"));
@@ -620,10 +539,8 @@ mod tests {
 
     #[test]
     fn test_label_matches_invalid_label() {
-        // Exact match works even for invalid labels (no validation in matching)
         assert!(label_matches("invalid_no_colon", "invalid_no_colon"));
 
-        // Wildcard won't match invalid labels (parse_label fails)
         assert!(!label_matches("invalid", "invalid:*"));
         assert!(!label_matches("Invalid:value", "Invalid:*"));
     }
