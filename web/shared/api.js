@@ -53,8 +53,7 @@ async function getJson(url) {
  * @param {string} issueId
  * @returns {Promise<import('./gates.js').GateRun[]>}
  */
-export const loadGateRuns = (origin, issueId) =>
-  getJson(`${origin}/api/issues/${encodeURIComponent(issueId)}/gate-runs`);
+export const loadGateRuns = (origin, issueId) => getJson(`${origin}/api/issues/${encodeURIComponent(issueId)}/gate-runs`);
 
 /**
  * The Project screen's configuration reads: item kinds, gates, and namespaces.
@@ -77,7 +76,11 @@ export async function loadProject(origin) {
  * @returns {Promise<{count: number, items: import('./project.js').Item[]}>}
  */
 export function loadItems(origin, kind, q) {
-  const query = new URLSearchParams(Object.entries({ q, kind }).filter((e) => Boolean(e[1])).map(([k, v]) => [k, String(v)]));
+  const query = new URLSearchParams(
+    Object.entries({ q, kind })
+      .filter((e) => Boolean(e[1]))
+      .map(([k, v]) => [k, String(v)]),
+  );
   return getJson(`${origin}/api/items${q ? '/search' : ''}?${query}`);
 }
 
@@ -129,7 +132,9 @@ export const loadUnder = (origin, id) => getJson(`${origin}/api/issues?${new URL
  * @returns {Promise<IssueList>}
  */
 export const loadClosed = (origin, from, to) =>
-  getJson(`${origin}/api/issues?${new URLSearchParams({ closed_after: new Date(from).toISOString(), closed_before: new Date(to).toISOString(), brief: 'true' })}`);
+  getJson(
+    `${origin}/api/issues?${new URLSearchParams({ closed_after: new Date(from).toISOString(), closed_before: new Date(to).toISOString(), brief: 'true' })}`,
+  );
 
 /** First completions per UTC day. @param {string} origin @returns {Promise<{count: number, days: {day: string, count: number}[]}>} */
 export const loadCompletions = (origin) => getJson(`${origin}/api/completions`);
@@ -153,7 +158,11 @@ export function loadResolution(origin, { issue, document, links = [], addresses 
   const query = new URLSearchParams();
   if (issue) query.set('issue', issue);
   if (document) query.set('document', document);
-  for (const [key, values] of /** @type {const} */ ([['link', links], ['address', addresses], ['label', labels]])) {
+  for (const [key, values] of /** @type {const} */ ([
+    ['link', links],
+    ['address', addresses],
+    ['label', labels],
+  ])) {
     for (const value of values) query.append(key, value);
   }
   return getJson(`${origin}/api/resolve?${query}`);

@@ -2,12 +2,12 @@
 // viewer's: kept in localStorage when the browser allows, never in the URL,
 // and applied as `data-theme` on the root, which theme.css reads.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import htm from 'htm';
 
 const html = htm.bind(h);
-const KEY = 'jit-poc-theme';
+const KEY = 'jit-theme';
 const CHOICES = ['system', 'light', 'dark'];
 
 /** The stored choice, or `system` when there is none or storage is unavailable. */

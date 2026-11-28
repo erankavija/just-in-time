@@ -45,7 +45,10 @@ test('test_parseInline_parses_code_strong_emphasis_and_links_but_not_underscores
 
 test('test_parseInline_renders_links_with_unsafe_targets_as_text', () => {
   const spans = parseInline('[x](javascript:alert(1)) [y](data:text/html,1) [z](../rel) [w](#frag)');
-  assert.deepEqual(spans.filter((s) => s.type === 'link').map((s) => s.type === 'link' && s.href), ['../rel', '#frag']);
+  assert.deepEqual(
+    spans.filter((s) => s.type === 'link').map((s) => s.type === 'link' && s.href),
+    ['../rel', '#frag'],
+  );
 });
 
 test('test_parseMarkdown_keeps_raw_html_as_text', () => {
@@ -54,21 +57,41 @@ test('test_parseMarkdown_keeps_raw_html_as_text', () => {
 });
 
 test('test_parseInline_reads_the_four_math_delimiters', () => {
-  const math = (/** @type {string} */ t) => parseInline(t).filter((s) => s.type === 'math').map((s) => s.type === 'math' && [s.text, s.display]);
-  assert.deepEqual(math('a $x^2$ b $$\\int f$$ c \\(y\\) d \\[z\\]'), [['x^2', false], ['\\int f', true], ['y', false], ['z', true]]);
+  const math = (/** @type {string} */ t) =>
+    parseInline(t)
+      .filter((s) => s.type === 'math')
+      .map((s) => s.type === 'math' && [s.text, s.display]);
+  assert.deepEqual(math('a $x^2$ b $$\\int f$$ c \\(y\\) d \\[z\\]'), [
+    ['x^2', false],
+    ['\\int f', true],
+    ['y', false],
+    ['z', true],
+  ]);
   assert.deepEqual(math('`$x$` stays code'), []);
 });
 
 test('test_parseInline_keeps_dollar_amounts_and_escaped_dollars_as_text', () => {
   for (const t of ['costs $5 and $10 total', 'US$5-$10', '($5/$10)', '$HOME/$PATH', 'a $ b $ c']) {
-    assert.deepEqual(parseInline(t).map((s) => s.type), ['text'], t);
+    assert.deepEqual(
+      parseInline(t).map((s) => s.type),
+      ['text'],
+      t,
+    );
   }
-  assert.equal(parseInline('price \\$5 and $x$').map((s) => s.text).join(''), 'price $5 and x');
+  assert.equal(
+    parseInline('price \\$5 and $x$')
+      .map((s) => s.text)
+      .join(''),
+    'price $5 and x',
+  );
 });
 
 test('test_parseMarkdown_keeps_a_display_math_block_whole_across_blank_and_list_like_lines', () => {
   const blocks = parseMarkdown('Intro\n$$\na\n\n- b\n$$\nafter');
-  assert.deepEqual(blocks.map((b) => b.type), ['paragraph', 'paragraph', 'paragraph']);
+  assert.deepEqual(
+    blocks.map((b) => b.type),
+    ['paragraph', 'paragraph', 'paragraph'],
+  );
   assert.deepEqual(blocks[1].type === 'paragraph' && blocks[1].spans, [{ type: 'math', text: 'a\n\n- b', display: true }]);
   assert.ok(hasMath(blocks) && !hasMath(parseMarkdown('costs $5 and $10')));
 });
@@ -76,6 +99,9 @@ test('test_parseMarkdown_keeps_a_display_math_block_whole_across_blank_and_list_
 test('test_parseInline_parses_code_and_emphasis_inside_link_text', () => {
   const [link] = parseInline('[`plan.md` *draft*](plan.md)');
   assert.ok(link.type === 'link');
-  assert.deepEqual(link.spans.map((s) => s.type), ['code', 'text', 'em']);
+  assert.deepEqual(
+    link.spans.map((s) => s.type),
+    ['code', 'text', 'em'],
+  );
   assert.equal(parseInline('[mail](mailto:a@example.org)')[0].type, 'link');
 });

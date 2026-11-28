@@ -2,9 +2,9 @@
 // The issue's gate runs are fetched once, when a row is first opened. Run
 // output is rendered as text nodes, never as HTML.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import htm from 'htm';
 import { errorText, loadGateRuns } from '../shared/api.js';
 import { gateRows, latestRun } from '../shared/gates.js';
 import { formatTime } from '../shared/time.js';
@@ -34,16 +34,21 @@ export function Gates({ rec, api }) {
         ${r.at && ` · ${formatTime(r.at)}`}${r.duration && ` · ${r.duration}`}${r.by && ` · ${r.by}`}</div>
       ${r.note && html`<div class="note">${r.note}</div>`}
       ${r.tail && html`<details class="out"><summary>stderr, last lines</summary><pre class="gate-out">${r.tail}</pre></details>`}
-      ${(r.stdout || r.stderr) && html`<details class="out"><summary>Show output</summary>
+      ${
+        (r.stdout || r.stderr) &&
+        html`<details class="out"><summary>Show output</summary>
         ${r.stdout && html`<div class="muted">stdout</div><pre class="gate-out">${r.stdout}</pre>`}
-        ${r.stderr && html`<div class="muted">stderr</div><pre class="gate-out">${r.stderr}</pre>`}</details>`}
+        ${r.stderr && html`<div class="muted">stderr</div><pre class="gate-out">${r.stderr}</pre>`}</details>`
+      }
     </div>`;
   };
   return html`<h4>Gates · ${rows.length}</h4>
-    ${rows.map((g) => html`<details key=${g.key} class="gate-row"
+    ${rows.map(
+      (g) => html`<details key=${g.key} class="gate-row"
       onToggle=${(/** @type {Event} */ e) => /** @type {HTMLDetailsElement} */ (e.currentTarget).open && load()}>
       <summary><span class="mono">${g.key}</span><span class=${`gs gs-${g.status}`}>${g.status}</span>
         <span class="muted">${g.at ? formatTime(g.at) : '—'}</span></summary>
       ${run(g.key)}
-    </details>`)}`;
+    </details>`,
+    )}`;
 }

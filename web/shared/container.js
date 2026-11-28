@@ -101,8 +101,7 @@ export function prepareContainer(snapshot, params, available) {
  * @param {string} containerId
  * @returns {'artifacts'|'overview'}
  */
-export const defaultTab = (snapshot, containerId) =>
-  artifactsUnder(snapshot, containerId).length > 0 ? 'artifacts' : 'overview';
+export const defaultTab = (snapshot, containerId) => (artifactsUnder(snapshot, containerId).length > 0 ? 'artifacts' : 'overview');
 
 /** @param {number} x1 @param {number} y1 @param {number} x2 @param {number} y2 */
 function curve(x1, y1, x2, y2) {

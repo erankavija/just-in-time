@@ -3,11 +3,11 @@
 // only while open, at most `MAX_NODES` of them. A key click selects its path as
 // the fragment. Text that does not parse falls back to the text renderer.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import htm from 'htm';
 import { lineFragment } from '../shared/documents.js';
-import { MAX_NODES, childPath, children, isBranch, leafText, onPath, resolves, tryParse } from '../shared/structured.js';
+import { childPath, children, isBranch, leafText, MAX_NODES, onPath, resolves, tryParse } from '../shared/structured.js';
 
 const html = htm.bind(h);
 
@@ -26,7 +26,8 @@ function TreeNode({ name, value, path, fragment, select }) {
     e.preventDefault();
     select(path);
   }}>${name}</button>`;
-  if (!isBranch(value)) return html`<div class="tl" id=${nodeId(path)}>${label}: <span class=${`tv tv-${typeof value}`}>${leafText(value)}</span></div>`;
+  if (!isBranch(value))
+    return html`<div class="tl" id=${nodeId(path)}>${label}: <span class=${`tv tv-${typeof value}`}>${leafText(value)}</span></div>`;
   const kids = children(value);
   const shape = Array.isArray(value) ? `[${kids.length}]` : `{${kids.length}}`;
   return html`<details class="tb" id=${nodeId(path)} open=${open}
@@ -56,7 +57,8 @@ export function treeRenderer(name, extensions, text) {
     target: (f) => (lineFragment(f) ? text.target(f) : nodeId(f)),
     component: (/** @type {RenderProps} */ props) => {
       const parsed = tryParse(name, props.text);
-      if (!parsed) return html`<div class="notice">This file does not parse as ${name}; showing it as text.</div><${text.component} ...${props} />`;
+      if (!parsed)
+        return html`<div class="notice">This file does not parse as ${name}; showing it as text.</div><${text.component} ...${props} />`;
       return html`<div class="doc-tree"><${TreeNode} name=${name === 'jsonl' ? 'lines' : 'root'} value=${parsed.value} path=""
         fragment=${props.fragment} select=${props.select} /></div>`;
     },

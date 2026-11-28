@@ -1,9 +1,9 @@
 // Copy-address control: copies `text` and says so for a moment. Without the
 // Clipboard API (plain HTTP off localhost) it copies through a hidden field.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import htm from 'htm';
 
 const html = htm.bind(h);
 

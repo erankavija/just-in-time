@@ -32,17 +32,27 @@ test('test_defaultLevel_picks_the_lowest_level_covering_more_than_half', () => {
 });
 
 test('test_defaultLevel_without_a_majority_takes_the_best_coverage_and_ties_go_lower', () => {
-  assert.equal(defaultLevel([{ level: 1, covered: 2, total: 10 }, { level: 2, covered: 4, total: 10 }]), 2);
-  assert.equal(defaultLevel([{ level: 1, covered: 3, total: 10 }, { level: 2, covered: 3, total: 10 }]), 2);
+  assert.equal(
+    defaultLevel([
+      { level: 1, covered: 2, total: 10 },
+      { level: 2, covered: 4, total: 10 },
+    ]),
+    2,
+  );
+  assert.equal(
+    defaultLevel([
+      { level: 1, covered: 3, total: 10 },
+      { level: 2, covered: 3, total: 10 },
+    ]),
+    2,
+  );
   assert.equal(defaultLevel([]), null);
 });
 
 test('test_openWork_orders_dependencies_first_and_folds_closed_dependencies_into_counts', () => {
   const work = openWork(store().graph);
   const position = new Map(work.issues.map((n, i) => [n.id, i]));
-  work.openDeps.forEach((deps, id) =>
-    deps.forEach((d) => assert.ok((position.get(d) ?? -1) < (position.get(id) ?? -1))),
-  );
+  work.openDeps.forEach((deps, id) => deps.forEach((d) => assert.ok((position.get(d) ?? -1) < (position.get(id) ?? -1))));
   assert.equal(work.closedDeps.get(fullId('b')), 1);
   assert.ok(work.issues.every((n) => n.state !== 'done'));
 });
@@ -57,7 +67,13 @@ test('test_groupAt_puts_issues_without_a_container_in_one_ungrouped_group_last',
 
 test('test_hierarchyLevels_groups_types_by_level_outermost_first', () => {
   const levels = hierarchyLevels(HIERARCHY);
-  assert.deepEqual(levels.map((l) => l.level), [...new Set(Object.values(HIERARCHY.types))].sort());
+  assert.deepEqual(
+    levels.map((l) => l.level),
+    [...new Set(Object.values(HIERARCHY.types))].sort(),
+  );
   assert.deepEqual(levels.flatMap((l) => l.types).sort(), Object.keys(HIERARCHY.types).sort());
-  assert.deepEqual(levels.flatMap((l) => l.strategic), HIERARCHY.strategic_types);
+  assert.deepEqual(
+    levels.flatMap((l) => l.strategic),
+    HIERARCHY.strategic_types,
+  );
 });

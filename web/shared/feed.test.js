@@ -4,11 +4,7 @@ import { byDay, detail, facets, feedSummary, foldRows, marker, selectEvents, typ
 import { fullId, makeSnapshot } from './fixture.js';
 import { readParams, writeParams } from './params.js';
 
-const store = makeSnapshot([
-  { id: 'box', type: 'inner' },
-  { id: 'a', parent: 'box' },
-  { id: 'loose' },
-]);
+const store = makeSnapshot([{ id: 'box', type: 'inner' }, { id: 'a', parent: 'box' }, { id: 'loose' }]);
 let n = 0;
 /** @param {string} type @param {string} issue @param {object} [extra] */
 const ev = (type, issue, extra = {}) => ({ id: `e${n++}`, timestamp: '2026-03-02T10:00:00Z', type, issue_id: fullId(issue), ...extra });
@@ -33,7 +29,10 @@ test('test_selectEvents_hides_updates_by_default_and_applies_each_filter', () =>
 
 test('test_foldRows_folds_only_consecutive_updates_of_one_issue', () => {
   const rows = foldRows([...events, ev('issue_updated', 'loose', { fields: ['title'] })]);
-  assert.deepEqual(rows.map((r) => r.events.length), [1, 2, 1, 1, 1]);
+  assert.deepEqual(
+    rows.map((r) => r.events.length),
+    [1, 2, 1, 1, 1],
+  );
   assert.deepEqual(rows[1].fields, ['title', 'labels']);
   assert.equal(marker(rows[1]).label, '2 updates');
   assert.deepEqual(marker(rows[2]), { label: '→ in_progress', tone: 'st s-in_progress' });
@@ -49,7 +48,11 @@ test('test_facets_lists_types_gates_and_actors_seen', () => {
 });
 
 test('test_feed_params_round_trip_through_the_url', () => {
-  for (const query of ['view=feed', 'view=feed&ehide=', 'view=feed&ehide=gate_passed%2Cissue_updated&eissue=ab&econt=cd&egate=g&eactor=x&edepth=400']) {
+  for (const query of [
+    'view=feed',
+    'view=feed&ehide=',
+    'view=feed&ehide=gate_passed%2Cissue_updated&eissue=ab&econt=cd&egate=g&eactor=x&edepth=400',
+  ]) {
     const params = readParams(query);
     assert.deepEqual(readParams(writeParams(params).slice(1)), params, query);
   }
@@ -64,7 +67,10 @@ test('test_foldRows_folds_a_completion_or_claim_with_the_state_change_written_wi
   const started = ev('issue_state_changed', 'loose', { from: 'ready', to: 'in_progress', ...at('2026-03-02T09:00:00Z') });
   const later = ev('issue_state_changed', 'a', { from: 'in_progress', to: 'done', ...at('2026-03-02T10:00:05Z') });
   const rows = foldRows([done, completed, started, claimed, later, completed]);
-  assert.deepEqual(rows.map((r) => r.events.length), [2, 2, 1, 1]);
+  assert.deepEqual(
+    rows.map((r) => r.events.length),
+    [2, 2, 1, 1],
+  );
   assert.deepEqual([marker(rows[0]).label, detail(rows[0])], ['completed', 'in_progress → done']);
   assert.deepEqual([marker(rows[1]).label, detail(rows[1])], ['claimed', 'ready → in_progress']);
   assert.equal(typeLabel('issue_state_changed'), 'state changed');

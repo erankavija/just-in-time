@@ -1,5 +1,5 @@
-// Markdown subset for issue descriptions, parsed to data so each stack renders
-// it with its own escaping: headings, paragraphs, lists, fenced code, block
+// Markdown subset for issue descriptions, parsed to data that the views render
+// with Preact's escaping: headings, paragraphs, lists, fenced code, block
 // quotes, rules, and pipe tables; inline code, **strong**, *emphasis*, links,
 // TeX math, and `@`-tokens the server may resolve to addresses (bare, or alone
 // in a code span). Raw HTML stays text. Underscore emphasis is not parsed, because
@@ -42,13 +42,25 @@ const MATH_CLOSE = /** @type {Record<string, string>} */ ({ $$: '$$', '\\[': '\\
 
 /** @param {string} line @param {string|undefined} next */
 const startsBlock = (line, next) =>
-  FENCE.test(line) || MATH_BLOCK.test(line) || HEADING.test(line) || RULE.test(line) || ITEM.test(line) || QUOTE.test(line) || isTable(line, next);
+  FENCE.test(line) ||
+  MATH_BLOCK.test(line) ||
+  HEADING.test(line) ||
+  RULE.test(line) ||
+  ITEM.test(line) ||
+  QUOTE.test(line) ||
+  isTable(line, next);
 
 /** @param {string} line @param {string|undefined} next */
 const isTable = (line, next) => line.includes('|') && next !== undefined && TABLE_RULE.test(next);
 
 /** @param {string} row */
-const cells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => parseInline(c.trim()));
+const cells = (row) =>
+  row
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((c) => parseInline(c.trim()));
 
 /**
  * @param {string} source
@@ -79,8 +91,7 @@ export function parseMarkdown(source) {
       if (!line.includes(close, opened)) while (++i < lines.length && !lines[i].includes(close));
       i++;
       blocks.push({ type: 'paragraph', spans: parseInline(lines.slice(start, i).join('\n')) });
-    }
-    else if (fence) {
+    } else if (fence) {
       i++;
       blocks.push({ type: 'code', text: take((l) => !l.trim().startsWith(fence[1])).join('\n') });
       i++;
@@ -99,12 +110,15 @@ export function parseMarkdown(source) {
       blocks.push({
         type: 'list',
         ordered: /^\s*\d/.test(line),
-        items: items.reduce((acc, l) => {
-          const m = l.match(ITEM);
-          if (m) acc.push({ depth: Math.floor(m[1].length / 2), spans: parseInline(m[3]) });
-          else if (acc.length) acc[acc.length - 1].spans.push(...parseInline(` ${l.trim()}`));
-          return acc;
-        }, /** @type {{depth: number, spans: Span[]}[]} */ ([])),
+        items: items.reduce(
+          (acc, l) => {
+            const m = l.match(ITEM);
+            if (m) acc.push({ depth: Math.floor(m[1].length / 2), spans: parseInline(m[3]) });
+            else if (acc.length) acc[acc.length - 1].spans.push(...parseInline(` ${l.trim()}`));
+            return acc;
+          },
+          /** @type {{depth: number, spans: Span[]}[]} */ ([]),
+        ),
       });
     } else if (QUOTE.test(line)) {
       const text = take((l) => QUOTE.test(l)).map((l) => l.replace(QUOTE, '$1'));
@@ -140,7 +154,8 @@ export function parseInline(text) {
     if (at > last) spans.push({ type: 'text', text: text.slice(last, at) });
     const tex = m[3] ?? m[4] ?? m[5] ?? m[6];
     if (m[0] === '\\$') spans.push({ type: 'text', text: '$' });
-    else if (m[2] !== undefined) spans.push(/^@\S+$/.test(m[2].trim()) ? { type: 'address', text: m[2].trim(), code: true } : { type: 'code', text: m[2] });
+    else if (m[2] !== undefined)
+      spans.push(/^@\S+$/.test(m[2].trim()) ? { type: 'address', text: m[2].trim(), code: true } : { type: 'code', text: m[2] });
     else if (tex !== undefined) spans.push({ type: 'math', text: tex.trim(), display: m[3] !== undefined || m[4] !== undefined });
     else if (m[7] !== undefined) spans.push({ type: 'strong', text: m[7] });
     else if (m[8] !== undefined) spans.push({ type: 'em', text: m[8] });
@@ -156,7 +171,13 @@ export function parseInline(text) {
 
 /** Every span of a block. @param {Block} b @returns {Span[]} */
 const spansOf = (b) =>
-  b.type === 'list' ? b.items.flatMap((it) => it.spans) : b.type === 'table' ? [...b.head, ...b.rows.flat()].flat() : 'spans' in b ? b.spans : [];
+  b.type === 'list'
+    ? b.items.flatMap((it) => it.spans)
+    : b.type === 'table'
+      ? [...b.head, ...b.rows.flat()].flat()
+      : 'spans' in b
+        ? b.spans
+        : [];
 
 /** Whether any block holds math, so a renderer loads its typesetter. @param {Block[]} blocks */
 export const hasMath = (blocks) => blocks.some((b) => spansOf(b).some((s) => s.type === 'math'));

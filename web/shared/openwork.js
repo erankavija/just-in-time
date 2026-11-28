@@ -1,11 +1,11 @@
 // Everything the open-work graph view renders, as one pure function of the
 // snapshot, the URL parameters, and the available area.
 
-import { OPEN_STATES, UNGROUPED_KEY, chooseLevel, containerLevels, coverage, defaultLevel, hierarchyLevels, openWork } from './model.js';
-import { fitColumns, geometryFor } from './layout.js';
-import { buildScene, layoutScene } from './scene.js';
-import { NARROW } from './params.js';
 import { DETAIL_WIDTH } from './container.js';
+import { fitColumns, geometryFor } from './layout.js';
+import { chooseLevel, containerLevels, coverage, defaultLevel, hierarchyLevels, OPEN_STATES, openWork, UNGROUPED_KEY } from './model.js';
+import { NARROW } from './params.js';
+import { buildScene, layoutScene } from './scene.js';
 
 /** Least height and width of a touch control, in px. */
 const TAP = 36;
@@ -51,7 +51,10 @@ export function prepareOpenWork(snapshot, params, available) {
   const fits = (d) => d.layout.width <= available.width && d.layout.height <= available.height;
   // Fit is judged collapsed, so expanding a group never moves the graph to another level.
   const cards = draw('cards', chosen, new Set());
-  const upward = levels.filter((l) => chosen !== null && l.level <= chosen).map((l) => l.level).reverse();
+  const upward = levels
+    .filter((l) => chosen !== null && l.level <= chosen)
+    .map((l) => l.level)
+    .reverse();
   const tried = params.level !== null || fits(cards) ? [] : upward;
   const level = tried.find((l) => fits(draw('groups', l, new Set()))) ?? tried.at(-1) ?? chosen;
   const shown = fits(cards) ? cards : draw('groups', level, params.expanded);
@@ -86,7 +89,8 @@ export const levelName = (level) => level.types.join(' / ');
 
 /** Open-state counts of a group's members, furthest along first. @param {import('./model.js').Group} group */
 export function stateCounts(group) {
-  return [...OPEN_STATES].reverse()
+  return [...OPEN_STATES]
+    .reverse()
     .map((state) => ({ state, count: group.members.filter((m) => m.state === state).length }))
     .filter((c) => c.count > 0);
 }
@@ -117,12 +121,16 @@ export function levelTones(hierarchy) {
   const toneAt = (/** @type {number} */ r) => (r === levels.length - 1 ? 'lv-leaf' : `lv-${Math.min(r, 4)}`);
   const icon = (/** @type {string|null|undefined} */ type) => (type && hierarchy.icons?.[type]) || '';
   return {
-    tone: (/** @type {string|null|undefined} */ type) => (type && type in hierarchy.types ? toneAt(levels.indexOf(hierarchy.types[type])) : 'lv-none'),
+    tone: (/** @type {string|null|undefined} */ type) =>
+      type && type in hierarchy.types ? toneAt(levels.indexOf(hierarchy.types[type])) : 'lv-none',
     icon,
     legend: levels.map((level, r) => ({
       level,
       tone: toneAt(r),
-      types: Object.keys(hierarchy.types).filter((t) => hierarchy.types[t] === level).sort().map((name) => ({ name, icon: icon(name) })),
+      types: Object.keys(hierarchy.types)
+        .filter((t) => hierarchy.types[t] === level)
+        .sort()
+        .map((name) => ({ name, icon: icon(name) })),
     })),
   };
 }

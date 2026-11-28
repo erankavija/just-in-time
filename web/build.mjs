@@ -28,11 +28,16 @@ const katexDir = `katex/${version}`;
 mkdirSync(`dist/${katexDir}/fonts`, { recursive: true });
 
 const app = emit('', 'app', 'js', await only({ ...js, entryPoints: ['src/main.js'], external: ['katex'], outfile: 'app.js' }));
-const css = emit('', 'app', 'css', await only({
-  ...common,
-  stdin: { contents: styles.map((s) => `@import "./${s}";`).join('\n'), resolveDir: '.', loader: 'css' },
-  outfile: 'app.css',
-}));
+const css = emit(
+  '',
+  'app',
+  'css',
+  await only({
+    ...common,
+    stdin: { contents: styles.map((s) => `@import "./${s}";`).join('\n'), resolveDir: '.', loader: 'css' },
+    outfile: 'app.css',
+  }),
+);
 const katexJs = emit(katexDir, 'katex', 'js', await only({ ...js, entryPoints: [`${katex}/dist/katex.mjs`], outfile: 'katex.js' }));
 // The renderer loads the style sheet beside the module; its fonts sit in the version's directory.
 cpSync(`${katex}/dist/katex.min.css`, `dist/${katexDir}/katex.min.css`);
@@ -44,6 +49,9 @@ for (const f of readdirSync(`${katex}/dist/fonts`).filter((f) => f.endsWith('.wo
 const page = readFileSync('index.html', 'utf8')
   .replace(/\s*<link rel="stylesheet" href="shared\/[^"]+">/g, '')
   .replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">{ "imports": { "katex": "./${katexJs}" } }</script>`)
-  .replace('<script type="module" src="src/main.js"></script>', `<link rel="stylesheet" href="${css}">\n  <script type="module" src="${app}"></script>`);
+  .replace(
+    '<script type="module" src="src/main.js"></script>',
+    `<link rel="stylesheet" href="${css}">\n  <script type="module" src="${app}"></script>`,
+  );
 if (!page.includes(app) || page.includes('node_modules') || page.includes('shared/')) throw new Error('index.html changed shape');
 writeFileSync('dist/index.html', page);

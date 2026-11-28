@@ -13,8 +13,8 @@ import { ContainerView } from '../src/container-view.js';
 import { FeedFilters } from '../src/feed-filters.js';
 import { IssueDetail } from '../src/issue-detail.js';
 import { OpenWorkGraph } from '../src/open-work-graph.js';
-import { TimelineView } from '../src/timeline-view.js';
 import { RENDERERS } from '../src/renderers.js';
+import { TimelineView } from '../src/timeline-view.js';
 
 const AREA = { width: 1400, height: 800 };
 /** Too small for the cards, so the graph shows groups. */
@@ -41,7 +41,10 @@ test('test_OpenWorkGraph_names_container_types_first_and_frames_expanded_groups_
   const params = { ...readParams(''), level: 2 };
   const grouped = renderToString(h(OpenWorkGraph, { view: prepareOpenWork(store, params, TIGHT), onToggle: noop }));
   // A group node names its container's type in a chip before the open count, in its level's tone.
-  assert.match(grouped, /class="node group lv-1"(?:(?!<\/div>).)*?<span class="type">inner<\/span><span class="count">3 open {2}2 ready {2}1 backlog<\/span>/s);
+  assert.match(
+    grouped,
+    /class="node group lv-1"(?:(?!<\/div>).)*?<span class="type">inner<\/span><span class="count">3 open {2}2 ready {2}1 backlog<\/span>/s,
+  );
   const view = prepareOpenWork(store, { ...params, expanded: new Set([`group:${fullId('box')}`]) }, TIGHT);
   const html = renderToString(h(OpenWorkGraph, { view, onToggle: noop, onCollapse: noop }));
   assert.equal(view.scene.frames.length, 1);
@@ -77,7 +80,12 @@ test('test_TimelineView_renders_one_lane_per_lane_and_the_ungrouped_lane', () =>
 test('test_TimelineView_lists_not_started_containers_as_rows_collapsed_past_the_cutoff', () => {
   for (const n of [1, NOT_STARTED_OPEN, NOT_STARTED_OPEN + 1]) {
     const names = Array.from({ length: n }, (_, i) => `n${String.fromCharCode(97 + i)}`);
-    const s = makeSnapshot(names.flatMap((id) => [{ id, type: 'inner' }, { id: `${id}x`, parent: id, state: 'ready' }]));
+    const s = makeSnapshot(
+      names.flatMap((id) => [
+        { id, type: 'inner' },
+        { id: `${id}x`, parent: id, state: 'ready' },
+      ]),
+    );
     const view = prepareTimeline(s, completionDays(s.issues), readParams(''), AREA);
     const html = renderToString(h(TimelineView, { view, update: noop }));
     assert.equal(view.notStarted.length, n);
@@ -136,7 +144,10 @@ const renderer = (/** @type {string} */ name) => {
 };
 
 test('test_ContainerView_overview_tab_shows_the_containers_own_detail_instead_of_the_plot', () => {
-  const s = makeSnapshot([{ id: 'box', type: 'inner' }, { id: 'a', parent: 'box', claimed: 3, done: 1 }]);
+  const s = makeSnapshot([
+    { id: 'box', type: 'inner' },
+    { id: 'a', parent: 'box', claimed: 3, done: 1 },
+  ]);
   const view = prepareContainer(s, { ...readParams(''), id: 'box' }, AREA);
   assert.ok(view);
   assert.equal(view.tab, 'overview');
@@ -150,8 +161,14 @@ test('test_RENDERERS_accept_only_fragments_that_name_a_part_of_the_document', ()
   assert.equal(renderer('markdown').accepts('success-criteria', md), true);
   assert.equal(renderer('markdown').accepts('gone', md), false);
   const csv = '# comment\nh\n1\n2\n';
-  assert.deepEqual(['row-2', 'row-3'].map((f) => renderer('csv').accepts(f, csv)), [true, false]);
-  assert.deepEqual(['L2-L3', 'L3-L5', 'row-1'].map((f) => renderer('text').accepts(f, 'a\nb\nc')), [true, false, false]);
+  assert.deepEqual(
+    ['row-2', 'row-3'].map((f) => renderer('csv').accepts(f, csv)),
+    [true, false],
+  );
+  assert.deepEqual(
+    ['L2-L3', 'L3-L5', 'row-1'].map((f) => renderer('text').accepts(f, 'a\nb\nc')),
+    [true, false, false],
+  );
   assert.equal(renderer('html').accepts('slide/3', ''), true);
   assert.equal(renderer('image').accepts('anything', ''), false);
 });
@@ -184,7 +201,10 @@ test('test_tree_renderer_opens_the_root_and_the_fragment_path_only', () => {
   assert.ok(html.includes('id="tree:results/1/score"') && /class="tk hit"[^>]*>score/.test(html));
   assert.ok(!html.includes('id="tree:meta/a"') && !html.includes('id="tree:results/0/score"'));
   assert.equal(renderer('json').target('results/1/score'), 'tree:results/1/score');
-  assert.deepEqual(['results/1/score', 'results/2'].map((f) => renderer('json').accepts(f, '{"results":[1,{"score":2}]}')), [true, false]);
+  assert.deepEqual(
+    ['results/1/score', 'results/2'].map((f) => renderer('json').accepts(f, '{"results":[1,{"score":2}]}')),
+    [true, false],
+  );
 });
 
 test('test_tree_renderer_folds_one_entry_per_json_line_and_reads_toml', () => {
@@ -246,8 +266,16 @@ test('test_MarkdownBody_links_each_reference_where_the_resolution_says_and_marks
   const { MarkdownBody } = await import('../src/markdown-view.js');
   const { LinkContext } = await import('../src/go.js');
   const { parseMarkdown } = await import('../shared/markdown.js');
-  const env = { issue: null, document: null, api: '', go: noop, href: (/** @type {any} */ c) => `?view=${c.view}&id=${c.id}&path=${c.path}` };
-  const blocks = parseMarkdown('[`plan.md`](plan.md) [code](src/a.rs) [up](../x) [web](https://example.org) as @/charter/D-11; `@/issue/ab12cd34` too, not @/charter/D-99.');
+  const env = {
+    issue: null,
+    document: null,
+    api: '',
+    go: noop,
+    href: (/** @type {any} */ c) => `?view=${c.view}&id=${c.id}&path=${c.path}`,
+  };
+  const blocks = parseMarkdown(
+    '[`plan.md`](plan.md) [code](src/a.rs) [up](../x) [web](https://example.org) as @/charter/D-11; `@/issue/ab12cd34` too, not @/charter/D-99.',
+  );
   /** @type {import('../shared/api.js').Resolution} */
   const resolved = {
     links: {
@@ -270,15 +298,26 @@ test('test_MarkdownBody_links_each_reference_where_the_resolution_says_and_marks
   assert.equal(count(html, /target="_blank"/g), 1);
   assert.ok(html.includes('href="?view=item&amp;id=@/charter/D-11&amp;path=null">@/charter/D-11</a>;'), 'the trailing ; stays outside');
   assert.ok(html.includes('href="?view=issue&amp;id=ab12cd34&amp;path=null"><code>@/issue/ab12cd34</code></a>'));
-  assert.ok(html.includes('<span class="mdlink dangling" title="No item at @/charter/D-99">@/charter/D-99</span>.'), 'a dangling address is muted, not a link');
+  assert.ok(
+    html.includes('<span class="mdlink dangling" title="No item at @/charter/D-99">@/charter/D-99</span>.'),
+    'a dangling address is muted, not a link',
+  );
   const pending = renderToString(h(LinkContext.Provider, { value: env }, h(MarkdownBody, { blocks })));
   assert.ok(!pending.includes('<a '), 'nothing links before the server answers');
 });
 
 test('test_FeedFilters_offers_reset_exactly_when_a_filter_or_the_depth_differs_and_reset_clears_them', () => {
   const choices = { types: ['gate_passed', 'issue_updated'], gates: [], actors: [] };
-  const queries = ['view=feed', 'view=feed&ehide=issue_updated', 'view=feed&eissue=ab', 'view=feed&econt=cd', 'view=feed&egate=g',
-    'view=feed&eactor=x', 'view=feed&ehide=', 'view=feed&edepth=400'];
+  const queries = [
+    'view=feed',
+    'view=feed&ehide=issue_updated',
+    'view=feed&eissue=ab',
+    'view=feed&econt=cd',
+    'view=feed&egate=g',
+    'view=feed&eactor=x',
+    'view=feed&ehide=',
+    'view=feed&edepth=400',
+  ];
   for (const [i, query] of queries.entries()) {
     const params = readParams(query);
     const html = renderToString(h(FeedFilters, { params, update: noop, choices, containers: [], status: '' }));

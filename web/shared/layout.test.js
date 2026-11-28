@@ -9,7 +9,10 @@ function randomDag(seed) {
   const n = 1 + Math.floor(r() * 40);
   const keys = Array.from({ length: n }, (_, i) => `k${i}`);
   const edges = keys.flatMap((to, j) =>
-    keys.slice(0, j).filter(() => r() < 0.08).map((from) => ({ from, to })),
+    keys
+      .slice(0, j)
+      .filter(() => r() < 0.08)
+      .map((from) => ({ from, to })),
   );
   return { keys, edges, last: new Set(r() < 0.5 && n > 1 ? [keys[n - 1]] : []) };
 }
@@ -25,9 +28,9 @@ for (const orientation of /** @type {const} */ (['lr', 'tb'])) {
       assert.equal(positions.size, keys.length, `seed ${seed}`);
       const boxes = keys.map((k) => /** @type {{x: number, y: number}} */ (positions.get(k)));
       boxes.forEach((a, i) =>
-        boxes.slice(i + 1).forEach((b) =>
-          assert.ok(Math.abs(a.x - b.x) >= g.width || Math.abs(a.y - b.y) >= g.height, `seed ${seed} overlap`),
-        ),
+        boxes
+          .slice(i + 1)
+          .forEach((b) => assert.ok(Math.abs(a.x - b.x) >= g.width || Math.abs(a.y - b.y) >= g.height, `seed ${seed} overlap`)),
       );
       const main = (/** @type {string} */ k) => {
         const p = /** @type {{x: number, y: number}} */ (positions.get(k));
@@ -43,7 +46,16 @@ for (const orientation of /** @type {const} */ (['lr', 'tb'])) {
 test('test_layoutDag_places_last_keys_after_every_other_node', () => {
   const g = geometryFor(12, 'lr');
   const keys = ['a', 'b', 'c', 'u'];
-  const { positions } = layoutDag(keys, [{ from: 'a', to: 'u' }, { from: 'a', to: 'b' }], new Set(['u']), g, AREA);
+  const { positions } = layoutDag(
+    keys,
+    [
+      { from: 'a', to: 'u' },
+      { from: 'a', to: 'b' },
+    ],
+    new Set(['u']),
+    g,
+    AREA,
+  );
   const u = /** @type {{x: number, y: number}} */ (positions.get('u'));
   keys.slice(0, 3).forEach((k) => {
     const p = /** @type {{x: number, y: number}} */ (positions.get(k));

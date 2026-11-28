@@ -14,8 +14,7 @@ export const MIN_DRAG = 4;
  */
 export function brushRange(x0, x1, width, domain) {
   if (Math.abs(x1 - x0) < MIN_DRAG || width <= 0) return null;
-  const at = (/** @type {number} */ x) =>
-    domain.start + (Math.min(Math.max(x, 0), width) / width) * (domain.end - domain.start);
+  const at = (/** @type {number} */ x) => domain.start + (Math.min(Math.max(x, 0), width) / width) * (domain.end - domain.start);
   return { from: Math.round(at(Math.min(x0, x1))), to: Math.round(at(Math.max(x0, x1))) };
 }
 

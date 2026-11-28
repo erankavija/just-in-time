@@ -2,16 +2,16 @@
 // the issues that link to it through its kind's link namespaces. Also the
 // collapsed list of an issue's own items in the issue detail.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import htm from 'htm';
 import { ApiError, errorText, loadItems, showItem } from '../shared/api.js';
 import { capItems } from '../shared/project.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
-import { Markdown } from './markdown-view.js';
 import { Go } from './go.js';
 import { LabelChips } from './labels-view.js';
+import { Markdown } from './markdown-view.js';
 import { ItemRow, useProject } from './project-view.js';
 
 const html = htm.bind(h);
@@ -21,7 +21,8 @@ const html = htm.bind(h);
 /** @typedef {(p: Partial<Params>) => void} Update */
 
 /** @param {{issue: {id: string, short_id: string}, children?: any}} props */
-const IssueLink = ({ issue, children }) => html`<${Go} class="mono link" to=${cardRoute.dependency(issue)}>${children ?? issue.short_id}<//>`;
+const IssueLink = ({ issue, children }) =>
+  html`<${Go} class="mono link" to=${cardRoute.dependency(issue)}>${children ?? issue.short_id}<//>`;
 
 /** @param {{params: Params}} props */
 export function ItemView({ params }) {
@@ -29,10 +30,14 @@ export function ItemView({ params }) {
   const [shown, setShown] = useState(/** @type {Awaited<ReturnType<typeof showItem>>|{error: string, status: number}|null} */ (null));
   useEffect(() => {
     setShown(null);
-    if (params.id) showItem(params.api, params.id).then(setShown, (e) => setShown({ error: errorText(e), status: e instanceof ApiError ? e.status : 0 }));
+    if (params.id)
+      showItem(params.api, params.id).then(setShown, (e) =>
+        setShown({ error: errorText(e), status: e instanceof ApiError ? e.status : 0 }),
+      );
   }, [params.id, params.api]);
   if (!params.id) return html`<div class="message">No item.</div>`;
-  if (shown && 'error' in shown) return html`<div class="message">${shown.status === 400 ? 'Not an item address' : 'No item'}: <span class="mono">${params.id}</span>
+  if (shown && 'error' in shown)
+    return html`<div class="message">${shown.status === 400 ? 'Not an item address' : 'No item'}: <span class="mono">${params.id}</span>
     <div class="muted">${shown.error}</div></div>`;
   if (!shown || !project) return html`<div class="message loading">Loading…</div>`;
   const { item } = shown;
@@ -48,20 +53,28 @@ export function ItemView({ params }) {
     <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${item.self_id}</div>
     <${Markdown} source=${item.text} />
     <h4>Source</h4>
-    <div class="dep">${owner ? html`Issue <${IssueLink} issue=${owner} /> ${shown.issue_title}`
-      : html`<span class="mono">${kind?.source ?? 'project'}</span>`}
+    <div class="dep">${
+      owner
+        ? html`Issue <${IssueLink} issue=${owner} /> ${shown.issue_title}`
+        : html`<span class="mono">${kind?.source ?? 'project'}</span>`
+    }
       <span class="muted"> · ${kind?.source_of_truth ?? ''}</span></div>
     ${(item.links ?? []).length > 0 && html`<${LabelChips} labels=${item.links ?? []} />`}
-    ${gate && html`<h4>Gate</h4><div class="dep"><b>${gate.title}</b></div>
+    ${
+      gate &&
+      html`<h4>Gate</h4><div class="dep"><b>${gate.title}</b></div>
       <div class="dep muted">stage ${gate.stage} · mode ${gate.mode}${gate.checker ? ` · ${gate.checker.type} checker` : ' · no checker'}</div>
       ${gate.checker?.command && html`<pre class="gate-out">${gate.checker.command}</pre>`}
       ${gate.checker?.timeout_seconds && html`<div class="dep muted">timeout ${gate.checker.timeout_seconds} s</div>`}
       ${gate.description && gate.description !== item.text && html`<${Markdown} source=${gate.description} />`}
-      <div class="dep muted">required by ${shown.required_by ?? 0} issues</div>`}
+      <div class="dep muted">required by ${shown.required_by ?? 0} issues</div>`
+    }
     <h4>Linked from · ${links.length}</h4>
     ${links.length === 0 && html`<div class="dep muted">No issue links to this item through ${kind?.link_namespaces.join(', ') || 'a namespace'}.</div>`}
-    ${linked.shown.map(({ node, via }) => html`<div key=${node.id} class="dep">
-      <${IssueLink} issue=${node} /> ${node.label} <span class="muted">${node.state} · ${via.join(', ')}</span></div>`)}
+    ${linked.shown.map(
+      ({ node, via }) => html`<div key=${node.id} class="dep">
+      <${IssueLink} issue=${node} /> ${node.label} <span class="muted">${node.state} · ${via.join(', ')}</span></div>`,
+    )}
     ${linked.total > linked.shown.length && html`<div class="dep muted">and ${linked.total - linked.shown.length} more</div>`}
   </div>`;
 }
@@ -72,7 +85,10 @@ export function IssueItems({ shortId, api }) {
   const load = () => {
     if (items !== null) return;
     setItems('loading');
-    loadItems(api, '', shortId).then((r) => setItems(r.items.filter((i) => i.scope === shortId)), (e) => setItems({ error: errorText(e) }));
+    loadItems(api, '', shortId).then(
+      (r) => setItems(r.items.filter((i) => i.scope === shortId)),
+      (e) => setItems({ error: errorText(e) }),
+    );
   };
   return html`<details class="items" onToggle=${(/** @type {Event} */ e) => /** @type {HTMLDetailsElement} */ (e.currentTarget).open && load()}>
     <summary>Declared items${Array.isArray(items) ? ` · ${items.length}` : ''}</summary>

@@ -52,7 +52,9 @@ export const isBranch = (value) => typeof value === 'object' && value !== null;
 
 /** Children of a branch as `[key, value]` pairs, in document order. @param {unknown} value */
 export const children = (value) =>
-  Array.isArray(value) ? value.map((v, i) => /** @type {[string, unknown]} */ ([String(i), v])) : Object.entries(isBranch(value) ? /** @type {object} */ (value) : {});
+  Array.isArray(value)
+    ? value.map((v, i) => /** @type {[string, unknown]} */ ([String(i), v]))
+    : Object.entries(isBranch(value) ? /** @type {object} */ (value) : {});
 
 /**
  * Whether `fragment` names a node of `value`.

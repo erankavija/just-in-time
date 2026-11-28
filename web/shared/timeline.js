@@ -2,8 +2,8 @@
 // one lane per container in the selected range, and the "Now" column.
 
 import { chooseLevel, containerAt, containerLevels, coverage, defaultLevel, isOpenState } from './model.js';
-import { NARROW } from './params.js';
 import { levelTones } from './openwork.js';
+import { NARROW } from './params.js';
 import { counted } from './plural.js';
 import { buildLanes, DAY, dayStart, timeTicks, weeklyCompletions } from './time.js';
 
@@ -56,9 +56,7 @@ export function prepareTimeline(snapshot, days, params, available) {
   const fallback = defaultLevel(covered);
   const level = chooseLevel(levels, params.level, fallback);
   const lanes =
-    level === null
-      ? { lanes: [], notStarted: [], ungrouped: null }
-      : buildLanes(snapshot.issues, open, byId, hierarchy, level, range);
+    level === null ? { lanes: [], notStarted: [], ungrouped: null } : buildLanes(snapshot.issues, open, byId, hierarchy, level, range);
   const sections = SECTIONS.map((s) => ({ ...s, issues: open.filter(s.has) })).filter((s) => s.issues.length);
   const fits = sections.length * NOW_HEADER + open.length * NOW_CARD <= available.height - 60;
   const narrow = available.width < NARROW;
@@ -81,7 +79,10 @@ export function prepareTimeline(snapshot, days, params, available) {
     defaultLevel: fallback,
     coverage: covered,
     ...lanes,
-    notStartedSummary: `${counted(lanes.notStarted.length, 'container')}, ${counted(lanes.notStarted.reduce((n, l) => n + l.open, 0), 'open issue')}`,
+    notStartedSummary: `${counted(lanes.notStarted.length, 'container')}, ${counted(
+      lanes.notStarted.reduce((n, l) => n + l.open, 0),
+      'open issue',
+    )}`,
     tones: levelTones(hierarchy),
     openCount: open.length,
     total: snapshot.total,
@@ -104,15 +105,16 @@ export function prepareTimeline(snapshot, days, params, available) {
  * @param {Snapshot} snapshot
  */
 function countByContainer(issues, level, snapshot) {
-  const counts = issues.reduce((acc, n) => {
-    const c = containerAt(n, level, snapshot.byId, snapshot.hierarchy.types);
-    const key = c?.id ?? null;
-    acc.set(key, { container: c, count: (acc.get(key)?.count ?? 0) + 1 });
-    return acc;
-  }, /** @type {Map<string|null, {container: GraphNode|null, count: number}>} */ (new Map()));
-  return [...counts.values()].sort(
-    (a, b) => Number(a.container === null) - Number(b.container === null) || b.count - a.count,
+  const counts = issues.reduce(
+    (acc, n) => {
+      const c = containerAt(n, level, snapshot.byId, snapshot.hierarchy.types);
+      const key = c?.id ?? null;
+      acc.set(key, { container: c, count: (acc.get(key)?.count ?? 0) + 1 });
+      return acc;
+    },
+    /** @type {Map<string|null, {container: GraphNode|null, count: number}>} */ (new Map()),
   );
+  return [...counts.values()].sort((a, b) => Number(a.container === null) - Number(b.container === null) || b.count - a.count);
 }
 
 /**

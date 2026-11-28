@@ -1,6 +1,6 @@
 // Document lists grouped by issue: roll-up counts per kind, folders folded to
-// their one page or to a count, and three orders. Pure; each stack's renderer
-// table supplies the kind of a document.
+// their one page or to a count, and two orders. Pure; the renderer table
+// supplies the kind of a document.
 
 /** @typedef {import('./documents.js').DocumentEntry} DocumentEntry */
 /** @typedef {import('./time.js').IssueRecord} IssueRecord */
@@ -34,7 +34,10 @@ export const DOC_KINDS = /** @type {const} */ ([
   ['code', 'Code', 'code'],
   ['style', 'Styles', 'style'],
 ]);
-export const DOC_SORTS = /** @type {const} */ ([['type', 'File type'], ['created', 'Issue created']]);
+export const DOC_SORTS = /** @type {const} */ ([
+  ['type', 'File type'],
+  ['created', 'Issue created'],
+]);
 
 /** @param {DocKind} kind */
 const rank = (kind) => DOC_KINDS.findIndex(([k]) => k === kind);
@@ -134,4 +137,3 @@ export function sortGroups(groups, sort) {
   const created = (/** @type {G} */ g) => Date.parse(g.rec.created_at);
   return [...groups].sort(sort === 'created' ? (a, b) => created(b) - created(a) : (a, b) => best(a) - best(b));
 }
-

@@ -1,5 +1,4 @@
-// Open-work model: a pure function of `/api/graph` and `/api/config/hierarchy`.
-// Both stacks import it unchanged, so their views differ only in rendering.
+// Open-work model: pure functions of graph nodes and the declared hierarchy.
 
 /**
  * @typedef {object} GraphNode
@@ -54,7 +53,9 @@ export const isOpen = (node) => isOpenState(node.state);
  * @returns {Level[]}
  */
 export function containerLevels(hierarchy) {
-  return hierarchyLevels(hierarchy).slice(0, -1).map(({ level, types }) => ({ level, types }));
+  return hierarchyLevels(hierarchy)
+    .slice(0, -1)
+    .map(({ level, types }) => ({ level, types }));
 }
 
 /**
@@ -124,8 +125,7 @@ export function defaultLevel(covered) {
  * @param {number|null} requested
  * @param {number|null} fallback
  */
-export const chooseLevel = (levels, requested, fallback) =>
-  levels.some((l) => l.level === requested) ? requested : fallback;
+export const chooseLevel = (levels, requested, fallback) => (levels.some((l) => l.level === requested) ? requested : fallback);
 
 /**
  * Open issues in dependency order (ties by short id), with closed dependencies folded into counts.
@@ -140,10 +140,7 @@ export function openWork(graph) {
     graph.edges.filter((e) => openIds.has(e.from) && byId.has(e.to)),
     (e) => e.from,
   );
-  const ordered = topologicalOrder(
-    open,
-    (n) => (depsOf.get(n.id) ?? []).map((e) => e.to).filter((id) => openIds.has(id)),
-  );
+  const ordered = topologicalOrder(open, (n) => (depsOf.get(n.id) ?? []).map((e) => e.to).filter((id) => openIds.has(id)));
   const issues = ordered;
   const kept = new Set(issues.map((n) => n.id));
   const deps = (/** @type {string} */ id) => (depsOf.get(id) ?? []).map((e) => e.to);
@@ -151,9 +148,7 @@ export function openWork(graph) {
     issues,
     byId,
     openDeps: new Map(issues.map((n) => [n.id, deps(n.id).filter((d) => kept.has(d))])),
-    closedDeps: new Map(
-      issues.map((n) => [n.id, deps(n.id).filter((d) => !openIds.has(d)).length]),
-    ),
+    closedDeps: new Map(issues.map((n) => [n.id, deps(n.id).filter((d) => !openIds.has(d)).length])),
   };
 }
 
@@ -183,10 +178,7 @@ export function containerAt(node, level, byId, types) {
  * @returns {Group[]}
  */
 export function groupAt(work, hierarchy, level) {
-  const byContainer = groupBy(
-    work.issues,
-    (n) => containerAt(n, level, work.byId, hierarchy.types)?.id ?? null,
-  );
+  const byContainer = groupBy(work.issues, (n) => containerAt(n, level, work.byId, hierarchy.types)?.id ?? null);
   const groups = [...byContainer].map(([id, members]) => ({
     id,
     container: id === null ? null : (work.byId.get(id) ?? null),
@@ -195,9 +187,7 @@ export function groupAt(work, hierarchy, level) {
   const rank = (/** @type {Group} */ g) => (g.id === null ? 1 : 0);
   return groups.sort(
     (a, b) =>
-      rank(a) - rank(b) ||
-      b.members.length - a.members.length ||
-      (a.container?.short_id ?? '').localeCompare(b.container?.short_id ?? ''),
+      rank(a) - rank(b) || b.members.length - a.members.length || (a.container?.short_id ?? '').localeCompare(b.container?.short_id ?? ''),
   );
 }
 
@@ -238,9 +228,12 @@ function topologicalOrder(nodes, depsOf) {
  * @returns {Map<K, T[]>}
  */
 function groupBy(items, key) {
-  return items.reduce((map, item) => {
-    const k = key(item);
-    map.set(k, [...(map.get(k) ?? []), item]);
-    return map;
-  }, /** @type {Map<K, T[]>} */ (new Map()));
+  return items.reduce(
+    (map, item) => {
+      const k = key(item);
+      map.set(k, [...(map.get(k) ?? []), item]);
+      return map;
+    },
+    /** @type {Map<K, T[]>} */ (new Map()),
+  );
 }

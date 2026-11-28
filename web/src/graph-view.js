@@ -1,9 +1,9 @@
 // Open-work graph with the selected issue's detail beside it (below it on a
 // narrow screen). The graph itself is drawn by open-work-graph.js.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import htm from 'htm';
 import { DETAIL_WIDTH } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
@@ -31,9 +31,12 @@ export function GraphView({ view, params, update }) {
         onCollapse=${(/** @type {Set<string>} */ keys) => update(cardRoute.collapse(keys, params.expanded))}
         onSelect=${(/** @type {{id: string, short_id: string}} */ issue) => update(cardRoute.graphIssue(issue))} />
     </div>
-    ${detail && html`<aside class="detail" ref=${aside}>
+    ${
+      detail &&
+      html`<aside class="detail" ref=${aside}>
       <div class="tools"><${Go} to=${cardRoute.now(detail.rec)}>Open the issue page<//><button type="button" onClick=${() => update({ sel: null })}>Close</button></div>
       <${IssueDetail} detail=${detail} update=${update} params=${params} />
-    </aside>`}
+    </aside>`
+    }
   </div>`;
 }

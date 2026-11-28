@@ -3,11 +3,11 @@
 // Math is typeset by KaTeX, an on-demand renderer: its module, style sheet, and
 // fonts load the first time a page shows math, and the TeX source shows until then.
 
+import htm from 'htm';
 import { createContext, h } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
-import htm from 'htm';
-import { slugify } from '../shared/documents.js';
 import { loadResolution } from '../shared/api.js';
+import { slugify } from '../shared/documents.js';
 import { hasMath, parseMarkdown, references } from '../shared/markdown.js';
 import { DestinationLink, LinkContext } from './go.js';
 import { loaded, useLoad } from './load.js';
@@ -25,7 +25,10 @@ let loading = null;
 /** Loads KaTeX once: the module through the import map, its style sheet beside it. */
 function loadKatex() {
   loading ??= import('katex').then((m) => {
-    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: import.meta.resolve('katex').replace(/[^/]+$/, 'katex.min.css') });
+    const css = Object.assign(document.createElement('link'), {
+      rel: 'stylesheet',
+      href: import.meta.resolve('katex').replace(/[^/]+$/, 'katex.min.css'),
+    });
     document.head.append(css);
     katex = m.default;
   });
@@ -36,7 +39,11 @@ function loadKatex() {
 function math(s) {
   const cls = s.display ? ' display' : '';
   try {
-    if (katex) return h('span', { class: `math${cls}`, dangerouslySetInnerHTML: { __html: katex.renderToString(s.text, { displayMode: s.display, throwOnError: true }) } });
+    if (katex)
+      return h('span', {
+        class: `math${cls}`,
+        dangerouslySetInnerHTML: { __html: katex.renderToString(s.text, { displayMode: s.display, throwOnError: true }) },
+      });
   } catch (e) {
     return h('span', { class: `tex error${cls}`, title: String(e) }, s.text);
   }
@@ -69,18 +76,22 @@ function Address({ span }) {
 const inline = (spans, inLink = false) =>
   spans.map((s) =>
     s.type === 'address'
-      ? inLink ? (s.code ? html`<code>${s.text}</code>` : s.text) : h(Address, { span: s })
+      ? inLink
+        ? s.code
+          ? html`<code>${s.text}</code>`
+          : s.text
+        : h(Address, { span: s })
       : s.type === 'math'
-      ? math(s)
-      : s.type === 'code'
-      ? html`<code>${s.text}</code>`
-      : s.type === 'strong'
-        ? html`<strong>${s.text}</strong>`
-        : s.type === 'em'
-          ? html`<em>${s.text}</em>`
-          : s.type === 'link'
-            ? h(MdLink, { span: s })
-            : s.text,
+        ? math(s)
+        : s.type === 'code'
+          ? html`<code>${s.text}</code>`
+          : s.type === 'strong'
+            ? html`<strong>${s.text}</strong>`
+            : s.type === 'em'
+              ? html`<em>${s.text}</em>`
+              : s.type === 'link'
+                ? h(MdLink, { span: s })
+                : s.text,
   );
 
 /** @param {Block} b */
@@ -95,7 +106,11 @@ function block(b) {
     case 'quote':
       return html`<blockquote>${inline(b.spans)}</blockquote>`;
     case 'list':
-      return h(b.ordered ? 'ol' : 'ul', null, b.items.map((it) => html`<li style=${{ marginLeft: `${it.depth}em` }}>${inline(it.spans)}</li>`));
+      return h(
+        b.ordered ? 'ol' : 'ul',
+        null,
+        b.items.map((it) => html`<li style=${{ marginLeft: `${it.depth}em` }}>${inline(it.spans)}</li>`),
+      );
     case 'table':
       return html`<div class="tablewrap"><table>
         <thead><tr>${b.head.map((c) => html`<th>${inline(c)}</th>`)}</tr></thead>
@@ -121,7 +136,11 @@ export function Markdown({ source }) {
   const needs = !katex && hasMath(blocks);
   const [, setLoaded] = useState(false);
   useEffect(() => {
-    if (needs) loadKatex().then(() => setLoaded(true), () => {});
+    if (needs)
+      loadKatex().then(
+        () => setLoaded(true),
+        () => {},
+      );
   }, [needs]);
   const refs = references(blocks);
   const asked = env && (refs.links.length || refs.addresses.length) ? { issue: env.issue, document: env.document, ...refs } : null;

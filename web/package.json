@@ -5,7 +5,7 @@
   "author": "erankavija",
   "type": "module",
   "scripts": {
-    "lint": "biome lint src shared test && tsc -p .",
+    "lint": "biome check src shared test build.mjs && tsc -p .",
     "test": "node --test 'shared/*.test.js' test/views.test.js",
     "build": "node build.mjs",
     "budget": "node --test test/budget.test.js"

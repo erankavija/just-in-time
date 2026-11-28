@@ -3,8 +3,8 @@
 // plain function of the prepared view.
 // Drawn at full size; a layout larger than the canvas scrolls.
 
-import { h } from 'preact';
 import htm from 'htm';
+import { h } from 'preact';
 import { edgePath } from '../shared/layout.js';
 import { groupKey } from '../shared/model.js';
 import { frameKeys, stateCounts, TITLE_PX } from '../shared/openwork.js';

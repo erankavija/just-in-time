@@ -2,9 +2,9 @@
 // as bars from claim to close with dependency lines (Time), and the documents
 // under it (Artifacts).
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import htm from 'htm';
 import { brushRange, zoomIn, zoomOut } from '../shared/brush.js';
 import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
@@ -14,7 +14,11 @@ import { IssueDetail, useIssueDetail } from './issue-detail.js';
 
 const html = htm.bind(h);
 
-const TABS = /** @type {const} */ ([['overview', 'Overview'], ['time', 'Time'], ['artifacts', 'Artifacts']]);
+const TABS = /** @type {const} */ ([
+  ['overview', 'Overview'],
+  ['time', 'Time'],
+  ['artifacts', 'Artifacts'],
+]);
 
 /** @typedef {import('../shared/container.js').ContainerView} ContainerView */
 /** @typedef {import('../shared/params.js').Params} Params */
@@ -29,8 +33,7 @@ export function ContainerView({ view, update, params, snapshot }) {
   const c = view.container;
   const sel = view.sel;
   const detail = useIssueDetail(params.api, sel);
-  const x = (/** @type {PointerEvent} */ e) =>
-    e.clientX - /** @type {HTMLElement} */ (e.currentTarget).getBoundingClientRect().left;
+  const x = (/** @type {PointerEvent} */ e) => e.clientX - /** @type {HTMLElement} */ (e.currentTarget).getBoundingClientRect().left;
   const end = (/** @type {PointerEvent} */ e) => {
     const r = drag && brushRange(drag.x0, x(e), view.plotWidth, view.range);
     setDrag(null);
@@ -49,13 +52,20 @@ export function ContainerView({ view, update, params, snapshot }) {
         <div class="h2" style=${{ fontSize: '16px', margin: '4px 0' }}><span class="link-plain" onClick=${() => update({ tab: 'overview' })}>${c.label}</span>
           <span class="sub mono link-plain" onClick=${() => update({ tab: 'overview' })}>${c.type}</span> <${CopyButton} text=${c.short_id} class="sid" /><span class="sub">${view.bars.length} issues</span></div>
         <nav class="tabs">${TABS.map(([t, label]) => html`<a key=${t} class=${tab === t ? 'on' : ''} onClick=${() => update({ tab: t })}>${label}</a>`)}</nav>
-        ${tab === 'overview' ? html`<div class="detail">${view.overview && html`<${IssueDetail} detail=${view.overview} update=${update} params=${params} />`}</div>`
-          : tab === 'artifacts' ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id} params=${params} update=${update}
-          open=${(/** @type {string} */ id, /** @type {string} */ path) => ({ view: 'doc', id, path, frag: '' })} />` : html`
+        ${
+          tab === 'overview'
+            ? html`<div class="detail">${view.overview && html`<${IssueDetail} detail=${view.overview} update=${update} params=${params} />`}</div>`
+            : tab === 'artifacts'
+              ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id} params=${params} update=${update}
+          open=${(/** @type {string} */ id, /** @type {string} */ path) => ({ view: 'doc', id, path, frag: '' })} />`
+              : html`
         <div class="tools muted">Bars run from claim to close; hatched bars have no claim time. Drag with a mouse to zoom.
           <button type="button" onClick=${() => update(zoomIn(view.range))}>Zoom in</button>
-          ${view.zoomed && html`<button type="button" onClick=${() => update(out ?? { from: null, to: null })}>Zoom out</button>
-            <button type="button" onClick=${() => update({ from: null, to: null })}>Reset</button>`}</div>
+          ${
+            view.zoomed &&
+            html`<button type="button" onClick=${() => update(out ?? { from: null, to: null })}>Zoom out</button>
+            <button type="button" onClick=${() => update({ from: null, to: null })}>Reset</button>`
+          }</div>
         <div class="hscroll">
         <div class="axis" style=${{ width: `${view.plotWidth}px` }}>${view.ticks.map(
           (t) => html`<span class="tick" key=${t.at} style=${{ left: `${t.x}px` }}>${t.label}</span>`,
@@ -68,23 +78,29 @@ export function ContainerView({ view, update, params, snapshot }) {
             <svg width=${view.plotWidth} height=${view.height}>
               ${view.edges.map((e) => html`<path key=${`${e.from}>${e.to}`} class=${e.selected ? 'sel' : ''} d=${e.path} />`)}
             </svg>
-            ${view.bars.map((b) => html`<div class="barrow" key=${b.rec.id} style=${{ top: `${b.y}px` }}>
+            ${view.bars.map(
+              (b) => html`<div class="barrow" key=${b.rec.id} style=${{ top: `${b.y}px` }}>
               <div class=${`bar-i${b.inferred ? ' inferred' : ''}${b.open ? ' open' : ''}${b.rec.id === sel ? ' sel' : ''}`}
                 style=${{ left: `${b.left}px`, width: `${b.width}px` }} title=${b.rec.title}
                 onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()} onClick=${() => update({ sel: b.rec.id })}>
                 ${b.inside && html`<span class="lbl">${b.rec.short_id}  ${b.rec.title}</span>`}
                 ${b.rec.id === sel && b.gateXs.map((g) => html`<span class="gate" key=${g.key} title=${g.key} style=${{ left: `${g.x - b.left}px` }} />`)}
               </div>
-              ${!b.inside && html`<div class="blabel" onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()}
-                onClick=${() => update({ sel: b.rec.id })} style=${b.labelLeft
-                  ? { left: `${b.left + b.width}px`, right: '0' }
-                  : { left: '0', width: `${b.left}px`, textAlign: 'right' }}><span class="c"><span class="mono muted">${b.rec.short_id}</span> ${b.rec.title}</span></div>`}
-            </div>`)}
+              ${
+                !b.inside &&
+                html`<div class="blabel" onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()}
+                onClick=${() => update({ sel: b.rec.id })} style=${
+                  b.labelLeft ? { left: `${b.left + b.width}px`, right: '0' } : { left: '0', width: `${b.left}px`, textAlign: 'right' }
+                }><span class="c"><span class="mono muted">${b.rec.short_id}</span> ${b.rec.title}</span></div>`
+              }
+            </div>`,
+            )}
             ${view.closedX !== null && html`<div class="closemark" title="container closed" style=${{ left: `${view.closedX - 5}px`, top: `${view.height + 8}px` }} />`}
             ${drag && html`<div class="window" style=${{ left: `${Math.min(drag.x0, drag.x1)}px`, width: `${Math.abs(drag.x1 - drag.x0)}px` }} />`}
           </div>
         </div>
-        </div>`}
+        </div>`
+        }
       </div>
       ${tab === 'time' && html`<aside class="detail" ref=${aside}>${detail ? html`<${IssueDetail} detail=${detail} update=${update} params=${params} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>`}
     </div>`;

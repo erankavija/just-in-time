@@ -12,14 +12,20 @@ test('test_gateRows_orders_failed_then_pending_then_passed_keeping_declared_orde
     gates: ['p1', 'f1', 'n1', 'p2', 'f2', 'n2'],
     gateStatus: { p1: 'passed', f1: 'failed', n1: 'pending', p2: 'passed', f2: 'failed', n2: 'pending' },
   });
-  assert.deepEqual(gateRows(rec).map((g) => g.key), ['f1', 'f2', 'n1', 'n2', 'p1', 'p2']);
+  assert.deepEqual(
+    gateRows(rec).map((g) => g.key),
+    ['f1', 'f2', 'n1', 'n2', 'p1', 'p2'],
+  );
 });
 
 test('test_gateRows_shows_a_required_gate_without_a_recorded_status_as_pending', () => {
   const rows = gateRows(record({ id: 'g', gates: ['ok', 'never'], gateStatus: { ok: 'passed' } }));
   const never = rows.find((g) => g.key === 'never');
   assert.deepEqual([never?.status, never?.at], ['pending', null]);
-  assert.deepEqual(rows.map((g) => g.key), ['never', 'ok']);
+  assert.deepEqual(
+    rows.map((g) => g.key),
+    ['never', 'ok'],
+  );
 });
 
 test('test_gateRows_lists_only_required_gates', () => {
@@ -29,7 +35,14 @@ test('test_gateRows_lists_only_required_gates', () => {
 test('test_latestRun_picks_the_newest_run_of_the_key_and_prefers_the_findings_summary', () => {
   const runs = [
     { key: 'a', run_id: '1', status: 'failed', completed_at: '2026-01-01T00:00:00Z', findings: { verdict: 'fail' } },
-    { key: 'a', run_id: '2', status: 'passed', completed_at: '2026-01-02T00:00:00Z', duration_ms: 90_000, findings: { summary: 'fine', verdict: 'pass' } },
+    {
+      key: 'a',
+      run_id: '2',
+      status: 'passed',
+      completed_at: '2026-01-02T00:00:00Z',
+      duration_ms: 90_000,
+      findings: { summary: 'fine', verdict: 'pass' },
+    },
     { key: 'b', run_id: '3', status: 'failed', completed_at: '2026-01-03T00:00:00Z' },
   ];
   const a = latestRun(runs, 'a');

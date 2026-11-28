@@ -2,26 +2,26 @@
 // view state in the URL, routes to one of the views, and offers a manual
 // refresh.
 
+import htm from 'htm';
 import { h, render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import htm from 'htm';
 import { loadAround, loadBase, loadClosed, loadCompletions, loadIssue, loadUnder, toSnapshot } from '../shared/api.js';
 import { prepareContainer } from '../shared/container.js';
 import { chipLabel, frameKeys, graphArea, levelName, prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
-import { cardRoute } from '../shared/routes.js';
 import { listKey, NO_READS, viewReads } from '../shared/reads.js';
+import { cardRoute } from '../shared/routes.js';
 import { prepareTimeline } from '../shared/timeline.js';
-import { ContainerView } from './container-view.js';
 import { BarMenu } from './bar-menu.js';
+import { ContainerView } from './container-view.js';
 import { DocView } from './doc-view.js';
 import { FeedView } from './feed-view.js';
+import { Go, LinkContext } from './go.js';
 import { GraphView } from './graph-view.js';
 import { IssueView } from './issue-view.js';
 import { ItemView } from './item-view.js';
 import { Legend } from './legend-view.js';
 import { failed, forgetLoads, loaded, useLoad } from './load.js';
-import { Go, LinkContext } from './go.js';
 import { ProjectView } from './project-view.js';
 import { TimelineView } from './timeline-view.js';
 
@@ -50,7 +50,10 @@ function App() {
   const around = useLoad(reads.around && `around ${api} ${reads.around}`, () => loadAround(api, /** @type {string} */ (reads.around)));
   const { list: wanted } = reads;
   const list = useLoad(listKey(wanted) && `${api} ${listKey(wanted)}`, () =>
-    wanted && 'under' in wanted ? loadUnder(api, wanted.under) : loadClosed(api, /** @type {any} */ (wanted).from, /** @type {any} */ (wanted).to));
+    wanted && 'under' in wanted
+      ? loadUnder(api, wanted.under)
+      : loadClosed(api, /** @type {any} */ (wanted).from, /** @type {any} */ (wanted).to),
+  );
   const days = useLoad(reads.days ? `days ${api}` : null, () => loadCompletions(api));
   useEffect(() => {
     const onPop = () => setParams(readParams(location.search, location.hash));
@@ -75,7 +78,13 @@ function App() {
     setParams(next);
   };
 
-  const asked = /** @type {[unknown, unknown][]} */ ([[base, true], [record, reads.record], [around, reads.around], [list, wanted], [days, reads.days]]);
+  const asked = /** @type {[unknown, unknown][]} */ ([
+    [base, true],
+    [record, reads.record],
+    [around, reads.around],
+    [list, wanted],
+    [days, reads.days],
+  ]);
   const pending = asked.filter(([, wants]) => wants).map(([v]) => v);
   const problem = /** @type {{error: string}|undefined} */ (pending.find(failed));
   const baseData = loaded(base);
@@ -88,14 +97,25 @@ function App() {
   if (problem) return html`<div class="message">Failed to load: ${problem.error}</div>`;
   if (!shell) return html`<div class="message">Loading…</div>`;
   const ready = size.width > 0 && snapshot !== null;
-  const graph = params.view === 'graph' && snapshot && ready ? prepareOpenWork(snapshot, params, graphArea(size, params.sel !== null)) : null;
-  const timeline = params.view === 'timeline' && snapshot && ready ? prepareTimeline(snapshot, loaded(days)?.days ?? [], params, size) : null;
+  const graph =
+    params.view === 'graph' && snapshot && ready ? prepareOpenWork(snapshot, params, graphArea(size, params.sel !== null)) : null;
+  const timeline =
+    params.view === 'timeline' && snapshot && ready ? prepareTimeline(snapshot, loaded(days)?.days ?? [], params, size) : null;
   const container = params.view === 'container' && snapshot && ready ? prepareContainer(snapshot, params, size) : null;
   const grouping = graph ?? timeline;
   /** @param {'timeline'|'graph'|'feed'|'project'} view @param {string} label */
-  const tab = (view, label) => html`<${Go} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'file', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
+  const tab = (
+    view,
+    label,
+  ) => html`<${Go} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'file', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
     to=${{ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set(), kind: null, q: '', dkind: null, dtoggle: new Set() }}>${label}<//>`;
-  const links = { issue: null, document: null, api: params.api, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) };
+  const links = {
+    issue: null,
+    document: null,
+    api: params.api,
+    go: update,
+    href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }),
+  };
   return html`<${LinkContext.Provider} value=${links}>
     <div class="app">
       <div class="bar one">
@@ -133,7 +153,12 @@ function LevelSelect({ view, update }) {
       ${view.levels.map((l) => {
         const c = cover.get(l.level);
         const pct = c?.total ? Math.round((100 * c.covered) / c.total) : 0;
-        const note = l.level === view.movedFrom ? ' · groups do not fit' : view.movedFrom != null && l.level === view.level ? ' · moved up to fit' : '';
+        const note =
+          l.level === view.movedFrom
+            ? ' · groups do not fit'
+            : view.movedFrom != null && l.level === view.level
+              ? ' · moved up to fit'
+              : '';
         return html`<option key=${l.level} value=${String(l.level)}>
           ${levelName(l)} (${pct}%)${l.level === view.defaultLevel ? ' · default' : ''}${note}</option>`;
       })}

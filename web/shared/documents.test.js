@@ -1,16 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  decodeText,
-  artifactsUnder,
-  docAddress,
-  lineFragment,
-  parseCsv,
-  pickRenderer,
-  rawUrl,
-  rowFragment,
-  slugify,
-} from './documents.js';
+import { artifactsUnder, decodeText, docAddress, lineFragment, parseCsv, pickRenderer, rawUrl, rowFragment, slugify } from './documents.js';
 import { fullId, makeSnapshot } from './fixture.js';
 
 const REGISTRY = [
@@ -20,8 +10,7 @@ const REGISTRY = [
 ];
 
 test('test_pickRenderer_uses_the_extension_and_the_declared_format_only_without_one', () => {
-  const pick = (/** @type {string} */ path, /** @type {string|null} */ format) =>
-    pickRenderer(REGISTRY, { path, format }, 'text').name;
+  const pick = (/** @type {string} */ path, /** @type {string|null} */ format) => pickRenderer(REGISTRY, { path, format }, 'text').name;
   assert.equal(pick('notes.csv', 'markdown'), 'table');
   assert.equal(pick('notes', 'markdown'), 'md');
   assert.equal(pick('tool.py', 'markdown'), 'text');
@@ -66,7 +55,10 @@ test('test_artifactsUnder_groups_documents_of_the_container_and_its_subtree_dept
     { id: 'other', docs: doc('other.md') },
   ]);
   const groups = artifactsUnder(s, fullId('top'));
-  assert.deepEqual(groups.map((g) => g.rec.id), ['top', 'deep', 'side'].map(fullId));
+  assert.deepEqual(
+    groups.map((g) => g.rec.id),
+    ['top', 'deep', 'side'].map(fullId),
+  );
 });
 
 test('test_decodeText_reads_utf8_bodies_whatever_their_label_and_refuses_binary', () => {

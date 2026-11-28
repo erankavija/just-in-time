@@ -1,6 +1,5 @@
 // Documents of an issue: addresses, read URLs, renderer choice, CSV parsing,
-// and fragment resolution. Pure; each stack's renderer table names the
-// components.
+// and fragment resolution. Pure; the renderer table names the components.
 
 /**
  * @typedef {object} DocumentEntry  One entry of an issue record's `documents`.
@@ -66,8 +65,7 @@ export function decodeText(type, bytes) {
 }
 
 /** `<short-id>/doc/<path>[#fragment]`, the path as the listing addresses it. @param {string} shortId @param {DocumentEntry} doc @param {string} [fragment] */
-export const docAddress = (shortId, doc, fragment) =>
-  `${shortId}/doc/${doc.address_path ?? doc.path}${fragment ? `#${fragment}` : ''}`;
+export const docAddress = (shortId, doc, fragment) => `${shortId}/doc/${doc.address_path ?? doc.path}${fragment ? `#${fragment}` : ''}`;
 
 /** Issue-scoped raw read; the path is one percent-encoded segment. @param {string} api @param {string} id @param {string} path */
 export const rawUrl = (api, id, path) => `${api}/api/issues/${id}/documents/${encodeURIComponent(path)}/raw`;

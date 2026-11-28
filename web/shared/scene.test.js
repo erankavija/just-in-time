@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fullId, makeSnapshot, rng } from './fixture.js';
 import { geometryFor } from './layout.js';
-import { UNGROUPED_KEY, openWork } from './model.js';
+import { openWork, UNGROUPED_KEY } from './model.js';
 import { frameKeys } from './openwork.js';
 import { buildScene, layoutScene } from './scene.js';
 
@@ -39,7 +39,10 @@ test('test_buildScene_expands_a_deepest_level_group_into_a_frame_of_cards_and_we
   const s = store();
   const work = openWork(s.graph);
   const scene = buildScene(work, s.hierarchy, { level: 2, mode: 'groups', expanded: new Set([group('i1')]) });
-  assert.deepEqual(scene.frames.map((f) => f.key), [group('i1')]);
+  assert.deepEqual(
+    scene.frames.map((f) => f.key),
+    [group('i1')],
+  );
   const cards = scene.nodes.filter((n) => n.frame === group('i1'));
   assert.deepEqual(new Set(cards.map((n) => n.key)), new Set(['i1', 'a', 'b'].map(fullId)));
   assert.ok(cards.every((n) => n.kind === 'card'));
@@ -57,7 +60,13 @@ test('test_buildScene_expands_a_group_into_its_next_level_groups_and_expands_tho
   // The outer container and a member with no inner container are cards.
   assert.deepEqual(new Set(inside.filter((n) => n.kind === 'card').map((n) => n.key)), new Set(['o1', 'd', 'i3'].map(fullId)));
   const nested = buildScene(work, s.hierarchy, { level: 1, mode: 'groups', expanded: new Set([group('o1'), group('i1')]) });
-  assert.deepEqual(nested.frames.map((f) => [f.key, f.frame]), [[group('o1'), null], [group('i1'), group('o1')]]);
+  assert.deepEqual(
+    nested.frames.map((f) => [f.key, f.frame]),
+    [
+      [group('o1'), null],
+      [group('i1'), group('o1')],
+    ],
+  );
   assert.ok(nested.nodes.some((n) => n.key === fullId('a') && n.frame === group('i1')));
   // A nested key under a collapsed group has no effect.
   const hidden = buildScene(work, s.hierarchy, { level: 1, mode: 'groups', expanded: new Set([group('i1')]) });
@@ -82,9 +91,26 @@ test('test_frameKeys_holds_a_frame_and_every_frame_inside_it', () => {
 function randomCase(seed) {
   const r = rng(seed);
   const outers = Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => ({ id: `o${i}`, type: 'outer' }));
-  const inners = Array.from({ length: 1 + Math.floor(r() * 5) }, (_, i) => ({ id: `i${i}`, type: 'inner', parent: r() < 0.8 ? outers[Math.floor(r() * outers.length)].id : null }));
-  const leaves = Array.from({ length: 2 + Math.floor(r() * 30) }, (_, i) => ({ id: `l${i}z`, parent: r() < 0.85 ? inners[Math.floor(r() * inners.length)].id : null }));
-  const specs = [...outers, ...inners, ...leaves.map((l, i) => ({ ...l, deps: leaves.slice(0, i).filter(() => r() < 0.06).map((d) => d.id) }))];
+  const inners = Array.from({ length: 1 + Math.floor(r() * 5) }, (_, i) => ({
+    id: `i${i}`,
+    type: 'inner',
+    parent: r() < 0.8 ? outers[Math.floor(r() * outers.length)].id : null,
+  }));
+  const leaves = Array.from({ length: 2 + Math.floor(r() * 30) }, (_, i) => ({
+    id: `l${i}z`,
+    parent: r() < 0.85 ? inners[Math.floor(r() * inners.length)].id : null,
+  }));
+  const specs = [
+    ...outers,
+    ...inners,
+    ...leaves.map((l, i) => ({
+      ...l,
+      deps: leaves
+        .slice(0, i)
+        .filter(() => r() < 0.06)
+        .map((d) => d.id),
+    })),
+  ];
   const expanded = new Set([...outers, ...inners].filter(() => r() < 0.6).map((c) => group(c.id)));
   if (r() < 0.3) expanded.add(UNGROUPED_KEY);
   return { snapshot: makeSnapshot(specs), expanded };
@@ -105,9 +131,15 @@ for (const orientation of /** @type {const} */ (['lr', 'tb'])) {
       const all = [...holder.keys()];
       const box = (/** @type {string} */ k) => /** @type {import('./scene.js').Box} */ (boxes.get(k));
       const contains = (/** @type {string} */ f, /** @type {string} */ k) =>
-        box(k).x >= box(f).x && box(k).y >= box(f).y + g.frameHead && box(k).x + box(k).width <= box(f).x + box(f).width && box(k).y + box(k).height <= box(f).y + box(f).height;
+        box(k).x >= box(f).x &&
+        box(k).y >= box(f).y + g.frameHead &&
+        box(k).x + box(k).width <= box(f).x + box(f).width &&
+        box(k).y + box(k).height <= box(f).y + box(f).height;
       const apart = (/** @type {string} */ a, /** @type {string} */ b) =>
-        box(a).x + box(a).width <= box(b).x || box(b).x + box(b).width <= box(a).x || box(a).y + box(a).height <= box(b).y || box(b).y + box(b).height <= box(a).y;
+        box(a).x + box(a).width <= box(b).x ||
+        box(b).x + box(b).width <= box(a).x ||
+        box(a).y + box(a).height <= box(b).y ||
+        box(b).y + box(b).height <= box(a).y;
       for (const [i, a] of all.entries()) {
         for (const b of all.slice(i + 1)) {
           const ok = within(a, b) ? contains(b, a) : within(b, a) ? contains(a, b) : apart(a, b);
@@ -126,14 +158,19 @@ for (const orientation of /** @type {const} */ (['lr', 'tb'])) {
       const work = openWork(snapshot.graph);
       const open = buildScene(work, snapshot.hierarchy, { level: 1, mode: 'groups', expanded });
       for (const f of open.frames) {
-        const shut = buildScene(work, snapshot.hierarchy, { level: 1, mode: 'groups', expanded: new Set([...expanded].filter((k) => !frameKeys(open, f.key).has(k))) });
+        const shut = buildScene(work, snapshot.hierarchy, {
+          level: 1,
+          mode: 'groups',
+          expanded: new Set([...expanded].filter((k) => !frameKeys(open, f.key).has(k))),
+        });
         // Siblings of `f` in reading order: along the main axis, then across it.
         const sequence = (/** @type {import('./scene.js').Scene} */ scene) => {
           const { boxes } = layoutScene(scene, g, AREA);
           const holder = new Map([...scene.nodes, ...scene.frames].map((n) => [n.key, n.frame]));
           const at = (/** @type {string} */ k) => /** @type {import('./scene.js').Box} */ (boxes.get(k));
           const [m, c] = orientation === 'lr' ? ['x', 'y'] : ['y', 'x'];
-          return scene.order.filter((k) => holder.get(k) === f.frame && holder.has(k))
+          return scene.order
+            .filter((k) => holder.get(k) === f.frame && holder.has(k))
             .sort((a, b) => at(a)[m] - at(b)[m] || at(a)[c] - at(b)[c]);
         };
         assert.deepEqual(sequence(shut), sequence(open), `seed ${seed}: ${f.key}`);

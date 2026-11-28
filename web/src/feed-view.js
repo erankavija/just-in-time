@@ -3,9 +3,9 @@
 // URL's depth (once wider for a sparse filter); each change signal on
 // `/api/events/stream` re-reads the head.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import htm from 'htm';
 import { errorText, loadEvents } from '../shared/api.js';
 import { actorOf, byDay, detail, facets, feedFiltered, feedSummary, foldRows, marker, selectEvents } from '../shared/feed.js';
 import { FEED_PAGE } from '../shared/params.js';
@@ -53,7 +53,11 @@ function useLog(api, depth) {
       const seen = page.events.findIndex((e) => e.id === current.events[0]?.id);
       // More new events than one head page: start over from the new end.
       const nodes = withNodes(current.nodes, page.nodes);
-      save(seen === -1 && current.events.length ? { events: page.events, next: page.next, nodes } : { ...current, nodes, events: [...page.events.slice(0, seen === -1 ? undefined : seen), ...current.events] });
+      save(
+        seen === -1 && current.events.length
+          ? { events: page.events, next: page.next, nodes }
+          : { ...current, nodes, events: [...page.events.slice(0, seen === -1 ? undefined : seen), ...current.events] },
+      );
     });
     return () => source.close();
   }, [api]);
@@ -78,10 +82,16 @@ export function FeedView({ snapshot, params, update }) {
   return html`<div class="feed">
     <${FeedFilters} params=${params} update=${update} choices=${choices} containers=${containers} status=${status} />
     ${log.error && html`<div class="notice">Could not read the event log: ${log.error}</div>`}
-    ${byDay(foldRows(shown)).map((d) => html`<section key=${d.day}><h4 class="day">${d.day}</h4>
-      ${d.rows.map((row) => html`<${FeedRow} key=${row.events[0].id} row=${row} nodes=${log.nodes} />`)}</section>`)}
-    <div class="more muted">${status}${log.next === null ? html` · start of the log` : html` · <button type="button" class="older"
-      onClick=${() => update({ edepth: Math.max(params.edepth, log.events.length) + FEED_PAGE })}>Load older</button>`}</div>
+    ${byDay(foldRows(shown)).map(
+      (d) => html`<section key=${d.day}><h4 class="day">${d.day}</h4>
+      ${d.rows.map((row) => html`<${FeedRow} key=${row.events[0].id} row=${row} nodes=${log.nodes} />`)}</section>`,
+    )}
+    <div class="more muted">${status}${
+      log.next === null
+        ? html` · start of the log`
+        : html` · <button type="button" class="older"
+      onClick=${() => update({ edepth: Math.max(params.edepth, log.events.length) + FEED_PAGE })}>Load older</button>`
+    }</div>
   </div>`;
 }
 

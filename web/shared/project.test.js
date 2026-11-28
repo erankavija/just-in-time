@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RESULT_CAP, capItems, defaultKind, orderKinds } from './project.js';
+import { capItems, defaultKind, orderKinds, RESULT_CAP } from './project.js';
 
 /** @param {Partial<import('./project.js').ItemKind> & {name: string}} k @returns {import('./project.js').ItemKind} */
 const kind = (k) => ({ aliases: [], scope: 'project', source_of_truth: 'markdown-first', source: null, link_namespaces: [], ...k });
@@ -11,7 +11,10 @@ const KINDS = [
 ];
 
 test('test_orderKinds_puts_project_kinds_first_and_defaultKind_picks_the_first', () => {
-  assert.deepEqual(orderKinds(KINDS).map((k) => k.name), ['check', 'rulebook', 'zeta']);
+  assert.deepEqual(
+    orderKinds(KINDS).map((k) => k.name),
+    ['check', 'rulebook', 'zeta'],
+  );
   assert.equal(defaultKind(KINDS), 'check');
   assert.equal(defaultKind([KINDS[0]]), 'zeta');
   assert.equal(defaultKind([]), null);

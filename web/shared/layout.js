@@ -1,4 +1,4 @@
-// Layered DAG layout, the PoC's replacement for dagre. Pure: keys and edges in,
+// Layered DAG layout. Pure: keys and edges in,
 // coordinates out. Connected nodes take longest-path layers ordered by
 // barycenter sweeps, wrapped to the cross axis; nodes without edges, then the
 // `last` nodes, pack into columns after the layers, shaped to the available
@@ -43,7 +43,9 @@ export function layoutDag(keys, edges, last, geometry, available, sizes = new Ma
   const availMain = lr ? available.width : available.height;
   const availCross = lr ? available.height : available.width;
   // A layer longer than the cross axis holds wraps into consecutive columns.
-  const layered = orderLayers(assignLayers(keys.filter(linked), preds), preds, succs, keys).flatMap((l) => pack(l, cross, gapCross, availCross));
+  const layered = orderLayers(assignLayers(keys.filter(linked), preds), preds, succs, keys).flatMap((l) =>
+    pack(l, cross, gapCross, availCross),
+  );
   const layeredCross = Math.max(0, ...layered.map((c) => c.extent));
   const isolated = keys.filter((k) => !linked(k));
   const grid = [...isolated.filter((k) => !last.has(k)), ...isolated.filter((k) => last.has(k))];
@@ -51,8 +53,9 @@ export function layoutDag(keys, edges, last, geometry, available, sizes = new Ma
   const tallest = Math.max(0, ...grid.map(cross));
   const unit = lr ? geometry.height : geometry.width;
   // Candidate grid heights: whole numbers of geometry-sized rows, never shorter than the layered block.
-  const heights = [...new Set([...grid.map((_, i) => Math.max(tallest, (i + 1) * (unit + gapCross) - gapCross)), total])]
-    .filter((t) => t >= Math.min(layeredCross, total));
+  const heights = [...new Set([...grid.map((_, i) => Math.max(tallest, (i + 1) * (unit + gapCross) - gapCross)), total])].filter(
+    (t) => t >= Math.min(layeredCross, total),
+  );
   const columnsFor = (/** @type {number} */ t) => [...layered, ...pack(grid, cross, gapCross, t)];
   const extentOf = (/** @type {{keys: string[], extent: number}[]} */ cols) => ({
     main: cols.reduce((n, c) => n + Math.max(...c.keys.map(main)), 0) + Math.max(0, cols.length - 1) * gapMain,
@@ -151,11 +154,7 @@ function orderLayers(layers, preds, succs, preferred) {
       const ps = (neighbours.get(k) ?? []).map((n) => position.get(n)).filter((p) => p !== undefined);
       return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : (position.get(k) ?? 0);
     };
-    const sorted = [...current[i]].sort(
-      (a, b) =>
-        center(a) - center(b) ||
-        (initial.get(a) ?? 0) - (initial.get(b) ?? 0),
-    );
+    const sorted = [...current[i]].sort((a, b) => center(a) - center(b) || (initial.get(a) ?? 0) - (initial.get(b) ?? 0));
     return current.map((layer, j) => (j === i ? sorted : layer));
   };
   const indices = layers.map((_, i) => i);
@@ -178,10 +177,13 @@ function orderLayers(layers, preds, succs, preferred) {
  * @returns {Map<string, string[]>}
  */
 function adjacency(edges, key, value) {
-  return edges.reduce((map, e) => {
-    map.set(e[key], [...(map.get(e[key]) ?? []), e[value]]);
-    return map;
-  }, /** @type {Map<string, string[]>} */ (new Map()));
+  return edges.reduce(
+    (map, e) => {
+      map.set(e[key], [...(map.get(e[key]) ?? []), e[value]]);
+      return map;
+    },
+    /** @type {Map<string, string[]>} */ (new Map()),
+  );
 }
 
 /**

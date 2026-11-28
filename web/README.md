@@ -25,6 +25,6 @@ The URL holds the view state; `shared/params.js` declares every parameter.
 | Command | Checks |
 |---|---|
 | `npm test` | `node --test`: the shared model suite and the view tests. |
-| `npm run lint` | Biome lint of sources, shared modules and tests, then `tsc` type checking. |
+| `npm run lint` | Biome formatting and lint of sources, shared modules and tests, then `tsc` type checking. |
 | `npm run build` | Writes `dist/`: an esbuild bundle with content-hashed names, and KaTeX vendored for on-demand loading. |
 | `npm run budget` | After a build: runtime dependencies, lines per module, and gzip bytes shipped and loaded on demand. |

@@ -22,7 +22,7 @@ export const actorOf = (e) => e.updated_by ?? e.assignee ?? null;
  * @param {Map<string, import('./model.js').GraphNode>} byId  The events' issues and their ancestors.
  */
 export function selectEvents(events, params, byId) {
-  const container = params.econt ? [...byId.values()].find((n) => n.short_id === params.econt)?.id ?? '' : null;
+  const container = params.econt ? ([...byId.values()].find((n) => n.short_id === params.econt)?.id ?? '') : null;
   const under = (/** @type {string|undefined} */ id) => [...ancestry(id ? byId.get(id) : undefined, byId)].some((n) => n.id === container);
   return events.filter(
     (e) =>
@@ -43,8 +43,12 @@ const COMPANION = { issue_completed: 'done', issue_claimed: 'in_progress' };
 /** Whether `a` and `b` are one such pair, in either order. @param {JitEvent} a @param {JitEvent} b */
 function companions(a, b) {
   const [lead, change] = a.type === 'issue_state_changed' ? [b, a] : [a, b];
-  return change.type === 'issue_state_changed' && COMPANION[/** @type {keyof typeof COMPANION} */ (lead.type)] === change.to &&
-    lead.issue_id === change.issue_id && lead.timestamp.slice(0, 19) === change.timestamp.slice(0, 19);
+  return (
+    change.type === 'issue_state_changed' &&
+    COMPANION[/** @type {keyof typeof COMPANION} */ (lead.type)] === change.to &&
+    lead.issue_id === change.issue_id &&
+    lead.timestamp.slice(0, 19) === change.timestamp.slice(0, 19)
+  );
 }
 
 /**
@@ -76,7 +80,14 @@ export const typeLabel = (type) => type.replace(/^issue_/, '').replaceAll('_', '
 
 /** The tone class of an event type's marker. @param {string} type */
 export const typeTone = (type) =>
-  ({ gate_passed: 'ok', gate_failed: 'bad', issue_completed: 'ok', issue_created: 'new', issue_claimed: 'claim', transition_blocked: 'bad' })[type] ?? 'plain';
+  ({
+    gate_passed: 'ok',
+    gate_failed: 'bad',
+    issue_completed: 'ok',
+    issue_created: 'new',
+    issue_claimed: 'claim',
+    transition_blocked: 'bad',
+  })[type] ?? 'plain';
 
 /** Rows grouped by local day, newest first. @param {Row[]} rows @returns {Day[]} */
 export function byDay(rows) {

@@ -2,9 +2,9 @@
 // fill, title weight, frame tint) with its types and declared icons, all read
 // from the hierarchy configuration. The left bar stays the state.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import htm from 'htm';
 
 const html = htm.bind(h);
 
@@ -27,10 +27,12 @@ export function Legend({ tones }) {
   };
   return html`<details class="levels" onToggle=${place}><summary>Levels</summary>
     <div class="legend-pop" style=${{ top: `${at.top}px`, left: `${at.left}px` }}>
-      ${tones.legend.map((row) => html`<div key=${row.level} class=${`lrow ${row.tone}`}>
+      ${tones.legend.map(
+        (row) => html`<div key=${row.level} class=${`lrow ${row.tone}`}>
         <span class="swatch" aria-hidden="true"></span><span class="muted">level ${row.level}</span>
         ${row.types.map((t) => html`<${TypeChip} key=${t.name} type=${t.name} tones=${tones} />`)}
-      </div>`)}
+      </div>`,
+      )}
       <div class="muted">Top band, chip, and title weight: level. Left bar: state.</div>
     </div></details>`;
 }

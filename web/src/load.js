@@ -29,7 +29,10 @@ export function useLoad(key, load) {
       Object.assign(fresh, outcome);
       for (const wake of fresh.waiting) wake();
     };
-    load().then((value) => settle({ value }), (e) => settle({ error: errorText(e) }));
+    load().then(
+      (value) => settle({ value }),
+      (e) => settle({ error: errorText(e) }),
+    );
     entry = fresh;
   }
   const settled = (/** @type {Entry|undefined} */ e) => !e || 'value' in e || e.error !== undefined;

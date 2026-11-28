@@ -1,13 +1,13 @@
 // Timeline view (screen 1): weekly completions with a draggable range window,
 // one lane per container, and the "Now" column.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import htm from 'htm';
 import { brushRange } from '../shared/brush.js';
 import { cardRoute } from '../shared/routes.js';
+import { MIN_TRACK, markHeight, NOT_STARTED_OPEN, NOW_WIDTH, pct } from '../shared/timeline.js';
 import { CopyButton } from './copy-button.js';
-import { markHeight, MIN_TRACK, NOT_STARTED_OPEN, NOW_WIDTH, pct } from '../shared/timeline.js';
 import { Go } from './go.js';
 import { TypeChip } from './legend-view.js';
 
@@ -29,8 +29,7 @@ export function TimelineView({ view, update }) {
   const [drag, setDrag] = useState(/** @type {{x0: number, x1: number} | null} */ (null));
   const max = Math.max(1, ...view.weeks.map((w) => w.count));
   const width = 100 / Math.max(view.weeks.length, 1);
-  const x = (/** @type {PointerEvent} */ e) =>
-    e.clientX - /** @type {HTMLElement} */ (e.currentTarget).getBoundingClientRect().left;
+  const x = (/** @type {PointerEvent} */ e) => e.clientX - /** @type {HTMLElement} */ (e.currentTarget).getBoundingClientRect().left;
   const end = (/** @type {PointerEvent} */ e) => {
     const r = drag && brushRange(drag.x0, x(e), /** @type {HTMLElement} */ (e.currentTarget).clientWidth, view.history);
     setDrag(null);
@@ -38,16 +37,24 @@ export function TimelineView({ view, update }) {
   };
   const win = drag
     ? { left: `${Math.min(drag.x0, drag.x1)}px`, width: `${Math.abs(drag.x1 - drag.x0)}px` }
-    : { left: `${pct(view.range.start, view.history)}%`, width: `${pct(view.range.end, view.history) - pct(view.range.start, view.history)}%` };
+    : {
+        left: `${pct(view.range.start, view.history)}%`,
+        width: `${pct(view.range.end, view.history) - pct(view.range.start, view.history)}%`,
+      };
   const lane = (/** @type {Lane} */ l, /** @type {string} */ name) => html`
     <div class=${`lane${l.container ? '' : ' ungrouped'}`} key=${l.key}
       onClick=${() => l.container && update({ view: 'container', id: l.container.id, from: null, to: null, sel: null, tab: null })}>
       <div class="name"><span class="t" title=${name}>${name}</span><span class="muted" title="closed in the range">${l.closed}</span></div>
       <div class="track">
-        ${l.days.length > 0 && html`<div class=${`span${l.open ? ' open' : ''}`}
-          style=${{ left: `${pct(l.first, view.range)}%`, width: `${(l.open ? 100 : pct(l.last, view.range)) - pct(l.first, view.range)}%` }} />`}
-        ${l.days.map((d) => html`<div class="mark" key=${d.day}
-          style=${{ left: markLeft(pct(d.day, view.range)), height: `${markHeight(d.count)}px` }} title=${`${d.count} closed`} />`)}
+        ${
+          l.days.length > 0 &&
+          html`<div class=${`span${l.open ? ' open' : ''}`}
+          style=${{ left: `${pct(l.first, view.range)}%`, width: `${(l.open ? 100 : pct(l.last, view.range)) - pct(l.first, view.range)}%` }} />`
+        }
+        ${l.days.map(
+          (d) => html`<div class="mark" key=${d.day}
+          style=${{ left: markLeft(pct(d.day, view.range)), height: `${markHeight(d.count)}px` }} title=${`${d.count} closed`} />`,
+        )}
         ${l.open > 0 && html`<div class="openmark" title=${`${l.open} open`} />`}
       </div>
     </div>`;
@@ -61,8 +68,10 @@ export function TimelineView({ view, update }) {
           setDrag({ x0: x(e), x1: x(e) });
         }}
           onPointerMove=${(/** @type {PointerEvent} */ e) => drag && setDrag({ ...drag, x1: x(e) })} onPointerUp=${end}>
-          ${view.weeks.map((w, i) => html`<div class="wk" key=${w.start}
-            style=${{ left: `calc(${i * width}% + 1px)`, width: `calc(${width}% - 2px)`, height: `${w.count ? Math.max(2, (w.count / max) * 56) : 1}px` }} />`)}
+          ${view.weeks.map(
+            (w, i) => html`<div class="wk" key=${w.start}
+            style=${{ left: `calc(${i * width}% + 1px)`, width: `calc(${width}% - 2px)`, height: `${w.count ? Math.max(2, (w.count / max) * 56) : 1}px` }} />`,
+          )}
           <div class="window" style=${win} />
         </div>
         <${Axis} ticks=${view.historyTicks} />
@@ -72,27 +81,38 @@ export function TimelineView({ view, update }) {
           <div class="lane axisrow"><span class="name" /><${Axis} ticks=${view.rangeTicks} /></div>
           ${view.lanes.map((l) => lane(l, l.container?.label ?? ''))}
           ${view.ungrouped && lane(view.ungrouped, 'Ungrouped')}
-          ${view.notStarted.length > 0 && html`<details class="notstarted" open=${view.notStarted.length <= NOT_STARTED_OPEN}>
+          ${
+            view.notStarted.length > 0 &&
+            html`<details class="notstarted" open=${view.notStarted.length <= NOT_STARTED_OPEN}>
             <summary class="h2">Not started in this range <span class="sub">· ${view.notStartedSummary}</span></summary>
-            ${view.notStarted.map((l) => html`<div class=${`lane idle ${view.tones.tone(l.container?.type)}`} key=${l.key}
+            ${view.notStarted.map(
+              (l) => html`<div class=${`lane idle ${view.tones.tone(l.container?.type)}`} key=${l.key}
               onClick=${() => update({ view: 'container', id: l.key, from: null, to: null, sel: null, tab: null })}>
               <div class="name"><span class="sid">${l.container?.short_id}</span><${TypeChip} type=${l.container?.type} tones=${view.tones} />
                 <span class="t" title=${l.container?.label}>${l.container?.label}</span><span class="muted">${l.open} open · not started</span></div>
-            </div>`)}
-          </details>`}
+            </div>`,
+            )}
+          </details>`
+          }
         </div>
       </div>
       <aside class="now">
         <div class="h2">Now <span class="sub">${view.openCount} open of ${view.total}</span></div>
-        ${view.now.map((s) => html`<section key=${s.key}>
+        ${view.now.map(
+          (s) => html`<section key=${s.key}>
           <h3 class=${`s-${s.key}`}>${s.label} · ${s.count}</h3>
-          ${s.cards.map((n) => html`<div class="nowcard" key=${n.id}>
+          ${s.cards.map(
+            (n) => html`<div class="nowcard" key=${n.id}>
             <button type="button" class="stretch" aria-label=${`Open ${n.short_id}: ${n.label}`} onClick=${() => update(cardRoute.now(n))} />
             <div class="nm"><span class="t">${n.type ?? ''}</span><${CopyButton} text=${n.short_id} class="sid" />${n.assignee && html`<span class="t">· ${n.assignee}</span>`}</div>
-            <div class="nt" title=${n.label}>${n.label}</div></div>`)}
-          ${s.groups.map((g) => html`<div class="nowcount" key=${g.container?.id ?? 'ungrouped'}>
-            <span class="nt">${g.container?.label ?? 'Ungrouped'}</span><span class="muted">${g.count}</span></div>`)}
-        </section>`)}
+            <div class="nt" title=${n.label}>${n.label}</div></div>`,
+          )}
+          ${s.groups.map(
+            (g) => html`<div class="nowcount" key=${g.container?.id ?? 'ungrouped'}>
+            <span class="nt">${g.container?.label ?? 'Ungrouped'}</span><span class="muted">${g.count}</span></div>`,
+          )}
+        </section>`,
+        )}
         <p><span class="link" onClick=${() => update({ view: 'graph' })}>Open the dependency graph</span></p>
       </aside>
     </div>`;

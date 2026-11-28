@@ -2,9 +2,9 @@
 // links that carry their real URL, so a modified or middle click opens a new
 // tab while a plain click routes in place.
 
+import htm from 'htm';
 import { createContext, h } from 'preact';
 import { useContext } from 'preact/hooks';
-import htm from 'htm';
 import { destinationRoute } from '../shared/routes.js';
 
 const html = htm.bind(h);
@@ -40,7 +40,8 @@ export function DestinationLink({ to, children }) {
   const change = destinationRoute(to);
   const go = () => {
     if (change) env.go(change);
-    else if (to.kind === 'anchor') env.select ? env.select(to.fragment) : document.getElementById(to.fragment)?.scrollIntoView({ block: 'start' });
+    else if (to.kind === 'anchor')
+      env.select ? env.select(to.fragment) : document.getElementById(to.fragment)?.scrollIntoView({ block: 'start' });
   };
   return html`<a class="mdlink" href=${change ? env.href(change) : `#${to.kind === 'anchor' ? to.fragment : ''}`} onClick=${follow(go)}>${children}</a>`;
 }

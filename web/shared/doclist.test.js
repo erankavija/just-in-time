@@ -1,19 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  foldEntries, folderCounts, foldedKinds, kindCounts, place, rollup, sortEntries, sortGroups, toFiles,
-} from './doclist.js';
+import { foldEntries, foldedKinds, folderCounts, kindCounts, place, rollup, sortEntries, sortGroups, toFiles } from './doclist.js';
 import { fullId, makeSnapshot } from './fixture.js';
 
 /** @type {Record<string, import('./doclist.js').DocKind>} */
 const BY_EXT = { html: 'page', md: 'markdown', svg: 'image', json: 'data', py: 'code', css: 'style' };
 const kindOf = (/** @type {{path: string}} */ d) => BY_EXT[d.path.split('.').at(-1) ?? ''] ?? 'code';
-const s = makeSnapshot([{ id: 'aa', created: 2000 }, { id: 'bb', created: 1000 }]);
+const s = makeSnapshot([
+  { id: 'aa', created: 2000 },
+  { id: 'bb', created: 1000 },
+]);
 const rec = (/** @type {string} */ id) => /** @type {import('./time.js').IssueRecord} */ (s.records.get(fullId(id)));
 const dir = 'store/docs/aa000000-slug';
-const files = toFiles([{ rec: rec('aa'), docs: [
-  'notes.md', 'deck/talk.html', 'deck/a.css', 'deck/b.css', 'deck/sub/c.md', 'figures/x.svg', 'figures/y.svg', 'figures/plot.py', 'lone/only.json', 'deck/.keep',
-].map((p) => ({ path: `${dir}/${p}`, origin: 'owned' })) }], kindOf);
+const files = toFiles(
+  [
+    {
+      rec: rec('aa'),
+      docs: [
+        'notes.md',
+        'deck/talk.html',
+        'deck/a.css',
+        'deck/b.css',
+        'deck/sub/c.md',
+        'figures/x.svg',
+        'figures/y.svg',
+        'figures/plot.py',
+        'lone/only.json',
+        'deck/.keep',
+      ].map((p) => ({ path: `${dir}/${p}`, origin: 'owned' })),
+    },
+  ],
+  kindOf,
+);
 
 test('test_place_folds_below_the_issue_directory_by_first_folder_and_elsewhere_by_directory', () => {
   assert.deepEqual(place('aa000000', `${dir}/deck/sub/c.md`), { folder: 'deck/', name: 'sub/c.md' });
@@ -35,20 +53,41 @@ test('test_foldEntries_shows_a_folder_with_one_top_level_page_as_that_page_and_o
 });
 
 test('test_kindCounts_and_rollup_count_files_per_kind_in_priority_order_and_per_extension_most_first', () => {
-  assert.deepEqual(kindCounts(files).map((k) => [k.kind, k.count]), [['page', 1], ['markdown', 2], ['image', 2], ['data', 1], ['code', 2], ['style', 2]]);
+  assert.deepEqual(
+    kindCounts(files).map((k) => [k.kind, k.count]),
+    [
+      ['page', 1],
+      ['markdown', 2],
+      ['image', 2],
+      ['data', 1],
+      ['code', 2],
+      ['style', 2],
+    ],
+  );
   assert.equal(rollup(files), 'css 2, md 2, svg 2, file 1, html 1, json 1, py 1');
 });
 
 test('test_sortEntries_orders_by_kind_priority_then_name', () => {
   const entries = foldEntries(files);
-  assert.deepEqual(sortEntries(entries).map((e) => e.folder ?? e.lead?.name), ['deck/', 'notes.md', 'figures/', 'lone/']);
+  assert.deepEqual(
+    sortEntries(entries).map((e) => e.folder ?? e.lead?.name),
+    ['deck/', 'notes.md', 'figures/', 'lone/'],
+  );
 });
 
 test('test_sortGroups_puts_the_highest_priority_kind_first_or_the_newest_issue_first', () => {
   const of = (/** @type {string} */ kind) => files.filter((f) => f.kind === kind);
   // aa is the older issue; bb holds the code.
-  const groups = [{ rec: rec('aa'), files: of('page') }, { rec: rec('bb'), files: of('code') }];
-  assert.deepEqual(sortGroups(groups, 'type').map((g) => g.rec.short_id), ['aa000000', 'bb000000']);
-  assert.deepEqual(sortGroups(groups, 'created').map((g) => g.rec.short_id), ['bb000000', 'aa000000']);
+  const groups = [
+    { rec: rec('aa'), files: of('page') },
+    { rec: rec('bb'), files: of('code') },
+  ];
+  assert.deepEqual(
+    sortGroups(groups, 'type').map((g) => g.rec.short_id),
+    ['aa000000', 'bb000000'],
+  );
+  assert.deepEqual(
+    sortGroups(groups, 'created').map((g) => g.rec.short_id),
+    ['bb000000', 'aa000000'],
+  );
 });
-

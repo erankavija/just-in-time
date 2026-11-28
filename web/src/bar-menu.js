@@ -1,9 +1,9 @@
 // The toolbar's overflow menu: the low-frequency controls (issue count, theme,
 // Refresh) behind one button at the bar's right, so the bar stays one line.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import htm from 'htm';
 import { ThemeToggle } from './theme-view.js';
 
 const html = htm.bind(h);

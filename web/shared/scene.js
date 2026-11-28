@@ -1,8 +1,8 @@
 // The open-work scene: what the graph draws (cards, group nodes, and the frames
 // of expanded groups, nested one declared level at a time) and where. Pure.
 
-import { containerLevels, groupAt, groupKey, UNGROUPED_KEY } from './model.js';
 import { layoutDag } from './layout.js';
+import { containerLevels, groupAt, groupKey, UNGROUPED_KEY } from './model.js';
 
 /** @typedef {import('./model.js').GraphNode} GraphNode */
 /** @typedef {import('./model.js').Group} Group */
@@ -66,7 +66,10 @@ export function buildScene(work, hierarchy, { level, mode: asked, expanded }) {
     }
     frames.push({ key, group, frame });
     const next = levels.find((l) => l > at);
-    const subs = next === undefined ? [{ id: null, container: null, members: group.members }] : groupAt({ ...work, issues: group.members }, hierarchy, next);
+    const subs =
+      next === undefined
+        ? [{ id: null, container: null, members: group.members }]
+        : groupAt({ ...work, issues: group.members }, hierarchy, next);
     for (const sub of subs) {
       if (sub.id === null) for (const m of sub.members) card(m, key);
       else place(sub, /** @type {number} */ (next), key);
@@ -114,11 +117,16 @@ export function layoutScene(scene, g, available) {
   const lay = (frame, area) => {
     const keys = scene.order.filter((k) => parent.get(k) === frame);
     const inner = { width: area.width - 2 * g.framePad, height: area.height - 2 * g.framePad - g.frameHead };
-    const sizes = new Map(scene.frames.filter((f) => f.frame === frame).map((f) => {
-      const l = lay(f.key, inner);
-      return [f.key, { width: l.width + 2 * g.framePad, height: l.height + 2 * g.framePad + g.frameHead }];
-    }));
-    const edges = scene.edges.map((e) => ({ from: lift(e.from, frame), to: lift(e.to, frame) }))
+    const sizes = new Map(
+      scene.frames
+        .filter((f) => f.frame === frame)
+        .map((f) => {
+          const l = lay(f.key, inner);
+          return [f.key, { width: l.width + 2 * g.framePad, height: l.height + 2 * g.framePad + g.frameHead }];
+        }),
+    );
+    const edges = scene.edges
+      .map((e) => ({ from: lift(e.from, frame), to: lift(e.to, frame) }))
       .filter((e) => e.from !== undefined && e.to !== undefined);
     const layout = layoutDag(keys, /** @type {{from: string, to: string}[]} */ (edges), scene.last, g, area, sizes);
     for (const k of keys) {

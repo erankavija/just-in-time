@@ -1,4 +1,4 @@
-/* Issue detail pane of the Preact stack: description, gates, collapsed history. */
+/* Issue detail pane: description, gates, collapsed history. */
 .detail .status { margin: 6px 0 10px; color: var(--muted); font-size: 12px; }
 .detail .dep { font-size: 12px; margin-bottom: 4px; }
 .detail details { margin-top: 14px; font-size: 12px; }

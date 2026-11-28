@@ -3,9 +3,9 @@
 // below NARROW, one bar ("Filters · N" and the match count) opens them as a
 // panel that closes on Done or a tap outside it.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import htm from 'htm';
 import { feedChanged, feedReset, typeLabel, typeTone } from '../shared/feed.js';
 import { FEED_HIDDEN } from '../shared/params.js';
 
@@ -33,9 +33,15 @@ export function FeedFilters({ params, update, choices, containers, status }) {
   }, [open]);
   // Every filter and the depth back to where the Feed starts.
   const reset = feedChanged(params) && html`<button type="button" class="reset" onClick=${() => update(feedReset())}>Reset</button>`;
-  const active = [params.eissue, params.econt, params.egate, params.eactor].filter(Boolean).length + ([...params.ehide].join(',') !== FEED_HIDDEN ? 1 : 0);
+  const active =
+    [params.eissue, params.econt, params.egate, params.eactor].filter(Boolean).length +
+    ([...params.ehide].join(',') !== FEED_HIDDEN ? 1 : 0);
   /** @param {'egate'|'eactor'|'econt'} key @param {[string, string][]} options @param {string} all */
-  const pick = (key, options, all) => html`<select aria-label=${all} onChange=${(/** @type {Event} */ e) => update({ [key]: /** @type {HTMLSelectElement} */ (e.target).value || null })}>
+  const pick = (
+    key,
+    options,
+    all,
+  ) => html`<select aria-label=${all} onChange=${(/** @type {Event} */ e) => update({ [key]: /** @type {HTMLSelectElement} */ (e.target).value || null })}>
       <option value="" selected=${!params[key]}>${all}</option>
       ${options.map(([v, label]) => html`<option key=${v} value=${v} selected=${params[key] === v}>${label}</option>`)}</select>`;
   const toggle = (/** @type {string} */ type) => {
@@ -49,16 +55,30 @@ export function FeedFilters({ params, update, choices, containers, status }) {
     <div class="fctl tools">
       <details class="types"><summary>Types · ${choices.types.filter((t) => !params.ehide.has(t)).length}/${choices.types.length}</summary>
         <div class="types-pop">
-          <div class="chips">${choices.types.map((t) => html`<button type="button" key=${t} class=${`mark ${typeTone(t)}${params.ehide.has(t) ? ' off' : ''}`}
-            aria-pressed=${!params.ehide.has(t)} onClick=${() => toggle(t)}>${typeLabel(t)}</button>`)}</div>
+          <div class="chips">${choices.types.map(
+            (t) => html`<button type="button" key=${t} class=${`mark ${typeTone(t)}${params.ehide.has(t) ? ' off' : ''}`}
+            aria-pressed=${!params.ehide.has(t)} onClick=${() => toggle(t)}>${typeLabel(t)}</button>`,
+          )}</div>
           <div class="shortcuts"><button type="button" onClick=${() => update({ ehide: new Set() })}>All</button>
             <button type="button" onClick=${() => update({ ehide: new Set(choices.types) })}>None</button>
             <button type="button" onClick=${() => update({ ehide: new Set([FEED_HIDDEN]) })}>Default</button></div>
         </div></details>
       <input class="search" type="search" placeholder="Issue id" value=${params.eissue ?? ''} aria-label="Issue id"
         onChange=${(/** @type {Event} */ e) => update({ eissue: /** @type {HTMLInputElement} */ (e.target).value.trim() || null })} />
-      ${pick('econt', containers.map((c) => [c.short_id, `${c.short_id} ${c.type ?? ''} · ${c.label}`]), 'All containers')}
-      ${pick('egate', choices.gates.map((g) => [g, g]), 'All gates')}${pick('eactor', choices.actors.map((a) => [a, a]), 'All actors')}
+      ${pick(
+        'econt',
+        containers.map((c) => [c.short_id, `${c.short_id} ${c.type ?? ''} · ${c.label}`]),
+        'All containers',
+      )}
+      ${pick(
+        'egate',
+        choices.gates.map((g) => [g, g]),
+        'All gates',
+      )}${pick(
+        'eactor',
+        choices.actors.map((a) => [a, a]),
+        'All actors',
+      )}
       <span class="muted status">${status}</span>${reset}
       <button type="button" class="done" onClick=${() => setOpen(false)}>Done</button>
     </div>

@@ -2,12 +2,12 @@
 // namespace is a link namespace of a declared kind and whose value is an
 // address of that kind. Their values link to the item page.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useContext } from 'preact/hooks';
-import htm from 'htm';
 import { loadResolution } from '../shared/api.js';
-import { loaded, useLoad } from './load.js';
 import { DestinationLink, LinkContext } from './go.js';
+import { loaded, useLoad } from './load.js';
 
 const html = htm.bind(h);
 
@@ -15,7 +15,9 @@ const html = htm.bind(h);
 export function LabelChips({ labels }) {
   const env = useContext(LinkContext);
   const asked = env && labels.length ? [...labels].sort() : null;
-  const resolved = loaded(useLoad(asked && `labels ${env?.api} ${asked.join('\n')}`, () => loadResolution(env?.api ?? '', { labels: asked ?? [] })));
+  const resolved = loaded(
+    useLoad(asked && `labels ${env?.api} ${asked.join('\n')}`, () => loadResolution(env?.api ?? '', { labels: asked ?? [] })),
+  );
   return html`<div class="chips mono">${labels.map((label) => {
     const to = resolved?.labels[label];
     const at = label.indexOf(':');

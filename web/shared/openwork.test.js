@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fullId, HIERARCHY, makeSnapshot } from './fixture.js';
-import { readParams } from './params.js';
 import { levelTones, prepareOpenWork } from './openwork.js';
+import { readParams } from './params.js';
 
 test('test_levelTones_tones_types_by_declared_level_rank_with_the_deepest_level_neutral', () => {
   const tones = levelTones({ ...HIERARCHY, icons: { inner: 'I' } });
@@ -11,7 +11,14 @@ test('test_levelTones_tones_types_by_declared_level_rank_with_the_deepest_level_
   assert.equal(tones.tone(null), 'lv-none');
   assert.equal(tones.icon('inner'), 'I');
   assert.equal(tones.icon('outer'), '');
-  assert.deepEqual(tones.legend.map((r) => [r.tone, r.types.map((t) => t.name)]), [['lv-0', ['outer']], ['lv-1', ['inner']], ['lv-leaf', ['leaf', 'leafish']]]);
+  assert.deepEqual(
+    tones.legend.map((r) => [r.tone, r.types.map((t) => t.name)]),
+    [
+      ['lv-0', ['outer']],
+      ['lv-1', ['inner']],
+      ['lv-leaf', ['leaf', 'leafish']],
+    ],
+  );
 });
 
 test('test_levelTones_follows_a_differently_declared_hierarchy', () => {

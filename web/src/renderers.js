@@ -2,9 +2,9 @@
 // component: `accepts` says whether a fragment names a part of the text, and
 // `target` names the element id the view scrolls to.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useRef } from 'preact/hooks';
-import htm from 'htm';
 import { extension, lineFragment, parseCsv, pickRenderer, rowFragment, slugify } from '../shared/documents.js';
 import { parseMarkdown } from '../shared/markdown.js';
 import { Markdown } from './markdown-view.js';
@@ -77,7 +77,13 @@ export const RENDERERS = [
 
 /** Document-list kind of each renderer; a text file is code unless its extension names a style sheet or a web font. */
 const KINDS = /** @type {Record<string, import('../shared/doclist.js').DocKind>} */ ({
-  html: 'page', markdown: 'markdown', image: 'image', csv: 'data', json: 'data', jsonl: 'data', toml: 'data',
+  html: 'page',
+  markdown: 'markdown',
+  image: 'image',
+  csv: 'data',
+  json: 'data',
+  jsonl: 'data',
+  toml: 'data',
 });
 const STYLES = ['css', 'scss', 'sass', 'less', 'woff', 'woff2', 'ttf', 'otf'];
 
@@ -91,8 +97,10 @@ function CsvTable({ text, fragment, select }) {
   const marked = rowFragment(fragment);
   return html`<div class="tablewrap doc-table"><table>
     <thead><tr><th>#</th>${head.map((c) => html`<th>${c}</th>`)}</tr></thead>
-    <tbody>${rows.slice(0, MAX_ROWS).map((r, i) => html`<tr id=${`row-${i + 1}`} class=${marked === i + 1 ? 'hit' : ''}>
-      <td class="ln" onClick=${() => select(`row-${i + 1}`)}>${i + 1}</td>${r.map((c) => html`<td>${c}</td>`)}</tr>`)}</tbody>
+    <tbody>${rows.slice(0, MAX_ROWS).map(
+      (r, i) => html`<tr id=${`row-${i + 1}`} class=${marked === i + 1 ? 'hit' : ''}>
+      <td class="ln" onClick=${() => select(`row-${i + 1}`)}>${i + 1}</td>${r.map((c) => html`<td>${c}</td>`)}</tr>`,
+    )}</tbody>
   </table>${rows.length > MAX_ROWS && html`<p class="muted">First ${MAX_ROWS} of ${rows.length} rows.</p>`}</div>`;
 }
 
@@ -101,9 +109,11 @@ function TextLines({ text, fragment, select }) {
   const range = lineFragment(fragment);
   /** @param {MouseEvent} e @param {number} n */
   const pick = (e, n) => select(e.shiftKey && range ? `L${Math.min(range.from, n)}-L${Math.max(range.from, n)}` : `L${n}`);
-  return html`<pre class="doc-text">${text.split('\n').map((line, i) => html`<div id=${`L${i + 1}`}
+  return html`<pre class="doc-text">${text.split('\n').map(
+    (line, i) => html`<div id=${`L${i + 1}`}
     class=${range && i + 1 >= range.from && i + 1 <= range.to ? 'hit' : ''}><span class="ln"
-    onClick=${(/** @type {MouseEvent} */ e) => pick(e, i + 1)}>${i + 1}</span>${line}</div>`)}</pre>`;
+    onClick=${(/** @type {MouseEvent} */ e) => pick(e, i + 1)}>${i + 1}</span>${line}</div>`,
+  )}</pre>`;
 }
 
 /** @param {RenderProps} props */

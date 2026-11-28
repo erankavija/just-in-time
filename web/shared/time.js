@@ -70,11 +70,14 @@ export function weeklyCompletions(days, now) {
   const at = days.map((d) => ({ t: Date.parse(d.day), count: d.count }));
   const first = weekStart(at[0].t);
   const weeks = Math.floor((weekStart(now) - first) / WEEK) + 1;
-  const counts = at.reduce((acc, d) => {
-    const i = Math.floor((weekStart(d.t) - first) / WEEK);
-    acc[i] = (acc[i] ?? 0) + d.count;
-    return acc;
-  }, /** @type {number[]} */ (Array(weeks).fill(0)));
+  const counts = at.reduce(
+    (acc, d) => {
+      const i = Math.floor((weekStart(d.t) - first) / WEEK);
+      acc[i] = (acc[i] ?? 0) + d.count;
+      return acc;
+    },
+    /** @type {number[]} */ (Array(weeks).fill(0)),
+  );
   return counts.map((count, i) => ({ start: first + i * WEEK, count }));
 }
 
@@ -121,11 +124,14 @@ export function buildLanes(closed, open, byId, hierarchy, level, range) {
     if (key) lane(key).open += 1;
   }
   const lanes = [...lanesOf].map(([key, { closed: recs, open: openCount }]) => {
-    const perDay = recs.reduce((acc, r) => {
-      const d = dayStart(/** @type {number} */ (ms(r.done_at)));
-      acc.set(d, (acc.get(d) ?? 0) + 1);
-      return acc;
-    }, /** @type {Map<number, number>} */ (new Map()));
+    const perDay = recs.reduce(
+      (acc, r) => {
+        const d = dayStart(/** @type {number} */ (ms(r.done_at)));
+        acc.set(d, (acc.get(d) ?? 0) + 1);
+        return acc;
+      },
+      /** @type {Map<number, number>} */ (new Map()),
+    );
     const starts = recs.map((r) => ms(r.claimed_at) ?? /** @type {number} */ (ms(r.done_at)));
     return /** @type {Lane} */ ({
       key,
@@ -181,9 +187,7 @@ export function containerRows(containerId, records, byId, now) {
     }))
     .sort((a, b) => a.start - b.start || a.end - b.end);
   const ids = new Set(rows.map((r) => r.rec.id));
-  const edges = rows.flatMap((r) =>
-    r.rec.dependencies.filter((d) => ids.has(d.id)).map((d) => ({ from: d.id, to: r.rec.id })),
-  );
+  const edges = rows.flatMap((r) => r.rec.dependencies.filter((d) => ids.has(d.id)).map((d) => ({ from: d.id, to: r.rec.id })));
   return { rows, edges };
 }
 
@@ -211,8 +215,7 @@ export function timeTicks(range, width, minGap = 80) {
   const first = align(range.start - 1);
   /** @type {number[]} */
   const ats = [];
-  for (let t = first; t <= range.end; t = step >= 30 * DAY ? addMonths(t, Math.round(step / (30 * DAY))) : t + step)
-    ats.push(t);
+  for (let t = first; t <= range.end; t = step >= 30 * DAY ? addMonths(t, Math.round(step / (30 * DAY))) : t + step) ats.push(t);
   return ats.map((at) => ({ at, label: tickLabel(at, step) }));
 }
 
@@ -226,8 +229,7 @@ const addMonths = (t, months) => {
 function tickLabel(t, step) {
   const d = new Date(t);
   if (step >= 30 * DAY) return d.toLocaleString('en', { month: 'short', year: '2-digit' });
-  if (step >= DAY || (d.getHours() === 0 && d.getMinutes() === 0))
-    return d.toLocaleString('en', { month: 'short', day: 'numeric' });
+  if (step >= DAY || (d.getHours() === 0 && d.getMinutes() === 0)) return d.toLocaleString('en', { month: 'short', day: 'numeric' });
   return d.toLocaleString('en', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 

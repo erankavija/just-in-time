@@ -3,11 +3,11 @@
 // the table picks, with its address and fragment in the URL. Markdown links in
 // it resolve against the file's own folder.
 
+import htm from 'htm';
 import { h } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
-import htm from 'htm';
-import { findIssue } from '../shared/container.js';
 import { failure } from '../shared/api.js';
+import { findIssue } from '../shared/container.js';
 import { decodeText, docAddress, pickRenderer, rawUrl, repoRawUrl } from '../shared/documents.js';
 import { CopyButton } from './copy-button.js';
 import { Go, LinkContext } from './go.js';
@@ -22,7 +22,9 @@ export function DocView({ snapshot, params, update }) {
   const file = params.view === 'file';
   const issue = file ? null : findIssue(snapshot, params.id);
   const doc = file
-    ? params.path ? { path: params.path } : undefined
+    ? params.path
+      ? { path: params.path }
+      : undefined
     : issue && snapshot.records.get(issue.id)?.documents?.find((d) => d.path === params.path);
   const spec = doc && pickRenderer(RENDERERS, doc, 'text');
   const url = !doc ? '' : issue ? rawUrl(params.api, issue.short_id, doc.path) : repoRawUrl(params.api, doc.path);
@@ -48,7 +50,8 @@ export function DocView({ snapshot, params, update }) {
     if (el) el.scrollIntoView({ block: 'center' });
     else if (loaded) root.current?.scrollTo(0, 0);
   }, [loaded, params.frag, text]);
-  if (!doc || !spec || (!file && !issue)) return html`<div class="message">No document ${params.path ?? ''} on issue ${params.id ?? ''}.</div>`;
+  if (!doc || !spec || (!file && !issue))
+    return html`<div class="message">No document ${params.path ?? ''} on issue ${params.id ?? ''}.</div>`;
   const address = issue ? docAddress(issue.short_id, doc, params.frag) : `${doc.path}${params.frag ? `#${params.frag}` : ''}`;
   const back = issue?.parent
     ? { view: /** @type {const} */ ('container'), id: issue.parent, sel: issue.id, tab: /** @type {const} */ ('time') }
@@ -66,11 +69,16 @@ export function DocView({ snapshot, params, update }) {
     </div>
     <div class="mono muted addr">${address}</div>
     ${params.frag && loaded && !accepted && html`<div class="notice">This file has no part #${params.frag}; showing it from the top.</div>`}
-    ${body?.url === url && body.error === 'not found' ? html`<div class="notice">Not found: <span class="mono">${doc.path}</span></div>`
-      : body?.url === url && body.error ? html`<div class="notice">Could not load the file: ${body.error}</div>`
-      : loaded ? html`<${LinkContext.Provider} value=${links && { ...links, document: doc.path, issue: issue?.id ?? null, select }}>
+    ${
+      body?.url === url && body.error === 'not found'
+        ? html`<div class="notice">Not found: <span class="mono">${doc.path}</span></div>`
+        : body?.url === url && body.error
+          ? html`<div class="notice">Could not load the file: ${body.error}</div>`
+          : loaded
+            ? html`<${LinkContext.Provider} value=${links && { ...links, document: doc.path, issue: issue?.id ?? null, select }}>
         <${Body} text=${text} url=${url} fragment=${accepted ? params.frag : ''} select=${select} /><//>`
-      : html`<div class="muted">Loading…</div>`}
+            : html`<div class="muted">Loading…</div>`
+    }
   </div>`;
 }
 
