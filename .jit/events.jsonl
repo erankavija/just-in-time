@@ -28008,3 +28008,4 @@
 {"id":"2af76f4b-00d1-497b-a8ea-a928fdd4cbd5","issue_id":"48e5b07b-5192-4938-87a5-ddcd2cdea14e","timestamp":"2026-11-28T11:45:48.638281607Z","type":"issue_completed"}
 {"assignee":"agent:lead-docker-removal","id":"bb619d65-0bcd-4c0a-986a-2e4854ce07f2","issue_id":"42e49d64-b5b0-4e47-afd1-bf61e017874f","timestamp":"2026-11-28T11:46:03.978813674Z","type":"issue_claimed"}
 {"from":"ready","id":"59bee994-b31d-48c0-9096-8ac8f433d4f4","issue_id":"42e49d64-b5b0-4e47-afd1-bf61e017874f","timestamp":"2026-11-28T11:46:04.143331032Z","to":"in_progress","type":"issue_state_changed"}
+{"gate_key":"cargo-ci","id":"2fba4728-d59a-4b8c-871f-dc2c12c31071","issue_id":"cd65f98a-92f6-44f5-afa4-5a3204c8dda1","timestamp":"2026-11-28T12:09:14.460120350Z","type":"gate_passed","updated_by":"auto:executor"}
