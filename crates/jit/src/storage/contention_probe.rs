@@ -19,7 +19,7 @@ pub(crate) const CONTENTION_STALL_LIMIT: Duration = Duration::from_secs(30);
 /// to leave the contenders the CPU while the waiting thread polls them.
 const PROGRESS_POLL_INTERVAL: Duration = Duration::from_millis(1);
 
-/// A wait bound reset whenever its observed subject makes progress.
+/// Tracks one subject against [`CONTENTION_STALL_LIMIT`].
 #[derive(Debug)]
 pub(crate) struct ProgressWatch {
     progressed_at: Instant,

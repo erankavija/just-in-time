@@ -37,11 +37,8 @@ thread_local! {
         RefCell<HashMap<u64, Box<dyn RepositoryMutationSession>>> = RefCell::new(HashMap::new());
 }
 
-/// The semantic records physically present in one selected JIT data root.
-///
-/// Unlike [`IssueStore`] readers, this snapshot never consults repository
-/// history, tombstones, or another checkout's data root. Issue order is
-/// stable by physical file name; event order remains append-log order.
+/// Physical records from one selected data root, ordered by file name or append
+/// log position.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ExactStoreSnapshot {
     /// Every ordinary `issues/*.json` record in the selected store.
@@ -50,7 +47,7 @@ pub struct ExactStoreSnapshot {
     pub events: Vec<Event>,
 }
 
-/// Read exactly one JIT data root without aggregation or mutation.
+/// Read through the supplied layout without aggregation or mutation.
 ///
 /// `layout` is the sole location authority, and well-known files are resolved
 /// through it. The read does not construct a storage backend, acquire locks
@@ -271,11 +268,9 @@ impl Drop for RetainedSessionSuspension {
 
 type Index = RepositoryIndex;
 
-/// Pinned-document evidence retained across captures, keyed by request.
 pub(crate) type PinnedEvidenceCache =
     BTreeMap<(String, String), crate::repository_state::PinnedDocumentEvidence>;
 
-/// The tombstones of the index at `path`; an absent index holds none.
 fn read_tombstones(path: &Path) -> Result<Vec<IssueId>> {
     match fs::read(path) {
         Ok(bytes) => Ok(parse_repository_index(&bytes)?.deleted_ids),
@@ -286,7 +281,6 @@ fn read_tombstones(path: &Path) -> Result<Vec<IssueId>> {
     }
 }
 
-/// Merge one store's files and tombstones into `membership`, earlier sources winning.
 fn merge_store_membership(
     index: &Path,
     issues: &Path,
@@ -354,40 +348,17 @@ pub(crate) fn validate_captured_index(
     }
 }
 
-/// File-backed repository reader and mutation-session provider.
-///
-/// This implementation stores each issue as a separate JSON file in `.jit/issues/`
-/// and events in `.jit/events.jsonl`. Publication is owned by its [`RepositoryStateStore`] implementation, which
-/// applies complete repository deltas through one redo record.
-///
-/// A mutation session retains the bootstrap lock on the data root's parent
-/// directory followed by
-/// the repository write lock ([`RepoWriteLock`], `.repo-write.lock`) across
-/// recovery, capture, and apply. Typed readers retain their narrower shared
-/// locks; event-log publication takes the matching exclusive event lock only
-/// around recovery or apply.
 #[derive(Clone)]
 pub struct JsonFileStorage {
     root: PathBuf,
     locker: FileLocker,
-    /// Lock on the data root's parent directory, acquired before
-    /// `.jit/.repo-write.lock`.
-    ///
-    /// It deliberately lives outside `.jit/`: a session over an absent data
-    /// root retains this guard while that root does not exist yet, and a lock
-    /// inode inside the root would be a different inode once it is published.
-    /// Locking the directory itself leaves no file beside the data root.
+    /// Parent-directory locking works before the root exists and leaves no
+    /// sidecar beside the data root.
     bootstrap_lock: Arc<RepoWriteLock>,
-    /// Shared by every clone of this instance, so a nested write inside a
-    /// sequence that already holds the lock reenters it instead of deadlocking.
     repo_lock: Arc<RepoWriteLock>,
-    /// Identity of this storage's thread-local retained-session slot.
+    /// Key of this storage's slot in the thread-local session map.
     retention_id: u64,
-    /// Lifecycle state of the canonical retained mutation session.
-    ///
-    /// The session itself is deliberately not shared or `Send`: its lock-order
-    /// guard is thread-scoped. Clones use this metadata to fail cross-thread
-    /// access instead of silently running outside the retained boundary.
+    /// Shared lifecycle state checked by every storage clone.
     retained_state: Arc<Mutex<RetainedSessionState>>,
     /// Interruption seam for the session's own moments: its open, its
     /// pre-commit check, and the steps of its redo-record application.
@@ -395,27 +366,19 @@ pub struct JsonFileStorage {
     /// Canonical layout of the live mutation session, shared by every clone so
     /// reentry is admitted only for the same selected roots.
     active_mutation_layout: Arc<crate::storage::repository_state_store::ActiveLayoutTracker>,
-    /// Explicit worktree/data-root authority for repository-relative readers.
     repository_layout: Arc<Mutex<Option<RepositoryLayout>>>,
     pub(crate) bootstrap_selection:
         Arc<Mutex<Option<crate::storage::repository_state_store::BootstrapSelection>>>,
     #[cfg(test)]
     issue_read_hook: Arc<Mutex<Option<IssueReadHook>>>,
-    /// Authoritative Git/non-Git classification for the selected data root.
     worktree_paths: Arc<Mutex<Option<WorktreePaths>>>,
     /// Shared commit-keyed pinned evidence retained for the most recent capture.
     pinned_target_cache: Arc<Mutex<BTreeMap<(String, String), crate::storage::PinnedTargetRead>>>,
-    /// Pinned-document evidence built by the most recent capture that pinned
-    /// any document, keyed by request. Evidence is a pure function of the
-    /// request and the Git objects it resolved to, so a later capture reuses it
-    /// while the request resolves to the same commit and object, skipping the
-    /// content hashing that dominates large pinned documents.
+    /// Reuses evidence while a request resolves to the same commit and object.
     pinned_evidence_cache: Arc<Mutex<PinnedEvidenceCache>>,
-    /// The memo of the command this store serves, shared by its configuration
-    /// observations and every image it captures.
     pub(crate) declaration_memo: Arc<crate::declarations::DeclarationMemo>,
     git: Git,
-    /// How a mutation session's redo record is committed and applied.
+    /// Sync policy for repository-state publication.
     durability: crate::storage::atomic_write::Durability,
 }
 
@@ -431,16 +394,12 @@ enum IssueReadPhase {
 }
 
 impl JsonFileStorage {
-    /// Create a new JSON file storage instance at an absolute root path.
-    /// The root should be the `.jit` directory (or custom directory from JIT_DATA_DIR).
-    /// The storage serves a command of its own; [`Self::for_command`] serves
-    /// a command that already holds its declaration memo.
+    /// Open storage rooted at an absolute JIT data directory.
     pub fn new<P: AsRef<Path>>(root: P) -> Result<Self> {
         Self::for_command(root, Arc::default())
     }
 
-    /// Storage at `root` serving the command whose declarations parse
-    /// through `declarations`.
+    /// Open storage using the command's shared declaration memo.
     pub fn for_command<P: AsRef<Path>>(
         root: P,
         declarations: Arc<crate::declarations::DeclarationMemo>,
@@ -452,8 +411,6 @@ impl JsonFileStorage {
         )
     }
 
-    /// Create storage whose every lock waits `timeout` instead of the
-    /// configured wait.
     fn with_lock_timeout<P: AsRef<Path>>(
         root: P,
         timeout: std::time::Duration,
@@ -496,8 +453,6 @@ impl JsonFileStorage {
         })
     }
 
-    /// Construct storage whose mutation sessions are interrupted at the moments
-    /// `interruptions` selects.
     #[cfg(feature = "test-support")]
     #[doc(hidden)]
     pub fn with_mutation_interruptions<P: AsRef<Path>>(
@@ -582,7 +537,6 @@ impl JsonFileStorage {
         answers
     }
 
-    /// Exclusive access to the pinned-evidence cache for one capture.
     pub(crate) fn pinned_evidence_cache(&self) -> std::sync::MutexGuard<'_, PinnedEvidenceCache> {
         self.pinned_evidence_cache
             .lock()
@@ -678,8 +632,7 @@ impl JsonFileStorage {
     /// Open and retain this storage's canonical startup mutation session.
     ///
     /// The session is opened from `self` for exactly `layout`; callers cannot
-    /// inject a foreign session. It remains on the opening thread because its
-    /// repository lock-order state is thread-scoped.
+    /// inject a foreign session.
     pub fn open_and_retain_mutation_session(
         &self,
         layout: RepositoryLayout,
@@ -744,8 +697,7 @@ impl JsonFileStorage {
 
     /// Acquire the repository lock after the bootstrap lock.
     ///
-    /// The lock instance is shared by every storage clone, allowing startup
-    /// recovery to retain it while command-layer writes re-enter it.
+    /// Clones share this lock so startup recovery and nested writes re-enter it.
     pub(crate) fn acquire_repo_write_lock_raw(&self) -> Result<RepoWriteGuard> {
         self.repo_lock.acquire()
     }
@@ -843,7 +795,6 @@ impl JsonFileStorage {
         }
     }
 
-    /// Load the issues named by the pinned source set.
     fn read_member_issues(&self, primary: Option<&Path>) -> Result<Vec<Issue>> {
         let ids = self.load_issue_ids_from(primary)?;
         #[cfg(test)]
@@ -898,7 +849,7 @@ impl JsonFileStorage {
         let main_issue_path = layout.join(VirtualPath::issue_record(id).relative().as_path());
 
         if !main_issue_path.exists() {
-            return Ok(None); // issue absent from main worktree
+            return Ok(None);
         }
 
         self.read_issue_record(&main_issue_path).map(Some)
@@ -1130,10 +1081,9 @@ impl IssueStore for JsonFileStorage {
             return self.load_issue(id).map_err(PathReadError::Other);
         }
 
-        // Main-worktree fallback (only meaningful in secondary-worktree setups).
         match self.load_issue_from_main_worktree(id) {
             Ok(Some(issue)) => return Ok(issue),
-            Ok(None) => {} // absent or not applicable; fall through to NotFound
+            Ok(None) => {}
             Err(e) => return Err(PathReadError::Other(e)), // genuine I/O failure → 500
         }
 
@@ -1775,7 +1725,6 @@ mod tests {
         assert_eq!(held_bytes, b"inside");
     }
 
-    // Tests for cross-worktree issue visibility
     mod cross_worktree_tests {
         use super::*;
         use std::fs;
@@ -2000,7 +1949,6 @@ mod tests {
             assert_eq!(loaded.title, "Local Issue");
         }
 
-        /// Count `*.lock` files anywhere under a directory tree.
         fn count_lock_files(root: &Path) -> usize {
             fn walk(dir: &Path, acc: &mut usize) {
                 let Ok(entries) = fs::read_dir(dir) else {
@@ -2547,8 +2495,6 @@ mod tests {
             }
         }
 
-        /// A linked store over a primary store; `linked` removes one store's file
-        /// and records nothing else.
         fn stores_sharing_issue() -> (TempDir, JsonFileStorage, TempDir, JsonFileStorage, Issue) {
             let (temp_dir, main_storage, _taxonomy) =
                 crate::test_utils::setup_test_repo_with_taxonomy().unwrap();
@@ -2678,7 +2624,6 @@ mod tests {
         }
     }
 
-    // Tests for index deletion tracking
     mod schema_v2_tests {
         use super::*;
 

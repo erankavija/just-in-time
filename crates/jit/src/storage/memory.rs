@@ -19,12 +19,8 @@ use anyhow::{anyhow, Context, Result};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-/// Every repository-owned typed record — issues, the gate registry, the audit
-/// log, and gate-run results — is held solely as its canonical bytes in the
-/// aggregate `MemoryRepositoryState` image, the single store a
-/// mutation session captures and applies. There is no parallel typed cache: a
-/// record read through [`IssueStore`] and one published by a session share one
-/// source of truth and round-trip through the identical canonical serializers.
+/// Repository records live as canonical bytes in the aggregate image shared by
+/// reads and mutation sessions.
 #[derive(Clone)]
 pub struct InMemoryStorage {
     /// Unique root path for parallel test isolation.
@@ -36,15 +32,10 @@ pub struct InMemoryStorage {
     /// this backend has no files, so there is no other process to exclude.
     repo_lock: Arc<RepoWriteLock>,
     pub(crate) repository_state: Arc<Mutex<MemoryRepositoryState>>,
-    /// Interruption seam for the session's own moments: its open, its
-    /// pre-commit check, and the steps of its redo-record application.
+    /// Test seam implemented by [`crate::storage::MutationInterruptionInjector`].
     pub(crate) mutation_interruptions: Arc<dyn crate::storage::MutationInterruptionInjector>,
-    /// Canonical layout of the live mutation session, shared by every clone so
-    /// reentry is admitted only for the same selected roots.
     pub(crate) active_mutation_layout:
         Arc<crate::storage::repository_state_store::ActiveLayoutTracker>,
-    /// The memo of the command this store serves, shared by every image it
-    /// captures.
     pub(crate) declaration_memo: Arc<crate::declarations::DeclarationMemo>,
     #[cfg(feature = "test-support")]
     repository_state_apply_conflicts: Arc<std::sync::atomic::AtomicUsize>,
@@ -142,9 +133,7 @@ impl InMemoryStorage {
         }
     }
 
-    /// Share this backend's state with a different session interruption injector.
-    ///
-    /// `with_open_race` uses this under `test-support`, including non-test builds.
+    /// Used by `with_open_race` under `test-support`, including non-test builds.
     #[cfg(any(test, feature = "test-support"))]
     #[allow(dead_code)]
     pub(crate) fn with_mutation_interruption_view(
@@ -240,15 +229,8 @@ impl InMemoryStorage {
             .map_err(|error| crate::storage::PathReadError::InvalidPath(error.to_string()))
     }
 
-    /// Mark the aggregate repository image as an EXISTING data root.
-    ///
-    /// Backend API semantics, NOT a test convenience: seeding any repository-owned
-    /// record or file establishes that the data root exists, so a mutation session
-    /// opened on a seeded memory store models EXISTING-root publication — matching a
-    /// [`JsonFileStorage`](crate::storage::JsonFileStorage) over an initialized
-    /// `.jit/`, which gets the same semantics from the filesystem. An UNSEEDED store
-    /// leaves `data_root_exists` false and models absent-root / fresh-init
-    /// publication, so a session on it exercises the fresh-init path.
+    /// Data-root entries distinguish existing-root publication from fresh
+    /// initialization.
     fn mark_data_root_existing(state: &mut MemoryRepositoryState) {
         use crate::repository_state::{EntryIdentity, FileMode, RepositoryEntry, VirtualPath};
         state.data_root_exists = true;
@@ -274,7 +256,6 @@ impl InMemoryStorage {
         })
     }
 
-    /// Store the constructed entry, marking a data root and modeling missing ancestors.
     fn insert_repo_entry(
         &self,
         vpath: VirtualPath,
@@ -302,8 +283,6 @@ impl InMemoryStorage {
         Ok(())
     }
 
-    /// Seed an object of a kind no repository path holds (a FIFO, a socket) at
-    /// `path`.
     #[cfg(test)]
     pub(crate) fn add_repository_special(&self, path: VirtualPath) {
         self.insert_repo_entry(path, b"special", |object| RepositoryEntry::Unsupported {
@@ -314,7 +293,6 @@ impl InMemoryStorage {
         .expect("add_repository_special requires a canonical repository path");
     }
 
-    /// Seed a symlink at `path` whose link text names `target`.
     #[cfg(test)]
     pub(crate) fn add_repository_symlink(&self, path: VirtualPath, target: &VirtualPath) {
         self.insert_repo_entry(path, target.repository_relative().as_bytes(), |target| {
@@ -326,8 +304,7 @@ impl InMemoryStorage {
         .expect("add_repository_symlink requires a canonical repository path");
     }
 
-    /// Seed a data-root file for repository-relative reads without disk I/O. The
-    /// file enters the aggregate image mutation sessions capture.
+    /// Seed a data-root file visible to repository-relative reads.
     pub fn add_data_file(&self, relative: impl AsRef<std::path::Path>, content: &str) {
         let path = VirtualPath::data(relative)
             .expect("add_data_file requires a canonical data-root-relative path");
@@ -342,7 +319,6 @@ impl InMemoryStorage {
             .expect("add_worktree_file requires a canonical repository path");
     }
 
-    /// Seed `path` with exact `bytes`, which need not be UTF-8.
     pub fn add_repository_bytes(&self, path: VirtualPath, bytes: &[u8]) {
         self.insert_repo_file(path, bytes)
             .expect("add_repository_bytes requires a canonical repository path");
@@ -474,12 +450,8 @@ impl InMemoryStorage {
     }
 }
 
-/// The in-memory backend's record application, holding the injector every
-/// application it runs checks its points through.
-///
-/// The counterpart of [`RedoApplier`](crate::storage::RedoApplier) over the
-/// entry map: the same [`RedoPoint`] values in the same order, so an injected
-/// interruption means the same thing on either backend.
+/// In-memory counterpart of [`RedoApplier`](crate::storage::RedoApplier).
+/// See that type for the ordered [`RedoPoint`] interruption contract.
 pub struct MemoryRedoApplier {
     injector: Arc<dyn RedoInterruptionInjector>,
 }
@@ -489,9 +461,6 @@ impl MemoryRedoApplier {
         Self { injector }
     }
 
-    /// Apply `record` to `storage`'s entries and remove it, checking every
-    /// [`RedoPoint`].
-    ///
     /// # Errors
     ///
     /// Returns [`RedoApplyError`] when a path is unaddressable or an injected
@@ -1058,8 +1027,6 @@ pub(crate) mod test_fixtures {
         storage
     }
 
-    /// Everything this backend holds of a mutation: the entries, whether the
-    /// data root exists, and the record still waiting to be applied.
     #[allow(clippy::type_complexity)]
     pub(crate) fn semantic_state(
         storage: &InMemoryStorage,
@@ -1302,8 +1269,6 @@ mod record_tests {
 
     #[test]
     fn test_memory_redo_applier_apply_writes_the_append_at_its_offset_over_a_longer_log() {
-        // A log an interrupted application already extended: a pass that never
-        // truncates would leave its residue behind the appended bytes.
         let storage = seeded(&[], true);
         let appended = b"{\"tag\":\"issue_claimed\"}\n";
         let record = RedoRecord::for_layout(
@@ -1471,13 +1436,8 @@ mod record_tests {
         );
     }
 
-    /// The file backend renames a put's bytes over its target, which fails on a
-    /// directory: a directory the repository already held refuses the put and
-    /// the record stays installed for the next application to meet the same
-    /// refusal. Two of a record's own operations cannot create this
-    /// conflict between themselves — one naming the other's path is rejected
-    /// at construction — so the occupying directory is seeded independently
-    /// of the record under test.
+    /// The occupied directory is seeded separately: record construction rejects
+    /// conflicting paths.
     #[test]
     fn test_memory_redo_applier_apply_refuses_a_put_over_a_pre_existing_directory() {
         let storage = seeded(&[], false);
@@ -1554,9 +1514,6 @@ mod record_tests {
         );
     }
 
-    /// A delete names a file to unlink, which fails on a directory: the record
-    /// survives rather than the backend silently orphaning the directory's
-    /// children.
     #[test]
     fn test_memory_redo_applier_apply_refuses_a_delete_of_a_directory() {
         let storage = seeded(&[issue_data("2026/a.json")], false);

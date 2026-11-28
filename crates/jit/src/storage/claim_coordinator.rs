@@ -76,13 +76,11 @@ impl Lease {
                 > crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64
     }
 
-    /// Active leases are neither expired nor stale at `now`.
     pub fn is_active(&self, now: DateTime<Utc>) -> bool {
         !self.is_expired(now) && !self.is_stale(now)
     }
 }
 
-/// Claim operation types for audit log
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "kebab-case")]
 pub enum ClaimOp {
@@ -151,7 +149,6 @@ pub struct ClaimAcquireLimits {
 }
 
 impl ClaimAcquireLimits {
-    /// Build acquisition limits for one agent and for the repository overall.
     pub const fn new(max_indefinite_per_agent: u32, max_indefinite_per_repo: u32) -> Self {
         Self {
             max_indefinite_per_agent,
@@ -160,8 +157,7 @@ impl ClaimAcquireLimits {
     }
 }
 
-/// Read every stored lease without locking or evicting, including inactive
-/// leases, ordered by issue.
+/// Read stored leases without locking or evicting, in issue order.
 pub fn read_leases(paths: &WorktreePaths) -> Result<Vec<Lease>> {
     read_lease_records(paths)
 }
@@ -194,8 +190,7 @@ fn read_lease_record(paths: &WorktreePaths, issue_id: &IssueId) -> Result<Option
     Ok(Some(lease))
 }
 
-/// Every lease record, ordered by issue. A record removed while the directory
-/// is read is skipped.
+/// A lease removed after enumeration is skipped.
 fn read_lease_records(paths: &WorktreePaths) -> Result<Vec<Lease>> {
     lease_record_issues(paths)?
         .iter()
@@ -235,7 +230,6 @@ pub(crate) enum LeasePoint {
 
 /// Test seam for interrupting one named step of a lease operation.
 pub(crate) trait LeaseInterruptionInjector: Send + Sync {
-    /// Interrupt the operation at one point, or let it proceed.
     fn check(&self, point: &LeasePoint) -> std::io::Result<()>;
 }
 
@@ -265,10 +259,9 @@ pub struct ClaimCoordinator {
     interruptions: Arc<dyn LeaseInterruptionInjector>,
 }
 
-/// What a [`LeaseLock::apply`] operation does to its issue's lease.
+/// Changes [`LeaseLock::apply`] can publish for an issue's lease.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LeaseChange {
-    /// Leave the lease as it is.
     Keep,
     /// Store this lease: a new lease when none is current, otherwise the current
     /// lease with a new expiry or heartbeat.
@@ -292,12 +285,11 @@ pub struct LeaseLock {
 }
 
 impl LeaseLock {
-    /// The issue's stored lease, expired or stale included.
     pub fn load(&self, issue_id: &IssueId) -> Result<Option<Lease>> {
         read_lease_record(&self.coordinator.paths, issue_id)
     }
 
-    /// Every stored lease, expired and stale included, ordered by issue.
+    /// Every stored lease in issue order.
     pub fn list(&self) -> Result<Vec<Lease>> {
         read_lease_records(&self.coordinator.paths)
     }
@@ -368,10 +360,9 @@ impl LeaseLock {
         outcome.map(|(_, next)| next)
     }
 
-    /// Publish the issue's resulting lease record, which commits the change,
-    /// then take `records`' sequence numbers from `claims.seq`, then append
-    /// them to the claims log in one write. An interruption after the commit
-    /// loses only history lines.
+    /// Publish the resulting lease record, take sequence numbers for `records`
+    /// from `claims.seq`, then append them to the claims log in one write. An
+    /// interruption after commit loses only history lines.
     fn publish(
         &mut self,
         issue_id: &IssueId,
@@ -407,7 +398,6 @@ impl LeaseLock {
     }
 }
 
-/// The claims-log record and resulting lease for `change` over `current`.
 fn resolve_change(
     issue_id: &IssueId,
     current: Option<&Lease>,
@@ -490,7 +480,7 @@ pub(crate) struct ClaimsMutationGuard {
 }
 
 impl ClaimsMutationGuard {
-    /// Hold `lock` for the mutation, judging activity at the coordinator's now.
+    /// Capture one activity time for the guarded mutation.
     pub(crate) fn hold(lock: LeaseLock) -> Self {
         let now = lock.coordinator.clock.now();
         Self { lock, now }
@@ -538,22 +528,19 @@ impl ClaimCoordinator {
         self
     }
 
-    /// Put one point to the injector, naming it in the interruption it reports.
     fn check_interruption(&self, point: LeasePoint) -> Result<()> {
         self.interruptions
             .check(&point)
             .with_context(|| format!("lease operation interrupted at {point:?}"))
     }
 
-    /// Override the clock used for lease expiry and eviction (see the `clock`
-    /// field). Test-only: production always uses [`SystemClock`].
     #[cfg(test)]
     pub(crate) fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
         self.clock = clock;
         self
     }
 
-    /// Skip every sync for `false` (see the `durability` field).
+    /// Set whether claim records and sequence updates are synced.
     #[cfg(test)]
     #[must_use]
     pub(crate) fn with_fsync(mut self, fsync: bool) -> Self {
@@ -570,7 +557,7 @@ impl ClaimCoordinator {
         Ok(())
     }
 
-    /// Enter coordination, then take `claims.lock`.
+    /// Acquire the coordination-order guard before `claims.lock`.
     fn enter_claims_lock(
         &self,
     ) -> Result<(
@@ -589,8 +576,6 @@ impl ClaimCoordinator {
         Ok((order, lock))
     }
 
-    /// Take the [`LeaseLock`].
-    ///
     /// # Errors
     ///
     /// Fails while a repository mutation session is held on this thread or
@@ -721,8 +706,8 @@ impl ClaimCoordinator {
     ///
     /// # Errors
     ///
-    /// The issue has no unexpired lease, or another agent owns it. An expired
-    /// lease's eviction is persisted before the error.
+    /// The issue has no unexpired lease or another agent owns it. Expired-lease
+    /// eviction follows [`LeaseLock::apply`].
     pub fn heartbeat(&self, issue_id: &IssueId) -> Result<Lease> {
         self.change_own_lease(issue_id, |current, now| Lease {
             last_beat: now,
@@ -730,7 +715,6 @@ impl ClaimCoordinator {
         })
     }
 
-    /// Put `change(current, now)` as the issue's lease when the caller owns it.
     fn change_own_lease(
         &self,
         issue_id: &IssueId,
@@ -795,7 +779,6 @@ impl ClaimCoordinator {
         }
     }
 
-    /// Advance `claims.seq` by `count` and return the first number taken.
     fn take_claim_seqs(&self, count: u64) -> Result<u64> {
         let path = self.paths.shared_jit.join("claims.seq");
         let last = match read_control_file(&self.paths, &path)
@@ -818,8 +801,7 @@ impl ClaimCoordinator {
     }
 
     /// Under one [`LeaseLock`], evict expired leases and reclaim stale
-    /// indefinite ones ([`Lease::is_stale`], the rule lease listings report),
-    /// each through [`LeaseLock::apply`], which logs one record per lease.
+    /// indefinite ones. Each change is logged by [`LeaseLock::apply`].
     pub fn evict_lapsed(&self) -> Result<LapsedLeases> {
         let mut lock = self.lock()?;
         lock.list()?
@@ -847,8 +829,8 @@ impl ClaimCoordinator {
     ///
     /// # Errors
     ///
-    /// The issue has no unexpired lease, or another agent owns it. An expired
-    /// lease's eviction is persisted before the error.
+    /// The issue has no unexpired lease or another agent owns it. Expired-lease
+    /// eviction follows [`LeaseLock::apply`].
     pub fn renew_lease(&self, issue_id: &IssueId, extension_secs: u64) -> Result<Lease> {
         self.change_own_lease(issue_id, |current, now| match current.ttl_secs {
             0 => Lease {
@@ -869,7 +851,7 @@ impl ClaimCoordinator {
     /// # Errors
     ///
     /// No lease record matches `issue`, several do, or the matched lease has
-    /// expired; an expired lease's eviction is persisted before the error.
+    /// expired. Expired-lease eviction follows [`LeaseLock::apply`].
     pub fn force_evict_lease(&self, issue: &IssueIdPrefix, reason: &str) -> Result<Lease> {
         let mut lock = self.lock()?;
         let issue_id = lock.resolve_leased_issue(issue)?;
@@ -885,9 +867,6 @@ impl ClaimCoordinator {
     }
 }
 
-/// Retry lock timeouts because they mean the caller is still queued, not that
-/// the coordinator decided the claim. Panics when the claimant set makes no
-/// progress for [`CONTENTION_STALL_LIMIT`](super::contention_probe::CONTENTION_STALL_LIMIT).
 #[cfg(test)]
 fn acquire_claim_when_reached(
     coordinator: &ClaimCoordinator,
@@ -929,7 +908,7 @@ fn acquire_claim_when_reached(
     }
 }
 
-/// Progress of callers contending for one coordinator's claims lock.
+/// Claim-specific progress counters over [`contention_probe::Contenders`].
 #[cfg(test)]
 #[derive(Debug, Default)]
 struct Claimants {
@@ -1023,8 +1002,6 @@ mod tests {
         leases
     }
 
-    /// Every file under the control plane outside `locks/`, by path, with its
-    /// bytes.
     fn control_plane_files(coordinator: &ClaimCoordinator) -> Vec<(std::path::PathBuf, Vec<u8>)> {
         fn walk(dir: &Path, files: &mut Vec<(std::path::PathBuf, Vec<u8>)>) {
             for entry in fs::read_dir(dir).unwrap() {
@@ -1126,7 +1103,6 @@ mod tests {
         )
     }
 
-    /// A coordinator whose contended lock waits expire after `lock_wait`.
     fn coordinator_with_lock_wait(temp_dir: &TempDir, lock_wait: StdDuration) -> ClaimCoordinator {
         let paths = crate::test_utils::primary_checkout_paths(temp_dir.path());
 
@@ -1145,12 +1121,7 @@ mod tests {
     /// held is refused it.
     const EXPIRING_LOCK_WAIT: StdDuration = StdDuration::from_millis(1);
 
-    /// Takes the coordinator's claims lock, so every claimant that asks for it
-    /// while the returned guard lives is refused it.
-    ///
-    /// Nothing else holds the lock when a test calls this, so the take needs no
-    /// wait at all and an occupied lock is a defect in the test rather than
-    /// contention to sit out.
+    /// Held across contention assertions; the lock must otherwise be free.
     fn hold_claims_lock(temp_dir: &TempDir) -> crate::storage::lock::LockGuard {
         let lock_path = temp_dir.path().join(".git/jit/locks/claims.lock");
         fs::create_dir_all(lock_path.parent().unwrap()).unwrap();
@@ -1297,11 +1268,11 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let temp_path = Arc::new(temp_dir.path().to_path_buf());
 
-        let barrier = Arc::new(Barrier::new(20)); // Increased from 5 to 20
+        let barrier = Arc::new(Barrier::new(20));
         let successes = Arc::new(std::sync::Mutex::new(Vec::new()));
         let claimants = Claimants::new();
 
-        let handles: Vec<_> = (0..20) // Increased from 5 to 20
+        let handles: Vec<_> = (0..20)
             .map(|i| {
                 let temp_path = Arc::clone(&temp_path);
                 let barrier = Arc::clone(&barrier);
@@ -1607,7 +1578,6 @@ mod tests {
         fs::write(&seq_path, "41").unwrap();
         clock.set(base + Duration::seconds(2));
 
-        // Evicting the expired lease and acquiring anew log two records.
         acquire(&coordinator, &issue_id, 600, ClaimAcquireLimits::new(1, 1));
 
         let seqs = fs::read_to_string(temp_dir.path().join(".git/jit/claims.jsonl"))
@@ -2528,7 +2498,6 @@ mod tests {
     }
 }
 
-// Include property-based tests
 #[cfg(test)]
 #[path = "claim_coordinator_proptests.rs"]
 mod proptests;
