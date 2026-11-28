@@ -1517,10 +1517,9 @@ mod tests {
         assert!(updated.labels.contains(&"epic:auth".to_string()));
     }
 
-    /// Bulk-update a `Ready` blocker to `Done`, optionally with a `Backlog`
-    /// dependent; returns the session opens the update took and the
-    /// dependent's state.
-    fn bulk_complete_blocker(with_dependent: bool) -> (usize, Option<State>) {
+    /// Bulk-update a `Ready` blocker to a terminal state, optionally with a
+    /// `Backlog` dependent; returns the session opens and dependent state.
+    fn bulk_transition_blocker(target: State, with_dependent: bool) -> (usize, Option<State>) {
         use crate::commands::test_helpers::{memory_executor, seed_issue, SessionOpenCounter};
         use crate::storage::InMemoryStorage;
 
@@ -1545,7 +1544,7 @@ mod tests {
             .apply_bulk_update(
                 &crate::query_engine::QueryFilter::parse("state:ready").unwrap(),
                 &UpdateOperations {
-                    state: Some(State::Done),
+                    state: Some(target),
                     ..Default::default()
                 },
                 false,
@@ -1562,14 +1561,43 @@ mod tests {
     #[test]
     fn test_apply_bulk_update_completing_a_blocker_promotes_its_dependent_in_the_same_publication()
     {
-        let (baseline, _) = bulk_complete_blocker(false);
-        let (sessions, dependent) = bulk_complete_blocker(true);
+        use crate::storage::IssueStore;
 
-        assert_eq!(dependent, Some(State::Ready));
-        assert_eq!(
-            sessions, baseline,
-            "the dependent's promotion must add no session to the blocker's update"
-        );
+        for target in [State::Done, State::Rejected] {
+            let (baseline, _) = bulk_transition_blocker(target, false);
+            let (sessions, bulk_dependent) = bulk_transition_blocker(target, true);
+            assert_eq!(bulk_dependent, Some(State::Ready));
+            assert_eq!(
+                sessions, baseline,
+                "the {target:?} dependent promotion must add no session to the blocker's update"
+            );
+
+            let single_storage = crate::storage::InMemoryStorage::new();
+            seed_blocked_dependent(&single_storage);
+            let single_reader = single_storage.clone();
+            let single = crate::commands::test_helpers::memory_executor(single_storage);
+            single
+                .issues()
+                .update_issue(
+                    &crate::test_utils::issue_id(0xbbbb_2222),
+                    None,
+                    None,
+                    None,
+                    Some(target),
+                    vec![],
+                    vec![],
+                    None,
+                    None,
+                    false,
+                )
+                .unwrap();
+
+            let single_dependent = single_reader
+                .load_issue(&crate::test_utils::issue_id(0xaaaa_1111))
+                .unwrap()
+                .state;
+            assert_eq!(bulk_dependent, Some(single_dependent));
+        }
     }
 
     /// Graph rules every issue fires, walking its dependencies, crediting from
@@ -2195,67 +2223,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
                 vec!["type:task"],
             ),
         );
-    }
-
-    /// REQ-01, REQ-02, REQ-04: a bulk move to either terminal state promotes the
-    /// unblocked dependent exactly as the per-issue update by id does.
-    #[test]
-    fn test_apply_bulk_update_terminal_state_promotes_unblocked_dependent_like_per_issue() {
-        use crate::storage::IssueStore;
-
-        for target in [State::Done, State::Rejected] {
-            let bulk_storage = crate::storage::InMemoryStorage::new();
-            seed_blocked_dependent(&bulk_storage);
-            let bulk_reader = bulk_storage.clone();
-            let bulk = crate::commands::test_helpers::memory_executor(bulk_storage);
-            let filter = QueryFilter::parse("state:ready").unwrap();
-            let ops = UpdateOperations {
-                state: Some(target),
-                ..Default::default()
-            };
-            let result = bulk
-                .issues()
-                .apply_bulk_update(&filter, &ops, false)
-                .unwrap();
-            assert_eq!(
-                result.modified,
-                vec![crate::test_utils::issue_id(0xbbbb_2222)]
-            );
-
-            let single_storage = crate::storage::InMemoryStorage::new();
-            seed_blocked_dependent(&single_storage);
-            let single_reader = single_storage.clone();
-            let single = crate::commands::test_helpers::memory_executor(single_storage);
-            single
-                .issues()
-                .update_issue(
-                    &crate::test_utils::issue_id(0xbbbb_2222),
-                    None,
-                    None,
-                    None,
-                    Some(target),
-                    vec![],
-                    vec![],
-                    None,
-                    None,
-                    false,
-                )
-                .unwrap();
-
-            let bulk_state = bulk_reader
-                .load_issue(&crate::test_utils::issue_id(0xaaaa_1111))
-                .unwrap()
-                .state;
-            assert_eq!(bulk_state, State::Ready, "dependent after bulk {target:?}");
-            assert_eq!(
-                bulk_state,
-                single_reader
-                    .load_issue(&crate::test_utils::issue_id(0xaaaa_1111))
-                    .unwrap()
-                    .state,
-                "bulk and per-issue {target:?} diverge"
-            );
-        }
     }
 
     /// REQ-03: a bulk update that moves nothing to a terminal state leaves
