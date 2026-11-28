@@ -75,6 +75,16 @@ impl<T: HierarchyNode> Default for HierarchyResolution<'_, T> {
 }
 
 impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
+    /// A resolution rebuilt from facts an earlier [`resolve_hierarchy`] over
+    /// the same `nodes` produced, so a cache of those facts need not resolve
+    /// again.
+    pub fn from_resolved(nodes: &[&'a T], facts: HashMap<T::Id, NodeHierarchy<T::Id>>) -> Self {
+        Self {
+            nodes: facts,
+            source_nodes: nodes.iter().map(|node| (node.id(), *node)).collect(),
+        }
+    }
+
     /// The full [`NodeHierarchy`] for `id`, if the node was in the input.
     pub fn get(&self, id: &T::Id) -> Option<&NodeHierarchy<T::Id>> {
         self.nodes.get(id)

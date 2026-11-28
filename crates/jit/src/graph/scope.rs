@@ -14,7 +14,7 @@ use super::GraphNode;
 /// Which part of the graph a read returns.
 #[derive(Debug, Clone, Copy)]
 pub enum GraphScope<'s, Id> {
-    /// Open nodes and the nodes they depend on.
+    /// Open nodes.
     Open,
     /// One node, its dependencies, and its dependents.
     Around(&'s Id),
@@ -35,8 +35,7 @@ pub fn scope_ids<T: HierarchyNode>(
         GraphScope::Open => resolution
             .input_nodes()
             .filter(|node| is_open(node))
-            .flat_map(|node| std::iter::once(node.id()).chain(node.dependencies()))
-            .cloned()
+            .map(|node| node.id().clone())
             .collect(),
         GraphScope::Around(id) => resolution.node(id).map_or_else(Vec::new, |node| {
             std::iter::once(node.id())
@@ -153,10 +152,7 @@ mod proptests {
             let refs: Vec<&Node> = nodes.iter().collect();
             let resolution = resolve_hierarchy(&refs, &config).unwrap();
 
-            let open_seeds = nodes
-                .iter()
-                .filter(|n| n.open)
-                .flat_map(|n| std::iter::once(&n.id).chain(&n.deps));
+            let open_seeds = nodes.iter().filter(|n| n.open).map(|n| &n.id);
             prop_assert_eq!(
                 scope_ids(&resolution, GraphScope::Open, |n| n.open),
                 closed(&resolution, open_seeds)

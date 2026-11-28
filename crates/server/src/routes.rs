@@ -205,6 +205,7 @@ pub fn create_routes<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         .route("/issues", get(list_issues))
         .route("/issues/:id", get(get_issue))
         .route("/graph", get(get_graph))
+        .route("/completions", get(get_completions))
         .route("/search", get(search_issues))
         .route("/documents", get(get_document_by_path))
         .route("/documents/raw", get(get_document_raw_by_path))
@@ -314,29 +315,103 @@ impl Serialize for IssueBody {
 #[derive(Default, Deserialize)]
 struct IssueListQuery {
     state: Option<IssueState>,
+    /// An issue whose containment subtree, itself included, the list holds.
+    under: Option<String>,
+    /// With `closed_before`: issues first completed in `[closed_after, closed_before)`.
+    closed_after: Option<chrono::DateTime<chrono::Utc>>,
+    closed_before: Option<chrono::DateTime<chrono::Utc>>,
 }
 
+/// The `{count, issues}` envelope of an issue list.
+#[derive(Debug, Serialize)]
+struct IssueListResponse {
+    count: usize,
+    issues: Vec<IssueResponse>,
+}
+
+/// List visible issues, or the explicitly requested state, with documents;
+/// `under` narrows the list to a subtree and `closed_after`/`closed_before` to
+/// a completion range, each bounded by what it selects.
 async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
     Query(query): Query<IssueListQuery>,
-) -> Result<Json<Vec<IssueResponse>>, ApiFailure> {
+) -> Result<Json<IssueListResponse>, ApiFailure> {
+    let under = match query.under {
+        Some(requested) => Some(resolve_issue(&state, requested).await?),
+        None => None,
+    };
     let snapshot = capture_snapshot(&state).await?;
-    let issues = jit::domain::queries::query_listing(
-        &snapshot.issues,
-        jit::domain::queries::AllFilter {
-            state: query.state,
-            ..Default::default()
-        },
-    );
+    let issues: Vec<Issue> = match (under, query.closed_after, query.closed_before) {
+        (Some(root), _, _) => {
+            let ids = scope_ids(&state, &snapshot, &ReadScope::Under(root)).await?;
+            snapshot
+                .issues
+                .iter()
+                .filter(|issue| ids.contains(&issue.id))
+                .cloned()
+                .collect()
+        }
+        (None, Some(after), Some(before)) => {
+            jit::domain::queries::closed_within(&snapshot.issues, after, before)
+                .into_iter()
+                .cloned()
+                .collect()
+        }
+        (None, None, None) => jit::domain::queries::query_listing(
+            &snapshot.issues,
+            jit::domain::queries::AllFilter {
+                state: query.state,
+                ..Default::default()
+            },
+        ),
+        (None, _, _) => {
+            return Err(reject(InvalidArgumentError::new(
+                "closed_after and closed_before go together".to_string(),
+            )))
+        }
+    };
     let mut responses: Vec<_> = issues.iter().cloned().map(IssueResponse::from).collect();
     execute_blocking(&state, move |executor| {
         let listings = executor.documents().with_issue_documents(issues)?;
         for (response, (_, documents)) in responses.iter_mut().zip(listings) {
             response.documents = documents;
         }
-        Ok(Json(responses))
+        Ok(Json(IssueListResponse {
+            count: responses.len(),
+            issues: responses,
+        }))
     })
     .await
+}
+
+/// One UTC day's first completions.
+#[derive(Debug, Serialize, Deserialize)]
+struct DayCount {
+    day: chrono::NaiveDate,
+    count: usize,
+}
+
+/// The `{count, days}` envelope of [`get_completions`].
+#[derive(Debug, Serialize, Deserialize)]
+struct CompletionsResponse {
+    count: usize,
+    days: Vec<DayCount>,
+}
+
+/// First completions per UTC day over the whole history, oldest first: the
+/// timeline's range chooser. It grows with the days that saw a completion.
+async fn get_completions<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    RequestState(state): RequestState<S>,
+) -> Result<Json<CompletionsResponse>, ApiFailure> {
+    let snapshot = capture_snapshot(&state).await?;
+    let days: Vec<DayCount> = jit::domain::queries::completions_per_day(&snapshot.issues)
+        .into_iter()
+        .map(|(day, count)| DayCount { day, count })
+        .collect();
+    Ok(Json(CompletionsResponse {
+        count: days.len(),
+        days,
+    }))
 }
 
 fn resolve_issue_path_id<S: IssueStore + RepositoryStateStore>(
@@ -370,8 +445,12 @@ async fn get_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GraphData {
     pub count: usize,
+    /// One entry per issue the read selects.
     pub nodes: Vec<GraphNode>,
+    /// One entry per dependency edge between selected issues.
     pub edges: Vec<GraphEdge>,
+    /// Number of issues in the repository, selected or not.
+    pub total: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -387,6 +466,10 @@ pub struct GraphNode {
     /// The node's `type:` label value, or `null` when it carries none.
     #[serde(rename = "type")]
     pub type_name: Option<String>,
+    /// How many of the node's dependencies are not open work, so a scoped
+    /// read that leaves them out can still count them.
+    pub closed_dependencies: usize,
+    /// DAG-resolved parent, children, cluster, and rank.
     #[serde(flatten)]
     pub hierarchy: NodeHierarchy,
 }
@@ -397,17 +480,17 @@ pub struct GraphEdge {
     pub to: IssueId,
 }
 
-/// Resolution is repository-wide, matching `jit graph tree` with no
-/// root; a dependency cycle is reported as its conflict status.
-async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
-    RequestState(state): RequestState<S>,
-) -> Result<Json<GraphData>, ApiFailure> {
-    let snapshot = capture_snapshot(&state).await?;
+/// The whole graph, resolved once per capture.
+async fn cached_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    state: &AppState<S>,
+    snapshot: &Arc<Snapshot>,
+) -> Result<GraphData, ApiFailure> {
     let graph = snapshot
         .graph
         .get_or_try_init(|| async {
             let issues = snapshot.issues.clone();
-            execute_blocking(&state, move |executor| {
+            execute_blocking(state, move |executor| {
+                // Build node lookup for blocked state calculation
                 let issue_map: std::collections::HashMap<IssueId, &Issue> =
                     issues.iter().map(|i| (i.id.clone(), i)).collect();
 
@@ -427,22 +510,28 @@ async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
                         labels: issue.labels.clone(),
                         blocked: issue.is_blocked(&issue_map),
                         type_name: jit::labels::type_label_value(&issue.labels).map(str::to_string),
+                        closed_dependencies: issue
+                            .dependencies
+                            .iter()
+                            .filter(|dep| issue_map.get(*dep).is_none_or(|d| !d.state.is_open()))
+                            .count(),
                         hierarchy: resolution.get(&issue.id).cloned().unwrap_or_default(),
                     })
                     .collect();
 
-                let mut edges = Vec::new();
-                for issue in &issues {
-                    for dep in &issue.dependencies {
-                        edges.push(GraphEdge {
+                let edges: Vec<GraphEdge> = issues
+                    .iter()
+                    .flat_map(|issue| {
+                        issue.dependencies.iter().map(|dep| GraphEdge {
                             from: issue.id.clone(),
                             to: dep.clone(),
-                        });
-                    }
-                }
+                        })
+                    })
+                    .collect();
 
                 Ok(GraphData {
                     count: nodes.len(),
+                    total: nodes.len(),
                     nodes,
                     edges,
                 })
@@ -450,7 +539,130 @@ async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
             .await
         })
         .await?;
-    Ok(Json(graph.clone()))
+    Ok(graph.clone())
+}
+
+/// A bounded part of the graph ([`jit::graph::scope::GraphScope`]).
+#[derive(Debug, Clone)]
+enum ReadScope {
+    Open,
+    Around(IssueId),
+    Under(IssueId),
+    Named(Vec<IssueId>),
+}
+
+/// The ids `scope` selects from the capture, through the core's scope
+/// function over the cached hierarchy facts.
+async fn scope_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    state: &AppState<S>,
+    snapshot: &Arc<Snapshot>,
+    scope: &ReadScope,
+) -> Result<std::collections::BTreeSet<IssueId>, ApiFailure> {
+    use jit::graph::scope::GraphScope;
+    let graph = cached_graph(state, snapshot).await?;
+    let facts = graph
+        .nodes
+        .into_iter()
+        .map(|node| (node.id, node.hierarchy))
+        .collect();
+    let refs: Vec<&Issue> = snapshot.issues.iter().collect();
+    let resolution = jit::graph::hierarchy::HierarchyResolution::from_resolved(&refs, facts);
+    let core_scope = match scope {
+        ReadScope::Open => GraphScope::Open,
+        ReadScope::Around(id) => GraphScope::Around(id),
+        ReadScope::Under(id) => GraphScope::Under(id),
+        ReadScope::Named(ids) => GraphScope::Named(ids),
+    };
+    Ok(jit::graph::scope::scope_ids(
+        &resolution,
+        core_scope,
+        |issue| issue.state.is_open(),
+    ))
+}
+
+/// The issue a path or query names, by id or unique prefix.
+async fn resolve_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    state: &AppState<S>,
+    requested: String,
+) -> Result<IssueId, ApiFailure> {
+    execute_blocking(state, move |executor| {
+        resolve_issue_path_id(executor, &requested)
+    })
+    .await
+}
+
+/// `scope=open|around|under` with `id` for the last two.
+#[derive(Debug, Default, Deserialize)]
+struct GraphQuery {
+    scope: Option<GraphScopeParam>,
+    id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum GraphScopeParam {
+    Open,
+    Around,
+    Under,
+}
+
+impl GraphQuery {
+    async fn read_scope<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+        self,
+        state: &AppState<S>,
+    ) -> Result<Option<ReadScope>, ApiFailure> {
+        let id = |state, id: Option<String>| async move {
+            let requested = id.ok_or_else(|| {
+                reject(InvalidArgumentError::new(
+                    "this scope needs an issue id".to_string(),
+                ))
+            })?;
+            resolve_issue(state, requested).await
+        };
+        Ok(match self.scope {
+            None => None,
+            Some(GraphScopeParam::Open) => Some(ReadScope::Open),
+            Some(GraphScopeParam::Around) => Some(ReadScope::Around(id(state, self.id).await?)),
+            Some(GraphScopeParam::Under) => Some(ReadScope::Under(id(state, self.id).await?)),
+        })
+    }
+}
+
+/// The graph, or the bounded part a `scope` selects.
+///
+/// Responds with the [`GraphData`] list envelope: `count` entries in `nodes`,
+/// the `edges` between them, and the repository's `total`. Each node carries
+/// the canonical hierarchy resolved by the jit library over the whole
+/// repository (`jit::graph::hierarchy::resolve_hierarchy`), so a scoped node's
+/// placement matches the unscoped one's; a scope also returns every selected
+/// node's ancestors.
+async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    RequestState(state): RequestState<S>,
+    Query(query): Query<GraphQuery>,
+) -> Result<Json<GraphData>, ApiFailure> {
+    let scope = query.read_scope(&state).await?;
+    let snapshot = capture_snapshot(&state).await?;
+    let graph = cached_graph(&state, &snapshot).await?;
+    let Some(scope) = scope else {
+        return Ok(Json(graph));
+    };
+    let ids = scope_ids(&state, &snapshot, &scope).await?;
+    let nodes: Vec<GraphNode> = graph
+        .nodes
+        .into_iter()
+        .filter(|node| ids.contains(&node.id))
+        .collect();
+    let edges = graph
+        .edges
+        .into_iter()
+        .filter(|edge| ids.contains(&edge.from) && ids.contains(&edge.to))
+        .collect();
+    Ok(Json(GraphData {
+        count: nodes.len(),
+        nodes,
+        edges,
+        total: graph.total,
+    }))
 }
 
 #[derive(Debug, Deserialize)]
@@ -1151,14 +1363,17 @@ struct EventPageResponse {
     count: usize,
     events: Vec<jit::domain::Event>,
     next: Option<jit::domain::event_log::EventCursor>,
+    /// The issues the page's events name, with their ancestors, as graph nodes.
+    nodes: Vec<GraphNode>,
 }
 
-/// The newest events before `before`, read backwards from the log's end.
+/// The newest events before `before`, read backwards from the log's end,
+/// with the graph nodes of the issues they name.
 async fn list_events<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Query(params): Query<EventPageQuery>,
     RequestState(state): RequestState<S>,
 ) -> Result<Json<EventPageResponse>, ApiFailure> {
-    execute_blocking(&state, move |executor| {
+    let page = execute_blocking(&state, move |executor| {
         let before = params
             .before
             .map(|cursor| {
@@ -1167,16 +1382,32 @@ async fn list_events<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
                     .map_err(|error| InvalidArgumentError::new(format!("{error}")))
             })
             .transpose()?;
-        let page = executor
+        executor
             .events()
-            .page(params.limit.unwrap_or(DEFAULT_EVENT_PAGE), before)?;
-        Ok(Json(EventPageResponse {
-            count: page.events.len(),
-            events: page.events,
-            next: page.next,
-        }))
+            .page(params.limit.unwrap_or(DEFAULT_EVENT_PAGE), before)
     })
-    .await
+    .await?;
+    let named: Vec<IssueId> = page
+        .events
+        .iter()
+        .filter_map(|event| event.issue_id().cloned())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let snapshot = capture_snapshot(&state).await?;
+    let ids = scope_ids(&state, &snapshot, &ReadScope::Named(named)).await?;
+    let nodes = cached_graph(&state, &snapshot)
+        .await?
+        .nodes
+        .into_iter()
+        .filter(|node| ids.contains(&node.id))
+        .collect();
+    Ok(Json(EventPageResponse {
+        count: page.events.len(),
+        events: page.events,
+        next: page.next,
+        nodes,
+    }))
 }
 
 /// SSE stream of change events
@@ -1615,14 +1846,14 @@ mod tests {
         jit::test_harness::seed_memory_issue(executor.storage(), &hidden);
         let server = test_app(executor);
 
-        let listed: Vec<serde_json::Value> = server.get("/issues").await.json();
+        let listed = issue_list(server.get("/issues").await);
         assert!(listed.is_empty());
         let explicit_response = server
             .get("/issues")
             .add_query_param("state", "archived")
             .await;
         explicit_response.assert_status_ok();
-        let explicit: Vec<serde_json::Value> = explicit_response.json();
+        let explicit = issue_list(explicit_response);
         assert_eq!(explicit[0]["id"], id.to_string());
         let graph: serde_json::Value = server.get("/graph").await.json();
         assert_eq!(graph["nodes"][0]["id"], id.to_string());
@@ -1639,8 +1870,14 @@ mod tests {
         ));
         let response = server.get("/issues").await;
         response.assert_status_ok();
-        let issues: Vec<serde_json::Value> = response.json();
-        assert_eq!(issues.len(), 0);
+        assert!(issue_list(response).is_empty());
+    }
+
+    /// The issues of an issue-list response's `{count, issues}` envelope.
+    fn issue_list(response: axum_test::TestResponse) -> Vec<serde_json::Value> {
+        let body: serde_json::Value = response.json();
+        assert_eq!(body["count"], body["issues"].as_array().unwrap().len());
+        body["issues"].as_array().unwrap().clone()
     }
 
     #[tokio::test]
@@ -1850,7 +2087,7 @@ mod tests {
         let second = temp.path().join(&dir).join("second.md");
         std::fs::write(&first, "first").unwrap();
         let docs = |body: &serde_json::Value| {
-            body[0]["documents"]
+            body["issues"][0]["documents"]
                 .as_array()
                 .unwrap()
                 .iter()
@@ -1858,7 +2095,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let listed: serde_json::Value = server.get("/issues").await.json();
-        assert_eq!(listed.as_array().unwrap().len(), 1);
+        assert_eq!(listed["count"], 1);
         assert!(docs(&listed).iter().any(|path| path.ends_with("first.md")));
         std::fs::rename(&first, &second).unwrap();
         let listed: serde_json::Value = server.get("/issues").await.json();
@@ -1869,7 +2106,7 @@ mod tests {
         assert!(docs(&listed).is_empty());
         tracker.notify_change();
         let listed: serde_json::Value = server.get("/issues").await.json();
-        assert_eq!(listed.as_array().unwrap().len(), 2);
+        assert_eq!(listed["count"], 2);
     }
 
     #[tokio::test]
@@ -1958,8 +2195,7 @@ mod tests {
 
         let response = server.get("/issues").await;
         response.assert_status_ok();
-        let issues: Vec<serde_json::Value> = response.json();
-        assert_eq!(issues.len(), 2);
+        assert_eq!(issue_list(response).len(), 2);
     }
 
     fn dependent_pair_server() -> (TestServer, IssueId, IssueId) {
@@ -2032,7 +2268,7 @@ mod tests {
         let response = server.get("/issues").await;
 
         response.assert_status_ok();
-        let issues: Vec<serde_json::Value> = response.json();
+        let issues = issue_list(response);
         let served = |id: &IssueId| issues.iter().find(|issue| issue["id"] == id.as_str());
         assert_serves_short_ids(served(&dependent).unwrap(), &dependent, &dependency);
         assert_eq!(
@@ -2494,6 +2730,257 @@ mod tests {
         found.assert_status_ok();
         assert_eq!(found.json::<serde_json::Value>(), expected);
         missing.assert_status(StatusCode::NOT_FOUND);
+    }
+
+    /// A container with an open and a closed member, a dependent of the open
+    /// member, and `history` closed containers of two closed members each,
+    /// seeded with explicit states and completion times.
+    struct ScopedFixture {
+        server: TestServer,
+        container: IssueId,
+        open: IssueId,
+        closed: IssueId,
+        dependent: IssueId,
+    }
+
+    fn scoped_fixture(history: u128) -> ScopedFixture {
+        let executor = memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(&taxonomy_config()),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let taxonomy = jit::test_taxonomy::test_taxonomy();
+        let at = |day: u32| {
+            chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2026, 1, day, 12, 0, 0).unwrap()
+        };
+        let seed =
+            |n: u128, level: u8, state: IssueState, done: Option<u32>, deps: Vec<IssueId>| {
+                let mut issue = Issue::draft(
+                    jit::test_utils::issue_id(n),
+                    format!("Issue {n}"),
+                    String::new(),
+                );
+                issue.labels = vec![format!("type:{}", taxonomy.type_at_level(level))];
+                issue.state = state;
+                issue.done_at = done.map(at);
+                issue.dependencies = deps;
+                jit::test_harness::seed_memory_issue(executor.storage(), &issue);
+                issue.id
+            };
+        let open = seed(1, 4, IssueState::Ready, None, vec![]);
+        let closed = seed(2, 4, IssueState::Done, Some(2), vec![]);
+        let container = seed(
+            3,
+            2,
+            IssueState::InProgress,
+            None,
+            vec![open.clone(), closed.clone()],
+        );
+        let dependent = seed(4, 4, IssueState::Backlog, None, vec![open.clone()]);
+        for k in 0..history {
+            let base = 100 + 3 * k;
+            let members = vec![
+                seed(base, 4, IssueState::Done, Some(20), vec![]),
+                seed(base + 1, 4, IssueState::Done, Some(20), vec![]),
+            ];
+            seed(base + 2, 2, IssueState::Done, Some(21), members);
+        }
+        ScopedFixture {
+            server: test_app(executor),
+            container,
+            open,
+            closed,
+            dependent,
+        }
+    }
+
+    fn node_ids(body: &serde_json::Value) -> std::collections::BTreeSet<String> {
+        body["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|node| node["id"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    fn ids(issues: &[&IssueId]) -> std::collections::BTreeSet<String> {
+        issues.iter().map(|id| id.to_string()).collect()
+    }
+
+    /// Each graph scope selects its own part of the graph with the ancestors
+    /// of what it selects, and that part does not grow with closed history
+    /// outside it.
+    #[tokio::test]
+    async fn test_get_graph_scopes_select_their_part_and_ignore_closed_history_outside_it() {
+        for history in [0, 5] {
+            let f = scoped_fixture(history);
+            let open: serde_json::Value = f
+                .server
+                .get("/graph")
+                .add_query_param("scope", "open")
+                .await
+                .json();
+            let around: serde_json::Value = f
+                .server
+                .get("/graph")
+                .add_query_param("scope", "around")
+                .add_query_param("id", f.open.short_id())
+                .await
+                .json();
+            let under: serde_json::Value = f
+                .server
+                .get("/graph")
+                .add_query_param("scope", "under")
+                .add_query_param("id", f.container.as_str())
+                .await
+                .json();
+
+            assert_eq!(node_ids(&open), ids(&[&f.container, &f.open, &f.dependent]));
+            assert_eq!(open["count"], 3);
+            let container = open["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|node| node["id"] == f.container.as_str())
+                .unwrap();
+            assert_eq!(container["closed_dependencies"], 1);
+            assert_eq!(open["total"], 4 + 3 * history as u64);
+            assert!(open["edges"].as_array().unwrap().iter().all(|edge| {
+                let selected = node_ids(&open);
+                selected.contains(edge["from"].as_str().unwrap())
+                    && selected.contains(edge["to"].as_str().unwrap())
+            }));
+            assert_eq!(
+                node_ids(&around),
+                ids(&[&f.container, &f.open, &f.dependent])
+            );
+            assert_eq!(node_ids(&under), ids(&[&f.container, &f.open, &f.closed]));
+        }
+    }
+
+    #[tokio::test]
+    async fn test_get_graph_refuses_a_scope_without_an_issue_and_answers_404_for_an_unknown_one() {
+        let f = scoped_fixture(0);
+
+        f.server
+            .get("/graph")
+            .add_query_param("scope", "under")
+            .await
+            .assert_status(StatusCode::BAD_REQUEST);
+        f.server
+            .get("/graph")
+            .add_query_param("scope", "around")
+            .add_query_param("id", "ffffffff")
+            .await
+            .assert_status(StatusCode::NOT_FOUND);
+    }
+
+    /// `under` lists a subtree's records and a completion range lists the
+    /// records completed in it, neither growing with closed history outside.
+    #[tokio::test]
+    async fn test_list_issues_narrows_to_a_subtree_or_a_completion_range() {
+        for history in [0, 5] {
+            let f = scoped_fixture(history);
+            let listed = |response: axum_test::TestResponse| -> std::collections::BTreeSet<String> {
+                issue_list(response)
+                    .iter()
+                    .map(|issue| issue["id"].as_str().unwrap().to_string())
+                    .collect()
+            };
+
+            let under = listed(
+                f.server
+                    .get("/issues")
+                    .add_query_param("under", f.container.as_str())
+                    .await,
+            );
+            let range = listed(
+                f.server
+                    .get("/issues")
+                    .add_query_param("closed_after", "2026-01-01T00:00:00Z")
+                    .add_query_param("closed_before", "2026-01-10T00:00:00Z")
+                    .await,
+            );
+
+            assert_eq!(under, ids(&[&f.container, &f.open, &f.closed]));
+            assert_eq!(range, ids(&[&f.closed]));
+        }
+        scoped_fixture(0)
+            .server
+            .get("/issues")
+            .add_query_param("closed_after", "2026-01-01T00:00:00Z")
+            .await
+            .assert_status(StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn test_get_completions_counts_first_completions_per_day() {
+        let f = scoped_fixture(2);
+
+        let body: serde_json::Value = f.server.get("/completions").await.json();
+
+        assert_eq!(
+            body,
+            serde_json::json!({"count": 3, "days": [
+                {"day": "2026-01-02", "count": 1},
+                {"day": "2026-01-20", "count": 4},
+                {"day": "2026-01-21", "count": 2},
+            ]})
+        );
+    }
+
+    /// An event page carries the graph nodes of the issues its events name,
+    /// with their ancestors, and no others.
+    #[tokio::test]
+    async fn test_list_events_carries_the_named_issues_and_their_ancestors_as_nodes() {
+        let executor = memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(&taxonomy_config()),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let taxonomy = jit::test_taxonomy::test_taxonomy();
+        let new = |title: &str, level: u8| {
+            executor
+                .issues()
+                .create_issue(
+                    title.to_string(),
+                    String::new(),
+                    Priority::Normal,
+                    vec![],
+                    vec![format!("type:{}", taxonomy.type_at_level(level))],
+                    None,
+                    None,
+                    None,
+                    false,
+                )
+                .unwrap()
+                .issue
+                .id
+        };
+        let unnamed = new("Older", 4);
+        let container = new("Container", 2);
+        let leaf = new("Leaf", 4);
+        add_reducing_edge(&executor, &container, &leaf).unwrap();
+        let server = test_app(executor);
+
+        let newest: serde_json::Value = server
+            .get("/events")
+            .add_query_param("limit", "1")
+            .await
+            .json();
+
+        let named = newest["events"][0]["issue_id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert_eq!(named, container.to_string());
+        assert_eq!(node_ids(&newest), ids(&[&container]));
+        let all: serde_json::Value = server.get("/events").await.json();
+        assert_eq!(node_ids(&all), ids(&[&container, &leaf, &unnamed]));
     }
 
     #[tokio::test]
@@ -3327,7 +3814,7 @@ unique = false
                 serde_json::to_value(&shown.documents).unwrap(),
             ),
             ("GET /issues/:id", single["documents"].clone()),
-            ("GET /issues", listed[0]["documents"].clone()),
+            ("GET /issues", listed["issues"][0]["documents"].clone()),
             ("JIT_ISSUE_DOCS", received),
         ] {
             assert_eq!(entries(&documents), expected, "{surface}");
@@ -3340,7 +3827,7 @@ unique = false
                 .map(|document| (document["path"].to_string(), document["origin"].to_string()))
                 .collect::<std::collections::BTreeSet<_>>()
         };
-        for documents in [&single["documents"], &listed[0]["documents"]] {
+        for documents in [&single["documents"], &listed["issues"][0]["documents"]] {
             assert_eq!(
                 origins(documents),
                 origins(&listed_by_doc_list["documents"])
