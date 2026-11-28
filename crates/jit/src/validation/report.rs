@@ -39,10 +39,7 @@ wire_vocabulary! {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FindingOrigin {
     Local,
-    Graph {
-        /// Whether the rule needs the whole repository at transition time.
-        repo_wide_at_transition: bool,
-    },
+    Graph { repo_wide_at_transition: bool },
     BuiltIn(BuiltInPass),
 }
 
@@ -52,7 +49,6 @@ pub struct ReportFinding {
     pub origin: FindingOrigin,
     /// The issue whose rule application fired the finding.
     pub subject: Option<IssueId>,
-    /// Whether the finding reports unusable configuration.
     pub is_config_error: bool,
     /// The wire form; its `issue_id` is the attribution.
     pub reported: ReportedFinding,
@@ -386,7 +382,6 @@ pub struct MissingHistoryError;
 pub struct StructuralFailure {
     /// The report's structural failure.
     pub failure: Arc<anyhow::Error>,
-    /// Every finding of the report.
     pub findings: RuleReport,
 }
 
@@ -676,8 +671,6 @@ mod tests {
     use super::*;
     use crate::declarations::rules::{RuleScope, Severity};
     use crate::validation::engine::Finding;
-
-    // --- ReportedFinding JSON byte-identical round-trip ----------------------
 
     /// Serialized `severity` MUST be the snake_case token, not the enum variant
     /// name. This test locks the JSON output so the refactoring cannot silently

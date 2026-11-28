@@ -1,8 +1,4 @@
 //! Pure query operations on issue collections.
-//!
-//! This module provides domain-level query functions that operate on slices of issues
-//! without requiring storage access. These are pure functions that can be used
-//! independently of the CLI orchestration layer.
 
 use crate::domain::identity::GateKey;
 use crate::domain::identity::IssueId;
@@ -75,8 +71,6 @@ pub fn query_available(issues: &[Issue], filter: AvailableFilter<'_>) -> Vec<Iss
     matches
 }
 
-/// Build a HashMap of issue ID to issue reference for dependency resolution.
-///
 /// This is a common pattern used throughout query and validation code to enable
 /// efficient lookups when checking if issues are blocked by dependencies.
 pub fn build_issue_map(issues: &[Issue]) -> HashMap<IssueId, &Issue> {
@@ -230,7 +224,6 @@ pub struct IssueIndex<'a> {
     relabelled: BTreeMap<(String, String), BTreeSet<IssueId>>,
 }
 
-/// The records an [`IssueIndex`] changes.
 enum IssueBase<'a> {
     Captured(Box<CapturedIssues<'a>>),
     Layered(IssueView<'a>),
@@ -305,7 +298,6 @@ impl<'a> IssueIndex<'a> {
         }
     }
 
-    /// Insert `issue`, or replace the record with its id.
     pub fn replace(&mut self, issue: Issue) {
         self.unlink_replacement(&issue.id);
         let prior = self.base_record(&issue.id);
@@ -883,8 +875,6 @@ pub fn query_by_labels(issues: &[Issue], patterns: &[String]) -> Vec<Issue> {
         .collect()
 }
 
-/// Query strategic issues (those with strategic type labels).
-///
 /// Strategic types are defined in configuration (e.g., milestone, epic).
 pub fn query_strategic(issues: &[Issue], strategic_types: &[String]) -> Vec<Issue> {
     use crate::labels;
@@ -914,8 +904,6 @@ pub fn query_closed(issues: &[Issue]) -> Vec<Issue> {
         .collect()
 }
 
-/// Count issues by state, enumerating **every** [`State`] variant.
-///
 /// The result carries one `(state, count)` pair per variant in
 /// [`State::ALL`] order, so a state with no issues is present with count `0`
 /// (never omitted). This keeps the aggregation shape stable and complete
