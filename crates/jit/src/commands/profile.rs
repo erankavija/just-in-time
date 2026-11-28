@@ -67,10 +67,8 @@ pub(super) fn selection_profile_results(
     Ok(ProfileComposedApplyResult::new(observations))
 }
 
-/// A malformed `--profile` selector.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProfileSelectorError {
-    /// The selector names no directory.
     #[error("invalid profile selector: the package directory path is empty")]
     EmptyPath,
 }
@@ -609,12 +607,6 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         })
     }
 
-    /// Publish one built archive at the output path the caller named.
-    ///
-    /// The destination is classified by `classify_repository_export`, so an
-    /// archive written inside a repository root goes through the mutation
-    /// session's redo record and one written outside goes through the shared external
-    /// publisher. Both refuse an occupied path.
     fn publish_package_archive(
         &self,
         layout: &RepositoryLayout,
@@ -3893,10 +3885,7 @@ template = true
         }
     }
 
-    // =======================================================================
-    // jit:96268a98 — `jit profile diff` states what a selection would change
-    // before anything is published.
-    // =======================================================================
+    // jit:96268a98
 
     /// A package publishing one file per named target, authored so a case can
     /// state exactly how many targets a selection decides.

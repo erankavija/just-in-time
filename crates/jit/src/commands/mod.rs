@@ -1,31 +1,4 @@
-//! Command execution logic for all CLI operations.
-//!
-//! The `CommandExecutor` handles all business logic for issue management,
-//! dependency manipulation, gate operations, and event logging.
-//!
-//! This module is organized into submodules by functional area:
-//! - `bootstrap`: Repository opening for one CLI invocation
-//! - `issue`: Issue CRUD operations and lifecycle management
-//! - `dependency`: Dependency graph operations  
-//! - `breakdown`: Bracket-aware breakdown operations
-//! - `template`: Graph-template apply engine (`jit apply <template> <container>`):
-//!   the plan-before-fan-out scaffold (planning node `P` + breakdown node `B`),
-//!   validating, snapshotting anchors, and committing the expanded delta
-//! - `template_expand`: pure expansion of a graph template into the delta the
-//!   apply engine commits (issues to create, edges to add/remove, anchor gates)
-//! - `config`: `jit config get`'s generic dotted-path accessor over the whole
-//!   configuration surface, and the configuration check `jit validate` runs
-//!   before it opens a repository
-//! - `gate`: Quality gate operations
-//! - `graph`: Graph visualization and traversal
-//! - `query`: Issue query operations
-//! - `validate`: Validation and status operations
-//! - `labels`: Label operations
-//! - `document`: Document reference operations
-//! - `events`: Event log operations
-//! - `search`: Issue search operations
-//! - `item`: Addressable-item queries (`jit item list/show/search`) over the pure
-//!   item model
+//! Repository command handlers that orchestrate domain rules and storage for the CLI.
 
 pub mod batch_create;
 mod bootstrap;
@@ -111,10 +84,8 @@ pub use template_expand::{
 };
 pub use validate::ValidationOps;
 
-// Re-export WorktreeIdentity for init return type
 pub use crate::storage::worktree_identity::WorktreeIdentity;
 
-// Common imports used across modules
 use crate::config::JitConfig;
 use crate::declarations::{GateDefinition, GateMode};
 use crate::domain::identity::{GateKey, IssueId};
@@ -127,7 +98,6 @@ use crate::domain::{
 use crate::graph::DependencyGraph;
 use crate::labels as label_utils;
 use crate::storage::IssueStore;
-// Type hierarchy validation (currently only validates type labels)
 use anyhow::{anyhow, Context, Result};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -258,23 +228,13 @@ pub fn with_dispatch_mutation_annotation<T>(
     dispatch()
 }
 
-// ── Mutation-session retry contract (mutation-session-contract) ──────────────
+// One owner of capture/plan/apply retries: the bound, conflict classification,
+// and terminal error stay here rather than at each command site.
 //
-// One owner of the command-layer capture/plan/apply/retry protocol: the retry
-// bound, the apply-conflict classification, and the terminal "did not converge"
-// error each live here exactly once. Every command site drives its retry
-// through these combinators rather than a hand-copied
-// `for _ in 0..MUTATION_SESSION_RETRY_LIMIT` loop or a per-site
-// `RetryableConflict => continue` arm.
-//
-// Two entry points share the same bound and terminal error:
-//
-// * [`with_mutation_attempts`] — the retry driver. It holds NO session, so a
-//   caller may open and release a preflight session, take a claims guard, and
-//   run an external subprocess between attempts without inverting lock ordering.
-// * [`with_mutation_session`] — the session-passed convenience for pure
-//   single-session sites: it opens one fresh mutation session per attempt and
-//   applies the plan the closure returns through [`classify_apply`].
+// `with_mutation_attempts` holds no session, so callers can release preflight
+// sessions, take claims guards, and run subprocesses without inverting lock order.
+// `with_mutation_session` opens a fresh session per attempt and applies through
+// [`classify_apply`].
 
 /// Maximum capture/apply attempts before a mutation session is reported
 /// non-convergent.
@@ -3687,7 +3647,6 @@ impl<S: IssueStore> CommandExecutor<S> {
     }
 }
 
-// Helper functions for parsing command-line arguments
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4809,7 +4768,6 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         assert!(storage.read_events().unwrap().is_empty());
     }
 
-    // Enforcement tests
     #[test]
     fn test_precheck_evidence_detects_manual_status_mutation() {
         use crate::storage::IssueStore;
