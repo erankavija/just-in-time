@@ -395,8 +395,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
             .collect()
     }
 
-    /// Derive the batch in one session over `prechecks`, the executions it
-    /// holds, and publish it unless the batch runs prechecks it holds none of.
     fn attempt_bulk_update(
         &self,
         attempt_context: &BulkUpdateAttemptContext,
@@ -1248,7 +1246,6 @@ mod tests {
         assert_eq!(added, expected);
     }
 
-    /// A gate or assignee change requested through any command.
     #[derive(Debug, Clone)]
     enum FieldChange {
         Assign(Assignee),
@@ -1577,18 +1574,12 @@ severity = "warn"
 assert = { label-reference = { from = "implements", to = "req", scope = "linked" } }
 "#;
 
-    /// A repository a bulk update matches in: its declarations and the state
-    /// the update moves each matched issue to.
     struct CostScenario {
         rules: Option<&'static str>,
         precheck: Option<crate::declarations::GateChecker>,
         target: State,
     }
 
-    /// The repository reads of a bulk update moving `matches` `Ready` issues,
-    /// each depending on one `Done` issue, labelled with it as its validation
-    /// target, and with one `Backlog` dependent, beside `filler` unrelated
-    /// issues, and the number of graph-rule warnings it reported.
     fn bulk_update_reads(
         scenario: &CostScenario,
         filler: u128,
