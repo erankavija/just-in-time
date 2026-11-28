@@ -3403,29 +3403,25 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         fixture.write("workspace/notes/scratch.md", "before\n");
         let executed = fixture.evaluate(&fixture.issue("Test", "Test"));
 
-        fixture.write("elsewhere.txt", "rewritten\n");
-        let reused_after_uncovered_change = fixture.evaluate(&fixture.issue("Test", "Test"));
+        for (scenario, path, contents) in [
+            ("uncovered", "elsewhere.txt", "rewritten\n"),
+            ("excluded", "workspace/notes/scratch.md", "after\n"),
+        ] {
+            fixture.write(path, contents);
+            let reused = fixture.evaluate(&fixture.issue("Test", "Test"));
 
-        fixture.write("workspace/notes/scratch.md", "after\n");
-        let reused_after_excluded_change = fixture.evaluate(&fixture.issue("Test", "Test"));
+            assert_eq!(
+                reused.inputs_digest, executed.inputs_digest,
+                "the {scenario} change leaves the inputs digest unchanged"
+            );
+            assert_eq!(
+                reused.origin.source_run(),
+                Some(&executed.run_id),
+                "the {scenario} change reuses the verified run"
+            );
+        }
 
         assert_eq!(fixture.executions(), 1);
-        assert_eq!(
-            reused_after_uncovered_change.inputs_digest,
-            executed.inputs_digest
-        );
-        assert_eq!(
-            reused_after_uncovered_change.origin.source_run(),
-            Some(&executed.run_id)
-        );
-        assert_eq!(
-            reused_after_excluded_change.inputs_digest,
-            executed.inputs_digest
-        );
-        assert_eq!(
-            reused_after_excluded_change.origin.source_run(),
-            Some(&executed.run_id)
-        );
     }
 
     /// REQ-08: a gate declaring no inputs has nothing to prove unchanged, so

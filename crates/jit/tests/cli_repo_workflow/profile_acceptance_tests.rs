@@ -359,19 +359,37 @@ fn test_profile_apply_applies_the_packages_the_named_one_depends_on() {
         ],
     );
 
-    assert!(!applied["profiles"]
+    let response_profiles = applied["profiles"]
         .as_array()
-        .expect("the JSON response carries profile outcomes")
-        .is_empty());
+        .expect("the JSON response carries profile outcomes");
+    let response_profile_ids = response_profiles
+        .iter()
+        .map(|profile| {
+            profile["id"]
+                .as_str()
+                .expect("each response outcome names its profile")
+        })
+        .collect::<Vec<_>>();
+    assert!(!response_profile_ids.is_empty());
     let events = normalized_events(repo.root());
     let lifecycle = events
         .iter()
         .find(|event| event["type"] == "profile_lifecycle")
         .expect("the persisted lifecycle event is JSON");
+    assert_eq!(lifecycle["operation"], "apply");
     let outcomes = lifecycle["profiles"]
         .as_array()
         .expect("the serialized event contains profile outcomes");
     assert!(!outcomes.is_empty() && outcomes.iter().all(serde_json::Value::is_object));
+    let event_profile_ids = outcomes
+        .iter()
+        .map(|profile| {
+            profile["id"]
+                .as_str()
+                .expect("each serialized outcome names its profile")
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(event_profile_ids, response_profile_ids);
 
     // Re-applying an applied set is no work anywhere in it.
     let reapplied = success_json(

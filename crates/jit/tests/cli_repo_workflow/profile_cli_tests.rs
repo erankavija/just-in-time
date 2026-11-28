@@ -821,12 +821,16 @@ fn test_init_profile_resolves_a_declared_dependency_beside_the_declaring_package
     let profiles = response["profile"]["profiles"]
         .as_array()
         .expect("the init response reports profile origins");
-    assert!(profiles
+    let dependency_profile = profiles
         .iter()
-        .any(|profile| profile["origin"] == serde_json::json!(dependency)));
-    assert!(profiles
+        .find(|profile| profile["id"] == "jit-default")
+        .expect("the dependency package is included in the init response");
+    assert_eq!(dependency_profile["origin"], serde_json::json!(dependency));
+    let declaring_profile = profiles
         .iter()
-        .any(|profile| profile["origin"] == serde_json::json!(location)));
+        .find(|profile| profile["id"] == FIXTURE_PROFILE)
+        .expect("the declaring package is included in the init response");
+    assert_eq!(declaring_profile["origin"], serde_json::json!(location));
 }
 
 /// The inspection output carries the roots the package's live assets are drawn
