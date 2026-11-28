@@ -7,6 +7,7 @@
 .md h4, .md h5, .md h6 { margin: var(--space-12) 0 var(--space-4); font-size: var(--text-md); color: var(--text); text-transform: none; letter-spacing: 0; }
 .md p, .md ul, .md ol, .md blockquote, .md pre { margin: var(--space-6) 0; }
 .md ul, .md ol { padding-left: var(--space-18); }
+.md li { margin-left: calc(var(--depth, 0) * var(--indent-list)); }
 .md code { font-family: var(--font-mono); font-size: var(--text-sm); background: var(--card); border-radius: var(--radius-3); padding: 0 var(--space-3); }
 .md pre { background: var(--card); padding: var(--space-8); border-radius: var(--radius-4); overflow-x: auto; }
 .md pre code { padding: 0; background: none; }
@@ -26,7 +27,7 @@
 
 /* Documents: list rows, the document view, and the container's tabs. */
 .tabs { display: flex; gap: var(--space-4); margin: var(--space-4) 0 var(--space-8); border-bottom: 1px solid var(--line); }
-.tabs a { padding: var(--space-6) var(--space-10); cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
+.tabs a { padding: var(--space-6) var(--space-10); cursor: pointer; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .tabs a.on { color: var(--text); border-bottom-color: var(--accent); }
 .docrow { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-10); align-items: baseline; padding: var(--space-4) 0; cursor: pointer; font-size: var(--text-sm); }
 .docrow .link { overflow-wrap: anywhere; }
@@ -42,7 +43,7 @@
 .ln { display: inline-block; min-width: 3.5em; padding-right: var(--space-10); text-align: right; color: var(--muted); cursor: pointer; user-select: none; }
 .doc-table td.ln { display: table-cell; }
 .hit { background: var(--hit); }
-.link-plain { cursor: pointer; }
+.link-plain { cursor: pointer; color: inherit; text-decoration: none; }
 .link-plain:hover { color: var(--accent); }
 /* A tab's content fills the main column below the header and scrolls itself; .main clips. */
 .main > .detail, .main > .artifacts { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--space-16); }

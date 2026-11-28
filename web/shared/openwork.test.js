@@ -37,17 +37,17 @@ const wide = makeSnapshot([
 
 test('test_prepareOpenWork_shows_cards_when_they_fit_and_steps_up_a_level_when_groups_do_not', () => {
   const params = readParams('');
-  const roomy = prepareOpenWork(wide, params, { width: 5000, height: 5000 });
+  const roomy = prepareOpenWork(wide, params, { width: 5000, height: 5000 }, 12);
   assert.equal(roomy.scene.mode, 'cards');
   assert.equal(roomy.movedFrom, null);
   // Six inner groups do not fit one row of this height; the one outer group does.
   const low = { width: 1000, height: 70 };
-  const moved = prepareOpenWork(wide, params, low);
+  const moved = prepareOpenWork(wide, params, low, 12);
   assert.deepEqual([moved.scene.mode, moved.level, moved.movedFrom], ['groups', 1, moved.defaultLevel]);
   assert.equal(moved.defaultLevel, 2);
   // A level the URL chose stays, and expanding a group never moves the level.
-  assert.equal(prepareOpenWork(wide, { ...params, level: 2 }, low).level, 2);
-  const expanded = prepareOpenWork(wide, { ...params, expanded: new Set([`group:${fullId('o')}`]) }, low);
+  assert.equal(prepareOpenWork(wide, { ...params, level: 2 }, low, 12).level, 2);
+  const expanded = prepareOpenWork(wide, { ...params, expanded: new Set([`group:${fullId('o')}`]) }, low, 12);
   assert.equal(expanded.level, 1);
   assert.equal(expanded.scene.frames.length, 1);
 });

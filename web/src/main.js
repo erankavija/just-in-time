@@ -23,6 +23,7 @@ import { ItemView } from './item-view.js';
 import { Legend } from './legend-view.js';
 import { failed, forgetLoads, loaded, useLoad } from './load.js';
 import { ProjectView } from './project-view.js';
+import { tokenPx } from './theme-view.js';
 import { TimelineView } from './timeline-view.js';
 
 const html = htm.bind(h);
@@ -98,7 +99,9 @@ function App() {
   if (!shell) return html`<div class="message">Loading…</div>`;
   const ready = size.width > 0 && snapshot !== null;
   const graph =
-    params.view === 'graph' && snapshot && ready ? prepareOpenWork(snapshot, params, graphArea(size, params.sel !== null)) : null;
+    params.view === 'graph' && snapshot && ready
+      ? prepareOpenWork(snapshot, params, graphArea(size, params.sel !== null), tokenPx('--text-card'))
+      : null;
   const timeline =
     params.view === 'timeline' && snapshot && ready ? prepareTimeline(snapshot, loaded(days)?.days ?? [], params, size) : null;
   const container = params.view === 'container' && snapshot && ready ? prepareContainer(snapshot, params, size) : null;

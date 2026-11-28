@@ -13,7 +13,8 @@
  * @property {string|null} type
  * @property {string|null} parent
  * @property {string[]} children
- * @property {number} [closed_dependencies]  Dependencies that are not open work.
+ * @property {number} [closed_dependencies]  Dependencies that are not open work, counted by the server; a
+ *   graph read carries it, including for the dependencies its scope leaves out.
  */
 /** @typedef {{from: string, to: string}} GraphEdge  `from` depends on `to`. */
 /** @typedef {{count: number, nodes: GraphNode[], edges: GraphEdge[], total?: number}} GraphData  `total` counts the repository's issues. */
@@ -128,7 +129,7 @@ export function defaultLevel(covered) {
 export const chooseLevel = (levels, requested, fallback) => (levels.some((l) => l.level === requested) ? requested : fallback);
 
 /**
- * Open issues in dependency order (ties by short id), with closed dependencies folded into counts.
+ * Open issues in dependency order (ties by short id), with the server's count of each one's closed dependencies.
  * @param {GraphData} graph
  * @returns {OpenWork}
  */
@@ -148,7 +149,7 @@ export function openWork(graph) {
     issues,
     byId,
     openDeps: new Map(issues.map((n) => [n.id, deps(n.id).filter((d) => kept.has(d))])),
-    closedDeps: new Map(issues.map((n) => [n.id, deps(n.id).filter((d) => !openIds.has(d)).length])),
+    closedDeps: new Map(issues.map((n) => [n.id, n.closed_dependencies ?? 0])),
   };
 }
 

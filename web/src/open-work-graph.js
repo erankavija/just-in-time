@@ -7,7 +7,7 @@ import htm from 'htm';
 import { h } from 'preact';
 import { edgePath } from '../shared/layout.js';
 import { groupKey } from '../shared/model.js';
-import { frameKeys, stateCounts, TITLE_PX } from '../shared/openwork.js';
+import { frameKeys, stateCounts } from '../shared/openwork.js';
 import { CopyButton } from './copy-button.js';
 import { TypeChip } from './legend-view.js';
 
@@ -37,7 +37,6 @@ export function OpenWorkGraph({ view, onToggle, onCollapse, onSelect, selected }
     <div class="stage" data-orient=${g.orientation} style=${{
       width: `${layout.width}px`,
       height: `${layout.height}px`,
-      '--font': `${TITLE_PX}px`,
       '--head': `${g.frameHead}px`,
     }}>
       ${scene.frames.map((f) => html`<${FrameBox} key=${f.key} frame=${f} tones=${tones} style=${box(f.key)} onCollapse=${() => onCollapse(frameKeys(scene, f.key))} />`)}

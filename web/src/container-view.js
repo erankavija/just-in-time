@@ -11,6 +11,7 @@ import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
 import { Artifacts } from './artifacts-view.js';
 import { CopyButton } from './copy-button.js';
+import { Go } from './go.js';
 import { IssueDetail, useIssueDetail } from './issue-detail.js';
 
 const html = htm.bind(h);
@@ -49,10 +50,10 @@ export function ContainerView({ view, update, params, snapshot }) {
   return html`
     <div class="split" style=${{ '--aside': `${DETAIL_WIDTH}px` }}>
       <div class="main">
-        <div class="mono muted"><span class="link" onClick=${() => update({ view: 'timeline', id: null, from: null, to: null, sel: null })}>All containers</span> / ${c.short_id}</div>
-        <div class="h2 page-title"><span class="link-plain" onClick=${() => update({ tab: 'overview' })}>${c.label}</span>
-          <span class="sub mono link-plain" onClick=${() => update({ tab: 'overview' })}>${c.type}</span> <${CopyButton} text=${c.short_id} class="sid" /><span class="sub">${view.bars.length} issues</span></div>
-        <nav class="tabs">${TABS.map(([t, label]) => html`<a key=${t} class=${tab === t ? 'on' : ''} onClick=${() => update({ tab: t })}>${label}</a>`)}</nav>
+        <div class="mono muted"><${Go} to=${{ view: 'timeline', id: null, from: null, to: null, sel: null }}>All containers</${Go}> / ${c.short_id}</div>
+        <div class="h2 page-title"><${Go} class="link-plain" to=${{ tab: 'overview' }}>${c.label}</${Go}>
+          <${Go} class="sub mono link-plain" to=${{ tab: 'overview' }}>${c.type}</${Go}> <${CopyButton} text=${c.short_id} class="sid" /><span class="sub">${view.bars.length} issues</span></div>
+        <nav class="tabs">${TABS.map(([t, label]) => html`<${Go} key=${t} class=${tab === t ? 'on' : ''} to=${{ tab: t }}>${label}</${Go}>`)}</nav>
         ${
           tab === 'overview'
             ? html`<div class="detail">${view.overview && html`<${IssueDetail} detail=${view.overview} update=${update} params=${params} />`}</div>`

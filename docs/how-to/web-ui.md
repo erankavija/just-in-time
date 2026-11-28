@@ -8,8 +8,7 @@ their documents, and the project's declared items. [Deployment](deployment.md)
 covers starting the server; open `http://localhost:3000` once it runs.
 
 Every view and selection has its own URL, so a link to what you see opens the
-same view for anyone serving the same repository. Each view reads only what it
-shows, so it opens as fast in a long-lived repository as in a new one.
+same view for anyone serving the same repository.
 
 ## Views
 
@@ -31,6 +30,9 @@ Item addresses in descriptions and documents (`@/<kind>/<self-id>`, as in the
 and labels in a kind's link namespaces link to the item they name. An address
 that names no existing item shows muted, with a tooltip, rather than as a link.
 
+The **⋯** menu holds the light and dark theme choice, which follows the system
+until you pick one, and **Refresh**, which reloads what the views show.
+
 ## Diagrams
 
 A fenced code block tagged `mermaid` in a description or a markdown document
@@ -47,16 +49,12 @@ flowchart LR
 ```
 ````
 
-The UI leaves out the parts of Mermaid that would make a page download more
-than its size budget:
+Diagram limitations:
 
 | Left out | What a diagram that uses it shows |
 |----------|-----------------------------------|
 | Architecture diagrams (`architecture-beta`) | Its source, under a notice that the diagram type is not included |
 | ELK layouts (`layout: elk` and the `elk.*` algorithms) | The diagram, laid out with Mermaid's default dagre layout |
-
-The **⋯** menu holds the light and dark theme choice, which follows the system
-until you pick one, and **Refresh**, which reloads what the views show.
 
 ## Theming
 
@@ -80,16 +78,15 @@ the explicit choice:
 ```css
 /* design/jit-theme.css */
 :root {
-  --accent: #c2185b;
   --font-ui: "Inter", system-ui, sans-serif;
   --radius-4: 2px;
 }
 
 /* The light theme alone. */
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) { --bg: #fff8e1; }
+  :root:not([data-theme="dark"]) { --bg: #fff8e1; --accent: #c2185b; }
 }
-:root[data-theme="light"] { --bg: #fff8e1; }
+:root[data-theme="light"] { --bg: #fff8e1; --accent: #c2185b; }
 ```
 
 Keep text readable on its surfaces in both themes: the built-in colours meet
@@ -98,8 +95,8 @@ Keep text readable on its surfaces in both themes: the built-in colours meet
 ### Tokens
 
 Every colour, font, text size, spacing, and radius in the UI is one of these
-custom properties. Colours have a dark and a light value; the rest are the
-same in both themes.
+custom properties. Colours, `--lv-border`, and `--lv-frame` have a dark and a
+light value; fonts, text sizes, spacing, and radii are shared by both themes.
 
 | Token | Styles |
 |-------|--------|
@@ -152,6 +149,7 @@ same in both themes.
 | `--text-lg` | Section headings |
 | `--text-xl` | Issue and item titles in a detail pane |
 | `--text-2xl` | Page titles |
+| `--text-card` | Issue titles on graph cards; cards are laid out at this size |
 | `--space-1` | Spacing of 1px |
 | `--space-2` | Spacing of 2px |
 | `--space-3` | Spacing of 3px |
@@ -166,6 +164,7 @@ same in both themes.
 | `--space-18` | Spacing of 18px |
 | `--space-20` | Spacing of 20px |
 | `--space-24` | Spacing of 24px |
+| `--indent-list` | How far each nesting level of a list indents |
 | `--radius-1` | Corners of 1px: week bars and day marks |
 | `--radius-3` | Corners of 3px: inline code, swatches, and event marks |
 | `--radius-4` | Corners of 4px: controls, cards, and bars |

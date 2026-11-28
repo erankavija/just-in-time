@@ -113,7 +113,7 @@ export function TimelineView({ view, update }) {
           )}
         </section>`,
         )}
-        <p><span class="link" onClick=${() => update({ view: 'graph' })}>Open the dependency graph</span></p>
+        <p><${Go} to=${{ view: 'graph' }}>Open the dependency graph</${Go}></p>
       </aside>
     </div>`;
 }

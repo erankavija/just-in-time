@@ -49,12 +49,21 @@ test('test_defaultLevel_without_a_majority_takes_the_best_coverage_and_ties_go_l
   assert.equal(defaultLevel([]), null);
 });
 
-test('test_openWork_orders_dependencies_first_and_folds_closed_dependencies_into_counts', () => {
+test('test_openWork_orders_dependencies_first_and_keeps_only_open_issues', () => {
   const work = openWork(store().graph);
   const position = new Map(work.issues.map((n, i) => [n.id, i]));
   work.openDeps.forEach((deps, id) => deps.forEach((d) => assert.ok((position.get(d) ?? -1) < (position.get(id) ?? -1))));
-  assert.equal(work.closedDeps.get(fullId('b')), 1);
   assert.ok(work.issues.every((n) => n.state !== 'done'));
+});
+
+test('test_openWork_counts_closed_dependencies_a_scoped_graph_leaves_out_from_the_server', () => {
+  const { graph } = store();
+  const open = graph.nodes.filter((n) => n.state !== 'done');
+  const ids = new Set(open.map((n) => n.id));
+  const scoped = { ...graph, nodes: open, edges: graph.edges.filter((e) => ids.has(e.to)) };
+  const work = openWork(scoped);
+  for (const n of open) assert.equal(work.closedDeps.get(n.id), n.closed_dependencies);
+  assert.ok(open.some((n) => (n.closed_dependencies ?? 0) > 0));
 });
 
 test('test_groupAt_puts_issues_without_a_container_in_one_ungrouped_group_last', () => {

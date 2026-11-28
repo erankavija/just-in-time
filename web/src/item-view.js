@@ -4,13 +4,14 @@
 
 import htm from 'htm';
 import { h } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { ApiError, errorText, loadItems, ORIGIN, showItem } from '../shared/api.js';
 import { capItems } from '../shared/project.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
 import { Go } from './go.js';
 import { LabelChips } from './labels-view.js';
+import { useLoad } from './load.js';
 import { Markdown } from './markdown-view.js';
 import { ItemRow, useProject } from './project-view.js';
 
@@ -27,15 +28,13 @@ const IssueLink = ({ issue, children }) =>
 /** @param {{params: Params}} props */
 export function ItemView({ params }) {
   const project = useProject(ORIGIN);
-  const [shown, setShown] = useState(/** @type {Awaited<ReturnType<typeof showItem>>|{error: string, status: number}|null} */ (null));
-  useEffect(() => {
-    setShown(null);
-    if (params.id)
-      showItem(ORIGIN, params.id).then(setShown, (e) => setShown({ error: errorText(e), status: e instanceof ApiError ? e.status : 0 }));
-  }, [params.id, ORIGIN]);
+  // A failure keeps its status, which tells a malformed address from a missing item.
+  const shown = useLoad(params.id ? `item:${params.id}` : null, () =>
+    showItem(ORIGIN, params.id ?? '').catch((e) => ({ error: errorText(e), status: e instanceof ApiError ? e.status : 0 })),
+  );
   if (!params.id) return html`<div class="message">No item.</div>`;
   if (shown && 'error' in shown)
-    return html`<div class="message">${shown.status === 400 ? 'Not an item address' : 'No item'}: <span class="mono">${params.id}</span>
+    return html`<div class="message">${'status' in shown && shown.status === 400 ? 'Not an item address' : 'No item'}: <span class="mono">${params.id}</span>
     <div class="muted">${shown.error}</div></div>`;
   if (!shown || !project) return html`<div class="message loading">Loading…</div>`;
   const { item } = shown;
@@ -79,16 +78,12 @@ export function ItemView({ params }) {
 
 /** The items an issue declares, read when the section is first opened. @param {{shortId: string, api: string}} props */
 export function IssueItems({ shortId, api }) {
-  const [items, setItems] = useState(/** @type {Item[]|'loading'|{error: string}|null} */ (null));
-  const load = () => {
-    if (items !== null) return;
-    setItems('loading');
-    loadItems(api, '', shortId).then(
-      (r) => setItems(r.items.filter((i) => i.scope === shortId)),
-      (e) => setItems({ error: errorText(e) }),
-    );
-  };
-  return html`<details class="items" onToggle=${(/** @type {Event} */ e) => /** @type {HTMLDetailsElement} */ (e.currentTarget).open && load()}>
+  const [opened, setOpened] = useState(/** @type {string|null} */ (null));
+  const read = useLoad(opened === shortId ? `issue-items:${api}:${shortId}` : null, () =>
+    loadItems(api, '', shortId).then((r) => r.items.filter((i) => i.scope === shortId)),
+  );
+  const items = opened === shortId ? (read ?? 'loading') : null;
+  return html`<details class="items" onToggle=${(/** @type {Event} */ e) => /** @type {HTMLDetailsElement} */ (e.currentTarget).open && setOpened(shortId)}>
     <summary>Declared items${Array.isArray(items) ? ` · ${items.length}` : ''}</summary>
     ${items === 'loading' && html`<div class="muted">Loading…</div>`}
     ${items && typeof items === 'object' && 'error' in items && html`<div class="muted">Could not load the items: ${items.error}</div>`}

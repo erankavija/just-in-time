@@ -28,6 +28,16 @@ function apply(choice) {
 
 if (typeof document !== 'undefined') apply(stored());
 
+/** The size the length token `name` resolves to, in px, as the page's style sheets set it. @param {string} name */
+export function tokenPx(name) {
+  const probe = document.createElement('div');
+  probe.style.cssText = `position:absolute;visibility:hidden;width:var(${name})`;
+  document.body.append(probe);
+  const px = probe.getBoundingClientRect().width;
+  probe.remove();
+  return px;
+}
+
 export function ThemeToggle() {
   const [choice, setChoice] = useState(stored);
   const choose = (/** @type {Event} */ e) => {

@@ -110,7 +110,7 @@ function block(b) {
       return h(
         b.ordered ? 'ol' : 'ul',
         null,
-        b.items.map((it) => html`<li style=${{ marginLeft: `${it.depth}em` }}>${inline(it.spans)}</li>`),
+        b.items.map((it) => html`<li style=${{ '--depth': it.depth }}>${inline(it.spans)}</li>`),
       );
     case 'table':
       return html`<div class="tablewrap"><table>

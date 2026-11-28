@@ -10,13 +10,14 @@ The `jit-server` web UI: Preact + htm views over pure view models, written as JS
 
 ## Develop
 
-Development needs no build: `index.html` runs the sources through its import map.
+Development needs no build: `index.html` runs the sources through its import map. From the repository root:
 
 ```sh
-npm ci
+npm --prefix web ci
 jit-server --web-dir web        # the sources, unbuilt
-jit-server --web-dir web/dist   # the production build
 ```
+
+To serve the production build instead, run `npm --prefix web run build` (see [Validate](#validate)), then `jit-server --web-dir web/dist`.
 
 The URL holds the view state; `shared/params.js` declares every parameter.
 

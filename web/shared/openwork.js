@@ -9,14 +9,13 @@ import { buildScene, layoutScene } from './scene.js';
 
 /** Least height and width of a touch control, in px. */
 const TAP = 36;
-/** The minimum title size, px: cards and groups are laid out at it, and fit when nothing scrolls. */
-export const TITLE_PX = 12;
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
 /** @typedef {import('./params.js').Params} Params */
 
 /**
- * The open-work graph: cards whenever they fit at the minimum title size,
+ * The open-work graph: cards whenever they fit at the card title size `titlePx`
+ * (the `--text-card` token),
  * else groups at the chosen level. When the default level's groups do not
  * fit either, the graph moves up to the next more strategic level whose
  * groups fit (to the most strategic level when none does) and says which
@@ -24,18 +23,19 @@ export const TITLE_PX = 12;
  * @param {Snapshot} snapshot
  * @param {Params} params
  * @param {{width: number, height: number}} available
+ * @param {number} titlePx
  */
-export function prepareOpenWork(snapshot, params, available) {
+export function prepareOpenWork(snapshot, params, available, titlePx) {
   const work = openWork(snapshot.graph);
   const levels = containerLevels(snapshot.hierarchy);
   const covered = coverage(work.issues, work.byId, snapshot.hierarchy);
   const fallback = defaultLevel(covered);
   const chosen = chooseLevel(levels, params.level, fallback);
   const narrow = available.width < NARROW;
-  const sized = geometryFor(TITLE_PX, narrow ? 'tb' : 'lr');
+  const sized = geometryFor(titlePx, narrow ? 'tb' : 'lr');
   // Never narrower than a short id beside the longest declared type chip; a
   // touch-sized frame header; on top-to-bottom phones, columns sized to fit at every frame depth.
-  const least = Math.max(13 * TITLE_PX, metaWidth(snapshot.hierarchy, TITLE_PX));
+  const least = Math.max(13 * titlePx, metaWidth(snapshot.hierarchy, titlePx));
   const font = { ...sized, width: Math.max(sized.width, least) };
   const base = narrow ? { ...font, frameHead: Math.max(font.frameHead, TAP) } : font;
   /** @param {'cards'|'groups'} mode @param {number|null} level @param {Set<string>} expanded */

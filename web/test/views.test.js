@@ -30,7 +30,7 @@ const noop = () => {};
 
 test('test_OpenWorkGraph_renders_one_title_per_scene_node', () => {
   for (const area of [TIGHT, AREA]) {
-    const view = prepareOpenWork(store, readParams(''), area);
+    const view = prepareOpenWork(store, readParams(''), area, 12);
     const html = renderToString(h(OpenWorkGraph, { view, onToggle: noop }));
     assert.equal(count(html, /data-title/g), view.scene.nodes.length);
     assert.equal(html.includes('Ungrouped'), view.scene.mode === 'groups');
@@ -39,13 +39,13 @@ test('test_OpenWorkGraph_renders_one_title_per_scene_node', () => {
 
 test('test_OpenWorkGraph_names_container_types_first_and_frames_expanded_groups_with_a_collapse_control', () => {
   const params = { ...readParams(''), level: 2 };
-  const grouped = renderToString(h(OpenWorkGraph, { view: prepareOpenWork(store, params, TIGHT), onToggle: noop }));
+  const grouped = renderToString(h(OpenWorkGraph, { view: prepareOpenWork(store, params, TIGHT, 12), onToggle: noop }));
   // A group node names its container's type in a chip before the open count, in its level's tone.
   assert.match(
     grouped,
     /class="node group lv-1"(?:(?!<\/div>).)*?<span class="type">inner<\/span><span class="count">3 open {2}2 ready {2}1 backlog<\/span>/s,
   );
-  const view = prepareOpenWork(store, { ...params, expanded: new Set([`group:${fullId('box')}`]) }, TIGHT);
+  const view = prepareOpenWork(store, { ...params, expanded: new Set([`group:${fullId('box')}`]) }, TIGHT, 12);
   const html = renderToString(h(OpenWorkGraph, { view, onToggle: noop, onCollapse: noop }));
   assert.equal(view.scene.frames.length, 1);
   assert.equal(count(html, /<div class="frame[ "]/g), 1);
@@ -58,7 +58,7 @@ test('test_OpenWorkGraph_names_container_types_first_and_frames_expanded_groups_
 
 test('test_cards_are_keyboard_reachable_buttons_with_an_id_copy_control', () => {
   for (const area of [TIGHT, AREA]) {
-    const view = prepareOpenWork(store, readParams(''), area);
+    const view = prepareOpenWork(store, readParams(''), area, 12);
     const html = renderToString(h(OpenWorkGraph, { view, onToggle: noop, onSelect: noop, selected: null }));
     assert.equal(count(html, /<button type="button" class="stretch"/g), view.scene.nodes.length);
     const containers = view.scene.nodes.filter((n) => n.kind === 'card' || n.group?.container).length;
@@ -337,4 +337,37 @@ test('test_failureNotice_names_an_undetected_diagram_type_apart_from_a_parse_err
   const unknown = Object.assign(new Error('No diagram type detected'), { name: 'UnknownDiagramError' });
   assert.match(failureNotice(unknown), /type is not included/);
   assert.match(failureNotice(new Error('Parse error on line 2')), /did not render: Parse error on line 2/);
+});
+
+/** Renders the `useLoad` result for `key` as text. @param {string} key @param {() => Promise<unknown>} load */
+async function loadedText(key, load) {
+  const { useLoad } = await import('../src/load.js');
+  const Probe = () => {
+    const v = useLoad(key, load);
+    return h('i', null, v === undefined ? 'loading' : typeof v === 'string' ? v : `error: ${/** @type {any} */ (v).error}`);
+  };
+  return renderToString(h(Probe, null));
+}
+
+test('test_useLoad_keeps_each_keys_result_apart_whatever_order_they_settle_in', async () => {
+  /** @type {(v: string) => void} */
+  let finishOld = () => {};
+  const old = new Promise((resolve) => (finishOld = resolve));
+  await loadedText('probe:old', () => old);
+  await loadedText('probe:new', async () => 'new');
+  await new Promise((r) => setTimeout(r));
+  finishOld('old');
+  await old;
+  assert.equal(await loadedText('probe:new', async () => 'unused'), '<i>new</i>');
+});
+
+test('test_forgetLoads_makes_the_next_read_load_afresh_after_a_failure', async () => {
+  const { forgetLoads } = await import('../src/load.js');
+  await loadedText('probe:flaky', async () => Promise.reject(new Error('down')));
+  await new Promise((r) => setTimeout(r));
+  assert.match(await loadedText('probe:flaky', async () => 'unused'), /down/);
+  forgetLoads();
+  await loadedText('probe:flaky', async () => 'up');
+  await new Promise((r) => setTimeout(r));
+  assert.equal(await loadedText('probe:flaky', async () => 'unused'), '<i>up</i>');
 });

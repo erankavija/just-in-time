@@ -2,6 +2,7 @@
 // cannot depend on any repository's vocabulary.
 
 import { toSnapshot } from './api.js';
+import { isOpenState } from './model.js';
 
 /** @typedef {import('./model.js').GraphNode} GraphNode */
 /** @typedef {import('./time.js').IssueRecord} IssueRecord */
@@ -56,6 +57,7 @@ export function makeSnapshot(specs) {
     type: s.type ?? 'leaf',
     parent: s.parent ? full(s.parent) : null,
     children: specs.filter((c) => c.parent === s.id).map((c) => full(c.id)),
+    closed_dependencies: (s.deps ?? []).filter((d) => !isOpenState(specs.find((x) => x.id === d)?.state ?? 'ready')).length,
   }));
   const edges = specs.flatMap((s) => (s.deps ?? []).map((d) => ({ from: full(s.id), to: full(d) })));
   /** @type {IssueRecord[]} */

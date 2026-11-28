@@ -58,13 +58,30 @@ const TOKENIZED = /^(font|font-size|font-family|padding|margin|gap|row-gap|colum
 /** A length written as a number with a unit, or a font family named in place. */
 const LITERAL = /(?<![\w-])\d+(\.\d+)?(px|em|rem|pt)\b|["']|\b(sans-serif|serif|monospace|system-ui|ui-monospace)\b/;
 
+const STYLESHEETS = ['style.css', 'detail.css', 'levels.css'];
+/** Every `property: value` declaration of the stylesheets, custom properties included. */
+const declarations = STYLESHEETS.flatMap((name) =>
+  [...css(name).matchAll(/(?<![\w-])(-?-?[a-z][a-z0-9-]*)\s*:\s*([^;{}]+)/g)].map(([decl, prop, value]) => ({
+    name,
+    decl: decl.trim(),
+    prop,
+    value,
+  })),
+);
+/** Custom properties, other than the theme's tokens, that a tokenized declaration reads. */
+const TOKENIZED_VARIABLES = new Set(
+  declarations
+    .filter((d) => TOKENIZED.test(d.prop))
+    .flatMap((d) => [...d.value.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))
+    .filter((v) => !(v.slice(2) in THEMES.dark) && !theme.includes(`${v}:`)),
+);
+
 test('test_theme_stylesheets_take_every_font_spacing_and_radius_from_a_token', () => {
-  for (const name of ['style.css', 'detail.css', 'levels.css']) {
-    const literals = [...css(name).matchAll(/(?<![\w-])([a-z-]+)\s*:\s*([^;{}]+)/g)]
-      .filter(([, prop, value]) => TOKENIZED.test(prop) && LITERAL.test(value.replace(/var\([^)]*\)/g, '')))
-      .map(([decl]) => decl.trim());
-    assert.deepEqual(literals, [], name);
-  }
+  const literals = declarations
+    .filter((d) => TOKENIZED.test(d.prop) || TOKENIZED_VARIABLES.has(d.prop))
+    .filter((d) => LITERAL.test(d.value.replace(/var\([^)]*\)/g, '')))
+    .map((d) => `${d.name}: ${d.decl}`);
+  assert.deepEqual(literals, []);
 });
 
 /** The object literal of every `style=${{ … }}` attribute in `source`, nested braces included. @param {string} source */
@@ -81,12 +98,14 @@ function inlineStyles(source) {
 test('test_components_write_no_colour_font_spacing_or_radius_literal_in_inline_styles', () => {
   const dir = new URL('../src/', import.meta.url);
   const key =
-    /\b(color|background\w*|border\w*Color|fill|stroke|font\w*|margin\w*|padding\w*|gap|rowGap|columnGap|border\w*Radius)\s*:\s*(['"])/;
+    /\b(color|background\w*|border\w*Color|fill|stroke|font\w*|margin\w*|padding\w*|gap|rowGap|columnGap|border\w*Radius)\s*:\s*(['"`])/;
+  // A custom property that a tokenized declaration reads, set to a length or a name in place.
+  const variable = new RegExp(`'(${[...TOKENIZED_VARIABLES].join('|') || '(?!)'})'\\s*:\\s*['"\`]`);
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
     const source = readFileSync(new URL(file, dir), 'utf8');
     const styles = inlineStyles(source);
     assert.deepEqual(
-      styles.filter((style) => key.test(style)),
+      styles.filter((style) => key.test(style) || variable.test(style)),
       [],
       file,
     );

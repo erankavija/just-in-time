@@ -4,13 +4,12 @@
 
 import htm from 'htm';
 import { h } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { errorText, loadItems, loadProject, ORIGIN } from '../shared/api.js';
+import { loadItems, loadProject, ORIGIN } from '../shared/api.js';
 import { hierarchyLevels } from '../shared/model.js';
 import { capItems, defaultKind, listsAll, orderKinds } from '../shared/project.js';
 import { CopyButton } from './copy-button.js';
-
 import { Go } from './go.js';
+import { failed, useLoad } from './load.js';
 
 const html = htm.bind(h);
 
@@ -18,17 +17,13 @@ const html = htm.bind(h);
 /** @typedef {Awaited<ReturnType<typeof loadProject>>} Project */
 /** @typedef {import('../shared/project.js').Item} Item */
 
-/** @type {Map<string, Promise<Project>>} */
-const projects = new Map();
-
-/** The configuration reads, fetched once per API origin and page load. @param {string} api */
+/**
+ * The configuration reads, fetched once until the next refresh.
+ * @param {string} api @returns {Project|'error'|null}
+ */
 export function useProject(api) {
-  const [project, setProject] = useState(/** @type {Project|'error'|null} */ (null));
-  useEffect(() => {
-    if (!projects.has(api)) projects.set(api, loadProject(api));
-    projects.get(api)?.then(setProject, () => setProject('error'));
-  }, [api]);
-  return project;
+  const project = useLoad(`project:${api}`, () => loadProject(api));
+  return project === undefined ? null : failed(project) ? 'error' : project;
 }
 
 /** An item row: its address with a copy control, and its text. @param {{item: Item}} props */
@@ -42,16 +37,12 @@ export function ItemRow({ item }) {
 /** @param {{params: Params, update: (p: Partial<Params>) => void, snapshot: import('../shared/api.js').Snapshot}} props */
 export function ProjectView({ params, update, snapshot }) {
   const project = useProject(ORIGIN);
-  const [items, setItems] = useState(/** @type {{count: number, items: Item[]}|'loading'|{error: string}|null} */ (null));
   const kinds = project && project !== 'error' ? orderKinds(project.kinds) : [];
   const tab = params.kind ?? defaultKind(kinds) ?? 'hierarchy';
   const kind = kinds.find((k) => k.name === tab);
   const fetches = kind && (listsAll(kind) || params.q);
-  useEffect(() => {
-    if (!kind || !fetches) return setItems(null);
-    setItems('loading');
-    loadItems(ORIGIN, kind.name, params.q).then(setItems, (e) => setItems({ error: errorText(e) }));
-  }, [kind?.name, params.q, ORIGIN]);
+  const read = useLoad(kind && fetches ? `items:${kind.name}:${params.q}` : null, () => loadItems(ORIGIN, kind?.name ?? '', params.q));
+  const items = kind && fetches ? (read ?? 'loading') : null;
   if (project === null) return html`<div class="message loading">Loading…</div>`;
   if (project === 'error') return html`<div class="message">Could not load the project configuration.</div>`;
   const tabs = [
@@ -66,8 +57,7 @@ export function ProjectView({ params, update, snapshot }) {
   const list = items && typeof items === 'object' && 'items' in items ? capItems(items.items) : null;
   return html`<div class="project detail">
     <nav class="tabs wrap">${tabs.map(
-      ([t, label]) => html`<a key=${t} class=${tab === t ? 'on' : ''}
-      onClick=${() => update({ kind: t, q: '' })}>${label}</a>`,
+      ([t, label]) => html`<${Go} key=${t} class=${tab === t ? 'on' : ''} to=${{ kind: t, q: '' }}>${label}</${Go}>`,
     )}</nav>
     ${
       kind &&
