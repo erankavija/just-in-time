@@ -44,66 +44,6 @@ export const defaultKind = (kinds) => orderKinds(kinds)[0]?.name ?? null;
 export const listsAll = (kind) => kind?.scope === 'project';
 
 /**
- * The item an engine address names, with an alias resolved to its kind; null
- * for anything else, the engine's two-segment sugar included.
- * @param {ItemKind[]} kinds
- * @param {string} address
- * @returns {{kind: string, scope: string, selfId: string}|null}
- */
-export function parseAddress(kinds, address) {
-  const issue = address.match(/^@\/issue\/([^/]+)\/([^/]+)\/(.+)$/);
-  const project = address.match(/^@[^/]*\/([^/]+)\/(.+)$/);
-  const [scope, name, selfId] = issue ? issue.slice(1) : project ? ['@', ...project.slice(1)] : [];
-  const kind = kinds.find((k) => k.name === name || k.aliases.includes(name ?? ''));
-  return kind && scope && selfId ? { kind: kind.name, scope, selfId } : null;
-}
-
-/** Same scope; issue short ids match on a prefix either way. @param {string} a @param {string} b */
-const sameScope = (a, b) => a === b || (a !== '@' && b !== '@' && (a.startsWith(b) || b.startsWith(a)));
-
-/**
- * Issues carrying a label `<ns>:<address>` where `<ns>` is one of the item's
- * kind's link namespaces and the address names the item, in short-id order,
- * each with the namespaces it links through.
- * @param {import('./api.js').Snapshot} snapshot
- * @param {ItemKind[]} kinds
- * @param {Item} item
- */
-export function linkingIssues(snapshot, kinds, item) {
-  const namespaces = new Set(kinds.find((k) => k.name === item.kind)?.link_namespaces ?? []);
-  const via = (/** @type {string} */ label) => {
-    const at = label.indexOf(':');
-    const ns = label.slice(0, at);
-    const target = at > 0 && namespaces.has(ns) ? parseAddress(kinds, label.slice(at + 1)) : null;
-    return target && target.kind === item.kind && target.selfId === item.self_id && sameScope(target.scope, item.scope) ? [ns] : [];
-  };
-  return snapshot.graph.nodes
-    .map((node) => ({ node, via: [...new Set(node.labels.flatMap(via))] }))
-    .filter((link) => link.via.length > 0)
-    .sort((a, b) => a.node.short_id.localeCompare(b.node.short_id));
-}
-
-/** Last path segment. @param {string|null} path */
-const basename = (path) => (path ?? '').split('/').pop() ?? '';
-
-/**
- * The gate an item declares: the item's kind reads the gate registry
- * (`gates.toml`, where `@/charter/D-2` declares gates) and the self-id is a gate key.
- * @param {GateDefinition[]} gates
- * @param {ItemKind[]} kinds
- * @param {Item} item
- */
-export function gateFor(gates, kinds, item) {
-  const kind = kinds.find((k) => k.name === item.kind);
-  return kind?.scope === 'project' && basename(kind.source) === 'gates.toml'
-    ? (gates.find((g) => g.key === item.self_id) ?? null)
-    : null;
-}
-
-/** Issues whose required gates include `key`. @param {import('./api.js').Snapshot} snapshot @param {string} key */
-export const requiredBy = (snapshot, key) => snapshot.issues.filter((r) => (r.gates_required ?? []).includes(key));
-
-/**
  * Declared type levels, outermost first, with each level's types in name order.
  * @param {import('./model.js').Hierarchy} hierarchy
  */

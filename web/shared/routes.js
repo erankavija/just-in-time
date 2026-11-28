@@ -23,3 +23,24 @@ export const cardRoute = {
   /** A frame's collapse removes its key and those of the frames it holds. @param {Set<string>} keys @param {Set<string>} expanded @returns {Partial<Params>} */
   collapse: (keys, expanded) => ({ expanded: new Set([...expanded].filter((k) => !keys.has(k))) }),
 };
+
+/**
+ * The view a resolved reference opens; null for one that opens no view (an
+ * anchor or an external URL).
+ * @param {import('./api.js').Destination} to
+ * @returns {Partial<import('./params.js').Params>|null}
+ */
+export function destinationRoute(to) {
+  switch (to.kind) {
+    case 'issue':
+      return { view: 'issue', id: to.id, sel: null, path: null, frag: '' };
+    case 'item':
+      return { view: 'item', id: to.address, path: null, frag: '' };
+    case 'document':
+      return { view: 'doc', id: to.issue, path: to.path, frag: to.fragment, sel: null };
+    case 'file':
+      return { view: 'file', id: null, path: to.path, frag: to.fragment, sel: null };
+    default:
+      return null;
+  }
+}

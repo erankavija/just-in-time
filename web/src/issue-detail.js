@@ -59,7 +59,7 @@ export function IssueDetail({ detail, update, params }) {
     <div class="mono muted">${detail.type ?? ''} <${CopyButton} text=${r.short_id} /></div>
     <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${r.title}</div>
     <div class="status">${[r.state, r.assignee ?? 'unassigned', r.priority].join(' · ')}</div>
-    <${LinkContext.Provider} value=${links && { ...links, issueId: r.short_id }}><${Markdown} source=${r.description} /><//>
+    <${LinkContext.Provider} value=${links && { ...links, issue: r.id, document: null }}><${Markdown} source=${r.description} /><//>
     ${(r.documents ?? []).length > 0 && html`<h4>Documents · ${r.documents?.length}</h4><${DocList} groups=${[{ rec: r, docs: r.documents ?? [] }]} params=${params} update=${update}
       open=${(/** @type {string} */ _, /** @type {string} */ path) => update({ view: 'doc', id: r.short_id, path, frag: '' })} />`}
     ${list({ title: 'Depends on', items: detail.dependsOn })}

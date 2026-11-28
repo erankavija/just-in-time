@@ -29,6 +29,9 @@ test('test_toSnapshot_merges_loaded_graph_parts_by_id_and_joins_records_so_an_ar
   assert.equal(snapshot.byId.size, store.graph.nodes.length);
   assert.equal(snapshot.graph.edges.length, store.graph.edges.length);
   assert.equal(snapshot.records.get(fullId('epic'))?.state, 'archived');
+  const slim = { count: 1, issues: [], nodes: [{ id: fullId('a'), label: 'renamed' }] };
+  const merged = toSnapshot(base, { graphs: [store.graph], lists: [slim] }).byId.get(fullId('a'));
+  assert.deepEqual([merged?.label, merged?.parent], ['renamed', fullId('epic')], 'a slim node keeps the fuller fields');
   const view = prepareContainer(snapshot, { ...readParams('?view=container'), id: fullId('epic') }, { width: 1400, height: 800 });
   assert.equal(view?.tab, 'artifacts');
   assert.equal(view?.overview?.rec.state, 'archived');

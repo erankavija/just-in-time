@@ -238,27 +238,34 @@ test('test_Markdown_shows_the_tex_source_until_katex_has_loaded', async () => {
   assert.ok(html.includes('costs $5 and $10.') && !html.includes('katex'));
 });
 
-test('test_Markdown_links_resolve_through_the_link_context_and_render_code_inside_link_text', async () => {
-  const { LinkContext, Markdown } = await import('../src/markdown-view.js');
-  const env = { base: 'd/aa-x/', issueId: 'aa000000', documents: new Map([['d/aa-x/plan.md', ['aa000000']]]), go: noop,
-    href: (/** @type {any} */ c) => `?view=${c.view}&path=${c.path}` };
-  const source = '[`plan.md`](plan.md) [code](../../src/a.rs#L4) [up](../../../x) [web](https://example.org)';
-  const html = renderToString(h(LinkContext.Provider, { value: env }, h(Markdown, { source })));
-  assert.ok(html.includes('href="?view=doc&amp;path=d/aa-x/plan.md"><code>plan.md</code></a>'), html);
-  assert.ok(html.includes('href="?view=file&amp;path=src/a.rs"'));
+test('test_MarkdownBody_links_each_reference_where_the_resolution_says_and_marks_the_unresolvable', async () => {
+  const { LinkContext, MarkdownBody } = await import('../src/markdown-view.js');
+  const { parseMarkdown } = await import('../shared/markdown.js');
+  const env = { issue: null, document: null, api: '', go: noop, href: (/** @type {any} */ c) => `?view=${c.view}&id=${c.id}&path=${c.path}` };
+  const blocks = parseMarkdown('[`plan.md`](plan.md) [code](src/a.rs) [up](../x) [web](https://example.org) as @/charter/D-11; `@/issue/ab12cd34` too.');
+  /** @type {import('../shared/api.js').Resolution} */
+  const resolved = {
+    links: {
+      'plan.md': { kind: 'document', issue: 'aa000000', path: 'd/plan.md', fragment: '' },
+      'src/a.rs': { kind: 'file', path: 'src/a.rs', fragment: '' },
+      '../x': null,
+      'https://example.org': { kind: 'external', href: 'https://example.org' },
+    },
+    addresses: {
+      '@/charter/D-11;': { address: '@/charter/D-11', destination: { kind: 'item', address: '@/charter/D-11' } },
+      '@/issue/ab12cd34': { address: '@/issue/ab12cd34', destination: { kind: 'issue', id: 'ab12cd34' } },
+    },
+    labels: {},
+  };
+  const html = renderToString(h(LinkContext.Provider, { value: env }, h(MarkdownBody, { blocks, resolved })));
+  assert.ok(html.includes('href="?view=doc&amp;id=aa000000&amp;path=d/plan.md"><code>plan.md</code></a>'), html);
+  assert.ok(html.includes('href="?view=file&amp;id=null&amp;path=src/a.rs"'));
   assert.ok(html.includes('class="mdlink unresolved"'));
   assert.equal(count(html, /target="_blank"/g), 1);
-});
-
-test('test_addresses_and_link_labels_render_as_links_inside_a_link_context', async () => {
-  const { LinkContext, Markdown } = await import('../src/markdown-view.js');
-  const { LabelChips } = await import('../src/labels-view.js');
-  const env = { base: '', issueId: null, documents: new Map(), api: '', go: noop, href: (/** @type {any} */ c) => `?view=${c.view}&id=${c.id}` };
-  const md = renderToString(h(LinkContext.Provider, { value: env }, h(Markdown, { source: 'as @/charter/D-11 requires; `@/issue/ab12cd34` too.' })));
-  assert.ok(md.includes('href="?view=item&amp;id=@/charter/D-11">@/charter/D-11</a> requires'), md);
-  assert.ok(md.includes('href="?view=issue&amp;id=ab12cd34"><code>@/issue/ab12cd34</code></a>'));
-  const chips = renderToString(h(LinkContext.Provider, { value: env }, h(LabelChips, { labels: ['per:@/charter/D-11'] })));
-  assert.ok(!chips.includes('<a'), 'without the item-kind configuration no namespace links');
+  assert.ok(html.includes('href="?view=item&amp;id=@/charter/D-11&amp;path=null">@/charter/D-11</a>;'), 'the trailing ; stays outside');
+  assert.ok(html.includes('href="?view=issue&amp;id=ab12cd34&amp;path=null"><code>@/issue/ab12cd34</code></a>'));
+  const pending = renderToString(h(LinkContext.Provider, { value: env }, h(MarkdownBody, { blocks })));
+  assert.ok(!pending.includes('<a '), 'nothing links before the server answers');
 });
 
 test('test_FeedFilters_offers_reset_exactly_when_a_filter_or_the_depth_differs_and_reset_clears_them', () => {

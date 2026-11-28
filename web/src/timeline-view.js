@@ -12,6 +12,13 @@ import { TypeChip } from './legend-view.js';
 
 const html = htm.bind(h);
 
+/** Percent of the axis past which a tick's label hangs left of its line. */
+const END_TICK = 90;
+/** A mark's width, px, as the stylesheet draws it. */
+const MARK = 3;
+/** A mark's left edge at `p` percent of the track, the mark's width kept inside it. @param {number} p */
+const markLeft = (p) => `calc(${p}% - ${(p * MARK) / 100}px)`;
+
 /** @typedef {import('../shared/timeline.js').TimelineView} TimelineView */
 /** @typedef {import('../shared/time.js').Lane} Lane */
 /** @typedef {import('../shared/params.js').Params} Params */
@@ -39,7 +46,7 @@ export function TimelineView({ view, update }) {
         ${l.days.length > 0 && html`<div class=${`span${l.open ? ' open' : ''}`}
           style=${{ left: `${pct(l.first, view.range)}%`, width: `${(l.open ? 100 : pct(l.last, view.range)) - pct(l.first, view.range)}%` }} />`}
         ${l.days.map((d) => html`<div class="mark" key=${d.day}
-          style=${{ left: `${pct(d.day, view.range)}%`, height: `${markHeight(d.count)}px` }} title=${`${d.count} closed`} />`)}
+          style=${{ left: markLeft(pct(d.day, view.range)), height: `${markHeight(d.count)}px` }} title=${`${d.count} closed`} />`)}
         ${l.open > 0 && html`<div class="openmark" title=${`${l.open} open`} />`}
       </div>
     </div>`;
@@ -94,6 +101,8 @@ export function TimelineView({ view, update }) {
 /** @param {{ticks: TimelineView['rangeTicks']}} props */
 function Axis({ ticks }) {
   return html`<div class="axis">${ticks.map(
-    (t) => html`<span class="tick" key=${t.at} style=${{ left: `${t.pct}%` }}>${t.label}</span>`,
+    // A tick near the end hangs its label to the left of its line, inside the axis.
+    (t) => html`<span class=${`tick${t.pct > END_TICK ? ' end' : ''}`} key=${t.at}
+      style=${t.pct > END_TICK ? { right: `${100 - t.pct}%` } : { left: `${t.pct}%` }}>${t.label}</span>`,
   )}</div>`;
 }

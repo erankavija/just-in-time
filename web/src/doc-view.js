@@ -9,7 +9,6 @@ import htm from 'htm';
 import { findIssue } from '../shared/container.js';
 import { failure } from '../shared/api.js';
 import { decodeText, docAddress, pickRenderer, rawUrl, repoRawUrl } from '../shared/documents.js';
-import { folderOf } from '../shared/links.js';
 import { CopyButton } from './copy-button.js';
 import { LinkContext } from './markdown-view.js';
 import { RENDERERS } from './renderers.js';
@@ -69,7 +68,7 @@ export function DocView({ snapshot, params, update }) {
     ${params.frag && loaded && !accepted && html`<div class="notice">This file has no part #${params.frag}; showing it from the top.</div>`}
     ${body?.url === url && body.error === 'not found' ? html`<div class="notice">Not found: <span class="mono">${doc.path}</span></div>`
       : body?.url === url && body.error ? html`<div class="notice">Could not load the file: ${body.error}</div>`
-      : loaded ? html`<${LinkContext.Provider} value=${links && { ...links, base: folderOf(doc.path), issueId: issue?.short_id ?? null, select }}>
+      : loaded ? html`<${LinkContext.Provider} value=${links && { ...links, document: doc.path, issue: issue?.id ?? null, select }}>
         <${Body} text=${text} url=${url} fragment=${accepted ? params.frag : ''} select=${select} /><//>`
       : html`<div class="muted">Loading…</div>`}
   </div>`;

@@ -5,13 +5,12 @@
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
-import { ApiError, errorText, loadItems, loadWhole, showItem, toSnapshot } from '../shared/api.js';
-import { capItems, gateFor, linkingIssues, requiredBy } from '../shared/project.js';
+import { ApiError, errorText, loadItems, showItem } from '../shared/api.js';
+import { capItems } from '../shared/project.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
 import { Markdown } from './markdown-view.js';
 import { LabelChips } from './labels-view.js';
-import { failed, useLoad } from './load.js';
 import { ItemRow, useProject } from './project-view.js';
 
 const html = htm.bind(h);
@@ -27,10 +26,9 @@ const IssueLink = ({ issue, update, children }) => html`<a class="mono link" hre
     update(cardRoute.dependency(issue));
   }}>${children ?? issue.short_id}</a>`;
 
-/** @param {{params: Params, update: Update, snapshot: import('../shared/api.js').Snapshot}} props */
-export function ItemView({ params, update, snapshot }) {
+/** @param {{params: Params, update: Update}} props */
+export function ItemView({ params, update }) {
   const project = useProject(params.api);
-  const whole = useLoad(`whole ${params.api}`, () => loadWhole(params.api));
   const [shown, setShown] = useState(/** @type {Awaited<ReturnType<typeof showItem>>|{error: string, status: number}|null} */ (null));
   useEffect(() => {
     setShown(null);
@@ -39,16 +37,14 @@ export function ItemView({ params, update, snapshot }) {
   if (!params.id) return html`<div class="message">No item.</div>`;
   if (shown && 'error' in shown) return html`<div class="message">${shown.status === 400 ? 'Not an item address' : 'No item'}: <span class="mono">${params.id}</span>
     <div class="muted">${shown.error}</div></div>`;
-  if (!shown || !project || !whole) return html`<div class="message loading">Loading…</div>`;
-  if (failed(whole)) return html`<div class="message">Failed to load: ${whole.error}</div>`;
-  const all = toSnapshot({ ...snapshot, graph: whole.graph }, { lists: [whole.list] });
+  if (!shown || !project) return html`<div class="message loading">Loading…</div>`;
   const { item } = shown;
   const kinds = project === 'error' ? [] : project.kinds;
   const kind = kinds.find((k) => k.name === item.kind);
-  const gate = project === 'error' ? null : gateFor(project.gates, kinds, item);
-  const links = linkingIssues(all, kinds, item);
+  const { gate } = shown;
+  const links = shown.linked_from;
   const linked = capItems(links);
-  const owner = item.scope === '@' ? null : [...all.byId.values()].find((n) => n.short_id.startsWith(item.scope));
+  const owner = shown.issue_full_id && shown.issue_short_id ? { id: shown.issue_full_id, short_id: shown.issue_short_id } : null;
   return html`<div class="issue-page detail">
     <div class="tools muted"><a class="link" href=${`?view=project&kind=${item.kind}`} onClick=${(/** @type {Event} */ e) => {
       e.preventDefault();
@@ -67,7 +63,7 @@ export function ItemView({ params, update, snapshot }) {
       ${gate.checker?.command && html`<pre class="gate-out">${gate.checker.command}</pre>`}
       ${gate.checker?.timeout_seconds && html`<div class="dep muted">timeout ${gate.checker.timeout_seconds} s</div>`}
       ${gate.description && gate.description !== item.text && html`<${Markdown} source=${gate.description} />`}
-      <div class="dep muted">required by ${requiredBy(all, gate.key).length} issues</div>`}
+      <div class="dep muted">required by ${shown.required_by ?? 0} issues</div>`}
     <h4>Linked from · ${links.length}</h4>
     ${links.length === 0 && html`<div class="dep muted">No issue links to this item through ${kind?.link_namespaces.join(', ') || 'a namespace'}.</div>`}
     ${linked.shown.map(({ node, via }) => html`<div key=${node.id} class="dep">

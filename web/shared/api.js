@@ -82,9 +82,11 @@ export function loadItems(origin, kind, q) {
 }
 
 /**
- * The item an engine address resolves to.
+ * The item an engine address resolves to, with the issues linking it and,
+ * for an item of the gate registry, its gate and how many issues require it.
  * @param {string} origin @param {string} address
- * @returns {Promise<{item: import('./project.js').Item, issue_full_id: string|null, issue_title: string|null}>}
+ * @returns {Promise<{item: import('./project.js').Item, issue_full_id: string|null, issue_short_id: string|null, issue_title: string|null,
+ *   linked_from: {node: GraphNode, via: string[]}[], gate: import('./project.js').GateDefinition|null, required_by: number|null}>}
  */
 export const showItem = (origin, address) => getJson(`${origin}/api/items/show?${new URLSearchParams({ id: address })}`);
 
@@ -118,11 +120,11 @@ export const loadIssue = (origin, id) => getJson(`${origin}/api/issues/${encodeU
 /** One issue with its ancestors, dependencies, and dependents. @param {string} origin @param {string} id @returns {Promise<GraphData>} */
 export const loadAround = (origin, id) => getJson(`${origin}/api/graph?${new URLSearchParams({ scope: 'around', id })}`);
 
-/** The records of an issue's containment subtree, without descriptions. @param {string} origin @param {string} id @returns {Promise<IssueList>} */
-export const loadUnder = (origin, id) => getJson(`${origin}/api/issues?${new URLSearchParams({ under: id, brief: 'true' })}`);
+/** The records of an issue's containment subtree. @param {string} origin @param {string} id @returns {Promise<IssueList>} */
+export const loadUnder = (origin, id) => getJson(`${origin}/api/issues?${new URLSearchParams({ under: id })}`);
 
 /**
- * The records first completed in `[from, to)`, without descriptions.
+ * The records first completed in `[from, to)`, brief: what places each in time.
  * @param {string} origin @param {number} from @param {number} to
  * @returns {Promise<IssueList>}
  */
@@ -133,26 +135,43 @@ export const loadClosed = (origin, from, to) =>
 export const loadCompletions = (origin) => getJson(`${origin}/api/completions`);
 
 /**
- * The whole graph and every visible record, for the item page's linking
- * issues and gate use until the server resolves them.
- * @param {string} origin
- * @returns {Promise<{graph: GraphData, list: IssueList}>}
+ * @typedef {{kind: 'issue', id: string} | {kind: 'item', address: string}
+ *   | {kind: 'document', issue: string, path: string, fragment: string} | {kind: 'file', path: string, fragment: string}
+ *   | {kind: 'external', href: string} | {kind: 'anchor', fragment: string}} Destination
+ * @typedef {{links: Record<string, Destination|null>, addresses: Record<string, {address: string, destination: Destination}|null>,
+ *   labels: Record<string, Destination|null>}} Resolution
  */
-export const loadWhole = async (origin) => {
-  const [graph, list] = await Promise.all([getJson(`${origin}/api/graph`), getJson(`${origin}/api/issues`)]);
-  return { graph, list };
-};
+
+/**
+ * Where references written in an issue's description, or in a document (a
+ * repository path), lead: link destinations, prose `@`-tokens, and labels.
+ * @param {string} origin
+ * @param {{issue?: string|null, document?: string|null, links?: string[], addresses?: string[], labels?: string[]}} asked
+ * @returns {Promise<Resolution>}
+ */
+export function loadResolution(origin, { issue, document, links = [], addresses = [], labels = [] }) {
+  const query = new URLSearchParams();
+  if (issue) query.set('issue', issue);
+  if (document) query.set('document', document);
+  for (const [key, values] of /** @type {const} */ ([['link', links], ['address', addresses], ['label', labels]])) {
+    for (const value of values) query.append(key, value);
+  }
+  return getJson(`${origin}/api/resolve?${query}`);
+}
 
 /**
  * The base composed with what a view loaded: graph parts merge by node id,
- * and records join them.
+ * field by field, and records join them.
  * @param {Base & {total?: number}} base
  * @param {{graphs?: GraphData[], lists?: IssueList[], records?: IssueRecord[]}} loaded
  * @returns {Snapshot}
  */
 export function toSnapshot(base, { graphs = [], lists = [], records = [] } = {}) {
   const parts = [base.graph, ...graphs, ...lists.map((l) => ({ count: l.nodes.length, nodes: l.nodes, edges: [] }))];
-  const byId = new Map(parts.flatMap((g) => g.nodes).map((n) => [n.id, n]));
+  // Field by field, later parts winning: a brief list's slim node keeps what a fuller read said.
+  /** @type {Map<string, GraphNode>} */
+  const byId = new Map();
+  for (const n of parts.flatMap((g) => g.nodes)) byId.set(n.id, { ...byId.get(n.id), ...n });
   const edges = [...new Map(parts.flatMap((g) => g.edges).map((e) => [`${e.from} ${e.to}`, e])).values()];
   const issues = [...new Map([...lists.flatMap((l) => l.issues), ...records].map((r) => [r.id, r])).values()];
   return {

@@ -7,7 +7,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import htm from 'htm';
 import { loadAround, loadBase, loadClosed, loadCompletions, loadIssue, loadUnder, toSnapshot } from '../shared/api.js';
 import { prepareContainer } from '../shared/container.js';
-import { documentIndex } from '../shared/links.js';
 import { measureTitles } from '../shared/measure.js';
 import { chipLabel, frameKeys, graphArea, levelName, prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
@@ -87,7 +86,6 @@ function App() {
     return complete && baseData ? toSnapshot(baseData, { graphs: a ? [a] : [], lists: l ? [l] : [], records: r ? [r] : [] }) : null;
   }, [complete, base, record, around, list]);
   const shell = useMemo(() => (baseData ? toSnapshot(baseData) : null), [base]);
-  const documents = useMemo(() => (snapshot ? documentIndex(snapshot) : new Map()), [snapshot]);
   if (problem) return html`<div class="message">Failed to load: ${problem.error}</div>`;
   if (!shell) return html`<div class="message">Loading…</div>`;
   const ready = size.width > 0 && snapshot !== null;
@@ -114,7 +112,7 @@ function App() {
         </div>
         <${BarMenu} count=${shell.total} refresh=${refresh} />
       </div>
-      <${LinkContext.Provider} value=${{ base: '', issueId: null, documents, api: params.api, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) }}>
+      <${LinkContext.Provider} value=${{ issue: null, document: null, api: params.api, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) }}>
       <div class="canvas" ref=${canvas}>
         ${!snapshot && html`<div class="message">Loading…</div>`}
         ${graph && html`<div class="view"><${GraphView} view=${graph} params=${params} update=${update} /></div>`}
@@ -123,7 +121,7 @@ function App() {
         ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} params=${params} snapshot=${snapshot} /></div>`}
         ${snapshot && params.view === 'feed' && html`<div class="view"><${FeedView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
         ${snapshot && params.view === 'project' && html`<div class="view"><${ProjectView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
-        ${snapshot && params.view === 'item' && html`<div class="view"><${ItemView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
+        ${snapshot && params.view === 'item' && html`<div class="view"><${ItemView} params=${params} update=${update} /></div>`}
         ${snapshot && (params.view === 'doc' || params.view === 'file') && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'container' && ready && !container && html`<div class="message">No issue ${params.id ?? ''}.</div>`}
       </div>

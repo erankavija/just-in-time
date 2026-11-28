@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addressPath,
   decodeText,
   artifactsUnder,
   docAddress,
@@ -49,10 +48,9 @@ test('test_fragment_parsers_accept_only_their_forms', () => {
   assert.equal(slugify('Success Criteria: v1.0!'), 'success-criteria-v10');
 });
 
-test('test_docAddress_cuts_owned_paths_below_the_issue_directory_and_keeps_linked_paths', () => {
-  const owned = { path: '.jit/docs/abcd1234-slug/results/curve.csv', origin: 'owned' };
-  const linked = { path: 'dev/design/plan.md', origin: 'external' };
-  assert.equal(addressPath('abcd1234', owned), 'results/curve.csv');
+test('test_docAddress_uses_the_listed_address_path', () => {
+  const owned = { path: '.jit/docs/abcd1234-slug/results/curve.csv', origin: 'owned', address_path: 'results/curve.csv' };
+  const linked = { path: 'dev/design/plan.md', origin: 'external', address_path: 'dev/design/plan.md' };
   assert.equal(docAddress('abcd1234', owned, 'row-6'), 'abcd1234/doc/results/curve.csv#row-6');
   assert.equal(docAddress('abcd1234', linked), 'abcd1234/doc/dev/design/plan.md');
   assert.equal(rawUrl('', 'abcd1234', owned.path), '/api/issues/abcd1234/documents/.jit%2Fdocs%2Fabcd1234-slug%2Fresults%2Fcurve.csv/raw');

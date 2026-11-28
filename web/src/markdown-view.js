@@ -7,8 +7,10 @@ import { createContext, h } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { slugify } from '../shared/documents.js';
-import { resolveLink } from '../shared/links.js';
-import { hasMath, parseMarkdown } from '../shared/markdown.js';
+import { loadResolution } from '../shared/api.js';
+import { hasMath, parseMarkdown, references } from '../shared/markdown.js';
+import { destinationRoute } from '../shared/routes.js';
+import { loaded, useLoad } from './load.js';
 
 const html = htm.bind(h);
 
@@ -42,34 +44,18 @@ function math(s) {
 }
 
 /**
- * @typedef {object} LinkEnv  Where a markdown link leads and how the viewer goes there.
- * @property {string} base  The holding document's folder; empty for a description.
- * @property {string|null} issueId  Short id of the holding issue, preferred for a listed document.
- * @property {Map<string, string[]>} documents  `documentIndex` of the snapshot.
+ * @typedef {object} LinkEnv  Where references in markdown are written and how the viewer follows them.
+ * @property {string|null} issue  The holding issue's id, preferred among the issues listing a document.
+ * @property {string|null} document  The holding document's repository path; null for a description.
  * @property {(change: Partial<import('../shared/params.js').Params>) => void} go
  * @property {(change: Partial<import('../shared/params.js').Params>) => string} href
  * @property {(frag: string) => void} [select]  Selects a fragment of the holding document.
- * @property {string} api  API origin, for the item-kind configuration labels link through.
+ * @property {string} api  API origin, whose server resolves the references.
  */
 /** Links in markdown resolve through this; without it they open their raw href in a new tab. */
 export const LinkContext = createContext(/** @type {LinkEnv|null} */ (null));
-
-/** @param {{span: Extract<Span, {type: 'link'}>}} props */
-function MdLink({ span }) {
-  const env = useContext(LinkContext);
-  const text = inline(span.spans, true);
-  const t = env ? resolveLink(span.href, env) : /** @type {const} */ ({ kind: 'external', href: span.href });
-  if (t.kind === 'external') return html`<a class="mdlink" href=${t.href} target="_blank" rel="noopener noreferrer">${text}</a>`;
-  if (t.kind === 'unresolvable' || !env) return html`<span class="mdlink unresolved" title=${`Unresolvable link: ${span.href}`}>${text}</span>`;
-  const change = t.kind === 'anchor' ? null
-    : t.kind === 'item' ? { view: /** @type {const} */ ('item'), id: t.address, path: null, frag: '' }
-    : { view: /** @type {'doc'|'file'} */ (t.kind), id: t.kind === 'doc' ? t.issueId : null, path: t.path, frag: t.frag, sel: null };
-  const click = follow(() => {
-    if (change) env.go(change);
-    else if (t.kind === 'anchor') env.select ? env.select(t.frag) : document.getElementById(t.frag)?.scrollIntoView({ block: 'start' });
-  });
-  return html`<a class="mdlink" href=${change ? env.href(change) : `#${t.kind === 'anchor' ? t.frag : ''}`} onClick=${click}>${text}</a>`;
-}
+/** Where the references of the markdown being rendered lead, once the server has answered. */
+const Resolved = createContext(/** @type {import('../shared/api.js').Resolution|undefined} */ (undefined));
 
 /** A click handler that runs `go` in place and leaves modified clicks to the browser. @param {() => void} go */
 const follow = (go) => (/** @type {MouseEvent} */ e) => {
@@ -79,22 +65,45 @@ const follow = (go) => (/** @type {MouseEvent} */ e) => {
 };
 
 /**
- * A link to an item address's page, or to the issue for `@/issue/<short-id>`;
- * its children as they are without a link context.
- * @param {{route: {view: 'issue'|'item', id: string}, children?: any}} props
+ * A link to where a reference leads; its children as they are without a link context.
+ * @param {{to: import('../shared/api.js').Destination, children?: any}} props
  */
-export function AddressLink({ route, children }) {
+export function DestinationLink({ to, children }) {
   const env = useContext(LinkContext);
+  if (to.kind === 'external') return html`<a class="mdlink" href=${to.href} target="_blank" rel="noopener noreferrer">${children}</a>`;
   if (!env) return children;
-  const change = { view: route.view, id: route.id, sel: null, path: null, frag: '' };
-  return html`<a class="mdlink" href=${env.href(change)} onClick=${follow(() => env.go(change))}>${children}</a>`;
+  const change = destinationRoute(to);
+  const go = () => {
+    if (change) env.go(change);
+    else if (to.kind === 'anchor') env.select ? env.select(to.fragment) : document.getElementById(to.fragment)?.scrollIntoView({ block: 'start' });
+  };
+  return html`<a class="mdlink" href=${change ? env.href(change) : `#${to.kind === 'anchor' ? to.fragment : ''}`} onClick=${follow(go)}>${children}</a>`;
+}
+
+/** @param {{span: Extract<Span, {type: 'link'}>}} props */
+function MdLink({ span }) {
+  const env = useContext(LinkContext);
+  const resolved = useContext(Resolved);
+  const text = inline(span.spans, true);
+  if (!env) return html`<a class="mdlink" href=${span.href} target="_blank" rel="noopener noreferrer">${text}</a>`;
+  const to = resolved?.links[span.href];
+  if (to) return h(DestinationLink, { to }, text);
+  return html`<span class=${`mdlink${to === null ? ' unresolved' : ''}`} title=${to === null ? `Unresolvable link: ${span.href}` : undefined}>${text}</span>`;
+}
+
+/** An `@`-token: the address the server found at its start, linked, then the rest. @param {{span: Extract<Span, {type: 'address'}>}} props */
+function Address({ span }) {
+  const found = useContext(Resolved)?.addresses[span.text];
+  const wrap = (/** @type {string} */ t) => (span.code ? html`<code>${t}</code>` : t);
+  if (!found) return wrap(span.text);
+  return html`${h(DestinationLink, { to: found.destination }, wrap(found.address))}${span.text.slice(found.address.length)}`;
 }
 
 /** @param {Span[]} spans @param {boolean} [inLink]  Inside link text, where an address stays unlinked. @returns {any[]} */
 const inline = (spans, inLink = false) =>
   spans.map((s) =>
     s.type === 'address'
-      ? ((body) => (inLink ? body : h(AddressLink, { route: s.route }, body)))(s.code ? html`<code>${s.text}</code>` : s.text)
+      ? inLink ? (s.code ? html`<code>${s.text}</code>` : s.text) : h(Address, { span: s })
       : s.type === 'math'
       ? math(s)
       : s.type === 'code'
@@ -131,13 +140,25 @@ function block(b) {
   }
 }
 
+/**
+ * Markdown blocks with their references resolved as `resolved` says; a
+ * reference not yet resolved shows as text.
+ * @param {{blocks: Block[], resolved?: import('../shared/api.js').Resolution}} props
+ */
+export const MarkdownBody = ({ blocks, resolved }) =>
+  html`<${Resolved.Provider} value=${resolved}><div class="md">${blocks.map(block)}</div><//>`;
+
 /** @param {{source: string}} props */
 export function Markdown({ source }) {
+  const env = useContext(LinkContext);
   const blocks = parseMarkdown(source);
   const needs = !katex && hasMath(blocks);
   const [, setLoaded] = useState(false);
   useEffect(() => {
     if (needs) loadKatex().then(() => setLoaded(true), () => {});
   }, [needs]);
-  return html`<div class="md">${blocks.map(block)}</div>`;
+  const refs = references(blocks);
+  const asked = env && (refs.links.length || refs.addresses.length) ? { issue: env.issue, document: env.document, ...refs } : null;
+  const resolved = useLoad(asked && `resolve ${env?.api} ${JSON.stringify(asked)}`, () => loadResolution(env?.api ?? '', asked ?? {}));
+  return h(MarkdownBody, { blocks, resolved: loaded(resolved) });
 }

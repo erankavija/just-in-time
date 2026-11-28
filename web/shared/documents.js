@@ -6,6 +6,7 @@
  * @typedef {object} DocumentEntry  One entry of an issue record's `documents`.
  * @property {string} path  Repository-relative path.
  * @property {'owned'|'external'|string} [origin]
+ * @property {string} [address_path]  The path in the document's address: below the issue's directory when owned.
  * @property {string|null} [label]
  * @property {string|null} [doc_type]
  * @property {string|null} [format]
@@ -64,24 +65,9 @@ export function decodeText(type, bytes) {
   }
 }
 
-/**
- * The document's path in its address: below the issue's document directory
- * for an owned file, the linked path otherwise. The API does not report the
- * directory, so an owned path is cut after the segment that starts with the
- * issue's short id (the store's `docs/<short-id>[-slug]/` layout).
- * @param {string} shortId
- * @param {DocumentEntry} doc
- */
-export function addressPath(shortId, doc) {
-  if (doc.origin !== 'owned') return doc.path;
-  const segments = doc.path.split('/');
-  const dir = segments.findIndex((s) => s.startsWith(shortId));
-  return dir === -1 ? doc.path : segments.slice(dir + 1).join('/');
-}
-
-/** `<short-id>/doc/<path>[#fragment]`. @param {string} shortId @param {DocumentEntry} doc @param {string} [fragment] */
+/** `<short-id>/doc/<path>[#fragment]`, the path as the listing addresses it. @param {string} shortId @param {DocumentEntry} doc @param {string} [fragment] */
 export const docAddress = (shortId, doc, fragment) =>
-  `${shortId}/doc/${addressPath(shortId, doc)}${fragment ? `#${fragment}` : ''}`;
+  `${shortId}/doc/${doc.address_path ?? doc.path}${fragment ? `#${fragment}` : ''}`;
 
 /** Issue-scoped raw read; the path is one percent-encoded segment. @param {string} api @param {string} id @param {string} path */
 export const rawUrl = (api, id, path) => `${api}/api/issues/${id}/documents/${encodeURIComponent(path)}/raw`;
