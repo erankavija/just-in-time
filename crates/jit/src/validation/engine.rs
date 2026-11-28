@@ -12,16 +12,7 @@ use thiserror::Error;
 
 use crate::declarations::rules::{Rule, Severity};
 
-/// Factory closure that constructs a custom-keyword [`Keyword`] validator.
-///
-/// This mirrors the signature accepted by
-/// [`jsonschema::ValidationOptions::with_keyword`]: given the parent schema
-/// object, the keyword's own schema value, and its [`Location`], it returns a
-/// boxed [`Keyword`] implementation (or a [`ValidationError`] if the keyword's
-/// schema is itself malformed). Stored behind an [`Arc`] so the same factory can
-/// be re-applied every time a schema is (re)compiled for a fresh validator.
-///
-/// Used to register `x-jit-*` custom keywords on a [`SchemaEngine`] via
+/// Factory for custom [`Keyword`] validators registered with
 /// [`SchemaEngine::with_keyword`].
 pub type KeywordFactory = dyn for<'a> Fn(
         &'a serde_json::Map<String, serde_json::Value>,
@@ -31,8 +22,6 @@ pub type KeywordFactory = dyn for<'a> Fn(
     + Send
     + Sync;
 
-/// A single validation failure, ready to surface to a user or machine.
-///
 /// One [`Finding`] is produced per schema violation. The `rule` name and
 /// `severity` are copied from the originating [`Rule`] so downstream consumers
 /// (local-eval, graph, `jit validate`) can group, sort, and gate on findings
@@ -46,10 +35,7 @@ pub struct Finding {
     pub message: String,
 }
 
-/// Error raised when a rule's JSON Schema fails to compile.
-///
-/// Compilation errors are never swallowed: a malformed schema surfaces here as a
-/// `Result::Err` rather than silently producing zero findings.
+/// A malformed schema is returned as an error rather than producing no findings.
 #[derive(Debug, Error)]
 #[error("rule '{rule}': failed to compile JSON Schema: {message}")]
 pub struct SchemaCompileError {
@@ -61,21 +47,12 @@ pub struct SchemaCompileError {
 
 /// Compiles and caches JSON Schema validators, then evaluates projections.
 ///
-/// The engine owns a cache of compiled [`jsonschema::Validator`]s keyed by
-/// **schema identity** — each schema's canonical serialized form itself (not a
-/// lossy hash) — rather than by rule name. Compilation happens lazily on first use of a
-/// given schema and the resulting validator is reused on every subsequent call
-/// for that same schema, so the documented per-write recompilation pitfall (DR
-/// §5.2) is avoided. Because the key is the schema itself, two distinct schemas
-/// can never share a validator even if their rules have identical names, so no
-/// validator aliasing is possible. Reuse the same engine instance across all
-/// evaluations within a command for the cache to be effective.
+/// Validators are compiled lazily and cached by the schema's canonical serialized
+/// form, so distinct schemas cannot alias even when their rule names match. Reuse
+/// one engine across a command's evaluations to share the cache.
 #[derive(Default)]
 pub struct SchemaEngine {
-    /// Interior mutability lets evaluation populate the cache through `&self`.
     cache: RefCell<HashMap<String, Arc<Validator>>>,
-    /// Custom `x-jit-*` keyword factories registered via
-    /// [`SchemaEngine::with_keyword`], in registration order.
     keywords: Vec<(String, Arc<KeywordFactory>)>,
 }
 
@@ -104,12 +81,8 @@ impl SchemaEngine {
 
     /// Register an `x-jit-*` custom keyword, returning the engine for chaining.
     ///
-    /// This is the engine's extension point (DR §5.3). The
-    /// `factory` is threaded into the `jsonschema` `options()` builder via
-    /// [`jsonschema::ValidationOptions::with_keyword`] every time the engine
-    /// compiles a schema, so any schema referencing `name` is validated by the
-    /// supplied [`Keyword`] implementation. The factory set is fixed for each
-    /// engine instance (this is a consuming builder).
+    /// The factory is applied whenever a schema is compiled. The set of factories
+    /// is fixed per engine instance.
     ///
     /// The default [`SchemaEngine::new`] registers no keywords and behaves as a
     /// standard validator.
@@ -123,7 +96,6 @@ impl SchemaEngine {
     /// use jit::validation::engine::SchemaEngine;
     /// use jsonschema::{Keyword, ValidationError};
     ///
-    /// // A custom keyword: the annotated string must not be empty.
     /// struct NonEmpty;
     /// impl Keyword for NonEmpty {
     ///     fn validate<'i>(&self, i: &'i serde_json::Value) -> Result<(), ValidationError<'i>> {
@@ -156,10 +128,8 @@ impl SchemaEngine {
     /// )
     /// .unwrap();
     ///
-    /// // An empty title violates the registered keyword.
     /// let bad = serde_json::json!({ "title": "" });
     /// assert_eq!(engine.validate(&set.rules[0], &bad).unwrap().len(), 1);
-    /// // A non-empty title passes.
     /// let ok = serde_json::json!({ "title": "hello" });
     /// assert!(engine.validate(&set.rules[0], &ok).unwrap().is_empty());
     /// ```
@@ -177,8 +147,7 @@ impl SchemaEngine {
             + 'static,
     {
         self.keywords.push((name.into(), Arc::new(factory)));
-        // Validators compiled without this keyword cannot validate against the
-        // expanded keyword set, so subsequent calls must compile them again.
+        // The keyword set changed, so invalidate validators compiled under it.
         self.cache.borrow_mut().clear();
         self
     }
@@ -194,10 +163,8 @@ impl SchemaEngine {
     /// Validate a serialized [`Projection`](crate::domain::projection::Projection) against a
     /// rule's JSON Schema, returning one [`Finding`] per violation.
     ///
-    /// Validator lookup follows [`SchemaEngine`]'s cache contract. Each schema
-    /// error becomes a [`Finding`] carrying the rule's name and severity. A schema
-    /// that fails to compile surfaces as [`SchemaCompileError`]; a valid projection
-    /// yields an empty `Vec`.
+    /// Schema errors become [`Finding`]s with the rule's name and severity;
+    /// compilation failures return [`SchemaCompileError`].
     ///
     /// Only the schema embedded in a [`Rule::assert`](crate::declarations::rules::Rule)
     /// of kind [`Assertion::JsonSchema`](crate::declarations::rules::Assertion::JsonSchema)
@@ -228,7 +195,6 @@ impl SchemaEngine {
         Ok(findings)
     }
 
-    /// Resolve a validator under [`SchemaEngine`]'s schema-identity cache contract.
     /// Compilation failures are attributed to `rule_name`.
     pub fn validator_for(
         &self,
@@ -240,8 +206,6 @@ impl SchemaEngine {
             return Ok(Arc::clone(cached));
         }
 
-        // Clone each factory into an owned closure for the compiled validator.
-        // The builder consumes and returns `self`, so fold over the keyword list.
         let options = self.keywords.iter().fold(
             jsonschema::options().with_draft(Draft::Draft202012),
             |options, (name, factory)| {
@@ -264,12 +228,10 @@ impl SchemaEngine {
     }
 }
 
-/// Return the key used by [`SchemaEngine`] for this schema.
 pub fn schema_key(schema: &serde_json::Value) -> String {
     serde_json::to_string(schema).unwrap_or_default()
 }
 
-/// Return the raw schema from a JSON Schema assertion, if present.
 fn rule_schema(rule: &Rule) -> Option<&serde_json::Value> {
     use crate::declarations::rules::Assertion;
     match &rule.assert {
@@ -278,8 +240,7 @@ fn rule_schema(rule: &Rule) -> Option<&serde_json::Value> {
     }
 }
 
-/// Render a schema failure as an actionable message, using one renderer for
-/// local evaluation and jit validate (CC-4).
+/// Render a schema failure for local evaluation and `jit validate`.
 ///
 /// Empty section-item arrays require Markdown bullets; non-empty contains
 /// failures name the expected pattern when available without dumping the array.
@@ -292,8 +253,6 @@ pub fn render_finding_message(
 ) -> String {
     let path = error.instance_path();
 
-    // (1) Empty-section special case: an array keyword failed on an empty
-    // `sections.<slug>.items` instance because the body had prose, not bullets.
     if let Some(slug) = empty_items_section_slug(error, path) {
         let heading = section_heading(schema, &slug).unwrap_or(slug);
         let readable = readable_instance_path(path);
@@ -306,17 +265,12 @@ pub fn render_finding_message(
         );
     }
 
-    // (2) Non-empty contains failure: the items array has entries but none satisfies
-    // the `contains` subschema. The default rendering dumps the full array; instead
-    // name the section heading (or path) and the required pattern.
     if matches!(error.kind(), ValidationErrorKind::Contains) {
         return render_contains_message(error, schema, path);
     }
 
     let readable = readable_instance_path(path);
 
-    // (3) Missing required section: name the field and, when a present heading is
-    // a near-miss of the required one, append a did-you-mean hint.
     if let ValidationErrorKind::Required { property } = error.kind() {
         if let Some(required) = property.as_str() {
             let base = with_path_prefix(&readable, &error.to_string());
@@ -327,7 +281,6 @@ pub fn render_finding_message(
         }
     }
 
-    // (4) Pattern failures: render the regex readably before prefixing.
     if let ValidationErrorKind::Pattern { pattern } = error.kind() {
         let humanized = humanize_regex(pattern);
         let message = format!(
@@ -337,7 +290,6 @@ pub fn render_finding_message(
         return with_path_prefix(&readable, &message);
     }
 
-    // (5) Default: prefix the readable instance path.
     with_path_prefix(&readable, &error.to_string())
 }
 
@@ -346,20 +298,17 @@ pub fn render_finding_message(
 /// prose-without-bullets signature: the projection parsed the section but found
 /// no list items, so its `items` array is `[]`.
 fn empty_items_section_slug(error: &ValidationError, path: &Location) -> Option<String> {
-    // Only the array-presence keywords produce the content-free messages we want
-    // to replace; a `type` or `pattern` failure on items is a different problem.
+    // Preserve validator messages for failures other than missing array entries.
     if !matches!(
         error.kind(),
         ValidationErrorKind::MinItems { .. } | ValidationErrorKind::Contains
     ) {
         return None;
     }
-    // The instance that failed must be the empty array itself.
     match error.instance().as_ref() {
         serde_json::Value::Array(items) if items.is_empty() => {}
         _ => return None,
     }
-    // Path shape: /sections/<slug>/items
     let segments: Vec<&str> = path.as_str().split('/').skip(1).collect();
     match segments.as_slice() {
         ["sections", slug, "items"] => Some(unescape_pointer_token(slug)),
@@ -377,10 +326,8 @@ fn empty_items_section_slug(error: &ValidationError, path: &Location) -> Option<
 /// slug or to the readable instance path). When no pattern is present, emits a
 /// generic path-prefixed message that does not dump the full array.
 ///
-/// The `contains` subschema is located by walking `schema` using the error's
-/// `schema_path` (which ends with `/contains`). If the walk fails for any reason
-/// (hand-written schema with an unexpected shape), the function falls back
-/// gracefully to a generic path-prefixed message — it never panics.
+/// If the error path cannot locate a `contains` subschema, emits a generic
+/// path-prefixed message.
 fn render_contains_message(
     error: &ValidationError,
     schema: &serde_json::Value,
@@ -388,16 +335,13 @@ fn render_contains_message(
 ) -> String {
     let readable = readable_instance_path(path);
 
-    // Locate the `contains` subschema by following the error's schema_path.
     let contains_sub = contains_subschema_via_schema_path(error.schema_path(), schema);
 
-    // Extract the pattern from the contains subschema, if present.
     let maybe_pattern = contains_sub
         .as_ref()
         .and_then(|sub| sub.get("pattern"))
         .and_then(serde_json::Value::as_str);
 
-    // Try to name the section by slug (instance path: /sections/<slug>/items).
     let maybe_slug = {
         let segments: Vec<&str> = path.as_str().split('/').skip(1).collect();
         match segments.as_slice() {
@@ -435,39 +379,19 @@ fn render_contains_message(
             )
         }
         (None, None) => {
-            // No slug, no pattern: generic message without the array dump.
             with_path_prefix(&readable, "items must include at least one matching entry")
         }
     }
 }
 
-/// Walk `schema` using the segments of `schema_path` to locate the `contains`
-/// subschema and return a reference to it, or `None` if the walk fails.
-///
-/// # Schema-path variants
-///
-/// A `ValidationErrorKind::Contains` error can originate from two different
-/// internal validators, each of which sets a distinct schema_path:
-///
-/// - **`ContainsValidator`** (plain `contains`, no `minContains`/`maxContains`):
-///   schema_path ends with `contains`, e.g. `.../properties/items/contains`.
-///   Walking all segments reaches the `contains` subschema directly.
-///
-/// - **`MinContainsValidator`** / **`MinMaxContainsValidator`** (`minContains: 1`
-///   or both bounds): schema_path ends with `minContains` (or `maxContains`),
-///   e.g. `.../properties/items/minContains`. The `contains` subschema lives one
-///   level up as a sibling key `contains`. We strip the trailing `minContains` /
-///   `maxContains`, walk to the parent, then fetch `contains` from it.
-///
-/// If any segment is not found, the schema node is not an object, or the
-/// trailing segment is neither `contains` nor `minContains`/`maxContains`, we
-/// return `None` so the caller falls back gracefully — no panics.
+/// Resolve the `contains` subschema from a validation error's `schema_path`.
+/// Plain `contains` paths end at that subschema; `minContains`/`maxContains`
+/// paths end at its parent. Unexpected paths or schema shapes return `None`.
 fn contains_subschema_via_schema_path<'s>(
     schema_path: &jsonschema::paths::Location,
     schema: &'s serde_json::Value,
 ) -> Option<&'s serde_json::Value> {
     let path_str = schema_path.as_str();
-    // Segments are `/`-separated; skip the leading empty string from the leading `/`.
     let segments: Vec<&str> = path_str
         .split('/')
         .skip(1)
@@ -477,11 +401,8 @@ fn contains_subschema_via_schema_path<'s>(
     let last = segments.last().copied()?;
 
     if last == "contains" {
-        // Walk all segments: the final node IS the contains subschema.
         walk_schema_path(schema, &segments)
     } else if last == "minContains" || last == "maxContains" {
-        // Walk all-but-last to reach the parent (the array keyword object), then
-        // get its `contains` sibling.
         let parent_segments = &segments[..segments.len() - 1];
         let parent = walk_schema_path(schema, parent_segments)?;
         parent.get("contains")
@@ -490,9 +411,6 @@ fn contains_subschema_via_schema_path<'s>(
     }
 }
 
-/// Walk an object-only JSON schema node following `segments` in order, returning
-/// a reference to the final node, or `None` if any segment is missing or the
-/// current node is not an object.
 fn walk_schema_path<'s>(
     schema: &'s serde_json::Value,
     segments: &[&str],
@@ -503,8 +421,6 @@ fn walk_schema_path<'s>(
             serde_json::Value::Object(map) => {
                 node = map.get(*segment)?;
             }
-            // A numeric segment (array index in a schema path) is not expected for
-            // `contains` errors; treat as unrecognized shape and bail.
             _ => return None,
         }
     }
@@ -528,14 +444,8 @@ fn section_heading(schema: &serde_json::Value, slug: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// For a missing required section `slug`, find the present section heading whose
-/// slug is the nearest near-miss and return its original heading text.
-///
-/// Compares the required slug against the slugs of the sections actually present
-/// in `projection` (`sections.<slug>`) by Levenshtein distance, accepting the
-/// nearest within `max(2, 20% of the required slug length)` edits. Returns the
-/// present section's *heading* (recovered from the projection's stored heading,
-/// falling back to the present slug) so the hint reads naturally.
+/// Suggest the nearest present section heading within `max(2, 20%)` edits of a
+/// missing required slug.
 fn did_you_mean_section(required_slug: &str, projection: &serde_json::Value) -> Option<String> {
     let sections = projection.get("sections")?.as_object()?;
     let threshold = (required_slug.chars().count() / 5).max(2);
@@ -560,9 +470,7 @@ fn section_present_heading(value: &serde_json::Value, slug: &str) -> String {
         .map_or_else(|| slug.to_string(), str::to_string)
 }
 
-/// Prefix a message with its readable instance path, e.g.
-/// `at sections.success_criteria.items: <message>`. An empty path (the
-/// projection root) yields the message unchanged.
+/// Prefix with the readable instance path; leave root-level messages unchanged.
 fn with_path_prefix(readable_path: &str, message: &str) -> String {
     if readable_path.is_empty() {
         message.to_string()
@@ -571,9 +479,7 @@ fn with_path_prefix(readable_path: &str, message: &str) -> String {
     }
 }
 
-/// Convert a JSON Pointer [`Location`] (`/sections/success_criteria/items`) into
-/// the readable dotted path the projection uses (`sections.success_criteria.items`).
-/// The empty (root) location renders as the empty string.
+/// Convert a JSON Pointer location to the projection's dotted path; root is empty.
 fn readable_instance_path(path: &Location) -> String {
     path.as_str()
         .split('/')
@@ -583,23 +489,15 @@ fn readable_instance_path(path: &Location) -> String {
         .join(".")
 }
 
-/// Decode the two JSON Pointer escapes (`~1` -> `/`, `~0` -> `~`) in a single
-/// pointer token so a section slug containing them renders literally.
+/// Decode JSON Pointer escapes (`~1` and `~0`) in one token.
 fn unescape_pointer_token(token: &str) -> String {
     token.replace("~1", "/").replace("~0", "~")
 }
 
-/// Render a regex so control and zero-width characters become readable escapes,
-/// while ordinary regex syntax (including `\s`, `\d`, character classes) is left
-/// untouched (CC-4 point 3).
+/// Escape control and zero-width characters while preserving ordinary regex syntax.
 ///
-/// This handles a `pattern` keyword whose source text contains a literal tab or
-/// zero-width space, which `error.to_string()` would
-/// emit raw into a message — invisible or confusing to an agent. Each `char` is
-/// mapped: a literal tab/newline/carriage-return becomes `\t`/`\n`/`\r`, any
-/// other control or zero-width character becomes a `\u{XXXX}` escape, and every
-/// other character (letters, digits, backslash-escapes already in the source,
-/// brackets) is passed through verbatim so `\s` stays `\s`.
+/// Tabs, newlines, and carriage returns use short escapes; other invisible
+/// characters use Unicode escapes. All other characters are preserved.
 pub fn humanize_regex(pattern: &str) -> String {
     pattern
         .chars()
@@ -607,8 +505,7 @@ pub fn humanize_regex(pattern: &str) -> String {
             '\t' => "\\t".to_string(),
             '\n' => "\\n".to_string(),
             '\r' => "\\r".to_string(),
-            // Other control characters and zero-width / formatting characters
-            // are invisible when emitted raw; render them as a unicode escape.
+            // Raw invisible characters are unreadable in validation messages.
             c if c.is_control() || is_zero_width(c) => format!("\\u{{{:04x}}}", c as u32),
             c => c.to_string(),
         })
@@ -628,9 +525,7 @@ fn is_zero_width(ch: char) -> bool {
     )
 }
 
-/// Levenshtein edit distance over `char`s, used for the section did-you-mean
-/// hint. Kept local to the renderer so the message layer carries no dependency
-/// on other modules' internals.
+/// Edit distance for section suggestions, kept local to avoid a renderer dependency.
 fn levenshtein(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
@@ -740,13 +635,8 @@ mod tests {
 
     #[test]
     fn test_validate_resolves_local_fragment_refs_without_remote_resolution() {
-        // jsonschema is compiled with default-features = false (jit:3398bc19):
-        // no resolve-http/resolve-file remote retrievers are linked in.
-        // Same-document fragment refs — the pattern crate::schema's `Issue`
-        // type uses for `state`/`priority` (`$ref: "#/types/State"`) — are
-        // core JSON Pointer resolution, not gated by those features, so
-        // compiling and validating against a schema shaped that way must
-        // keep working unchanged.
+        // Remote resolvers are disabled (jit:3398bc19); same-document JSON Pointer
+        // references must still resolve.
         let states: Vec<serde_json::Value> = State::ALL
             .iter()
             .map(|s| serde_json::Value::String(s.as_str().to_string()))
@@ -993,11 +883,6 @@ assert = { json-schema = "schemas/b.json" }
         );
     }
 
-    // --- contains / minContains / maxContains under Draft 2020-12 ----------
-
-    /// The `[hard]` criterion pattern: at least one `sections.success_criteria.items`
-    /// entry must begin with `[hard]`. This exercises `contains` + `minContains`,
-    /// which are Draft 2020-12 array keywords.
     fn hard_criterion_schema() -> &'static str {
         r#"{
   "type": "object",
@@ -1102,11 +987,6 @@ assert = { json-schema = "schemas/b.json" }
         );
     }
 
-    // --- x-jit-* custom keyword extension point (task 33f23ec7) -------------
-
-    /// Sample custom keyword: the annotated string value must be non-empty when
-    /// present. The keyword's own schema value is ignored; it exists only to opt a
-    /// location into the check. Exercised end-to-end (success criterion 3).
     struct NonEmpty;
     impl jsonschema::Keyword for NonEmpty {
         fn validate<'i>(
@@ -1126,9 +1006,7 @@ assert = { json-schema = "schemas/b.json" }
         }
     }
 
-    /// Factory matching the [`with_keyword`](SchemaEngine::with_keyword) HRTB
-    /// signature exactly (a free `fn`, so the `for<'a>` bound is satisfied
-    /// without lifetime pinning).
+    /// Free function satisfying the higher-ranked factory lifetime bound.
     fn non_empty_string_factory<'a>(
         _parent: &'a serde_json::Map<String, serde_json::Value>,
         _schema: &'a serde_json::Value,
@@ -1244,8 +1122,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_with_keyword_invalidates_warm_cache() {
-        // A warm engine must use the newly registered keyword, so `with_keyword`
-        // clears validators compiled under the previous keyword set.
         let schema = serde_json::json!({
             "type": "object",
             "properties": { "title": { "type": "string", "x-jit-non-empty": true } },
@@ -1268,8 +1144,6 @@ assert = { json-schema = "schemas/b.json" }
             scope: crate::declarations::rules::RuleScope::Local,
         };
 
-        // Warm the cache on an engine with NO custom keyword: the unknown
-        // `x-jit-*` keyword degrades to an annotation, so an empty title passes.
         let engine = SchemaEngine::new();
         let bad = serde_json::json!({ "title": "" });
         assert!(
@@ -1291,12 +1165,6 @@ assert = { json-schema = "schemas/b.json" }
         );
     }
 
-    // === Actionable message rendering (CC-4, task 5a25c590) =================
-
-    /// The SDD-style spec-body schema: requires a `success_criteria` section with
-    /// non-empty `items`, each shaped `[hard|aspirational] REQ-N: <text>`, and at
-    /// least one `[hard]` item. Carries an `x-jit-section-heading` annotation so
-    /// the renderer can name the heading on the empty-projection path.
     fn spec_body_schema() -> serde_json::Value {
         serde_json::json!({
             "type": "object",
@@ -1358,7 +1226,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_empty_section_names_heading_and_demands_bullets() {
-        // Prose without bullets parses to a section with no items.
         let rule = rule_for(spec_body_schema());
         let projection = serde_json::json!({
             "sections": { "success_criteria": { "heading": "Success Criteria", "items": [] } }
@@ -1388,8 +1255,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_empty_section_falls_back_to_slug_without_annotation() {
-        // A hand-written json-schema rule with no `x-jit-section-heading` falls
-        // back to the slug rather than a lossy de-slugify.
         let schema = serde_json::json!({
             "type": "object",
             "required": ["sections"],
@@ -1442,9 +1307,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_missing_section_emits_did_you_mean() {
-        // A typo'd heading (`Sucess Criteria`) slugs to `sucess_criteria`; the
-        // required `success_criteria` is absent. The renderer must suggest the
-        // near-miss heading actually present.
         let rule = rule_for(spec_body_schema());
         let projection = serde_json::json!({
             "sections": {
@@ -1506,10 +1368,6 @@ assert = { json-schema = "schemas/b.json" }
         );
     }
 
-    // --- contains / non-empty array: actionable message ----------------------
-
-    /// Schema shaped like the production SDD spec-body schema but WITHOUT the
-    /// `x-jit-section-heading` annotation, to test the slug-fallback path.
     fn sdd_shaped_schema_no_heading() -> serde_json::Value {
         serde_json::json!({
             "type": "object",
@@ -1538,7 +1396,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_nonempty_contains_failure_names_heading_and_pattern() {
-        // The production SDD path: all items are [aspirational]; none is [hard].
         let rule = rule_for(spec_body_schema());
         let projection = serde_json::json!({
             "sections": {
@@ -1630,8 +1487,6 @@ assert = { json-schema = "schemas/b.json" }
                             "properties": {
                                 "items": {
                                     "type": "array",
-                                    // contains subschema with no `pattern` — requires
-                                    // an object item, not a string pattern match.
                                     "contains": { "type": "object" },
                                     "minContains": 1
                                 }
@@ -1709,7 +1564,6 @@ assert = { json-schema = "schemas/b.json" }
 
     #[test]
     fn test_sloppy_epic_steering_reaches_valid_write_in_two_iterations() {
-        // Drive each repair using only the previous finding text.
         let rule = rule_for(spec_body_schema());
 
         let step0 = serde_json::json!({
@@ -1726,7 +1580,6 @@ assert = { json-schema = "schemas/b.json" }
             "step 0 must guide toward bullets, got {msgs0:?}"
         );
 
-        // Iteration 1 adds a bullet without the required marker and id.
         let step1 = serde_json::json!({
             "sections": {
                 "success_criteria": {
@@ -1747,7 +1600,6 @@ assert = { json-schema = "schemas/b.json" }
             "the empty-section error must be gone once bullets exist, got {msgs1:?}"
         );
 
-        // Iteration 2 follows the surfaced pattern.
         let step2 = serde_json::json!({
             "sections": {
                 "success_criteria": {
