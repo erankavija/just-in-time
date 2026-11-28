@@ -1,5 +1,8 @@
-//! Serves web UI assets compiled into the binary when `embed-web` is enabled
-//! and `web/dist/` exists at build time.
+//! Embedded web UI assets compiled into the binary.
+//!
+//! When the `embed-web` feature is enabled and `web/dist/` exists at build
+//! time, this module bundles those static files so `jit-server` can serve the
+//! web UI without needing the files on disk at runtime.
 
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -11,10 +14,13 @@ use crate::web_ui::{self, WebUiSource};
 #[folder = "../../web/dist/"]
 struct WebAssets;
 
+/// Returns `true` if any web assets were embedded at compile time.
 pub fn has_embedded_assets() -> bool {
     WebAssets::iter().next().is_some()
 }
 
+/// Serves the embedded web UI through [`web_ui::resolve_route`] and
+/// [`web_ui::cache_control`].
 pub async fn embedded_fallback(uri: axum::http::Uri) -> Response {
     let Some((path, file)) =
         web_ui::resolve_route(uri.path(), |path| WebAssets::get(path).is_some())

@@ -1,4 +1,13 @@
-//! Resolve type icons from hierarchy levels, with optional per-type overrides.
+//! Type hierarchy icon configuration and resolution.
+//!
+//! Provides domain-agnostic icon support for issue types based on hierarchy levels.
+//!
+//! # Design Principles
+//!
+//! - Icons assigned by hierarchy LEVEL, not type name (domain-agnostic)
+//! - Full flexibility through custom type name → icon mapping
+//! - Partial overrides (only specify what changes)
+//! - Fallback chain: custom → level default → no icon
 
 use std::collections::HashMap;
 
@@ -13,38 +22,64 @@ const DEFAULT_ICONS_BY_LEVEL: &[(u8, &str)] = &[
 /// Fallback icon for levels >= 4.
 const LEAF_ICON: &str = "☑️";
 
+/// Icon configuration.
 #[derive(Debug, Clone, Default)]
 pub struct IconConfig {
+    /// Custom type name to icon mapping (optional).
     pub custom: Option<HashMap<String, String>>,
 }
 
 impl IconConfig {
+    /// Creates a new icon configuration.
     pub fn new(custom: Option<HashMap<String, String>>) -> Self {
         Self { custom }
     }
 }
 
-/// Resolve the custom icon, then the level default, then the leaf fallback for levels >= 4;
-/// return `None` if all are absent.
+/// Resolves the icon for a given type name and hierarchy level.
+///
+/// # Resolution Priority
+///
+/// 1. Custom type mapping (highest priority)
+/// 2. Default level mapping
+/// 3. Leaf icon for levels >= 4
+/// 4. No icon (None)
+///
+/// # Arguments
+///
+/// * `type_name` - The issue type name (e.g., "epic", "task", "bug")
+/// * `level` - The hierarchy level (1 = highest, higher numbers = lower)
+/// * `config` - Icon configuration
 pub fn get_icon_for_type(type_name: &str, level: u8, config: &IconConfig) -> Option<String> {
+    // 1. Check custom type mapping (highest priority)
     if let Some(custom_icons) = &config.custom {
         if let Some(icon) = custom_icons.get(type_name) {
             return Some(icon.clone());
         }
     }
 
+    // 2. Fall back to default level mapping
     if let Some((_, icon)) = DEFAULT_ICONS_BY_LEVEL.iter().find(|(lvl, _)| *lvl == level) {
         return Some(icon.to_string());
     }
 
+    // 3. Fall back to leaf icon for levels >= 4
     if level >= 4 {
         return Some(LEAF_ICON.to_string());
     }
 
+    // 4. No icon
     None
 }
 
-/// Resolve each type, omitting types with no configured or fallback icon.
+/// Resolves icons for all types in a hierarchy.
+///
+/// Returns a map of type name to icon string.
+///
+/// # Arguments
+///
+/// * `types` - Map of type name to hierarchy level
+/// * `config` - Icon configuration
 pub fn resolve_icons_for_hierarchy(
     types: &HashMap<String, u8>,
     config: &IconConfig,

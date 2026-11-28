@@ -1,4 +1,10 @@
-//! Execute gate checkers with timeout control, captured output, and auditable result records.
+//! Gate execution engine for automated quality checks
+//!
+//! This module implements the execution of automated gates, including:
+//! - Command execution with timeouts
+//! - Output capture (stdout/stderr)
+//! - Git commit/branch tracking
+//! - Result storage for audit trail
 
 use crate::deadline::Deadline;
 use crate::declarations::{GateChecker, GateStage};
@@ -16,6 +22,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// One entry in the `JIT_ISSUE_DOCS` env var: the fields a checker needs to
+/// inline a linked document into a review prompt.
 #[derive(serde::Serialize)]
 struct IssueDocEnvEntry<'a> {
     path: &'a str,
@@ -23,10 +31,19 @@ struct IssueDocEnvEntry<'a> {
     label: Option<&'a str>,
 }
 
-/// Serialize linked documents for the `JIT_ISSUE_DOCS` environment variable.
+/// Build the JSON value of the `JIT_ISSUE_DOCS` env var from an issue's linked
+/// documents.
 ///
-/// Entries contain `path`, `doc_type`, and `label` (`null` when absent); an
-/// empty document list serializes as `[]`, so checkers always receive an array.
+/// Every gate checker process receives `JIT_ISSUE_DOCS` (alongside
+/// `JIT_ISSUE_ID`, `JIT_GATE_KEY`, `JIT_STAGE`) so a checker script — e.g.
+/// `contrib/gates/ai-review.sh` — can inline linked design/plan docs into its
+/// review prompt without hand-pasting them into the issue description first.
+///
+/// Each entry keeps only the fields a checker needs: `path`, `doc_type`, and
+/// `label` (each `null` when the source [`DocumentReference`] leaves it
+/// unset). The result is always a valid JSON array — `"[]"` when `documents`
+/// is empty — so a checker can parse the variable unconditionally instead of
+/// special-casing an absent or missing value.
 pub fn build_issue_docs_env(documents: &[DocumentReference]) -> String {
     let entries: Vec<IssueDocEnvEntry> = documents
         .iter()
@@ -43,6 +60,7 @@ pub fn build_issue_docs_env(documents: &[DocumentReference]) -> String {
     serde_json::to_string(&entries).unwrap_or_else(|_| "[]".to_string())
 }
 
+/// What a gate run records itself as being about.
 #[derive(Debug, Clone, Copy)]
 pub struct GateRunSubject<'a> {
     /// The run id the mutation publishing this run pre-derived.
@@ -52,7 +70,10 @@ pub struct GateRunSubject<'a> {
     pub stage: GateStage,
 }
 
-/// Run an exec checker and record output, timing, status, and the supplied worktree head.
+/// Execute a gate checker with optional structured context.
+///
+/// This function runs the specified checker and captures all execution details
+/// including exit code, output, timing, and the supplied worktree head.
 ///
 /// Basic env vars (`JIT_ISSUE_ID`, `JIT_GATE_KEY`, `JIT_STAGE`, `JIT_ISSUE_DOCS`)
 /// are always set. `JIT_ISSUE_DOCS` is built from `documents` via
@@ -78,6 +99,7 @@ pub fn execute_gate_checker_with_context(
     let commit = head.map(|head| head.commit().as_str().to_string());
     let branch = head.map(|head| head.branch_label().to_string());
 
+    // Build base env vars that are always set
     let mut base_env = std::collections::HashMap::new();
     base_env.insert("JIT_ISSUE_ID".to_string(), issue_id.to_string());
     base_env.insert("JIT_GATE_KEY".to_string(), gate_key.to_string());
@@ -86,7 +108,9 @@ pub fn execute_gate_checker_with_context(
         "JIT_ISSUE_DOCS".to_string(),
         build_issue_docs_env(documents),
     );
-    // Clear the inherited context path when this run has no context.
+    // Write context file if context is provided; otherwise explicitly clear
+    // JIT_CONTEXT_FILE so it is never inherited from the parent environment
+    // (e.g. when cargo test is invoked from inside a gate checker).
     let _context_tempfile = if let Some(ctx) = context {
         let mut tmpfile = tempfile::NamedTempFile::new()
             .context("Failed to create temp file for gate context")?;
@@ -180,6 +204,7 @@ pub(crate) fn exec_run_status(
 /// infrastructure fault instead of a verdict on the repository.
 pub(crate) const CHECKER_TEMPFAIL_EXIT: i32 = 75;
 
+/// Result of command execution
 struct CommandExecutionResult {
     exit_code: Option<i32>,
     termination: Option<GateRunTermination>,
@@ -216,7 +241,10 @@ fn execute_command(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    // Avoid inheriting a stale context path when this run has no context.
+    // Add base env vars (JIT_ISSUE_ID, JIT_GATE_KEY, JIT_STAGE, JIT_ISSUE_DOCS,
+    // JIT_CONTEXT_FILE). Clear JIT_CONTEXT_FILE if not explicitly set, to
+    // prevent leaking from the parent environment (e.g. when tests run inside
+    // a gate checker).
     if !base_env.contains_key("JIT_CONTEXT_FILE") {
         cmd.env_remove("JIT_CONTEXT_FILE");
     }
@@ -224,6 +252,7 @@ fn execute_command(
         cmd.env(key, value);
     }
 
+    // Add checker-specific environment variables
     for (key, value) in env {
         cmd.env(key, value);
     }
@@ -231,9 +260,14 @@ fn execute_command(
     // Taken before spawning, so the checker's whole run counts against it.
     let deadline = Deadline::after(Instant::now(), timeout);
 
+    // Spawn the process
     let mut child = cmd.spawn().context("Failed to spawn command")?;
 
-    // Drain both pipes concurrently so child processes cannot block on full buffers.
+    // Drain stdout/stderr in background threads to prevent a pipe-buffer
+    // deadlock.  Commands like `cargo test` spawn many child processes that
+    // together can produce more data than the OS pipe buffer (~64 KB).  If we
+    // don't drain the pipes concurrently, those processes block on write(2) and
+    // we deadlock waiting for them to exit.
     let stdout_thread = child.stdout.take().map(|stdout| {
         std::thread::spawn(move || {
             use std::io::Read;
@@ -251,7 +285,10 @@ fn execute_command(
         })
     });
 
-    // Terminating the group releases pipe ends held by descendants before joining readers.
+    // On timeout the whole process GROUP (PGID == child PID, set via
+    // `process_group(0)` above) is ended, so grandchildren still holding pipe
+    // ends (e.g. test binaries that outlived `cargo`) release them and the
+    // reader threads above can reach EOF.
     let wait_result = wait_with_timeout(&mut child, deadline, grace)?;
 
     let stdout = stdout_thread
@@ -272,11 +309,14 @@ fn execute_command(
     })
 }
 
+/// How waiting on a checker ended: its exit code (`None` when a signal ended
+/// it) and whether it reached its timeout.
 struct WaitResult {
     exit_code: Option<i32>,
     timed_out: bool,
 }
 
+/// Interval between polls of a running checker.
 const CHECKER_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Wait for `child` until `deadline`, then end it with
@@ -1341,6 +1381,7 @@ mod tests {
 
     #[test]
     fn test_basic_env_vars_always_set() {
+        // JIT_ISSUE_ID, JIT_GATE_KEY, JIT_STAGE should be set on every gate run
         let checker = GateChecker::Exec {
             command: "echo \"ID=$JIT_ISSUE_ID KEY=$JIT_GATE_KEY STAGE=$JIT_STAGE\"".to_string(),
             timeout_seconds: 10,
@@ -1381,6 +1422,7 @@ mod tests {
                 label: Some("Implementation Plan".to_string()),
                 ..document_reference_typed("dev/active/plan.md", "design")
             },
+            // A doc with no label/doc_type still serializes, as explicit nulls.
             document_reference("NOTES.md"),
         ];
 
@@ -1400,7 +1442,9 @@ mod tests {
 
     #[test]
     fn test_issue_docs_env_var_set_with_linked_documents() {
-        // REQ-01.
+        // REQ-01: a gate checker process receives JIT_ISSUE_DOCS as a
+        // machine-readable list of {path, doc_type, label} for the issue's
+        // linked documents.
         let documents = vec![DocumentReference {
             label: Some("Plan".to_string()),
             ..document_reference_typed("dev/active/my-plan.md", "design")
@@ -1440,7 +1484,8 @@ mod tests {
 
     #[test]
     fn test_issue_docs_env_var_empty_array_when_no_linked_documents() {
-        // REQ-01 empty case.
+        // REQ-01 empty case: no linked docs -> JIT_ISSUE_DOCS is present and
+        // set to an empty JSON array, never absent or unset.
         let checker = GateChecker::Exec {
             command: "echo \"$JIT_ISSUE_DOCS\"".to_string(),
             timeout_seconds: 10,
@@ -1481,6 +1526,7 @@ mod tests {
             run_history: vec![],
         };
 
+        // Checker reads the context file and echoes its content
         let checker = GateChecker::Exec {
             command: "cat $JIT_CONTEXT_FILE".to_string(),
             timeout_seconds: 10,
@@ -1505,6 +1551,7 @@ mod tests {
 
         assert_eq!(result.status, GateRunStatus::Passed);
 
+        // Parse the stdout as JSON and verify structure
         let parsed: serde_json::Value =
             serde_json::from_str(&result.stdout).expect("Context file should contain valid JSON");
         assert_eq!(parsed["schema_version"], 1);
@@ -1526,6 +1573,7 @@ mod tests {
             run_history: vec![],
         };
 
+        // Checker prints the context file path so we can check it was cleaned up
         let checker = GateChecker::Exec {
             command: "echo $JIT_CONTEXT_FILE".to_string(),
             timeout_seconds: 10,
@@ -1561,6 +1609,7 @@ mod tests {
 
     #[test]
     fn test_no_context_file_when_no_context() {
+        // When no context is provided, JIT_CONTEXT_FILE should not be set
         let checker = GateChecker::Exec {
             command: "echo \"CTX=${JIT_CONTEXT_FILE:-unset}\"".to_string(),
             timeout_seconds: 10,

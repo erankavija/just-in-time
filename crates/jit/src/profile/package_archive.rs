@@ -1,5 +1,64 @@
-//! Portable, integrity-checked tar archives for profile packages. The reader
-//! validates each archive into an in-memory package tree; callers own publication.
+//! The portable file one package travels in, and the read that verifies it.
+//!
+//! A package is a directory. Handing one to somebody means handing over a
+//! directory, which says nothing about what was copied or whether it arrived
+//! whole. This module gives a package one file that states which package it is
+//! and what its content hashes to, and one read that holds an arrival against
+//! that statement before anything is placed in a repository.
+//!
+//! # What the archive holds
+//!
+//! An uncompressed tar with a fixed layout: one metadata entry at the archive
+//! root naming the package and carrying its identity digest, and one entry per
+//! package file, each named under a single `package/` prefix. Nothing else is
+//! written, and nothing outside that layout is admitted.
+//!
+//! There are deliberately no directory entries. Nothing in this codebase
+//! extracts an archive to disk — the read builds a value, and publication
+//! creates the directories a tree needs from the file paths themselves — so a
+//! directory entry would have no consumer. It would also make what the archive
+//! carries depend on the shape of a package's paths rather than on its file
+//! count, and the package model bounds file count while leaving path depth
+//! unconstrained: a package of many single-file directories would produce an
+//! archive with more entries than any bound derived from its file count. The
+//! bounds below are provable because the entry count is not a function of path
+//! shape.
+//!
+//! The archive is uncompressed by decision: an inflating layer's expanded size
+//! is not knowable before inflation, so the bounds this module enforces during
+//! extraction could not be enforced at all.
+//!
+//! # What the digest establishes
+//!
+//! Integrity, not authenticity. The digest travels inside the archive, so
+//! whoever can rewrite the content can rewrite the digest with it. Recomputing
+//! it from the extracted content detects truncation, corruption in transit, and
+//! accidental modification. It says nothing about who produced the archive, and
+//! it is not a signature: the channel an adopter obtained the archive over is
+//! what carries that.
+//!
+//! # Reading an archive is reading hostile input
+//!
+//! Every byte of an arriving archive is untrusted, so the read refuses rather
+//! than repairs. Entry names are validated as safe relative paths before any
+//! content is admitted, only regular files and directories are admitted at all,
+//! and the package bounds are enforced against running counts as entries are
+//! read rather than after they have landed.
+//!
+//! Every entry is held to a mode, compared and never adopted. A package file's
+//! mode is the one its manifest declaration implies. The other two entries have
+//! no declaration to be held to, so the format defines their mode instead: the
+//! metadata entry, and a directory entry another tar wrote — which is admitted,
+//! because a repack by ordinary tools should still read, and contributes
+//! nothing, because a package's directories are created by the publication from
+//! its file paths. Nothing about an entry is taken on trust for being unused.
+//!
+//! Ownership and timestamps are the deliberate exception. Packing zeroes them
+//! so an archive is reproducible, and the read consults neither, so neither can
+//! make the read do anything — they carry no meaning to hold them to.
+//!
+//! The result is a value in memory: this module opens nothing, writes nothing,
+//! and leaves the decision of where a package goes to its caller.
 
 use super::manifest::MANIFEST_FILE_NAME;
 use super::package::{
@@ -227,9 +286,9 @@ pub enum PackageArchiveError {
 /// same package twice produces the same file, and packing it on another machine
 /// produces that same file again.
 ///
-/// Packing writes no directory entries: the archive carries the metadata and
-/// one entry per package file, so its count is independent of path depth and
-/// both bounds
+/// The archive carries the metadata entry and one entry per package file, so
+/// its entry count is the package's file count plus one whatever shape the
+/// package's paths have, and both bounds
 /// ([`MAX_PROFILE_PACKAGE_ARCHIVE_ENTRIES`],
 /// [`MAX_PROFILE_PACKAGE_ARCHIVE_BYTES`]) hold for every package the package
 /// model accepts.
@@ -237,7 +296,6 @@ pub enum PackageArchiveError {
 /// Each file is written with the mode its manifest declaration implies rather
 /// than with any mode the package directory happened to carry, so the manifest
 /// stays the authority on which assets are executable.
-/// Reproducible headers zero ownership and timestamps; the reader ignores both.
 ///
 /// # Errors
 ///
@@ -285,10 +343,6 @@ pub fn pack_package_archive(package: &ProfilePackage) -> Result<Vec<u8>, Package
 /// from the extracted bytes, and the metadata's identity, version, and digest
 /// are held against that. A returned tree is therefore a package this
 /// repository can publish, whose identity is the one the archive claimed.
-/// The digest checks integrity, not the archive producer's authenticity.
-/// The uncompressed format lets the reader reject an oversized archive before
-/// walking its entries. It builds the result in memory and opens or writes
-/// nothing.
 ///
 /// # Errors
 ///
@@ -406,9 +460,6 @@ fn classify_entry_name(name: &str) -> Option<ArchiveEntryName<'_>> {
 
 /// Walk one archive, admitting what the layout allows and refusing the rest.
 ///
-/// Treat archive bytes as untrusted: validate entry names before content is
-/// admitted, accept only regular files and directories, and refuse invalid input
-/// rather than repair it.
 /// The bounds are applied to running counts as the walk proceeds — before an
 /// entry's declared size is trusted, and again against the bytes actually read
 /// — so an archive over budget is refused while it is being read rather than
@@ -537,8 +588,7 @@ fn entry_name<R: Read>(entry: &tar::Entry<'_, R>) -> Result<String, PackageArchi
 /// The one comparison every entry's mode goes through, whether the definition
 /// comes from the manifest's own declaration or from the archive format
 /// (`@/inv/convention-convergence`). No route admits a mode without reaching
-/// here. Modes are compared, never adopted: files follow the manifest, while
-/// metadata and directories follow format-defined modes.
+/// here.
 fn require_entry_mode(path: &str, actual: u32, expected: u32) -> Result<(), PackageArchiveError> {
     if actual == expected {
         return Ok(());
@@ -735,6 +785,8 @@ mod tests {
         );
     }
 
+    /// What the archive states about its package is what a read recomputes from
+    /// the content, down to the bytes and the mode of every file.
     #[test]
     fn test_read_package_archive_recovers_the_packed_package_content_and_identity() {
         let package = fixture_package();
@@ -773,6 +825,8 @@ mod tests {
         );
     }
 
+    /// Content that does not reproduce the digest the archive carries is
+    /// refused, which is what detects an archive damaged in transit.
     #[test]
     fn test_read_package_archive_refuses_content_that_does_not_reproduce_the_carried_digest() {
         let refusal = refusal_after(|specs| {
@@ -813,6 +867,8 @@ mod tests {
         }
     }
 
+    /// A safe relative name the archive layout does not place anything at is
+    /// refused rather than extracted somewhere plausible.
     #[test]
     fn test_read_package_archive_refuses_an_entry_the_archive_layout_does_not_place() {
         for name in ["elsewhere/file", "packages/file", "loose-file"] {
@@ -831,6 +887,8 @@ mod tests {
         }
     }
 
+    /// Only regular files and directories are admitted; every other tar entry
+    /// kind is refused outright rather than interpreted.
     #[test]
     fn test_read_package_archive_refuses_an_entry_that_is_not_a_regular_file_or_directory() {
         for kind in [
@@ -873,6 +931,8 @@ mod tests {
         }
     }
 
+    /// What the archive says about which package it carries must be what the
+    /// packaged manifest declares.
     #[test]
     fn test_read_package_archive_refuses_metadata_that_names_another_package() {
         for (field, replacement) in [
@@ -893,6 +953,8 @@ mod tests {
         }
     }
 
+    /// An archive of a wire this build does not read is refused rather than
+    /// read as the wire it happens to resemble.
     #[test]
     fn test_read_package_archive_refuses_an_archive_wire_this_build_does_not_read() {
         let refusal = refusal_after(|specs| {
@@ -909,6 +971,9 @@ mod tests {
         );
     }
 
+    /// An archive that states nothing about the package it carries is refused;
+    /// there is no route that reads content without a statement to hold it
+    /// against.
     #[test]
     fn test_read_package_archive_refuses_an_archive_carrying_no_metadata() {
         let refusal =
@@ -920,6 +985,8 @@ mod tests {
         );
     }
 
+    /// One name carried twice is refused rather than resolved to whichever
+    /// entry the walk happened to see last.
     #[test]
     fn test_read_package_archive_refuses_one_name_carried_by_two_entries() {
         let refusal = refusal_after(|specs| {
@@ -997,7 +1064,12 @@ mod tests {
         );
     }
 
-    /// The nested source makes path-derived directory entries observable.
+    /// Packing never writes a directory entry: an archive carries the metadata
+    /// and one entry per package file, whatever shape the package's paths have.
+    ///
+    /// This is what makes the entry bound provable rather than assumed. The
+    /// fixture nests one of its sources two directories deep, so an archive
+    /// that described its directories would have entries to show for them.
     #[test]
     fn test_pack_package_archive_writes_one_entry_per_file_beside_the_metadata() {
         let package = fixture_package();
@@ -1133,6 +1205,8 @@ mod tests {
         );
     }
 
+    /// The metadata is four scalars; an entry claiming to be far more than that
+    /// is refused rather than held.
     #[test]
     fn test_read_package_archive_refuses_metadata_larger_than_four_scalars_can_be() {
         let refusal = refusal_after(|specs| {
@@ -1146,6 +1220,8 @@ mod tests {
         );
     }
 
+    /// Metadata that is not the recognized wire is refused rather than read
+    /// past to whatever fields it happens to carry.
     #[test]
     fn test_read_package_archive_refuses_metadata_that_is_not_the_recognized_wire() {
         for (scenario, metadata) in [

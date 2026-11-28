@@ -1,4 +1,12 @@
-//! Fix tar metadata that would vary by machine or time in one shared constructor (`@/inv/convention-convergence`).
+//! The one reproducible tar header every archive this project writes is built
+//! from.
+//!
+//! Ownership, timestamps, and permissions are the header fields a tar writer
+//! would otherwise take from the machine it runs on, which is what makes two
+//! runs over identical content produce different bytes. Fixing them in one
+//! place is what lets a snapshot and a profile package archive both claim that
+//! their bytes are a function of their content rather than of when and where
+//! they were written (`@/inv/convention-convergence`).
 
 use tar::{EntryType, Header};
 

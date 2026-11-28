@@ -1,5 +1,32 @@
-//! Capture reads manifest-declared sources into a validated package tree.
-//! Publication belongs to the caller.
+//! Reading of a package tree from the repository files its manifest declares.
+//!
+//! A package is a directory: a manifest, the assets it declares, and the region
+//! sources it declares. An asset declared under [`LIVE_ASSET_SOURCE_PREFIX`]
+//! names a repository file as its target and carries that file's bytes, so the
+//! repository file is its authority and a capture draws the asset from there.
+//! Everything else — the manifest, the install-only assets, the region sources
+//! — is content the package itself carries, drawn from the package's own
+//! directory. Which side owns a source is therefore data in the manifest rather
+//! than an inventory this module keeps.
+//!
+//! What a capture produces is exactly what the manifest declares: a source the
+//! manifest stopped declaring is absent from the result, and the tree is
+//! validated as a package before a caller publishes it. Because a live asset's
+//! bytes come from the repository file rather than from a checked-in copy, an
+//! in-place edit to profile-owned content reaches the package that owns it, and
+//! the package identity a capture reports reflects that edit. The manifest is
+//! the package author's and is carried as written.
+//!
+//! Every source is read through one no-follow open beneath a handle on the
+//! worktree root (`storage::capability_fs`), so that open is where containment is
+//! established rather than checked: a resolution leaving the worktree is
+//! refused, a link at the name itself is refused, and the bytes and the mode a
+//! source is judged against both come from the handle it returns. Whether a
+//! source may be read at all is the layout's answer — it resolves each declared
+//! target, and one placed outside the worktree is refused before any open.
+//!
+//! Publication belongs to the caller — this module reads and validates, and the
+//! command layer packs or places the result.
 
 use super::{
     ProfilePackage, ProfilePackageError, ProfilePackageModel, LIVE_ASSET_SOURCE_PREFIX,
@@ -133,8 +160,6 @@ fn declared_sources(model: &ProfilePackageModel) -> Vec<DeclaredSource> {
 /// The result holds exactly the manifest, the declared asset sources, and the
 /// declared region sources, validated as a package. Nothing is published: a
 /// caller decides where the tree goes.
-/// The manifest is preserved byte-for-byte, and live-source edits change the
-/// captured package hash.
 ///
 /// # Errors
 ///
@@ -467,6 +492,9 @@ target = "docs/guide.md"
         }
     }
 
+    /// Each declared source is drawn from the side that owns it: a live asset
+    /// from the repository file its declaration targets, everything else from
+    /// the package's own directory, with the manifest alongside them.
     #[test]
     fn test_capture_package_tree_draws_each_declared_source_from_the_side_that_owns_it() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -511,6 +539,8 @@ target = "docs/guide.md"
         assert_eq!(captured.model().id.as_str(), "synthetic-capture");
     }
 
+    /// The captured tree carries exactly the manifest, the declared asset
+    /// sources and the declared region sources, and nothing else.
     #[test]
     fn test_capture_package_tree_carries_exactly_what_the_manifest_declares() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -689,6 +719,8 @@ target = "docs/guide.md"
         );
     }
 
+    /// A declared target reached through a link out of the worktree is refused,
+    /// so nothing outside the repository reaches a package.
     #[test]
     fn test_capture_package_tree_refuses_a_declared_target_resolving_outside_the_worktree() {
         let outside = TempDir::new().expect("a directory outside the worktree");
@@ -708,6 +740,7 @@ target = "docs/guide.md"
         );
     }
 
+    /// A declared source that is not an ordinary file is refused, naming it.
     #[test]
     fn test_capture_package_tree_refuses_a_declared_source_that_is_not_an_ordinary_file() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);

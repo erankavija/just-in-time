@@ -14,7 +14,7 @@ pub const ENTRY_PAGE: &str = "index.html";
 /// Where a web UI's files come from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WebUiSource {
-    /// Compiled into the binary and fixed for the process lifetime.
+    /// Compiled into the binary, fixed for the life of the process.
     Embedded,
     /// Read from a directory that can be rebuilt while the server runs.
     Directory,

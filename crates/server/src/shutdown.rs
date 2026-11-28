@@ -1,6 +1,21 @@
-//! Cancels live event streams before axum-server's unbounded graceful drain.
-//! JIT owns the sole [`GRACEFUL_DRAIN_TIMEOUT`] boundary, samples survivors
-//! there, and force-closes them even if axum-server observes the notice late.
+//! Graceful shutdown of the serving process.
+//!
+//! Two mechanisms cooperate, in this order:
+//!
+//! 1. One [`CancellationToken`], cloned into the application state and from
+//!    there into every live event stream. Cancelling it ends those streams, so
+//!    an idle SSE subscriber reaches EOF immediately instead of holding its
+//!    connection open behind a 15-second keepalive.
+//! 2. One [`axum_server::Handle`], which owns the listener and the connections.
+//!    [`axum_server::Handle::graceful_shutdown`] stops acceptance without
+//!    starting a second timer. JIT owns the sole [`GRACEFUL_DRAIN_TIMEOUT`]
+//!    boundary, samples the live count there, and calls
+//!    [`axum_server::Handle::shutdown`] when survivors remain. That makes
+//!    process exit predictable even when axum-server's serving task observes
+//!    the graceful notification late.
+//!
+//! [`run_shutdown_sequence`] performs both, in that order, and reports what the
+//! drain deadline saw and how long the drain ran to see it.
 
 use std::future::Future;
 use std::io;
@@ -112,8 +127,18 @@ pub async fn await_shutdown_signal() -> io::Result<ShutdownSignal> {
     }
 }
 
-/// Waits for `signal`, cancels streams, then drains until connections finish or
-/// `drain_deadline` expires. Force-closes survivors and logs elapsed drain time.
+/// Waits for `signal`, then shuts the server down within `drain_deadline`.
+///
+/// Cancels `shutdown` first so live event streams end and stop counting against
+/// the drain, then asks `handle` to stop accepting and drain indefinitely. JIT
+/// owns the only deadline: at that boundary it samples the remaining count and
+/// invokes the handle's immediate shutdown if any connections survive. The
+/// serve future returns `Ok` on both paths.
+///
+/// Either outcome is logged with `drained_for_ms`, the time the drain actually
+/// spent running. It is measured across the drain rather than restated from
+/// `drain_deadline`, so the log distinguishes a server that waited out its
+/// deadline from one that stopped as soon as it had nothing left to drain.
 ///
 /// # Errors
 /// Returns `signal`'s error when the process could not register its signal
@@ -175,8 +200,11 @@ where
     Ok(outcome)
 }
 
-/// Cancels streams before axum-server's unbounded graceful drain, then uses the
-/// caller's deadline and sampling schedule to bound it.
+/// Cancels application streams, initiates an unbounded graceful drain in
+/// axum-server, and enforces JIT's single configured boundary.
+///
+/// The drain's whole schedule arrives from the caller: `boundary` is the
+/// deadline, and `next_sample` is the wait between two live counts.
 async fn drain_connections<B, S, N>(
     handle: &ServerHandle,
     shutdown: &CancellationToken,
@@ -195,8 +223,13 @@ where
     observe_drain(handle, boundary, next_sample).await
 }
 
-/// Samples after each `next_sample`; at the boundary, reports connections that
-/// remain and are force-closed.
+/// Watches the live connection count until `boundary` resolves, waiting out one
+/// `next_sample` between counts.
+///
+/// Every count is sampled after its preceding wait. In particular, the final
+/// count and the force-close action happen together at the boundary, so the
+/// reported count is exactly the set whose survival caused JIT to invoke the
+/// handle's immediate shutdown.
 async fn observe_drain<B, S, N>(handle: &ServerHandle, boundary: B, next_sample: S) -> DrainOutcome
 where
     B: Future<Output = ()>,

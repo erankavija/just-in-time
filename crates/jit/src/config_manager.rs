@@ -10,8 +10,12 @@ use anyhow::Result;
 /// `[worktree] write_policy`, named after that key.
 pub const LINKED_CHECKOUT_WRITE_STANCE_ENV: &str = "JIT_WORKTREE_WRITE_POLICY";
 
-/// Resolve the declared stance, defaulting when `[worktree]` or `write_policy` is absent.
-/// Unlike lease enforcement mode, both absences resolve identically.
+/// The declared linked-checkout write stance, defaulting to
+/// [`LinkedCheckoutWriteStance::DEFAULT`].
+///
+/// Unlike [`JitConfig::enforcement_mode`], an absent `write_policy` key in a
+/// present `[worktree]` section and an absent `[worktree]` section resolve
+/// identically, to the default.
 pub fn write_policy_from_config(config: &JitConfig) -> LinkedCheckoutWriteStance {
     config
         .worktree
@@ -44,6 +48,7 @@ pub fn invocation_write_override(token: Option<&str>) -> Result<Option<LinkedChe
         .transpose()
 }
 
+/// The declared `[project] name`, or `None` when the table or key is absent.
 pub fn project_name_from_config(config: &JitConfig) -> Option<&str> {
     config
         .project
@@ -56,8 +61,11 @@ pub fn project_name_from_config(config: &JitConfig) -> Option<&str> {
 /// Build the namespace registry from an already-parsed [`JitConfig`], without
 /// filesystem access.
 ///
-/// This shared conversion also feeds the default rule family; absent declarations yield no
-/// namespaces or hierarchy.
+/// The single `config -> LabelNamespaces` conversion; the default rule family
+/// derives from this same registry. The registry carries
+/// exactly what the configuration declares: an absent `[namespaces]` table
+/// yields no namespace, and an absent `[type_hierarchy]` table yields no
+/// hierarchy.
 pub fn namespaces_from_config(config: &JitConfig) -> LabelNamespaces {
     let namespaces = config
         .namespaces
@@ -91,6 +99,7 @@ pub fn namespaces_from_config(config: &JitConfig) -> LabelNamespaces {
             .and_then(|h| h.strategic_types.clone()),
     };
 
+    // Sync membership namespaces from label_associations
     result.sync_membership_namespaces();
 
     result

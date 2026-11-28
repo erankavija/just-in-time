@@ -1,5 +1,13 @@
-//! Render generated registry regions from this repository's authoritative `jit-dogfood`
-//! package; authored bytes outside each region remain intact (`@/issue/e204e63d/decision/D-1`).
+//! Render of this repository's generated registry regions.
+//!
+//! This repository declares its workflow package's templates and invariants
+//! twice: as contributions of the `jit-dogfood` package, and in its own
+//! registry files. The package is the authority, so each registry file's copy
+//! is a generated region between delimiters and every byte outside them is
+//! authored (`@/issue/e204e63d/decision/D-1`).
+//!
+//! Everything here is pure. The module compiles only for the crate's own tests
+//! and dev-dependency-active builds, so an adopter build carries none of it.
 
 use crate::declarations::invariants::{
     serialize_invariant_registry, Invariant, InvariantConfigError, InvariantRegistry,

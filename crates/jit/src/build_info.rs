@@ -1,5 +1,9 @@
-//! Compile-time CLI metadata comes from Cargo inputs in [`build.rs`](../../build.rs), independent
-//! of Git state and wall-clock time.
+//! Compile-time build metadata for the `jit` CLI.
+//!
+//! The reported fields originate in [`build.rs`](../../build.rs), which reads
+//! only what cargo supplies. Nothing here depends on git state or the wall
+//! clock, so an ordinary build reports the same metadata as any other build of
+//! the same sources.
 
 use schemars::JsonSchema;
 use serde::Serialize;

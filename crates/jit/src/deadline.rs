@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 pub struct Deadline(Option<Instant>);
 
 impl Deadline {
-    /// Return a deadline `timeout` after `now`, or no deadline if the instant overflows.
+    /// The deadline `timeout` after `now`.
     #[must_use]
     pub fn after(now: Instant, timeout: Duration) -> Self {
         Self(now.checked_add(timeout))

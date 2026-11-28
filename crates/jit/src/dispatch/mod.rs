@@ -1,8 +1,19 @@
-//! Library-side command handlers, one module per command group. Each group
-//! declares its leaves once with `command_group!`, which generates its
-//! `dispatch` and its `GROUP` registration; a group joins the schema by adding
-//! that registration to [`REGISTERED_GROUPS`]. An [`Outcome`]'s `message`
-//! becomes the `--json` envelope's top-level `message`.
+//! Library-side command handlers, one module per command group.
+//!
+//! A handler takes a [`CommandContext`] and its parsed arguments and returns
+//! [`HandlerResult<R>`] for its registered response type `R`. Each
+//! group declares its leaves once with `command_group!`, which generates the
+//! group's `dispatch` and its `GROUP` registration; a group joins the schema
+//! by adding that registration to [`REGISTERED_GROUPS`].
+//!
+//! `main.rs` opens the repository with [`bootstrap`] and hands it to
+//! [`dispatch`], which routes the command to its group; the returned
+//! [`RunStatus`] becomes the process status in `main()`. Handlers build
+//! successes with `Outcome::from` (or `.into()`) and
+//! [`Outcome::success_with`]; a `message` becomes the `--json` envelope's
+//! top-level `message`, and [`Outcome::with_warnings`] attaches warnings the
+//! emitter renders (human) or lists (`--json`). Handlers resolve issue-id arguments with
+//! [`resolve_issue`].
 
 use crate::cli::{Cli, Commands, ProfileCommands, WorktreeCommands};
 use crate::commands::{open_repository, CommandExecutor, OpenedRepository, RepositoryInvocation};
@@ -17,8 +28,10 @@ use anyhow::{anyhow, Context};
 use std::io::Write;
 use std::path::PathBuf;
 
+/// The return type of every handler.
 pub type HandlerResult<R> = anyhow::Result<Outcome<R>>;
 
+/// The store bound handlers share when they read or write repository state.
 pub trait HandlerStore: IssueStore + RepositoryStateStore {}
 impl<S: IssueStore + RepositoryStateStore> HandlerStore for S {}
 
@@ -308,6 +321,7 @@ pub fn resolve_gate_key(
     Err(crate::errors::InvalidArgumentError::new(format!("{message}\n{usage}")).into())
 }
 
+/// Select and parse one positional-or-flag gate key.
 pub fn resolve_gate_key_for(
     positional: Option<String>,
     flag: Option<String>,
@@ -353,6 +367,7 @@ impl LeafCodes {
     }
 }
 
+/// One group's `output_schema` lookup and its leaves' declared codes.
 pub struct RegisteredGroup {
     pub output_schema: fn(&str) -> Option<OutputSchema>,
     pub leaves: &'static [LeafCodes],

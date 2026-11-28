@@ -1,4 +1,9 @@
-//! Maps typed failures to registered codes, statuses, and guidance.
+//! Classification of propagated failures into the machine-readable envelope.
+//!
+//! [`classify`] is the one library classifier shared by every consumer: it maps
+//! a typed failure to its registered [`ErrorCode`], whose
+//! [`ErrorCode::exit_code`] is the process status, and to the details,
+//! suggestions and warnings its type determines.
 
 use super::{ErrorCode, ExitCode, JsonError};
 
@@ -1070,7 +1075,10 @@ mod exit_code_projection_tests {
 
 #[cfg(test)]
 mod repository_state_classifier_tests {
-    //! Keep the exhaustive repository-state mapping covered through [`classify`].
+    //! REQ-01/REQ-02: pin the exhaustive `RepositoryStateError` exit-code mapping
+    //! to the real classifier ([`classify`]). Each representative
+    //! variant is asserted so a reclassification (or a mis-mapped newly added
+    //! variant) fails here rather than silently changing a command's exit status.
 
     use super::classify;
     use crate::domain::identity::ProfileId;
@@ -1114,6 +1122,10 @@ mod repository_state_classifier_tests {
         ])
     }
 
+    /// Each repository-state variant paired with the exit code the exhaustive match
+    /// must produce: validation failures (4) for the semantic-boundary variants, an
+    /// argument error (2) for a layout rejection, and the generic code (1) for the
+    /// capture/parse producer and structural initialization families.
     fn state_error_cases() -> Vec<(RepositoryStateError, i32)> {
         vec![
             (ProjectionError::UnknownKind { kind: "k".into() }.into(), 4),
@@ -1151,6 +1163,9 @@ mod repository_state_classifier_tests {
 
     #[test]
     fn test_classify_profile_repository_state_failures_report_their_classified_code() {
+        // A refused profile decision is a profile conflict (exit 4); an
+        // unreadable registry keeps the generic code (exit 1); a layout rejection
+        // is an argument error. None is substituted with `PROFILE_ERROR`.
         let cases: Vec<(RepositoryStateError, crate::output::ErrorCode, i32)> = vec![
             (
                 target_conflicts().into(),
@@ -1177,6 +1192,12 @@ mod repository_state_classifier_tests {
         }
     }
 
+    /// REQ-04: the conflict code, exit status, and rendered human message a
+    /// refused publication carries are unaffected by attaching structured
+    /// details beside them — the message stays exactly the
+    /// sentence [`RepositoryStateError`]'s `Display` renders, byte for byte,
+    /// carrying every fact its structured form carries so a reader of either
+    /// acts on the same evidence.
     #[test]
     fn test_classify_profile_conflict_keeps_its_code_exit_and_message_stable() {
         let state_error: RepositoryStateError = target_conflicts().into();
@@ -1201,6 +1222,9 @@ mod repository_state_classifier_tests {
         }
     }
 
+    /// A refused publication's JSON envelope names every conflicting target
+    /// beside its conflict class and the packages defining it differently, and
+    /// suggests no resolution.
     #[test]
     fn test_classify_profile_conflict_attaches_structured_details_without_remedies() {
         let state_error: RepositoryStateError = target_conflicts().into();

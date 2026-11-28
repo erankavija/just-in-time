@@ -1,4 +1,8 @@
-//! Export clap command definitions and response schemas for machine introspection.
+//! Command schema export for AI agent introspection.
+//!
+//! This module provides automatic JSON schema generation from CLI definitions
+//! using clap's introspection API. The schema enables AI agents to discover
+//! available commands, arguments, and types.
 
 use crate::domain::event_catalog::EventTagDoc;
 use crate::output::ExitCode;

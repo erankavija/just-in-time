@@ -1,5 +1,21 @@
-//! Operational defaults have one source here; configuration defaults remain with their value types.
-//! A conformance test checks the projected reference (`@/inv/single-source-prose`).
+//! Built-in runtime defaults.
+//!
+//! These constants are the single source of truth for the operational defaults
+//! that govern multi-agent lease coordination, recovery cleanup, and gate
+//! checker timeouts: the file-lock acquisition timeout and poll interval, the
+//! orphaned temp-file cleanup threshold, the claim lease defaults, the
+//! indefinite-lease limits, and the checker termination grace period.
+//! Call sites reference the constants here instead of inline literals, so each
+//! default value has one definition. The configuration defaults owned by their
+//! value types (each type's `DEFAULT`, such as
+//! [`EnforcementMode::DEFAULT`](crate::config::EnforcementMode::DEFAULT)) and
+//! the name-derived projection region markers are projected alongside them.
+//!
+//! The test-support `render_reference_markdown` projects these constants into
+//! the committed reference `docs/reference/runtime-defaults.md`; a conformance
+//! test asserts the committed copy matches the projection, so changing a default
+//! without refreshing the reference fails the test suite
+//! (`@/inv/single-source-prose`).
 
 /// Maximum time, in seconds, a caller waits to acquire a file lock before
 /// failing. Every production lock resolves its wait through
@@ -52,7 +68,12 @@ pub(crate) mod test_support {
     pub const REFERENCE_GENERATOR: &str = "./scripts/generate-runtime-defaults-reference.sh";
 }
 
-/// Project the committed reference from the defaults in this module.
+/// Render the runtime defaults as the committed markdown reference.
+///
+/// The returned string is the full contents of the committed reference: every
+/// value derives from the constants in this module, so the projection cannot
+/// drift from the values the code uses. The conformance test in this module
+/// asserts the committed file equals this output.
 #[cfg(any(test, feature = "test-support"))]
 pub fn render_reference_markdown() -> String {
     use crate::config::{
@@ -181,6 +202,9 @@ mod tests {
             .join(test_support::REFERENCE_PATH)
     }
 
+    /// REQ-03 conformance: the committed reference must equal the projection of
+    /// the current constants. Editing a default without refreshing the reference
+    /// (or vice versa) fails here.
     #[test]
     fn test_committed_reference_matches_projection() {
         let committed = std::fs::read_to_string(reference_path())

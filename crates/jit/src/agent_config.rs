@@ -1,4 +1,15 @@
-//! Resolve an explicitly configured agent identity; IDs use `{type}:{identifier}`.
+//! Agent identity configuration and resolution.
+//!
+//! This module implements agent identity resolution with the following priority:
+//! 1. `--agent-id` CLI flag (highest priority, explicit override)
+//! 2. `JIT_AGENT_ID` environment variable (session-specific)
+//! 3. `~/.config/jit/agent.toml` config file (persistent identity)
+//! 4. Error (no default, must be explicitly configured)
+//!
+//! Agent IDs follow the format `{type}:{identifier}`, for example:
+//! - `agent:copilot-1` - GitHub Copilot session 1
+//! - `human:alice` - Human user Alice
+//! - `ci:github-actions` - CI/CD pipeline
 
 use crate::domain::{Assignee, AssigneeParseError};
 use anyhow::{anyhow, bail, Context, Result};
@@ -12,8 +23,11 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct AgentConfig {
+    /// Agent configuration section
     pub agent: AgentSection,
 }
+
+/// Agent identity section
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct AgentSection {
@@ -21,6 +35,7 @@ pub struct AgentSection {
     pub id: String,
     /// When this identity was created (ISO 8601)
     pub created_at: String,
+    /// Human-readable description
     pub description: String,
 }
 
@@ -57,11 +72,13 @@ impl AgentConfig {
             anyhow::Error::new(e).context(summary)
         })?;
 
+        // Validate agent ID format
         validate_agent_id(&config.agent.id)?;
 
         Ok(Some(config))
     }
 
+    /// Get the path to the agent config file.
     fn config_path() -> Result<PathBuf> {
         let config_dir =
             dirs::config_dir().ok_or_else(|| anyhow!("Could not determine config directory"))?;
@@ -79,6 +96,7 @@ pub fn resolve_agent_id(cli_flag: Option<String>) -> Result<Assignee> {
     resolve_agent_id_with(cli_flag, |key| env::var(key).ok(), AgentConfig::load)
 }
 
+/// [`resolve_agent_id`] over an environment lookup and a configuration loader.
 pub fn resolve_agent_id_with(
     cli_flag: Option<String>,
     env_lookup: impl Fn(&str) -> Option<String>,
@@ -105,7 +123,7 @@ pub fn resolve_agent_id_with(
     )
 }
 
-/// Reject whitespace in addition to malformed `{type}:{identifier}` assignee syntax.
+/// Validate agent ID format: {type}:{identifier}
 ///
 /// # Errors
 ///
@@ -127,6 +145,7 @@ fn validate_agent_id(id: &str) -> Result<Assignee> {
         ),
     })?;
 
+    // Type and identifier should not contain whitespace
     if assignee.kind().contains(char::is_whitespace)
         || assignee.identifier().contains(char::is_whitespace)
     {

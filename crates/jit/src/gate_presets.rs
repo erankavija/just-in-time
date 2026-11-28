@@ -1,4 +1,7 @@
-//! Resolve repository-defined gate presets against registry-owned definitions (`@/inv/domain-agnostic`, `@/charter/D-2`).
+//! Project-defined bundles of quality gates applied to issues together.
+//! [`GatePresetCatalog`] lists and looks up presets from captured repository
+//! files; a preset names registry gate keys, and every definition belongs to
+//! the project's gate registry (`@/inv/domain-agnostic`, `@/charter/D-2`).
 
 mod catalog;
 #[cfg(any(test, feature = "test-support"))]

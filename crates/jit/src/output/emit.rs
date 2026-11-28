@@ -258,6 +258,8 @@ mod tests {
         assert_eq!(printed["name"], "n");
     }
 
+    /// A verdict writes exactly what a message-less success writes, in both
+    /// modes, and exits with its code's status.
     #[test]
     fn test_emit_outcome_verdict_writes_the_success_output_with_its_codes_status() {
         for json in [false, true] {

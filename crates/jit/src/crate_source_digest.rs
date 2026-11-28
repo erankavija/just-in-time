@@ -1,4 +1,4 @@
-//! Source digest used by `build.rs` to key crate fixture tests.
+//! The `jit` crate's source digest, computed by `build.rs` to key the fixture tests.
 
 use sha2::{Digest, Sha256};
 use std::fs;

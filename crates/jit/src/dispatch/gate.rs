@@ -278,6 +278,7 @@ mod tests {
         requiring_manual_gate_in(InMemoryStorage::new(), State::Backlog)
     }
 
+    /// [`requiring_manual_gate`] over `storage`, with the issue in `state`.
     fn requiring_manual_gate_in(
         storage: InMemoryStorage,
         state: State,
@@ -488,6 +489,8 @@ mod tests {
         assert_eq!(envelope.exit_code().code(), 2);
     }
 
+    /// A completion a rule blocks fails `gate evaluate` under a code its
+    /// registration declares.
     #[test]
     fn test_dispatch_evaluate_whose_completion_a_rule_blocks_fails_with_a_declared_code() {
         let storage = InMemoryStorage::new();

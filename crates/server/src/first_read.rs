@@ -1,6 +1,11 @@
-//! Test seam for shutdown tests: a connection can still be in Hyper protocol
-//! detection, where graceful shutdown cancels it before the drain. Its report
-//! is written to stderr by the read completing detection in the HTTP/1 handoff poll.
+//! Test-support seam that reports each connection's first received bytes.
+//!
+//! A connection the accept loop has registered can still sit in hyper-util's
+//! protocol detection, and a graceful shutdown cancels it there rather than
+//! leaving it for the drain deadline. The graceful-shutdown suite needs a
+//! connection past that point, and only the server can say it got there: the
+//! report is written from the read that ends detection, inside the same poll
+//! that hands the connection to the HTTP/1 state machine.
 
 use std::future::{ready, Ready};
 use std::io;
@@ -50,8 +55,7 @@ impl<S> Accept<TcpStream, S> for FirstReadAcceptor {
     }
 }
 
-/// Reports its peer on the first read with bytes, in the poll that completes
-/// Hyper protocol detection and hands the connection to HTTP/1.
+/// An accepted stream that reports its peer once, on the first read with bytes.
 #[derive(Debug)]
 pub struct FirstReadStream {
     stream: TcpStream,

@@ -356,14 +356,15 @@ impl<T: Serialize> JsonOutput<T> {
         self
     }
 
-    /// Adds top-level warnings to the success envelope.
+    /// Add the warnings listed as the top-level `warnings` array.
     pub fn with_warnings(mut self, warnings: Vec<String>) -> Self {
         self.warnings = warnings;
         self
     }
 
-    /// Serialize as pretty JSON, injecting a message and non-empty warnings
-    /// into object data.
+    /// Serialize the data as pretty JSON. A set message is injected as
+    /// `message`, and non-empty warnings as the `warnings` array, into the
+    /// top-level object.
     pub fn to_json_string(&self) -> Result<String, serde_json::Error> {
         let mut value = serde_json::to_value(&self.data)?;
         if let Value::Object(ref mut map) = value {
@@ -378,7 +379,7 @@ impl<T: Serialize> JsonOutput<T> {
     }
 }
 
-/// A machine-readable failure envelope.
+/// Error output with suggestions.
 #[derive(Debug, Serialize)]
 pub struct JsonError {
     pub error: ErrorDetail,
@@ -444,8 +445,15 @@ pub struct ErrorDetail {
     pub suggestions: Vec<String>,
 }
 
-/// Process status codes returned by the JIT CLI. [`ExitCode::ALL`] is checked
-/// against this enum's test-only derived schema.
+// ============================================================================
+// Exit Codes
+// ============================================================================
+
+/// Standardized exit codes for the JIT CLI
+///
+/// These codes follow process exit conventions and provide consistent error reporting
+/// for automation and scripting. [`ExitCode::ALL`] is checked against this
+/// enum's test-only derived schema.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(JsonSchema))]
 #[repr(i32)]
@@ -965,7 +973,8 @@ collection_keys! {
     ResultsKey = "results";
 }
 
-/// Lean issue-list envelope.
+/// Generic response for issue list queries (available, all, ready, etc.)
+/// Uses MinimalIssue for efficiency - contains only id, title, state, priority
 pub type IssueListResponse = ListEnvelope<ListedIssuesKey, MinimalIssue>;
 
 /// Full-record response for `jit query … --full --json`.
@@ -979,10 +988,18 @@ pub type IssueListResponse = ListEnvelope<ListedIssuesKey, MinimalIssue>;
 /// struct, not a hand-written mirror).
 pub type IssueListFullResponse = ListEnvelope<IssuesKey, Issue>;
 
-/// Lean issue-search envelope with the echoed query.
+/// Summary response for `jit issue search … --json` (no `--full`).
+///
+/// The [`IssueListResponse`] shape plus the echoed `query`: lean
+/// [`MinimalIssue`] entries with no gate fields.
 pub type IssueSearchResponse = ListEnvelope<SearchedIssuesKey, MinimalIssue, IssueSearchQuery>;
 
-/// Full issue records from [`IssueListFullResponse`] beside the echoed query.
+/// Full-record response for `jit issue search … --full --json`.
+///
+/// The search counterpart of [`IssueListFullResponse`]: complete stored
+/// [`Issue`] records (gate list under the storage names `gates_required` /
+/// `gates_status`) plus the echoed `query`. Declared alongside
+/// [`IssueSearchResponse`] in `jit --schema`.
 pub type IssueSearchFullResponse = ListEnvelope<IssuesKey, Issue, IssueSearchQuery>;
 
 /// Response for `jit apply --json`.
@@ -1017,7 +1034,7 @@ impl TemplateApplyResponse {
     }
 }
 
-/// Lean issue entries with their blocking reasons.
+/// Response for blocked query with reasons (minimal issue + reasons)
 pub type BlockedListResponse = ListEnvelope<BlockedIssuesKey, MinimalBlockedIssue>;
 
 /// One [`BlockedListResponse`] reason string. A gate reason keeps the status
@@ -1078,7 +1095,11 @@ pub enum BlockedReasonType {
     Gate,
 }
 
-/// Reverse dependencies of one issue.
+// ============================================================================
+// Graph Response Types
+// ============================================================================
+
+/// Response for `graph rdeps` command
 pub type GraphDownstreamResponse = ListEnvelope<DependentsKey, MinimalIssue, IssueScope>;
 
 /// The issue a graph traversal starts from.
@@ -2019,7 +2040,8 @@ mod tests {
         use crate::domain::{GateRunResult, GateRunStatus, GateState, GateStatus};
         use chrono::Utc;
 
-        // Status comes from GateState; run details come from its referenced result.
+        // A gate that has run: status from GateState, last_run_at/exit_code from
+        // the GateRunResult the state names.
         let mut issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         issue.gates_required = vec!["tests".parse().unwrap()];
         let run_at = Utc::now();

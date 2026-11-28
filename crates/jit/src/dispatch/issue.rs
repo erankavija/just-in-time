@@ -78,6 +78,7 @@ fn show<S: HandlerStore>(
 /// The schema description of every [`IssueListing`] leaf.
 pub(super) const ISSUE_LISTING: &str = "Default shape: lean MinimalIssue entries (id, short_id, title, state, priority) with no gate fields. With --full: complete stored issue records, whose gate list is carried under gates_required / gates_status.";
 
+/// `jit issue list`.
 fn list<S: HandlerStore>(
     ctx: &CommandContext<'_, S>,
     filters: IssueFilterArgs,
@@ -187,6 +188,7 @@ fn read_description_source(path: &str) -> anyhow::Result<String> {
     }
 }
 
+/// The hint a creation without a slug carries.
 const SLUG_HINT: &str = "no slug given: the issue's document directory is its bare short id; \
 pass --slug <lowercase-kebab> (batch entry field `slug`) at creation to name it";
 
@@ -768,7 +770,7 @@ mod tests {
                 assert!(updated.slug.is_none());
                 assert_eq!(updated.priority, Priority::High);
                 assert_eq!(updated.state, crate::domain::State::InProgress);
-                // Restore the issue before comparing filtered and single-item updates.
+                // Replay the same accepted change through the filtered path.
                 seed_issue(&storage, refused.clone());
                 let mut out = Vec::new();
                 run(&["--filter", "priority:normal"], filtered_edit, &mut out).unwrap();

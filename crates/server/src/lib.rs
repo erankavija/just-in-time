@@ -1,4 +1,8 @@
-//! JIT REST API server library for the issue tracker and web UI.
+//! JIT REST API Server Library
+
+//!
+//! Provides a web API for the Just-In-Time issue tracker, enabling web UI
+//! and external integrations to query and visualize issues.
 
 mod capture_cache;
 
@@ -12,6 +16,7 @@ pub mod sse;
 pub mod watcher;
 pub mod web_ui;
 
+// Re-export for convenience
 pub use routes::create_routes;
 
 use anyhow::{Context, Result};
@@ -32,9 +37,12 @@ pub enum ListenerSource {
 /// Resolves the TCP listener the server serves on, returning it non-blocking
 /// (ready for [`tokio::net::TcpListener::from_std`]) alongside its origin.
 ///
-/// An inherited listener is adopted verbatim with no second bind, keeping the
-/// launching process's probed port bound across handoff (`@/inv/atomic-writes`
-/// is the file analogue); otherwise, this process binds `bind_addr`.
+/// When the launching `jit` process hands down an already-bound socket through
+/// the listenfd protocol (`LISTEN_FDS`), that descriptor is adopted verbatim —
+/// the server performs no bind of its own, so the port `jit` probed is never
+/// released and re-acquired across the process boundary (`@/inv/atomic-writes`
+/// is the file analogue; this is its socket counterpart). Absent an inherited
+/// fd, `bind_addr` is bound directly.
 ///
 /// # Errors
 /// Returns an error if the inherited descriptor is not a usable TCP listener,
@@ -46,6 +54,8 @@ pub fn resolve_listener(bind_addr: &str) -> Result<(TcpListener, ListenerSource)
     listener_from(inherited, bind_addr)
 }
 
+/// Adopt `inherited` when present, else bind `bind_addr`; either listener is
+/// returned non-blocking.
 fn listener_from(
     inherited: Option<TcpListener>,
     bind_addr: &str,
@@ -222,10 +232,13 @@ mod resolve_listener_tests {
         assert!(listener.local_addr().unwrap().port() > 0);
     }
 
-    /// A pre-bound socket is adopted verbatim, with no second bind. The parent
-    /// half (clearing close-on-exec and publishing `LISTEN_FDS*`) is covered by
-    /// `commands::serve::tests::test_inherit_listener_hands_off_socket` in `jit`;
-    /// `serve_cli_tests` cover the full `jit serve` handoff.
+    /// The child-adoption path: a socket the launching process already bound
+    /// is adopted verbatim, with no second bind.
+    ///
+    /// The parent half (clearing close-on-exec and publishing `LISTEN_FDS*`)
+    /// is covered by `commands::serve::tests::test_inherit_listener_hands_off_socket`
+    /// in the `jit` crate, and the whole handoff by the `serve_cli_tests` that
+    /// start a server through `jit serve`.
     #[test]
     fn test_listener_from_adopts_inherited_listener() {
         let parent_bound = TcpListener::bind("127.0.0.1:0").unwrap();

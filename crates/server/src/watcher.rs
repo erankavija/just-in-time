@@ -1,5 +1,11 @@
-//! Tracks graph-relevant `.jit/` changes for live update subscribers; audit
-//! logs, leases, temporary files, and server metadata do not trigger updates.
+//! Filesystem watcher and change tracker for live updates.
+//!
+//! Watches the `.jit/` directory for changes and maintains a monotonic version
+//! counter. SSE subscribers receive notifications via a broadcast channel.
+//!
+//! Only graph-relevant file changes trigger a version bump. High-frequency
+//! noise files (audit log, leases, temp files, server metadata) are ignored
+//! so that the web UI graph is not constantly re-rendered during active work.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -22,6 +28,7 @@ pub struct ChangeTracker {
 }
 
 impl ChangeTracker {
+    /// Create a new ChangeTracker with the given broadcast capacity.
     pub fn new(capacity: usize) -> Self {
         let (tx, _) = broadcast::channel(capacity);
         Self {
@@ -30,14 +37,18 @@ impl ChangeTracker {
         }
     }
 
+    /// Get the current version number.
     pub fn current_version(&self) -> u64 {
         self.version.load(Ordering::Relaxed)
     }
 
+    /// Subscribe to change notifications. Returns a receiver that yields
+    /// new version numbers on each change.
     pub fn subscribe(&self) -> broadcast::Receiver<u64> {
         self.tx.subscribe()
     }
 
+    /// Bump the version and broadcast to subscribers. Returns the new version.
     pub fn notify_change(&self) -> u64 {
         let new_version = self.version.fetch_add(1, Ordering::Relaxed) + 1;
         // Ignore send errors — no subscribers is fine
@@ -82,9 +93,11 @@ pub fn start_watching(data_dir: impl AsRef<Path>) -> Result<(ChangeTracker, Reco
 
     watcher.watch(&data_dir, RecursiveMode::Recursive)?;
 
+    // Spawn a Tokio task that drains the channel with debouncing
     let debounce_tracker = tracker.clone();
     tokio::spawn(async move {
         while fs_rx.recv().await.is_some() {
+            // Got an event — debounce: sleep then drain any queued events
             tokio::time::sleep(Duration::from_millis(DEBOUNCE_MS)).await;
             while fs_rx.try_recv().is_ok() {}
             debounce_tracker.notify_change();
