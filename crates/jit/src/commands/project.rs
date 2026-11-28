@@ -82,7 +82,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     /// Render every declared projection, or the single `name`d one, into its
     /// configured documentation target through one mutation session.
     ///
-    /// The target path, mode, style, and delimiters come ONLY from config.
     /// The delta is scoped to the selected projections
     /// (declaration scope), so a single-name render leaves sibling targets untouched.
     ///
