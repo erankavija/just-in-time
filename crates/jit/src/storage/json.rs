@@ -1,9 +1,6 @@
-//! JSON file-based storage implementation.
-//!
-//! Issues, the index, and events are read from a `.jit/` directory.
-//! Repository-owned changes are published as redo records through
-//! [`RepositoryStateStore`]. The directory location can be overridden with the
-//! `JIT_DATA_DIR` environment variable.
+//! File-backed storage reads issues, index and events from the selected data root
+//! and publishes repository changes through [`RepositoryStateStore`] sessions.
+//! `JIT_DATA_DIR` selects the data root.
 
 use super::gate_run_reader::TreeNode;
 use crate::domain::event_log::parse_known_events;
@@ -768,8 +765,6 @@ impl JsonFileStorage {
         (self.locker.clone(), self.root.join(EVENTS_LOCK_FILE))
     }
 
-    /// Check if the storage directory exists and is initialized.
-    /// Returns an error with a helpful message if not.
     pub fn validate(&self) -> Result<()> {
         self.load_index()?;
         Ok(())
@@ -1997,10 +1992,8 @@ mod tests {
 
         #[test]
         fn test_load_issue_from_local_first() {
-            // Setup: Create a local .jit directory
             let (_temp, storage) = crate::test_utils::setup_test_repo().unwrap();
 
-            // Create and save an issue locally
             let issue = crate::test_utils::fixture_issue(
                 "Local Issue".to_string(),
                 "Description".to_string(),
@@ -2008,7 +2001,6 @@ mod tests {
             let issue_id = issue.id.clone();
             seed_issue_preimage(&storage, &issue);
 
-            // Should read from local storage
             let loaded = storage.load_issue(&issue_id).unwrap();
             assert_eq!(loaded.title, "Local Issue");
         }
@@ -2035,7 +2027,6 @@ mod tests {
 
         #[test]
         fn test_load_issue_creates_no_per_issue_sidecar_lock() {
-            // REQ-01: reading an issue must not create a `<id>.lock` sidecar.
             let (_temp, storage) = crate::test_utils::setup_test_repo().unwrap();
             let issue = crate::test_utils::fixture_issue(
                 "Sidecar-free".to_string(),
@@ -2061,8 +2052,6 @@ mod tests {
 
         #[test]
         fn test_read_all_lock_file_count_is_independent_of_issue_count() {
-            // REQ-02: after a read-all, the number of lock files is O(1) in the
-            // issue count — the surviving fixed lock set does not grow with N.
             fn seed_issues(storage: &JsonFileStorage, issue_count: usize) {
                 for i in 0..issue_count {
                     let issue = crate::test_utils::fixture_issue(
@@ -2374,13 +2363,11 @@ mod tests {
 
         #[test]
         fn test_load_issue_from_main_worktree_when_not_local() {
-            // Setup: Create git repo with main worktree
             let (_temp_dir, main_storage, _taxonomy) =
                 crate::test_utils::setup_test_repo_with_taxonomy().unwrap();
             let repo_path = _temp_dir.path().to_path_buf();
             crate::test_cli::init_git_repository(&repo_path).unwrap();
 
-            // Create an issue in main worktree (not committed)
             let issue = crate::test_utils::fixture_issue(
                 "Main WT Issue".to_string(),
                 "Uncommitted".to_string(),
@@ -2388,7 +2375,6 @@ mod tests {
             let issue_id = issue.id.clone();
             seed_issue_preimage(&main_storage, &issue);
 
-            // Create secondary worktree with unique name
             use std::time::SystemTime;
             let timestamp = SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
@@ -2411,11 +2397,9 @@ mod tests {
             fs::create_dir_all(secondary_jit_layout.resolve(&VirtualPath::ISSUES).unwrap())
                 .unwrap();
 
-            // Initialize secondary storage
             let secondary_storage = JsonFileStorage::new(&secondary_jit).unwrap();
             configure_test_layout(&secondary_storage, &secondary_path, &secondary_jit);
 
-            // Should fall back to reading from main worktree
             let loaded = secondary_storage.load_issue(&issue_id).unwrap();
             assert_eq!(loaded.title, "Main WT Issue");
             assert_eq!(loaded.description, "Uncommitted");
@@ -2423,13 +2407,11 @@ mod tests {
 
         #[test]
         fn test_load_aggregated_issue_ids_includes_main_worktree_issues() {
-            // Setup: Create git repo with main worktree
             let (_temp_dir, main_storage, _taxonomy) =
                 crate::test_utils::setup_test_repo_with_taxonomy().unwrap();
             let repo_path = _temp_dir.path().to_path_buf();
             crate::test_cli::init_git_repository(&repo_path).unwrap();
 
-            // Create issue in main worktree (not committed)
             let issue = crate::test_utils::fixture_issue(
                 "Main WT Issue".to_string(),
                 "Uncommitted".to_string(),
@@ -2437,7 +2419,6 @@ mod tests {
             let issue_id = issue.id.clone();
             seed_issue_preimage(&main_storage, &issue);
 
-            // Create secondary worktree
             use std::time::SystemTime;
             let timestamp = SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)

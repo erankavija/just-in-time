@@ -1,33 +1,5 @@
-//! The repository-wide write lock, acquired behind the bootstrap lock on every
-//! file-backed repository-state mutation session.
-//!
-//! The repository lock lives next to the data it guards at
-//! `.jit/.repo-write.lock`. Its bootstrap predecessor locks the data root's
-//! parent directory itself, so it is available when `.jit/` does not yet exist
-//! and leaves no file outside the data root. Neither requires git
-//! (`@/charter/D-4`). A
-//! [`RepositoryStateStore`](crate::storage::RepositoryStateStore) session holds
-//! this chain across recovery, capture, its pre-commit check, and the
-//! application of its redo record. A concurrent publisher therefore observes the
-//! session's start or its end, never a midpoint.
-//!
-//! # Reentrancy
-//!
-//! A retained startup session can reenter the same storage boundary. `flock(2)`
-//! is per-open-file-description, so a second
-//! exclusive acquisition from the same process on a fresh descriptor would block
-//! forever. The lock therefore tracks its owning thread and nests: the outermost
-//! acquisition takes the file lock, inner ones bump a depth counter, and the file
-//! lock drops when the outermost guard drops. Threads of the same process
-//! serialize on the in-process state before ever reaching the file lock; separate
-//! processes (and separate [`RepoWriteLock`] instances over one root) serialize on
-//! the file lock itself.
-//!
-//! # Lock order
-//!
-//! `bootstrap` → `repo-write` → `.events.lock`. Typed readers may independently
-//! take shared index, issue, gate, or event locks; no reader acquires the outer
-//! mutation chain, so no cycle exists.
+//! Repository-wide writer serialization for file-backed mutations. Writers take
+//! bootstrap → repo-write → events; typed readers do not take this outer chain.
 
 use super::errors::RepositoryNotFoundError;
 use super::lock::{FileLocker, LockFileReplaced, LockGuard, LockMode, LockTimeout};

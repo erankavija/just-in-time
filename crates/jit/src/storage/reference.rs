@@ -1,36 +1,5 @@
-//! Projection of the on-disk record layout into a committed markdown reference.
-//!
-//! Storage facts an adopter has to know are defined in code, not in prose:
-//! identifier shapes, the event log, and issue, gate-run and verdict records. [`render_reference_markdown`] projects them into
-//! that page, so it is generated from the definitions the binary writes with
-//! (`@/inv/single-source-prose`).
-//!
-//! Every claim on the page is derived rather than restated:
-//!
-//! - The identifier widths come from the constants that enforce them:
-//!   [`SHORT_ID_LENGTH`], the width [`Issue::short_id`](crate::domain::Issue::short_id)
-//!   truncates to, and [`IssueIdPrefix::MIN_ID_PREFIX_LENGTH`], the minimum
-//!   [`IssueIdPrefix`] accepts.
-//! - The event-log sample lines are [`EventTag::sample`] records encoded by
-//!   [`serialize_event`] with the newline terminator the finalizer's positioned
-//!   append adds to each line (`compose_events`). The tag vocabulary is NOT restated here: it is the event
-//!   catalog's own projection ([`crate::domain::event_catalog::event_catalog`]), which this page
-//!   links to.
-//! - The gate-run path comes from
-//!   [`VirtualPath::gate_run_record`](crate::repository_state::VirtualPath::gate_run_record),
-//!   shared by the repository-state finalizer and storage readers; the record's
-//!   example is a [`GateRunResult`] encoded by [`serialize_gate_run`]; each field's presence when unset is
-//!   read off that encoding, and rendering fails unless the schema derived from
-//!   the record requires exactly its `always` fields on load.
-//! - Verdict paths come from their `VirtualPath`
-//!   constructors, and their examples use the same serializers as their
-//!   finalizers. Their field rows are checked against schemas derived from their
-//!   record types and their serialized keys.
-//! - [`GateRunField`] names the record's fields. Conformance tests hold it against
-//!   the property list schemars derives from [`GateRunResult`] itself and against
-//!   the serialized record, so a field added to the record fails the suite until
-//!   the page documents it, and a golden test asserts the committed page equals
-//!   the projection.
+//! Project the adopter-facing storage reference from record definitions and
+//! serializers, so its facts have one source (`@/inv/single-source-prose`).
 
 use crate::declarations::GateStage;
 use crate::domain::event_catalog::EventTag;
@@ -70,49 +39,27 @@ const _: () = assert!(SHORT_ID_LENGTH >= IssueIdPrefix::MIN_ID_PREFIX_LENGTH);
 /// [`GateRunResult`], so the record and the projection cannot diverge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GateRunField {
-    /// `schema_version`
     SchemaVersion,
-    /// `run_id`
     RunId,
-    /// `gate_key`
     GateKey,
-    /// `stage`
     Stage,
-    /// `issue_id`
     IssueId,
-    /// `commit`
     Commit,
-    /// `branch`
     Branch,
-    /// `status`
     Status,
-    /// `started_at`
     StartedAt,
-    /// `completed_at`
     CompletedAt,
-    /// `duration_ms`
     DurationMs,
-    /// `exit_code`
     ExitCode,
-    /// `termination`
     Termination,
-    /// `stdout`
     Stdout,
-    /// `stderr`
     Stderr,
-    /// `command`
     Command,
-    /// `by`
     By,
-    /// `message`
     Message,
-    /// `findings`
     Findings,
-    /// `inputs_digest`
     InputsDigest,
-    /// `origin`
     Origin,
-    /// `evaluation_stability`
     EvaluationStability,
 }
 
@@ -186,7 +133,6 @@ impl GateRunField {
         }
     }
 
-    /// What the field records.
     fn description(self) -> String {
         match self {
             GateRunField::SchemaVersion => format!(
@@ -341,7 +287,6 @@ enum Presence {
 }
 
 impl Presence {
-    /// The presence as the reference's table renders it.
     fn as_str(self) -> &'static str {
         match self {
             Presence::Always => "always",
@@ -351,15 +296,12 @@ impl Presence {
     }
 }
 
-/// Run id used in the reference's example record, chosen so the example's path
-/// and its `run_id` field are visibly the same string.
 fn sample_run_id() -> GateRunId {
     GateRunId::from_uuid(uuid::Uuid::from_u128(
         0x7b2b0a4c_2f5a_4d3e_9b1a_6c8f0d5e4a21,
     ))
 }
 
-/// Issue id used in the reference's example record, which its path names too.
 fn sample_issue_id() -> IssueId {
     IssueId::from_uuid(uuid::Uuid::from_u128(
         0x9d1f6c02_4a77_4f2b_8f3d_5e0b7a1c8e64,
@@ -380,7 +322,6 @@ fn sample_gate_verdict() -> GateVerdictRecord {
     }
 }
 
-/// The run record's path as the reference prints it, with the ids as placeholders.
 fn documented_result_path() -> String {
     let (issue, run) = (sample_issue_id(), sample_run_id());
     Path::new(".jit")
@@ -560,15 +501,7 @@ fn cell(text: &str) -> String {
     text.replace('|', "\\|")
 }
 
-/// Render the storage-record reference.
-///
-/// The returned string is the page's full contents. The identifier widths come
-/// from the constants that enforce them, the event-log block from
-/// [`EventTag::sample`] records encoded the way the log is written, and the
-/// gate-run, and verdict paths, example records, and field
-/// tables from their path constructors and record types — so the page cannot
-/// drift from the code that writes and reads the files. The conformance test in
-/// this module asserts the committed file equals this output.
+/// Render the storage-record reference from canonical paths and encodings.
 ///
 /// # Errors
 ///
@@ -578,8 +511,6 @@ pub fn render_reference_markdown() -> Result<String> {
     let example_verdict = String::from_utf8(serialize_gate_verdict(&sample_gate_verdict())?)?;
     let events = event_log_sample()?;
 
-    // The run's path, straight from the constructor finalization and readers
-    // share, so the page names the live layout rather than a prose copy of it.
     let result_path = documented_result_path();
     let verdict_path = documented_gate_verdict_path();
 
@@ -734,13 +665,6 @@ mod tests {
             .join(test_support::REFERENCE_PATH)
     }
 
-    /// REQ-04 (field completeness): the projected field list must be exactly the
-    /// property list schemars derives from `GateRunResult`.
-    ///
-    /// This is what binds the page to the record type rather than to a mirror of
-    /// it: a field added to `GateRunResult` appears in the derived schema, and the
-    /// suite fails here until `GateRunField` — and with it the page's table —
-    /// documents it.
     #[test]
     fn test_gate_run_fields_match_derived_schema() {
         let schema =
@@ -764,9 +688,6 @@ mod tests {
         );
     }
 
-    /// REQ-04 (encoding): the projected keys are the keys the record actually
-    /// writes — the same `serde_json` encoding the repository-state finalizer
-    /// persists.
     #[test]
     fn test_gate_run_fields_match_serialized_record() {
         let record = serde_json::to_value(sample_gate_run()).expect("a gate run serializes");
@@ -785,7 +706,6 @@ mod tests {
         assert_eq!(projected, written);
     }
 
-    /// Every field carries a description, and the table renders one row per field.
     #[test]
     fn test_every_field_is_described_and_rendered() {
         let page = render_reference_markdown().expect("the reference renders");
@@ -847,9 +767,6 @@ mod tests {
         assert_eq!(projected, written);
     }
 
-    /// The presence column reports what the encoding does, not what the table
-    /// claims: `commit` keeps a `null` key when unset, `findings` drops out, and a
-    /// mandatory field is always written.
     #[test]
     fn test_presence_follows_the_cleared_encoding() {
         let presence = field_presence().expect("the samples encode");
@@ -870,9 +787,6 @@ mod tests {
         assert!(cleared[GateRunField::Commit.as_str()].is_null());
     }
 
-    /// REQ-01: a mutation derives each new issue's id as a UUID v4, and the short
-    /// id is the first `SHORT_ID_LENGTH` characters of an id — derived on read,
-    /// never a stored field.
     #[test]
     fn test_issue_id_is_uuid_v4_and_short_id_is_its_prefix() {
         let id = crate::repository_state::MutationContext::preview().issue_id_at(0);
@@ -885,8 +799,6 @@ mod tests {
         assert_eq!(issue.short_id().len(), SHORT_ID_LENGTH);
         assert!(issue.id.as_str().starts_with(&issue.short_id()));
 
-        // The record stores no short id: the encoded issue carries the full `id`
-        // and no key holding its truncation.
         let record = serde_json::to_value(&issue).expect("an issue serializes");
         let record = record
             .as_object()
@@ -897,17 +809,14 @@ mod tests {
             .any(|value| value == &serde_json::json!(issue.short_id())));
     }
 
-    /// REQ-03: the page names the path shared by finalization and readers, taken
-    /// from the canonical path constructor rather than reconstructed.
+    /// REQ-03: projection uses the canonical path shared by finalization and readers.
     #[test]
     fn test_render_projects_the_storage_result_path() {
         let page = render_reference_markdown().expect("the reference renders");
         assert!(page.contains(&format!("`{}`", documented_result_path())));
     }
 
-    /// REQ-02: the page states the event-log serialization and links the tag
-    /// catalog instead of copying it — no tag beyond the three sampled records
-    /// appears on the page (`@/inv/single-source-prose`).
+    /// REQ-02: the page links event tags instead of copying them (`@/inv/single-source-prose`).
     #[test]
     fn test_event_section_links_the_catalog_instead_of_copying_it() {
         let page = render_reference_markdown().expect("the reference renders");
@@ -936,9 +845,6 @@ mod tests {
         }
     }
 
-    /// REQ-04 (projection freshness): the committed reference must equal the
-    /// projection. Changing an identifier width, the record's fields, or its
-    /// encoding without refreshing the page fails here.
     #[test]
     fn test_committed_reference_matches_projection() {
         let committed = std::fs::read_to_string(reference_path())

@@ -47,7 +47,6 @@ pub mod warnings;
 pub mod worktree_identity;
 pub mod worktree_paths;
 
-// Re-export for convenience
 pub use capability_fs::DataRoot;
 pub use claim_coordinator::{ClaimAcquireLimits, ClaimCoordinator, Lease};
 pub use clock::{Clock, SystemClock};
@@ -162,7 +161,6 @@ pub(crate) fn resolve_issue_among<'a>(
         .ok_or_else(|| IssueNotFoundError::new(id).into())
 }
 
-/// An ambiguous-match candidate as `short_id | title`.
 pub(crate) fn describe_issue(issue: &Issue) -> String {
     format!("{} | {}", issue.short_id(), issue.title)
 }
@@ -198,10 +196,13 @@ pub trait IssueStore: Clone {
     /// the application of the redo record. The lock is
     /// [reentrant](repo_lock::RepoWriteLock#reentrancy) so a retained startup
     /// session can reenter the same backend boundary.
+    /// Typed readers use narrower locks and do not acquire this chain. Other
+    /// writers see the complete session before or after apply, never midway.
     ///
     /// File storage acquires a bootstrap lock on the data root's parent
-    /// directory followed by `.jit/.repo-write.lock`; neither lives in the git control plane, so the
-    /// chain guards the store with or without git (`@/charter/D-4`).
+    /// directory followed by `.jit/.repo-write.lock`; neither lives in the git
+    /// control plane, so the chain guards the store with or without git
+    /// (`@/charter/D-4`).
     ///
     /// # Errors
     ///
