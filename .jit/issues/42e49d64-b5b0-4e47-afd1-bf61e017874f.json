@@ -14,7 +14,20 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "70ffd0ca-9bc9-4c19-8d98-8fcc6f8518e1",
+      "status": "passed",
+      "updated_at": "2026-11-28T12:53:20.964490020Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "f4dd664a-3482-4eb2-9666-048dbbb5617c",
+      "status": "failed",
+      "updated_at": "2026-11-28T12:59:44.678616276Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "42e49d64-b5b0-4e47-afd1-bf61e017874f",
   "labels": [
     "milestone:v1.0",
@@ -25,5 +38,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cut non-essential comments in the command, storage and repository-state modules",
-  "updated_at": "2026-11-28T12:38:01.568967589Z"
+  "updated_at": "2026-11-28T12:59:44.678616276Z"
 }
