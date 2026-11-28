@@ -359,7 +359,15 @@ async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
     let snapshot = capture_snapshot(&state).await?;
     let issues: Vec<Issue> = match (under, query.closed_after, query.closed_before) {
         (Some(root), _, _) => {
-            let ids = scope_ids(&state, &snapshot, &ReadScope::Under(root)).await?;
+            // The subtree's own members; their ancestors only place them, in `nodes`.
+            let ids = resolved_ids(&state, &snapshot, |resolution| {
+                resolution
+                    .membership_closure(&root)
+                    .into_iter()
+                    .map(|issue| issue.id.clone())
+                    .collect()
+            })
+            .await?;
             snapshot
                 .issues
                 .iter()
@@ -618,14 +626,15 @@ enum ReadScope {
     Named(Vec<IssueId>),
 }
 
-/// The ids `scope` selects from the capture, through the core's scope
-/// function over the cached hierarchy facts.
-async fn scope_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+/// The ids `select` picks from the capture's hierarchy, rebuilt from the
+/// cached facts.
+async fn resolved_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     state: &AppState<S>,
     snapshot: &Arc<Snapshot>,
-    scope: &ReadScope,
+    select: impl FnOnce(
+        &jit::graph::hierarchy::HierarchyResolution<'_, Issue>,
+    ) -> std::collections::BTreeSet<IssueId>,
 ) -> Result<std::collections::BTreeSet<IssueId>, ApiFailure> {
-    use jit::graph::scope::GraphScope;
     let graph = cached_graph(state, snapshot).await?;
     let facts = graph
         .nodes
@@ -633,18 +642,29 @@ async fn scope_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
         .map(|node| (node.id, node.hierarchy))
         .collect();
     let refs: Vec<&Issue> = snapshot.issues.iter().collect();
-    let resolution = jit::graph::hierarchy::HierarchyResolution::from_resolved(&refs, facts);
+    Ok(select(
+        &jit::graph::hierarchy::HierarchyResolution::from_resolved(&refs, facts),
+    ))
+}
+
+/// The ids `scope` selects from the capture, through the core's scope
+/// function.
+async fn scope_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    state: &AppState<S>,
+    snapshot: &Arc<Snapshot>,
+    scope: &ReadScope,
+) -> Result<std::collections::BTreeSet<IssueId>, ApiFailure> {
+    use jit::graph::scope::GraphScope;
     let core_scope = match scope {
         ReadScope::Open => GraphScope::Open,
         ReadScope::Around(id) => GraphScope::Around(id),
         ReadScope::Under(id) => GraphScope::Under(id),
         ReadScope::Named(ids) => GraphScope::Named(ids),
     };
-    Ok(jit::graph::scope::scope_ids(
-        &resolution,
-        core_scope,
-        |issue| issue.state.is_open(),
-    ))
+    resolved_ids(state, snapshot, |resolution| {
+        jit::graph::scope::scope_ids(resolution, core_scope, |issue| issue.state.is_open())
+    })
+    .await
 }
 
 /// The nodes `ids` selects, each listing only the children selected with it,
@@ -2123,7 +2143,11 @@ mod tests {
 
     /// The issues of an issue-list response's `{count, issues}` envelope.
     fn issue_list(response: axum_test::TestResponse) -> Vec<serde_json::Value> {
-        let body: serde_json::Value = response.json();
+        issue_list_body(&response.json())
+    }
+
+    /// The issues of a list envelope, whose count matches them.
+    fn issue_list_body(body: &serde_json::Value) -> Vec<serde_json::Value> {
         assert_eq!(body["count"], body["issues"].as_array().unwrap().len());
         body["issues"].as_array().unwrap().clone()
     }
@@ -3149,6 +3173,47 @@ mod tests {
 
     fn ids(issues: &[&IssueId]) -> std::collections::BTreeSet<String> {
         issues.iter().map(|id| id.to_string()).collect()
+    }
+
+    /// A subtree list holds the subtree's own records; the container above it
+    /// appears only among the nodes that place them.
+    #[tokio::test]
+    async fn test_list_issues_under_a_container_lists_its_members_and_places_them_by_their_ancestors(
+    ) {
+        let executor = memory_executor_declaring(
+            InMemoryStorage::new(),
+            MemoryDeclarations {
+                config: Some(&taxonomy_config()),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let taxonomy = jit::test_taxonomy::test_taxonomy();
+        let seed = |n: u128, level: u8, deps: Vec<IssueId>| {
+            let mut issue = Issue::draft(
+                jit::test_utils::issue_id(n),
+                format!("Issue {n}"),
+                String::new(),
+            );
+            issue.labels = vec![format!("type:{}", taxonomy.type_at_level(level))];
+            issue.dependencies = deps;
+            jit::test_harness::seed_memory_issue(executor.storage(), &issue);
+            issue.id
+        };
+        let leaf = seed(1, 4, vec![]);
+        let inner = seed(2, 2, vec![leaf.clone()]);
+        let outer = seed(3, 1, vec![inner.clone()]);
+        let server = test_app(executor);
+        let body: serde_json::Value = server
+            .get("/issues")
+            .add_query_param("under", inner.as_str())
+            .await
+            .json();
+        let listed: std::collections::BTreeSet<String> = issue_list_body(&body)
+            .iter()
+            .map(|issue| issue["id"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(listed, ids(&[&inner, &leaf]));
+        assert_eq!(node_ids(&body), ids(&[&outer, &inner, &leaf]));
     }
 
     /// Each graph scope selects its own part of the graph with the ancestors

@@ -48,18 +48,18 @@ const isPage = (/** @type {DocFile} */ f) => (f.kind === 'page' || f.kind === 'm
 const ext = (path) => path.match(/[^/]\.([^./]+)$/)?.[1]?.toLowerCase() ?? 'file';
 
 /**
- * Where a document folds: below the issue's own directory (a segment that
- * starts with its short id), its first folder there; elsewhere its directory.
- * @param {string} shortId @param {string} path
+ * Where a document folds: a document the issue owns by the first folder of
+ * the path the server gives below the issue's directory (`address_path`);
+ * any other by its directory in the repository.
+ * @param {DocumentEntry} doc
  * @returns {{folder: string|null, name: string}}
  */
-export function place(shortId, path) {
-  const segments = path.split('/');
-  const dir = segments.findIndex((s) => s.startsWith(shortId));
-  const inside = dir === -1 ? [] : segments.slice(dir + 1);
-  if (inside.length > 1) return { folder: `${inside[0]}/`, name: inside.slice(1).join('/') };
-  if (inside.length === 1 || segments.length === 1) return { folder: null, name: segments.at(-1) ?? path };
-  return { folder: `${segments.slice(0, -1).join('/')}/`, name: segments.at(-1) ?? path };
+export function place(doc) {
+  const owned = doc.origin === 'owned' && doc.address_path;
+  const segments = (owned ? /** @type {string} */ (doc.address_path) : doc.path).split('/');
+  const name = segments.at(-1) ?? doc.path;
+  if (segments.length === 1) return { folder: null, name };
+  return owned ? { folder: `${segments[0]}/`, name: segments.slice(1).join('/') } : { folder: `${segments.slice(0, -1).join('/')}/`, name };
 }
 
 /**
@@ -68,9 +68,7 @@ export function place(shortId, path) {
  * @returns {DocFile[]}
  */
 export const toFiles = (groups, kindOf) =>
-  groups.flatMap(({ rec, docs }) =>
-    docs.map((doc) => ({ key: `${rec.id}/${doc.path}`, rec, doc, kind: kindOf(doc), ...place(rec.short_id, doc.path) })),
-  );
+  groups.flatMap(({ rec, docs }) => docs.map((doc) => ({ key: `${rec.id}/${doc.path}`, rec, doc, kind: kindOf(doc), ...place(doc) })));
 
 /** Counts per kind in `DOC_KINDS` order, kinds without files left out. @param {DocFile[]} files */
 export const kindCounts = (files) =>

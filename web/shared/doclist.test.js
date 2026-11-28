@@ -27,17 +27,21 @@ const files = toFiles(
         'figures/plot.py',
         'lone/only.json',
         'deck/.keep',
-      ].map((p) => ({ path: `${dir}/${p}`, origin: 'owned' })),
+      ].map((p) => ({ path: `${dir}/${p}`, origin: 'owned', address_path: p })),
     },
   ],
   kindOf,
 );
 
-test('test_place_folds_below_the_issue_directory_by_first_folder_and_elsewhere_by_directory', () => {
-  assert.deepEqual(place('aa000000', `${dir}/deck/sub/c.md`), { folder: 'deck/', name: 'sub/c.md' });
-  assert.deepEqual(place('aa000000', `${dir}/notes.md`), { folder: null, name: 'notes.md' });
-  assert.deepEqual(place('aa000000', 'dev/design/plan.md'), { folder: 'dev/design/', name: 'plan.md' });
-  assert.deepEqual(place('aa000000', 'README.md'), { folder: null, name: 'README.md' });
+test('test_place_folds_an_owned_document_by_its_address_path_and_any_other_by_its_directory', () => {
+  const owned = (/** @type {string} */ p) => ({ path: `${dir}/${p}`, origin: 'owned', address_path: p });
+  const external = (/** @type {string} */ path) => ({ path, origin: 'external' });
+  assert.deepEqual(place(owned('deck/sub/c.md')), { folder: 'deck/', name: 'sub/c.md' });
+  assert.deepEqual(place(owned('notes.md')), { folder: null, name: 'notes.md' });
+  assert.deepEqual(place(external('dev/design/plan.md')), { folder: 'dev/design/', name: 'plan.md' });
+  assert.deepEqual(place(external('README.md')), { folder: null, name: 'README.md' });
+  // A folder whose name starts with the short id is no sign of ownership.
+  assert.deepEqual(place(external('docs/aa000000-reference/notes.md')), { folder: 'docs/aa000000-reference/', name: 'notes.md' });
 });
 
 test('test_foldEntries_shows_a_folder_with_one_top_level_page_as_that_page_and_others_as_counts', () => {
