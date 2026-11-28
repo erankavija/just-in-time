@@ -739,25 +739,28 @@ fn evaluate_gate_recency(
             };
             checked
                 .into_iter()
-                .filter_map(|gate_key| match issue.gates_status.get(gate_key) {
-                    None => Some(issue_finding(
-                        rule,
-                        &issue.id,
-                        format!("gate '{gate_key}' has no recorded result"),
-                    )),
-                    Some(state) => {
-                        let age_hours = (now - state.updated_at).num_hours();
-                        if age_hours > max_age_hours as i64 {
-                            Some(issue_finding(
-                                rule,
-                                &issue.id,
-                                format!(
-                                    "gate '{gate_key}' result is {} {unit} old (max {limit})",
-                                    age_in_unit(age_hours)
-                                ),
-                            ))
-                        } else {
-                            None
+                .filter_map(|gate_key| {
+                    match issue.gates_status.get(gate_key) {
+                        None => Some(issue_finding(
+                            rule,
+                            &issue.id,
+                            format!("gate '{gate_key}' has no recorded result"),
+                        )),
+                        Some(state) => {
+                            // Whole hours elapsed since the gate was recorded.
+                            let age_hours = (now - state.updated_at).num_hours();
+                            if age_hours > max_age_hours as i64 {
+                                Some(issue_finding(
+                                    rule,
+                                    &issue.id,
+                                    format!(
+                                        "gate '{gate_key}' result is {} {unit} old (max {limit})",
+                                        age_in_unit(age_hours)
+                                    ),
+                                ))
+                            } else {
+                                None
+                            }
                         }
                     }
                 })
