@@ -149,8 +149,8 @@ Agent annotated their script `(expect only the DVB-T2 a7b1bb21 isolated warning)
 **Evidence**:
 
 ```
-jit gate pass e4849f07 code-review --by agent:project-lead
-sleep 120; jit issue show e4849f07 --json | python3 -c "...['gates_status']['code-review']"
+jit gate pass 1fd8b9a4 code-review --by agent:project-lead
+sleep 120; jit issue show 1fd8b9a4 --json | python3 -c "...['gates_status']['code-review']"
 # or a 60-iteration loop:
 for i in $(seq 1 60); do s=$(jit gate check 25ad2a02 cargo-ci --json | python3 -c "...print(d.get('status'))");
   [ "$s" = passed ] || [ "$s" = failed ] && break; sleep 10; done

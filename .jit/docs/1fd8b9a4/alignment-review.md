@@ -1,0 +1,55 @@
+# Alignment review of the web UI 2.0 proof of concept
+
+An independent, read-only review of branch `poc/webui-2` against the repository's coding principles and invariants, done before the PoC replaces `web/`. Paths are relative to the branch root. Each finding was verified by reading the code.
+
+## Verdict
+
+The architecture fits: pure view models in `web-poc/shared/`, thin Preact views, and levels and types read from configuration with nothing hard-coded. The Rust event-page work (`read_event_page`, `GET /api/events`) is correct and respects the layer boundaries. The findings below must be resolved, or recorded here as cited exceptions with a tracked convergence condition, before integration.
+
+## Blocking
+
+- **B-1 Whole-history read on every load** (`@/inv/history-independent-cost`, `@/charter/D-19`). `web-poc/shared/api.js:112-121` fetches `/api/graph`, every issue record and the archived records on each refresh. Fix: scoped or paged server reads, as `/api/events` already does.
+- **B-2 Client copies of core computations** (`@/inv/one-computation`). Link resolution and the address grammar (`web-poc/shared/links.js:61-110`), a second address parser (`web-poc/shared/project.js:53`), and the document directory guessed from the path (`web-poc/shared/documents.js:67-80`). Fix: the server returns resolved targets, addresses and document directories, and the copies are deleted.
+- **B-3 Another project's data in the tree.** `web-poc/REPORT.md` carries another tracker's measurements. Fix: keep it out of the integrated tree.
+- **B-4 Fixed card threshold against the design decision.** The design says the graph shows cards "whenever they fit… no fixed threshold". The threshold is at `web-poc/shared/scene.js:43` and `web-poc/shared/params.js:36-37`. The measurement settings `threshold`, `limit` and `font` are at `params.js:63-64,98`, and the PoC probes at `web-poc/preact/src/main.js:62,131` and in `web-poc/shared/measure.js`. Fix: implement the fit rule, including the step up a level, and remove the settings and probes.
+
+## Should fix
+
+- **S-1** The item-kinds route (`crates/server/src/routes.rs:1153`) copies a private helper from `crates/jit/src/commands/item.rs:121` and returns a bare array instead of the `{count, item_kinds}` envelope. Fix: one command method, wrapped in the envelope.
+- **S-2** `EventRecordError` (`crates/jit/src/domain/event_log.rs:74`) repeats the variants of `EventLogError` (`:8`). Fix: nest it as `EventLogError { line, source }`.
+- **S-3** Hand-built links skip `writeParams`, which drops `api`. They also break ctrl-click, because `preventDefault` runs on every click. Locations: `issue-view.js:22`, `graph-view.js:35`, `project-view.js:34`, `item-view.js:23,49`, `issue-detail.js:33`, `feed-view.js:91`. Fix: one shared href-and-follow helper.
+- **S-4** Duplicated helpers. Each needs one owner:
+  - open states: `model.js:39`, `time.js:138`, `openwork.js:75`;
+  - the parent walk: `model.js:143`, `feed.js:27`, `time.js:160`;
+  - `hierarchyLevels` and `containerLevels`;
+  - label link parsing in `links.js:119` and `project.js:77`.
+- **S-5** Theming covers colors only. Lengths and font stacks are literals: about 190 `px` values across the stylesheets, repeated font stacks, and inline styles in five views. Fix: font, size, radius and spacing tokens, checked by the theme test.
+- **S-6** Stale comments: `api.js:1-4` (the change stream is read), and the "both stacks" wording in `model.js`, `markdown.js`, `documents.js` and `doclist.js`.
+- **S-7** The "added" document sort makes one git-history request per document (`artifacts-view.js:27-46`). Fix: return the added date in the listing, or drop the sort.
+- **S-8** "Open in a new tab" (`renderers.js:115`) loads raw HTML outside the iframe sandbox, and the CSP at `routes.rs:828` allows inline scripts. This predates the branch. Fix: the CSP `sandbox` directive on raw `text/html` responses.
+- **S-9** Test ownership (`@/inv/orthogonal-tests`). The URL round trip is tested twice (`feed.test.js:51`, `views.test.js:34`). These tests assert several properties each: `doclist.test.js:37`, `project.test.js:16`, `documents.test.js:43` and `event_log.rs:398`.
+
+## Nits
+
+- `feed-view.js:36` repeats the server's page limit of 500.
+- Overlong comments: `markdown.js:1-10` and `links.js:1-8,81-90`.
+- 83 lines exceed 140 characters; Biome does not check formatting.
+- Several exports are used only in their own module.
+- Clickable `<span>`s cannot be reached by keyboard (`doc-view.js:61`, `timeline-view.js:49`).
+- The `?api=` parameter can point the UI at any origin; drop it once the UI is served from the same origin as the API.
+- `detail.css:77` gives a token a fallback, unlike every other rule.
+- `groupBy` is quadratic: `model.js:220`, `links.js:49`.
+- The page title still says "(Preact + htm)".
+
+## Security that holds
+
+- Markdown is parsed to data, and Preact escapes text.
+- `javascript:` links are blocked.
+- KaTeX, with `trust: false`, is the only raw-HTML sink.
+- Gate output renders as text.
+- The HTML iframe is sandboxed without `allow-same-origin`.
+
+## Scaffolding
+
+- **Keep** `web-poc/measure/budget.test.mjs`. Point it at the single stack and run it from the test script.
+- **Drop** `web-poc/ts/`, `web-poc/screenshots/`, the other measurement scripts and their `playwright-core` dependency, `REPORT.md`, and the `preact/shared` symlink.

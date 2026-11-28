@@ -27926,3 +27926,6 @@
 {"gate_key":"doc-review","id":"42143e51-08be-4520-b18f-4d49815fc342","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:10:45.802462991Z","type":"gate_passed","updated_by":"auto:executor"}
 {"from":"in_progress","id":"1a2e8413-679d-4939-bc7d-6a0f131c3786","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:10:45.884708944Z","to":"done","type":"issue_state_changed"}
 {"id":"0f8347ec-258d-48e1-805d-dbf588372163","issue_id":"3dbf07c2-32a8-4108-b7e2-0b80eae1fb73","timestamp":"2026-11-26T23:10:45.884708944Z","type":"issue_completed"}
+{"id":"82b54352-1cad-4c6c-8834-448bc215c4d5","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","priority":"high","timestamp":"2026-11-27T23:57:53.405737441Z","title":"Replace the React web UI with the Preact web UI","type":"issue_created"}
+{"fields":["dependencies"],"id":"47d7fd74-8ae8-44c4-a787-85cbb437dc3b","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-27T23:57:57.394755052Z","type":"issue_updated","updated_by":"dependency-add"}
+{"fields":["description"],"id":"1266009c-ccfd-494b-bb95-bda582b5fca0","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-27T23:59:06.512013367Z","type":"issue_updated","updated_by":"issue-update"}
