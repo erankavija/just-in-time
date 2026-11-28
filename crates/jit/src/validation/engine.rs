@@ -1325,6 +1325,8 @@ assert = { json-schema = "schemas/b.json" }
         );
     }
 
+    // === Actionable message rendering (CC-4, task 5a25c590) =================
+
     fn spec_body_schema() -> serde_json::Value {
         serde_json::json!({
             "type": "object",
