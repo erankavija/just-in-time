@@ -1,4 +1,14 @@
-//! Dotted-key config reads walk the generic effective-config snapshot (`jit:043ae624`).
+//! Configuration read commands (`jit config show` / `jit config get`).
+//!
+//! `jit config get` (see [`ConfigOps::get_config`]): a dotted-key
+//! accessor covering the WHOLE configuration surface (jit:043ae624), built by
+//! walking [`EffectiveConfig::full_snapshot`]'s generic JSON snapshot with
+//! [`resolve_dotted_key`] rather than hand-mapping each recognised key —
+//! adding a field to a config section needs no change here, only to that
+//! section's own `Serialize` derive.
+//!
+//! Before `jit validate` opens a repository, [`configuration_error`] reports
+//! the configuration assembly failure that would refuse the open.
 
 use super::*;
 use crate::config::EffectiveConfig;
@@ -59,8 +69,15 @@ pub(crate) fn configuration_error(
     .map_err(|error| selected.explain_missing(error))
 }
 
-/// Errors from resolving a dotted key; see [`ConfigOps::get_config`] for CLI
-/// handling.
+/// Error resolving a dotted `jit config get` key against an assembled
+/// configuration JSON snapshot ([`resolve_dotted_key`]).
+///
+/// Kept independent of IO and of [`anyhow::Error`] so [`resolve_dotted_key`]
+/// stays a pure, directly unit-tested function. [`ConfigOps::get_config`]
+/// converts either variant's message into the shared
+/// [`InvalidArgumentError`] (exit 2) — the same family every other CLI usage
+/// error in this codebase uses — rather than introducing a parallel
+/// classification path.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ConfigKeyError {
     /// The first (top-level) path segment is not a section of the
@@ -82,9 +99,17 @@ pub enum ConfigKeyError {
     },
 }
 
-/// Resolve dotted paths in an already-assembled [`serde_json::Value`] tree,
-/// independent of [`crate::config::JitConfig`]'s shape. An intermediate key
-/// returns its subtree.
+/// Walk a dotted key path (e.g. `documentation.root`,
+/// `type_hierarchy.types.epic`, `namespaces.type.unique`) against an
+/// already-assembled configuration JSON snapshot, returning the resolved
+/// value.
+///
+/// Pure and total over any [`serde_json::Value`] object tree — no IO, no
+/// knowledge of [`crate::config::JitConfig`]'s actual shape — so it
+/// is unit-tested directly against hand-built snapshots, decoupled from
+/// [`EffectiveConfig::full_snapshot`]'s IO-heavy assembly. An intermediate key
+/// (fewer segments than the value's depth) returns the WHOLE subtree at that
+/// point, not an error.
 ///
 /// # Examples
 ///
@@ -186,10 +211,16 @@ impl<S: IssueStore> ConfigOps<'_, S> {
     /// configuration surface (REQ-01 of jit:043ae624), returning the value the
     /// CLI needs to print.
     ///
-    /// Loads the snapshot through [`Self::effective_config_snapshot`], then walks
-    /// `key` with [`resolve_dotted_key`]. Unknown keys become
-    /// [`InvalidArgumentError`] (exit 2); `--json` reports `INVALID_ARGUMENT`.
-    /// Load and parse failures keep their configuration-error classification.
+    /// Loads the same snapshot as `jit config show` through
+    /// [`Self::effective_config_snapshot`], then walks `key` with
+    /// [`resolve_dotted_key`]. An unknown key (top-level or
+    /// nested) surfaces as the shared [`InvalidArgumentError`] (exit 2) —
+    /// naming the valid top-level sections for an unknown top-level key —
+    /// rather than a bare `anyhow!` string, so `--json` callers get a
+    /// machine-readable `INVALID_ARGUMENT` error and plain callers get exit
+    /// code 2. A load/parse failure (e.g. a malformed `config.toml`) is left
+    /// unconverted, so it is classified the same way every other config-load
+    /// failure in this codebase is, not misreported as a bad argument.
     pub fn get_config(&self, key: &str) -> Result<ConfigGetOutcome>
     where
         S: crate::storage::RepositoryStateStore,

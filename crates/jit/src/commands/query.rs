@@ -1,4 +1,7 @@
-//! Orchestrates issue queries over the pure domain query functions.
+//! Issue query operations
+//!
+//! This module provides CLI orchestration wrappers around domain query functions.
+//! The wrappers handle storage access and delegate to pure domain functions.
 
 use super::*;
 use crate::domain::list_envelope::{collection_keys, ListEnvelope};

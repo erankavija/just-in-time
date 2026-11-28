@@ -1,4 +1,11 @@
-//! Orchestrates addressable-item queries over issue descriptions and config-declared project sources.
+//! Addressable-item query operations (`jit item list/show/search/resolve`).
+//!
+//! These commands surface the pure [`item`](crate::domain::item) model across the
+//! whole repository: they read the `[item_kinds]` registry from config, index
+//! every issue's description through the storage boundary, and return derived
+//! qualified ids. All projection logic lives in `domain/item.rs`; this module
+//! only orchestrates config + storage + the pure index (the layer boundary in
+//! AGENTS.md "Separation of Concerns").
 
 use super::*;
 use crate::config::SourceOfTruth;
@@ -38,7 +45,7 @@ pub struct ItemShowResult {
 }
 
 enum ResolvedItemAddress {
-    /// Scope semantics are owned by [`Scope`].
+    /// A project-scope address `@/<kind>/<self-id>` of an explicit kind.
     Project {
         kind: String,
         self_id: String,
@@ -46,8 +53,7 @@ enum ResolvedItemAddress {
     Issue(IssueItemAddress),
 }
 
-/// Addressable-item operations of a [`CommandExecutor`]. Address parsing and
-/// projection stay in the pure [`item`](crate::domain::item) model.
+/// Addressable-item operations of a [`CommandExecutor`].
 pub struct ItemOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
@@ -103,7 +109,11 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             })
     }
 
-    /// Kind resolution is owned by [`crate::domain::item::resolve_item_kinds`].
+    /// Resolve the effective item kinds from the captured `[item_kinds]` registry.
+    ///
+    /// The engine bakes in no kinds: with no `[item_kinds]` table the result is
+    /// empty (see [`resolve_item_kinds`]). A profile package or repository-authored
+    /// config can supply the table.
     fn item_kinds(declarations: &Declarations) -> Result<Vec<ItemKind>> {
         resolve_item_kinds(declarations.config().item_kinds.as_ref()).map_err(|err| {
             crate::errors::InvalidArgumentError::new(format!(
@@ -113,14 +123,25 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         })
     }
 
-    /// Alias resolution is owned by [`crate::domain::item::resolve_kind_alias`].
+    /// Canonicalize a kind name or config-declared alias to the registry name it
+    /// addresses ([`resolve_kind_alias`]), or return the input verbatim when it
+    /// matches no configured kind.
+    ///
+    /// Callers compare the result against the canonical [`AddressableItem::kind`],
+    /// so an alias (`inv`) resolves to the same items as the registry name
+    /// (`invariant`); an unresolved input stays as typed, so an unknown kind still
+    /// yields an empty result / descriptive not-found rather than an error here.
     fn canonical_kind_name(declarations: &Declarations, name: &str) -> Result<String> {
         let kinds = Self::item_kinds(declarations)?;
         Ok(resolve_kind_alias(&kinds, name).unwrap_or(name).to_string())
     }
 
-    /// Selects issue-scope kinds for description indexing; scope semantics are
-    /// owned by [`Scope`].
+    /// The issue-scope subset of the configured kinds.
+    ///
+    /// Project-scope kinds read a config-declared file, not issue descriptions, so
+    /// indexing an issue must apply only issue-scope kinds — otherwise a project
+    /// kind's id-pattern could spuriously match an issue line and collide with an
+    /// issue-scope self-id.
     fn issue_item_kinds(declarations: &Declarations) -> Result<Vec<ItemKind>> {
         Ok(Self::item_kinds(declarations)?
             .into_iter()
@@ -128,11 +149,15 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .collect())
     }
 
-    /// Reads issues through storage and derives qualified ids through
-    /// [`index_items`]; nothing is persisted. Results put project-scope items
-    /// first, then issue-scope items by short id and index order. Kind aliases are
-    /// resolved by [`crate::domain::item::resolve_kind_alias`]; an unknown kind
-    /// yields an empty result, not an error, so callers can probe freely.
+    /// Index every addressable item across the repository, optionally narrowed to
+    /// one kind by NAME.
+    ///
+    /// Reads every issue through storage and projects items via the pure
+    /// [`index_items`]; the qualified ids are derived, nothing is persisted. A
+    /// `kind_filter` keeps only kinds whose name matches — a config-declared alias
+    /// is accepted and resolved to the registry name first ([`resolve_kind_alias`]),
+    /// so `--kind inv` filters the same items as `--kind invariant`. An unknown
+    /// kind name yields an empty result (not an error) so callers can probe freely.
     pub fn list_items(&self, kind_filter: Option<&str>) -> Result<ItemListResult> {
         let captured = self.capture()?;
         let declarations = &captured.declarations;
@@ -211,8 +236,21 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .with_context(|| format!("cannot read item source '{rel}'"))
     }
 
-    /// Sources come from the query's captured image; absent files contribute no
-    /// items, while unreadable sources fail.
+    /// Index the project-scope (`@`) addressable items, routing each kind by its
+    /// `source-of-truth` so both authoring substrates surface through one path.
+    ///
+    /// Every project kind's [`project_source`] comes from the query's captured
+    /// image, so one query never mixes sources read at different moments. An
+    /// absent source contributes no items; an unreadable one is an error.
+    /// - **markdown-first**: the source is scanned the same way an issue
+    ///   description is.
+    /// - **registry-first**: the `.toml` registry is authoritative; each entry is
+    ///   projected through the descriptor's field mapping by
+    ///   [`load_toml_scope_items`], and no markdown index is read or produced.
+    ///
+    /// Both substrates' candidates are deduped once through the single
+    /// [`index_project_sources`] derivation, so per-(scope, kind) uniqueness and
+    /// qualified-id derivation are identical across them.
     fn project_items(&self, captured: &ItemCapture) -> Result<Vec<AddressableItem>> {
         let declarations = &captured.declarations;
         let mut sources = Vec::new();
@@ -252,15 +290,39 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .map_err(|err| anyhow!("indexing project-scope items failed: {err}"))
     }
 
-    /// Adds repair hints to supported resolution failures. Address grammar and
-    /// scope semantics are owned by [`Scope`],
-    /// [`parse_kind_segmented_address`], and
-    /// [`crate::domain::item::expand_sugar_address`].
+    /// Resolve an item address to its addressable item, filtering by kind AND
+    /// self-id (REQ-01, REQ-02).
     ///
-    /// Candidates match on both kind and self-id, so same-scope items of
-    /// different kinds resolve separately. A kind that does not own the self-id,
-    /// an unresolvable scope, or an unknown self-id is a descriptive not-found
-    /// error, never a fallback to another item.
+    /// Accepts the full address grammar:
+    /// - `@/<kind>/<self-id>` — a project-scope item of an explicit kind.
+    /// - `@<name>/<kind>/<self-id>` — a named-project form, routed through
+    ///   [`AddressScope::bind_local`](crate::domain::item::AddressScope::bind_local):
+    ///   it resolves identically to the bare-`@`
+    ///   form when `<name>` is the repo's declared `[project] name`, and is an
+    ///   item-not-found error naming the other project otherwise (no federation
+    ///   or remote lookup is attempted).
+    /// - `@/issue/<short-id>/<kind>/<self-id>` — an issue-scope item of an explicit
+    ///   kind; the issue reference is resolved through the SAME issue-id resolver the
+    ///   rest of the CLI uses (full id, short id, or unique prefix).
+    /// - `<short-id>/<self-id>` — sugar for an issue-scope item whose kind is
+    ///   inferred from the self-id's shape and actual items.
+    ///
+    /// Every minted qualified id (`@/<kind>/<self-id>` for project scope,
+    /// `@/issue/<short-id>/<kind>/<self-id>` for issue scope) is itself an explicit
+    /// kind-segmented address, so `jit item show` round-trips every id `jit item
+    /// list` prints. A kindless `@/<self-id>` input is not a valid address: it is a
+    /// clear parse error from [`parse_kind_segmented_address`], never a self-id-only
+    /// match.
+    ///
+    /// Explicit-kind and sugar addresses filter candidates by BOTH kind and self-id,
+    /// so two same-scope same-self-id items of different kinds (e.g. a `rule` and a
+    /// `gate` both named `coverage-preview`) each resolve to their own distinct item,
+    /// never a silent first-match. A request for a kind that does not own the matched
+    /// self-id in that scope is a descriptive not-found error, never a fallback to a
+    /// different kind's item. An unresolvable scope or an unknown self-id is a
+    /// descriptive error rather than a silent miss; for the input shapes
+    /// [`RepairTarget`] recognizes, its message also names the addresses that
+    /// resolve ([`Self::with_repair_hint`]).
     pub fn show_item(&self, qualified: &str) -> Result<ItemShowResult> {
         let captured = self.capture()?;
         self.resolve_item(&captured, qualified)
@@ -365,6 +427,10 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
 
         match parse_kind_segmented_address(qualified) {
             Ok(addr) => {
+                // Canonicalize the parsed kind segment: it may be a config-declared
+                // alias (`@/inv/...`), which resolves to the registry name items
+                // carry, so downstream kind-AND-self-id filtering matches. An
+                // unknown kind stays verbatim, giving a descriptive not-found.
                 let kind = Self::canonical_kind_name(declarations, &addr.kind)?;
                 let scope = addr
                     .scope
@@ -388,7 +454,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         }
     }
 
-    /// Issue-item extraction and ordering are owned by [`index_items`].
+    /// The items `issue`'s description declares, in description order.
     fn issue_items(declarations: &Declarations, issue: &Issue) -> Result<Vec<AddressableItem>> {
         let kinds = Self::issue_item_kinds(declarations)?;
         let repo_format = declarations.config().content_format();
@@ -403,7 +469,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .with_context(|| format!("indexing items of issue {} failed", issue.short_id()))
     }
 
-    /// Returns `None` when the prefix is invalid or does not resolve to one issue.
+    /// The issue `issue_ref` names, or `None` when it names no single issue.
     fn find_issue(&self, issue_ref: &str) -> Result<Option<Issue>> {
         issue_ref
             .parse::<IssueIdPrefix>()
@@ -533,8 +599,8 @@ enum RepairTarget<'a> {
         issue_ref: &'a str,
         self_id: &'a str,
     },
-    /// A project-item hint keyed by its registry kind; alias semantics are owned
-    /// by [`crate::domain::item::resolve_kind_alias`].
+    /// `<kind>/<self-id>` whose first segment is a project kind or alias;
+    /// `kind` is the registry name.
     ProjectItem { kind: &'a str, self_id: &'a str },
 }
 
@@ -561,9 +627,10 @@ fn repair_target<'a>(kinds: &'a [ItemKind], address: &'a str) -> Option<RepairTa
     }
 }
 
-/// The repository-relative source for a project kind: markdown `source` or the
-/// `.toml` registry. Required-source validation is owned by
-/// [`crate::domain::item::resolve_item_kinds`].
+/// The repository-relative source a project kind reads its items from: the
+/// markdown `source` of a markdown-first kind, the `.toml` registry of a
+/// registry-first kind; `None` for an issue-scope kind. Kind resolution rejects
+/// a project kind without the source its `source-of-truth` needs.
 fn project_source(kind: &ItemKind) -> Option<&str> {
     if !kind.kind_scope().is_project() {
         return None;
@@ -713,7 +780,7 @@ mod tests {
             },
         );
 
-        // Include registry-first project items in the unfiltered list.
+        // Registry-first shipped kinds contribute project items of their own.
         let all = exec.items().list_items(None).unwrap();
         assert!(all.items.iter().any(|i| i.kind == "gate"));
         let requirements = exec.items().list_items(Some("requirement")).unwrap();
@@ -980,7 +1047,10 @@ mod tests {
 
     #[test]
     fn test_show_item_named_project_other_name_is_not_resolvable() {
-        // Evidence: jit:a1b6b3da.
+        // REQ-03 (task a1b6b3da): a named-project address naming a project OTHER
+        // than the locally declared one is syntactically valid but not
+        // resolvable: the error names the unresolvable project and states
+        // resolution is local-only.
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(
             &storage,
@@ -1332,7 +1402,8 @@ kind = \"advisory\"
         assert_eq!(shown.issue_title, None);
     }
 
-    /// A valid registry-first rule row consumed by the command's projection.
+    /// A single colon-free rule entry (`name`): a valid `.jit/rules.toml` row, since the command parses the
+    /// declarations it reads.
     const ONE_RULE: &str = "\
 [[rules]]
 name = \"coverage-preview\"
@@ -1344,7 +1415,11 @@ assert = { require-section = { heading = \"Goals\" } }
 
     #[test]
     fn test_show_item_resolves_rule_by_qualified_id() {
-        // Registry-first rule projection: jit:cdc33a0f, jit:71ebd1e8.
+        // REQ-03 (cdc33a0f): the generic resolver returns a colon-free
+        // rule id (e.g. `coverage-preview`) as a project-scope `rule` item via
+        // the kind-segmented `@/rule/<self-id>` address (story 71ebd1e8 REQ-01),
+        // mirroring the invariant kind's resolution path above but sourced from
+        // `.jit/rules.toml`'s `rules` table.
         let config = crate::test_utils::shipped_item_kind_tables(&["rule"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1365,7 +1440,8 @@ assert = { require-section = { heading = \"Goals\" } }
         assert_eq!(shown.issue_title, None);
     }
 
-    /// The gate projection reads only `key` and `description`.
+    /// Two valid `.jit/gates.toml` rows; the `gate` kind's toml projection reads
+    /// only `key` and `description`.
     const TWO_GATES: &str = "\
 [[gates]]
 key = \"cargo-ci\"
@@ -1419,6 +1495,9 @@ mode = \"manual\"
 
     #[test]
     fn test_show_item_resolves_gate_by_qualified_id() {
+        // REQ-02: `jit item show @/gate/<key>` resolves a configured gate's item,
+        // whose text is that gate's description. Uses the kind-segmented address
+        // (story 71ebd1e8 REQ-01).
         let config = crate::test_utils::shipped_item_kind_tables(&["gate"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1454,7 +1533,13 @@ mode = \"manual\"
 
     #[test]
     fn test_show_item_rule_and_gate_share_self_id_resolve_to_distinct_items() {
-        // jit:42898915.
+        // Load-bearing cross-kind collision (jit:42898915): `coverage-preview` is
+        // BOTH a rule and a gate. Per-(scope, kind) uniqueness
+        // (`domain::item::derive_scope_items`) keeps them distinct, and because the
+        // kind is a segment of the minted id they derive DISTINCT qualified-id
+        // strings (`@/rule/coverage-preview` vs `@/gate/coverage-preview`). Each
+        // kind-segmented address must resolve to its OWN item, never a silent
+        // first-match or a spurious `DuplicateSelfId`.
         let config = crate::test_utils::shipped_item_kind_tables(&["rule", "gate"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1858,7 +1943,9 @@ mode = \"manual\"
 
     #[test]
     fn test_show_item_colon_in_project_address_self_id_surfaces_parser_error() {
-        // Address syntax is owned by [`crate::domain::item::parse_kind_segmented_address`].
+        // A colon anywhere in an `@`-address surfaces the parser's own
+        // InvalidAddress rejection (colon is the label separator, never valid
+        // inside an address), not a generic not-found.
         let config = crate::test_utils::shipped_item_kind_tables(&["requirement"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),

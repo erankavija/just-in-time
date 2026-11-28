@@ -1,4 +1,7 @@
-//! In-memory implementation of [`IssueStore`] and repository-state sessions.
+//! In-memory storage implementation for testing.
+//!
+//! This backend stores all data in RAM using HashMaps, providing 10-100x faster
+//! test execution compared to JSON file I/O. Thread-safe for concurrent access.
 
 use super::gate_run_reader::TreeNode;
 use crate::domain::event_log::parse_known_events;
@@ -19,8 +22,17 @@ use anyhow::{anyhow, Context, Result};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-/// Repository records live as canonical bytes in the aggregate image shared by
-/// reads and mutation sessions.
+/// In-memory storage backend using HashMaps.
+///
+/// All data is stored in memory and lost when the instance is dropped.
+/// Uses `Arc<Mutex<>>` for thread-safe shared interior mutability.
+///
+/// Every repository-owned typed record — issues, the gate registry, the audit
+/// log, and gate-run results — is held solely as its canonical bytes in the
+/// aggregate `MemoryRepositoryState` image, the single store a
+/// mutation session captures and applies. There is no parallel typed cache: a
+/// record read through [`IssueStore`] and one published by a session share one
+/// source of truth and round-trip through the identical canonical serializers.
 #[derive(Clone)]
 pub struct InMemoryStorage {
     /// Unique root path for parallel test isolation.
@@ -32,7 +44,8 @@ pub struct InMemoryStorage {
     /// this backend has no files, so there is no other process to exclude.
     repo_lock: Arc<RepoWriteLock>,
     pub(crate) repository_state: Arc<Mutex<MemoryRepositoryState>>,
-    /// Test seam implemented by [`crate::storage::MutationInterruptionInjector`].
+    /// Interruption seam for the session's own moments: its open, its
+    /// pre-commit check, and the steps of its redo-record application.
     pub(crate) mutation_interruptions: Arc<dyn crate::storage::MutationInterruptionInjector>,
     pub(crate) active_mutation_layout:
         Arc<crate::storage::repository_state_store::ActiveLayoutTracker>,
@@ -133,7 +146,19 @@ impl InMemoryStorage {
         }
     }
 
-    /// Used by `with_open_race` under `test-support`, including non-test builds.
+    /// A view sharing this backend's state whose sessions are interrupted at
+    /// the moments `interruptions` selects.
+    ///
+    /// Reachable under `feature = "test-support"` in addition to `cfg(test)`:
+    /// `commands::test_helpers::with_open_race` calls it, and `test_helpers`
+    /// itself is reachable independent of `cfg(test)` when the feature is
+    /// enabled without a test build (e.g. `cargo clippy --features
+    /// test-support`). `with_mutation_interruptions` and
+    /// `without_mutation_interruptions` stay `cfg(test)`-only: every other
+    /// caller lives inside `#[cfg(test)]` test modules, which always compile
+    /// with `test-support` active via the crate's own dev-dependency. Unused
+    /// in the `feature`-on/`cfg(test)`-off configuration itself, since its
+    /// only non-`cfg(test)` caller (`with_open_race`) is unreached there too.
     #[cfg(any(test, feature = "test-support"))]
     #[allow(dead_code)]
     pub(crate) fn with_mutation_interruption_view(
@@ -229,8 +254,15 @@ impl InMemoryStorage {
             .map_err(|error| crate::storage::PathReadError::InvalidPath(error.to_string()))
     }
 
-    /// Data-root entries distinguish existing-root publication from fresh
-    /// initialization.
+    /// Mark the aggregate repository image as an EXISTING data root.
+    ///
+    /// Backend API semantics, NOT a test convenience: seeding any repository-owned
+    /// record or file establishes that the data root exists, so a mutation session
+    /// opened on a seeded memory store models EXISTING-root publication — matching a
+    /// [`JsonFileStorage`](crate::storage::JsonFileStorage) over an initialized
+    /// `.jit/`, which gets the same semantics from the filesystem. An UNSEEDED store
+    /// leaves `data_root_exists` false and models absent-root / fresh-init
+    /// publication, so a session on it exercises the fresh-init path.
     fn mark_data_root_existing(state: &mut MemoryRepositoryState) {
         use crate::repository_state::{EntryIdentity, FileMode, RepositoryEntry, VirtualPath};
         state.data_root_exists = true;
@@ -304,7 +336,14 @@ impl InMemoryStorage {
         .expect("add_repository_symlink requires a canonical repository path");
     }
 
-    /// Seed a data-root file visible to repository-relative reads.
+    /// Seed an in-memory data-root file at `relative` with `content`.
+    ///
+    /// Mirrors the issue/gate seeding pattern: a test setter so command and domain
+    /// tests can stage a config-declared file (e.g. a project-scope item source)
+    /// and have [`IssueStore::read_path_bytes`]
+    /// return it, without touching disk. The file lands in the same aggregate image
+    /// a mutation session captures, so seeded state and session-published state
+    /// share one store.
     pub fn add_data_file(&self, relative: impl AsRef<std::path::Path>, content: &str) {
         let path = VirtualPath::data(relative)
             .expect("add_data_file requires a canonical data-root-relative path");
@@ -450,8 +489,12 @@ impl InMemoryStorage {
     }
 }
 
-/// In-memory counterpart of [`RedoApplier`](crate::storage::RedoApplier).
-/// See that type for the ordered [`RedoPoint`] interruption contract.
+/// The in-memory backend's record application, holding the injector every
+/// application it runs checks its points through.
+///
+/// The counterpart of [`RedoApplier`](crate::storage::RedoApplier) over the
+/// entry map: the same [`RedoPoint`] values in the same order, so an injected
+/// interruption means the same thing on either backend.
 pub struct MemoryRedoApplier {
     injector: Arc<dyn RedoInterruptionInjector>,
 }
@@ -534,8 +577,11 @@ impl MemoryRedoApplier {
     }
 }
 
-/// Match the file backend's occupant handling: an existing directory is
-/// reapplication; any other occupant refuses the record.
+/// Make one directory entry, with every ancestor it needs.
+///
+/// The counterpart of the file backend's [`make_directory`](crate::storage::redo_apply),
+/// refusing the same occupants: a directory already there is the re-application
+/// case, and anything else is the refusal a record that can never apply raises.
 fn make_directory(
     state: &mut MemoryRepositoryState,
     path: &VirtualPath,
@@ -609,8 +655,9 @@ fn resolve(state: &MemoryRepositoryState, path: &VirtualPath) -> Result<(), Redo
 /// can occupy an ancestor, and the target can be a directory a put would have
 /// to rename over and a delete to unlink.
 ///
-/// Earlier operations remain applied and the record remains installed, as in
-/// the file backend; the next pass meets the same refusal (`@/charter/D-17`).
+/// Every refusal leaves the operations before it applied and the record
+/// installed, as the file backend does, so the next application meets the same
+/// refusal rather than a repository the record no longer describes.
 fn ensure_operable(
     state: &MemoryRepositoryState,
     path: &VirtualPath,
@@ -666,7 +713,8 @@ pub(in crate::storage) fn append_events(
     Ok(())
 }
 
-/// Stable object name for a path in the in-memory tree.
+/// The capture identity of an in-memory file entry: a function of its path and
+/// its bytes alone, so two applications of one record leave the same entry.
 pub(crate) fn memory_file_object(path: &VirtualPath) -> String {
     format!("memory-file:{path:?}")
 }
@@ -1436,8 +1484,13 @@ mod record_tests {
         );
     }
 
-    /// The occupied directory is seeded separately: record construction rejects
-    /// conflicting paths.
+    /// The file backend renames a put's bytes over its target, which fails on a
+    /// directory: a directory the repository already held refuses the put and
+    /// the record stays installed for the next application to meet the same
+    /// refusal. Two of a record's own operations cannot create this
+    /// conflict between themselves — one naming the other's path is rejected
+    /// at construction — so the occupying directory is seeded independently
+    /// of the record under test.
     #[test]
     fn test_memory_redo_applier_apply_refuses_a_put_over_a_pre_existing_directory() {
         let storage = seeded(&[], false);
@@ -1514,6 +1567,12 @@ mod record_tests {
         );
     }
 
+    /// A refusal partway through a record's operations leaves the
+    /// operations that already landed in place: redo-only convergence replays a record
+    /// forward or not at all, never partially undoes it (`@/charter/D-17`).
+    /// The earlier put and the refusing put must not overlap — one naming the
+    /// other's path is rejected at construction — so the occupying directory
+    /// is seeded independently of the record, as in the test above.
     #[test]
     fn test_memory_redo_applier_apply_refuses_a_delete_of_a_directory() {
         let storage = seeded(&[issue_data("2026/a.json")], false);

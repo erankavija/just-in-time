@@ -1,4 +1,6 @@
-//! Opens the repository selected by a CLI invocation.
+//! Repository opening for one CLI invocation: data-root selection, the
+//! linked-checkout write decision, startup recovery and store validation, in
+//! the order the invocation's correctness depends on.
 
 use super::{CommandExecutor, DispatchMutationAnnotation};
 use crate::domain::relative_path::{normalize_lexical, EscapePolicy, RelativeInput};
@@ -56,8 +58,8 @@ pub struct OpenedRepository {
 }
 
 /// Committed recovery precedes root selection and policy for new work. A clean
-/// store's write refusal precedes mutation locks. A non-exempt command fails if
-/// the selected store is absent or uninitialized.
+/// store's write refusal precedes mutation locks and writes. A non-exempt command fails here when the
+/// selected store is absent or uninitialized.
 ///
 /// # Errors
 ///
@@ -74,7 +76,7 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
         ..
     } = &selected;
 
-    // Share parsed declarations across optimistic read retries.
+    // The invocation's one memo: every attempt's store parses through it.
     let declarations = std::sync::Arc::<crate::declarations::DeclarationMemo>::default();
     let mut detected = None;
     let mut recovered_records = 0;

@@ -1,4 +1,6 @@
-//! Shared setup and race helpers for command tests.
+//! Test helper functions for command tests.
+//!
+//! Provides reusable setup functions to eliminate duplication across test modules.
 
 pub use super::dependency::DependenciesAddResult;
 use crate::commands::CommandExecutor;
@@ -110,7 +112,9 @@ impl crate::storage::RepositoryMutationSession for LimitedCaptureSession {
     }
 }
 
-/// Fails if the read blocks on the held mutation session.
+/// What `read` returns when it runs while another thread holds a mutation
+/// session over `store`; panics when it has not finished within a bound, as a
+/// read waiting on that writer would not.
 pub(crate) fn read_beside_held_mutation_session<S, T>(
     store: &S,
     layout: &crate::repository_state::RepositoryLayout,
@@ -142,12 +146,15 @@ where
     })
 }
 
-/// Seed an issue outside the product mutation path; preserve lifecycle timestamps.
+/// Seed one issue record without invoking a
+/// product mutation path. Lifecycle timestamps are preserved verbatim.
 pub(crate) fn seed_issue(storage: &InMemoryStorage, issue: Issue) {
     storage.seed_issue_fixture(&issue);
 }
 
-/// Seed passed gate states that name runs without writing the corresponding records.
+/// Seed issue `seed` requiring each key, whose passed gate state names its
+/// paired run, with no run record written: a store whose run records stayed on
+/// another machine.
 pub(crate) fn seed_issue_naming_absent_runs(
     storage: &InMemoryStorage,
     seed: u128,
@@ -345,7 +352,8 @@ pub struct MemoryDeclarations<'a> {
     /// Install the supplied declarations verbatim after initialization, which
     /// then neither validates nor rejects them (such as malformed rules).
     pub after_initialization: bool,
-    /// Paths removed after initialization and declaration installation.
+    /// Declarations removed from the store after
+    /// initialization and installation, for a scenario that needs them absent.
     pub absent: &'a [VirtualPath],
 }
 
@@ -395,7 +403,9 @@ pub fn memory_executor_declaring(
     memory_executor_wrapping(storage, declarations, std::convert::identity)
 }
 
-/// Initialize `storage` before applying `wrap`, so the wrapper observes none of it.
+/// [`memory_executor_declaring`] over the store `wrap` builds from the
+/// initialized `storage`, such as a failure-injection wrapper; initialization
+/// runs on `storage` itself, so the wrapper observes none of it.
 pub fn memory_executor_wrapping<W: IssueStore>(
     storage: InMemoryStorage,
     declarations: MemoryDeclarations<'_>,
@@ -465,7 +475,7 @@ pub fn setup() -> CommandExecutor<InMemoryStorage> {
     setup_with_enforcement("off")
 }
 
-/// Configure gate-run record residence to `residence`; lease enforcement stays off.
+/// [`setup`] whose configuration declares its gate run records `residence`.
 pub(crate) fn setup_with_gate_run_records(
     residence: crate::config::RecordResidence,
 ) -> CommandExecutor<InMemoryStorage> {
@@ -489,8 +499,8 @@ pub fn setup_coordinated_with_enforcement(mode: &str) -> CommandExecutor<InMemor
     executor.with_worktree_paths(crate::test_utils::primary_checkout_paths(&root))
 }
 
-/// Plant an active lease in the executor's control plane, held by an agent no
-/// test writer acts as.
+/// Plant an active lease on `issue_id` held by an agent no test writer runs
+/// as, in `executor`'s lease control plane; answers the holder.
 pub fn plant_foreign_lease<S: IssueStore>(
     executor: &CommandExecutor<S>,
     issue_id: &crate::domain::identity::IssueId,

@@ -1,4 +1,22 @@
-//! Config-driven orchestration for rendering repository-declared documentation projections.
+//! Generic documentation-projection command (`jit project render`).
+//!
+//! One command renders every declared `[projection.<name>]` (or a single named
+//! one) into its configured documentation target. It is a thin boundary: it opens
+//! a [`RepositoryStateStore`](crate::storage::RepositoryStateStore)
+//! session, captures the closed image the render reads from, delegates ALL body
+//! rendering and target composition to the pure
+//! [`repository_state`](crate::repository_state) producers, and owns no CLI
+//! parsing or output formatting (the layer boundary in AGENTS.md "Separation of
+//! Concerns"). The target path, mode, style, and delimiters come ONLY from config.
+//!
+//! The render captures one bounded round (the engine registries, then the
+//! selected projections' sources and targets and the schema files the
+//! effective rules reference) and reads only that image-projected content. Every
+//! typed failure (unknown kind, missing source, missing target, absent markers)
+//! surfaces from the canonical derivation BEFORE the exact delta is applied, so a
+//! failing render leaves every target byte-identical (`@/inv/atomic-writes`) and
+//! keeps the validation exit code. The delta is scoped to the selected projections
+//! (declaration scope), so a single-name render leaves sibling targets untouched.
 
 use super::*;
 use crate::config::{JitConfig, ProjectionMode, ProjectionStyle};
@@ -79,16 +97,22 @@ fn selected_projection_names(config: &JitConfig, name: Option<&str>) -> Result<V
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
-    /// Renders one declared projection or all of them in name order; an absent
-    /// registry renders nothing, and an unknown name is an error. One bounded
-    /// capture includes declarations, selected sources and targets, and
-    /// referenced schema files. Bodies use the managed-document engine, composing
-    /// shared targets deterministically.
-    /// Missing targets, sources, markers or kinds return a typed
-    /// [`crate::repository_state::ProjectionError`] before writes, preserving the
-    /// validation exit code. Failed renders leave targets byte-identical
-    /// (`@/inv/atomic-writes`); region renders change only their delimited block,
-    /// and a single-name render leaves sibling targets untouched.
+    /// Render every declared projection, or the single `name`d one, into its
+    /// configured documentation target through one mutation session.
+    ///
+    /// With `name = Some(n)` an unknown projection name is an error, and with
+    /// `name = None` every declared projection is rendered in name order (an absent
+    /// registry renders nothing). The render captures the engine registries and,
+    /// after parsing them, the selected projections' sources and targets plus the
+    /// schema files the effective rules reference (one bounded capture round); it
+    /// reads only that image-projected content. Every projection body is composed
+    /// through the ONE managed-document engine and the resulting exact delta is
+    /// applied through [`RepositoryStateStore`](crate::storage::RepositoryStateStore),
+    /// so a region-mode projection changes only its delimited block, a shared target
+    /// composes deterministically, and a failing render leaves every target
+    /// byte-identical (`@/inv/atomic-writes`). A missing target/source/marker or
+    /// unknown kind is a typed [`crate::repository_state::ProjectionError`] surfaced before any write, so it
+    /// keeps the validation exit code.
     pub fn project_render(&self, name: Option<&str>) -> Result<ProjectRenderResult> {
         use crate::repository_state::{
             derive_materialization, render_capture_closure, require_target, CaptureBudget,

@@ -1,4 +1,21 @@
-//! Batch creation from symbolic issue definitions, validated before publication.
+//! Declarative batch issue creation with dependency wiring from a JSON file.
+//!
+//! This module backs `jit issue batch-create --from-json <file>`: one
+//! declarative array of issue definitions that reference each other by symbolic `key`. The whole file is
+//! FULLY pre-validated (duplicate/unknown keys, unknown `depends_on` references,
+//! cycle detection over the symbolic graph, type/label/gate validity)
+//! BEFORE any write, so a malformed batch never leaves partially-created
+//! issues behind.
+//!
+//! ## Atomicity
+//!
+//! - **Pre-validation** is atomic: on ANY validation failure ZERO issues are
+//!   created and a [`BatchValidationError`] enumerating every offending entry is
+//!   returned (mapped to exit code 2, `InvalidArgument`).
+//! - **Publication is atomic.** Each draft carries the id the mutation context
+//!   derived for its entry, its dependencies resolved to those ids, and its
+//!   derived readiness; the finalizer publishes issues and audit events in one
+//!   recoverable repository delta.
 
 use super::dependency::{add_candidate_edge, report_edge_writes};
 use super::*;
@@ -47,7 +64,8 @@ use thiserror::Error;
 /// hand-written one.
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct BatchIssueDef {
-    /// Unique within the batch.
+    /// Symbolic key, unique within the file. Other entries reference it via
+    /// `depends_on`.
     pub key: String,
     pub title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -74,14 +92,18 @@ pub struct BatchIssueDef {
     pub planning: Option<serde_json::Value>,
 }
 
-/// A pre-validation problem attributed to an offending entry.
+/// A single pre-validation problem, attributed to the offending entry/entries.
+///
+/// Collected exhaustively (validation does not stop at the first problem) and
+/// rendered together by [`BatchValidationError`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BatchValidationProblem {
-    /// Duplicate within this file.
+    /// A `key` value appears on more than one entry.
     DuplicateKey { key: String },
-    /// `missing` is not a key defined by another batch entry.
+    /// An entry's `depends_on` names a key not defined anywhere in the file.
     UnknownDependency { key: String, missing: String },
-    /// A coverage-credit label references an undefined entry key.
+    /// An entry's coverage-credit label references (`{<key>.short_id}`) a key
+    /// not defined anywhere in the file.
     UnknownLabelKey {
         key: String,
         label: String,
@@ -89,14 +111,15 @@ pub enum BatchValidationProblem {
     },
     /// The symbolic `depends_on` graph contains a cycle (the keys forming it).
     Cycle { keys: Vec<String> },
-    /// `value` is absent from the configured type hierarchy.
+    /// An entry's type is not a known type in the project's type hierarchy.
     UnknownType { key: String, value: String },
-    /// The gate key is absent from the gate registry.
+    /// An entry requires a gate key absent from the gate registry.
     UnknownGate { key: String, gate: GateKey },
     /// An entry's FINAL issue shape would be rejected by the same write-time
     /// validation [`create_issue`](crate::commands::IssueOps::create_issue)
     /// runs (label format, namespace-uniqueness such as a single `type:*`, and
-    /// every other enforcing local rule).
+    /// every other enforcing local rule). Catching this before finalization gives
+    /// callers a complete, entry-attributed validation report.
     WriteValidation { key: String, message: String },
     /// An entry whose final type is breakable has no `slug` field.
     MissingSlug { key: String, issue_type: String },
@@ -147,7 +170,7 @@ impl std::fmt::Display for BatchValidationProblem {
 /// rather than stopping at the first). Maps to exit code 2 (`InvalidArgument`).
 #[derive(Debug, Clone, Error)]
 pub struct BatchValidationError {
-    /// Pre-validation problems in discovery order.
+    /// Every pre-validation problem found, in discovery order.
     pub problems: Vec<BatchValidationProblem>,
 }
 
@@ -241,7 +264,45 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// implies is left unwritten and reported in
     /// [`skipped`](BatchCreateOutcome::skipped).
     ///
-    /// Dependency publication is covered by `test_batch_create_valid_creates_issues_and_edges`.
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use jit::commands::{BatchIssueDef, CommandExecutor};
+    /// use jit::storage::JsonFileStorage;
+    ///
+    /// # fn example(directory: &std::path::Path) -> anyhow::Result<()> {
+    /// let executor = CommandExecutor::new(JsonFileStorage::new(directory.join(".jit"))?);
+    /// let defs = vec![
+    ///     BatchIssueDef {
+    ///         key: "spec".into(),
+    ///         title: "Write the spec".into(),
+    ///         description: String::new(),
+    ///         r#type: Some("story".into()),
+    ///         priority: None,
+    ///         labels: vec![],
+    ///         gates: vec![],
+    ///         depends_on: vec![],
+    ///         slug: None,
+    ///         planning: None,
+    ///     },
+    ///     BatchIssueDef {
+    ///         key: "impl".into(),
+    ///         title: "Implement it".into(),
+    ///         description: String::new(),
+    ///         r#type: Some("task".into()),
+    ///         priority: None,
+    ///         labels: vec![],
+    ///         gates: vec![],
+    ///         depends_on: vec!["spec".into()],
+    ///         slug: None,
+    ///         planning: None,
+    ///     },
+    /// ];
+    /// let outcome = executor.issues().batch_create_from_json(defs).unwrap();
+    /// println!("spec -> {}", outcome.as_map()["spec"]);
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn batch_create_from_json(&self, defs: Vec<BatchIssueDef>) -> Result<BatchCreateOutcome>
     where
         S: crate::storage::RepositoryStateStore,
@@ -347,8 +408,10 @@ impl<S: IssueStore> IssueOps<'_, S> {
             }
         };
 
-        // Known coverage-credit keys resolve to short ids before write validation.
-        // Cyclic batches keep the stated edges.
+        // 2a. Unknown keys referenced by coverage-credit labels. Each known key
+        //     resolves to its entry's short id, so write validation below sees the
+        //     final label shape. A cyclic batch is rejected, so its drafts keep
+        //     the stated edges.
         let BatchDrafts { drafts, implied } =
             Self::batch_drafts(defs, ids, declarations, issues, acyclic)?;
         for (draft, def) in drafts.iter().zip(defs) {
@@ -388,8 +451,11 @@ impl<S: IssueStore> IssueOps<'_, S> {
         let gate_registry = declarations.gates();
 
         for (def, draft) in defs.iter().zip(&drafts) {
-            // The default rule only warns, so reject unknown types here when a
-            // hierarchy is configured.
+            // Type validity: only enforced when the project configures a type
+            // hierarchy; an empty set means any type is accepted. (The write-time
+            // `type-hierarchy-known` rule (origin = "default") only WARNS, so this
+            // explicit check is what makes an unknown type a blocking
+            // pre-validation error.)
             if let (Some(t), Some(known)) = (&def.r#type, known_types.as_ref()) {
                 if !known.contains(t.as_str()) {
                     problems.push(BatchValidationProblem::UnknownType {
@@ -408,8 +474,13 @@ impl<S: IssueStore> IssueOps<'_, S> {
                 }
             }
 
-            // Match `create_issue`'s final-shape validation before publication;
-            // retain findings by entry.
+            // FULL write-time validation against the FINAL issue shape, exactly
+            // as `create_issue` assembles and validates it (label format,
+            // namespace-uniqueness like a single `type:*`, every enforcing local
+            // rule). This is what catches write-time-only violations BEFORE any
+            // publication, so all entry-attributed problems are reported together.
+            // This derivation does not save; a blocking finding is returned as an
+            // error whose message we attribute to this entry's key.
             let Ok(candidate) = draft else {
                 continue;
             };
@@ -451,10 +522,13 @@ impl<S: IssueStore> IssueOps<'_, S> {
         })
     }
 
-    /// Draft each entry and resolve dependency and coverage-credit references.
+    /// Each entry's draft at its position's id in `ids`, or the label key
+    /// references it leaves unresolved, with the stated edges the graph implies.
     ///
-    /// Use the dependency-add derivation over the existing issues and drafts, then
-    /// derive readiness from the resulting graph. Cyclic batches keep stated edges.
+    /// Edges go through the one dependency-add derivation over a candidate graph
+    /// of `issues` plus the drafts (skipped when the batch is not `acyclic`, which
+    /// the caller rejects). Readiness is derived over the written graph, so write
+    /// validation sees the persisted shape.
     fn batch_drafts(
         defs: &[BatchIssueDef],
         ids: &[IssueId],

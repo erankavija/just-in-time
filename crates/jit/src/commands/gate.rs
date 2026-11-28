@@ -66,12 +66,15 @@ impl std::fmt::Display for GateStatusArgumentsTransposedError {
 
 impl std::error::Error for GateStatusArgumentsTransposedError {}
 
-/// Error returned when `jit gate evaluate`/`pass` targets a manual gate without
-/// a `--by` attestor.
+/// Error returned when `jit gate evaluate`/`pass` targets a MANUAL gate with no
+/// `--by` attestor.
 ///
-/// A manual gate has no checker; recording an attestation without an actor is
-/// an unverified pass (`jit:1d59070d`). This usage error (exit code `2`) occurs
-/// before writes. Automated gates take their verdicts from the checker.
+/// A manual gate has no checker to run, so its "evaluation" is a human
+/// attestation — recording it without saying who attested is indistinguishable
+/// from a silent, unverified pass (the exact failure mode this type closes:
+/// jit:1d59070d). This is an argument/usage error (exit code `2`), raised
+/// before any write happens. Automated gates are
+/// unaffected — their verdict comes from the checker, not `--by`.
 #[derive(Debug, thiserror::Error)]
 #[error(
     "Gate '{gate_key}' is manual and requires an attestor. Record the pass with: jit gate evaluate {issue_id} {gate_key} --by <attestor>"
@@ -98,7 +101,7 @@ pub struct GateRemoveResult {
     pub not_found: Vec<GateKey>,
 }
 
-/// Gate mutations preserve lease warnings in their results.
+/// Quality-gate operations of a [`CommandExecutor`].
 pub struct GateOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
@@ -118,7 +121,9 @@ impl<S: IssueStore> GateOps<'_, S> {
             .map(|(_, warnings)| warnings)
     }
 
-    /// Publish all additions atomically.
+    /// Add multiple gates to an issue atomically.
+    ///
+    /// Returns (result, warnings) where warnings contains lease warnings if any.
     pub fn add_gates(
         &self,
         issue_id: &IssueId,
@@ -365,7 +370,9 @@ impl<S: IssueStore> GateOps<'_, S> {
                 .is_ok_and(|prefix| self.exec.storage.resolve_issue_id(&prefix).is_ok())
     }
 
-    /// Return gate runs newest-first by `started_at`.
+    /// List all gate run results for an issue, optionally filtered by gate key.
+    ///
+    /// Results are sorted newest-first by `started_at`.
     pub fn list_gate_runs(
         &self,
         issue_id: &IssueId,
@@ -723,7 +730,10 @@ mod tests {
         );
     }
 
-    /// REQ-03 (jit:1d59070d).
+    /// REQ-03 (jit:1d59070d): a bare pass_gate on a manual gate — no `by` —
+    /// must not silently record a pass. A manual gate has no checker to run,
+    /// so evaluating it without an attestor is indistinguishable from an
+    /// unverified pass.
     #[test]
     fn test_manual_pass_of_manual_gate_without_by_fails() {
         let executor = setup();
@@ -774,7 +784,10 @@ mod tests {
         }
     }
 
-    /// REQ-05 (jit:7ca9a0dd).
+    /// REQ-05 (jit:7ca9a0dd): the manual attestation branch of gate evaluation
+    /// publishes the attested gate status and its event as one plan through the
+    /// same capture/apply path the automated branch uses, so a persistence
+    /// failure reaches the caller as an error rather than a reported pass.
     #[test]
     fn test_pass_gate_manual_attestation_surfaces_persistence_failure() {
         use crate::storage::RepositoryStateStore;

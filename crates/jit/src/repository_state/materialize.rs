@@ -1,4 +1,13 @@
-//! Pure producers derive repository actions from a captured [`RepositoryImage`].
+//! Pure materialization producers driven from a captured [`RepositoryImage`].
+//!
+//! Every expected materialization derives from declared authority: the configured
+//! projections and the registries the producers read are taken from the captured
+//! declaration bytes in the image, and existing target bytes are read from the same
+//! image (never from the live filesystem). Shared targets are composed by the ONE
+//! [`managed_document`](super::managed_document) primitive, so two projections into
+//! one file compose deterministically rather than last-writer-wins. The result is a
+//! set of exact [`RepositoryAction`]s for every target whose bytes differ from the
+//! captured occupant; an unchanged target contributes no action.
 
 use super::rules_document::rewrite_default_assertions;
 use super::{
@@ -73,14 +82,19 @@ pub fn assemble_config(image: &RepositoryImage) -> Result<JitConfig, ProducerErr
     Ok(configuration_of(image)?.assemble()?)
 }
 
-/// `config.toml` must be captured; uncaptured `templates.toml` and `invariants.toml` are absent.
+/// The parse of the image's captured configuration sources, from the image's
+/// declaration memo.
+///
+/// `config.toml` must lie in the captured closure; a `templates.toml` or
+/// `invariants.toml` outside it is absent, matching the on-disk load boundary.
 pub(crate) fn configuration_of(
     image: &RepositoryImage,
 ) -> Result<std::sync::Arc<crate::declarations::ParsedConfiguration>, ProducerError> {
     configuration_overlaid(image, |_| None)
 }
 
-/// Parse captured sources with `Some(bytes)` overrides; `Some(None)` makes a source absent.
+/// [`configuration_of`] with overridden sources: where `override_of` answers
+/// `Some(bytes)`, `bytes` replace the captured source, `None` being absent.
 pub(crate) fn configuration_overlaid<'a>(
     image: &'a RepositoryImage,
     override_of: impl Fn(&VirtualPath) -> Option<Option<&'a [u8]>>,
@@ -116,10 +130,27 @@ pub(crate) fn schema_requests_of(
         .transpose()?)
 }
 
-/// Return canonical paths a render must capture: engine registries, selected
-/// projection targets and kind sources, and referenced schemas. An empty selection
-/// includes every projection; a selective render excludes sibling closures.
-/// Unknown projection names or kinds error; the command validates names first.
+/// Enumerate the capture closure for `jit project render`.
+///
+/// Given the captured configuration and the selected projection names (an empty
+/// slice selects every declared projection), this returns every additional
+/// canonical path the render must capture so it reads only image-projected
+/// content: the four engine registries (`config.toml`, `invariants.toml`,
+/// `rules.toml`, `gates.toml`), each selected projection's documentation target
+/// (read for region-mode splicing), each projected kind's declared source, and —
+/// when the captured `rules.toml` schema requests are supplied — the schema files the
+/// effective rule set references (needed to parse the effective rules the
+/// full-style rule/gate view renders). The caller feeds these to
+/// [`CaptureSpec::discover_paths`](super::CaptureSpec::discover_paths) once the
+/// registries are read; the resulting closure is what `derive_project_render` reads from.
+///
+/// This planner enumerates exactly the paths
+/// `compose_configured_projections` and the effective-rule assembly read, so a
+/// selective `jit project render <name>` captures its own projection's sources and
+/// target without pulling in a sibling projection's closure. An unknown selected
+/// name or a projection referencing an unknown kind is an error; the command
+/// validates names first, so this is a defensive guard rather than the primary
+/// diagnostic.
 pub fn render_capture_closure(
     layout: &super::RepositoryLayout,
     config: &JitConfig,
@@ -177,7 +208,12 @@ pub fn render_capture_closure(
     Ok(paths)
 }
 
-/// Exact bounded files and listings whole-repository validation reads from the image.
+/// The complete capture closure for whole-repository validation.
+///
+/// The exact bounded set the validation pipeline reads from the captured image,
+/// so validation touches no live filesystem path outside the closure. [`paths`](ValidationCaptureClosure::paths) enumerates
+/// exact files; [`listings`](ValidationCaptureClosure::listings) enumerates the
+/// complete directory listings validation derives issue membership from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidationCaptureClosure {
     /// Every exact `.jit/...` or worktree file validation reads.
@@ -186,10 +222,25 @@ pub struct ValidationCaptureClosure {
     pub listings: Vec<VirtualPath>,
 }
 
-/// Return paths and listings read by validation: registries, index and ignore file,
-/// issue records and listing, effective and derived schemas, projection targets and
-/// sources, and project-scope item sources. The command boundary adds per-issue
-/// documents and pinned evidence from captured issue records.
+/// Enumerate the validation closure from the captured declarations.
+///
+/// Given the captured configuration, the issue ids the listing states, and (when present)
+/// the captured `rules.toml` bytes, this returns every additional canonical path
+/// and listing whole-repository validation reads so it consumes only
+/// image-projected content: the engine registries (`config.toml`,
+/// `invariants.toml`, `rules.toml`, `gates.toml`, `templates.toml`), the
+/// repository index and the data root's ignore file, every
+/// ordinary issue record plus the complete
+/// `issues` listing, the schema files the effective rules reference and
+/// `default_schemas`, the ones the current configuration derives, every declared
+/// projection's documentation target and projected-kind sources, and every
+/// project-scope item-kind source the item-link pass indexes. The caller feeds
+/// [`paths`](ValidationCaptureClosure::paths) to
+/// [`CaptureSpec::discover_paths`](super::CaptureSpec::discover_paths) and each
+/// [`listings`](ValidationCaptureClosure::listings) entry to
+/// [`CaptureSpec::discover_listing`](super::CaptureSpec::discover_listing). Per-issue
+/// document and pinned-document evidence is enumerated by the command boundary
+/// from the captured issue records (a later capture phase).
 pub fn validate_capture_closure(
     layout: &super::RepositoryLayout,
     config: &JitConfig,
@@ -243,7 +294,8 @@ pub fn validate_capture_closure(
         }
     }
 
-    // Project-scope kinds load from their source; issue-scope kinds use captured issue bytes.
+    // Every project-scope item-kind source the item-link pass indexes to build the
+    // addressable-item set (issue-scope kinds parse from the captured issue bytes).
     for kind in all_kinds
         .iter()
         .filter(|kind| kind.kind_scope().is_project())
@@ -258,17 +310,24 @@ pub fn validate_capture_closure(
     for request in schema_requests.unwrap_or_default() {
         paths.push(VirtualPath::schema_reference(&request.reference)?);
     }
-    // Capture newly derived schemas even before rules.toml references them.
+    // Every schema the CURRENT configuration derives, whether or not the authored
+    // file references it yet: a newly-declared table adds a default rule whose
+    // projection must be publishable in the same pass that adds its row.
     paths.extend(default_schemas.iter().cloned());
     paths.sort();
     paths.dedup();
     Ok(ValidationCaptureClosure { paths, listings })
 }
 
-/// Compose selected projection claims from the captured image and emit actions only
-/// for changed bytes. Separate-file claims replace whole files; region claims
-/// preserve content outside their delimiters. Shared targets compose
-/// deterministically through [`managed_document`](super::managed_document).
+/// Compose every configured projection into exact target actions.
+///
+/// Each projection's body is rendered by the single relocated
+/// [`render_projection_body`] producer, and its target claim is composed through the
+/// one [`managed_document`](super::managed_document) engine: a separate-file
+/// projection is a whole-file base claim, a region projection a delimited region
+/// claim, and several projections sharing a target collapse to one deterministic
+/// composition. A composed target whose bytes match the captured occupant yields no
+/// action.
 pub(crate) fn compose_configured_projections(
     image: &RepositoryImage,
     declarations: &RepositoryDeclarations<'_>,
@@ -377,7 +436,13 @@ fn data_root_ignore_claim(gate_runs: crate::config::RecordResidence) -> ManagedD
     }
 }
 
-/// Fixture producer for expected ignore bytes (`@/inv/single-source-prose`).
+/// The data root's ignore file as `compose_data_root_ignore` composes it over
+/// `existing` for a repository whose gate run records are `gate_runs`, without
+/// an image to capture it from.
+///
+/// A repository fixture seeds the bytes the producer would publish through this
+/// rendering rather than a hand-maintained copy of them
+/// (`@/inv/single-source-prose`).
 pub fn render_data_root_ignore(
     existing: &[u8],
     gate_runs: crate::config::RecordResidence,
@@ -385,11 +450,27 @@ pub fn render_data_root_ignore(
     super::render_managed_document(existing, &[data_root_ignore_claim(gate_runs)])
 }
 
-/// Compose engine-owned ignore entries into the captured data-root ignore file,
-/// preserving authored lines. Missing capture emits no actions; ambiguous region
-/// boundaries refuse before publication. The worktree root ignore file is authored
-/// and is not targeted. Keeping scratch commit points untracked prevents replay in
-/// other checkouts and merge conflicts.
+/// Materialize the data root's engine-owned machine-local ignore region.
+///
+/// Keeping scratch commit points out of version control is a correctness
+/// property: a committed commit point would be applied on a checkout that never
+/// performed the mutation, and a merge would collide over it. The file is composed from
+/// what the repository itself states: its path is the data root the repository
+/// declared, its body names data-root locks, checkout identity, server files,
+/// scratch and control directories, plus gate run records when `gate_runs`
+/// makes them machine-local, and it keeps the captured file's authored lines.
+/// Nothing here is a vocabulary a repository has to declare,
+/// so one that declares none still gets the file.
+///
+/// The region composes through the ONE managed-document primitive, so every
+/// authored line outside the delimiters survives unconditionally and a boundary
+/// the engine cannot prove — a half-delimited, duplicated, or reversed pair —
+/// refuses before any action is emitted. A target outside the captured closure
+/// is not an owned materialization and contributes nothing, exactly as the
+/// default-rule family treats an uncaptured `rules.toml`.
+///
+/// The adopter's own root ignore file is not a target here: what the engine
+/// writes it owns, and the worktree's ignore file is authored.
 pub(crate) fn compose_data_root_ignore(
     image: &RepositoryImage,
     gate_runs: crate::config::RecordResidence,
@@ -419,13 +500,30 @@ pub(crate) fn compose_data_root_ignore(
         .map(|actions| actions.into_iter().flatten().collect())
 }
 
-/// Reconcile captured `rules.toml` and default schemas from `config`. Only proven
-/// default membership and assertion spans change; authored bytes and policy fields
-/// survive. Schema contents are generated, and obsolete schemas are deleted only
-/// when referenced exclusively by default rules. An absent or uncaptured ruleset
-/// emits no actions. Duplicate rule names make ownership ambiguous, so the entire
-/// pass returns [`AmbiguousOwnership`](RepositoryStateError::AmbiguousOwnership)
-/// before emitting any action.
+/// Materialize the default-rule family (`rules.toml`) and its baked schema files
+/// from the captured registry, obeying the rules.toml ownership matrix.
+///
+/// `rules.toml` is the authored file: the default-family membership (the rows
+/// the registry generates) and each default assertion
+/// are spliced in place — via the span-level [`splice_default_membership`] and
+/// [`rewrite_default_assertions`] primitives — while the authored header, custom
+/// rows, comments, block order, and editable policy fields of default rules are
+/// preserved unconditionally. Config owns the default schema CONTENT
+/// (`schemas/default-*.json`), whose expected bytes are written to each captured
+/// target. An absent `rules.toml` is the in-memory-defaults case: nothing is
+/// materialized (the read path builds the defaults without writing), so this
+/// contributes no action.
+///
+/// Ownership throughout this pass is keyed by rule NAME — the membership diff, the
+/// span drop, and the schema-generation classification all identify a default rule
+/// by its name. A `rules.toml` carrying two rules of the same name is invalid and
+/// makes that key non-injective, so no name can be proven to belong to the default
+/// family or to a custom rule. The entire rules/schema pass is therefore poisoned
+/// (not merely the colliding boundary) and returns
+/// [`AmbiguousOwnership`](RepositoryStateError::AmbiguousOwnership) before emitting
+/// any action, so repair never rewrites or deletes an authored boundary it cannot
+/// prove (ownership matrix: "if exact ownership/spans cannot be proven, return
+/// non-repairable before publication").
 pub(crate) fn compose_default_ruleset(
     image: &RepositoryImage,
     config: &JitConfig,
@@ -1469,7 +1567,14 @@ kind = "advisory"
         out
     }
 
-    /// Use the planner's own declaration as the coverage source (`@/charter/D-20`).
+    /// `repair_target_paths` is the coverage authority for `derive_repair`'s own
+    /// action targets (@/charter/D-20 pattern: bind coverage to the planner's own
+    /// declaration, never a hand-written mirror). A fixture drifting the
+    /// default-ruleset family (missing "team" membership + its schema) AND the
+    /// configured-projection family (stale AGENTS.md region) in one image exercises
+    /// both families in a single `derive_repair` call; every non-delete action
+    /// target it emits must be a member of `repair_target_paths` computed over the
+    /// same image and declarations.
     #[test]
     fn test_repair_target_paths_covers_every_derive_repair_action_target() {
         let config_partial = ns_and_projection_config(&["component"]);
@@ -1536,7 +1641,9 @@ kind = "advisory"
         let ns = crate::config_manager::namespaces_from_config(&jc);
         let scaffold = serialize_ruleset(&default_ruleset(&ns)).unwrap();
 
-        // Keep rules parseable because repair splices default assertions.
+        // Default-ruleset family: a syntax-preserving targeted swap of one baked
+        // assertion (rules.toml must stay parseable — the producer needs to splice
+        // it, not merely detect it as opaque bytes).
         assert!(
             scaffold.rules_toml.contains(RULE_ASSERTION),
             "fixture assumption: the scaffold references the label-format schema"
@@ -1544,7 +1651,8 @@ kind = "advisory"
         let stale_rules = scaffold
             .rules_toml
             .replacen(RULE_ASSERTION, STALE_RULE_ASSERTION, 1);
-        // Declaration loading compares or regenerates schema bytes; it does not parse them.
+        // Schema bytes are never re-parsed by declaration loading (only compared or
+        // regenerated), so raw corruption is safe and drifts every baked schema.
         let stale_schema_paths: Vec<(String, String)> = scaffold
             .schema_files
             .iter()
@@ -1627,7 +1735,8 @@ kind = "advisory"
             })
     }
 
-    /// Seed ignore state without a ruleset, so repair emits no default-rule actions.
+    /// A repository whose ignore file holds `ignore` (absent when `None`), with
+    /// no `rules.toml` so the default-rule family contributes nothing.
     fn image_with_ignore(ignore: Option<&str>) -> RepositoryImage {
         let agents = agents_with_region("invariants", EXPECTED_ROWS.trim_end());
         ImageBuilder::new()

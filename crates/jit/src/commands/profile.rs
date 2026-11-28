@@ -73,7 +73,8 @@ pub enum ProfileSelectorError {
     EmptyPath,
 }
 
-/// Parse a `--profile` selector, resolved relative to the repository worktree.
+/// Parse one `--profile` value into the package directory it names, resolved
+/// later relative to the repository worktree.
 pub fn parse_profile_selector(selector: &str) -> Result<PathBuf, ProfileSelectorError> {
     if selector.is_empty() {
         Err(ProfileSelectorError::EmptyPath)
@@ -166,7 +167,7 @@ pub enum ProfileApplyError {
         .paths.join(", ")
     )]
     UncommittedTargets {
-        /// Paths relative to the checkout holding them.
+        /// Each differing path, relative to the checkout holding it.
         paths: Vec<String>,
     },
     /// Final package and event overlay failed validation.
@@ -178,17 +179,17 @@ pub enum ProfileApplyError {
     /// Package targets overlap application-owned audit or scratch state.
     #[error("profile package target '{path}' is reserved for application state")]
     ReservedApplicationTarget {
-        /// Conflicting repository-relative target.
+        /// Conflicting repository-relative package target.
         path: String,
     },
     #[error("profile package directory '{path}' is not inside the repository worktree")]
     PackageOutsideWorktree {
-        /// Package location that failed classification.
+        /// Resolved package directory the bytes were read from.
         path: String,
     },
     #[error("profile package destination '{path}' already exists")]
     PackageDestinationOccupied {
-        /// Repository-relative destination.
+        /// Repository-relative destination the add would have published at.
         path: String,
     },
 }
@@ -261,9 +262,14 @@ fn load_profile_variable_inputs(
     Ok(inputs)
 }
 
-/// One invocation's resolved package selection, shared by planning, applying,
-/// diffing, and initialization. Roots, dependencies, variable inputs, and each
-/// member's composition are resolved once.
+/// One profile selection, built once per invocation by
+/// [`ProfileOps::select_profiles`].
+///
+/// Building it reads the packages the selectors name, resolves their
+/// dependency graph through [`ResolvedProfileGraph::resolve`], validates the
+/// variable inputs against the closure's declarations, and resolves and
+/// composes every closure member. Plan, apply, diff and initialization take
+/// this value, so an invocation runs each of those stages once.
 #[derive(Clone)]
 pub struct ProfileSelection {
     roots: Vec<ProfilePackage>,
@@ -345,14 +351,26 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
             .collect()
     }
 
-    /// Resolve a worktree package relative to `invocation_dir` and capture its
-    /// live sources from declared repository targets. Links, unsupported
-    /// entries, undeclared files, and resolved variable values are excluded.
+    /// Pack the package at `package_source` into one portable archive at
+    /// `output`.
     ///
-    /// Resolve `output` relative to `invocation_dir` and publish no-replace.
-    /// In-repository output uses one redo record; external output uses the shared
-    /// publisher. Occupied paths are refused. The digest detects archive
-    /// corruption, not its producer.
+    /// The package directory is a worktree path resolved the way every other
+    /// path argument is. The package is captured before it is archived, so live
+    /// assets are drawn from their declared repository targets. A symbolic link, an
+    /// entry of another kind, or content the manifest does not declare is
+    /// refused before an archive exists. No resolved variable value and
+    /// nothing outside the package or its declared repository authorities
+    /// reaches the archive.
+    ///
+    /// The output path is the caller's, and it is published no-replace through
+    /// the repository export classification — into the repository
+    /// through one redo record when it lands inside a repository
+    /// root, and through the shared external publisher when it does not. An
+    /// occupied output path is refused either way.
+    ///
+    /// The archive carries the package's identity digest so an add can verify
+    /// it. That is integrity: it detects a truncated or corrupted archive, and
+    /// says nothing about who produced one.
     ///
     /// # Errors
     ///
@@ -425,15 +443,22 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
 
     /// Place the package one archive carries at `destination`.
     ///
-    /// Treat the archive as hostile input: bound its bytes, validate paths and
-    /// entry kinds, validate the extracted package, and verify its identity
-    /// before writing. The destination must be an absent worktree path. See
-    /// [`super::with_mutation_session`] for publication and retry behavior.
+    /// The archive is read as hostile input: its bytes are bounded before they
+    /// are held, every entry is validated as a safe relative path of an
+    /// admissible kind, the extracted content is validated as a package, and
+    /// its identity is recomputed and held against the digest the archive
+    /// carries. Nothing is written until all of that has passed, so a refused
+    /// or interrupted add leaves no partially extracted package behind.
+    ///
+    /// The destination is a worktree path and must be absent: an add publishes a package that arrived from
+    /// outside, never over one already there.
     ///
     /// # Errors
     ///
-    /// An unreadable, invalid, or oversized archive; a destination outside the
-    /// worktree or already occupied; or a shared mutation-session failure.
+    /// Every [`crate::profile::PackageArchiveError`] the read reports; an archive that cannot
+    /// be read or is larger than a package archive may be; a destination that
+    /// is not worktree content or is occupied; and the publication failures of
+    /// the shared mutation session.
     pub fn add_profile_package(
         &self,
         invocation_dir: &Path,
@@ -481,8 +506,14 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         }]))
     }
 
-    /// Apply refuses a destination occupied after capture through its absent
-    /// preimage. Preview mode derives the plan through the read driver.
+    /// Publish one validated package tree at `destination`, answering every path
+    /// it creates.
+    ///
+    /// The destination must be absent, which is enforced against the same
+    /// captured image the plan is derived from. One that becomes occupied
+    /// afterwards is refused at apply, because the plan creates it with an absent
+    /// preimage. Unless `publish`, the plan is derived through the read driver
+    /// and only answered.
     fn publish_package_tree(
         &self,
         layout: &RepositoryLayout,
@@ -562,11 +593,18 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         match classify_repository_export(layout, invocation_dir, output)? {
             RepositoryExportDestination::Repository(target) => {
                 let intent = RepositoryExportIntent::new(target, archive);
-                // Capture reads only the output, its parent, and the parent's
-                // listing; it does not enumerate ancestors. An oversized
-                // occupant can exhaust `max_bytes` before the occupied-path
-                // error is mapped. The archive is one file, so `max_depth` is
-                // only an operator path limit.
+                // The export reads exactly two paths — the output path and its
+                // parent — plus that parent's listing, whatever the path's
+                // depth: it enumerates no ancestors, so nothing here scales
+                // with depth. What occupies the output path is read to decide
+                // it is occupied, and an occupant larger than a package archive
+                // may be exhausts the byte budget: that is a refusal carrying a
+                // less specific message than the occupied-path one, never a
+                // publication.
+                //
+                // `max_depth` therefore bounds only how deep an operator may
+                // name `--output`, and no package's own paths reach it: the
+                // archive is one file, wherever the operator puts it.
                 let budget = CaptureBudget {
                     max_listings: 1,
                     max_bytes: crate::profile::MAX_PROFILE_PACKAGE_ARCHIVE_BYTES as u64,
@@ -585,8 +623,10 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
                     crate::storage::external_publish::preflight_external_file_noreplace(&path)?;
                     return Ok(Vec::new());
                 }
-                // Keep staging outside both repository roots; the shared
-                // publisher owns the final no-replace rename.
+                // Staging is not publication: the archive lands in a temporary
+                // file outside both repository roots so the shared no-replace
+                // publisher can rename it into place, and nothing at the output
+                // path is touched until that publisher commits.
                 use std::io::Write as _;
                 let mut staged = tempfile::NamedTempFile::new()?;
                 staged.write_all(&archive)?;
@@ -737,8 +777,9 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         self.run_profile_selection(selection, ProfileRunMode::Report)
     }
 
-    /// Run a dependency-first aggregate plan for the selection. See
-    /// [`super::with_mutation_session`] for retry behavior.
+    /// Derive `selection`'s dependency-first unique closure from one capture:
+    /// a publication's through one mutation session and one `session.apply`
+    /// call at most, a preview's through the read driver.
     fn run_profile_selection(
         &self,
         selection: &ProfileSelection,
@@ -761,8 +802,9 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
             else {
                 return Ok(None);
             };
-            // Report mode carries publishability refusals through, but final
-            // validation applies only to plans with no earlier refusal.
+            // A plan its decisions already refuse never reaches final validation
+            // in the publication this reports on, and its overlay omits what
+            // they refuse.
             let refusal = match mode {
                 ProfileRunMode::Report
                     if crate::profile::ensure_publishable_targets(&plan).is_ok() =>
@@ -876,8 +918,15 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         .map(drop)
     }
 
-    /// Dependencies are sibling directories named by profile id. A missing or
-    /// mismatched package is not found; malformed package content is reported.
+    /// Resolve a dependency from a sibling package.
+    ///
+    /// A package read from a directory states where its dependencies are by
+    /// where it sits: the dependency is looked for beside it, in a directory
+    /// named by the dependency's own id. A directory that is not there, or that
+    /// holds a package declaring another profile, is not that dependency, so
+    /// the dependency is not found. A directory that is there and cannot be
+    /// read as a package is reported rather than passed over, because its
+    /// failure is the actionable answer.
     fn resolve_dependency_package_from(
         &self,
         declaring: &ProfilePackage,
@@ -904,9 +953,13 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         }
     }
 
-    /// Derive the selection's aggregate plan. Reports carry unpublishable
-    /// decisions through; publication and rehearsal modes refuse them,
-    /// including final validation failures.
+    /// Capture and close the complete selection once. A retry restarts from a
+    /// fresh session image; no member of the selection is published until
+    /// the final aggregate plan reaches `session.apply`.
+    ///
+    /// `mode` decides what a decision that cannot be published does here. A
+    /// publication and its rehearsal refuse it, final validation included, and
+    /// the difference report alone carries it through.
     fn prepare_profile_selection(
         &self,
         session: &mut (dyn RepositoryReadSession + '_),
@@ -1070,7 +1123,7 @@ fn final_validation_refusal(plan: &MaterializationPlan) -> Result<Option<Profile
     })
 }
 
-/// Refuse write targets already dirty in a detected checkout.
+/// Refuse `plan` when a path its delta writes differs from `HEAD`.
 ///
 /// A path outside the detected checkout proceeds.
 fn ensure_committed_write_targets(
@@ -1164,12 +1217,22 @@ fn insert_candidate_package(
     Ok(())
 }
 
-/// Allows an occupied destination up to this many model byte budgets before refusal.
+/// How many package-model byte budgets one package-tree capture may read.
+///
+/// A publication writes only over absent paths, so this bounds what an occupied
+/// destination holds at the tree's paths: past it, an add is refused for the
+/// budget rather than for the occupant.
 const PACKAGE_TREE_MODEL_BUDGETS: usize = 8;
 
-/// Bound tree capture from model byte limits without assuming a path shape. The
-/// manifest names every file and source once, so total bytes bound both the
-/// number of directories and the depth of any path.
+/// Bounds for publishing one package tree at `destination`.
+///
+/// Each bound derives from what the package model constrains: the model bounds
+/// a package's file count and total size and leaves its paths' depth and length
+/// free, so a bound assuming a path shape would refuse an archive `jit profile
+/// pack` writes. The manifest names every file besides itself and no source
+/// twice, so the declared path lengths sum below the package byte budget. That
+/// bounds the directories the tree can need ([`CaptureBudget::max_listings`])
+/// and the components of any one path ([`CaptureBudget::max_depth`]).
 fn package_tree_capture_budget(destination: &VirtualPath) -> CaptureBudget {
     // Saturating throughout: a bound that wrapped would be smaller than the
     // model demands.
@@ -1217,7 +1280,9 @@ fn supplied_package(location: &Path, layout: &RepositoryLayout) -> Result<Profil
     read_supplied_package(&supplied_package_directory(location, layout)?, location)
 }
 
-/// Enforce the worktree-only package boundary through canonical root classification.
+/// Reuse the repository layout's canonical root classification before reading a
+/// package directory. This is deliberately the same worktree/data-root
+/// boundary used for every persisted package origin.
 fn ensure_worktree_package_directory(
     directory: &Path,
     layout: &RepositoryLayout,
@@ -1249,8 +1314,14 @@ fn is_unreadable_location(error: &anyhow::Error) -> bool {
         })
 }
 
-/// Resolve a caller path through the shared export classifier and require a
-/// worktree destination.
+/// Resolve one caller-supplied package directory to worktree content.
+///
+/// A package directory is repository material an adopter reads and commits, so
+/// the separate data root and anything outside the repository are refused —
+/// the same rule [`package_origin`] applies to the directory a package's bytes
+/// were read from, applied here to a directory the caller only named.
+/// Resolution goes through the shared export classifier, so a relative path
+/// means what the invoking shell means by it.
 fn worktree_directory(
     layout: &RepositoryLayout,
     invocation_dir: &Path,
@@ -1271,8 +1342,17 @@ fn worktree_directory(
     }
 }
 
-/// Read the caller-named archive relative to the invocation directory, bounding
-/// bytes before holding it. Archive reads are not restricted to worktree paths.
+/// Read one archive the caller named, bounded before its bytes are held.
+///
+/// The archive is external input an adopter obtained over a channel they chose,
+/// so the path is the caller's to name and is resolved against the invocation
+/// directory like any other path argument; the worktree boundary that governs
+/// where a package may be *published* says nothing about where an archive may
+/// be read from. Nothing else is opened: no directory is searched for it, and
+/// no other location is consulted when it is absent.
+///
+/// The read stops one byte past what a package archive may occupy, so an
+/// enormous file is refused rather than held.
 fn read_archive_bytes(invocation_dir: &Path, archive: &Path) -> Result<Vec<u8>> {
     use std::io::Read as _;
 
@@ -1300,7 +1380,14 @@ fn read_archive_bytes(invocation_dir: &Path, archive: &Path) -> Result<Vec<u8>> 
     Ok(bytes)
 }
 
-/// The package's actual worktree-relative directory, not the selector spelling.
+/// The worktree-relative origin a package's own bytes came through.
+///
+/// The location is taken from the directory the package recorded while reading
+/// itself, never from a path supplied beside it. A directory that resolves
+/// outside the worktree is refused, because a report names a package by a
+/// location that does not depend on machine state. The selected data root is
+/// not a worktree location even when it nests inside one, so a package placed
+/// under it is refused by the same rule.
 fn package_origin(package: &ProfilePackage, layout: &RepositoryLayout) -> Result<RootRelativePath> {
     let Some(directory) = package.directory() else {
         anyhow::bail!(
@@ -1429,7 +1516,14 @@ mod tests {
         ProfilePackage::from_directory(&root).expect("a valid package tree")
     }
 
-    /// Unique asset targets keep dependency package effects distinguishable.
+    /// The fixture package tree written at `relative`, rewritten to declare
+    /// `id`, an asset target of its own, and a dependency on each of
+    /// `dependencies`, and read back from there.
+    ///
+    /// No package this repository ships declares a dependency, so a composition
+    /// scenario is authored here rather than borrowed from one. The asset
+    /// target follows the id so two authored packages publish different files
+    /// and their applications are distinguishable.
     fn package_declaring(
         temp: &TempDir,
         relative: &str,
@@ -1508,7 +1602,8 @@ mod tests {
             .map(|mut packages| packages.remove(0))
     }
 
-    /// Return the canonical closure plan and the selected package's decisions.
+    /// The canonical plan `package`'s closure prepares in `session`, and what
+    /// `package` decides in it.
     fn prepared_plan(
         executor: &CommandExecutor<JsonFileStorage>,
         session: &mut (dyn RepositoryReadSession + '_),
@@ -1627,8 +1722,15 @@ mod tests {
         authored_package(temp, relative, id, target, content, "")
     }
 
-    /// Build an exact manifest-declared tree; packages admit no undeclared files
-    /// (`@/invariant/shared-test-contracts`).
+    /// A package tree at `relative` holding `manifest` and exactly the named
+    /// `sources`, read back from there.
+    ///
+    /// A lifecycle scenario turns on exactly what a manifest declares — its
+    /// version, its variables, which assets a variable reaches — and a package
+    /// admits no file its manifest does not declare, so these cases author the
+    /// whole tree they mean instead of staging a fixture whose own asset the
+    /// authored manifest would have to keep declaring. The one builder is
+    /// shared by every case below (`@/invariant/shared-test-contracts`).
     fn authored_manifest_package(
         temp: &TempDir,
         relative: &str,
@@ -1666,7 +1768,12 @@ mod tests {
         }
     }
 
-    /// Snapshot repository content, excluding machine-local lock files.
+    /// Every file this repository holds, keyed by its path below the worktree.
+    ///
+    /// A rehearsal writes nothing, which is a statement about the whole
+    /// repository rather than about the targets a plan happens to name. The
+    /// coordination locks a held session creates are machine-local rather than
+    /// repository content, so holding a session is not a write.
     fn repository_files(temp: &TempDir) -> BTreeMap<PathBuf, Vec<u8>> {
         fn collect(directory: &Path, root: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) {
             for entry in fs::read_dir(directory).expect("read a repository directory") {
@@ -1736,7 +1843,11 @@ mod tests {
         )
     }
 
-    /// Extract every refused target in plan order (`@/invariant/semantic-test-assertions`).
+    /// Every target `error` refused, in the order the plan decided them.
+    ///
+    /// A selection is refused as a whole and carries every target that refused
+    /// it, so a test reads that set rather than the variant that carried it
+    /// (`@/invariant/semantic-test-assertions`).
     fn refused_targets(error: &anyhow::Error) -> &[ProfileTargetConflictEntry] {
         match error.downcast_ref::<RepositoryStateError>() {
             Some(RepositoryStateError::ProfileTargetConflicts(refusal)) => &refusal.conflicts,
@@ -1818,7 +1929,9 @@ mod tests {
             .unwrap()
             .retain(|rule| rule["assert"].get("type-hierarchy").is_none());
         fs::write(&rules_path, rules.to_string()).unwrap();
-        // Dependency lookup is sibling-based.
+        // The workflow package and the package it depends on, side by side
+        // inside the worktree, which is where a declared dependency is
+        // looked for.
         shipped_package_in(temp.path(), "jit-default");
         let workflow = shipped_package_in(temp.path(), "jit-dogfood");
 
@@ -2141,7 +2254,8 @@ mod tests {
 
     const COMPOSITION_CONFIG: &str = "[project]\nname = \"composition\"\n";
 
-    /// Parse the configuration so comparisons ignore formatting and key order.
+    /// The configuration a repository carries, parsed rather than read as
+    /// bytes: key order and formatting are not what a comparison is about.
     fn published_configuration(temp: &TempDir) -> serde_json::Value {
         toml_edit::de::from_str(&fs::read_to_string(temp.path().join(".jit/config.toml")).unwrap())
             .unwrap()
@@ -2165,7 +2279,8 @@ mod tests {
             .collect()
     }
 
-    /// Return the TOML source path, whether declared directly or in a table.
+    /// The repository-relative file a project-scope item-kind declaration reads
+    /// its items from, or `None` for a kind that needs no source.
     fn item_kind_source(declaration: &serde_json::Value) -> Option<&str> {
         let source = declaration.get("source")?;
         source
@@ -2430,8 +2545,13 @@ mod tests {
 
     #[test]
     fn test_apply_profiles_jit_dogfood_composes_what_applying_both_packages_composes() {
-        // Compare explicit and transitive application in isolated repositories;
-        // crash durability is outside this composition property.
+        // Two bare repositories, one per route: the explicit one has both
+        // packages applied to it in turn, and the resolved one names only the
+        // workflow package and receives the default as its declared
+        // dependency. They start identical, so the configurations they end with
+        // may differ only by the route that reached them. The routes share
+        // nothing, so they run concurrently, and publish unsynced: the property
+        // is the composition, not crash durability.
         let (explicit, resolved) = std::thread::scope(|scope| {
             let explicit = scope.spawn(|| {
                 let (temp, executor) =
@@ -3180,7 +3300,8 @@ template = true
         assert!(!config.contains("Base definition."));
     }
 
-    /// Managed regions use the same override path as declarations.
+    /// A managed region reaches publication through the same override a
+    /// declaration does.
     #[test]
     fn test_apply_profiles_publishes_the_dependents_managed_region() {
         let (temp, _) = setup_test_repo().unwrap();
@@ -3612,9 +3733,13 @@ template = true
         }
     }
 
-    // jit:96268a98
+    // =======================================================================
+    // jit:96268a98 — `jit profile diff` states what a selection would change
+    // before anything is published.
+    // =======================================================================
 
-    /// Build a package with one asset for each named target.
+    /// A package publishing one file per named target, authored so a case can
+    /// state exactly how many targets a selection decides.
     fn package_publishing_each(
         temp: &TempDir,
         relative: &str,
@@ -3782,8 +3907,12 @@ template = true
         assert_planned_targets_match_published(&before, &after, &report);
     }
 
-    /// Identity uses registry, target, and local name; the declared value is
-    /// not part of it.
+    /// The canonical identity of the label-namespace declaration named
+    /// `namespace`, which is what a report names a declaration by.
+    ///
+    /// An identity is the registry, declaration target, and local name; the
+    /// value is deliberately not part of it, so any definition of the namespace
+    /// answers with the same identity.
     fn namespace_identity(namespace: &str) -> String {
         Contribution::MapEntry {
             target: MapEntryTarget::Namespaces,
@@ -4075,7 +4204,8 @@ template = true
         );
     }
 
-    /// Return a root selector and its dependency-closure size.
+    /// A root package depending on one sibling, selected by its directory,
+    /// with the size of the closure that selector reaches.
     fn dependent_selection(
         temp: &TempDir,
         executor: &CommandExecutor<JsonFileStorage>,

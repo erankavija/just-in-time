@@ -109,7 +109,7 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> WorktreeOps<'_, S> {
-    /// Includes relocation warnings from checkout identity resolution.
+    /// Resolved roots and, when available, checkout metadata with relocation warnings.
     pub fn info(&self) -> Result<(WorktreeInfo, Vec<StorageWarning>)> {
         let paths = self.exec.require_worktree_paths()?;
         let head = match paths.write_checkout() {
@@ -397,8 +397,12 @@ mod tests {
         use std::collections::BTreeMap;
         use std::path::{Path, PathBuf};
 
-        /// Path arithmetic over the selected root decides primary-vs-linked
-        /// identity, so this fixture needs no git process.
+        /// Two checkouts of one repository, the second linked to the first.
+        ///
+        /// Answers the temporary directory holding both (kept alive by the
+        /// caller) and the linked checkout's authority. Path arithmetic over the
+        /// selected root is what decides primary-vs-linked identity, so this
+        /// fixture needs no git process.
         fn linked_checkout_paths() -> (tempfile::TempDir, WorktreePaths) {
             let temp = tempfile::TempDir::new().expect("create a temporary directory");
             let primary = temp.path().join("main");

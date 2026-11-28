@@ -1,4 +1,13 @@
-//! Applies repository-declared graph templates from one captured image.
+//! Graph-template apply engine.
+//!
+//! Expansion is pure. Publication derives issues, gates, and events from one
+//! captured repository image, then submits one typed materialization plan so the
+//! complete scaffold is published atomically. Force-refresh updates prose only;
+//! replaying transforms over a live scaffold would corrupt its dependency spine.
+//!
+//! Types, gates, document locations, labels, roles, and anchors come from the
+//! repository template rather than hardcoded workflow vocabulary
+//! (`@/inv/domain-agnostic`).
 
 use crate::domain::identity::GateKey;
 use crate::domain::queries::{IssueIndex, IssueView};
@@ -30,7 +39,12 @@ const TEMPLATE_CAPTURE_BUDGET: CaptureBudget = CaptureBudget {
     max_depth: 16,
 };
 
-/// A template gate resolves to a registered preset or any key declared in `.jit/gates.toml`.
+/// How a template node/anchor gate NAME resolves: a registered gate PRESET
+/// bundle, or a single gate KEY declared in the gate registry (`.jit/gates.toml`).
+///
+/// Resolving anchors/nodes against BOTH lets a config-declared gate (e.g.
+/// `repo-validate`) be referenced from a template without being a built-in
+/// preset, keeping engine code free of any gate/container literal.
 enum TemplateGateResolution {
     Preset(crate::gate_presets::ResolvedGatePreset),
     RegistryKey(GateKey),
@@ -60,12 +74,13 @@ pub struct TemplateApplyResult {
     pub template: String,
     /// Anchor name → bound issue id (full id), in anchor-name order.
     pub anchor_bindings: BTreeMap<String, IssueId>,
-    /// Created or refreshed issue id by template role.
+    /// Template node role → the created (or `--force`-refreshed) issue id.
     pub created_node_ids_by_role: BTreeMap<String, IssueId>,
     #[serde(skip_serializing)]
     pub created_issues: BTreeMap<String, Issue>,
-    /// Each anchor's dependencies captured before mutation; input to the
-    /// `move-upstream-to-role` transform.
+    /// Anchor name → that anchor's `dependencies` as snapshotted BEFORE any
+    /// mutation. Consumed by the `move-upstream-to-role` transform and surfaced
+    /// for callers inspecting the pre-apply shape.
     pub anchor_dependency_snapshots: BTreeMap<String, Vec<IssueId>>,
     /// Advisory report of the container dependencies a transform moved onto a
     /// created node; `None` when nothing moved (an empty container, or a
@@ -178,7 +193,10 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> TemplateOps<'_, S> {
-    /// Reads the template and default container-anchor name from captured
+    /// Apply a graph template named `template_name` to `container_id`
+    /// (`jit apply <template> <container>`).
+    ///
+    /// Reads the template and default container-anchor name from the captured
     /// `.jit/templates.toml`. `anchor_bindings` supplies explicit bindings, which
     /// override the captured positional-container default.
     pub fn apply_template(
@@ -202,8 +220,10 @@ impl<S: IssueStore> TemplateOps<'_, S> {
     /// Apply an explicit [`GraphTemplate`] — the registry-independent core of
     /// [`apply_template`](Self::apply_template).
     ///
-    /// A force refresh updates prose only because replaying transforms would
-    /// alter the live dependency graph.
+    /// This request value is explicit, but all repository declarations and issue
+    /// records still come from one bounded captured image. Fresh application and
+    /// `--force` refresh both publish one redo record; a conflict recaptures
+    /// and re-derives while preserving operation-scoped identifiers and time.
     pub fn apply_template_with(
         &self,
         template: &GraphTemplate,
@@ -634,7 +654,9 @@ fn derive_template_apply(
             template.name
         ));
     }
-    // Resolve once from the captured config so fresh apply and refresh use one path.
+    // The container's directory, resolved from the same captured configuration
+    // as the rest of the derivation, so a fresh application and a refresh
+    // resolve one declaration to one path.
     let container_dir = issue_document_directory(&container, config)?.repository_relative();
     let mut events = Vec::new();
     let (
@@ -1198,7 +1220,9 @@ mod tests {
         let container = declared::container(&crate::test_utils::issue_id(
             0x9129512fbefc1e8508dc79631590ce6c,
         ));
-        // Exercise directory-only, compound, and flat document declarations.
+        // Declarations spanning what a capture path has to resolve: the
+        // container's directory alone, beside another container field, and a
+        // flat declaration naming no directory.
         let cases = [
             "{container.dir}/plan.md",
             "{container.dir}/{container.short_id}-notes.md",
@@ -1292,8 +1316,8 @@ mod tests {
     #[test]
     fn test_require_template_prerequisites_reports_every_unmet_requirement_with_its_kind() {
         let template = gated_template();
-        // Declare only the type-label vocabulary, leaving template gates and
-        // other label namespaces unmet.
+        // A repository with a vocabulary of its own: it declares the type label
+        // namespace and nothing else the template needs.
         let config = config_from(&format!(
             "[type_hierarchy]\ntypes = {{ epic = 1 }}\n\
              [namespaces.{}]\ndescription = \"Issue type\"\nunique = true\n",

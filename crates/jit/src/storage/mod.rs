@@ -1,5 +1,8 @@
-//! Storage read interfaces and the repository-state publication boundary. [`IssueStore`]
-//! provides typed reads and session controls; [`RepositoryStateStore`] owns publication.
+//! Storage read interfaces and the repository-state publication boundary.
+//!
+//! [`IssueStore`] exposes typed reads plus lock/session lifecycle controls shared
+//! by file-backed and in-memory backends. Repository-owned publication goes only
+//! through [`RepositoryStateStore`] capture/apply sessions.
 
 use crate::domain::identity::{IssueId, IssueIdPrefix};
 use crate::domain::{Event, Issue};
@@ -106,7 +109,8 @@ fn resolve_unique_id<'a>(
     }
 }
 
-/// `describe` supplies candidate text for ambiguous matches.
+/// The one id among `ids` that `prefix` names, else the lookup error naming
+/// it; `describe` renders each candidate of an ambiguous match.
 pub(crate) fn resolve_unique_issue_id<'a>(
     prefix: &IssueIdPrefix,
     ids: impl IntoIterator<Item = &'a IssueId>,
@@ -120,8 +124,9 @@ pub(crate) fn resolve_unique_issue_id<'a>(
     })
 }
 
-/// Resolves against stored edges rather than issue files, keeping deleted
-/// targets resolvable (jit:f847df3f).
+/// The one of an issue's stored `dependencies` that `prefix` names. Matching
+/// the stored edges rather than the issue files keeps an edge whose target was
+/// deleted resolvable (jit:f847df3f).
 ///
 /// # Errors
 ///
@@ -175,9 +180,18 @@ pub trait IssueStore: Clone {
     fn repository_layout(&self) -> Result<crate::repository_state::RepositoryLayout> {
         anyhow::bail!("repository layout is not available for this storage backend")
     }
-    /// Acquire the writer lock retained by repository-state sessions across
-    /// recovery, capture, revalidation and publication. File storage guards its
-    /// data root with or without git (`@/charter/D-4`).
+    /// Acquire this backend's repository-wide write lock, held until the returned
+    /// guard drops.
+    ///
+    /// [`RepositoryStateStore`] sessions retain this as their outer
+    /// serialization guard across recovery, capture, the pre-commit check, and
+    /// the application of the redo record. The lock is
+    /// [reentrant](repo_lock::RepoWriteLock#reentrancy) so a retained startup
+    /// session can reenter the same backend boundary.
+    ///
+    /// File storage acquires a bootstrap lock on the data root's parent
+    /// directory followed by `.jit/.repo-write.lock`; neither lives in the git control plane, so the
+    /// chain guards the store with or without git (`@/charter/D-4`).
     ///
     /// # Errors
     ///
@@ -207,10 +221,18 @@ pub trait IssueStore: Clone {
     /// Returns an error if the issue does not exist or cannot be deserialized.
     fn load_issue(&self, id: &IssueId) -> Result<Issue>;
 
-    /// Document operations use this typed error to surface HTTP status codes.
-    /// Backends that can distinguish missing issues from I/O failures must
-    /// override this default, which maps every error to [`PathReadError::Other`]
-    /// rather than risk a false 404.
+    /// Load an issue by ID, returning a typed [`PathReadError`].
+    ///
+    /// This is the typed-error variant of [`IssueStore::load_issue`] used by
+    /// document command operations that surface HTTP status codes.  Backends
+    /// **must** override this default to return [`PathReadError::NotFound`] for
+    /// missing issues and [`PathReadError::Other`] for genuine I/O failures.
+    ///
+    /// The default implementation maps every error to [`PathReadError::Other`].
+    /// This is deliberately conservative: an unknown backend that forgets to
+    /// override will return HTTP 500 for all errors rather than risk silently
+    /// hiding errors behind a wrong 404.  Any backend that can structurally
+    /// distinguish "issue not found" from "I/O failure" **should** override.
     ///
     /// # Errors
     ///
@@ -259,8 +281,11 @@ pub trait IssueStore: Clone {
         issue_id: &IssueId,
     ) -> Result<Vec<crate::domain::GateRunResult>>;
 
-    /// The configuration directory: `.jit` for file storage and a temporary
-    /// path for in-memory storage.
+    /// Get the root directory path for this storage backend.
+    ///
+    /// Returns the path where configuration files are stored.
+    /// For file-based storage, this is the .jit directory.
+    /// For in-memory storage, this returns a temporary path.
     fn root(&self) -> &std::path::Path;
 
     /// Whether `root()` names a filesystem-backed JIT data directory.

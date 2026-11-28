@@ -1,5 +1,41 @@
-//! Build and reconcile default rules and their schema projections from repository
-//! declarations; generated output is deterministic and available to external consumers.
+//! Built-in DEFAULT rule set: the fixed default validation rules.
+//!
+//! `.jit/rules.toml` declares the operative issue/label ruleset.
+//! This module produces the FIXED default rule set that `jit init` serializes
+//! into that file, that the captured declaration parse builds IN MEMORY when
+//! no `rules.toml` exists yet (no disk write on the read path),
+//! and that [`reconcile_default_rules_with_config`] reconciles a scaffolded
+//! file's default rules against the current registry at load — so a default
+//! rule's assertion and the family's membership follow `config.toml`. Schema
+//! files expose generated schemas to external consumers.
+//!
+//! Default rule membership and schema assertions come from the namespace
+//! registry and declared type hierarchy. The label-format rule is always
+//! present; the registry and hierarchy rules depend on their declarations.
+//!
+//! # Default rule contract
+//!
+//! [`default_ruleset`] emits EXACTLY, each carrying `origin = "default"` (a rule
+//! `name` is a colon-free slug; `:` stays reserved for the label
+//! `namespace:value` separator):
+//!
+//! 1. `label-format` — `severity = error`, `enforce = true`, ALWAYS. The
+//!    canonical `namespace:value` whole-label format; blocks the write and fails
+//!    `jit validate`.
+//! 2. `namespace-registry` — `severity = error`, `enforce = false`, when
+//!    the namespace registry is NON-EMPTY. An unknown namespace fails
+//!    `jit validate` but never blocks a write.
+//! 3. `type-hierarchy-known` — `severity = error`, `enforce = false`, when the
+//!    declared type hierarchy is NON-EMPTY. A `type:<value>` outside the
+//!    configured hierarchy fails `jit validate` but never blocks a write.
+//! 4. `namespace-unique-<ns>` — `severity = error`, `enforce = true`, per
+//!    UNIQUE namespace (sorted). At most one label per unique namespace; blocks
+//!    the write and fails `jit validate`.
+//!
+//! Every member is therefore derived from a declaration: a repository whose
+//! `config.toml` declares neither `[namespaces]` nor `[type_hierarchy]` receives
+//! the label grammar alone.
+//!
 use crate::declarations::rules::{
     Assertion, Rule, RuleConfigError, RuleScope, RuleSet, SchemaSource, Selector, Severity,
     DEFAULT_ORIGIN,
@@ -18,19 +54,27 @@ use std::collections::{HashMap, HashSet};
 /// (e.g. `@myproject/gate/cargo-ci`).
 const CANONICAL_LABEL_REGEX: &str = r"^[a-z][a-z0-9-]*:(?:[a-zA-Z0-9][a-zA-Z0-9._/-]*|@(?:[a-z][a-z0-9-]*)?(?:/[a-zA-Z0-9._-]+){2,})$";
 
-/// Build fixed defaults from the namespace registry and declared type hierarchy.
+/// Build the fixed default [`RuleSet`] from a repository's namespace registry
+/// and declared type hierarchy.
 ///
-/// Always emits enforced `label-format` (`error`). Non-empty namespaces add
-/// non-enforced `namespace-registry` (`error`); a non-empty hierarchy adds
-/// non-enforced `type-hierarchy-known` (`error`); each unique namespace adds an
-/// enforced `namespace-unique-<ns>` (`error`). Non-enforced errors do not block
-/// writes. Names are stable, colon-free, carry `origin = "default"`, and are
-/// serialized as user-editable defaults; with neither declaration, only label
-/// grammar remains. Pure.
+/// The label-format rule is always present. The namespace-registry rule is
+/// derived from declared namespaces, the hierarchy rule from declared types, and
+/// each unique namespace contributes a uniqueness rule.
+/// Rule names are stable, colon-free slugs; every rule carries `origin =
+/// Some("default")` marking its provenance (`:` stays reserved for the label
+/// `namespace:value` separator). They are serialized into `rules.toml` under
+/// those names and are user-editable there.
+///
+/// See the module docs for the EXACT emitted contract. This is a pure function of
+/// its input: no I/O, deterministic, and total.
 pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
     let mut rules: Vec<Rule> = Vec::new();
 
-    // The shorthand validates values only; whole-label validation needs a raw schema.
+    // (1) Label format (canonical): every WHOLE label must match the FIXED
+    // canonical `namespace:value` format. `severity = error` (fails
+    // `jit validate`) AND `enforce = true` ALWAYS (blocks the write). A
+    // per-whole-label pattern cannot use the value-only `label-value-pattern`
+    // shorthand, so it is a raw schema over the projection's `raw_labels` array.
     rules.push(json_schema_rule(
         "label-format",
         "Every label must match the canonical `namespace:value` format \
@@ -97,10 +141,13 @@ pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
     RuleSet { rules }
 }
 
-/// Reconcile default membership and assertions while preserving surviving policy
-/// fields and custom rules. Missing defaults are appended, obsolete defaults are
-/// dropped, and `severity = "off"` remains effective. A custom rule sharing a
-/// derived default name is a configuration error.
+/// Derive default membership and assertions from the registry, preserving existing
+/// default rows' policy fields and custom rules. Missing defaults apply even in an
+/// empty or custom-only file; `severity = "off"` disables a default.
+///
+/// Defaults absent from the current registry-derived set are dropped. Missing
+/// defaults are appended in generator order. A custom rule occupying a derived
+/// default's name is a configuration error.
 pub fn reconcile_default_rules_with_config(
     loaded: RuleSet,
     namespaces: &LabelNamespaces,
@@ -160,21 +207,46 @@ fn checked_default_ruleset<'a>(
     Ok(derived)
 }
 
-/// Membership delta between authored `rules.toml` identities and current
-/// declarations, used to align serialized rules and schema projections for
-/// `@/rule/<name>` resolution. It does not validate custom assertions; a custom
-/// rule sharing a derived default name is an error. Results are name-sorted.
+/// The default-family file-membership delta between the rules currently
+/// authored on disk (`loaded`, i.e. `.jit/rules.toml` as parsed by
+/// the production rules loader — NOT the
+/// in-memory-reconciled set [`reconcile_default_rules_with_config`] produces)
+/// and the CURRENT `namespaces` registry.
+///
+/// Every default rule except the label grammar comes from a namespace or type
+/// declaration. The registry rule and uniqueness rows use `[namespaces]`; the
+/// type enumeration and hierarchy graph warnings use `[type_hierarchy]`.
+///
+/// The in-memory effective ruleset is built by
+/// [`reconcile_default_rules_with_config`]. This diff identifies the serialized
+/// rows needed to keep `rules.toml` and its schema projections aligned with the
+/// declarations used to resolve `@/rule/<name>` items.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DefaultRuleMembershipDiff {
-    /// Missing generated default rules, sorted by name.
+    /// `origin = "default"` rules, in [`default_ruleset`]'s emission order, that
+    /// the current registry generates and `loaded` lacks.
     pub to_add: Vec<Rule>,
-    /// Authored default-rule names no longer generated by the registry.
+    /// Names of `loaded`'s `origin = "default"` rows not derived from the
+    /// current registry.
     pub to_drop: Vec<String>,
 }
 
-/// Compute the membership delta from `(name, origin)` pairs without parsing
-/// assertions, so invalid custom assertions do not prevent declaration updates.
-/// Pure and deterministic; both result lists are sorted by name.
+/// Compute the [`DefaultRuleMembershipDiff`] between the `(name, origin)`
+/// identities of the rules authored in `rules.toml` and `namespaces` (the
+/// current registry).
+///
+/// The membership decision needs only each rule's identity, so a custom rule
+/// with an invalid assertion does not prevent `rules.toml` from reflecting the
+/// current declarations.
+///
+/// Mirrors [`reconcile_default_rules_with_config`]'s matching rules:
+///
+/// - A rule [`default_ruleset`] emits for `namespaces` with no counterpart is
+///   in `to_add`.
+/// - An `origin = "default"` row absent from [`default_ruleset`] is in `to_drop`.
+/// - A custom rule sharing a derived name is a configuration error.
+///
+/// Pure: no I/O, deterministic; `to_add` and `to_drop` are sorted by rule name.
 pub(crate) fn default_rule_membership_diff_from_identities(
     existing_rules: &[(String, Option<String>)],
     namespaces: &LabelNamespaces,
@@ -209,12 +281,25 @@ pub(crate) fn default_rule_membership_diff_from_identities(
     Ok(DefaultRuleMembershipDiff { to_add, to_drop })
 }
 
-/// Write-through schema projection for `type-hierarchy-known`; validation derives
-/// the enum from `[type_hierarchy]` in memory, so this file serves external readers.
+/// The stable schema file name the `type-hierarchy-known` rule (`origin =
+/// "default"`) references once serialized to `.jit/rules.toml` (the sanitized
+/// `<origin>:<name>` identity + `.json`, matching `serialize`'s
+/// schema-stem derivation). This file is a write-through projection: the rule
+/// derives its enum from `[type_hierarchy]` in memory at load
+/// (`with_default_assertions_from_config`), so the file tracks config for
+/// external consumers but never decides validation.
 pub const TYPE_HIERARCHY_SCHEMA_FILE: &str = "default-type-hierarchy-known.json";
 
-/// Build the allowed-values schema shared by in-memory evaluation and the
-/// `.jit/schemas/default-type-hierarchy-known.json` projection.
+/// Build the JSON Schema backing the `type-hierarchy-known` rule from a
+/// repo's namespace registry: an allowed-VALUES enum over the `type` namespace
+/// whose members are the configured hierarchy `types` keys (sorted for
+/// deterministic output).
+///
+/// This is the SINGLE source for that schema's shape, shared by
+/// [`default_ruleset`] (used for both in-memory evaluation and the projection
+/// `serialize` writes), so the baked
+/// `.jit/schemas/default-type-hierarchy-known.json` projection matches the schema
+/// used for validation. Pure: no I/O, deterministic.
 pub fn type_hierarchy_known_schema(namespaces: &LabelNamespaces) -> serde_json::Value {
     let mut hierarchy_types: Vec<String> =
         namespaces.declared_type_hierarchy().into_keys().collect();
@@ -285,9 +370,10 @@ fn raw_labels_pattern_schema(regex: &str) -> serde_json::Value {
 }
 
 fn registered_namespace_schema(registered: &[&str]) -> serde_json::Value {
-    // With no namespaces, no namespace prefix is valid.
+    // An empty registry means NOTHING is registered: every namespaced label is
+    // unknown. Express that as a pattern that no `namespace:` prefix can match.
     let alternation = if registered.is_empty() {
-        // `(?!)` is not portable, so use a pattern that matches no strings.
+        // `(?!)` is not portable; use an impossible alternative instead.
         "\\b\\B".to_string()
     } else {
         registered

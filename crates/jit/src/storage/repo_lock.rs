@@ -1,5 +1,33 @@
-//! Repository-wide writer serialization for file-backed mutations. Writers take
-//! bootstrap → repo-write → events; typed readers do not take this outer chain.
+//! The repository-wide write lock, acquired behind the bootstrap lock on every
+//! file-backed repository-state mutation session.
+//!
+//! The repository lock lives next to the data it guards at
+//! `.jit/.repo-write.lock`. Its bootstrap predecessor locks the data root's
+//! parent directory itself, so it is available when `.jit/` does not yet exist
+//! and leaves no file outside the data root. Neither requires git
+//! (`@/charter/D-4`). A
+//! [`RepositoryStateStore`](crate::storage::RepositoryStateStore) session holds
+//! this chain across recovery, capture, its pre-commit check, and the
+//! application of its redo record. A concurrent publisher therefore observes the
+//! session's start or its end, never a midpoint.
+//!
+//! # Reentrancy
+//!
+//! A retained startup session can reenter the same storage boundary. `flock(2)`
+//! is per-open-file-description, so a second
+//! exclusive acquisition from the same process on a fresh descriptor would block
+//! forever. The lock therefore tracks its owning thread and nests: the outermost
+//! acquisition takes the file lock, inner ones bump a depth counter, and the file
+//! lock drops when the outermost guard drops. Threads of the same process
+//! serialize on the in-process state before ever reaching the file lock; separate
+//! processes (and separate [`RepoWriteLock`] instances over one root) serialize on
+//! the file lock itself.
+//!
+//! # Lock order
+//!
+//! `bootstrap` → `repo-write` → `.events.lock`. Typed readers may independently
+//! take shared index, issue, gate, or event locks; no reader acquires the outer
+//! mutation chain, so no cycle exists.
 
 use super::errors::RepositoryNotFoundError;
 use super::lock::{FileLocker, LockFileReplaced, LockGuard, LockMode, LockTimeout};
@@ -14,13 +42,21 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-/// Weak registry entries let unused shared locks be reclaimed.
+/// Process-wide registry of directory locks keyed by canonical path.
+///
+/// Two distinct [`RepoWriteLock`] instances over one directory serialize on the
+/// OS lock and never nest, so a retained holder cannot reenter through a second
+/// instance. Sharing one reentrant instance per path lets independent storage
+/// backends that name the same directory — for example sessions with different
+/// data roots under one worktree, all guarding that worktree's bootstrap
+/// namespace — reenter and serialize in-process rather than deadlock.
 fn shared_lock_registry() -> &'static Mutex<HashMap<PathBuf, Weak<RepoWriteLock>>> {
     static REGISTRY: OnceLock<Mutex<HashMap<PathBuf, Weak<RepoWriteLock>>>> = OnceLock::new();
     REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// Normalize a lock path into one key despite `.`/`..` or relative spellings.
+/// Lexically normalize a lock path to a stable registry key, so the same physical
+/// directory resolves to one entry regardless of `.`/`..` or relative spelling.
 fn canonical_lock_key(base: &Path, path: &Path) -> Result<PathBuf, RepositoryLayoutError> {
     let relative = if base.is_absolute() {
         RelativeInput::From(base)
@@ -160,8 +196,13 @@ impl RepoWriteLock {
         })
     }
 
-    /// Share one reentrant [`Self::for_directory`] lock per normalized absolute
-    /// path, so independent backends do not deadlock through separate instances.
+    /// A [`Self::for_directory`] lock on the absolute directory `dir`, shared
+    /// process-wide by canonical path.
+    ///
+    /// All callers naming the same directory reuse one reentrant instance, so a
+    /// retained holder reenters it and independent backends serialize in-process
+    /// instead of contending on — and deadlocking against — the same OS lock
+    /// through separate instances.
     pub fn shared_for_directory(
         dir: &Path,
         timeout: Duration,
@@ -238,7 +279,14 @@ impl RepoWriteLock {
             });
         }
 
-        // Keep in-process ownership single before contending on the file lock.
+        // Another thread of this process owns the lock: wait for it to release
+        // rather than contending on the file lock, so ownership stays single. The
+        // wait is bounded by the same timeout the file lock uses, so a crossed
+        // acquisition order between two in-process sessions (e.g. the embedded
+        // server holding two layouts whose worktree and data-parent locks invert)
+        // fails with a timeout instead of hanging on an untimed condvar.
+        // `owner_wait_timeout` and `backing` are set together, so the expired
+        // wait reports the lock file a caller queued on either side would name.
         if let Some(((target, _), timeout)) = self.backing.as_ref().zip(self.owner_wait_timeout) {
             let expired = || LockTimeout {
                 mode: LockMode::Exclusive,
@@ -345,7 +393,8 @@ impl RepoWriteGuard {
 impl Drop for RepoWriteGuard {
     fn drop(&mut self) {
         self.lock.release();
-        // Release the repository lock before its predecessor, the bootstrap lock.
+        // The predecessor guard is a field, so Rust drops it after this method
+        // returns: repository first, bootstrap second.
         let _ = &self.predecessor_guard;
     }
 }

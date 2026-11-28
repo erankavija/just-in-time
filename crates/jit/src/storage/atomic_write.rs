@@ -1,5 +1,19 @@
-//! Storage-owned file publication primitives. Repository writes stay behind
-//! mutation sessions; caller-chosen external paths use [`super::external_publish`].
+//! The shared file-write primitives: the file publication core
+//! ([`publish_file`]) and its stage writer, the control-file entries over it,
+//! directory durability, and no-replace rename.
+//!
+//! The module lives in the storage layer because persistence is storage's
+//! responsibility: command/validation/output callers produce content and hand
+//! it here rather than touching the filesystem themselves.
+//!
+//! Every item here except [`ControlFile`] and [`publish_control_file`] is
+//! `pub(in crate::storage)`. Publication into a repository root belongs to the
+//! mutation-session API, so `crate::commands` must not be able to name these
+//! primitives at all; the compiler, not a source-text guard, enforces that. The
+//! crate-visible entry writes only the data-root leaves [`ControlFile`] closes
+//! over. Export publication to a caller-chosen path outside the repository roots
+//! lives in [`super::external_publish`], which reaches these primitives from
+//! inside `crate::storage`.
 
 use crate::domain::relative_path::RootRelativePath;
 use crate::repository_state::{FileMode, VirtualPath};
@@ -114,9 +128,12 @@ pub(crate) fn publish_control_file(
     })
 }
 
-/// Accepts only files under one of `paths`' git control directories
-/// ([`WorktreePaths::git_control_dirs`]); callers pass `Durability::Full`, or
-/// `Unsynced` in a test.
+/// Replace `target`, a file under one of `paths`' git control directories
+/// ([`WorktreePaths::git_control_dirs`]), with `bytes`. Callers pass
+/// `Durability::Full`, or `Unsynced` in a test.
+///
+/// The parent must exist; it is opened as [`open_control_parent`] describes. `before_rename` is
+/// [`publish_file`]'s last refusal.
 ///
 /// # Errors
 ///
@@ -141,8 +158,9 @@ pub(in crate::storage) fn publish_git_control_file(
     .with_context(|| format!("publishing {}", target.display()))
 }
 
-/// Accepts only files under one of `paths`' git control directories. Syncs its
-/// directory unless `durability` is `Unsynced`; an absent file is already removed.
+/// Remove `target`, a file under one of `paths`' git control directories, and
+/// sync its directory unless `durability` is `Unsynced`; an absent file is
+/// already removed.
 ///
 /// # Errors
 ///
@@ -260,12 +278,13 @@ pub(in crate::storage) fn list_control_dir(
         .with_context(|| format!("listing {}", dir.display()))
 }
 
-/// Whether `path` names no filesystem entry. Only `NotFound` counts as absent,
-/// so an unreadable control directory is never reported as empty.
+/// Whether `path` names no entry. Only `NotFound` means absent; any other
+/// failure to inspect it is an error, so an unreadable control directory is
+/// never reported as empty.
 ///
 /// # Errors
 ///
-/// Propagates metadata errors other than `NotFound`.
+/// The entry cannot be inspected for a reason other than its absence.
 pub(in crate::storage) fn is_absent(path: &Path) -> Result<bool> {
     match path.symlink_metadata() {
         Ok(_) => Ok(false),
@@ -356,7 +375,7 @@ pub(in crate::storage) fn is_stage_name(name: &str) -> bool {
         .is_some_and(|id| uuid::Uuid::try_parse(id).is_ok())
 }
 
-/// Create and fully sync a staged file.
+/// [`create_staged_file`], returning once the file is durable.
 pub(in crate::storage) fn write_staged_file(
     parent: &Dir,
     leaf: impl AsRef<Path>,
@@ -382,9 +401,12 @@ pub(in crate::storage) fn write_staged_file_for(
     }
 }
 
-/// Create an unsynced stage through the one storage creation path. An exclusive
-/// no-follow open refuses occupied names, so a symlink cannot carry bytes elsewhere
-/// and an occupant is not truncated (`@/inv/atomic-writes`).
+/// Write `content` under `mode` as a new file named `leaf`, unsynced. Every
+/// staged file in storage is created here, whichever publication writes it.
+///
+/// The open creates the file or fails: an occupied name is never opened
+/// through, so no symlink carries the bytes elsewhere and no occupant is
+/// truncated (`@/inv/atomic-writes`).
 fn create_staged_file(
     parent: &Dir,
     leaf: impl AsRef<Path>,

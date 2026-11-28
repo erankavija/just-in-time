@@ -1,5 +1,14 @@
-//! Coordinates issue leases through a shared lock and per-issue records; changes
-//! append audit entries to `claims.jsonl`.
+//! Claim coordination for multi-agent parallel work
+//!
+//! This module implements atomic, race-free claim acquisition using file locks
+//! to ensure only one agent can hold a lease on an issue at a time.
+//!
+//! # Design
+//!
+//! - Uses exclusive file locks (`fs4` crate) for atomicity
+//! - Each issue's lease is one record under `leases/`, changed only under the lock
+//! - Claim operations append their history to `claims.jsonl`, which no command reads
+//! - Monotonic time semantics for expiration (immune to NTP)
 
 use crate::storage::clock::{Clock, SystemClock};
 use anyhow::{bail, Context, Result};
@@ -157,7 +166,8 @@ impl ClaimAcquireLimits {
     }
 }
 
-/// Read stored leases without locking or evicting, in issue order.
+/// Read every stored lease without locking or evicting, including inactive
+/// leases, ordered by issue.
 pub fn read_leases(paths: &WorktreePaths) -> Result<Vec<Lease>> {
     read_lease_records(paths)
 }
@@ -190,7 +200,8 @@ fn read_lease_record(paths: &WorktreePaths, issue_id: &IssueId) -> Result<Option
     Ok(Some(lease))
 }
 
-/// A lease removed after enumeration is skipped.
+/// Every lease record, ordered by issue. A record removed while the directory
+/// is read is skipped.
 fn read_lease_records(paths: &WorktreePaths) -> Result<Vec<Lease>> {
     lease_record_issues(paths)?
         .iter()
@@ -259,7 +270,7 @@ pub struct ClaimCoordinator {
     interruptions: Arc<dyn LeaseInterruptionInjector>,
 }
 
-/// Changes [`LeaseLock::apply`] can publish for an issue's lease.
+/// What a [`LeaseLock::apply`] operation does to its issue's lease.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LeaseChange {
     Keep,
@@ -289,7 +300,7 @@ impl LeaseLock {
         read_lease_record(&self.coordinator.paths, issue_id)
     }
 
-    /// Every stored lease in issue order.
+    /// Every stored lease, expired and stale included, ordered by issue.
     pub fn list(&self) -> Result<Vec<Lease>> {
         read_lease_records(&self.coordinator.paths)
     }
@@ -360,9 +371,10 @@ impl LeaseLock {
         outcome.map(|(_, next)| next)
     }
 
-    /// Publish the resulting lease record, take sequence numbers for `records`
-    /// from `claims.seq`, then append them to the claims log in one write. An
-    /// interruption after commit loses only history lines.
+    /// Publish the issue's resulting lease record, which commits the change,
+    /// then take `records`' sequence numbers from `claims.seq`, then append
+    /// them to the claims log in one write. An interruption after the commit
+    /// loses only history lines.
     fn publish(
         &mut self,
         issue_id: &IssueId,
@@ -480,7 +492,7 @@ pub(crate) struct ClaimsMutationGuard {
 }
 
 impl ClaimsMutationGuard {
-    /// Capture one activity time for the guarded mutation.
+    /// Hold `lock` for the mutation, judging activity at the coordinator's now.
     pub(crate) fn hold(lock: LeaseLock) -> Self {
         let now = lock.coordinator.clock.now();
         Self { lock, now }
@@ -540,7 +552,7 @@ impl ClaimCoordinator {
         self
     }
 
-    /// Set whether claim records and sequence updates are synced.
+    /// Skip every sync for `false` (see the `durability` field).
     #[cfg(test)]
     #[must_use]
     pub(crate) fn with_fsync(mut self, fsync: bool) -> Self {
@@ -557,7 +569,7 @@ impl ClaimCoordinator {
         Ok(())
     }
 
-    /// Acquire the coordination-order guard before `claims.lock`.
+    /// Enter coordination, then take `claims.lock`.
     fn enter_claims_lock(
         &self,
     ) -> Result<(
@@ -706,8 +718,8 @@ impl ClaimCoordinator {
     ///
     /// # Errors
     ///
-    /// The issue has no unexpired lease or another agent owns it. Expired-lease
-    /// eviction follows [`LeaseLock::apply`].
+    /// The issue has no unexpired lease, or another agent owns it. An expired
+    /// lease's eviction is persisted before the error.
     pub fn heartbeat(&self, issue_id: &IssueId) -> Result<Lease> {
         self.change_own_lease(issue_id, |current, now| Lease {
             last_beat: now,
@@ -801,7 +813,8 @@ impl ClaimCoordinator {
     }
 
     /// Under one [`LeaseLock`], evict expired leases and reclaim stale
-    /// indefinite ones. Each change is logged by [`LeaseLock::apply`].
+    /// indefinite ones ([`Lease::is_stale`], the rule lease listings report),
+    /// each through [`LeaseLock::apply`], which logs one record per lease.
     pub fn evict_lapsed(&self) -> Result<LapsedLeases> {
         let mut lock = self.lock()?;
         lock.list()?
@@ -829,8 +842,8 @@ impl ClaimCoordinator {
     ///
     /// # Errors
     ///
-    /// The issue has no unexpired lease or another agent owns it. Expired-lease
-    /// eviction follows [`LeaseLock::apply`].
+    /// The issue has no unexpired lease, or another agent owns it. An expired
+    /// lease's eviction is persisted before the error.
     pub fn renew_lease(&self, issue_id: &IssueId, extension_secs: u64) -> Result<Lease> {
         self.change_own_lease(issue_id, |current, now| match current.ttl_secs {
             0 => Lease {
@@ -851,7 +864,7 @@ impl ClaimCoordinator {
     /// # Errors
     ///
     /// No lease record matches `issue`, several do, or the matched lease has
-    /// expired. Expired-lease eviction follows [`LeaseLock::apply`].
+    /// expired; an expired lease's eviction is persisted before the error.
     pub fn force_evict_lease(&self, issue: &IssueIdPrefix, reason: &str) -> Result<Lease> {
         let mut lock = self.lock()?;
         let issue_id = lock.resolve_leased_issue(issue)?;
@@ -908,7 +921,16 @@ fn acquire_claim_when_reached(
     }
 }
 
-/// Claim-specific progress counters over [`contention_probe::Contenders`].
+/// The claimants contending for one coordinator's claims lock, and what they
+/// have achieved against it.
+///
+/// Shared between the threads of one test so each can see the others making
+/// progress. The [`Contenders`](super::contention_probe::Contenders) record
+/// beneath it holds both halves: which claimants have had a wait for the lock
+/// expire, so a test can establish that contention happened rather than assume
+/// a schedule produced it, and how many the coordinator has decided about. A
+/// claimant that dies without an answer stops contributing progress — which is
+/// what it should look like to everyone waiting behind it.
 #[cfg(test)]
 #[derive(Debug, Default)]
 struct Claimants {
@@ -1121,7 +1143,12 @@ mod tests {
     /// held is refused it.
     const EXPIRING_LOCK_WAIT: StdDuration = StdDuration::from_millis(1);
 
-    /// Held across contention assertions; the lock must otherwise be free.
+    /// Takes the coordinator's claims lock, so every claimant that asks for it
+    /// while the returned guard lives is refused it.
+    ///
+    /// Nothing else holds the lock when a test calls this, so the take needs no
+    /// wait at all and an occupied lock is a defect in the test rather than
+    /// contention to sit out.
     fn hold_claims_lock(temp_dir: &TempDir) -> crate::storage::lock::LockGuard {
         let lock_path = temp_dir.path().join(".git/jit/locks/claims.lock");
         fs::create_dir_all(lock_path.parent().unwrap()).unwrap();

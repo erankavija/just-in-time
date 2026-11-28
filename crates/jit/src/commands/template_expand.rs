@@ -1,4 +1,23 @@
-//! Purely derives the issue, edge, and gate delta for a graph-template application.
+//! Pure expansion of a graph template into a [`TemplateDelta`].
+//!
+//! [`expand_template`] takes a template, a CONTAINER SNAPSHOT, the resolved
+//! anchor bindings, and each bound anchor's pre-apply dependency snapshot, and
+//! returns the complete set of writes an apply would perform: the issues to
+//! create, the edges to add, the edges to remove, and the gates to attach to
+//! bound anchors. It performs no storage access, so the whole shape of an apply
+//! is computable, testable, and checkable (see [`validate_delta_acyclic`])
+//! before the first mutation.
+//!
+//! The executor ([`apply_template_with`](crate::commands::TemplateOps::apply_template_with))
+//! is the only layer that touches storage: it validates the delta, then commits
+//! it under one repository lock.
+//!
+//! # Domain-agnostic
+//!
+//! Node types, gates, doc locations, descriptions, labels, and slugs all come from the
+//! template. The only interpretation this module applies is the fixed `{token}`
+//! substitution of `InterpolationContext`, whose `{container.dir}` value is
+//! the document directory the container owns, resolved by the caller.
 
 use crate::domain::identity::GateKey;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -105,9 +124,6 @@ pub struct TemplateDelta {
 /// container owns, the value of `{container.dir}`. `item_kinds` are the
 /// repository's declared item kinds, the source of `{container.criteria}`, and
 /// `content_format` the repository's default content format.
-/// Template data supplies workflow vocabulary; expansion only substitutes its
-/// fixed `{token}` values, with `{container.dir}` supplied by the caller
-/// (`@/inv/domain-agnostic`).
 ///
 /// # Errors
 ///
@@ -405,7 +421,13 @@ pub(super) fn node_description(node: &TemplateNode, context: &InterpolationConte
     }
 }
 
-/// Shared document-path fixtures keep derivations under the same declarations
+/// The declarations shared by the tests of every derivation that resolves a
+/// template document declaration: the apply engine here, and the capture-path
+/// and refresh derivations in [`super::template`].
+///
+/// One container, its document directory, and one bracket template for all
+/// of them, so a test comparing two derivations compares their answers to
+/// the same declaration rather than to a copied string
 /// (`@/inv/shared-test-contracts`).
 #[cfg(test)]
 pub(crate) mod test_declarations {
@@ -443,7 +465,12 @@ pub(crate) mod test_declarations {
             .clone()
     }
 
-    /// Shared bracket fixture for planning-document paths and refresh lookup.
+    /// A bracket template whose planning node declares `doc` and whose
+    /// description is exactly its interpolated document path, so a delta reports
+    /// the path the declaration produces ([`planned_document`]).
+    ///
+    /// The breakdown node carries its declared container label, which locates an
+    /// applied bracket, so the same template drives a fresh apply and a refresh.
     pub(crate) fn document_template(doc: &str) -> GraphTemplate {
         let toml = r#"
 [[template]]
@@ -482,7 +509,7 @@ applies_to = ["epic"]
         BTreeMap::from([("container".to_string(), container_id.clone())])
     }
 
-    /// The container anchor's pre-apply dependencies.
+    /// The container anchor's pre-apply dependency snapshot.
     pub(crate) fn snapshots(container_deps: &[IssueId]) -> BTreeMap<String, Vec<IssueId>> {
         BTreeMap::from([("container".to_string(), container_deps.to_vec())])
     }
@@ -619,7 +646,8 @@ applies_to = ["epic"]
 
     #[test]
     fn test_expand_template_moves_only_pre_apply_upstream_deps() {
-        // APPB-02.
+        // The transform reads the SNAPSHOT, so an id absent from it is never
+        // moved even when the same delta wires an edge to it (APPB-02).
         let container = container(&crate::test_utils::issue_id(
             0x9129512fbefc1e8508dc79631590ce6c,
         ));
@@ -834,7 +862,9 @@ applies_to = ["epic"]
 
     #[test]
     fn test_validate_delta_acyclic_models_transform_removals() {
-        // The stored cycle is broken only if the prospective graph applies the removal.
+        // C→u1 exists and the transform moves it onto P, so the prospective graph
+        // is C→B→P→u1. Without modeling the REMOVAL of C→u1 this is still acyclic,
+        // so assert the positive case: a graph whose only cycle the removal breaks.
         let template = template_from(
             r#"
 [[template]]
@@ -865,7 +895,8 @@ applies_to = ["epic"]
             )]),
         )
         .unwrap();
-        // The store's c1→u1→c1 cycle is broken by removing c1→u1 and adding P→u1.
+        // u1 depends on c1, and c1 depends on u1: the store is already cyclic
+        // EXCEPT that the transform removes c1→u1, leaving u1→c1 and P→u1.
         let store = BTreeMap::from([
             (
                 crate::test_utils::issue_id(0x9129_512f_befc_1e85_08dc_7963_1590_ce6c),
@@ -915,7 +946,8 @@ applies_to = ["epic"]
     #[test]
     fn test_node_description_falls_back_when_blank_or_whitespace() {
         let issue = crate::test_utils::fixture_issue("Epic Y".to_string(), String::new());
-        // APPA-02.
+        // An explicitly empty template and a whitespace-only one must both fall
+        // back to the non-empty role/title line (APPA-02).
         for desc in ["", "   \n\t "] {
             let node = TemplateNode {
                 role: "planning".to_string(),

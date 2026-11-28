@@ -663,7 +663,7 @@ mod tests {
             .count();
         assert_eq!(claimed, 1);
 
-        // `claimed_at` records the first assignment time and survives reassignment.
+        // First-occurrence: a second assignee change does not move claimed_at.
         let first = updated.claimed_at;
         let ops2 = UpdateOperations {
             assignee: Some("agent:worker-2".parse().unwrap()),
@@ -1822,7 +1822,8 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         assert_eq!(bulk_state, single_state);
     }
 
-    /// `@/inv/gate-semantics`.
+    /// `@/inv/gate-semantics`: a bulk `Done` request with an unpassed gate
+    /// diverts the issue to `Gated` and reports the single-issue update's error.
     #[test]
     fn test_apply_bulk_update_done_with_unpassed_gate_diverts_like_single_update() {
         let gated_id = crate::test_utils::issue_id(0xaaaa_1111);
@@ -2103,7 +2104,9 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         assert_eq!(runs.len(), ids.len());
     }
 
-    /// Local rules validate the projected issue even when requested fields are unchanged.
+    /// The local rules run over the projected issue even when no field
+    /// changes, so a field-level no-op over a rule-violating issue is an error,
+    /// not a skip.
     #[test]
     fn test_apply_bulk_update_field_level_noop_with_preexisting_violation_still_errors() {
         use crate::query_engine::QueryFilter;

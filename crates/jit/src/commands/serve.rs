@@ -1,4 +1,9 @@
-//! Starts and manages a per-repository `jit-server` process through its PID record.
+//! `jit serve` — Start the JIT API and web UI server as a background daemon process.
+//!
+//! Manages a `jit-server` process per repository through its data-root PID
+//! record for lifecycle tracking and collision detection.
+//! Auto-selects an available port in the range 3000–3099 when the preferred
+//! port is already bound.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -44,7 +49,7 @@ pub enum ServeOutcome {
 pub struct ForegroundOptions {
     /// Selected repository roots used to resolve the data directory and PID record.
     pub layout: RepositoryLayout,
-    /// Falls back to an available port when this one cannot be bound.
+    /// Preferred starting port (auto-selects if unavailable).
     pub preferred_port: u16,
     /// Explicit web UI directory; `None` auto-detects with [`find_web_dir`].
     pub web_dir: Option<PathBuf>,
@@ -110,7 +115,7 @@ pub fn pid_file_path(layout: &RepositoryLayout) -> Result<PathBuf> {
     Ok(layout.resolve(&VirtualPath::SERVER_PID)?)
 }
 
-/// Returns `None` if the PID file does not exist.
+/// Reads and deserialises the PID file, returning `None` if it does not exist.
 pub fn read_pid_file(layout: &RepositoryLayout) -> Result<Option<ServerPidFile>> {
     let path = pid_file_path(layout)?;
     if !path.exists() {
@@ -146,9 +151,12 @@ pub fn remove_pid_file(layout: &RepositoryLayout) -> Result<()> {
 /// Otherwise probes `start..=start+99` in order and returns the first port
 /// that binds.
 ///
-/// The returned listener stays bound until transferred to the child; pass this
-/// exact socket to [`spawn_with_listener`]. Read the chosen port with
-/// `listener.local_addr()?.port()`.
+/// The returned listener is already bound, so nothing else can claim the
+/// port between selection and use. The caller must hand this exact socket to
+/// the server child rather than closing it and letting the child re-bind:
+/// [`spawn_with_listener`] does so via file-descriptor inheritance, which is
+/// what closes the probe-then-bind race across the process boundary. Read the
+/// chosen port with `listener.local_addr()?.port()`.
 pub fn find_available_port(start: u16) -> Result<TcpListener> {
     if start == 0 {
         return TcpListener::bind(("0.0.0.0", 0)).context("Failed to bind an OS-assigned port");
@@ -166,7 +174,7 @@ pub fn find_available_port(start: u16) -> Result<TcpListener> {
 /// Configures `cmd` so the spawned `jit-server` child inherits `listener` as
 /// its serving socket instead of binding a port itself.
 ///
-/// Establishes the listenfd environment contract for the child:
+/// Establishes the complete listenfd environment contract for the child:
 /// clears close-on-exec on the listener's descriptor so it survives the
 /// child's `execve`, publishes `LISTEN_FDS=1` and `LISTEN_FDS_FIRST_FD=<fd>`
 /// so `jit-server` adopts that exact descriptor, and removes any `LISTEN_PID`
@@ -182,7 +190,9 @@ pub fn find_available_port(start: u16) -> Result<TcpListener> {
 /// the only other variables the listenfd protocol reads; both are set above,
 /// so no other `LISTEN_*` name needs scrubbing.
 ///
-/// Keep `listener` alive until the child is spawned.
+/// The caller must keep `listener` alive until after the child is spawned;
+/// the child receives its own dup of the socket at fork time, so the port is
+/// never unbound. See [`spawn_with_listener`], which sequences this correctly.
 pub fn inherit_listener(cmd: &mut std::process::Command, listener: &TcpListener) -> Result<()> {
     use nix::fcntl::{fcntl, FcntlArg, FdFlag};
     use std::os::unix::io::AsRawFd;
@@ -286,10 +296,11 @@ const HEALTH_REQUEST: &[u8] = b"GET /api/health HTTP/1.0\r\nHost: localhost\r\n\
 
 const HTTP_STATUS_PREFIX: [u8; 5] = *b"HTTP/";
 
-/// Probes the loopback interface.
+/// Answers whether a `jit-server` is serving on `port` of the loopback
+/// interface.
 ///
-/// The parent binds the listening socket and hands it to the child
-/// ([`spawn_with_listener`]), so the kernel
+/// A completed HTTP exchange is what decides it. The parent binds the listening
+/// socket and hands it to the child ([`spawn_with_listener`]), so the kernel
 /// accepts a connection into the listen backlog throughout the child's startup:
 /// a successful connect reports that the socket exists, which was already true
 /// before the child was spawned. A status line comes back from the serving
@@ -337,8 +348,13 @@ impl WatchClock for SystemWatchClock {
     }
 }
 
-/// The observation schedule [`start_server`] uses while its child starts.
-/// Tests supply the readiness check and clock to control outcomes.
+/// How [`start_server`] observes a server it has spawned.
+///
+/// The whole schedule arrives from the caller — what serving means, how often
+/// that is observed, how long the observation runs, and the clock that time is
+/// read on — so a test supplies the observation that decides its case and
+/// orders its events by what it saw.
+/// [`StartupWatch::for_live_server`] is the schedule a live `jit serve` runs.
 pub struct StartupWatch<'a> {
     /// Answers whether the server is serving on the port it was handed.
     pub is_serving: &'a dyn Fn(u16) -> bool,
@@ -423,7 +439,7 @@ fn terminate_child(child: &mut Child) {
 /// Options for starting the server as a background daemon.
 #[derive(Debug)]
 pub struct ServeOptions {
-    /// See [`ForegroundOptions::layout`].
+    /// Selected repository roots used to resolve the data directory and server files.
     pub layout: RepositoryLayout,
     pub preferred_port: u16,
     /// Log file path. Defaults to [`VirtualPath::SERVER_LOG`].
@@ -839,7 +855,12 @@ mod tests {
 
     #[test]
     fn test_find_available_port_skips_bound_port() {
-        // Start from an OS-assigned port so parallel tests do not share a fixed range.
+        // Hold an OS-assigned ephemeral port open, then scan starting from
+        // it. Since we still own the listener, find_available_port must
+        // skip it and return a different, still-free port. Starting from a
+        // freshly OS-assigned port (rather than a fixed low range like
+        // 3000-3099) means this test never shares a hardcoded range with a
+        // sibling test running concurrently.
         let held = TcpListener::bind("127.0.0.1:0").unwrap();
         let held_port = held.local_addr().unwrap().port();
 
@@ -896,8 +917,10 @@ mod tests {
 
         result.unwrap();
 
-        // `None` records the explicit removal, which overrides an inherited
-        // value at spawn.
+        // `Command::get_envs` reports explicit overrides only: a `None`
+        // value means an explicit `env_remove`, which unconditionally wins
+        // over whatever the parent process's real environment carries at
+        // spawn time, regardless of an inherited LISTEN_PID.
         let envs: std::collections::HashMap<String, Option<String>> = cmd
             .get_envs()
             .map(|(k, v)| {
@@ -1028,7 +1051,10 @@ mod tests {
         assert!(test_pid_path(data_dir).exists());
     }
 
-    /// Serves one status line on a loopback port, then exits.
+    // ── liveness probe ───────────────────────────────────────────────────────
+
+    /// Serves one HTTP status line on an OS-assigned loopback port and returns
+    /// that port. The thread accepts exactly one connection and ends.
     fn serve_one_status_line() -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -1077,8 +1103,14 @@ mod tests {
         false
     }
 
-    /// An unreaped child remains a zombie and answers liveness signals;
-    /// `/proc/<pid>/stat` exposes its `Z` state.
+    /// Blocks until `pid` has left the running states, so a caller that
+    /// returns afterwards knows the process is gone rather than merely likely
+    /// to be.
+    ///
+    /// An exited child this process has not reaped is a zombie, so it still
+    /// answers a liveness signal and cannot be detected by signalling it. Its
+    /// state letter can be read instead: `Z` is exactly "ran to completion,
+    /// not yet reaped", which is the condition worth waiting for here.
     fn await_process_exit(pid: u32) {
         loop {
             let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
@@ -1099,7 +1131,11 @@ mod tests {
         path
     }
 
-    /// Port 0 keeps parallel cases from sharing a fixed port range.
+    /// Options that start `server_binary` in `data_dir` on an OS-assigned port.
+    ///
+    /// Port 0 leaves the choice to the kernel: no case here cares which port is
+    /// chosen, and it means no case shares a fixed range with a sibling running
+    /// in parallel.
     fn opts_for(data_dir: &Path, server_binary: PathBuf) -> ServeOptions {
         ServeOptions {
             layout: test_layout(data_dir),
@@ -1122,7 +1158,8 @@ mod tests {
         }
     }
 
-    /// Opens `fifo` without blocking; returns `None` until a reader holds it open.
+    /// Opens the write end of `fifo` without blocking, answering `None` while no
+    /// reader holds it open.
     fn open_fifo_writer(fifo: &Path) -> Option<std::fs::File> {
         use std::os::unix::fs::OpenOptionsExt;
         std::fs::OpenOptions::new()
@@ -1198,7 +1235,16 @@ mod tests {
         );
     }
 
-    /// The FIFO releases the child after an observation, without timing assumptions.
+    /// A child that exits after the watch has already observed it running is
+    /// reported as a startup failure too.
+    ///
+    /// The ordering is established rather than timed. The fake server blocks
+    /// reading a FIFO, and the readiness observation the watch makes on every
+    /// round is what opens the write end and releases that read, so the child's
+    /// exit strictly follows at least one observation of it running — later than
+    /// a pause of any fixed length would have concluded the server was up. A
+    /// slow host adds observations before the release and changes nothing about
+    /// the outcome.
     #[test]
     fn test_start_server_errors_when_child_exits_after_being_observed_running() {
         let tmp = TempDir::new().unwrap();
@@ -1210,7 +1256,8 @@ mod tests {
             data_dir.join("late-failure.sh"),
             &format!("#!/bin/sh\ncat '{}' > /dev/null\nexit 3\n", fifo.display()),
         );
-        // Retry on the next observation if the callback races ahead of the child.
+        // An open before the child reaches its read finds no reader and answers
+        // `None`, so the next observation asks again.
         let release_and_answer_not_serving = |_port: u16| {
             drop(open_fifo_writer(&fifo));
             false
@@ -1237,7 +1284,14 @@ mod tests {
         );
     }
 
-    /// The callback reports readiness only after exit, exercising a true but stale response.
+    /// A child that answers the readiness probe and then dies is a child that
+    /// exited during startup, not a running server.
+    ///
+    /// Answering and exiting are not exclusive, so a start that concluded on
+    /// the probe alone would publish a PID for a process already gone. The
+    /// probe here returns only once the child has reached its post-run state,
+    /// so the answer it gives is true and stale together — the interleaving
+    /// that is otherwise a race, made the only one this case can take.
     #[test]
     fn test_start_server_errors_when_the_child_answers_the_probe_and_then_exits() {
         let tmp = TempDir::new().unwrap();
@@ -1307,8 +1361,14 @@ mod tests {
         }
     }
 
-    /// The stepped clock reaches the bound after the child is announced,
-    /// without real time passing.
+    /// A child that neither serves nor exits ends the start at the watch's
+    /// bound, terminated rather than left running untracked.
+    ///
+    /// Nothing here is timed. The child sleeps rather than serving or exiting,
+    /// the first observation reads the child's PID announcement from a FIFO,
+    /// and the watch runs on a [`SteppedWatchClock`] whose one wait between
+    /// rounds spans the whole bound. The bound is therefore reached after one
+    /// observation of the announced child, with no real time elapsing.
     #[test]
     fn test_start_server_bounds_a_child_that_neither_serves_nor_exits() {
         let bound = startup_bound();
@@ -1423,7 +1483,12 @@ mod tests {
                 announced_pid.display()
             ),
         );
-        // Install the blocker after the initial PID read and before publication.
+        // Readiness answers "serving" once the child has announced its PID, so
+        // the start reaches the PID write with the child established and the
+        // announcement already readable — no interval separates the two. It
+        // first puts a non-empty directory in the record's place, which the
+        // publication's rename cannot replace; before the spawn, `start_server`
+        // reads the record, so the blocker cannot exist any earlier.
         let pid_path = test_pid_path(data_dir);
         let block_record = || {
             std::fs::create_dir_all(&pid_path).unwrap();
