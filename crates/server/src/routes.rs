@@ -753,6 +753,12 @@ fn inject_base_href(html: &str, base_href: &str) -> String {
 // restricting the origin otherwise.
 const CSP_HEADER: &str = "default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:;";
 
+// The raw HTML policy adds the sandbox the UI's document iframe applies, so a
+// document opened in its own tab also runs in an opaque origin, never the
+// API's: its scripts run but cannot read the API with the viewer's origin.
+const HTML_CSP_HEADER: &str = "default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; sandbox allow-scripts allow-popups;";
+
+/// Query parameters for document content
 #[derive(Debug, Deserialize)]
 struct DocumentContentQuery {
     commit: Option<String>,
@@ -806,10 +812,14 @@ fn raw_document_response(path: &str, bytes: Vec<u8>) -> Response<Body> {
         HeaderValue::from_str(&content_type)
             .unwrap_or_else(|_| HeaderValue::from_static("application/octet-stream")),
     );
-    response.headers_mut().insert(
-        "content-security-policy",
-        HeaderValue::from_static(CSP_HEADER),
-    );
+    let policy = if content_type == "text/html" {
+        HTML_CSP_HEADER
+    } else {
+        CSP_HEADER
+    };
+    response
+        .headers_mut()
+        .insert("content-security-policy", HeaderValue::from_static(policy));
     response
 }
 
@@ -2901,10 +2911,13 @@ unique = false
             .expect("CSP header must be present")
             .to_str()
             .unwrap();
-        assert_eq!(
-            csp, CSP_HEADER,
-            "CSP header must match the specified policy"
-        );
+        assert_eq!(csp, HTML_CSP_HEADER);
+        let sandbox = csp
+            .split(';')
+            .map(str::trim)
+            .find(|directive| directive.starts_with("sandbox"))
+            .expect("raw HTML is sandboxed");
+        assert!(!sandbox.contains("allow-same-origin"), "{sandbox}");
     }
 
     #[tokio::test]
@@ -3028,7 +3041,11 @@ unique = false
             .expect("CSP header must be present")
             .to_str()
             .unwrap();
-        assert_eq!(csp, CSP_HEADER, "CSP header must match specified policy");
+        assert_eq!(
+            csp, HTML_CSP_HEADER,
+            "CSP header must match specified policy"
+        );
+        // Verify exact body bytes are returned unchanged.
         assert_eq!(response.text(), html_body);
     }
 
@@ -3788,7 +3805,10 @@ unique = false
             .expect("CSP header must be present")
             .to_str()
             .unwrap();
-        assert_eq!(csp, CSP_HEADER, "CSP header must match specified policy");
+        assert_eq!(
+            csp, HTML_CSP_HEADER,
+            "CSP header must match specified policy"
+        );
 
         let body = response.text();
         assert!(
