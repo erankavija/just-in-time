@@ -1,6 +1,4 @@
 //! Claim coordination command implementations.
-//!
-//! Provides CLI interface to the lease-based claim coordination system.
 
 use super::CommandExecutor;
 use crate::domain::identity::{IssueId, IssueIdPrefix, LeaseId};
@@ -43,8 +41,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
-    /// Execute `jit claim acquire` command.
-    ///
     /// Acquires an exclusive lease on an issue for the specified agent.
     ///
     /// # Returns
@@ -99,10 +95,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
 
         coordinator.init()?;
 
-        // Acquire the lease AND synchronize the repository-side issue/event state
-        // under one held coordinator lock, in the mandatory order coordinator ->
-        // bootstrap -> repository -> events. The coordinator receives the CANONICAL
-        // full id (never the raw user spelling).
         let worktree_root = paths.worktree_root.clone();
         let data_root = storage.root().to_path_buf();
         let (lease, ()) = coordinator.acquire_claim_synchronized(
@@ -164,8 +156,6 @@ where
         issue_id: full_id.clone(),
         agent: agent.clone(),
     }];
-    // Operation-scoped: a capture/apply retry must keep claim audit identity and
-    // transition time stable while opening a fresh mutation session.
     let context = super::production_mutation_context();
     with_mutation_session(
         storage,
@@ -183,8 +173,6 @@ where
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Execute `jit claim heartbeat` command.
-    ///
     /// Sends a heartbeat for the caller's lease on `issue_id` to prevent
     /// staleness.
     ///
@@ -348,9 +336,6 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Renews the caller's lease on `issue_id`, extending its expiry time by
-    /// `extension_secs`.
-    ///
     /// # Returns
     ///
     /// The renewed lease with updated expiry time, paired with any non-fatal
@@ -487,7 +472,6 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 
         let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
 
-        // For force-evict, we use a system agent (admin operation)
         let agent = crate::domain::Assignee::SYSTEM_ADMIN;
 
         let locker = FileLocker::with_configured_timeout();
@@ -603,8 +587,6 @@ fn sweep_temp_files(root: &std::path::Path, report: &mut RecoveryReport) {
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
-    /// Run the repair routines of `jit recover`.
-    ///
     /// Like every mutating command, `jit recover` applies a leftover redo record
     /// when its session opens, before this runs. The routines, in sequence:
     /// - Repairs declaration-derived state through the `jit validate --fix` path
