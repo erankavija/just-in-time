@@ -7,6 +7,7 @@ import htm from 'htm';
 import { DETAIL_WIDTH } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
+import { Go } from './go.js';
 import { IssueDetail, useIssueDetail } from './issue-detail.js';
 import { OpenWorkGraph } from './open-work-graph.js';
 
@@ -31,10 +32,7 @@ export function GraphView({ view, params, update }) {
         onSelect=${(/** @type {{id: string, short_id: string}} */ issue) => update(cardRoute.graphIssue(issue))} />
     </div>
     ${detail && html`<aside class="detail" ref=${aside}>
-      <div class="tools"><a class="link" href=${`?view=issue&id=${detail.rec.short_id}`} onClick=${(/** @type {Event} */ e) => {
-        e.preventDefault();
-        update(cardRoute.now(detail.rec));
-      }}>Open the issue page</a><button type="button" onClick=${() => update({ sel: null })}>Close</button></div>
+      <div class="tools"><${Go} to=${cardRoute.now(detail.rec)}>Open the issue page<//><button type="button" onClick=${() => update({ sel: null })}>Close</button></div>
       <${IssueDetail} detail=${detail} update=${update} params=${params} />
     </aside>`}
   </div>`;

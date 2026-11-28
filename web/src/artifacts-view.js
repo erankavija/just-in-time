@@ -8,6 +8,7 @@ import {
   DOC_SORTS, folderCounts, foldedKinds, foldEntries, kindCounts, rollup, sortEntries, sortGroups, toFiles,
 } from '../shared/doclist.js';
 import { artifactsUnder } from '../shared/documents.js';
+import { Go } from './go.js';
 import { docKind } from './renderers.js';
 
 const html = htm.bind(h);
@@ -15,7 +16,7 @@ const html = htm.bind(h);
 /** @typedef {import('../shared/params.js').Params} Params */
 /** @typedef {import('../shared/doclist.js').DocFile} DocFile */
 /** @typedef {import('../shared/doclist.js').DocEntry} DocEntry */
-/** @typedef {{params: Params, update: (p: Partial<Params>) => void, open: (issueId: string, path: string) => void}} ListProps */
+/** @typedef {{params: Params, update: (p: Partial<Params>) => void, open: (issueId: string, path: string) => Partial<Params>}} ListProps  `open` is the view a document opens. */
 
 /** @param {{snapshot: import('../shared/api.js').Snapshot, rootId: string} & ListProps} props */
 export function Artifacts({ snapshot, rootId, ...props }) {
@@ -64,19 +65,16 @@ function Entry({ entry, issue, open }) {
   const { lead, folder, files } = entry;
   const rest = files.filter((f) => f !== lead);
   const who = issue && html`<span class="mono muted">${entry.rec.short_id}</span>`;
-  const file = (/** @type {DocFile} */ f, /** @type {string} */ name) => html`<${DocRow} key=${f.key} file=${f} name=${name} onOpen=${() => open(f.rec.id, f.doc.path)} />`;
+  const file = (/** @type {DocFile} */ f, /** @type {string} */ name) => html`<${DocRow} key=${f.key} file=${f} name=${name} to=${open(f.rec.id, f.doc.path)} />`;
   if (lead && rest.length === 0) return html`<div class="entry">${who}${file(lead, (lead.folder ?? '') + lead.name)}</div>`;
   return html`<details class="entry folder"><summary><span class="fh">${who}${lead ? file(lead, (folder ?? '') + lead.name) : html`<span class="mono">${folder}</span>`}</span>
     <span class="roll">${lead ? `+ ${foldedKinds(rest)}` : folderCounts(files)}</span></summary>
     ${rest.map((f) => file(f, f.name))}</details>`;
 }
 
-/** One document; a declared label names it before its path. @param {{file: DocFile, name: string, onOpen: () => void}} props */
-export function DocRow({ file, name, onOpen }) {
+/** One document; a declared label names it before its path. @param {{file: DocFile, name: string, to: Partial<Params>}} props */
+export function DocRow({ file, name, to }) {
   const { doc } = file;
-  return html`<span class="docrow" onClick=${(/** @type {Event} */ e) => {
-    e.preventDefault();
-    onOpen();
-  }}><span class="link">${doc.label || name}</span>
+  return html`<span class="docrow"><${Go} to=${to}>${doc.label || name}<//>
     <span class="mono muted">${[doc.doc_type, doc.label ? name : null].filter(Boolean).join(' · ')}</span></span>`;
 }

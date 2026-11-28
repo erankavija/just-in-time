@@ -89,7 +89,7 @@
 .doc-tree > details { padding-left: 0; }
 .doc-tree .tb > summary { cursor: pointer; }
 .doc-tree .tl { padding-left: 14px; overflow-wrap: anywhere; }
-.doc-tree .tk { color: var(--accent); cursor: pointer; }
+.doc-tree .tk { color: var(--accent); cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
 .doc-tree .tk.hit { background: var(--hit-strong); }
 .tv-string { color: var(--tv-string); } .tv-number { color: var(--tv-number); } .tv-boolean, .tv-object { color: var(--tv-bool); }
 @media (pointer: coarse) { .doc-tree .tb > summary { min-height: 36px; display: flex; align-items: center; gap: 6px; } }

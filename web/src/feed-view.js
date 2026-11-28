@@ -11,6 +11,7 @@ import { actorOf, byDay, detail, facets, feedFiltered, feedSummary, foldRows, ma
 import { FEED_PAGE } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
 import { FeedFilters } from './feed-filters.js';
+import { Go } from './go.js';
 
 const html = htm.bind(h);
 
@@ -78,27 +79,23 @@ export function FeedView({ snapshot, params, update }) {
     <${FeedFilters} params=${params} update=${update} choices=${choices} containers=${containers} status=${status} />
     ${log.error && html`<div class="notice">Could not read the event log: ${log.error}</div>`}
     ${byDay(foldRows(shown)).map((d) => html`<section key=${d.day}><h4 class="day">${d.day}</h4>
-      ${d.rows.map((row) => html`<${FeedRow} key=${row.events[0].id} row=${row} nodes=${log.nodes} update=${update} />`)}</section>`)}
+      ${d.rows.map((row) => html`<${FeedRow} key=${row.events[0].id} row=${row} nodes=${log.nodes} />`)}</section>`)}
     <div class="more muted">${status}${log.next === null ? html` · start of the log` : html` · <button type="button" class="older"
       onClick=${() => update({ edepth: Math.max(params.edepth, log.events.length) + FEED_PAGE })}>Load older</button>`}</div>
   </div>`;
 }
 
-/** @param {{row: import('../shared/feed.js').Row, nodes: Map<string, GraphNode>, update: (p: Partial<Params>) => void}} props */
-function FeedRow({ row, nodes, update }) {
+/** @param {{row: import('../shared/feed.js').Row, nodes: Map<string, GraphNode>}} props */
+function FeedRow({ row, nodes }) {
   const e = row.events[0];
   const rec = e.issue_id ? nodes.get(e.issue_id) : undefined;
   const mark = marker(row);
   const time = new Date(e.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const actor = actorOf(e);
-  const open = rec ? (/** @type {Event} */ ev) => {
-    ev.preventDefault();
-    update(cardRoute.now(rec));
-  } : undefined;
-  return html`<a class="frow" href=${rec ? `?view=issue&id=${rec.short_id}` : undefined} onClick=${open}>
+  const body = html`
     <span class="t mono muted">${time}</span><span class=${`mark ${mark.tone}`}>${mark.label}</span>
     <span class="sid mono">${rec?.short_id ?? e.issue_id?.slice(0, 8) ?? ''}</span>
     <span class="title">${rec?.label ?? e.title ?? (e.issue_id ? 'a deleted issue' : detail(row))}</span>
-    <span class="fsub muted">${[e.issue_id ? detail(row) : '', actor].filter(Boolean).join(' · ')}</span>
-  </a>`;
+    <span class="fsub muted">${[e.issue_id ? detail(row) : '', actor].filter(Boolean).join(' · ')}</span>`;
+  return rec ? html`<${Go} class="frow" to=${cardRoute.now(rec)}>${body}<//>` : html`<div class="frow">${body}</div>`;
 }

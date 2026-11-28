@@ -51,7 +51,7 @@ export function ContainerView({ view, update, params, snapshot }) {
         <nav class="tabs">${TABS.map(([t, label]) => html`<a key=${t} class=${tab === t ? 'on' : ''} onClick=${() => update({ tab: t })}>${label}</a>`)}</nav>
         ${tab === 'overview' ? html`<div class="detail">${view.overview && html`<${IssueDetail} detail=${view.overview} update=${update} params=${params} />`}</div>`
           : tab === 'artifacts' ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id} params=${params} update=${update}
-          open=${(/** @type {string} */ id, /** @type {string} */ path) => update({ view: 'doc', id, path, frag: '' })} />` : html`
+          open=${(/** @type {string} */ id, /** @type {string} */ path) => ({ view: 'doc', id, path, frag: '' })} />` : html`
         <div class="tools muted">Bars run from claim to close; hatched bars have no claim time. Drag with a mouse to zoom.
           <button type="button" onClick=${() => update(zoomIn(view.range))}>Zoom in</button>
           ${view.zoomed && html`<button type="button" onClick=${() => update(out ?? { from: null, to: null })}>Zoom out</button>

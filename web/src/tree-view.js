@@ -22,10 +22,10 @@ const nodeId = (path) => `tree:${path}`;
  */
 function TreeNode({ name, value, path, fragment, select }) {
   const [open, setOpen] = useState(onPath(path, fragment));
-  const label = html`<span class=${`tk${path === fragment ? ' hit' : ''}`} onClick=${(/** @type {Event} */ e) => {
+  const label = html`<button type="button" class=${`tk${path === fragment ? ' hit' : ''}`} onClick=${(/** @type {Event} */ e) => {
     e.preventDefault();
     select(path);
-  }}>${name}</span>`;
+  }}>${name}</button>`;
   if (!isBranch(value)) return html`<div class="tl" id=${nodeId(path)}>${label}: <span class=${`tv tv-${typeof value}`}>${leafText(value)}</span></div>`;
   const kids = children(value);
   const shape = Array.isArray(value) ? `[${kids.length}]` : `{${kids.length}}`;

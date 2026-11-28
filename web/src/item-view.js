@@ -10,6 +10,7 @@ import { capItems } from '../shared/project.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
 import { Markdown } from './markdown-view.js';
+import { Go } from './go.js';
 import { LabelChips } from './labels-view.js';
 import { ItemRow, useProject } from './project-view.js';
 
@@ -19,15 +20,11 @@ const html = htm.bind(h);
 /** @typedef {import('../shared/project.js').Item} Item */
 /** @typedef {(p: Partial<Params>) => void} Update */
 
-/** @param {{issue: {id: string, short_id: string}, update: Update, children?: any}} props */
-const IssueLink = ({ issue, update, children }) => html`<a class="mono link" href=${`?view=issue&id=${issue.short_id}`}
-  onClick=${(/** @type {Event} */ e) => {
-    e.preventDefault();
-    update(cardRoute.dependency(issue));
-  }}>${children ?? issue.short_id}</a>`;
+/** @param {{issue: {id: string, short_id: string}, children?: any}} props */
+const IssueLink = ({ issue, children }) => html`<${Go} class="mono link" to=${cardRoute.dependency(issue)}>${children ?? issue.short_id}<//>`;
 
-/** @param {{params: Params, update: Update}} props */
-export function ItemView({ params, update }) {
+/** @param {{params: Params}} props */
+export function ItemView({ params }) {
   const project = useProject(params.api);
   const [shown, setShown] = useState(/** @type {Awaited<ReturnType<typeof showItem>>|{error: string, status: number}|null} */ (null));
   useEffect(() => {
@@ -46,15 +43,12 @@ export function ItemView({ params, update }) {
   const linked = capItems(links);
   const owner = shown.issue_full_id && shown.issue_short_id ? { id: shown.issue_full_id, short_id: shown.issue_short_id } : null;
   return html`<div class="issue-page detail">
-    <div class="tools muted"><a class="link" href=${`?view=project&kind=${item.kind}`} onClick=${(/** @type {Event} */ e) => {
-      e.preventDefault();
-      update({ view: 'project', kind: item.kind, q: '', id: null });
-    }}>${item.kind}</a> / ${item.self_id}</div>
+    <div class="tools muted"><${Go} to=${{ view: 'project', kind: item.kind, q: '', id: null }}>${item.kind}<//> / ${item.self_id}</div>
     <div class="mono muted"><${CopyButton} text=${item.qualified_id} /></div>
     <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${item.self_id}</div>
     <${Markdown} source=${item.text} />
     <h4>Source</h4>
-    <div class="dep">${owner ? html`Issue <${IssueLink} issue=${owner} update=${update} /> ${shown.issue_title}`
+    <div class="dep">${owner ? html`Issue <${IssueLink} issue=${owner} /> ${shown.issue_title}`
       : html`<span class="mono">${kind?.source ?? 'project'}</span>`}
       <span class="muted"> · ${kind?.source_of_truth ?? ''}</span></div>
     ${(item.links ?? []).length > 0 && html`<${LabelChips} labels=${item.links ?? []} />`}
@@ -67,13 +61,13 @@ export function ItemView({ params, update }) {
     <h4>Linked from · ${links.length}</h4>
     ${links.length === 0 && html`<div class="dep muted">No issue links to this item through ${kind?.link_namespaces.join(', ') || 'a namespace'}.</div>`}
     ${linked.shown.map(({ node, via }) => html`<div key=${node.id} class="dep">
-      <${IssueLink} issue=${node} update=${update} /> ${node.label} <span class="muted">${node.state} · ${via.join(', ')}</span></div>`)}
+      <${IssueLink} issue=${node} /> ${node.label} <span class="muted">${node.state} · ${via.join(', ')}</span></div>`)}
     ${linked.total > linked.shown.length && html`<div class="dep muted">and ${linked.total - linked.shown.length} more</div>`}
   </div>`;
 }
 
-/** The items an issue declares, read when the section is first opened. @param {{shortId: string, api: string, update: Update}} props */
-export function IssueItems({ shortId, api, update }) {
+/** The items an issue declares, read when the section is first opened. @param {{shortId: string, api: string}} props */
+export function IssueItems({ shortId, api }) {
   const [items, setItems] = useState(/** @type {Item[]|'loading'|{error: string}|null} */ (null));
   const load = () => {
     if (items !== null) return;
@@ -85,6 +79,6 @@ export function IssueItems({ shortId, api, update }) {
     ${items === 'loading' && html`<div class="muted">Loading…</div>`}
     ${items && typeof items === 'object' && 'error' in items && html`<div class="muted">Could not load the items: ${items.error}</div>`}
     ${Array.isArray(items) && items.length === 0 && html`<div class="muted">This issue declares no items.</div>`}
-    ${Array.isArray(items) && items.map((i) => html`<${ItemRow} key=${i.qualified_id} item=${i} update=${update} />`)}
+    ${Array.isArray(items) && items.map((i) => html`<${ItemRow} key=${i.qualified_id} item=${i} />`)}
   </details>`;
 }

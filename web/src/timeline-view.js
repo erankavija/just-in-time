@@ -8,6 +8,7 @@ import { brushRange } from '../shared/brush.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
 import { markHeight, MIN_TRACK, NOT_STARTED_OPEN, NOW_WIDTH, pct } from '../shared/timeline.js';
+import { Go } from './go.js';
 import { TypeChip } from './legend-view.js';
 
 const html = htm.bind(h);
@@ -54,8 +55,7 @@ export function TimelineView({ view, update }) {
     <div class="split" style=${{ '--aside': `${NOW_WIDTH}px` }}>
       <div class="main">
         <div class="h2">Completed issues per week
-          <span class="sub">drag to choose the range below${view.range.start !== view.history.start && html` · <span class="link"
-            onClick=${() => update({ from: view.history.start, to: view.history.end })}>whole history</span>`}</span></div>
+          <span class="sub">drag to choose the range below${view.range.start !== view.history.start && html` · <${Go} to=${{ from: view.history.start, to: view.history.end }}>whole history<//>`}</span></div>
         <div class="hist" onPointerDown=${(/** @type {PointerEvent} */ e) => {
           /** @type {HTMLElement} */ (e.currentTarget).setPointerCapture(e.pointerId);
           setDrag({ x0: x(e), x1: x(e) });

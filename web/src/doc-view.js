@@ -10,7 +10,7 @@ import { findIssue } from '../shared/container.js';
 import { failure } from '../shared/api.js';
 import { decodeText, docAddress, pickRenderer, rawUrl, repoRawUrl } from '../shared/documents.js';
 import { CopyButton } from './copy-button.js';
-import { LinkContext } from './markdown-view.js';
+import { Go, LinkContext } from './go.js';
 import { RENDERERS } from './renderers.js';
 
 const html = htm.bind(h);
@@ -57,7 +57,7 @@ export function DocView({ snapshot, params, update }) {
   const select = (/** @type {string} */ f) => update({ frag: f });
   const meta = 'label' in doc ? [doc.doc_type, doc.format ?? spec.name, doc.origin] : ['repository file', spec.name];
   return html`<div class="docview" ref=${root}>
-    <div class="mono muted">${issue ? html`<span class="link" onClick=${() => update({ ...back, path: null, frag: '' })}>${issue.short_id}</span> ${issue.label}` : 'Repository'}</div>
+    <div class="mono muted">${issue ? html`<${Go} to=${{ ...back, path: null, frag: '' }}>${issue.short_id}<//> ${issue.label}` : 'Repository'}</div>
     <div class="h2" style=${{ fontSize: '16px', margin: '4px 0' }}>${('label' in doc && doc.label) || doc.path}</div>
     <div class="tools muted">
       <span class="mono">${meta.filter(Boolean).join(' · ')}</span>

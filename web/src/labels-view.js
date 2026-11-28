@@ -7,7 +7,7 @@ import { useContext } from 'preact/hooks';
 import htm from 'htm';
 import { loadResolution } from '../shared/api.js';
 import { loaded, useLoad } from './load.js';
-import { DestinationLink, LinkContext } from './markdown-view.js';
+import { DestinationLink, LinkContext } from './go.js';
 
 const html = htm.bind(h);
 

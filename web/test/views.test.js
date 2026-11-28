@@ -167,8 +167,10 @@ test('test_csv_renderer_draws_data_rows_without_comment_lines_and_marks_the_frag
 
 test('test_ItemRow_links_the_item_page_and_copies_the_canonical_address', async () => {
   const { ItemRow } = await import('../src/project-view.js');
+  const { LinkContext } = await import('../src/go.js');
   const item = { kind: 'k', scope: '@', self_id: 'X-1', qualified_id: '@/k/X-1', text: 'Text' };
-  const html = renderToString(h(ItemRow, { item, update: noop }));
+  const env = { issue: null, document: null, api: '', go: noop, href: (/** @type {any} */ c) => writeParams({ ...readParams(''), ...c }) };
+  const html = renderToString(h(LinkContext.Provider, { value: env }, h(ItemRow, { item })));
   assert.match(html, /href="\?view=item&amp;id=%40%2Fk%2FX-1"/);
   assert.match(html, /<button type="button" class="copy " title="Copy @\/k\/X-1"/);
 });
@@ -241,7 +243,8 @@ test('test_Markdown_shows_the_tex_source_until_katex_has_loaded', async () => {
 });
 
 test('test_MarkdownBody_links_each_reference_where_the_resolution_says_and_marks_the_unresolvable', async () => {
-  const { LinkContext, MarkdownBody } = await import('../src/markdown-view.js');
+  const { MarkdownBody } = await import('../src/markdown-view.js');
+  const { LinkContext } = await import('../src/go.js');
   const { parseMarkdown } = await import('../shared/markdown.js');
   const env = { issue: null, document: null, api: '', go: noop, href: (/** @type {any} */ c) => `?view=${c.view}&id=${c.id}&path=${c.path}` };
   const blocks = parseMarkdown('[`plan.md`](plan.md) [code](src/a.rs) [up](../x) [web](https://example.org) as @/charter/D-11; `@/issue/ab12cd34` too, not @/charter/D-99.');

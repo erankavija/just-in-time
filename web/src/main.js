@@ -21,7 +21,7 @@ import { IssueView } from './issue-view.js';
 import { ItemView } from './item-view.js';
 import { Legend } from './legend-view.js';
 import { failed, forgetLoads, loaded, useLoad } from './load.js';
-import { LinkContext } from './markdown-view.js';
+import { Go, LinkContext } from './go.js';
 import { ProjectView } from './project-view.js';
 import { TimelineView } from './timeline-view.js';
 
@@ -93,12 +93,10 @@ function App() {
   const container = params.view === 'container' && snapshot && ready ? prepareContainer(snapshot, params, size) : null;
   const grouping = graph ?? timeline;
   /** @param {'timeline'|'graph'|'feed'|'project'} view @param {string} label */
-  const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'file', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
-    onClick=${(/** @type {Event} */ e) => {
-      e.preventDefault();
-      update({ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set(), kind: null, q: '', dkind: null, dtoggle: new Set() });
-    }}>${label}</a>`;
-  return html`
+  const tab = (view, label) => html`<${Go} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'file', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
+    to=${{ view, from: null, to: null, path: null, frag: '', sel: null, expanded: new Set(), kind: null, q: '', dkind: null, dtoggle: new Set() }}>${label}<//>`;
+  const links = { issue: null, document: null, api: params.api, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) };
+  return html`<${LinkContext.Provider} value=${links}>
     <div class="app">
       <div class="bar one">
         <div class="strip">
@@ -111,7 +109,6 @@ function App() {
         </div>
         <${BarMenu} count=${shell.total} refresh=${refresh} />
       </div>
-      <${LinkContext.Provider} value=${{ issue: null, document: null, api: params.api, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) }}>
       <div class="canvas" ref=${canvas}>
         ${!snapshot && html`<div class="message">Loading…</div>`}
         ${graph && html`<div class="view"><${GraphView} view=${graph} params=${params} update=${update} /></div>`}
@@ -120,12 +117,11 @@ function App() {
         ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} params=${params} snapshot=${snapshot} /></div>`}
         ${snapshot && params.view === 'feed' && html`<div class="view"><${FeedView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
         ${snapshot && params.view === 'project' && html`<div class="view"><${ProjectView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
-        ${snapshot && params.view === 'item' && html`<div class="view"><${ItemView} params=${params} update=${update} /></div>`}
+        ${snapshot && params.view === 'item' && html`<div class="view"><${ItemView} params=${params} /></div>`}
         ${snapshot && (params.view === 'doc' || params.view === 'file') && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'container' && ready && !container && html`<div class="message">No issue ${params.id ?? ''}.</div>`}
       </div>
-      <//>
-    </div>`;
+    </div><//>`;
 }
 
 /** @param {{view: {levels: Level[], level: number|null, defaultLevel: number|null, movedFrom?: number|null, coverage: {level: number, covered: number, total: number}[]}, update: (p: Partial<Params>) => void}} props */

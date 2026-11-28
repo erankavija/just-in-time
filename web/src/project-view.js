@@ -9,6 +9,8 @@ import { errorText, loadItems, loadProject } from '../shared/api.js';
 import { capItems, defaultKind, hierarchyLevels, listsAll, orderKinds } from '../shared/project.js';
 import { CopyButton } from './copy-button.js';
 
+import { Go } from './go.js';
+
 const html = htm.bind(h);
 
 /** @typedef {import('../shared/params.js').Params} Params */
@@ -28,13 +30,10 @@ export function useProject(api) {
   return project;
 }
 
-/** An item row: its address with a copy control, and its text. @param {{item: Item, update: (p: Partial<Params>) => void}} props */
-export function ItemRow({ item, update }) {
+/** An item row: its address with a copy control, and its text. @param {{item: Item}} props */
+export function ItemRow({ item }) {
   return html`<div class="itemrow">
-    <a class="mono link" href=${`?view=item&id=${encodeURIComponent(item.qualified_id)}`} onClick=${(/** @type {Event} */ e) => {
-      e.preventDefault();
-      update({ view: 'item', id: item.qualified_id });
-    }}>${item.qualified_id}</a> <${CopyButton} text=${item.qualified_id} label="copy" />
+    <${Go} class="mono link" to=${{ view: 'item', id: item.qualified_id }}>${item.qualified_id}<//> <${CopyButton} text=${item.qualified_id} label="copy" />
     <div class="itemtext">${item.text}</div>
   </div>`;
 }
@@ -71,7 +70,7 @@ export function ProjectView({ params, update, snapshot }) {
       ${items === 'loading' && html`<p class="muted loading">Loading…</p>`}
       ${items && typeof items === 'object' && 'error' in items && html`<p class="muted">Could not load the items: ${items.error}</p>`}
       ${list && html`<p class="muted">${list.total} item${list.total === 1 ? '' : 's'}${list.total > list.shown.length ? `, first ${list.shown.length} shown` : ''}</p>
-        ${list.shown.map((i) => html`<${ItemRow} key=${i.qualified_id} item=${i} update=${update} />`)}`}`}
+        ${list.shown.map((i) => html`<${ItemRow} key=${i.qualified_id} item=${i} />`)}`}`}
     ${tab === 'hierarchy' && html`<table class="ref"><thead><tr><th>Level</th><th>Types</th></tr></thead><tbody>
       ${hierarchyLevels(snapshot.hierarchy).map((l) => html`<tr key=${l.level}><td>${l.level}</td>
         <td class="mono">${l.types.map((t) => (l.strategic.includes(t) ? `${t} (strategic)` : t)).join(', ')}</td></tr>`)}</tbody></table>`}
