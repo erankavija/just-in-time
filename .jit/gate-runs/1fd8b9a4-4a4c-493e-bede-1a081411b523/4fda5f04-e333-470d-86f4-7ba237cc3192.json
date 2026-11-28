@@ -1,0 +1,26 @@
+{
+  "branch": null,
+  "by": "auto:executor",
+  "command": "cd web && npm ci && npm test && npm run lint && npm run build && npm run budget",
+  "commit": null,
+  "completed_at": "2026-11-28T18:09:18.830339483Z",
+  "duration_ms": 0,
+  "evaluation_stability": "stable",
+  "exit_code": null,
+  "gate_key": "npm-ci",
+  "inputs_digest": "517346b058f2597fcc2802cce32ef12c8979172f7901ba5f246eb315efb82c07",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "reused",
+    "source_issue": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+    "source_run": "af6a06ce-7c2f-43b0-bbe4-c9105ede632b"
+  },
+  "run_id": "4fda5f04-e333-470d-86f4-7ba237cc3192",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T18:09:18.830339483Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": ""
+}

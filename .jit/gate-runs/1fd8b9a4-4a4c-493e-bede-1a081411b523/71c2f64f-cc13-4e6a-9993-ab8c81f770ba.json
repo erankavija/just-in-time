@@ -1,0 +1,24 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./scripts/cargo-ci.sh",
+  "commit": "aaf4963f2383ba775d137c31386b96f2d7137265",
+  "completed_at": "2026-11-28T18:11:57.798136821Z",
+  "duration_ms": 158693,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "cargo-ci",
+  "inputs_digest": "e7bc61ec129cb67e54e749937d3791dcc5134b13dd3168f4f1ce0c4c11f368e0",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "71c2f64f-cc13-4e6a-9993-ab8c81f770ba",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T18:09:19.104188843Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "        SLOW [>  2.000s] (─────────) jit commands::bulk_update::tests::test_apply_bulk_update_per_match_issue_reads_are_keyed_and_independent_of_repository_size\n        SLOW [>  2.000s] (─────────) jit commands::claim::tests::test_claim_acquire_synchronized_succeeds_over_an_event_log_past_the_former_ceiling\n        SLOW [>  2.000s] (─────────) jit commands::document::tests::test_add_document_reference_succeeds_over_an_event_log_past_the_former_ceiling\n        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_holds_an_exited_leader_unreaped_until_its_member_is_killed\n        SLOW [>  2.000s] (─────────) jit gate_execution::tests::test_execute_command_timeout_kills_a_group_still_alive_after_the_grace_period\n        SLOW [>  2.000s] (─────────) jit output::tests::test_cli_sources_contain_no_pictographic_status_marker\n        SLOW [>  2.000s] (─────────) jit profile::package_archive::tests::test_pack_package_archive_stays_within_its_bounds_for_a_package_at_the_model_limits\n        SLOW [>  2.000s] (─────────) jit storage::claim_coordinator::proptests::test_sequence_numbers_monotonic\n        SLOW [>  2.000s] (─────────) jit test_utils::tests::test_write_executable_runs_while_other_threads_fork\n  ✓ fmt: ok (2058 ms)\n  ✓ clippy: ok (35156 ms)\n  ✓ suite-build: built in 68584 ms (68587 ms)\n  ✓ test: 4608 passed, 0 failed, 0 skipped (48436 ms)\n  ✓ doctest: 22 passed, 0 failed, 0 ignored (3684 ms)\n  ✓ excluded-tests: excluded-tests: nextest skipped=0, doctest ignored=0 (6 ms)\n  ✓ budget: integration-targets=3/3 active-executables=7 bytes=610328488/740294656 profile=line-tables-only dep-features=pruned main-rs-lines=37/40 (232 ms)\n\n"
+}

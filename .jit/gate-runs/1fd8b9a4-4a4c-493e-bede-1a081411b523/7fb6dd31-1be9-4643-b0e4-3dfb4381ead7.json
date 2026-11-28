@@ -1,0 +1,57 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "aaf4963f2383ba775d137c31386b96f2d7137265",
+  "completed_at": "2026-11-28T18:16:55.568304831Z",
+  "duration_ms": 297599,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/document.rs",
+        "id": "F1",
+        "line": 1523,
+        "origin": "issue-impact",
+        "references": [
+          "@/invariant/history-independent-cost",
+          "@/charter/D-19",
+          "@/issue/1fd8b9a4/requirement/REQ-06"
+        ],
+        "severity": "medium",
+        "summary": "Backlink candidates are keyed only by namespace and self-ID, so warm item requests still resolve and parse unrelated issue scopes sharing identifiers such as REQ-01; prior F1 remains unresolved."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/server/src/routes.rs",
+        "id": "F2",
+        "line": 772,
+        "origin": "issue-impact",
+        "references": [
+          "@/invariant/history-independent-cost",
+          "@/charter/D-19",
+          "@/issue/1fd8b9a4/requirement/REQ-06"
+        ],
+        "severity": "medium",
+        "summary": "Warm scoped graph projection clones and filters ancestors' full child vectors and scans their complete dependency vectors, making a fixed scope cost grow with excluded closed siblings."
+      }
+    ],
+    "summary": "Warm reads remain history-dependent through repeated-self-ID backlink resolution and excluded-sibling graph traversal; the prior rustdoc finding is fixed.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "7fb6dd31-1be9-4643-b0e4-3dfb4381ead7",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T18:11:57.968321466Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 61116 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a2235b-5858-7c83-8af7-351292b447c0\n--------\nuser\n--- 61103 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: 69 reachable commits tagged `jit:1fd8b9a4`; latest `aaf4963f2`, earliest `6f99359d0`; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`, `.jit/config.toml`, and the issue’s linked alignment review and threat model.\nResolved items: `@/invariant/history-independent-cost`, `@/invariant/one-computation`, `@/invariant/orthogonal-tests`, `@/invariant/essential-code-prose`, `@/invariant/architecture-dependency-direction`, `@/invariant/domain-agnostic`, `@/invariant/canonical-cutover`, `@/invariant/shared-test-contracts`, `@/invariant/semantic-test-assertions`, `@/invariant/semantic-types`, `@/invariant/single-source-prose` → `.jit/invariants.toml`; `@/charter/D-19`, `@/charter/D-20`, `@/charter/D-22`, `@/charter/D-35` → `dev/vision/9db27a3a-charter.md`; `@/gate/jit-validate` → `.jit/gates.toml`; issue requirements REQ-01 through REQ-08 → issue description.\nGate evidence: cargo-ci passed/0, npm-ci passed/null, doc-review passed/0, docs-mechanical passed/0, jit-validate passed/0, security-review passed/null. Supplied ancestry covers all attributable commits for cargo-ci, docs-mechanical and jit-validate; doc-review excludes the latest three; npm-ci and security-review ancestry is unavailable. No gates rerun or test stdout claimed.\nTruncation recovery: narrower commit/path reads recovered relevant patches, rename metadata, theme checks and loader code; historical records and removed implementation bodies excluded from current-behavior judgments.\n\n1. **F1 — Medium, blocking, issue-impact: backlink lookup still parses unrelated scopes sharing a self-ID.** At [document.rs:1523](/mnt/nvme/jit/agents/worktrees/poc-webui-2/crates/jit/src/commands/document.rs:1523), candidates are indexed only by namespace and self-ID, then each passes through `resolve_label`. Opening any `REQ-01` therefore resolves labels naming other issues’ `REQ-01` items and parses their descriptions through the fresh request context. This repository already has 45 distinct `satisfies:…/REQ-01` labels. The new regression uses `REQ-02` for the unrelated item, missing this common collision. Prior F1 remains unresolved: warm lookup still grows with unrelated history, outside the documented exceptions. Index candidates by their resolved scope and target, and cover repeated self-IDs.\n\n2. **F2 — Medium, blocking, issue-impact: scoped graph projection still scans excluded siblings.** At [routes.rs:772](/mnt/nvme/jit/agents/worktrees/poc-webui-2/crates/server/src/routes.rs:772), `scoped_nodes` clones an ancestor’s entire child vector before filtering it; `scoped_edges` also traverses that ancestor’s complete dependency vector at lines 784–787. Selecting one task beneath a container with growing closed history consequently performs growing work on every warm request, while returning the same scoped nodes and edges. The lookup counter misses both traversals. Build scoped adjacency without copying or scanning excluded siblings; this remains an unresolved B-1 cost beyond the documented capture and histogram exceptions.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Warm reads remain history-dependent through repeated-self-ID backlink resolution and excluded-sibling graph traversal; the prior rustdoc finding is fixed.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Backlink candidates are keyed only by namespace and self-ID, so warm item requests still resolve and parse unrelated issue scopes sharing identifiers such as REQ-01; prior F1 remains unresolved.\",\"file\":\"crates/jit/src/commands/document.rs\",\"line\":1523,\"references\":[\"@/invariant/history-independent-cost\",\"@/charter/D-19\",\"@/issue/1fd8b9a4/requirement/REQ-06\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Warm scoped graph projection clones and filters ancestors' full child vectors and scans their complete dependency vectors, making a fixed scope cost grow with excluded closed siblings.\",\"file\":\"crates/server/src/routes.rs\",\"line\":772,\"references\":[\"@/invariant/history-independent-cost\",\"@/charter/D-19\",\"@/issue/1fd8b9a4/requirement/REQ-06\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
