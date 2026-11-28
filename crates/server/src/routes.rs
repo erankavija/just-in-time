@@ -135,7 +135,6 @@ macro_rules! classified_extractor {
 classified_extractor!(Path, Path);
 classified_extractor!(Query, Query);
 
-/// Shared application state
 #[derive(Clone)]
 pub struct AppState<S: IssueStore + RepositoryStateStore> {
     pub executor: Arc<CommandExecutor<S>>,
@@ -158,7 +157,6 @@ impl<S: IssueStore + RepositoryStateStore> AppState<S> {
     }
 }
 
-/// The [`AppState::for_request`] of the request being served.
 struct RequestState<S: IssueStore + RepositoryStateStore>(AppState<S>);
 
 #[axum::async_trait]
@@ -205,7 +203,6 @@ async fn capture_snapshot<S: IssueStore + RepositoryStateStore + Send + Sync + '
         .await
 }
 
-/// Create API routes
 pub fn create_routes<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     state: AppState<S>,
 ) -> Router {
@@ -242,7 +239,6 @@ async fn refuse_method(method: Method, OriginalUri(uri): OriginalUri) -> ApiFail
     reject(MethodNotAllowedError::new(method.as_str(), uri.path()))
 }
 
-/// Health check endpoint
 async fn health_check<S: IssueStore + RepositoryStateStore>(
     State(state): State<AppState<S>>,
 ) -> impl IntoResponse {
@@ -381,11 +377,8 @@ async fn get_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 /// counts `nodes`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GraphData {
-    /// Number of entries in `nodes` (equals `nodes.len()`).
     pub count: usize,
-    /// One entry per issue in the repository.
     pub nodes: Vec<GraphNode>,
-    /// One entry per dependency edge between issues.
     pub edges: Vec<GraphEdge>,
 }
 
@@ -399,7 +392,6 @@ pub struct GraphData {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GraphNode {
     pub id: IssueId,
-    /// Domain-derived short id ([`IssueId::short_id`]).
     pub short_id: String,
     pub label: String,
     pub state: IssueState,
@@ -410,7 +402,6 @@ pub struct GraphNode {
     /// The node's `type:` label value, or `null` when it carries none.
     #[serde(rename = "type")]
     pub type_name: Option<String>,
-    /// DAG-resolved parent, children, cluster, and rank.
     #[serde(flatten)]
     pub hierarchy: NodeHierarchy,
 }
@@ -421,8 +412,6 @@ pub struct GraphEdge {
     pub to: IssueId,
 }
 
-/// Get dependency graph
-///
 /// Responds with the [`GraphData`] list envelope: `count` entries in `nodes`,
 /// plus the `edges` between them.
 ///
@@ -439,16 +428,13 @@ async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
         .get_or_try_init(|| async {
             let issues = snapshot.issues.clone();
             execute_blocking(&state, move |executor| {
-                // Build node lookup for blocked state calculation
                 let issue_map: std::collections::HashMap<IssueId, &Issue> =
                     issues.iter().map(|i| (i.id.clone(), i)).collect();
 
-                // Resolve the hierarchy with the core resolver, over the repo's type levels.
                 let issue_refs: Vec<&Issue> = issues.iter().collect();
                 let config = executor.config().captured_declarations()?.hierarchy()?;
                 let resolution = jit::graph::hierarchy::resolve_hierarchy(&issue_refs, &config)?;
 
-                // Create nodes
                 let nodes: Vec<GraphNode> = issues
                     .iter()
                     .map(|issue| GraphNode {
@@ -465,7 +451,6 @@ async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
                     })
                     .collect();
 
-                // Create edges
                 let mut edges = Vec::new();
                 for issue in &issues {
                     for dep in &issue.dependencies {
@@ -488,7 +473,6 @@ async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
     Ok(Json(graph.clone()))
 }
 
-/// Search query parameters
 #[derive(Debug, Deserialize)]
 pub struct SearchQuery {
     /// Search query string
@@ -496,7 +480,6 @@ pub struct SearchQuery {
     /// Maximum number of results (default: 50)
     #[serde(default = "default_limit")]
     limit: usize,
-    /// Case-sensitive search
     #[serde(default)]
     case_sensitive: bool,
     /// Use regex pattern matching
@@ -508,7 +491,6 @@ fn default_limit() -> usize {
     50
 }
 
-/// Search response
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SearchResponse {
     pub query: String,
@@ -621,7 +603,6 @@ async fn search_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'sta
     .await
 }
 
-/// Query parameters for standalone document access
 #[derive(Debug, Deserialize)]
 struct DocumentByPathQuery {
     path: String,
@@ -644,7 +625,6 @@ async fn get_document_by_path<S: IssueStore + RepositoryStateStore + Send + Sync
         let (bytes, commit_hash) = executor
             .documents()
             .read_path_bytes(&query.path, query.commit.as_deref())?;
-        // Convert bytes to String for the JSON response (lossy for binary files).
         let content = String::from_utf8_lossy(&bytes).into_owned();
         Ok(Json(DocumentContentResponse {
             path: query.path.clone(),
@@ -685,12 +665,9 @@ fn percent_encode_segment(segment: &str) -> String {
     utf8_percent_encode(segment, PATH_SEGMENT_ENCODE_SET).to_string()
 }
 
-/// Compute the `/api/raw/<parent-dir>/` base href for an HTML file at `html_path`.
-///
 /// Example: `docs/presentations/deck.html` → `/api/raw/docs/presentations/`
 /// The root case (`deck.html` with no parent dir) → `/api/raw/`
 fn compute_base_href(html_path: &str) -> String {
-    // Determine the parent directory portion of the path.
     let parent = match html_path.rfind('/') {
         Some(idx) => &html_path[..idx],
         None => "",
@@ -716,7 +693,6 @@ fn html_has_base_element(head_content: &str) -> bool {
     let len = lower.len();
     let mut pos = 0;
     while pos < len {
-        // Skip <!-- ... --> comment blocks.
         if lower[pos..].starts_with("<!--") {
             if let Some(end) = lower[pos + 4..].find("-->") {
                 pos += 4 + end + 3;
@@ -725,7 +701,6 @@ fn html_has_base_element(head_content: &str) -> bool {
                 break; // unclosed comment — stop scanning
             }
         }
-        // Skip <script ... </script> blocks.
         if lower[pos..].starts_with("<script") {
             if let Some(end) = lower[pos..].find("</script") {
                 pos += end + 9;
@@ -734,7 +709,6 @@ fn html_has_base_element(head_content: &str) -> bool {
                 break;
             }
         }
-        // Skip <style ... </style> blocks.
         if lower[pos..].starts_with("<style") {
             if let Some(end) = lower[pos..].find("</style") {
                 pos += end + 8;
@@ -743,7 +717,6 @@ fn html_has_base_element(head_content: &str) -> bool {
                 break;
             }
         }
-        // Check for a real <base> element.
         if lower[pos..].starts_with("<base ") || lower[pos..].starts_with("<base>") {
             return true;
         }
@@ -769,15 +742,11 @@ fn html_has_base_element(head_content: &str) -> bool {
 fn inject_base_href(html: &str, base_href: &str) -> String {
     let lower = html.to_lowercase();
 
-    // Find the opening <head> tag (case-insensitive).
     let head_open_start = lower.find("<head");
     if let Some(start) = head_open_start {
-        // Find the `>` that closes the opening tag.
         if let Some(rel_end) = lower[start..].find('>') {
-            let tag_end = start + rel_end + 1; // position just after `>`
+            let tag_end = start + rel_end + 1;
 
-            // Check if there's already a real <base> element before </head>.
-            // Use the script/style/comment-aware helper to avoid false positives.
             let head_content = if let Some(hc) = lower.find("</head") {
                 &html[..hc]
             } else {
@@ -797,7 +766,6 @@ fn inject_base_href(html: &str, base_href: &str) -> String {
         }
     }
 
-    // No <head> — try to insert after the <html> opening tag.
     let html_open_start = lower.find("<html");
     if let Some(start) = html_open_start {
         if let Some(rel_end) = lower[start..].find('>') {
@@ -811,7 +779,6 @@ fn inject_base_href(html: &str, base_href: &str) -> String {
         }
     }
 
-    // Neither <head> nor <html> found — return unchanged (defensive).
     html.to_string()
 }
 
@@ -822,13 +789,11 @@ fn inject_base_href(html: &str, base_href: &str) -> String {
 // restricting the origin otherwise.
 const CSP_HEADER: &str = "default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:;";
 
-/// Query parameters for document content
 #[derive(Debug, Deserialize)]
 struct DocumentContentQuery {
     commit: Option<String>,
 }
 
-/// Response for document content
 #[derive(Debug, Serialize)]
 struct DocumentContentResponse {
     path: String,
@@ -837,7 +802,6 @@ struct DocumentContentResponse {
     content_type: String,
 }
 
-/// Get document content
 async fn get_document_content<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path((id, path)): Path<(String, String)>,
     Query(query): Query<DocumentContentQuery>,
@@ -968,14 +932,12 @@ async fn get_raw_wildcard<S: IssueStore + RepositoryStateStore + Send + Sync + '
     Ok(raw_document_response(&path, bytes))
 }
 
-/// Response for document history
 #[derive(Debug, Serialize)]
 struct DocumentHistoryResponse {
     path: String,
     commits: Vec<CommitInfoResponse>,
 }
 
-/// Commit information
 #[derive(Debug, Serialize)]
 struct CommitInfoResponse {
     commit: String,
@@ -984,7 +946,6 @@ struct CommitInfoResponse {
     message: String,
 }
 
-/// Get document history
 async fn get_document_history<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path((id, path)): Path<(String, String)>,
     RequestState(state): RequestState<S>,
@@ -1014,14 +975,12 @@ async fn get_document_history<S: IssueStore + RepositoryStateStore + Send + Sync
     }))
 }
 
-/// List all gate definitions from the registry
 async fn list_gates<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
 ) -> Result<Json<Vec<GateDefinition>>, ApiFailure> {
     execute_blocking(&state, |executor| Ok(Json(executor.gates().list_gates()?))).await
 }
 
-/// Query parameters for gate runs
 #[derive(Debug, Deserialize)]
 struct GateRunsQuery {
     gate_key: Option<String>,
@@ -1059,7 +1018,6 @@ async fn get_gate_run<S: IssueStore + RepositoryStateStore + Send + Sync + 'stat
     .await
 }
 
-/// Response for type hierarchy
 #[derive(Debug, Serialize, Deserialize)]
 struct HierarchyResponse {
     types: std::collections::HashMap<String, u8>,
@@ -1067,7 +1025,6 @@ struct HierarchyResponse {
     icons: std::collections::HashMap<String, String>,
 }
 
-/// Get type hierarchy configuration
 async fn get_hierarchy<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
 ) -> Result<Json<HierarchyResponse>, ApiFailure> {
@@ -1088,7 +1045,6 @@ async fn get_hierarchy<S: IssueStore + RepositoryStateStore + Send + Sync + 'sta
     }))
 }
 
-/// Response for namespaces
 #[derive(Debug, Serialize, Deserialize)]
 struct NamespacesResponse {
     namespaces: std::collections::HashMap<String, NamespaceInfo>,
@@ -1100,7 +1056,6 @@ struct NamespaceInfo {
     unique: bool,
 }
 
-/// Get namespace registry from configuration
 async fn get_namespaces<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
 ) -> Result<Json<NamespacesResponse>, ApiFailure> {
@@ -1130,7 +1085,6 @@ async fn get_namespaces<S: IssueStore + RepositoryStateStore + Send + Sync + 'st
     Ok(Json(NamespacesResponse { namespaces }))
 }
 
-/// SSE stream of change events
 async fn events_stream<S: IssueStore + RepositoryStateStore>(
     State(state): State<AppState<S>>,
 ) -> impl IntoResponse {
@@ -1193,8 +1147,6 @@ mod tests {
         assert_ne!(blocking_thread, async_thread);
     }
 
-    /// A request is one command: the server serves each through a
-    /// declaration memo of its own.
     #[tokio::test]
     async fn test_request_state_serves_each_request_through_a_fresh_declaration_memo() {
         type Memo = Arc<jit::declarations::DeclarationMemo>;
@@ -1477,7 +1429,6 @@ mod tests {
         assert_eq!(expected, StatusCode::BAD_REQUEST);
     }
 
-    /// An unreadable issue index fails id resolution as a server fault, not a missing issue.
     #[tokio::test]
     async fn test_get_issue_reports_an_unreadable_index_as_a_server_error() {
         let (temp, executor) =
@@ -1623,7 +1574,6 @@ mod tests {
         assert_eq!(expected, StatusCode::NOT_FOUND);
     }
 
-    /// A stored issue that cannot be read is a server fault, not a missing issue.
     #[tokio::test]
     async fn test_get_issue_reports_an_unreadable_issue_as_a_server_error() {
         let (temp, executor) =
@@ -1874,7 +1824,6 @@ mod tests {
             },
         ));
 
-        // Create test issues
         let _id1 = executor
             .issues()
             .create_issue(
@@ -2028,7 +1977,6 @@ mod tests {
             },
         ));
 
-        // Create issues with dependencies
         let id1 = executor
             .issues()
             .create_issue(
@@ -2101,8 +2049,6 @@ mod tests {
             .assert_status(StatusCode::INTERNAL_SERVER_ERROR);
     }
 
-    /// The response body carries the `count` envelope field, and it counts
-    /// `nodes` rather than `edges` (which differ in number here).
     #[tokio::test]
     async fn test_get_graph_body_carries_node_count() {
         let executor = Arc::new(memory_executor_declaring(
@@ -2132,7 +2078,6 @@ mod tests {
         };
         let (id1, id2) = (new("Issue 1"), new("Issue 2"));
         new("Issue 3");
-        // One edge over three nodes, so a `count` of edges could not pass.
         add_reducing_edge(&executor, &id2, &id1).unwrap();
 
         let state = AppState {
@@ -2153,8 +2098,6 @@ mod tests {
         assert_eq!(body["edges"].as_array().unwrap().len(), 1);
     }
 
-    /// Every node carries the core-resolved parent, children, cluster, rank, and
-    /// type value, so the client derives none of them.
     #[tokio::test]
     async fn test_get_graph_nodes_carry_resolved_hierarchy() {
         let executor = Arc::new(memory_executor_declaring(
@@ -2229,7 +2172,6 @@ mod tests {
         assert_eq!(container_node["rank"], 1);
     }
 
-    /// A node with no `type:` label reports a null type and an orphan resolution.
     #[tokio::test]
     async fn test_get_graph_untyped_node_has_null_type() {
         let storage = InMemoryStorage::new();
@@ -2292,7 +2234,6 @@ mod tests {
                 ..MemoryDeclarations::default()
             },
         ));
-        // Search for something that doesn't exist
         let response = server.get("/search?q=nonexistent").await;
 
         if response.status_code() == StatusCode::OK {
@@ -2326,9 +2267,6 @@ mod tests {
 
     #[tokio::test]
     async fn test_search_only_searches_issue_documents() {
-        // This test verifies that search is restricted to issue documents
-        // by checking that get_issue_document_paths is called
-        // (implementation detail test - would need integration test for full verification)
         let server = test_app(memory_executor_declaring(
             InMemoryStorage::new(),
             MemoryDeclarations {
@@ -2337,7 +2275,6 @@ mod tests {
             },
         ));
         let _response = server.get("/search?q=test").await;
-        // If it doesn't panic or error, the issue-document logic is being used
     }
 
     #[tokio::test]
@@ -2386,10 +2323,8 @@ mod tests {
         let response = server.get("/config/namespaces").await;
         response.assert_status_ok();
         let data: NamespacesResponse = response.json();
-        // Should return namespaces (at least defaults)
         assert!(!data.namespaces.is_empty());
 
-        // Verify structure of namespace info
         for (_, ns_info) in data.namespaces {
             assert!(!ns_info.description.is_empty());
         }
@@ -2449,7 +2384,6 @@ unique = false
             },
         ));
         let response = server.get("/documents").await;
-        // Should fail without path parameter
         assert!(response.status_code() != StatusCode::OK);
     }
 
@@ -2463,7 +2397,6 @@ unique = false
             },
         ));
         let response = server.get("/documents?path=nonexistent.md").await;
-        // Should return 404 for file that doesn't exist
         assert_eq!(
             response.status_code(),
             status_of_error(PathReadError::NotFound(String::new()))
@@ -2474,11 +2407,9 @@ unique = false
     async fn test_get_document_by_path_success() {
         use std::fs;
 
-        // Set up a real tempdir acting as repo root with a .jit subdir.
         let (temp, executor) =
             setup_test_repo_with_config("[worktree]\nenforce_leases = \"off\"\n").unwrap();
 
-        // Write the fixture document at a subdirectory path relative to repo root.
         // Paths resolve against the explicit RepositoryLayout worktree root,
         // independently of the process working directory.
         let doc_rel = "docs/readme.md";
@@ -2489,7 +2420,6 @@ unique = false
 
         let tracker = Arc::new(ChangeTracker::new(16));
 
-        // Keep tempdir alive for the duration of the test.
         Box::leak(Box::new(temp));
 
         let state = AppState {
@@ -2501,7 +2431,6 @@ unique = false
         };
         let server = TestServer::new(create_routes(state)).unwrap();
 
-        // Use add_query_param so axum-test sends the query string correctly.
         // Embedding `?key=val` directly in the URL string causes axum-test to
         // percent-encode the `?`, which breaks route matching.
         let response = server
@@ -2509,7 +2438,6 @@ unique = false
             .add_query_param("path", doc_rel)
             .await;
 
-        // Assert 200 OK with matching content and content_type fields.
         response.assert_status_ok();
 
         let body: serde_json::Value =
@@ -2526,8 +2454,6 @@ unique = false
             "response content_type field must match infer_content_type"
         );
     }
-
-    // ── infer_content_type unit tests ────────────────────────────────────────
 
     #[test]
     fn test_infer_content_type_html() {
@@ -2565,8 +2491,6 @@ unique = false
             "application/octet-stream"
         );
     }
-
-    // ── /api/issues/:id/documents/:path/raw tests ────────────────────────────
 
     const HTML_DOC: &str = "slide.html";
 
@@ -2736,8 +2660,6 @@ unique = false
         assert!(ct.starts_with("text/html"), "expected text/html, got {ct}");
     }
 
-    /// After base-tag injection, the body gains `<base href="/api/raw/">` right
-    /// after the opening `<html>` tag (fixture has no `<head>`).
     #[tokio::test]
     async fn test_get_document_raw_html_injects_base_tag() {
         let (temp, executor) =
@@ -2749,8 +2671,6 @@ unique = false
         let response = server.get(&url).await;
         response.assert_status_ok();
         let body = response.text();
-        // fixture: `<html><body>hello</body></html>` — no <head>, so injection
-        // happens after <html> → base href is "/api/raw/" (root, no parent dir).
         assert_eq!(
             body,
             r#"<html><base href="/api/raw/"><body>hello</body></html>"#
@@ -2773,7 +2693,6 @@ unique = false
             .expect("CSP header must be present")
             .to_str()
             .unwrap();
-        // Verify the full CSP policy matches the spec-required value.
         assert_eq!(
             csp, CSP_HEADER,
             "CSP header must match the specified policy"
@@ -2833,7 +2752,6 @@ unique = false
             .add_document_reference(&id, doc_rel, None, None, None)
             .unwrap();
 
-        // Keep tempdir alive.
         Box::leak(Box::new(temp));
 
         let tracker = Arc::new(ChangeTracker::new(16));
@@ -2850,7 +2768,6 @@ unique = false
         let response = server.get(&url).await;
         response.assert_status_ok();
 
-        // Body bytes must be identical to the original binary fixture.
         let body_bytes = response.as_bytes().to_vec();
         assert_eq!(
             body_bytes, binary_fixture,
@@ -2864,8 +2781,6 @@ unique = false
             "application/octet-stream"
         );
     }
-
-    // ── /api/documents/raw?path=... tests ────────────────────────────────────
 
     #[tokio::test]
     async fn test_get_document_raw_by_path_html_returns_correct_content_type() {
@@ -2899,7 +2814,6 @@ unique = false
             .add_query_param("path", doc_rel)
             .await;
         response.assert_status_ok();
-        // Verify Content-Type.
         let ct = response
             .headers()
             .get("content-type")
@@ -2907,7 +2821,6 @@ unique = false
             .to_str()
             .unwrap();
         assert!(ct.starts_with("text/html"), "expected text/html, got {ct}");
-        // Verify CSP matches the full specified policy.
         let csp = response
             .headers()
             .get("content-security-policy")
@@ -2915,7 +2828,6 @@ unique = false
             .to_str()
             .unwrap();
         assert_eq!(csp, CSP_HEADER, "CSP header must match specified policy");
-        // Verify exact body bytes are returned unchanged.
         assert_eq!(response.text(), html_body);
     }
 
@@ -2949,7 +2861,6 @@ unique = false
                 ..MemoryDeclarations::default()
             },
         ));
-        // Repo-relative path (absolute paths are rejected as InvalidPath → 400).
         let response = server
             .get("/documents")
             .add_query_param("path", "does_not_exist.md")
@@ -2971,7 +2882,6 @@ unique = false
                 ..MemoryDeclarations::default()
             },
         ));
-        // Repo-relative path (absolute paths are rejected as InvalidPath → 400).
         let response = server
             .get("/documents/raw")
             .add_query_param("path", "does_not_exist.bin")
@@ -2994,7 +2904,6 @@ unique = false
         let dir_rel = "not-a-file";
         fs::create_dir_all(temp.path().join(dir_rel)).unwrap();
 
-        // Keep tempdir alive.
         Box::leak(Box::new(temp));
 
         let tracker = Arc::new(ChangeTracker::new(16));
@@ -3017,7 +2926,6 @@ unique = false
         );
     }
 
-    /// The standalone raw endpoint applies the same ordinary-file contract.
     #[tokio::test]
     async fn test_get_document_raw_by_path_rejects_directory() {
         use std::fs;
@@ -3050,7 +2958,6 @@ unique = false
         );
     }
 
-    /// Linked document content also rejects a directory as an unsafe path.
     #[tokio::test]
     async fn test_get_document_content_rejects_directory() {
         use jit::domain::Priority;
@@ -3081,7 +2988,6 @@ unique = false
             .issue
             .id;
 
-        // Link the directory path as a document, storing the bad reference.
         executor
             .documents()
             .add_document_reference(&id, doc_rel, None, None, None)
@@ -3108,8 +3014,6 @@ unique = false
         );
     }
 
-    /// Every surface reporting an issue's documents reports one listing: the
-    /// files in the issue's document directory, then its external references.
     #[tokio::test]
     async fn test_every_issue_surface_reports_the_same_documents() {
         use jit::declarations::{GateChecker, GateMode};
@@ -3233,8 +3137,6 @@ unique = false
         }
     }
 
-    /// Every issue document read accepts a file in the issue's document
-    /// directory that no reference names.
     #[tokio::test]
     async fn test_document_reads_serve_an_owned_document_without_a_reference() {
         use jit::domain::Priority;
@@ -3430,7 +3332,6 @@ unique = false
         assert_eq!(body["content_type"].as_str().unwrap(), "text/csv");
     }
 
-    /// Linked raw document access applies the same ordinary-file contract.
     #[tokio::test]
     async fn test_get_document_raw_rejects_directory() {
         use jit::domain::Priority;
@@ -3522,8 +3423,6 @@ unique = false
         assert_eq!(body["content_type"].as_str().unwrap(), "text/csv");
     }
 
-    // ── inject_base_href unit tests ───────────────────────────────────────────
-
     #[test]
     fn test_inject_base_href_after_head() {
         let html = "<html><head></head><body></body></html>";
@@ -3542,16 +3441,14 @@ unique = false
             result.contains(r#"<base href="/api/raw/docs/">"#),
             "base tag not found in: {result}"
         );
-        // Must be immediately after the closing > of the opening <head ...>
-        let head_close = html.find('>').unwrap() + 1; // position after <html>
-                                                      // The first > after <head is what matters
+        let head_close = html.find('>').unwrap() + 1;
         let head_tag_end = html.find("</head").unwrap();
         let head_open_end = html[..head_tag_end].rfind('>').unwrap();
         assert!(
             result[head_open_end + 1..].starts_with(r#"<base href="/api/raw/docs/">"#),
             "base tag must follow immediately after opening <head> close: {result}"
         );
-        let _ = head_close; // suppress unused warning
+        let _ = head_close;
     }
 
     #[test]
@@ -3570,14 +3467,11 @@ unique = false
     fn test_inject_base_href_skips_when_base_exists() {
         let html = r#"<html><head><base href="https://example.com/"></head><body></body></html>"#;
         let result = inject_base_href(html, "/api/raw/");
-        // Should return the original string unchanged.
         assert_eq!(result, html);
     }
 
     #[test]
     fn test_inject_base_href_injects_when_base_only_in_script() {
-        // A `<base>` string appearing inside a <script> block is NOT a real
-        // `<base>` element — injection must still happen.
         let html =
             r#"<html><head><script>var s = "<base href='x'>";</script></head><body></body></html>"#;
         let result = inject_base_href(html, "/api/raw/");
@@ -3589,7 +3483,6 @@ unique = false
 
     #[test]
     fn test_inject_base_href_injects_when_base_only_in_comment() {
-        // A `<base>` string inside an HTML comment is not a real element.
         let html = "<html><head><!-- <base href='x'> --></head><body></body></html>";
         let result = inject_base_href(html, "/api/raw/");
         assert!(
@@ -3610,18 +3503,14 @@ unique = false
 
     #[test]
     fn test_inject_base_href_returns_unchanged_for_non_html() {
-        // Plain text — no <html> or <head> element.
         let text = "Hello, world!";
         assert_eq!(inject_base_href(text, "/api/raw/"), text);
 
-        // Empty string.
         assert_eq!(inject_base_href("", "/api/raw/"), "");
     }
 
     #[test]
     fn test_inject_base_href_doctype_only_without_html_tag_unchanged() {
-        // A fragment with only a DOCTYPE declaration and comments but no
-        // <html>/<head> tags. inject_base_href must return it unchanged.
         let doctype_only = "<!DOCTYPE html><!-- comment --><p>no html element</p>";
         assert_eq!(
             inject_base_href(doctype_only, "/api/raw/"),
@@ -3632,15 +3521,12 @@ unique = false
 
     #[test]
     fn test_inject_base_href_handles_non_ascii_in_head() {
-        // The cursor must stay on UTF-8 boundaries when <head> contains
-        // non-ASCII characters.
         let html = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <title>grand and sogrand in gf2 — reproducing yuan–médard–galligan–duffy</title>\n</head>\n<body></body>\n</html>";
         let result = inject_base_href(html, "/api/raw/docs/presentations/");
         assert!(
             result.contains("<base href=\"/api/raw/docs/presentations/\">"),
             "base tag must be injected even when <head> contains non-ASCII characters"
         );
-        // Must be inserted right after <head>, not inside the title.
         let head_open_end = result.find("<head>").unwrap() + "<head>".len();
         let base_start = result.find("<base").unwrap();
         assert_eq!(
@@ -3648,8 +3534,6 @@ unique = false
             "base tag must be inserted immediately after <head>"
         );
     }
-
-    // ── GET /raw/*path integration tests ─────────────────────────────────────
 
     fn seed_worktree_file(worktree: &std::path::Path, rel_path: &str, content: &[u8]) {
         let path = worktree.join(rel_path);
@@ -3747,8 +3631,6 @@ unique = false
 
     #[tokio::test]
     async fn test_get_raw_wildcard_rejects_embedded_dotdot() {
-        // Same normalisation behaviour as the above test: `/raw/a/../b` → `/raw/b`.
-        // The file doesn't exist, so we get 404.  Any 4xx is the invariant.
         let server = test_app(memory_executor_declaring(
             InMemoryStorage::new(),
             MemoryDeclarations {
@@ -3790,11 +3672,8 @@ unique = false
         let id = link_html_document(temp.path(), &executor);
         let server = test_app(executor);
         let path = HTML_DOC;
-        // Pass a fake commit SHA; non-git storage will return 404.
         let url = format!("/issues/{}/documents/{}/raw?commit=abc1234", id, path);
         let response = server.get(&url).await;
-        // Either 404 (commit not found) is expected for non-git storage.
-        // If 200 were returned, body should contain the base tag (no skipping).
         assert!(
             response.status_code() == StatusCode::NOT_FOUND || response.status_code().is_success(),
             "expected 404 or 200, got {}",
@@ -3802,7 +3681,6 @@ unique = false
         );
     }
 
-    /// When the HTML already has a `<base>` tag, the response body is unchanged.
     #[tokio::test]
     async fn test_get_document_raw_preserves_existing_base_tag() {
         use jit::domain::Priority;
@@ -3828,7 +3706,6 @@ unique = false
             .issue
             .id;
 
-        // HTML that already has its own <base> tag.
         let original =
             r#"<html><head><base href="https://cdn.example.com/"></head><body>hi</body></html>"#;
         let doc_rel = "withbase.html";
@@ -3860,7 +3737,6 @@ unique = false
         );
     }
 
-    /// The /raw wildcard also preserves an existing <base> tag.
     #[tokio::test]
     async fn test_get_raw_wildcard_preserves_existing_base_tag() {
         let original =
@@ -3879,8 +3755,6 @@ unique = false
             "existing <base> must be preserved unchanged by wildcard handler"
         );
     }
-
-    // ── compute_base_href unit tests ──────────────────────────────────────────
 
     #[test]
     fn test_compute_base_href_nested_path() {
@@ -3919,11 +3793,9 @@ unique = false
         let (temp, executor) =
             setup_test_repo_with_config("[worktree]\nenforce_leases = \"off\"\n").unwrap();
 
-        // Create a file outside the repo that we'll try to reach via symlink.
         let outside = tempfile::NamedTempFile::new().unwrap();
         fs::write(outside.path(), b"secret outside repo").unwrap();
 
-        // Create a symlink inside the repo pointing to the outside file.
         let link_path = temp.path().join("docs").join("secret.txt");
         fs::create_dir_all(link_path.parent().unwrap()).unwrap();
         unix_fs::symlink(outside.path(), &link_path).unwrap();
@@ -3937,7 +3809,6 @@ unique = false
             shutdown: CancellationToken::new(),
         };
         let server = TestServer::new(create_routes(state)).unwrap();
-        // Keep tempdir + outside file alive.
         Box::leak(Box::new(temp));
         Box::leak(Box::new(outside));
 
@@ -3962,7 +3833,6 @@ unique = false
         let (temp, executor) =
             setup_test_repo_with_config("[worktree]\nenforce_leases = \"off\"\n").unwrap();
 
-        // File outside the repo the attacker wants to read.
         let outside = tempfile::NamedTempFile::new().unwrap();
         fs::write(outside.path(), b"secret outside repo").unwrap();
 
@@ -4017,9 +3887,6 @@ unique = false
         );
     }
 
-    /// Same invariant for the path-only `/documents/raw?path=...` handler:
-    /// if the query path resolves through a symlink to a file outside the
-    /// repo root, the storage layer must reject it with 400.
     #[tokio::test]
     async fn test_get_document_raw_by_path_rejects_symlink_escape() {
         use std::fs;
@@ -4031,7 +3898,6 @@ unique = false
         let outside = tempfile::NamedTempFile::new().unwrap();
         fs::write(outside.path(), b"secret outside repo").unwrap();
 
-        // Symlink inside the repo pointing to the outside file.
         let link_rel = "docs/escape.txt";
         let link_path = temp.path().join(link_rel);
         fs::create_dir_all(link_path.parent().unwrap()).unwrap();
