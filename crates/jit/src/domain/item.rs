@@ -145,70 +145,116 @@ impl<'a> ItemAddressIndex<'a> {
         }
     }
 
-    /// Resolve a qualified address, accepting configured aliases and issue sugar.
+    /// Whether `value` names an existing item ([`resolve_item_address`]).
     pub fn contains(
         &self,
         value: &str,
         kinds: &[ItemKind],
         local_project_name: Option<&str>,
     ) -> Result<bool, ItemError> {
-        let (scope, kind, self_id) = if value.starts_with('@') {
-            let address = parse_kind_segmented_address(value)?;
-            (
-                address.scope.bind_local(local_project_name)?,
-                Some(address.kind),
-                address.self_id,
-            )
-        } else {
-            let address = resolve_sugar_address(value, kinds)?;
-            (
-                Scope::Issue(address.issue_ref),
-                address.kind,
-                address.self_id,
-            )
-        };
-        let scope = match scope {
-            Scope::Project => Scope::Project,
-            Scope::Issue(prefix) => {
-                match self
-                    .issue_scopes
-                    .get(prefix.normalised())
-                    .map(Vec::as_slice)
-                {
-                    Some([owner]) => Scope::Issue(owner.id.short_id().parse()?),
-                    None | Some([]) => return Err(ItemError::IssueScopeNotFound { prefix }),
-                    Some(owners) => {
-                        return Err(ItemError::AmbiguousIssueScope {
-                            prefix,
-                            matches: owners
-                                .iter()
-                                .map(|owner| format!("{} | {}", owner.short_id(), owner.title))
-                                .collect(),
-                        });
-                    }
-                }
-            }
-        };
-        Ok(match kind {
-            Some(kind) => {
-                let kind = resolve_kind_alias(kinds, &kind).unwrap_or(&kind);
-                self.addresses
-                    .contains(&qualified_id(&scope, kind, &self_id))
-            }
-            None => {
-                kinds
-                    .iter()
-                    .filter(|kind| kind.kind_scope() == KindScope::Issue)
-                    .filter(|kind| {
-                        self.addresses
-                            .contains(&qualified_id(&scope, kind.name(), &self_id))
-                    })
-                    .take(2)
-                    .count()
-                    == 1
-            }
-        })
+        resolve_item_address(value, kinds, local_project_name, self).map(|found| found.is_some())
     }
+}
+
+impl ItemLookup for ItemAddressIndex<'_> {
+    fn issue_scope(&self, prefix: &IssueIdPrefix) -> Result<IssueIdPrefix, ItemError> {
+        issue_scope_of(
+            prefix,
+            self.issue_scopes
+                .get(prefix.normalised())
+                .map_or(&[], Vec::as_slice),
+        )
+    }
+
+    fn names_item(&self, address: &str) -> bool {
+        self.addresses.contains(address)
+    }
+}
+
+/// The issue scope `prefix` names among `owners`, the issues it matches: the
+/// one owner's short id, or why there is not exactly one.
+pub fn issue_scope_of(
+    prefix: &IssueIdPrefix,
+    owners: &[&Issue],
+) -> Result<IssueIdPrefix, ItemError> {
+    match owners {
+        [owner] => Ok(owner.id.short_id().parse()?),
+        [] => Err(ItemError::IssueScopeNotFound {
+            prefix: prefix.clone(),
+        }),
+        owners => Err(ItemError::AmbiguousIssueScope {
+            prefix: prefix.clone(),
+            matches: owners
+                .iter()
+                .map(|owner| format!("{} | {}", owner.short_id(), owner.title))
+                .collect(),
+        }),
+    }
+}
+
+/// The items an address can name, looked up by the key the address names: an
+/// issue scope, then the canonical addresses under it or under a project kind.
+pub trait ItemLookup {
+    /// The short id of the one issue `prefix` names.
+    fn issue_scope(&self, prefix: &IssueIdPrefix) -> Result<IssueIdPrefix, ItemError>;
+    /// Whether an item exists at canonical `address`.
+    fn names_item(&self, address: &str) -> bool;
+}
+
+/// The canonical address of the existing item `value` names, accepting
+/// configured aliases and `<short-id>/<self-id>` sugar; `None` when it names
+/// none. A sugar self-id several issue kinds' patterns match names the item
+/// when exactly one of those kinds has it in the scope.
+///
+/// This one decision serves validation and every reader that links an
+/// address; each passes a lookup bounded by what it holds.
+///
+/// # Errors
+///
+/// A malformed address, another project's scope, or an issue prefix naming
+/// no single issue.
+pub fn resolve_item_address(
+    value: &str,
+    kinds: &[ItemKind],
+    local_project_name: Option<&str>,
+    lookup: &impl ItemLookup,
+) -> Result<Option<String>, ItemError> {
+    let (scope, kind, self_id) = if value.starts_with(PROJECT_SCOPE_SENTINEL) {
+        let address = parse_kind_segmented_address(value)?;
+        (
+            address.scope.bind_local(local_project_name)?,
+            Some(address.kind),
+            address.self_id,
+        )
+    } else {
+        let address = resolve_sugar_address(value, kinds)?;
+        (
+            Scope::Issue(address.issue_ref),
+            address.kind,
+            address.self_id,
+        )
+    };
+    let scope = match scope {
+        Scope::Project => Scope::Project,
+        Scope::Issue(prefix) => Scope::Issue(lookup.issue_scope(&prefix)?),
+    };
+    Ok(match kind {
+        Some(kind) => {
+            let kind = resolve_kind_alias(kinds, &kind).unwrap_or(&kind);
+            Some(qualified_id(&scope, kind, &self_id)).filter(|address| lookup.names_item(address))
+        }
+        None => {
+            let mut named = kinds
+                .iter()
+                .filter(|kind| kind.kind_scope() == KindScope::Issue)
+                .map(|kind| qualified_id(&scope, kind.name(), &self_id))
+                .filter(|address| lookup.names_item(address));
+            match (named.next(), named.next()) {
+                (Some(only), None) => Some(only),
+                _ => None,
+            }
+        }
+    })
 }
 
 impl Extend<String> for ItemAddressIndex<'_> {
@@ -692,15 +738,6 @@ impl ItemKind {
     }
 
     /// The link-label namespaces that reference this kind by qualified id.
-    /// Whether `candidate` is a whole self-id of this kind: its id pattern
-    /// matches all of it.
-    pub fn is_self_id(&self, candidate: &str) -> bool {
-        self.id_pattern
-            .regex()
-            .find(candidate)
-            .is_some_and(|found| found.start() == 0 && found.end() == candidate.len())
-    }
-
     pub fn link_namespaces(&self) -> &[String] {
         &self.link_namespaces
     }

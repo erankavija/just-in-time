@@ -68,11 +68,17 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     /// or a source path outside the repository, is reported as an invalid
     /// argument.
     fn capture(&self) -> Result<ItemCapture> {
+        self.capture_kinds(&|_| true)
+    }
+
+    /// [`capture`](Self::capture) of the project sources of the kinds `select` admits.
+    fn capture_kinds(&self, select: &dyn Fn(&ItemKind) -> bool) -> Result<ItemCapture> {
         let layout = self.exec.require_layout()?;
         self.exec
             .captured_declarations_with(|declarations| {
                 Self::item_kinds(declarations)?
                     .iter()
+                    .filter(|kind| select(kind))
                     .filter_map(project_source)
                     .map(|source| {
                         layout
@@ -96,6 +102,18 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
                     Err(error) => error,
                 }
             })
+    }
+
+    /// The canonical addresses of project kind `kind`'s items, read from its
+    /// declared source alone.
+    pub fn project_kind_addresses(&self, kind: &str) -> Result<Vec<String>> {
+        let select = |declared: &ItemKind| declared.name() == kind;
+        let captured = self.capture_kinds(&select)?;
+        Ok(self
+            .project_items_of(&captured, &select)?
+            .into_iter()
+            .map(|item| item.qualified_id)
+            .collect())
     }
 
     /// The declared item kinds, in name order, from one capture of the
@@ -218,10 +236,23 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
 
     /// An absent source contributes no items; an unreadable one is an error.
     fn project_items(&self, captured: &ItemCapture) -> Result<Vec<AddressableItem>> {
+        self.project_items_of(captured, &|_| true)
+    }
+
+    /// [`project_items`](Self::project_items) of the kinds `select` admits,
+    /// whose sources `captured` holds.
+    fn project_items_of(
+        &self,
+        captured: &ItemCapture,
+        select: &dyn Fn(&ItemKind) -> bool,
+    ) -> Result<Vec<AddressableItem>> {
         let declarations = &captured.declarations;
         let mut sources = Vec::new();
         let mut registry_items = Vec::new();
-        for kind in Self::item_kinds(declarations)? {
+        for kind in Self::item_kinds(declarations)?
+            .into_iter()
+            .filter(|kind| select(kind))
+        {
             let Some(rel) = project_source(&kind) else {
                 continue;
             };

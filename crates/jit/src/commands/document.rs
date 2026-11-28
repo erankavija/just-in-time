@@ -1337,20 +1337,97 @@ fn commit_info_from_git(commit: crate::storage::git::FileHistoryCommit) -> Commi
     }
 }
 
+/// Reads a project kind's item addresses from its declared source.
+type ProjectAddresses<'a> = Box<dyn Fn(&str) -> Vec<String> + 'a>;
+
 /// The repository facts [`crate::document::LinkContext`] reads, over issues a
-/// caller already captured: the declared kinds, issue prefixes, and the
-/// documents each issue owns or references.
+/// caller already captured: the declared kinds, issue prefixes, the documents
+/// each issue owns or references, and the items under each scope an address
+/// names, indexed on first use.
 pub struct RepositoryLinks<'a> {
     kinds: Vec<crate::domain::item::ItemKind>,
     issues: &'a [crate::domain::Issue],
     index: crate::domain::queries::IdIndex,
     directories: std::collections::HashMap<String, IssueId>,
     referenced: std::collections::HashMap<&'a str, Vec<IssueId>>,
+    local_project: Option<String>,
+    content_format: crate::domain::ContentFormat,
+    project_addresses: ProjectAddresses<'a>,
+    /// Item addresses per scope key (an issue id or a project kind), read once.
+    items: std::cell::RefCell<std::collections::HashMap<String, std::collections::HashSet<String>>>,
+}
+
+impl RepositoryLinks<'_> {
+    /// The canonical item addresses under `key`, from `read` on first use.
+    fn items_under(
+        &self,
+        key: String,
+        read: impl FnOnce() -> Vec<String>,
+    ) -> std::cell::Ref<'_, std::collections::HashSet<String>> {
+        if !self.items.borrow().contains_key(&key) {
+            let addresses = read().into_iter().collect();
+            self.items.borrow_mut().insert(key.clone(), addresses);
+        }
+        std::cell::Ref::map(self.items.borrow(), |items| &items[&key])
+    }
+}
+
+impl crate::domain::item::ItemLookup for RepositoryLinks<'_> {
+    fn issue_scope(
+        &self,
+        prefix: &crate::domain::identity::IssueIdPrefix,
+    ) -> std::result::Result<crate::domain::identity::IssueIdPrefix, crate::domain::item::ItemError>
+    {
+        crate::domain::item::issue_scope_of(prefix, &self.index.named(self.issues, prefix))
+    }
+
+    fn names_item(&self, address: &str) -> bool {
+        use crate::domain::item::{parse_kind_segmented_address, AddressScope};
+        let Ok(parsed) = parse_kind_segmented_address(address) else {
+            return false;
+        };
+        let found = match parsed.scope {
+            AddressScope::Issue(prefix) => {
+                let [issue] = self.index.named(self.issues, &prefix)[..] else {
+                    return false;
+                };
+                self.items_under(issue.id.to_string(), || {
+                    let issue_kinds: Vec<_> = self
+                        .kinds
+                        .iter()
+                        .filter(|kind| !kind.kind_scope().is_project())
+                        .cloned()
+                        .collect();
+                    crate::document::content_parser_for(issue.content_format, self.content_format)
+                        .ok()
+                        .and_then(|parser| {
+                            crate::domain::item::index_items(issue, &issue_kinds, parser.as_ref())
+                                .ok()
+                        })
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|item| item.qualified_id)
+                        .collect()
+                })
+                .contains(address)
+            }
+            AddressScope::Project | AddressScope::NamedProject(_) => self
+                .items_under(format!("@{}", parsed.kind), || {
+                    (self.project_addresses)(&parsed.kind)
+                })
+                .contains(address),
+        };
+        found
+    }
 }
 
 impl crate::document::LinkContext for RepositoryLinks<'_> {
     fn kinds(&self) -> &[crate::domain::item::ItemKind] {
         &self.kinds
+    }
+
+    fn local_project(&self) -> Option<&str> {
+        self.local_project.as_deref()
     }
 
     fn issue(&self, prefix: &crate::domain::identity::IssueIdPrefix) -> Option<IssueId> {
@@ -1414,14 +1491,16 @@ impl<'a> RepositoryLinks<'a> {
     }
 }
 
-impl<S: IssueStore> DocumentOps<'_, S> {
+impl<'e, S: IssueStore> DocumentOps<'e, S> {
     /// The link context over `issues`, a capture the caller holds, with the
-    /// repository's current declarations.
+    /// repository's current declarations. A project kind's items are read
+    /// from its source the first time an address names that kind.
     pub fn link_context<'a>(
         &self,
         issues: &'a [crate::domain::Issue],
     ) -> Result<RepositoryLinks<'a>>
     where
+        'e: 'a,
         S: crate::storage::RepositoryStateStore,
     {
         let declarations = self.exec.captured_declarations()?;
@@ -1445,12 +1524,25 @@ impl<S: IssueStore> DocumentOps<'_, S> {
                 referenced
             },
         );
+        let exec = self.exec;
         Ok(RepositoryLinks {
             kinds: self.exec.items().kinds()?,
             issues,
             index: crate::domain::queries::IdIndex::new(issues),
             directories,
             referenced,
+            local_project: config
+                .project
+                .as_ref()
+                .and_then(|project| project.name.as_ref())
+                .map(|name| name.as_str().to_string()),
+            content_format: config.content_format(),
+            project_addresses: Box::new(move |kind| {
+                exec.items()
+                    .project_kind_addresses(kind)
+                    .unwrap_or_default()
+            }),
+            items: Default::default(),
         })
     }
 }

@@ -3017,6 +3017,7 @@ mod tests {
         let server = test_app(harness.executor);
         let label = format!("{namespace}:{address}");
         let token = format!("{address}).");
+        let dangling = address.replace("REQ-01", "REQ-99");
 
         let body: serde_json::Value = server
             .get("/resolve")
@@ -3025,6 +3026,7 @@ mod tests {
             .add_query_param("link", "mailto:a@example.org")
             .add_query_param("address", &token)
             .add_query_param("address", "@/no-such-kind/X")
+            .add_query_param("address", &dangling)
             .add_query_param("label", &label)
             .await
             .json();

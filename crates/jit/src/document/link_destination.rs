@@ -3,9 +3,9 @@
 //! repository file, an external URL, or an anchor in the same text.
 //!
 //! A markdown link destination resolves as link validation resolves it
-//! ([`resolve_link_path`]); an item address through the address grammar
-//! ([`parse_kind_segmented_address`]) with a self-id its kind's id pattern
-//! matches whole; a link label's value the same way, sugar included.
+//! ([`resolve_link_path`]); an item address, or a link label's value, as
+//! validation decides what it names ([`resolve_item_address`]), so a
+//! reference to no existing item leads nowhere.
 
 use std::path::Path;
 
@@ -15,8 +15,7 @@ use super::link_target::{classify_link_target, LinkTarget};
 use super::link_validator::{resolve_link_path, LinkType};
 use crate::domain::identity::{IssueId, IssueIdPrefix};
 use crate::domain::item::{
-    expand_sugar_address, parse_kind_segmented_address, qualified_id, resolve_kind_alias,
-    AddressScope, ItemKind, Scope, ISSUE_ADDRESS_SEGMENT, PROJECT_SCOPE_SENTINEL,
+    resolve_item_address, ItemKind, ItemLookup, ISSUE_ADDRESS_SEGMENT, PROJECT_SCOPE_SENTINEL,
 };
 
 /// Where a reference leads.
@@ -39,6 +38,8 @@ pub enum LinkDestination {
     External { href: String },
     /// A fragment of the text holding the reference.
     Anchor { fragment: String },
+    /// An address of a declared kind that names no existing item.
+    Dangling { address: String },
 }
 
 /// Where a reference is written: a document's repository path, or `None` for
@@ -49,10 +50,13 @@ pub struct LinkOrigin<'o> {
     pub issue: Option<&'o IssueId>,
 }
 
-/// The repository facts resolution reads.
-pub trait LinkContext {
+/// The repository facts resolution reads; its [`ItemLookup`] answers which
+/// items exist under the scope an address names.
+pub trait LinkContext: ItemLookup {
     /// The declared item kinds.
     fn kinds(&self) -> &[ItemKind];
+    /// This repository's project name, which a named-project address may use.
+    fn local_project(&self) -> Option<&str>;
     /// The one issue `prefix` names, if exactly one.
     fn issue(&self, prefix: &IssueIdPrefix) -> Option<IssueId>;
     /// The issues listing a document at repository path `path`.
@@ -115,27 +119,31 @@ pub fn resolve_destination(
 }
 
 /// The address that starts `token`, a run of prose beginning with `@`, and
-/// where it leads: the longest prefix that resolves, so punctuation written
-/// after an address stays outside it.
+/// where it leads: the longest prefix naming an issue or item, so punctuation
+/// written after an address stays outside it; failing that, the token without
+/// its trailing punctuation when it is a dangling address.
 pub fn resolve_address_token(
     token: &str,
     context: &impl LinkContext,
 ) -> Option<(String, LinkDestination)> {
-    let mut candidate = token;
-    loop {
-        if let Some(destination) = address_destination(candidate, context) {
-            return Some((candidate.to_string(), destination));
-        }
+    fn shorter<'t>(candidate: &&'t str) -> Option<&'t str> {
         let last = candidate.chars().next_back()?;
-        if !last.is_ascii_punctuation() || candidate.len() <= 1 {
-            return None;
-        }
-        candidate = &candidate[..candidate.len() - last.len_utf8()];
+        (last.is_ascii_punctuation() && candidate.len() > 1)
+            .then(|| &candidate[..candidate.len() - last.len_utf8()])
     }
+    std::iter::successors(Some(token), shorter)
+        .find_map(|candidate| match address_destination(candidate, context)? {
+            LinkDestination::Dangling { .. } => None,
+            found => Some((candidate.to_string(), found)),
+        })
+        .or_else(|| {
+            let trimmed = token.trim_end_matches(|c: char| c.is_ascii_punctuation());
+            address_destination(trimmed, context).map(|found| (trimmed.to_string(), found))
+        })
 }
 
-/// Where a label leads: its value, when its namespace is a link namespace of
-/// a declared kind and the value is an address or `<short-id>/<self-id>` sugar.
+/// Where a label leads: its value's item, when its namespace is a link
+/// namespace of a declared kind and the value names an existing item.
 pub fn resolve_label(label: &str, context: &impl LinkContext) -> Option<LinkDestination> {
     let (namespace, value) = label.split_once(':')?;
     let kinds = context.kinds();
@@ -145,14 +153,11 @@ pub fn resolve_label(label: &str, context: &impl LinkContext) -> Option<LinkDest
     {
         return None;
     }
-    if value.starts_with(PROJECT_SCOPE_SENTINEL) {
-        return address_destination(value, context);
-    }
-    let address = expand_sugar_address(value, kinds).ok()?;
-    item_destination(address.scope, &address.kind, &address.self_id, context)
+    item_destination(value, context)
 }
 
-/// Where a whole address leads.
+/// Where a whole address leads: `@/issue/<short-id>` to the issue, any other
+/// to the existing item it names.
 fn address_destination(address: &str, context: &impl LinkContext) -> Option<LinkDestination> {
     let issue_form = format!("{PROJECT_SCOPE_SENTINEL}/{ISSUE_ADDRESS_SEGMENT}/");
     if let Some(prefix) = address.strip_prefix(&issue_form) {
@@ -162,37 +167,25 @@ fn address_destination(address: &str, context: &impl LinkContext) -> Option<Link
                 .map(|id| LinkDestination::Issue { id });
         }
     }
-    let parsed = parse_kind_segmented_address(address).ok()?;
-    item_destination(parsed.scope, &parsed.kind, &parsed.self_id, context)
+    item_destination(address, context)
 }
 
-/// The item a parsed address names, under its canonical kind and issue
-/// scope; `None` unless the self-id is a whole id of the kind.
-fn item_destination(
-    scope: AddressScope,
-    kind: &str,
-    self_id: &str,
-    context: &impl LinkContext,
-) -> Option<LinkDestination> {
-    let kind = resolve_kind_alias(context.kinds(), kind)?;
-    let declared = context
-        .kinds()
-        .iter()
-        .find(|declared| declared.name() == kind)?;
-    if !declared.is_self_id(self_id) {
-        return None;
+/// The existing item `value` names, under its canonical address; dangling
+/// when `value` is a well-formed address of a declared kind naming none.
+fn item_destination(value: &str, context: &impl LinkContext) -> Option<LinkDestination> {
+    use crate::domain::item::{parse_kind_segmented_address, resolve_kind_alias};
+    match resolve_item_address(value, context.kinds(), context.local_project(), context) {
+        Ok(Some(address)) => Some(LinkDestination::Item { address }),
+        Ok(None) => {
+            let declared = parse_kind_segmented_address(value).map_or(true, |parsed| {
+                resolve_kind_alias(context.kinds(), &parsed.kind).is_some()
+            });
+            declared.then(|| LinkDestination::Dangling {
+                address: value.to_string(),
+            })
+        }
+        Err(_) => None,
     }
-    let address = match scope {
-        AddressScope::Project => qualified_id(&Scope::Project, kind, self_id),
-        AddressScope::NamedProject(name) => {
-            format!("{PROJECT_SCOPE_SENTINEL}{name}/{kind}/{self_id}")
-        }
-        AddressScope::Issue(prefix) => {
-            let owner = context.issue(&prefix)?;
-            qualified_id(&Scope::Issue(owner.short_id().parse().ok()?), kind, self_id)
-        }
-    };
-    Some(LinkDestination::Item { address })
 }
 
 #[cfg(test)]
@@ -200,11 +193,13 @@ mod tests {
     use super::*;
     use crate::test_utils::issue_id;
 
-    /// Two issues, each owning a `docs/<short-id>/` directory, and one issue
-    /// kind, `choice` (alias `ch`, id `CH-<n>`, linked through `picks`).
+    /// Two issues, each owning a `docs/<short-id>/` directory; one issue
+    /// kind, `choice` (alias `ch`, id `CH-<n>`, linked through `picks`); and
+    /// one item, `CH-1` of the first issue.
     struct Fixture {
         kinds: Vec<ItemKind>,
         issues: Vec<IssueId>,
+        items: Vec<String>,
     }
 
     impl Fixture {
@@ -219,9 +214,11 @@ mod tests {
                 source_of_truth: Some(crate::config::SourceOfTruth::MarkdownFirst),
                 aliases: Some(vec!["ch".to_string()]),
             };
+            let issues = vec![issue_id(1), issue_id(2)];
             Self {
                 kinds: vec![ItemKind::from_config("choice", &config).unwrap()],
-                issues: vec![issue_id(1), issue_id(2)],
+                items: vec![format!("@/issue/{}/choice/CH-1", issues[0].short_id())],
+                issues,
             }
         }
 
@@ -230,9 +227,30 @@ mod tests {
         }
     }
 
+    impl ItemLookup for Fixture {
+        fn issue_scope(
+            &self,
+            prefix: &IssueIdPrefix,
+        ) -> Result<IssueIdPrefix, crate::domain::item::ItemError> {
+            self.issue(prefix)
+                .map(|id| id.short_id().parse().unwrap())
+                .ok_or(crate::domain::item::ItemError::IssueScopeNotFound {
+                    prefix: prefix.clone(),
+                })
+        }
+
+        fn names_item(&self, address: &str) -> bool {
+            self.items.iter().any(|item| item == address)
+        }
+    }
+
     impl LinkContext for Fixture {
         fn kinds(&self) -> &[ItemKind] {
             &self.kinds
+        }
+
+        fn local_project(&self) -> Option<&str> {
+            None
         }
 
         fn issue(&self, prefix: &IssueIdPrefix) -> Option<IssueId> {
@@ -332,17 +350,22 @@ mod tests {
                 }
             ))
         );
-        for unresolved in [
-            "@/no-such-kind/CH-1".to_string(),
-            format!("@/issue/{short}/ch/CH-x"),
-            "@".to_string(),
-        ] {
+        assert_eq!(
+            resolve_address_token(&format!("@/issue/{short}/ch/CH-2."), &f),
+            Some((
+                format!("@/issue/{short}/ch/CH-2"),
+                LinkDestination::Dangling {
+                    address: format!("@/issue/{short}/ch/CH-2")
+                }
+            ))
+        );
+        for unresolved in ["@/no-such-kind/CH-1".to_string(), "@".to_string()] {
             assert_eq!(resolve_address_token(&unresolved, &f), None, "{unresolved}");
         }
     }
 
     #[test]
-    fn test_resolve_label_links_link_namespace_addresses_and_sugar_only() {
+    fn test_resolve_label_links_link_namespace_values_naming_an_existing_item() {
         let f = Fixture::new();
         let short = f.issues[0].short_id();
         let address = format!("@/issue/{short}/choice/CH-1");
@@ -357,5 +380,11 @@ mod tests {
         }
         assert_eq!(resolve_label(&format!("other:{address}"), &f), None);
         assert_eq!(resolve_label("picks:CH-1", &f), None);
+        assert_eq!(
+            resolve_label(&format!("picks:{short}/CH-2"), &f),
+            Some(LinkDestination::Dangling {
+                address: format!("{short}/CH-2")
+            })
+        );
     }
 }
