@@ -1,8 +1,6 @@
 //! Label validation and parsing for issue categorization and hierarchy.
-//!
 //! Labels follow a strict `namespace:value` format to enable deterministic
-//! querying and AI-friendly semantics. This module provides validation,
-//! parsing, and error handling with helpful suggestions.
+//! querying and AI-friendly semantics.
 
 use anyhow::{anyhow, Result};
 use regex::Regex;
@@ -26,10 +24,8 @@ use std::sync::OnceLock;
 ///   separator.
 static LABEL_REGEX: OnceLock<Regex> = OnceLock::new();
 
-/// Namespace grammar shared by [`label_regex`] and [`validate_label_pattern`].
 const NAMESPACE_PATTERN: &str = "[a-z][a-z0-9-]*";
 
-/// Value grammar shared by [`label_regex`] and [`validate_label_value`].
 const VALUE_PATTERN: &str =
     r"(?:[a-zA-Z0-9][a-zA-Z0-9._/-]*|@(?:[a-z][a-z0-9-]*)?(?:/[a-zA-Z0-9._-]+){2,})";
 
@@ -47,7 +43,6 @@ pub(crate) fn label_regex() -> &'static Regex {
     })
 }
 
-/// Validate a label format
 ///
 /// Returns an error if the label doesn't match the expected format,
 /// naming the violated format rule.
@@ -97,6 +92,7 @@ pub fn validate_label_pattern(pattern: &str) -> Result<()> {
     })
 }
 
+/// Parse a label into namespace and value components
 pub fn parse_label(label: &str) -> Result<(String, String)> {
     validate_label(label)?;
 
@@ -132,14 +128,12 @@ pub fn validate_label_value(value: &str) -> Result<()> {
     .into())
 }
 
-/// The namespace used for the issue type label.
 ///
 /// Type labels have the form `type:<value>` (e.g. `type:task`, `type:epic`).
 /// Use this const — not a raw `"type:"` string — anywhere the type namespace is
 /// referenced so the encoding is centralized in a single place.
 pub const TYPE_NAMESPACE: &str = "type";
 
-/// Build the `type:*` label for a type value.
 ///
 /// This is the ONE constructor that owns the `type:` label encoding on the
 /// write side — the inverse of [`type_value_of`]. Build type labels with this
@@ -156,9 +150,6 @@ pub fn type_label(value: &str) -> String {
 /// type-label helpers build on it. Returns `None` when `label` is not a valid
 /// `type:*` label (wrong namespace, missing value, or invalid format).
 ///
-/// Internally delegates to [`parse_label`] for format validation and namespace
-/// identification; `split_once` is used only to borrow the value portion of the
-/// original string without allocating.
 pub fn type_value_of(label: &str) -> Option<&str> {
     let (ns, _) = parse_label(label).ok()?;
     (ns == TYPE_NAMESPACE)
@@ -170,29 +161,22 @@ pub fn is_type_label(label: &str) -> bool {
     type_value_of(label).is_some()
 }
 
-/// Extract the value of the first `type:*` label from a label list.
-///
 /// Returns a reference to the value part (after the colon) of the first
 /// `type:*` label found in `labels`, or `None` when no type label is present.
-/// Presence checks become `.is_some()`.
 ///
-/// Built on [`type_value_of`] — the single encoding primitive.
 pub fn type_label_value(labels: &[String]) -> Option<&str> {
     labels.iter().find_map(|l| type_value_of(l))
 }
 
 /// Iterate over the values of ALL `type:*` labels in a label list.
-///
 /// Each yielded `&str` is the value portion of one `type:*` label. The
 /// per-issue invariant is a single `type:*` label, but this iterator handles
 /// the general case (e.g. exclusion checks over a heterogeneous set of issues).
 ///
-/// Built on [`type_value_of`] — the single encoding primitive.
 pub fn type_label_values(labels: &[String]) -> impl Iterator<Item = &str> {
     labels.iter().filter_map(|l| type_value_of(l))
 }
 
-/// Check if a pattern matches any label in a collection
 ///
 /// Supports:
 /// - Exact match: `"epic:auth"` matches only `"epic:auth"`
@@ -427,7 +411,7 @@ mod tests {
 
     #[test]
     fn test_is_type_label_false_for_invalid_labels() {
-        assert!(!is_type_label("type:")); // missing value
+        assert!(!is_type_label("type:"));
         assert!(!is_type_label("notacolon"));
         assert!(!is_type_label(""));
     }
