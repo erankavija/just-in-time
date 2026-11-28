@@ -161,3 +161,6 @@
 @media (pointer: coarse) { .feed .filters :is(select, input, button), .feed .types > summary, .feed .older { min-height: 36px; }
   .feed .types > summary { display: flex; align-items: center; } }
 @media (max-width: 899.98px) { .frow { grid-template-columns: auto auto minmax(0, 1fr); } .frow .sid { grid-column: 3; } .frow .title { grid-column: 1 / -1; } .frow .fsub { grid-column: 1 / -1; } }
+/* A Mermaid diagram scales down to its column. */
+.md .mermaid { margin: var(--space-8) 0; overflow-x: auto; }
+.md .mermaid svg { max-width: 100%; height: auto; }

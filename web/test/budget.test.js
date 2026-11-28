@@ -1,10 +1,14 @@
 // The UI's size bounds, checked against the sources and the production build
 // in dist/ (run `npm run build` first). Packages listed under `onDemand` in
-// package.json load only on a page that needs them: together they count against
-// their own bound instead of the runtime dependencies and shipped bytes.
+// package.json load only on a page that needs them, so they count against a
+// bound per page instead of the runtime dependencies and shipped bytes: what a
+// page downloads for one renderer is its eager part (the static import closure
+// of the module the import map names, with the renderer's style sheets and
+// fonts) plus, at most, one chunk it imports dynamically (a diagram type or a
+// layout) and everything that chunk reaches.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
@@ -14,7 +18,7 @@ const BUDGET = {
   shellLines: 160,
   sharedModuleLines: 160,
   shippedGzipBytes: 60_000,
-  onDemandGzipBytes: 400_000,
+  onDemandPageGzipBytes: 400_000,
 };
 
 const root = join(import.meta.dirname, '..');
@@ -80,8 +84,46 @@ test('test_budget_shipped_bytes_stay_within_the_bound', () => {
   assert.ok(bytes <= BUDGET.shippedGzipBytes, String(bytes));
 });
 
-test('test_budget_on_demand_renderers_stay_within_their_own_bound', () => {
-  const parts = onDemandDirs.flatMap(files);
-  const bytes = gzipBytes(parts);
-  assert.ok(parts.length > 0 && bytes <= BUDGET.onDemandGzipBytes, String(bytes));
+/** The relative static and dynamic imports of a built module, as paths. @param {string} file */
+function imports(file) {
+  const text = readFileSync(file, 'utf8');
+  const resolve = (/** @type {RegExpMatchArray} */ m) => join(dirname(file), m[1]);
+  return {
+    eager: [...text.matchAll(/(?:from|import)\s*"(\.\/[^"]+)"/g)].map(resolve),
+    lazy: [...text.matchAll(/import\(\s*"(\.\/[^"]+)"\s*\)/g)].map(resolve),
+  };
+}
+
+/** `seen` grown by what `file` reaches: its static imports, and its dynamic ones too when `lazy`. */
+function reach(/** @type {string} */ file, /** @type {Set<string>} */ seen, lazy = false) {
+  if (seen.has(file)) return seen;
+  seen.add(file);
+  const { eager, lazy: later } = imports(file);
+  for (const next of lazy ? [...eager, ...later] : eager) reach(next, seen, lazy);
+  return seen;
+}
+
+/** Per on-demand renderer: its eager bytes, and its largest page with the chunk that page adds. */
+function onDemandPages() {
+  const map = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(readFileSync(join(dist, 'index.html'), 'utf8'))?.[1] ?? '{}');
+  return onDemand.map((/** @type {string} */ name) => {
+    const dir = join(dist, name);
+    const entry = join(dist, map.imports[name]);
+    const assets = files(dir).filter((f) => !f.endsWith('.js'));
+    const eager = reach(entry, new Set(assets));
+    const chunks = [...new Set([...eager].filter((f) => f.endsWith('.js')).flatMap((f) => imports(f).lazy))];
+    const pages = chunks.map((chunk) => ({ chunk: relative(dir, chunk), bytes: gzipBytes([...reach(chunk, new Set(eager), true)]) }));
+    const largest = pages.reduce((a, b) => (b.bytes > a.bytes ? b : a), { chunk: '(none)', bytes: gzipBytes([...eager]) });
+    return { name, eagerBytes: gzipBytes([...eager]), chunks: chunks.length, largest };
+  });
+}
+
+test('test_budget_every_on_demand_page_stays_within_the_page_bound', (t) => {
+  const renderers = onDemandPages();
+  for (const r of renderers) {
+    t.diagnostic(`${r.name}: eager ${r.eagerBytes} B, ${r.chunks} chunks, largest page ${r.largest.bytes} B with ${r.largest.chunk}`);
+  }
+  assert.equal(renderers.length, onDemand.length);
+  for (const r of renderers)
+    assert.ok(r.largest.bytes <= BUDGET.onDemandPageGzipBytes, `${r.name}: ${r.largest.bytes} B with ${r.largest.chunk}`);
 });

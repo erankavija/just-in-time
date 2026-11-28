@@ -31,6 +31,30 @@ Item addresses in descriptions and documents (`@/<kind>/<self-id>`, as in the
 and labels in a kind's link namespaces link to the item they name. An address
 that names no existing item shows muted, with a tooltip, rather than as a link.
 
+## Diagrams
+
+A fenced code block tagged `mermaid` in a description or a markdown document
+renders as a [Mermaid](https://mermaid.js.org/) diagram, in Mermaid's light or
+dark theme to match the page; a [repository theme](#theming) does not recolour
+diagrams. The renderer loads only on a page that shows a diagram. Diagram text displays
+as plain text, and click actions in a diagram do nothing. A diagram that does
+not parse shows its source under the parse error.
+
+````markdown
+```mermaid
+flowchart LR
+  plan --> build --> ship
+```
+````
+
+The UI leaves out the parts of Mermaid that would make a page download more
+than its size budget:
+
+| Left out | What a diagram that uses it shows |
+|----------|-----------------------------------|
+| Architecture diagrams (`architecture-beta`) | Its source, under a notice that the diagram type is not included |
+| ELK layouts (`layout: elk` and the `elk.*` algorithms) | The diagram, laid out with Mermaid's default dagre layout |
+
 The **⋯** menu holds the light and dark theme choice, which follows the system
 until you pick one, and **Refresh**, which reloads what the views show.
 

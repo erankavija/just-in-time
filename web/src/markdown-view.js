@@ -11,6 +11,7 @@ import { slugify } from '../shared/documents.js';
 import { hasMath, parseMarkdown, references } from '../shared/markdown.js';
 import { DestinationLink, LinkContext } from './go.js';
 import { loaded, useLoad } from './load.js';
+import { MermaidDiagram } from './mermaid-view.js';
 
 const html = htm.bind(h);
 
@@ -100,7 +101,7 @@ function block(b) {
     case 'heading':
       return h(`h${Math.min(b.level + 3, 6)}`, { id: slugify(b.spans.map((x) => x.text).join('')) }, inline(b.spans));
     case 'code':
-      return html`<pre><code>${b.text}</code></pre>`;
+      return b.lang === 'mermaid' ? h(MermaidDiagram, { source: b.text }) : html`<pre><code>${b.text}</code></pre>`;
     case 'rule':
       return html`<hr />`;
     case 'quote':

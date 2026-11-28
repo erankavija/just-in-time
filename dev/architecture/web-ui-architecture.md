@@ -46,5 +46,8 @@ contrast below WCAG thresholds, and on a token the adopter guide does not list.
 ## Budget
 
 `web/test/budget.test.js` bounds the runtime dependencies, the lines per module,
-and the gzip size of the shipped bundle and of the renderers loaded on demand
-(KaTeX); the npm-ci gate and the CI web job run it after the build.
+the gzip size of the shipped bundle, and, per renderer loaded on demand (KaTeX,
+Mermaid), what one page downloads: the renderer's static import closure plus
+its largest dynamically imported chunk. The build leaves out the Mermaid parts
+that would exceed that bound, and fails when one of those exclusions stops
+applying. The npm-ci gate and the CI web job run the test after the build.

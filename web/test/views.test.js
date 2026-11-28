@@ -325,3 +325,16 @@ test('test_FeedFilters_offers_reset_exactly_when_a_filter_or_the_depth_differs_a
     assert.equal(writeParams({ ...params, ...feedReset() }), '?view=feed', query);
   }
 });
+
+test('test_Markdown_shows_a_mermaid_diagrams_source_until_mermaid_has_drawn_it', async () => {
+  const { Markdown } = await import('../src/markdown-view.js');
+  const html = renderToString(h(Markdown, { source: '```mermaid\ngraph TD; A-->B\n```' }));
+  assert.ok(html.includes('<div class="mermaid-source"><pre><code>graph TD; A-->B</code></pre></div>'), html);
+});
+
+test('test_failureNotice_names_an_undetected_diagram_type_apart_from_a_parse_error', async () => {
+  const { failureNotice } = await import('../src/mermaid-view.js');
+  const unknown = Object.assign(new Error('No diagram type detected'), { name: 'UnknownDiagramError' });
+  assert.match(failureNotice(unknown), /type is not included/);
+  assert.match(failureNotice(new Error('Parse error on line 2')), /did not render: Parse error on line 2/);
+});

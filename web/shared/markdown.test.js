@@ -105,3 +105,9 @@ test('test_parseInline_parses_code_and_emphasis_inside_link_text', () => {
   );
   assert.equal(parseInline('[mail](mailto:a@example.org)')[0].type, 'link');
 });
+
+test('test_parseMarkdown_keeps_a_fenced_blocks_language', () => {
+  const [mermaid, plain] = parseMarkdown('```Mermaid title\ngraph TD; A-->B\n```\n\n```\nx\n```');
+  assert.deepEqual(mermaid, { type: 'code', lang: 'mermaid', text: 'graph TD; A-->B' });
+  assert.deepEqual(plain, { type: 'code', lang: '', text: 'x' });
+});

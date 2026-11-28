@@ -13,10 +13,12 @@
   "dependencies": {
     "htm": "3.1.1",
     "katex": "0.18.11",
+    "mermaid": "12.3.0",
     "preact": "11.2.0"
   },
   "onDemand": [
-    "katex"
+    "katex",
+    "mermaid"
   ],
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

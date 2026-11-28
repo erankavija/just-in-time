@@ -18,7 +18,7 @@
  */
 /**
  * @typedef {{type: 'heading', level: number, spans: Span[]} | {type: 'paragraph', spans: Span[]}
- *   | {type: 'quote', spans: Span[]} | {type: 'code', text: string} | {type: 'rule'}
+ *   | {type: 'quote', spans: Span[]} | {type: 'code', text: string, lang: string} | {type: 'rule'}
  *   | {type: 'list', ordered: boolean, items: {depth: number, spans: Span[]}[]}
  *   | {type: 'table', head: Span[][], rows: Span[][][]}} Block
  */
@@ -92,8 +92,9 @@ export function parseMarkdown(source) {
       i++;
       blocks.push({ type: 'paragraph', spans: parseInline(lines.slice(start, i).join('\n')) });
     } else if (fence) {
+      const lang = line.trim().slice(fence[1].length).trim().split(/\s/)[0].toLowerCase();
       i++;
-      blocks.push({ type: 'code', text: take((l) => !l.trim().startsWith(fence[1])).join('\n') });
+      blocks.push({ type: 'code', lang, text: take((l) => !l.trim().startsWith(fence[1])).join('\n') });
       i++;
     } else if (heading) {
       blocks.push({ type: 'heading', level: heading[1].length, spans: parseInline(heading[2]) });
