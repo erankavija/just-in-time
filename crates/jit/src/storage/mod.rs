@@ -1,8 +1,4 @@
 //! Storage read interfaces and the repository-state publication boundary.
-//!
-//! [`IssueStore`] exposes typed reads plus lock/session lifecycle controls shared
-//! by file-backed and in-memory backends. Repository-owned publication goes only
-//! through [`RepositoryStateStore`] capture/apply sessions.
 
 use crate::domain::identity::{IssueId, IssueIdPrefix};
 use crate::domain::{Event, Issue};

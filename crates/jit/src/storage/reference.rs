@@ -1,36 +1,7 @@
-//! Projection of the on-disk record layout into a committed markdown reference.
-//!
 //! Storage facts an adopter has to know are defined in code, not in prose:
 //! identifier shapes, the event log, and issue, gate-run and verdict records. [`render_reference_markdown`] projects them into
 //! that page, so it is generated from the definitions the binary writes with
 //! (`@/inv/single-source-prose`).
-//!
-//! Every claim on the page is derived rather than restated:
-//!
-//! - The identifier widths come from the constants that enforce them:
-//!   [`SHORT_ID_LENGTH`], the width [`Issue::short_id`](crate::domain::Issue::short_id)
-//!   truncates to, and [`IssueIdPrefix::MIN_ID_PREFIX_LENGTH`], the minimum
-//!   [`IssueIdPrefix`] accepts.
-//! - The event-log sample lines are [`EventTag::sample`] records encoded by
-//!   [`serialize_event`] with the newline terminator the finalizer's positioned
-//!   append adds to each line (`compose_events`). The tag vocabulary is NOT restated here: it is the event
-//!   catalog's own projection ([`crate::domain::event_catalog::event_catalog`]), which this page
-//!   links to.
-//! - The gate-run path comes from
-//!   [`VirtualPath::gate_run_record`](crate::repository_state::VirtualPath::gate_run_record),
-//!   shared by the repository-state finalizer and storage readers; the record's
-//!   example is a [`GateRunResult`] encoded by [`serialize_gate_run`]; each field's presence when unset is
-//!   read off that encoding, and rendering fails unless the schema derived from
-//!   the record requires exactly its `always` fields on load.
-//! - Verdict paths come from their `VirtualPath`
-//!   constructors, and their examples use the same serializers as their
-//!   finalizers. Their field rows are checked against schemas derived from their
-//!   record types and their serialized keys.
-//! - [`GateRunField`] names the record's fields. Conformance tests hold it against
-//!   the property list schemars derives from [`GateRunResult`] itself and against
-//!   the serialized record, so a field added to the record fails the suite until
-//!   the page documents it, and a golden test asserts the committed page equals
-//!   the projection.
 
 use crate::declarations::GateStage;
 use crate::domain::event_catalog::EventTag;
@@ -49,7 +20,6 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 pub(crate) mod test_support {
-    /// Repo-relative path of the committed reference this module projects.
     pub const REFERENCE_PATH: &str = "docs/reference/storage-records.md";
 
     /// The command that renders [`REFERENCE_PATH`] from these definitions, named in
@@ -309,11 +279,8 @@ fn record_field_rows(fields: &[RecordField]) -> String {
 /// tracks the record's serde attributes instead of mirroring them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Presence {
-    /// The field always carries a value.
     Always,
-    /// The key is written with a `null` value when the field is unset.
     NullWhenUnset,
-    /// The key is left out of the object entirely when the field is unset.
     OmittedWhenUnset,
 }
 

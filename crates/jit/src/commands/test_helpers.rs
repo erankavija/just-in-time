@@ -1,6 +1,4 @@
 //! Test helper functions for command tests.
-//!
-//! Provides reusable setup functions to eliminate duplication across test modules.
 
 pub use super::dependency::DependenciesAddResult;
 use crate::commands::CommandExecutor;

@@ -1,41 +1,5 @@
 //! Built-in DEFAULT rule set: the fixed default validation rules.
-//!
-//! `.jit/rules.toml` declares the operative issue/label ruleset.
-//! This module produces the FIXED default rule set that `jit init` serializes
-//! into that file, that the captured declaration parse builds IN MEMORY when
-//! no `rules.toml` exists yet (no disk write on the read path),
-//! and that [`reconcile_default_rules_with_config`] reconciles a scaffolded
-//! file's default rules against the current registry at load — so a default
-//! rule's assertion and the family's membership follow `config.toml`. Schema
-//! files expose generated schemas to external consumers.
-//!
-//! Default rule membership and schema assertions come from the namespace
-//! registry and declared type hierarchy. The label-format rule is always
-//! present; the registry and hierarchy rules depend on their declarations.
-//!
-//! # Default rule contract
-//!
-//! [`default_ruleset`] emits EXACTLY, each carrying `origin = "default"` (a rule
-//! `name` is a colon-free slug; `:` stays reserved for the label
-//! `namespace:value` separator):
-//!
-//! 1. `label-format` — `severity = error`, `enforce = true`, ALWAYS. The
-//!    canonical `namespace:value` whole-label format; blocks the write and fails
-//!    `jit validate`.
-//! 2. `namespace-registry` — `severity = error`, `enforce = false`, when
-//!    the namespace registry is NON-EMPTY. An unknown namespace fails
-//!    `jit validate` but never blocks a write.
-//! 3. `type-hierarchy-known` — `severity = error`, `enforce = false`, when the
-//!    declared type hierarchy is NON-EMPTY. A `type:<value>` outside the
-//!    configured hierarchy fails `jit validate` but never blocks a write.
-//! 4. `namespace-unique-<ns>` — `severity = error`, `enforce = true`, per
-//!    UNIQUE namespace (sorted). At most one label per unique namespace; blocks
-//!    the write and fails `jit validate`.
-//!
-//! Every member is therefore derived from a declaration: a repository whose
-//! `config.toml` declares neither `[namespaces]` nor `[type_hierarchy]` receives
-//! the label grammar alone.
-//!
+
 use crate::declarations::rules::{
     Assertion, Rule, RuleConfigError, RuleScope, RuleSet, SchemaSource, Selector, Severity,
     DEFAULT_ORIGIN,
@@ -65,8 +29,31 @@ const CANONICAL_LABEL_REGEX: &str = r"^[a-z][a-z0-9-]*:(?:[a-zA-Z0-9][a-zA-Z0-9.
 /// `namespace:value` separator). They are serialized into `rules.toml` under
 /// those names and are user-editable there.
 ///
-/// See the module docs for the EXACT emitted contract. This is a pure function of
+/// This is a pure function of
 /// its input: no I/O, deterministic, and total.
+///
+/// # Default rule contract
+///
+/// [`default_ruleset`] emits EXACTLY, each carrying `origin = "default"` (a rule
+/// `name` is a colon-free slug; `:` stays reserved for the label
+/// `namespace:value` separator):
+///
+/// 1. `label-format` — `severity = error`, `enforce = true`, ALWAYS. The
+///    canonical `namespace:value` whole-label format; blocks the write and fails
+///    `jit validate`.
+/// 2. `namespace-registry` — `severity = error`, `enforce = false`, when
+///    the namespace registry is NON-EMPTY. An unknown namespace fails
+///    `jit validate` but never blocks a write.
+/// 3. `type-hierarchy-known` — `severity = error`, `enforce = false`, when the
+///    declared type hierarchy is NON-EMPTY. A `type:<value>` outside the
+///    configured hierarchy fails `jit validate` but never blocks a write.
+/// 4. `namespace-unique-<ns>` — `severity = error`, `enforce = true`, per
+///    UNIQUE namespace (sorted). At most one label per unique namespace; blocks
+///    the write and fails `jit validate`.
+///
+/// Every member is therefore derived from a declaration: a repository whose
+/// `config.toml` declares neither `[namespaces]` nor `[type_hierarchy]` receives
+/// the label grammar alone.
 pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
     let mut rules: Vec<Rule> = Vec::new();
 
