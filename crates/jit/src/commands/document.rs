@@ -1730,7 +1730,7 @@ mod tests {
         let address_of = |scope: &IssueId| {
             items
                 .iter()
-                .find(|item| item.scope == scope.short_id().to_string())
+                .find(|item| item.scope == scope.short_id())
                 .unwrap()
                 .clone()
         };
