@@ -18,15 +18,15 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "dad53e67-8819-4ce7-89c2-71e34f1e76f7",
+      "run_id": "4daf4679-4458-4a4c-a64a-54e11e9750ab",
       "status": "passed",
-      "updated_at": "2026-11-28T16:06:41.927974965Z",
+      "updated_at": "2026-11-28T16:16:43.102992803Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "ab7de44b-fdf4-4b90-84f5-9f9b5b4adbc8",
+      "run_id": "38a7e7a6-0216-4309-9a2e-28c54bee6cdf",
       "status": "failed",
-      "updated_at": "2026-11-28T16:13:10.591235801Z",
+      "updated_at": "2026-11-28T16:23:20.617996736Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
@@ -36,21 +36,21 @@
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "a1d2e99c-4ce1-4cac-8ce8-608af2543505",
+      "run_id": "65a47c25-c525-4077-887e-16d746276b81",
       "status": "passed",
-      "updated_at": "2026-11-28T16:05:04.715509069Z",
+      "updated_at": "2026-11-28T16:16:06.753112068Z",
       "updated_by": "auto:executor"
     },
     "jit-validate": {
-      "run_id": "73732270-28b2-4f52-bffa-f086c624b018",
+      "run_id": "bf3e75b2-d5c1-4034-96a7-b5735cd81e07",
       "status": "passed",
-      "updated_at": "2026-11-28T16:05:03.327957987Z",
+      "updated_at": "2026-11-28T16:16:05.518318099Z",
       "updated_by": "auto:executor"
     },
     "npm-ci": {
-      "run_id": "a67efa14-c0ac-4901-825c-a829c0410e7e",
+      "run_id": "0f848fcb-ebd6-4b0e-9fe2-b5c3694bcb1e",
       "status": "passed",
-      "updated_at": "2026-11-28T16:05:09.583373824Z",
+      "updated_at": "2026-11-28T16:16:11.554661009Z",
       "updated_by": "auto:executor"
     },
     "security-review": {
@@ -69,5 +69,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Replace the React web UI with the Preact web UI",
-  "updated_at": "2026-11-28T16:14:46.959883354Z"
+  "updated_at": "2026-11-28T16:23:20.617996736Z"
 }

@@ -1,0 +1,47 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "d69aa3dcb5077aa8a414d107d9bf296f65939f2b",
+  "completed_at": "2026-11-28T16:23:20.610682665Z",
+  "duration_ms": 397359,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "web/src/feed-view.js",
+        "id": "F1",
+        "line": 75,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Feed discards a newer head response when it settles before the initial page populates the cache."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/shared/time.js",
+        "id": "F2",
+        "line": 79,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Fixed-duration week arithmetic merges completion buckets and shifts their labels across daylight-saving transitions."
+      }
+    ],
+    "summary": "Two blocking issue-impact defects remain: an initial-load Feed response race and incorrect completion buckets across daylight-saving transitions.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "38a7e7a6-0216-4309-9a2e-28c54bee6cdf",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T16:16:43.250976432Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 24428 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a222f1-d597-78a0-848f-bdba3734ecc4\n--------\nuser\n--- 24415 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: `jit:1fd8b9a4` — 57 reachable commits: d69aa3dcb, 3165e58f8, ac5977628, 4fb4818a5, 356a45413, 93c662f8f, 56c8d6270, 47ca2c982, 42c38380f, 9f16d552f, 97748d699, aef4320ad, 43a82c5e3, 47f86abe3, b74e8e8d3, 7533a2690, f6f16be56, e47d3f41f, a475b1acb, 98aa8e513, 65b3a8ab4, 2e9094ed6, ed5416555, b0995771e, b202a8da1, 8a4863577, 8672aedd7, ac6f8f3eb, 30bd2b1c6, e40830669, 07656e703, f73ba593b, 9657b7e5d, 623950714, 0e15bb62a, 909030744, a62d2b8ff, f033fb122, d2e1b9f54, c2ff22894, 80c176fc9, 1a2496ba0, 195773a2c, c14ec14bb, edbad6d84, fc8ac496c, d618c02a4, d0799519f, 03b7cd2f0, 163ded374, 42ff8e6ba, 4731dd5bd, a2f900c28, 2fec66af8, 61a2e03f3, b4671fe02, 6f99359d0; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`; no closer `AGENTS.md` found.\nResolved items: @/issue/1fd8b9a4/requirement/REQ-01, @/issue/1fd8b9a4/requirement/REQ-02, @/issue/1fd8b9a4/requirement/REQ-03, @/issue/1fd8b9a4/requirement/REQ-04, @/issue/1fd8b9a4/requirement/REQ-05, @/issue/1fd8b9a4/requirement/REQ-06, @/issue/1fd8b9a4/requirement/REQ-07, @/issue/1fd8b9a4/requirement/REQ-08 → issue description; @/gate/jit-validate, @/gate/npm-ci → `.jit/gates.toml`; @/inv/history-independent-cost, @/inv/one-computation, @/inv/orthogonal-tests, @/inv/essential-code-prose, @/inv/architecture-dependency-direction, @/inv/semantic-types, @/inv/domain-agnostic, @/inv/canonical-cutover, @/inv/single-source-prose, @/inv/shared-test-contracts, @/inv/semantic-test-assertions, @/inv/convention-convergence → `.jit/invariants.toml`; @/charter/D-19, @/charter/D-20, @/charter/D-35 → `dev/vision/9db27a3a-charter.md`.\nGate evidence: cargo-ci passed/0; npm-ci passed/0; doc-review passed/0; docs-mechanical passed/0; jit-validate passed/0; security-review passed/null. Supplied ancestry confirms executable-gate coverage of all tagged commits; doc-review excludes the latest fix and tracker-record commit; security-review ancestry unavailable. Passing gates were not rerun.\nTruncation recovery: Separate policy/document reads and narrower commit/path/line reads recovered relevant omissions; replacement patches were reread with both rename paths included. Deleted legacy implementations and historical records were excluded from current-behavior judgment.\n\n1. **F1 — Medium, blocking, issue-impact: Feed can discard a newer head response during initial loading.** At [web/src/feed-view.js:75](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/src/feed-view.js:75), `readHead` returns when the initial page has not populated the cache. A read-only probe settling the newer head `[new, old]` before the initial page `[old]` leaves only `[old]` cached. No retry follows initial completion, so the event remains missing until another signal or refresh. Coordinate initial and head reads, and cover this response order. The latest sequence guard fixes overlapping head reads but does not cover this race.\n\n2. **F2 — Medium, blocking, issue-impact: Weekly completion buckets remain incorrect across daylight-saving changes.** At [web/shared/time.js:79](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/shared/time.js:79), local calendar weeks are indexed using fixed seven-day millisecond durations. In `America/Los_Angeles`, completion dates March 2, 9 and 16, 2026 with counts `[1,2,4]`, evaluated on March 18, produce two buckets `[3,4]` instead of three `[1,2,4]`. Bucket labels also drift to 01:00. Use consistent calendar arithmetic for week starts, indexing and iteration, with coverage spanning a daylight-saving transition. The January UTC-offset regression is fixed, but this boundary remains broken.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Two blocking issue-impact defects remain: an initial-load Feed response race and incorrect completion buckets across daylight-saving transitions.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Feed discards a newer head response when it settles before the initial page populates the cache.\",\"file\":\"web/src/feed-view.js\",\"line\":75,\"references\":[]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Fixed-duration week arithmetic merges completion buckets and shifts their labels across daylight-saving transitions.\",\"file\":\"web/shared/time.js\",\"line\":79,\"references\":[]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
