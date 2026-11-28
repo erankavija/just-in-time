@@ -88,17 +88,13 @@ struct ArchiveMetadata {
 #[derive(Debug, thiserror::Error)]
 pub enum PackageArchiveError {
     #[error("profile package archive entry '{path}' is neither a regular file nor a directory")]
-    UnsupportedEntry {
-        path: String,
-    },
+    UnsupportedEntry { path: String },
     #[error("profile package archive entry '{path}' is not a safe relative path")]
     UnsafeEntryPath { path: String },
     #[error("profile package archive entry '{path}' is not part of the archive layout")]
     UnexpectedEntry { path: String },
     #[error("profile package archive carries '{path}' more than once")]
-    DuplicateEntry {
-        path: String,
-    },
+    DuplicateEntry { path: String },
     #[error(
         "profile package archive entry '{path}' carries mode {actual:o}, but the packaged \
          manifest declares mode {expected:o}"
@@ -117,10 +113,7 @@ pub enum PackageArchiveError {
     #[error("failed to serialize profile package archive metadata: {0}")]
     MetadataSerialization(#[source] toml::ser::Error),
     #[error("unsupported profile package archive version {actual}; expected {expected}")]
-    ArchiveVersion {
-        actual: u32,
-        expected: u32,
-    },
+    ArchiveVersion { actual: u32, expected: u32 },
     #[error(
         "profile package archive states {field} '{declared}', but the packaged manifest \
          declares '{packaged}'"
@@ -134,10 +127,7 @@ pub enum PackageArchiveError {
         "profile package archive content hashes to '{computed}', but the archive carries \
          '{declared}'"
     )]
-    IdentityMismatch {
-        declared: String,
-        computed: String,
-    },
+    IdentityMismatch { declared: String, computed: String },
     #[error("profile package archive is {byte_size} bytes; the maximum is {max_bytes} bytes")]
     ArchiveBytes { byte_size: usize, max_bytes: usize },
     #[error(

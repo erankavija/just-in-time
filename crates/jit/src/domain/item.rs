@@ -447,16 +447,12 @@ pub enum ItemError {
          a project-scope kind must name a repository-local source \
          (a markdown file for markdown-first, or a toml descriptor for registry-first)"
     )]
-    MissingProjectSource {
-        kind: String,
-    },
+    MissingProjectSource { kind: String },
     #[error(
         "item kind '{kind}' is not declared in [item_kinds]; \
          declare it or reference an existing kind"
     )]
-    UnknownKind {
-        kind: String,
-    },
+    UnknownKind { kind: String },
     #[error("item kind '{kind}' toml source '{path}' is not valid TOML: {source}")]
     TomlSourceParse {
         kind: String,
@@ -484,18 +480,12 @@ pub enum ItemError {
         expected: String,
     },
     #[error("address '{address}' is not a valid kind-segmented address: {reason}")]
-    InvalidAddress {
-        address: String,
-        reason: String,
-    },
+    InvalidAddress { address: String, reason: String },
     #[error(
         "self-id '{self_id}' in sugar address '{address}' matches no issue-scoped \
          item kind's id-pattern"
     )]
-    SugarKindNotFound {
-        address: String,
-        self_id: String,
-    },
+    SugarKindNotFound { address: String, self_id: String },
     /// Every matching candidate kind is named so
     /// the caller can disambiguate — e.g. by using the explicit
     /// `@/issue/<short-id>/<kind>/<self-id>` address instead.
@@ -516,9 +506,7 @@ pub enum ItemError {
          and no federation or remote lookup was attempted; only the locally \
          declared project name binds to '@'"
     )]
-    NotResolvable {
-        project: String,
-    },
+    NotResolvable { project: String },
 }
 
 /// The

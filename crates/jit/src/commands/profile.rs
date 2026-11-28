@@ -169,9 +169,7 @@ pub enum ProfileApplyError {
         path: String,
     },
     #[error("profile package directory '{path}' is not inside the repository worktree")]
-    PackageOutsideWorktree {
-        path: String,
-    },
+    PackageOutsideWorktree { path: String },
     #[error("profile package destination '{path}' already exists")]
     PackageDestinationOccupied {
         /// Repository-relative destination the add would have published at.

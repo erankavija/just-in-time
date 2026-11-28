@@ -53,30 +53,19 @@ pub enum RuleConfigError {
     },
 
     #[error("rule '{rule}': schema bytes for '{reference}' were not supplied")]
-    MissingSchema {
-        rule: String,
-        reference: String,
-    },
+    MissingSchema { rule: String, reference: String },
 
     /// Kind-based coverage expansion requires an explicit parsed configuration.
     #[error("rule '{rule}': explicit JitConfig is required for {purpose}")]
-    MissingConfiguration {
-        rule: String,
-        purpose: &'static str,
-    },
+    MissingConfiguration { rule: String, purpose: &'static str },
 
     #[error("failed to load explicit rule configuration: {message}")]
-    Configuration {
-        message: String,
-    },
+    Configuration { message: String },
 
     /// A rule's `assert` table is invalid (no kind, multiple kinds, or a
     /// shorthand kind combined with a `json-schema` file reference).
     #[error("rule '{rule}': {message}")]
-    InvalidAssertion {
-        rule: String,
-        message: String,
-    },
+    InvalidAssertion { rule: String, message: String },
 
     #[error("rule '{rule}': invalid schema reference '{reference}': {message}")]
     InvalidSchemaReference {
@@ -101,25 +90,19 @@ pub enum RuleConfigError {
         "rule name '{name}' contains ':'; colon is reserved for the label \
          namespace:value separator — put provenance in the 'origin' field instead"
     )]
-    InvalidRuleName {
-        name: String,
-    },
+    InvalidRuleName { name: String },
 
     /// Rule names MUST be unique so
     /// that every finding attributes unambiguously to exactly one rule: a
     /// finding naming rule `"foo"` must refer to a single rule.
     #[error("duplicate rule name '{name}': rule names must be unique")]
-    DuplicateRuleName {
-        name: String,
-    },
+    DuplicateRuleName { name: String },
 
     #[error(
         "custom rule '{name}' conflicts with a derived default rule; \
          set severity = \"off\" on the default row (origin = \"default\") instead"
     )]
-    DefaultRuleNameCollision {
-        name: String,
-    },
+    DefaultRuleNameCollision { name: String },
 }
 
 wire_vocabulary! {
@@ -751,7 +734,6 @@ impl RulesDocument {
             .collect()
     }
 }
-
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1411,7 +1393,6 @@ mod tests {
         issue
     }
 
-
     #[test]
     fn test_selector_empty_matches_everything() {
         let sel = Selector::default();
@@ -1648,7 +1629,6 @@ assert = { require-doc-type = { doc-type = "design" } }
         assert_eq!(matched, vec!["epic-rule", "ready-rule"]);
     }
 
-
     #[test]
     fn test_enforce_defaults_to_false() {
         let toml = r#"
@@ -1706,7 +1686,6 @@ assert = { label-coverage = { child-state = "done" } }
         assert_eq!(set.rules[0].scope, RuleScope::Local);
         assert_eq!(set.rules[1].scope, RuleScope::Graph);
     }
-
 
     #[test]
     fn test_shorthand_and_file_schema_is_rejected() {
@@ -1856,7 +1835,6 @@ assert = { require-section = { heading = "A" } }
         }
     }
 
-
     #[test]
     fn test_type_hierarchy_orphan_leaf_parses_as_graph_rule() {
         let toml = r#"
@@ -1918,7 +1896,6 @@ assert = { type-hierarchy = { kind = "orphan-leaf", extra = 1 } }
         let err = parse(toml).unwrap_err();
         assert!(matches!(err, RuleConfigError::Toml(_)));
     }
-
 
     #[test]
     fn test_gate_recency_max_age_days_parses_as_graph_rule() {
@@ -2048,7 +2025,6 @@ assert = { gate-recency = { max-age-days = 7, extra = 1 } }
         let err = parse(toml).unwrap_err();
         assert!(matches!(err, RuleConfigError::Toml(_)));
     }
-
 
     #[test]
     fn test_criteria_label_match_minimal_parses_as_graph_rule() {
@@ -2195,7 +2171,6 @@ assert = { not-a-real-kind = { x = 1 } }
         assert!(matches!(err, RuleConfigError::Toml(_)));
     }
 
-
     #[test]
     fn test_json_schema_bytes_are_injected_and_transcoded() {
         let toml = r#"
@@ -2318,7 +2293,6 @@ assert = { json-schema = "/etc/passwd.json" }
         ));
     }
 
-
     fn schema_rule_toml(reference: &str) -> String {
         format!("[[rules]]\nname = \"epic-body\"\nassert = {{ json-schema = \"{reference}\" }}\n")
     }
@@ -2396,7 +2370,6 @@ assert = { json-schema = "/etc/passwd.json" }
             other => panic!("expected JsonSchema, got {other:?}"),
         }
     }
-
 
     #[test]
     fn test_rule_description_loads_when_present_and_absent() {
@@ -2551,7 +2524,6 @@ assert = { label-uniqueness = { namespace = "req", scope = "all" } }
             "label-uniqueness must be skipped at transition time"
         );
     }
-
 
     fn item_kind_config() -> JitConfig {
         toml::from_str(
@@ -2755,7 +2727,6 @@ assert = { label-coverage = { kind = 42 } }
             );
         }
     }
-
 
     #[test]
     fn test_parse_unknown_key_at_any_declaration_level_is_rejected_naming_it() {

@@ -737,10 +737,7 @@ pub enum BlockingReason {
     /// `status` is the gate's current
     /// status, defaulting to [`GateStatus::Pending`] when it has never been
     /// evaluated.
-    Gate {
-        key: GateKey,
-        status: GateStatus,
-    },
+    Gate { key: GateKey, status: GateStatus },
 }
 
 impl std::fmt::Display for BlockingReason {

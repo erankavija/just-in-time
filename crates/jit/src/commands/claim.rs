@@ -1611,8 +1611,6 @@ mod tests {
         assert!(error.to_string().contains("git init"), "{error}");
     }
 
-
-
     fn claim_events_for(storage: &JsonFileStorage, full_id: &IssueId, agent: &str) -> usize {
         let agent: crate::domain::Assignee = agent.parse().unwrap();
         storage

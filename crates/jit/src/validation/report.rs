@@ -38,9 +38,7 @@ wire_vocabulary! {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FindingOrigin {
     Local,
-    Graph {
-        repo_wide_at_transition: bool,
-    },
+    Graph { repo_wide_at_transition: bool },
     BuiltIn(BuiltInPass),
 }
 

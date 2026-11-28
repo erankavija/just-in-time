@@ -38,24 +38,15 @@ pub enum PackageCaptureError {
         source: std::io::Error,
     },
     #[error("package source '{declared}' draws from '{path}', which is a symbolic link")]
-    SymlinkedSource {
-        declared: String,
-        path: String,
-    },
+    SymlinkedSource { declared: String, path: String },
     /// A declared source is neither absent nor an ordinary file.
     #[error("package source '{declared}' draws from '{path}', which is not an ordinary file")]
-    IrregularSource {
-        declared: String,
-        path: String,
-    },
+    IrregularSource { declared: String, path: String },
     #[error(
         "package source '{declared}' draws from '{path}', which resolves outside \
          the repository worktree"
     )]
-    SourceOutsideWorktree {
-        declared: String,
-        path: String,
-    },
+    SourceOutsideWorktree { declared: String, path: String },
     #[error("package source '{declared}' declares unaddressable target '{target}': {source}")]
     UnaddressableTarget {
         declared: String,

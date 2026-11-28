@@ -63,8 +63,13 @@ pub struct BatchIssueDef {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BatchValidationProblem {
-    DuplicateKey { key: String },
-    UnknownDependency { key: String, missing: String },
+    DuplicateKey {
+        key: String,
+    },
+    UnknownDependency {
+        key: String,
+        missing: String,
+    },
     /// An entry's coverage-credit label references (`{<key>.short_id}`) a key
     /// not defined anywhere in the file.
     UnknownLabelKey {
@@ -72,17 +77,31 @@ pub enum BatchValidationProblem {
         label: String,
         missing: String,
     },
-    Cycle { keys: Vec<String> },
+    Cycle {
+        keys: Vec<String>,
+    },
     /// An entry's type is not a known type in the project's type hierarchy.
-    UnknownType { key: String, value: String },
-    UnknownGate { key: String, gate: GateKey },
+    UnknownType {
+        key: String,
+        value: String,
+    },
+    UnknownGate {
+        key: String,
+        gate: GateKey,
+    },
     /// An entry's FINAL issue shape would be rejected by the same write-time
     /// validation [`create_issue`](crate::commands::IssueOps::create_issue)
     /// runs (label format, namespace-uniqueness such as a single `type:*`, and
     /// every other enforcing local rule).
-    WriteValidation { key: String, message: String },
+    WriteValidation {
+        key: String,
+        message: String,
+    },
     /// An entry whose final type is breakable has no `slug` field.
-    MissingSlug { key: String, issue_type: String },
+    MissingSlug {
+        key: String,
+        issue_type: String,
+    },
 }
 
 impl std::fmt::Display for BatchValidationProblem {

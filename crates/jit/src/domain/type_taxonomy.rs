@@ -144,10 +144,7 @@ fn levenshtein_distance(s1: &str, s2: &str) -> usize {
         for j in 0..len2 {
             let cost = if chars1[i] == chars2[j] { 0 } else { 1 };
             matrix[i + 1][j + 1] = std::cmp::min(
-                std::cmp::min(
-                    matrix[i][j + 1] + 1,
-                    matrix[i + 1][j] + 1,
-                ),
+                std::cmp::min(matrix[i][j + 1] + 1, matrix[i + 1][j] + 1),
                 matrix[i][j] + cost,
             );
         }

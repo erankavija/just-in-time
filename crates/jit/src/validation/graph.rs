@@ -353,7 +353,6 @@ fn config_error(rule: &Rule, subject: &IssueId, message: impl Into<String>) -> G
     }
 }
 
-
 /// The issues whose criteria are checked are those matching the rule's
 /// [`Rule::when`] selector (the *firing* issues); by default the firing issue is
 /// its own container, but `container-from-label` can redirect the criteria source
@@ -566,7 +565,6 @@ fn children_of<'a>(
     }
 }
 
-
 /// One finding is produced per dangling
 /// reference.
 fn evaluate_label_reference(
@@ -650,7 +648,6 @@ fn linked_issues<'a>(issue: &Issue, issues: IssueView<'a>) -> Vec<&'a Issue> {
         .collect()
 }
 
-
 /// One finding is produced per source issue
 /// lacking a qualifying dependency.
 fn evaluate_dependency_shape(
@@ -699,7 +696,6 @@ fn depends_on_target(
     }
 }
 
-
 /// One finding is produced per stale or missing gate result, attributed to the
 /// issue:
 ///
@@ -746,27 +742,25 @@ fn evaluate_gate_recency(
             };
             checked
                 .into_iter()
-                .filter_map(|gate_key| {
-                    match issue.gates_status.get(gate_key) {
-                        None => Some(issue_finding(
-                            rule,
-                            &issue.id,
-                            format!("gate '{gate_key}' has no recorded result"),
-                        )),
-                        Some(state) => {
-                            let age_hours = (now - state.updated_at).num_hours();
-                            if age_hours > max_age_hours as i64 {
-                                Some(issue_finding(
-                                    rule,
-                                    &issue.id,
-                                    format!(
-                                        "gate '{gate_key}' result is {} {unit} old (max {limit})",
-                                        age_in_unit(age_hours)
-                                    ),
-                                ))
-                            } else {
-                                None
-                            }
+                .filter_map(|gate_key| match issue.gates_status.get(gate_key) {
+                    None => Some(issue_finding(
+                        rule,
+                        &issue.id,
+                        format!("gate '{gate_key}' has no recorded result"),
+                    )),
+                    Some(state) => {
+                        let age_hours = (now - state.updated_at).num_hours();
+                        if age_hours > max_age_hours as i64 {
+                            Some(issue_finding(
+                                rule,
+                                &issue.id,
+                                format!(
+                                    "gate '{gate_key}' result is {} {unit} old (max {limit})",
+                                    age_in_unit(age_hours)
+                                ),
+                            ))
+                        } else {
+                            None
                         }
                     }
                 })
@@ -774,7 +768,6 @@ fn evaluate_gate_recency(
         })
         .collect()
 }
-
 
 /// One finding per unmapped criterion per matching issue.
 #[allow(clippy::too_many_arguments)]
@@ -824,7 +817,6 @@ fn criterion_is_checked(issue: &Issue, id: &str, check_namespace: &str) -> bool 
         .any(|label| label_credits_id(label, check_namespace, id, &issue.id))
 }
 
-
 /// Each warning maps to one finding with the rule's severity.
 fn evaluate_type_hierarchy(
     rule: &Rule,
@@ -849,7 +841,6 @@ fn evaluate_type_hierarchy(
         })
         .collect()
 }
-
 
 /// Evaluate a `criteria-label-match` rule (CC-3).
 ///
@@ -985,7 +976,6 @@ mod tests {
         Utc.with_ymd_and_hms(2026, 6, 10, 12, 0, 0).unwrap()
     }
 
-
     fn satisfies(owner: &Issue, id: &str) -> String {
         format!("satisfies:{}/{id}", owner.short_id())
     }
@@ -1029,7 +1019,6 @@ mod tests {
 
     #[test]
     fn test_label_credits_id_at_form_routes_through_parser() {
-
         assert!(label_credits_id(
             "satisfies:@/issue/abc12345/requirement/REQ-01",
             "satisfies",
@@ -1117,7 +1106,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             .collect();
         assert_eq!(namespaces, expected);
     }
-
 
     fn coverage_rule(extra: &str) -> Rule {
         rule_from(&format!(
@@ -1506,7 +1494,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-
     #[test]
     fn test_container_indirection_evaluates_container_criteria() {
         let rule = rule_from(
@@ -1733,7 +1720,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-
     fn reference_rule(extra: &str) -> Rule {
         rule_from(&format!(
             "[[rules]]\nname = \"reference\"\nseverity = \"warn\"\n\
@@ -1802,7 +1788,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
         assert!(findings.is_empty(), "linked edge resolves: {findings:?}");
     }
-
 
     fn shape_rule(extra: &str) -> Rule {
         rule_from(&format!(
@@ -1883,7 +1868,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             "transitive dep satisfies: {findings:?}"
         );
     }
-
 
     use crate::domain::{GateState, GateStatus};
 
@@ -2126,7 +2110,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-
     #[test]
     fn test_evaluate_graph_skips_local_and_off_rules() {
         let local = rule_from(
@@ -2146,8 +2129,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
         assert!(findings.is_empty(), "local + off rules produce nothing");
     }
-
-
 
     fn ctc_rule(extra: &str) -> Rule {
         rule_from(&format!(
@@ -2337,7 +2318,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         assert_eq!(findings[0].issue_id.as_ref(), Some(&action.id));
         assert_eq!(findings[0].finding.severity, Severity::Warn);
     }
-
 
     fn clm_rule(extra: &str) -> Rule {
         rule_from(&format!(
@@ -2676,7 +2656,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-
     #[test]
     fn test_b121fd51_label_coverage_kind_equals_inline_acceptance() {
         let kind_rule = rule_from_repo(&format!(
@@ -2818,7 +2797,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             other => panic!("expected CriteriaLabelMatch, got {other:?}"),
         }
     }
-
 
     #[test]
     fn test_graph_finding_for_issue_is_not_config_error() {

@@ -1044,9 +1044,7 @@ pub enum LinkedCheckoutWriteStance {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LinkedCheckoutWriteStanceError {
     #[error("invalid linked-checkout write stance '{value}'; expected 'refuse' or 'allow'")]
-    Invalid {
-        value: String,
-    },
+    Invalid { value: String },
 }
 
 impl std::str::FromStr for LinkedCheckoutWriteStance {
@@ -2081,7 +2079,6 @@ mod tests {
         assert_eq!(issue.documents[0], deserialized.documents[0]);
     }
 
-
     #[test]
     fn test_new_issue_starts_in_backlog() {
         let issue = fixture_issue("Test".to_string(), "Description".to_string());
@@ -2510,9 +2507,7 @@ pub enum NamespaceRoleError {
     #[error(
         "no label namespace declares role = \"{role}\"; declare it on one [namespaces.<ns>] entry"
     )]
-    Undeclared {
-        role: NamespaceRole,
-    },
+    Undeclared { role: NamespaceRole },
     #[error(
         "label namespaces {} each declare role = \"{role}\"; exactly one may declare it",
         namespaces.join(", ")

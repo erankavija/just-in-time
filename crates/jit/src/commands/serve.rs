@@ -16,7 +16,6 @@ use crate::repository_state::{RepositoryLayout, VirtualPath};
 use crate::storage::atomic_write::{publish_control_file, ControlFile};
 use anyhow::{bail, Context, Result};
 
-
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct ServerPidFile {
     pub pid: u32,
@@ -33,7 +32,10 @@ pub enum ServeOutcome {
         port: u16,
         log_file: PathBuf,
     },
-    AlreadyRunning { pid: u32, port: u16 },
+    AlreadyRunning {
+        pid: u32,
+        port: u16,
+    },
 }
 
 #[derive(Debug)]
@@ -56,7 +58,10 @@ pub struct ForegroundLaunch {
 
 #[derive(Debug, PartialEq)]
 pub enum ForegroundOutcome {
-    AlreadyRunning { pid: u32, port: u16 },
+    AlreadyRunning {
+        pid: u32,
+        port: u16,
+    },
     Exited {
         port: u16,
         status: std::process::ExitStatus,
@@ -86,11 +91,13 @@ impl ServeActionFailed {
 
 #[derive(Debug, PartialEq)]
 pub enum StopOutcome {
-    Stopped { pid: u32, port: u16 },
+    Stopped {
+        pid: u32,
+        port: u16,
+    },
     /// No server was running (no PID file or stale PID).
     NotRunning,
 }
-
 
 pub fn pid_file_path(layout: &RepositoryLayout) -> Result<PathBuf> {
     Ok(layout.resolve(&VirtualPath::SERVER_PID)?)
@@ -122,7 +129,6 @@ pub fn remove_pid_file(layout: &RepositoryLayout) -> Result<()> {
         Err(e) => Err(anyhow::anyhow!("Failed to remove PID file: {e}")),
     }
 }
-
 
 /// Selects an available TCP port and returns it as an owned, already-bound
 /// listener on `0.0.0.0` (all interfaces — the address the server serves on).
@@ -188,7 +194,6 @@ pub fn spawn_with_listener(
     Ok(child)
 }
 
-
 /// Search order:
 /// 1. Sibling of the current executable (covers `cargo install` and release builds)
 /// 2. `which jit-server` (covers PATH-based installs)
@@ -208,7 +213,6 @@ pub fn find_server_binary() -> Result<PathBuf> {
         .into()
     })
 }
-
 
 /// Ceiling on each of connecting, sending, and reading within one liveness
 /// probe, so a probe against a socket nobody is serving answers rather than
@@ -360,7 +364,6 @@ fn terminate_child(child: &mut Child) {
     let _ = child.kill();
     let _ = child.wait();
 }
-
 
 #[derive(Debug)]
 pub struct ServeOptions {
@@ -620,7 +623,6 @@ pub fn server_status(layout: &RepositoryLayout) -> Result<Option<ServerPidFile>>
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -660,7 +662,6 @@ mod tests {
     fn test_stop_server(data_root: &Path) -> Result<StopOutcome> {
         stop_server(&test_layout(data_root))
     }
-
 
     #[test]
     fn test_pid_file_round_trip() {
@@ -734,7 +735,6 @@ mod tests {
         assert!(!test_pid_path(data_dir).exists());
     }
 
-
     /// The returned PID is guaranteed to be a valid positive i32 but dead.
     fn dead_pid() -> u32 {
         let mut child = std::process::Command::new("true")
@@ -744,7 +744,6 @@ mod tests {
         child.wait().expect("failed to wait on child");
         pid
     }
-
 
     #[test]
     fn test_find_available_port_returns_bound_listener() {
@@ -772,7 +771,6 @@ mod tests {
             "chosen port {port} should be within the scanned range starting at {held_port}"
         );
     }
-
 
     #[test]
     fn test_inherit_listener_hands_off_socket() {
@@ -874,7 +872,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn test_server_status_cleans_stale_pid_file() {
         let tmp = TempDir::new().unwrap();
@@ -903,7 +900,6 @@ mod tests {
         let status = test_server_status(tmp.path()).unwrap();
         assert!(status.is_none());
     }
-
 
     #[test]
     fn test_stop_server_when_not_running() {
@@ -955,7 +951,6 @@ mod tests {
         assert!(test_pid_path(data_dir).exists());
     }
 
-
     fn serve_one_status_line() -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -995,7 +990,6 @@ mod tests {
 
         assert!(!is_serving_on_port(port));
     }
-
 
     fn never_serving(_port: u16) -> bool {
         false
@@ -1057,7 +1051,6 @@ mod tests {
             .open(fifo)
             .ok()
     }
-
 
     #[test]
     fn test_run_foreground_reports_child_exit_status() {
@@ -1219,7 +1212,6 @@ mod tests {
         );
     }
 
-
     /// A [`WatchClock`] on which time passes only by waiting: each wait moves
     /// "now" forward by exactly what was asked and returns at once.
     struct SteppedWatchClock {
@@ -1303,7 +1295,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn test_start_server_records_the_pid_of_a_server_that_answers() {
         let tmp = TempDir::new().unwrap();
@@ -1349,7 +1340,6 @@ mod tests {
             "the record must be enough to stop the server it names"
         );
     }
-
 
     #[test]
     fn test_start_server_kills_orphan_when_pid_write_fails() {
