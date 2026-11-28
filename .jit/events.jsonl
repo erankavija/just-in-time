@@ -28115,3 +28115,7 @@
 {"gate_key":"npm-ci","id":"42bf304a-671e-4d7d-97fc-974332073d35","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:34:45.567446183Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"cargo-ci","id":"5c68b176-2af6-4574-9b9f-2844e020b8c3","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:35:17.653291810Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"code-review","id":"ef775985-8c59-431c-a12a-5c5577cf760e","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:42:51.797011620Z","type":"gate_failed","updated_by":"auto:executor"}
+{"id":"2f91c156-7a1c-4852-aff7-5ee6242ec7a6","issue_id":"28c752b3-c96e-43d2-a567-aaee0e0bdb34","priority":"low","timestamp":"2026-11-28T17:47:51.454511539Z","title":"Update the server's capture per write instead of re-reading every record","type":"issue_created"}
+{"fields":["dependencies"],"id":"c6abac83-42b1-421c-8cca-5a21cd02c89b","issue_id":"0735879a-ed40-450e-9959-5cfe80653745","timestamp":"2026-11-28T17:47:51.586258030Z","type":"issue_updated","updated_by":"dependency-add"}
+{"from":"ready","id":"5449dd0c-dd02-4e34-903f-3dd18e61c560","issue_id":"28c752b3-c96e-43d2-a567-aaee0e0bdb34","timestamp":"2026-11-28T17:47:56.281026569Z","to":"backlog","type":"issue_state_changed"}
+{"from":"backlog","id":"1a01d92a-7829-4f1e-bf6a-808dfba1cd70","issue_id":"28c752b3-c96e-43d2-a567-aaee0e0bdb34","timestamp":"2026-11-28T17:48:13.620904466Z","to":"ready","type":"issue_state_changed"}

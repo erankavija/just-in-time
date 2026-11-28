@@ -1,0 +1,22 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-28T17:47:51.454511539Z",
+  "dependencies": [],
+  "description": "Bound the server's per-version capture by what changed, so a new tracker version stops costing a read of every issue record.\n\n## Background\n\n`jit-server` captures the repository once per tracker version: it reads every issue record and builds the capture index its scoped reads answer from (hierarchy, dependents, open set, completion order, link facts). A warm read then costs what it selects, but the first read after any write reads and indexes the whole history (`@/inv/history-independent-cost`, `@/charter/D-19`). It is recorded as a cited exception in the alignment review of `1fd8b9a4` (`.jit/docs/1fd8b9a4/alignment-review.md`), with this issue as its convergence condition. A write changes a few records, so the next capture can reuse the previous one and re-read only the records the write named.\n\n## Success Criteria\n\n- [hard] REQ-01: A new tracker version's capture reads only the records changed since the capture it replaces, and its index is updated from those records rather than rebuilt.\n- [hard] REQ-02: A server test shows the capture after a one-issue write reads a bounded number of records, whatever the history's length.\n- [hard] REQ-03: The alignment review's exception for the per-version capture is removed.\n\n## Notes\n\n- Start when the first read after a write is measurably slow on a large repository; until then the exception stands.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-28T17:47:51.454511539Z",
+  "gates_required": [],
+  "gates_status": {},
+  "id": "28c752b3-c96e-43d2-a567-aaee0e0bdb34",
+  "labels": [
+    "milestone:v1.1",
+    "component:server",
+    "per:@/charter/D-19",
+    "type:task"
+  ],
+  "priority": "low",
+  "state": "ready",
+  "title": "Update the server's capture per write instead of re-reading every record",
+  "updated_at": "2026-11-28T17:48:13.620904466Z"
+}
