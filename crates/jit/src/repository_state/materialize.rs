@@ -1,13 +1,4 @@
 //! Pure materialization producers driven from a captured [`RepositoryImage`].
-//!
-//! Every expected materialization derives from declared authority: the configured
-//! projections and the registries the producers read are taken from the captured
-//! declaration bytes in the image, and existing target bytes are read from the same
-//! image (never from the live filesystem). Shared targets are composed by the ONE
-//! [`managed_document`](super::managed_document) primitive, so two projections into
-//! one file compose deterministically rather than last-writer-wins. The result is a
-//! set of exact [`RepositoryAction`]s for every target whose bytes differ from the
-//! captured occupant; an unchanged target contributes no action.
 
 use super::rules_document::rewrite_default_assertions;
 use super::{

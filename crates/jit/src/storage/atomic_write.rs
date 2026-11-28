@@ -1,19 +1,6 @@
 //! The shared file-write primitives: the file publication core
 //! ([`publish_file`]) and its stage writer, the control-file entries over it,
 //! directory durability, and no-replace rename.
-//!
-//! The module lives in the storage layer because persistence is storage's
-//! responsibility: command/validation/output callers produce content and hand
-//! it here rather than touching the filesystem themselves.
-//!
-//! Every item here except [`ControlFile`] and [`publish_control_file`] is
-//! `pub(in crate::storage)`. Publication into a repository root belongs to the
-//! mutation-session API, so `crate::commands` must not be able to name these
-//! primitives at all; the compiler, not a source-text guard, enforces that. The
-//! crate-visible entry writes only the data-root leaves [`ControlFile`] closes
-//! over. Export publication to a caller-chosen path outside the repository roots
-//! lives in [`super::external_publish`], which reaches these primitives from
-//! inside `crate::storage`.
 
 use crate::domain::relative_path::RootRelativePath;
 use crate::repository_state::{FileMode, VirtualPath};
@@ -85,6 +72,15 @@ pub(in crate::storage) fn publish_file<E: From<std::io::Error>>(
 
 /// A machine-local file jit publishes directly in the data root, outside the
 /// repository state the redo record carries.
+///
+/// Every item here except [`ControlFile`] and [`publish_control_file`] is
+/// `pub(in crate::storage)`. Publication into a repository root belongs to the
+/// mutation-session API, so `crate::commands` must not be able to name these
+/// primitives at all; the compiler, not a source-text guard, enforces that. The
+/// crate-visible entry writes only the data-root leaves [`ControlFile`] closes
+/// over. Export publication to a caller-chosen path outside the repository roots
+/// lives in [`super::external_publish`], which reaches these primitives from
+/// inside `crate::storage`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ControlFile {
     WorktreeIdentity,
