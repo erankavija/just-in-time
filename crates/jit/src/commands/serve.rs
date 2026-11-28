@@ -32,10 +32,8 @@ pub enum ServeOutcome {
         port: u16,
         log_file: PathBuf,
     },
-    AlreadyRunning {
-        pid: u32,
-        port: u16,
-    },
+    /// A live server was already running — caller should print its info.
+    AlreadyRunning { pid: u32, port: u16 },
 }
 
 #[derive(Debug)]
@@ -58,10 +56,8 @@ pub struct ForegroundLaunch {
 
 #[derive(Debug, PartialEq)]
 pub enum ForegroundOutcome {
-    AlreadyRunning {
-        pid: u32,
-        port: u16,
-    },
+    /// A live server was already running; nothing was spawned.
+    AlreadyRunning { pid: u32, port: u16 },
     Exited {
         port: u16,
         status: std::process::ExitStatus,
@@ -91,10 +87,8 @@ impl ServeActionFailed {
 
 #[derive(Debug, PartialEq)]
 pub enum StopOutcome {
-    Stopped {
-        pid: u32,
-        port: u16,
-    },
+    /// Server was killed successfully.
+    Stopped { pid: u32, port: u16 },
     /// No server was running (no PID file or stale PID).
     NotRunning,
 }
