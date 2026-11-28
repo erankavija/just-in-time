@@ -113,7 +113,6 @@ impl HumanRender for IssueShowResponse {
     }
 }
 
-/// Response of `jit issue status`: the list envelope for every id count.
 impl HumanRender for IssueStatusListResponse {
     fn render_human(&self, _: OutputMode) -> String {
         let lines = |statuses: &[IssueStatusResponse]| {
@@ -126,8 +125,6 @@ impl HumanRender for IssueStatusListResponse {
     }
 }
 
-/// The issue-list text of `issues`: `header(count)` and `Total: N` around the
-/// rows, or the rows alone under `quiet` (nothing when there are none).
 fn list_text<I: ListedIssue>(
     header: impl FnOnce(usize) -> String,
     issues: &[I],
@@ -162,7 +159,6 @@ pub enum IssueSearchResults {
 }
 
 impl IssueListing {
-    /// The listing of `issues`: stored records under `full`, else lean entries.
     pub fn new(issues: Vec<Issue>, full: bool) -> Self {
         if full {
             Self::Full(IssueListFullResponse::new(issues))
@@ -233,8 +229,6 @@ enum BlockedPayload {
 }
 
 impl BlockedListing {
-    /// Map the command-layer blocked issues and their reasons into both shapes'
-    /// reason forms.
     pub fn new(blocked: &[(Issue, Vec<BlockingReason>)], full: bool) -> Self {
         let payload = if full {
             BlockedPayload::Full(BlockedFullListResponse::new(
@@ -444,7 +438,6 @@ pub struct BatchCreateResponse {
 }
 
 impl BatchCreateResponse {
-    /// This response carrying `hint`.
     pub fn with_hint(self, hint: Option<String>) -> Self {
         Self { hint, ..self }
     }

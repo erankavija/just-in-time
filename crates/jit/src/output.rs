@@ -1,8 +1,4 @@
 //! Structured output formatting for CLI commands.
-//!
-//! This module provides consistent JSON output formatting for both success
-//! and error cases, ensuring machine-readable output that works well with
-//! AI agents and automation tools.
 
 use crate::commands::{
     DivergenceResponse, DivergenceView, DocumentDirectoryResponse, GateStatusEntry,
@@ -106,7 +102,6 @@ listed_issue!(Issue, MinimalIssue);
 /// One row of a human issue list: the issue and its optional reason lines.
 pub type IssueListRow<'a, I = Issue> = (&'a I, Vec<String>);
 
-/// Rows with no reason lines.
 pub fn plain_issue_rows<I: ListedIssue>(issues: &[I]) -> impl Iterator<Item = IssueListRow<'_, I>> {
     issues.iter().map(|issue| (issue, Vec::new()))
 }
@@ -178,7 +173,6 @@ pub struct FindingsSummary<'a> {
     pub failure: &'a str,
 }
 
-/// The human findings block, split by destination stream.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RenderedFindings {
     pub stdout: String,
@@ -306,10 +300,6 @@ mod issue_list_render_tests {
     }
 }
 
-// ============================================================================
-// Output Context for Quiet Mode
-// ============================================================================
-
 /// The global output flags of one invocation, built once from the parsed
 /// command line; the only source of `--json` for dispatch and for rendering a
 /// failure that escapes it.
@@ -335,10 +325,6 @@ pub fn is_broken_pipe_write_panic(payload: &dyn std::any::Any) -> bool {
         })
 }
 
-// ============================================================================
-// JSON Output Types
-// ============================================================================
-
 /// The top-level success-envelope property carrying a success outcome's
 /// warnings; the schema generator declares it for every success schema.
 pub const WARNINGS_FIELD: &str = "warnings";
@@ -352,7 +338,6 @@ pub struct JsonOutput<T: Serialize> {
 }
 
 impl<T: Serialize> JsonOutput<T> {
-    /// Create a new successful output with the given data
     pub fn success(data: T) -> Self {
         Self {
             data,
@@ -371,15 +356,14 @@ impl<T: Serialize> JsonOutput<T> {
         self
     }
 
-    /// Add the warnings listed as the top-level `warnings` array.
+    /// Adds top-level warnings to the success envelope.
     pub fn with_warnings(mut self, warnings: Vec<String>) -> Self {
         self.warnings = warnings;
         self
     }
 
-    /// Serialize the data as pretty JSON. A set message is injected as
-    /// `message`, and non-empty warnings as the `warnings` array, into the
-    /// top-level object.
+    /// Serialize as pretty JSON, injecting a message and non-empty warnings
+    /// into object data.
     pub fn to_json_string(&self) -> Result<String, serde_json::Error> {
         let mut value = serde_json::to_value(&self.data)?;
         if let Value::Object(ref mut map) = value {
@@ -394,7 +378,7 @@ impl<T: Serialize> JsonOutput<T> {
     }
 }
 
-/// Error output with suggestions.
+/// A machine-readable failure envelope.
 #[derive(Debug, Serialize)]
 pub struct JsonError {
     pub error: ErrorDetail,
@@ -420,31 +404,26 @@ impl JsonError {
         }
     }
 
-    /// Add the warnings listed beside `error`.
     pub fn with_warnings(mut self, warnings: Vec<String>) -> Self {
         self.warnings = warnings;
         self
     }
 
-    /// Add details to the error
     pub fn with_details(mut self, details: Value) -> Self {
         self.error.details = Some(details);
         self
     }
 
-    /// Add a suggestion to the error
     pub fn with_suggestion(mut self, suggestion: impl Into<String>) -> Self {
         self.error.suggestions.push(suggestion.into());
         self
     }
 
-    /// Add multiple suggestions to the error
     pub fn with_suggestions(mut self, suggestions: Vec<String>) -> Self {
         self.error.suggestions.extend(suggestions);
         self
     }
 
-    /// Serialize to JSON string with pretty formatting
     pub fn to_json_string(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string_pretty(self)
     }
@@ -455,30 +434,18 @@ impl JsonError {
     }
 }
 
-/// Error details including code, message, and suggestions
 #[derive(Debug, Serialize)]
 pub struct ErrorDetail {
-    /// Typed error code serialized using its registered wire spelling.
     pub code: ErrorCode,
-    /// Human-readable error message
     pub message: String,
-    /// Optional additional error details
     #[serde(skip_serializing_if = "Option::is_none")]
     pub details: Option<Value>,
-    /// Suggested actions to resolve the error
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub suggestions: Vec<String>,
 }
 
-// ============================================================================
-// Exit Codes
-// ============================================================================
-
-/// Standardized exit codes for the JIT CLI
-///
-/// These codes follow process exit conventions and provide consistent error reporting
-/// for automation and scripting. [`ExitCode::ALL`] is checked against this
-/// enum's test-only derived schema.
+/// Process status codes returned by the JIT CLI. [`ExitCode::ALL`] is checked
+/// against this enum's test-only derived schema.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(JsonSchema))]
 #[repr(i32)]
@@ -544,7 +511,6 @@ impl ExitCode {
         self as i32
     }
 
-    /// Get a description of what this exit code means
     pub fn description(self) -> &'static str {
         match self {
             ExitCode::Success => "Command succeeded",
@@ -591,10 +557,6 @@ impl RunStatus {
         }
     }
 }
-
-// ============================================================================
-// Error Codes (JSON responses)
-// ============================================================================
 
 wire_vocabulary! {
     /// Standard error-code vocabulary for JIT's machine-readable responses.
@@ -840,7 +802,6 @@ impl From<ErrorCode> for String {
     }
 }
 
-/// Helper to create common error responses
 impl JsonError {
     /// Preserve unresolved request text in the lookup diagnostic.
     pub fn issue_not_found(requested: &str) -> Self {
@@ -916,10 +877,6 @@ fn transition_blocker_json(blocker: &TransitionBlocker) -> serde_json::Value {
         }),
     }
 }
-
-// ============================================================================
-// Query Response Types
-// ============================================================================
 
 /// Machine-readable result of `jit init`.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -1008,8 +965,7 @@ collection_keys! {
     ResultsKey = "results";
 }
 
-/// Generic response for issue list queries (available, all, ready, etc.)
-/// Uses MinimalIssue for efficiency - contains only id, title, state, priority
+/// Lean issue-list envelope.
 pub type IssueListResponse = ListEnvelope<ListedIssuesKey, MinimalIssue>;
 
 /// Full-record response for `jit query … --full --json`.
@@ -1023,18 +979,10 @@ pub type IssueListResponse = ListEnvelope<ListedIssuesKey, MinimalIssue>;
 /// struct, not a hand-written mirror).
 pub type IssueListFullResponse = ListEnvelope<IssuesKey, Issue>;
 
-/// Summary response for `jit issue search … --json` (no `--full`).
-///
-/// The [`IssueListResponse`] shape plus the echoed `query`: lean
-/// [`MinimalIssue`] entries with no gate fields.
+/// Lean issue-search envelope with the echoed query.
 pub type IssueSearchResponse = ListEnvelope<SearchedIssuesKey, MinimalIssue, IssueSearchQuery>;
 
-/// Full-record response for `jit issue search … --full --json`.
-///
-/// The search counterpart of [`IssueListFullResponse`]: complete stored
-/// [`Issue`] records (gate list under the storage names `gates_required` /
-/// `gates_status`) plus the echoed `query`. Declared alongside
-/// [`IssueSearchResponse`] in `jit --schema`.
+/// Full issue records from [`IssueListFullResponse`] beside the echoed query.
 pub type IssueSearchFullResponse = ListEnvelope<IssuesKey, Issue, IssueSearchQuery>;
 
 /// Response for `jit apply --json`.
@@ -1069,7 +1017,7 @@ impl TemplateApplyResponse {
     }
 }
 
-/// Response for blocked query with reasons (minimal issue + reasons)
+/// Lean issue entries with their blocking reasons.
 pub type BlockedListResponse = ListEnvelope<BlockedIssuesKey, MinimalBlockedIssue>;
 
 /// One [`BlockedListResponse`] reason string. A gate reason keeps the status
@@ -1130,11 +1078,7 @@ pub enum BlockedReasonType {
     Gate,
 }
 
-// ============================================================================
-// Graph Response Types
-// ============================================================================
-
-/// Response for `graph rdeps` command
+/// Reverse dependencies of one issue.
 pub type GraphDownstreamResponse = ListEnvelope<DependentsKey, MinimalIssue, IssueScope>;
 
 /// The issue a graph traversal starts from.
@@ -1164,10 +1108,6 @@ impl HumanRender for DivergenceResponse {
         }
     }
 }
-
-// ============================================================================
-// Issue Show Response
-// ============================================================================
 
 /// Response for `issue create`: the created issue's view and its findings.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -1279,10 +1219,6 @@ pub fn render_config_snapshot(snapshot: &Value) -> String {
     }
 }
 
-// ============================================================================
-// Lean Issue Update / Show Summary Responses
-// ============================================================================
-
 /// Lightweight confirmation returned by `jit issue update --json`.
 ///
 /// Mutating an issue does not need to echo the full body back; agents that
@@ -1351,10 +1287,6 @@ impl From<&Issue> for IssueShowSummaryResponse {
         }
     }
 }
-
-// ============================================================================
-// Lean Gate Run Summary
-// ============================================================================
 
 /// Summary of a single gate run.
 ///
@@ -1559,10 +1491,6 @@ impl GateFindingsResponse {
     }
 }
 
-// ============================================================================
-// Document Response Types
-// ============================================================================
-
 /// `worktree exec` writes no response: its child owns stdout and stderr, and
 /// the child's exit status is the run's.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -1586,8 +1514,6 @@ pub struct StoreComparison {
 mod tests {
     use crate::commands::DependencyOccurrence;
     use crate::domain::GateStatus;
-    /// REQ-05: the machine-readable status of a reused verdict is
-    /// distinguishable from a derived one and names the run behind it.
     #[test]
     fn test_gate_run_summary_distinguishes_a_reused_verdict_from_a_derived_one() {
         use crate::commands::test_helpers::gate_reuse::ReuseFixture;
@@ -1791,7 +1717,6 @@ mod tests {
         );
     }
 
-    /// An empty container reports percent 0 and still enumerates every state.
     #[test]
     fn test_state_rollup_from_issues_empty_counts_zero_in_every_state() {
         let rollup = StateRollup::from_issues(&[]);
@@ -1917,7 +1842,6 @@ mod tests {
 
     #[test]
     fn test_show_response_root_shape_short_id_and_arrays() {
-        // Labels and dependencies always serialize as arrays.
         let issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         let expected_short = issue.short_id();
         let resp = IssueShowResponse::from_issue(issue, vec![], &[]);
@@ -1931,10 +1855,7 @@ mod tests {
         );
         assert_eq!(v["labels"].as_array().unwrap().len(), 0);
         assert_eq!(v["dependencies"].as_array().unwrap().len(), 0);
-        // A clean issue has no dangling deps, so the field is omitted from
-        // the JSON entirely (`skip_serializing_if = "Vec::is_empty"`).
         assert!(v.get("dangling_dependency_ids").is_none());
-        // Unset lifecycle timestamps are omitted from the show shape.
         assert!(v.get("first_ready_at").is_none());
         assert!(v.get("claimed_at").is_none());
         assert!(v.get("done_at").is_none());
@@ -2020,14 +1941,12 @@ mod tests {
     #[test]
     fn test_show_response_exposes_content_format() {
         use crate::domain::ContentFormat;
-        // Set -> appears in `jit issue show --json` (create/show parity).
         let mut issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         issue.content_format = Some(ContentFormat::Html);
         let resp = IssueShowResponse::from_issue(issue, vec![], &[]);
         let v = serde_json::to_value(&resp).unwrap();
         assert_eq!(v["content_format"], "html");
 
-        // Absent -> omitted (existing issues without the field stay clean).
         let issue2 = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         let resp2 = IssueShowResponse::from_issue(issue2, vec![], &[]);
         let v2 = serde_json::to_value(&resp2).unwrap();
@@ -2054,7 +1973,6 @@ mod tests {
 
     #[test]
     fn test_show_response_gate_never_run_is_null() {
-        // Required-but-never-run gate: status pending, last_run_at/exit_code null.
         let mut issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         issue.gates_required = vec!["tests".parse().unwrap()];
         let resp = IssueShowResponse::from_issue(issue, vec![], &[]);
@@ -2101,8 +2019,7 @@ mod tests {
         use crate::domain::{GateRunResult, GateRunStatus, GateState, GateStatus};
         use chrono::Utc;
 
-        // A gate that has run: status from GateState, last_run_at/exit_code from
-        // the GateRunResult the state names.
+        // Status comes from GateState; run details come from its referenced result.
         let mut issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         issue.gates_required = vec!["tests".parse().unwrap()];
         let run_at = Utc::now();
@@ -2230,8 +2147,6 @@ mod tests {
 
     #[test]
     fn test_json_output_with_message_array_payload() {
-        // When data serializes to a JSON array (not object), message cannot be injected.
-        // Verify the output is still valid JSON (the array), just without message.
         let data =
             json!([{"id": crate::test_utils::issue_id(1)}, {"id": crate::test_utils::issue_id(2)}]);
         let output = JsonOutput::success(data).with_message("Should not appear");
@@ -2240,7 +2155,6 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&json_str).unwrap();
         assert!(parsed.is_array(), "Array payload should serialize as array");
         assert_eq!(parsed.as_array().unwrap().len(), 2);
-        // message is silently dropped for non-object payloads
     }
 
     #[test]
@@ -2431,8 +2345,6 @@ mod tests {
         }
     }
 
-    /// The wire-contract test above pins the declaration order; a new member also
-    /// changes this projection until the committed page is regenerated.
     #[test]
     fn test_committed_error_code_reference_matches_projection() {
         let committed = std::fs::read_to_string(error_code_reference_path())
@@ -2463,7 +2375,6 @@ mod tests {
             .collect()
     }
 
-    /// Every error code `main.rs` emits comes from `classify` or a typed `ErrorCode`, never a literal.
     #[test]
     fn test_main_emits_no_literal_error_codes() {
         assert_eq!(emitted_text_error_codes(), BTreeSet::new());
@@ -2488,10 +2399,6 @@ mod tests {
     fn test_parse_error_has_explicit_generic_status() {
         assert_eq!(ErrorCode::ParseError.exit_code(), ExitCode::GenericError);
     }
-
-    // ========================================================================
-    // Query Response Tests
-    // ========================================================================
 
     #[test]
     fn test_blocked_reason_types() {
