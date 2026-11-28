@@ -346,7 +346,6 @@ impl<T: Serialize> JsonOutput<T> {
         }
     }
 
-    /// Add a human-readable message to the JSON output.
     ///
     /// The message is injected as a top-level `"message"` field in the
     /// serialized JSON object. If the data serializes to a non-object
@@ -444,10 +443,6 @@ pub struct ErrorDetail {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub suggestions: Vec<String>,
 }
-
-// ============================================================================
-// Exit Codes
-// ============================================================================
 
 /// Standardized exit codes for the JIT CLI
 ///
@@ -557,7 +552,6 @@ impl From<ExitCode> for RunStatus {
 }
 
 impl RunStatus {
-    /// The process exit status.
     pub fn code(self) -> i32 {
         match self {
             Self::Code(code) => code.code(),
@@ -1095,10 +1089,6 @@ pub enum BlockedReasonType {
     Gate,
 }
 
-// ============================================================================
-// Graph Response Types
-// ============================================================================
-
 /// Response for `graph rdeps` command
 pub type GraphDownstreamResponse = ListEnvelope<DependentsKey, MinimalIssue, IssueScope>;
 
@@ -1496,7 +1486,6 @@ pub struct GateFindingsResponse {
 }
 
 impl GateFindingsResponse {
-    /// The findings view of `run`.
     pub fn of_run(run: &GateRunResult) -> Self {
         Self {
             key: run.gate_key.clone(),
@@ -1855,9 +1844,6 @@ mod tests {
 
     #[test]
     fn test_exit_code_broken_pipe_is_128_plus_sigpipe() {
-        // 128 + SIGPIPE(13) = 141: the exit status a shell reports for a
-        // process terminated by SIGPIPE, adopted here without altering this
-        // process's own signal disposition.
         assert_eq!(ExitCode::BrokenPipe.code(), 141);
     }
 
@@ -2040,8 +2026,6 @@ mod tests {
         use crate::domain::{GateRunResult, GateRunStatus, GateState, GateStatus};
         use chrono::Utc;
 
-        // A gate that has run: status from GateState, last_run_at/exit_code from
-        // the GateRunResult the state names.
         let mut issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         issue.gates_required = vec!["tests".parse().unwrap()];
         let run_at = Utc::now();
@@ -2347,8 +2331,6 @@ mod tests {
             .join(test_support::ERROR_CODE_REFERENCE_PATH)
     }
 
-    /// Every generated row is composed from the vocabulary accessors used by
-    /// runtime envelopes, rather than from a second description or status map.
     #[test]
     fn test_error_code_reference_lists_runtime_vocabulary() {
         let page = render_error_code_reference();
@@ -2367,6 +2349,8 @@ mod tests {
         }
     }
 
+    /// The wire-contract test above pins the declaration order; a new member also
+    /// changes this projection until the committed page is regenerated.
     #[test]
     fn test_committed_error_code_reference_matches_projection() {
         let committed = std::fs::read_to_string(error_code_reference_path())
