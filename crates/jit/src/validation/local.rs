@@ -1,34 +1,5 @@
-//! Local rule evaluation for the write path (create / update / batch).
-//!
-//! This module composes the existing pure pieces into the single capability the
-//! write path needs (DR §7.5, plan step 5 "local"):
-//!
-//! 1. project the [`Issue`] into the canonical
-//!    [`Projection`] (cheap selector fields only);
-//! 2. select the [`RuleScope::Local`] rules whose selector matches the issue —
-//!    graph-scope rules are SKIPPED entirely on write (DR §7.4);
-//! 3. lazily add the parsed `sections` view to the projection ONLY when a
-//!    matching rule actually needs body content (a `require-section` shorthand,
-//!    or a raw schema that references `sections`) — a write with no body rule
-//!    never parses the Markdown description (perf, DR §6.1);
-//! 4. obtain each rule's JSON Schema (raw [`Assertion::JsonSchema`] uses its
-//!    schema directly; the shorthand kinds are lowered via
-//!    [`desugar`]) and validate the
-//!    projection through a
-//!    [`SchemaEngine`], collecting
-//!    [`Finding`]s carrying the rule's severity.
-//!
-//! [`evaluate_local`] owns an engine; [`evaluate_local_with_engine`] shares a
-//! caller's engine across issues in a report.
-//!
-//! # Enforcement helpers
-//!
-//! [`LocalEvaluation`] bundles the findings with the convenience predicates the
-//! write path uses to decide whether to block ([`LocalEvaluation::blocking_rules`])
-//! and which warnings to surface ([`LocalEvaluation::warnings`]). Blocking
-//! semantics (an `error` finding from an `enforce=true` rule blocks unless
-//! `--force`, in which case a bypass event is logged) live in the command layer
-//! so this module stays free of I/O.
+//! Evaluates matching local rules for issue writes, parsing the body only when
+//! needed. The command layer applies strictness and handles forced-write logging.
 
 use crate::declarations::rules::{Assertion, Rule, RuleScope, RuleSet, Severity};
 use crate::document::{content_parser_for, ContentParserError};
@@ -40,11 +11,7 @@ use crate::validation::engine::{
 };
 use crate::validation::strictness::Strictness;
 
-/// Error raised while evaluating local rules against an issue.
-///
-/// Currently this only wraps a schema compilation failure: a rule whose JSON
-/// Schema (raw or desugared) cannot be compiled surfaces here rather than being
-/// silently ignored, so a misconfigured rule never disables enforcement.
+/// An error raised while preparing or evaluating a local rule.
 #[derive(Debug, thiserror::Error)]
 pub enum LocalEvalError {
     /// A rule's JSON Schema failed to compile.
