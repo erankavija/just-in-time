@@ -1,41 +1,7 @@
 //! Graph / aggregate rule evaluation.
-//!
 //! These rule kinds need cross-issue context and therefore run in
 //! `jit validate`, gate checkers, and at state transitions, where enforcing
 //! failures block the transition. They never run on plain field writes:
-//!
-//! - **`label-coverage`** — every canonical criterion id declared in a source
-//!   issue's `## Success Criteria` section is satisfied by at least one related
-//!   child issue (via a `satisfies:<container-short-id>/<id>` label) in a
-//!   configurable state.
-//! - **`label-reference`** — a `from`-namespace reference (e.g. `implements:REQ-01`)
-//!   resolves to a `to`-namespace source (e.g. `req:REQ-01`) that is actually
-//!   declared somewhere in a configurable scope.
-//! - **`dependency-shape`** — issues matching a rule's selector must (or should)
-//!   depend on at least one issue matching a target selector, evaluated over the
-//!   dependency DAG through the [`IssueView`] neighbour index.
-//! - **`gate-recency`** — an issue's recorded gate results must be no older than
-//!   a configured age, computed against `GateState.updated_at` and an injected
-//!   `now` (the engine never reads wall-clock).
-//!
-//! # Entry point
-//!
-//! [`evaluate_graph`] takes the graph rules to run and the full issue set
-//! (typically `store.list_issues()`), and returns a [`Finding`] per violation.
-//! Reading the store happens at the call boundary (the validate / gate-checker
-//! context); the evaluation itself is a pure function of the issue set, so it is
-//! trivially testable with constructed [`Issue`] lists.
-//!
-//! # Configuration
-//!
-//! Assertion options are typed and validated at rule load. Unusable runtime
-//! context, such as an unresolved container pointer or an unavailable content
-//! parser, surfaces as a `config-error` finding attributed to the rule.
-//!
-//! # Purity & layering
-//!
-//! Evaluation is a deterministic function of the issue slice. The caller reads
-//! the store; nothing here touches the filesystem.
 
 use crate::domain::identity::{is_short_id_match, GateKey};
 use std::collections::BTreeSet;
@@ -139,8 +105,6 @@ pub fn issue_credit_namespaces<'a>(
 /// can be recognized as a config error structurally.
 const CONFIG_ERROR_PREFIX: &str = "config error: ";
 
-/// A graph-rule [`Finding`] paired with the issue it pertains to.
-///
 /// Graph rules are inherently cross-issue, so per-issue reporting needs to know
 /// *which* issue each finding concerns. Rather than re-deriving that from the
 /// finding's message text (a lossy substring match), [`evaluate_graph`] returns
@@ -172,7 +136,6 @@ pub struct GraphFinding {
 }
 
 impl GraphFinding {
-    /// A finding attributed to, and fired by, a specific issue id.
     pub fn for_issue(issue_id: IssueId, finding: Finding) -> Self {
         Self {
             subject: Some(issue_id.clone()),
@@ -260,8 +223,6 @@ pub fn evaluate_graph_with_context(
         .collect()
 }
 
-/// Explain why a selected rule cannot be applied to one issue.
-///
 /// This pure selection boundary is shared by the live CLI and captured gate
 /// checker. Callers turn the returned message into an error-severity finding;
 /// the evaluator itself intentionally treats selection as already validated.
@@ -282,8 +243,6 @@ pub fn graph_rule_selection_error(rule_name: &str, rule: &Rule, issue: &Issue) -
     }
 }
 
-/// Select one configured graph rule for a selected issue.
-///
 /// This keeps rule lookup and the non-vacuous selection contract identical for
 /// live and captured validation. The caller owns how the returned error becomes
 /// a command- or gate-level finding.
@@ -303,17 +262,13 @@ pub fn select_graph_rule<'a>(
     }
 }
 
-/// Repository context supplied to pure graph evaluation.
 #[derive(Clone, Copy)]
 pub struct GraphEvaluationContext<'a> {
     /// Issues available to relationship and declaration-aware assertions,
     /// whose neighbours resolve through the index.
     pub issues: IssueView<'a>,
-    /// Repository hierarchy used by type-hierarchy assertions.
     pub hierarchy: &'a HierarchyConfig,
-    /// Default content format used for criteria parsing.
     pub repo_default_format: ContentFormat,
-    /// Clock supplied to recency assertions.
     pub now: DateTime<Utc>,
 }
 
@@ -466,10 +421,6 @@ fn config_error(rule: &Rule, subject: &IssueId, message: impl Into<String>) -> G
         is_config_error: true,
     }
 }
-
-// ---------------------------------------------------------------------------
-// label-coverage
-// ---------------------------------------------------------------------------
 
 /// Evaluate a `label-coverage` rule.
 ///
@@ -686,10 +637,6 @@ fn criterion_ids(
         .collect())
 }
 
-/// Whether `issue`'s `type:` label is one of the excluded type names.
-///
-/// `excluded` holds bare type names (e.g. `"breakdown"`); an issue is excluded
-/// when it carries `type:<name>` for any of them.
 fn type_is_excluded(issue: &Issue, excluded: &BTreeSet<String>) -> bool {
     !excluded.is_empty()
         && crate::labels::type_label_values(&issue.labels).any(|t| excluded.contains(t))
@@ -733,10 +680,6 @@ fn children_of<'a>(
         ChildLink::Dependencies => issues.reach(&source.id, Direction::Dependencies, admits),
     }
 }
-
-// ---------------------------------------------------------------------------
-// label-reference
-// ---------------------------------------------------------------------------
 
 /// Evaluate a `label-reference` rule.
 ///
@@ -826,10 +769,6 @@ fn linked_issues<'a>(issue: &Issue, issues: IssueView<'a>) -> Vec<&'a Issue> {
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// dependency-shape
-// ---------------------------------------------------------------------------
-
 /// Evaluate a `dependency-shape` rule.
 ///
 /// Every issue matching the rule's selector must (or, for `mode = "should"`,
@@ -884,10 +823,6 @@ fn depends_on_target(
             .any(|dependency| target.matches(dependency)),
     }
 }
-
-// ---------------------------------------------------------------------------
-// gate-recency
-// ---------------------------------------------------------------------------
 
 /// Evaluate a `gate-recency` rule.
 ///
@@ -950,28 +885,25 @@ fn evaluate_gate_recency(
             };
             checked
                 .into_iter()
-                .filter_map(|gate_key| {
-                    match issue.gates_status.get(gate_key) {
-                        None => Some(issue_finding(
-                            rule,
-                            &issue.id,
-                            format!("gate '{gate_key}' has no recorded result"),
-                        )),
-                        Some(state) => {
-                            // Whole hours elapsed since the gate was recorded.
-                            let age_hours = (now - state.updated_at).num_hours();
-                            if age_hours > max_age_hours as i64 {
-                                Some(issue_finding(
-                                    rule,
-                                    &issue.id,
-                                    format!(
-                                        "gate '{gate_key}' result is {} {unit} old (max {limit})",
-                                        age_in_unit(age_hours)
-                                    ),
-                                ))
-                            } else {
-                                None
-                            }
+                .filter_map(|gate_key| match issue.gates_status.get(gate_key) {
+                    None => Some(issue_finding(
+                        rule,
+                        &issue.id,
+                        format!("gate '{gate_key}' has no recorded result"),
+                    )),
+                    Some(state) => {
+                        let age_hours = (now - state.updated_at).num_hours();
+                        if age_hours > max_age_hours as i64 {
+                            Some(issue_finding(
+                                rule,
+                                &issue.id,
+                                format!(
+                                    "gate '{gate_key}' result is {} {unit} old (max {limit})",
+                                    age_in_unit(age_hours)
+                                ),
+                            ))
+                        } else {
+                            None
                         }
                     }
                 })
@@ -979,10 +911,6 @@ fn evaluate_gate_recency(
         })
         .collect()
 }
-
-// ---------------------------------------------------------------------------
-// criteria-to-check
-// ---------------------------------------------------------------------------
 
 /// Evaluate a `criteria-to-check` rule.
 ///
@@ -1049,10 +977,6 @@ fn criterion_is_checked(issue: &Issue, id: &str, check_namespace: &str) -> bool 
         .any(|label| label_credits_id(label, check_namespace, id, &issue.id))
 }
 
-// ---------------------------------------------------------------------------
-// type-hierarchy (`TypeHierarchyKind` checks)
-// ---------------------------------------------------------------------------
-
 /// Evaluate a declarative `type-hierarchy` rule (a [`TypeHierarchyKind`]
 /// check) by REUSING the existing
 /// [`crate::domain::type_taxonomy`] domain functions over each issue, converting their
@@ -1085,10 +1009,6 @@ fn evaluate_type_hierarchy(
         })
         .collect()
 }
-
-// ---------------------------------------------------------------------------
-// criteria-label-match
-// ---------------------------------------------------------------------------
 
 /// Evaluate a `criteria-label-match` rule (CC-3).
 ///
@@ -1960,7 +1880,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
         let mut a = initiative_with_criteria(&["REQ-01"]);
         let mut b = initiative_with_criteria(&["REQ-02"]);
-        // Identical first 8 chars (the short id) but distinct full ids.
         a.id = crate::test_utils::issue_id(0x1111_0000_0000_0000_0000_0000_abcd_1234);
         b.id = crate::test_utils::issue_id(0x2222_0000_0000_0000_0000_0000_abcd_1234);
         assert_eq!(
