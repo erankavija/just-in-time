@@ -10,11 +10,14 @@ const KINDS = [
   kind({ name: 'check', source: 'store/gates.toml', source_of_truth: 'registry-first' }),
 ];
 
-test('test_orderKinds_puts_project_kinds_first_and_defaultKind_picks_the_first', () => {
+test('test_orderKinds_puts_project_kinds_first', () => {
   assert.deepEqual(
     orderKinds(KINDS).map((k) => k.name),
     ['check', 'rulebook', 'zeta'],
   );
+});
+
+test('test_defaultKind_picks_the_first_ordered_kind_or_none', () => {
   assert.equal(defaultKind(KINDS), 'check');
   assert.equal(defaultKind([KINDS[0]]), 'zeta');
   assert.equal(defaultKind([]), null);

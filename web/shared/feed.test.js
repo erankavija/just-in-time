@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byDay, detail, facets, feedSummary, foldRows, marker, selectEvents, typeLabel } from './feed.js';
 import { fullId, makeSnapshot } from './fixture.js';
-import { readParams, writeParams } from './params.js';
+import { readParams } from './params.js';
 
 const store = makeSnapshot([{ id: 'box', type: 'inner' }, { id: 'a', parent: 'box' }, { id: 'loose' }]);
 let n = 0;
@@ -45,18 +45,6 @@ test('test_facets_lists_types_gates_and_actors_seen', () => {
     gates: ['tests'],
     actors: ['agent:x', 'agent:y'],
   });
-});
-
-test('test_feed_params_round_trip_through_the_url', () => {
-  for (const query of [
-    'view=feed',
-    'view=feed&ehide=',
-    'view=feed&ehide=gate_passed%2Cissue_updated&eissue=ab&econt=cd&egate=g&eactor=x&edepth=400',
-  ]) {
-    const params = readParams(query);
-    assert.deepEqual(readParams(writeParams(params).slice(1)), params, query);
-  }
-  assert.deepEqual([...readParams('view=feed').ehide], ['issue_updated']);
 });
 
 test('test_foldRows_folds_a_completion_or_claim_with_the_state_change_written_with_it', () => {

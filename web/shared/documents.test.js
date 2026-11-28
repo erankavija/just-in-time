@@ -28,12 +28,18 @@ test('test_parseCsv_skips_comment_lines_and_keeps_quoted_commas_quotes_and_newli
   ]);
 });
 
-test('test_fragment_parsers_accept_only_their_forms', () => {
+test('test_rowFragment_accepts_only_a_positive_row', () => {
   assert.equal(rowFragment('row-6'), 6);
   assert.deepEqual(['row-0', 'row-x', 'rows-1', ''].map(rowFragment), [null, null, null, null]);
+});
+
+test('test_lineFragment_accepts_one_line_or_an_ascending_range', () => {
   assert.deepEqual(lineFragment('L10-L20'), { from: 10, to: 20 });
   assert.deepEqual(lineFragment('L7'), { from: 7, to: 7 });
   assert.deepEqual(['L20-L10', 'L0', 'l3', '10'].map(lineFragment), [null, null, null, null]);
+});
+
+test('test_slugify_keeps_lowercase_words_joined_by_hyphens', () => {
   assert.equal(slugify('Success Criteria: v1.0!'), 'success-criteria-v10');
 });
 
@@ -42,7 +48,11 @@ test('test_docAddress_uses_the_listed_address_path', () => {
   const linked = { path: 'dev/design/plan.md', origin: 'external', address_path: 'dev/design/plan.md' };
   assert.equal(docAddress('abcd1234', owned, 'row-6'), 'abcd1234/doc/results/curve.csv#row-6');
   assert.equal(docAddress('abcd1234', linked), 'abcd1234/doc/dev/design/plan.md');
-  assert.equal(rawUrl('', 'abcd1234', owned.path), '/api/issues/abcd1234/documents/.jit%2Fdocs%2Fabcd1234-slug%2Fresults%2Fcurve.csv/raw');
+});
+
+test('test_rawUrl_encodes_the_path_as_one_segment', () => {
+  const path = '.jit/docs/abcd1234-slug/results/curve.csv';
+  assert.equal(rawUrl('', 'abcd1234', path), '/api/issues/abcd1234/documents/.jit%2Fdocs%2Fabcd1234-slug%2Fresults%2Fcurve.csv/raw');
 });
 
 test('test_artifactsUnder_groups_documents_of_the_container_and_its_subtree_depth_first', () => {

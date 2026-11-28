@@ -52,7 +52,7 @@ test('test_foldEntries_shows_a_folder_with_one_top_level_page_as_that_page_and_o
   assert.equal(entries.get('notes.md')?.files.length, 1);
 });
 
-test('test_kindCounts_and_rollup_count_files_per_kind_in_priority_order_and_per_extension_most_first', () => {
+test('test_kindCounts_counts_files_per_kind_in_priority_order', () => {
   assert.deepEqual(
     kindCounts(files).map((k) => [k.kind, k.count]),
     [
@@ -64,6 +64,9 @@ test('test_kindCounts_and_rollup_count_files_per_kind_in_priority_order_and_per_
       ['style', 2],
     ],
   );
+});
+
+test('test_rollup_counts_files_per_extension_most_first', () => {
   assert.equal(rollup(files), 'css 2, md 2, svg 2, file 1, html 1, json 1, py 1');
 });
 

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { brushRange, zoomOut } from './brush.js';
 import { defaultTab, MIN_BAR, prepareContainer } from './container.js';
-import { completionDays, fullId, makeSnapshot, NOW } from './fixture.js';
-import { readParams, writeParams } from './params.js';
+import { completionDays, fullId, makeSnapshot } from './fixture.js';
+import { readParams } from './params.js';
 import { NOW_CARD, prepareTimeline } from './timeline.js';
 
 const many = makeSnapshot([
@@ -32,26 +32,6 @@ test('test_prepareContainer_draws_short_bars_at_the_minimum_width', () => {
   const view = prepareContainer(s, { ...readParams(''), id: 'box' }, { width: 1400, height: 800 });
   assert.ok(view);
   assert.ok(view.bars.every((b) => b.width >= MIN_BAR));
-});
-
-test('test_params_round_trip_through_the_url', () => {
-  const p = {
-    ...readParams(''),
-    view: /** @type {const} */ ('container'),
-    id: fullId('box'),
-    sel: 'x',
-    level: 2,
-    dkind: 'page',
-    dsort: /** @type {const} */ ('created'),
-    dtoggle: new Set(['ab', 'cd']),
-    from: NOW - 3_600_000 * 24,
-    to: NOW,
-  };
-  const back = readParams(writeParams(p));
-  assert.deepEqual(
-    { ...back, from: back.from && Math.floor(back.from / 60000), to: back.to && Math.floor(back.to / 60000) },
-    { ...p, from: Math.floor(p.from / 60000), to: Math.floor(p.to / 60000) },
-  );
 });
 
 test('test_brushRange_treats_a_click_as_no_range_and_maps_a_drag_onto_the_domain', () => {

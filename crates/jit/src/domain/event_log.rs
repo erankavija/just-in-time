@@ -380,17 +380,26 @@ mod tests {
                 "cursor {bad}"
             );
         }
+    }
+
+    #[test]
+    fn test_read_event_page_before_the_first_record_is_empty_and_before_the_second_holds_one() {
+        let log = sample_log(3, b"");
+        let first = log.iter().position(|byte| *byte == b'\n').unwrap() as u64 + 1;
+
         let start = page(&log, 5, Some(EventCursor(0)), &mut 0).unwrap();
+        let second = page(&log, 5, Some(EventCursor(first)), &mut 0).unwrap();
+
         assert_eq!((start.events.len(), start.next), (0, None));
-        assert_eq!(
-            page(&log, 5, Some(EventCursor(first)), &mut 0)
-                .unwrap()
-                .events
-                .len(),
-            1
-        );
-        assert!("12x".parse::<EventCursor>().is_err() && "-1".parse::<EventCursor>().is_err());
+        assert_eq!(second.events.len(), 1);
+    }
+
+    #[test]
+    fn test_event_cursor_parses_only_decimal_digits() {
         assert_eq!("42".parse::<EventCursor>().unwrap(), EventCursor(42));
+        for refused in ["12x", "-1", "", "+3"] {
+            assert!(refused.parse::<EventCursor>().is_err(), "{refused}");
+        }
     }
 
     #[test]
