@@ -1,4 +1,4 @@
-# cd65f98a mechanical evidence at 75cfb585b, start commit c99fc88ee
+# cd65f98a mechanical evidence at c139042d9, start commit c99fc88ee
 
 ## Touched set (9 files)
 - `crates/jit/src/declarations/rules.rs`
@@ -45,17 +45,23 @@ overviews ok
 
 ## (c) restatement scan (heuristic; every hit adjudicated below)
 ```
-crates/jit/src/domain/queries.rs:560: `issue`'s dependencies that resolve to an issue, keyed by id.  ||  pub fn resolve_dependencies(&self, issue: &Issue) -> HashMap<IssueId, 
-crates/jit/src/domain/types.rs:767: Issue ID  ||  pub issue_id: IssueId,
-crates/jit/src/domain/types.rs:975: Gate run status  ||  pub enum GateRunStatus {
+crates/jit/src/declarations/rules.rs:604: The `scope` of a `label-reference` assert.  ||  pub enum LabelReferenceScope {
+crates/jit/src/domain/queries.rs:561: `issue`'s dependencies that resolve to an issue, keyed by id.  ||  pub fn resolve_dependencies(&self, issue: &Issue) -> HashMap<IssueId, 
+crates/jit/src/domain/types.rs:776: Issue ID  ||  pub issue_id: IssueId,
+crates/jit/src/domain/types.rs:984: Gate run status  ||  pub enum GateRunStatus {
 ```
 
 ## REQ-08
 ```
 $ git ls-files -z -- crates/jit/src/domain crates/jit/src/graph crates/jit/src/validation crates/jit/src/declarations crates/jit/src/document crates/jit/src/query_engine | xargs -0 grep -h -c -E "^\s*//" | awk "{s+=\$1} END {print s}"
 start c99fc88ee: 6498
-HEAD: 4292
-reduction: 2206
+HEAD: 4461
+reduction: 2037
+```
+
+## Anchor check (comments whose next code line differs from the start commit)
+```
+anchors ok
 ```
 
 ## REQ-09: `jit --schema` byte-identical
@@ -96,3 +102,7 @@ The protected-item check detects single-line, multi-line and `cfg_attr` derives 
 ## Pre-review lead sweep
 
 A lead read of every unprotected single-line comment in the touched set found no remaining pure restatement.
+
+## Enum and vocabulary pass (steward-directed, before re-review)
+
+A lead pass compared every doc block on an enum, its variants, or a `wire_vocabulary!` type at the start commit with the final tree (`enum-pass` over the touched set). A deleted or truncated block that states more than the variant or type name is restored verbatim (`restore_enum_docs.py`, enum-aware so same-named variants map to their own enum). Kept deleted, as pure restatements of the name: "Collection key of [`X`]" docs; `GateRunField`'s per-variant JSON key names (the type's `as_str` owns them); "Acquire a new lease", "Renew an existing lease", "Release a lease explicitly", "Automatically evict expired lease" on `ClaimOp`; "The captured path was absent."/"A directory occupant."; "A local rule."/"A graph rule."/"A built-in validation pass."; "Leave the lease as it is."; "The input was empty."; the generic "Represents a validation issue…", "Errors that can occur during …" type summaries; `DependencyShapeMode::{Must, Should}` ("required"/"expected"); `ContainerMatch::Unique`. Also kept deleted: `Assertion::LabelUniqueness`'s semantics, the issue's named duplicate (rules.rs:638) of the validation/graph.rs essential. `AddressScope`'s doc is restored without its rollout narration sentence (ruling 8).

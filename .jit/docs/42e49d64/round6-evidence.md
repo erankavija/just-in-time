@@ -1,4 +1,4 @@
-# 42e49d64 mechanical evidence at b42a6c924, start commit c99fc88ee
+# 42e49d64 mechanical evidence at c139042d9, start commit c99fc88ee
 
 ## Touched set (17 files)
 - `crates/jit/src/commands/batch_create.rs`
@@ -57,8 +57,38 @@ crates/jit/src/commands/issue.rs:22: Gate status.  ||  pub status: crate::domain
 ```
 $ git ls-files -z -- crates/jit/src/commands crates/jit/src/storage crates/jit/src/repository_state | xargs -0 grep -h -c -E "^\s*//" | awk "{s+=\$1} END {print s}"
 start c99fc88ee: 11420
-HEAD: 8441
-reduction: 2979
+HEAD: 8544
+reduction: 2876
+```
+
+## Anchor check (comments whose next code line differs from the start commit)
+```
+crates/jit/src/commands/claim.rs:20: // Claims require git (`@/charter/D-4`).  -> next code now 'let checkout ='
+crates/jit/src/commands/issue.rs:629: ///  -> next code now 'pub fn update_issue_resolved('
+crates/jit/src/commands/issue.rs:630: /// A gate-blocked `--state done` that *also* carries field edits must still  -> next code now 'pub fn update_issue_resolved('
+crates/jit/src/commands/issue.rs:631: /// persist those edits (they must not be silently dropped), while not  -> next code now 'pub fn update_issue_resolved('
+crates/jit/src/commands/issue.rs:632: /// logging a spurious `gated -> gated` state-change event.  -> next code now 'pub fn update_issue_resolved('
+crates/jit/src/commands/issue.rs:634: /// must be a no-op for the audit log and timestamp.  -> next code now 'pub fn update_issue_resolved('
+crates/jit/src/commands/issue.rs:635: /// Providing an edit flag whose value matches the current value (e.g.  -> next code now 'pub fn update_issue_resolved('
+crates/jit/src/commands/issue.rs:636: /// `--title <same>`) is a semantic no-op and must not bump `updated_at` or  -> next code now 'pub fn update_issue_resolved('
+crates/jit/src/commands/issue.rs:637: /// emit an event on a gate-blocked `--state done` retry.  -> next code now 'pub fn update_issue_resolved('
+crates/jit/src/commands/issue.rs:810: /// REQ-01: an issue assigned to X while its dependency was still open  -> next code now 'pub fn claim_issue('
+crates/jit/src/commands/issue.rs:811: /// (leaving the issue Backlog and blocked) must be claimable by that SAME  -> next code now 'pub fn claim_issue('
+crates/jit/src/commands/issue.rs:812: /// assignee once the dependency reaches a terminal state, instead of  -> next code now 'pub fn claim_issue('
+crates/jit/src/commands/issue.rs:813: /// hard-failing with "already assigned". This is the assign-then-claim  -> next code now 'pub fn claim_issue('
+crates/jit/src/commands/issue.rs:814: /// promotion sequence container stewardship produces.  -> next code now 'pub fn claim_issue('
+crates/jit/src/commands/item.rs:146: // Project-scope (`@`) items first, then issue-scope items in short-id  -> next code now 'let mut items = Vec::new();'
+crates/jit/src/commands/item.rs:147: // order, so both substrates surface through one list (REQ-01). The same  -> next code now 'let mut items = Vec::new();'
+crates/jit/src/commands/item.rs:148: // `kind_filter` applies to both substrates.  -> next code now 'let mut items = Vec::new();'
+crates/jit/src/repository_state/default_rules.rs:175: /// - A rule [`default_ruleset`] emits for `namespaces` with no counterpart is  -> next code now 'pub struct DefaultRuleMembershipDiff {'
+crates/jit/src/repository_state/default_rules.rs:176: ///   in `to_add`.  -> next code now 'pub struct DefaultRuleMembershipDiff {'
+crates/jit/src/repository_state/default_rules.rs:177: /// - An `origin = "default"` row absent from [`default_ruleset`] is in `to_drop`.  -> next code now 'pub struct DefaultRuleMembershipDiff {'
+crates/jit/src/storage/claim_coordinator.rs:690: /// # Errors  -> next code now 'fn change_own_lease('
+crates/jit/src/storage/claim_coordinator.rs:691: ///  -> next code now 'fn change_own_lease('
+crates/jit/src/storage/repo_lock.rs:184: /// The returned guard retains the predecessor guard for its whole lifetime,  -> next code now 'pub fn acquire(self: &Arc<Self>) -> Result<RepoWriteGuard> {'
+crates/jit/src/storage/repo_lock.rs:185: /// so callers cannot accidentally release the outer lock while the  -> next code now 'pub fn acquire(self: &Arc<Self>) -> Result<RepoWriteGuard> {'
+crates/jit/src/storage/repo_lock.rs:186: /// repository lock remains held.  -> next code now 'pub fn acquire(self: &Arc<Self>) -> Result<RepoWriteGuard> {'
+25 comment(s) anchored differently
 ```
 
 ## REQ-09: `jit --schema` byte-identical
@@ -113,3 +143,7 @@ The review found ten trailing commas added (REQ-07 permits only removals). Delet
 | `ServeOutcome::AlreadyRunning` | A live server was already running — caller should print its info. | contract (the caller's duty); keeps layout |
 | `ForegroundOutcome::AlreadyRunning` | A live server was already running; nothing was spawned. | contract (no spawn happened); keeps layout |
 | `StopOutcome::Stopped` | Server was killed successfully. | contract: a live server was found and killed, as opposed to `NotRunning`, where none was present (REQ-05); keeps layout (REQ-07) |
+
+## Enum and vocabulary pass (steward-directed, before re-review)
+
+A lead pass compared every doc block on an enum, its variants, or a `wire_vocabulary!` type at the start commit with the final tree (`enum-pass` over the touched set). A deleted or truncated block that states more than the variant or type name is restored verbatim (`restore_enum_docs.py`, enum-aware so same-named variants map to their own enum). Kept deleted, as pure restatements of the name: "Collection key of [`X`]" docs; `GateRunField`'s per-variant JSON key names (the type's `as_str` owns them); "Acquire a new lease", "Renew an existing lease", "Release a lease explicitly", "Automatically evict expired lease" on `ClaimOp`; "The captured path was absent."/"A directory occupant."; "A local rule."/"A graph rule."/"A built-in validation pass."; "Leave the lease as it is."; "The input was empty."; the generic "Represents a validation issue…", "Errors that can occur during …" type summaries; `DependencyShapeMode::{Must, Should}` ("required"/"expected"); `ContainerMatch::Unique`. Also kept deleted: `Assertion::LabelUniqueness`'s semantics, the issue's named duplicate (rules.rs:638) of the validation/graph.rs essential. `AddressScope`'s doc is restored without its rollout narration sentence (ruling 8).
