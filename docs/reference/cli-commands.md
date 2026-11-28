@@ -935,9 +935,9 @@ last is not stored:
 
 `jit issue search` matches issues by a text query and/or filter flags. The text
 query matches a case-insensitive whole-query substring in the title or description,
-or a prefix of the ID. The browser's HTTP search uses these same semantic fields
-and searches linked document contents; it also supports case-sensitive and regex
-matching.
+or a prefix of the ID. The server's `GET /api/search` endpoint uses these same
+semantic fields and searches linked document contents; it also supports
+case-sensitive and regex matching.
 
 ```bash
 # Text query only
