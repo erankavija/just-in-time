@@ -61,7 +61,6 @@ fn mode(json: bool, quiet: bool) -> OutputMode {
     OutputMode { json, quiet }
 }
 
-/// What one dispatch wrote.
 struct Run {
     out: String,
     err: String,
