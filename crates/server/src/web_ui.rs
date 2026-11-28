@@ -77,6 +77,31 @@ pub fn cache_control(source: WebUiSource, path: &str) -> &'static str {
     }
 }
 
+/// The Content-Security-Policy of the entry page `page`: scripts only from
+/// this origin, plus each inline script the page itself holds (its import
+/// map), allowed by its SHA-256, so no injected inline script runs.
+pub fn entry_page_policy(page: &[u8]) -> String {
+    use sha2::Digest;
+    let text = String::from_utf8_lossy(page);
+    let hashes: String = text
+        .split("<script")
+        .skip(1)
+        .filter_map(|tag| {
+            let (attributes, rest) = tag.split_once('>')?;
+            let (body, _) = rest.split_once("</script>")?;
+            (!attributes.contains("src=")).then(|| {
+                let digest = sha2::Sha256::digest(body.as_bytes());
+                format!(" 'sha256-{}'", data_encoding::BASE64.encode(&digest))
+            })
+        })
+        .collect();
+    format!(
+        "default-src 'self'; script-src 'self'{hashes}; style-src 'self' 'unsafe-inline'; \
+         img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; \
+         object-src 'none'; base-uri 'self'; form-action 'self'"
+    )
+}
+
 pub(crate) fn not_found() -> Response {
     (StatusCode::NOT_FOUND, "not found").into_response()
 }
@@ -94,6 +119,15 @@ pub async fn serve_directory(root: Arc<Path>, request: Request) -> Response {
                     header::CACHE_CONTROL,
                     HeaderValue::from_static(cache_control(WebUiSource::Directory, &path)),
                 );
+                if path == ENTRY_PAGE {
+                    let policy =
+                        entry_page_policy(&std::fs::read(root.join(&path)).unwrap_or_default());
+                    if let Ok(value) = HeaderValue::from_str(&policy) {
+                        response
+                            .headers_mut()
+                            .insert(header::CONTENT_SECURITY_POLICY, value);
+                    }
+                }
             }
             response.into_response()
         }
@@ -219,6 +253,40 @@ mod tests {
                 "route {path}"
             );
         }
+    }
+
+    #[test]
+    fn test_entry_page_policy_allows_scripts_from_this_origin_and_the_pages_own_inline_scripts_by_hash(
+    ) {
+        let page = br#"<script type="importmap">{ "imports": {} }</script><script type="module" src="app.js"></script>"#;
+
+        let policy = entry_page_policy(page);
+
+        let scripts = policy
+            .split(';')
+            .map(str::trim)
+            .find(|directive| directive.starts_with("script-src"))
+            .unwrap();
+        assert_eq!(
+            scripts,
+            "script-src 'self' 'sha256-xprw4KUsBcSs5RY8PR9SRUtJBPVyjBuamAhRQGccLSI='"
+        );
+        assert!(policy.contains("object-src 'none'"));
+    }
+
+    #[tokio::test]
+    async fn test_serve_directory_sends_the_entry_page_policy_with_the_entry_page_only() {
+        let (_dir, root) = web_dir();
+        let page = get(&root, "/", None).await;
+        let asset = get(&root, "/assets/app.css", None).await;
+
+        assert!(
+            header_str(&page, header::CONTENT_SECURITY_POLICY).starts_with("default-src 'self'")
+        );
+        assert!(asset
+            .headers()
+            .get(header::CONTENT_SECURITY_POLICY)
+            .is_none());
     }
 
     #[tokio::test]

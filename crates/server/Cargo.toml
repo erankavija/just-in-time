@@ -64,6 +64,9 @@ mime_guess = "2"
 percent-encoding = "2"
 # Repeated query keys (`link=a&link=b`) for the link-resolution read.
 form_urlencoded = "1"
+# Hashes of the entry page's inline scripts for its Content-Security-Policy.
+sha2 = "0.10"
+data-encoding = "2"
 
 [dev-dependencies]
 # Enables jit's test-support feature so this crate's own #[cfg(test)] modules

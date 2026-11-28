@@ -28,7 +28,7 @@ pub async fn embedded_fallback(uri: axum::http::Uri) -> Response {
     else {
         return web_ui::not_found();
     };
-    (
+    let mut response = (
         StatusCode::OK,
         [
             (
@@ -43,9 +43,18 @@ pub async fn embedded_fallback(uri: axum::http::Uri) -> Response {
                 web_ui::cache_control(WebUiSource::Embedded, &path).to_owned(),
             ),
         ],
-        file.data,
+        file.data.clone(),
     )
-        .into_response()
+        .into_response();
+    if path == web_ui::ENTRY_PAGE {
+        if let Ok(value) = axum::http::HeaderValue::from_str(&web_ui::entry_page_policy(&file.data))
+        {
+            response
+                .headers_mut()
+                .insert(header::CONTENT_SECURITY_POLICY, value);
+        }
+    }
+    response
 }
 
 #[cfg(test)]
