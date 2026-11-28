@@ -39,11 +39,17 @@ export const dayStart = (t) => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 };
 
-/** Local Monday midnight at or before `t`. @param {number} t */
-const weekStart = (t) => {
-  const d = new Date(dayStart(t));
-  return d.getTime() - ((d.getDay() + 6) % 7) * DAY;
+/** Local midnight `n` calendar days after the day of `t`; a daylight-saving day is 23 or 25 hours. @param {number} t @param {number} n */
+const addDays = (t, n) => {
+  const d = new Date(t);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime();
 };
+
+/** Local Monday midnight at or before `t`. @param {number} t */
+const weekStart = (t) => addDays(t, -((new Date(t).getDay() + 6) % 7));
+
+/** Whole weeks from Monday `from` to Monday `to`; rounding absorbs a daylight-saving hour. @param {number} from @param {number} to */
+const weeksBetween = (from, to) => Math.round((to - from) / WEEK);
 
 /**
  * A bar from claim to close. Without `claimed_at` it starts at
@@ -73,16 +79,16 @@ export function weeklyCompletions(days, now) {
     return { t: new Date(y, m - 1, dd).getTime(), count: d.count };
   });
   const first = weekStart(at[0].t);
-  const weeks = Math.floor((weekStart(now) - first) / WEEK) + 1;
+  const weeks = weeksBetween(first, weekStart(now)) + 1;
   const counts = at.reduce(
     (acc, d) => {
-      const i = Math.floor((weekStart(d.t) - first) / WEEK);
+      const i = weeksBetween(first, weekStart(d.t));
       acc[i] = (acc[i] ?? 0) + d.count;
       return acc;
     },
     /** @type {number[]} */ (Array(weeks).fill(0)),
   );
-  return counts.map((count, i) => ({ start: first + i * WEEK, count }));
+  return counts.map((count, i) => ({ start: addDays(first, 7 * i), count }));
 }
 
 /**
@@ -212,14 +218,16 @@ export function timeTicks(range, width, minGap = 80) {
     step >= 30 * DAY
       ? new Date(new Date(t).getFullYear(), new Date(t).getMonth() + 1, 1).getTime()
       : step >= WEEK
-        ? weekStart(t) + WEEK
+        ? addDays(weekStart(t), 7)
         : step >= DAY
-          ? dayStart(t) + DAY
+          ? addDays(t, 1)
           : Math.ceil(t / step) * step;
   const first = align(range.start - 1);
   /** @type {number[]} */
   const ats = [];
-  for (let t = first; t <= range.end; t = step >= 30 * DAY ? addMonths(t, Math.round(step / (30 * DAY))) : t + step) ats.push(t);
+  const next = (/** @type {number} */ t) =>
+    step >= 30 * DAY ? addMonths(t, Math.round(step / (30 * DAY))) : step >= DAY ? addDays(t, step / DAY) : t + step;
+  for (let t = first; t <= range.end; t = next(t)) ats.push(t);
   return ats.map((at) => ({ at, label: tickLabel(at, step) }));
 }
 

@@ -70,9 +70,11 @@ function useLog(api, depth) {
     const readHead = async () => {
       const read = ++heads;
       const page = await loadEvents(api, 100).catch(() => null);
-      if (read !== heads) return;
+      if (read !== heads || !page) return;
       const current = cachedLog(api);
-      if (!page || !current || current.next === undefined) return;
+      // Before the first page lands, the head page starts the log; the page loop then reads on from it.
+      if (!current || current.next === undefined)
+        return save(run, { events: page.events, next: page.next, nodes: withNodes(new Map(), page.nodes) });
       const seen = page.events.findIndex((e) => e.id === current.events[0]?.id);
       // More new events than one head page: start over from the new end.
       const nodes = withNodes(current.nodes, page.nodes);

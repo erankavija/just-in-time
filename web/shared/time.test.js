@@ -33,17 +33,53 @@ test('test_weeklyCompletions_counts_every_done_issue_once_in_contiguous_weeks', 
   weeks.slice(1).forEach((w, i) => assert.equal(w.start - weeks[i].start, 7 * DAY));
 });
 
-test('test_weeklyCompletions_puts_each_day_in_the_week_its_date_names_west_of_utc', () => {
-  // A child process carries the time zone, so this process's environment stays as it is.
+/**
+ * `weeklyCompletions(days, now)` as [local start date and hour, count] pairs, computed in a child process in
+ * `America/Los_Angeles`, so this process's time zone stays as it is.
+ * @param {{day: string, count: number}[]} days @param {[number, number, number]} now  Local year, month index, day.
+ */
+function weeksInLosAngeles(days, now) {
   const script = `
     const { weeklyCompletions } = await import(${JSON.stringify(new URL('./time.js', import.meta.url).href)});
-    const weeks = weeklyCompletions([{ day: '2026-01-05', count: 1 }, { day: '2026-01-12', count: 2 }], new Date(2026, 0, 14).getTime());
-    console.log(JSON.stringify(weeks.map((w) => [new Date(w.start).toDateString(), w.count])));`;
+    const weeks = weeklyCompletions(${JSON.stringify(days)}, new Date(...${JSON.stringify(now)}).getTime());
+    console.log(JSON.stringify(weeks.map((w) => [new Date(w.start).toDateString(), new Date(w.start).getHours(), w.count])));`;
   const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, TZ: 'America/Los_Angeles' } });
-  assert.deepEqual(JSON.parse(String(out)), [
-    ['Mon Jan 05 2026', 1],
-    ['Mon Jan 12 2026', 2],
-  ]);
+  return JSON.parse(String(out));
+}
+
+test('test_weeklyCompletions_puts_each_day_in_the_week_its_date_names_west_of_utc', () => {
+  assert.deepEqual(
+    weeksInLosAngeles(
+      [
+        { day: '2026-01-05', count: 1 },
+        { day: '2026-01-12', count: 2 },
+      ],
+      [2026, 0, 14],
+    ),
+    [
+      ['Mon Jan 05 2026', 0, 1],
+      ['Mon Jan 12 2026', 0, 2],
+    ],
+  );
+});
+
+test('test_weeklyCompletions_keeps_weeks_apart_at_local_midnight_across_a_daylight_saving_change', () => {
+  // Clocks move forward on Sunday 8 March 2026 in Los Angeles.
+  assert.deepEqual(
+    weeksInLosAngeles(
+      [
+        { day: '2026-03-02', count: 1 },
+        { day: '2026-03-09', count: 2 },
+        { day: '2026-03-16', count: 3 },
+      ],
+      [2026, 2, 18],
+    ),
+    [
+      ['Mon Mar 02 2026', 0, 1],
+      ['Mon Mar 09 2026', 0, 2],
+      ['Mon Mar 16 2026', 0, 3],
+    ],
+  );
 });
 
 test('test_buildLanes_orders_by_first_activity_with_not_started_and_ungrouped_apart', () => {
