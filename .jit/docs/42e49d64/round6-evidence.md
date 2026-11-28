@@ -1,4 +1,4 @@
-# 42e49d64 mechanical evidence at 75cfb585b, start commit c99fc88ee
+# 42e49d64 mechanical evidence at b42a6c924, start commit c99fc88ee
 
 ## Touched set (17 files)
 - `crates/jit/src/commands/batch_create.rs`
@@ -57,8 +57,8 @@ crates/jit/src/commands/issue.rs:22: Gate status.  ||  pub status: crate::domain
 ```
 $ git ls-files -z -- crates/jit/src/commands crates/jit/src/storage crates/jit/src/repository_state | xargs -0 grep -h -c -E "^\s*//" | awk "{s+=\$1} END {print s}"
 start c99fc88ee: 11420
-HEAD: 8434
-reduction: 2986
+HEAD: 8441
+reduction: 2979
 ```
 
 ## REQ-09: `jit --schema` byte-identical
@@ -99,3 +99,17 @@ The protected-item check detects single-line, multi-line and `cfg_attr` derives 
 ## Pre-review lead sweep
 
 A lead read of every unprotected single-line comment in the touched set deleted `storage/claim_coordinator.rs` "/// Automatically evict expired lease" on `AutoEvict` (restates the variant; the enum derives no protected trait).
+
+## Rework after the round-6 review (steward-approved)
+
+The review found ten trailing commas added (REQ-07 permits only removals). Deleting the docs on struct-like enum variants had let rustfmt expand those variants onto several lines. The token check now accepts only commas that the head removes. Seven variant docs are restored verbatim, and rustfmt keeps the variants on one line:
+
+| item | doc | category |
+|---|---|---|
+| `BatchValidationProblem::DuplicateKey` | A `key` value appears on more than one entry. | contract (the condition reported); keeps layout (REQ-07) |
+| `BatchValidationProblem::UnknownDependency` | An entry's `depends_on` names a key not defined anywhere in the file. | contract (the lookup scope is the file); keeps layout |
+| `BatchValidationProblem::Cycle` | The symbolic `depends_on` graph contains a cycle (the keys forming it). | contract (what `keys` holds); keeps layout |
+| `BatchValidationProblem::UnknownGate` | An entry requires a gate key absent from the gate registry. | contract (checked against the gate registry); keeps layout |
+| `ServeOutcome::AlreadyRunning` | A live server was already running — caller should print its info. | contract (the caller's duty); keeps layout |
+| `ForegroundOutcome::AlreadyRunning` | A live server was already running; nothing was spawned. | contract (no spawn happened); keeps layout |
+| `StopOutcome::Stopped` | Server was killed successfully. | contract: a live server was found and killed, as opposed to `NotRunning`, where none was present (REQ-05); keeps layout (REQ-07) |
