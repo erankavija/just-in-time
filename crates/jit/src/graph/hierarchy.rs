@@ -436,8 +436,7 @@ pub struct MembershipDivergence {
 /// `epic:auth`). An issue that carries `ns:val` but does not sit in any such
 /// anchor's dependency closure is reported as a divergence.
 ///
-/// The
-/// reverse (a DAG descendant that does not repeat its container's label) is
+/// The reverse (a DAG descendant that does not repeat its container's label) is
 /// **not** a divergence: labels are advisory, and children normally rely on the
 /// DAG rather than re-declaring the label. A label with no anchor at all is left
 /// to the membership-reference validation, not reported here.

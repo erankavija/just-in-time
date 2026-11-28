@@ -1414,9 +1414,8 @@ mod tests {
         ProfilePackage::from_directory(&root).expect("a valid package tree")
     }
 
-    /// The asset
-    /// target follows the id so two authored packages publish different files
-    /// and their applications are distinguishable.
+    /// The asset target follows the id so two authored packages publish different files and their
+    /// applications are distinguishable.
     fn package_declaring(
         temp: &TempDir,
         relative: &str,
@@ -2433,9 +2432,8 @@ mod tests {
 
     #[test]
     fn test_apply_profiles_jit_dogfood_composes_what_applying_both_packages_composes() {
-        // The routes share
-        // nothing, so they run concurrently, and publish unsynced: the property
-        // is the composition, not crash durability.
+        // The routes share nothing, so they run concurrently, and publish unsynced: the property is
+        // the composition, not crash durability.
         let (explicit, resolved) = std::thread::scope(|scope| {
             let explicit = scope.spawn(|| {
                 let (temp, executor) =

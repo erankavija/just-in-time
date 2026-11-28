@@ -1370,8 +1370,7 @@ impl GateRunSummary {
     }
 }
 
-/// Recorded entries use
-/// full run summaries; latest entries without records carry the gate state.
+/// Recorded entries use full run summaries; latest entries without records carry the gate state.
 pub type GateRunHistoryResponse = ListEnvelope<ResultsKey, gate::GateRunEntry>;
 
 /// JSON payload of `jit gate status`'s flat report-text view

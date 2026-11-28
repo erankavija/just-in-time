@@ -21,9 +21,8 @@ const PACKAGE_ENTRY_PREFIX: &str = "package";
 
 const ARCHIVE_VERSION: u32 = 1;
 
-/// The
-/// conventional mode is what a `tar -c` repack of an extracted package writes,
-/// so defining it here refuses an unexpected mode without refusing portability.
+/// The conventional mode is what a `tar -c` repack of an extracted package writes, so defining it
+/// here refuses an unexpected mode without refusing portability.
 const DIRECTORY_MODE: u32 = 0o755;
 
 const EXECUTABLE_FILE_MODE: u32 = 0o755;

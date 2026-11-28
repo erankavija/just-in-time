@@ -103,8 +103,7 @@ impl MethodNotAllowedError {
     }
 }
 
-/// Its display
-/// text is the exact validation message produced by
+/// Its display text is the exact validation message produced by
 /// [`crate::labels::validate_label_pattern`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]

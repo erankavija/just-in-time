@@ -834,12 +834,10 @@ pub struct GateVerdictRecord {
 }
 
 impl GateRunResult {
-    /// The run
-    /// must have executed its own checker, so the record a reuse names is
-    /// always the execution behind the verdict rather than another reference
-    /// to it. And the run must have reached a verdict, passing or failing; an
-    /// errored run reports the checker never getting there (a timeout, a
-    /// missing command), which says nothing about the inputs.
+    /// The run must have executed its own checker, so the record a reuse names is always the
+    /// execution behind the verdict rather than another reference to it. And the run must have
+    /// reached a verdict, passing or failing; an errored run reports the checker never getting
+    /// there (a timeout, a missing command), which says nothing about the inputs.
     pub fn is_reusable_for(
         &self,
         gate_key: &GateKey,

@@ -960,10 +960,9 @@ impl IssueStore for JsonFileStorage {
         drop(session);
         let operation_result = operation();
 
-        // The external
-        // process has already finished, so a lock wait that expires is retried
-        // rather than discarding its outcome: another jit process holds the
-        // chain, and that holder is itself a bounded operation.
+        // The external process has already finished, so a lock wait that expires is retried rather
+        // than discarding its outcome: another jit process holds the chain, and that holder is
+        // itself a bounded operation.
         let reopened = loop {
             match self.open_mutation_session(layout.clone()) {
                 Err(error) if crate::storage::repository_state_store::is_lock_timeout(&error) => {}

@@ -758,10 +758,8 @@ mod tests {
 
     #[test]
     fn test_find_available_port_skips_bound_port() {
-        // Starting from a
-        // freshly OS-assigned port (rather than a fixed low range like
-        // 3000-3099) means this test never shares a hardcoded range with a
-        // sibling test running concurrently.
+        // Starting from a freshly OS-assigned port (rather than a fixed low range like 3000-3099)
+        // means this test never shares a hardcoded range with a sibling test running concurrently.
         let held = TcpListener::bind("127.0.0.1:0").unwrap();
         let held_port = held.local_addr().unwrap().port();
 
@@ -1173,10 +1171,9 @@ mod tests {
         );
     }
 
-    /// The
-    /// probe here returns only once the child has reached its post-run state,
-    /// so the answer it gives is true and stale together — the interleaving
-    /// that is otherwise a race, made the only one this case can take.
+    /// The probe here returns only once the child has reached its post-run state, so the answer it
+    /// gives is true and stale together — the interleaving that is otherwise a race, made the only
+    /// one this case can take.
     #[test]
     fn test_start_server_errors_when_the_child_answers_the_probe_and_then_exits() {
         let tmp = TempDir::new().unwrap();

@@ -355,10 +355,8 @@ impl<S: IssueStore> IssueOps<'_, S> {
         let gate_registry = declarations.gates();
 
         for (def, draft) in defs.iter().zip(&drafts) {
-            // (The write-time
-            // `type-hierarchy-known` rule (origin = "default") only WARNS, so this
-            // explicit check is what makes an unknown type a blocking
-            // pre-validation error.)
+            // (The write-time `type-hierarchy-known` rule (origin = "default") only WARNS, so this
+            // explicit check is what makes an unknown type a blocking pre-validation error.)
             if let (Some(t), Some(known)) = (&def.r#type, known_types.as_ref()) {
                 if !known.contains(t.as_str()) {
                     problems.push(BatchValidationProblem::UnknownType {

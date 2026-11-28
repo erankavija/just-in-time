@@ -1,7 +1,6 @@
 //! The repository-wide write lock, acquired behind the bootstrap lock on every
 //! file-backed repository-state mutation session.
-//! Neither requires git
-//! (`@/charter/D-4`).
+//! Neither requires git (`@/charter/D-4`).
 
 use super::errors::RepositoryNotFoundError;
 use super::lock::{FileLocker, LockFileReplaced, LockGuard, LockMode, LockTimeout};
@@ -99,8 +98,7 @@ impl RepoWriteLock {
     /// A file-backed lock at `<storage_root>/.repo-write.lock`, serializing
     /// writers across processes as well as threads.
     ///
-    /// The lock
-    /// file is created on first acquisition, not here; the storage root never is.
+    /// The lock file is created on first acquisition, not here; the storage root never is.
     pub fn for_storage_root<P: AsRef<Path>>(storage_root: P, timeout: Duration) -> Arc<Self> {
         Self::for_storage_root_after(storage_root, timeout, None)
     }

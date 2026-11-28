@@ -121,8 +121,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .collect())
     }
 
-    /// An unknown
-    /// kind name yields an empty result (not an error) so callers can probe freely.
+    /// An unknown kind name yields an empty result (not an error) so callers can probe freely.
     pub fn list_items(&self, kind_filter: Option<&str>) -> Result<ItemListResult> {
         let captured = self.capture()?;
         let declarations = &captured.declarations;
@@ -201,8 +200,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .with_context(|| format!("cannot read item source '{rel}'"))
     }
 
-    /// An
-    /// absent source contributes no items; an unreadable one is an error.
+    /// An absent source contributes no items; an unreadable one is an error.
     fn project_items(&self, captured: &ItemCapture) -> Result<Vec<AddressableItem>> {
         let declarations = &captured.declarations;
         let mut sources = Vec::new();

@@ -2112,11 +2112,9 @@ fn apply_captured_issue_mutation(
 
 /// The unpassed gates of `issue` paired with their current status and registry
 /// mode, in the order [`Issue::get_unpassed_gates`] reports them.
-/// Shared by the
-/// transition guard and the gate-diversion path so both describe a
-/// gate-blocked completion with the same blockers, and so the remediation
-/// hint can name the `--by <attestor>` form for a manual gate (jit:1d59070d
-/// REQ-03).
+/// Shared by the transition guard and the gate-diversion path so both describe a gate-blocked
+/// completion with the same blockers, and so the remediation hint can name the `--by <attestor>`
+/// form for a manual gate (jit:1d59070d REQ-03).
 fn unpassed_gate_blockers(
     issue: &Issue,
     registry: &crate::declarations::GateRegistry,
@@ -2751,8 +2749,7 @@ impl<S: IssueStore> CommandExecutor<S> {
         &self.storage
     }
 
-    /// The prechecks
-    /// are planned for the issue as `project` leaves it.
+    /// The prechecks are planned for the issue as `project` leaves it.
     fn capture_state_change_preflight(
         &self,
         layout: &crate::repository_state::RepositoryLayout,

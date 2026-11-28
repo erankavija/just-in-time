@@ -229,8 +229,7 @@ impl InMemoryStorage {
     /// opened on a seeded memory store models EXISTING-root publication — matching a
     /// [`JsonFileStorage`](crate::storage::JsonFileStorage) over an initialized
     /// `.jit/`, which gets the same semantics from the filesystem.
-    /// An UNSEEDED store
-    /// leaves `data_root_exists` false and models absent-root / fresh-init
+    /// An UNSEEDED store leaves `data_root_exists` false and models absent-root / fresh-init
     /// publication, so a session on it exercises the fresh-init path.
     fn mark_data_root_existing(state: &mut MemoryRepositoryState) {
         use crate::repository_state::{EntryIdentity, FileMode, RepositoryEntry, VirtualPath};
