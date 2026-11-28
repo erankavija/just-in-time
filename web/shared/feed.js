@@ -1,6 +1,6 @@
 // The Feed: a selected, folded tail of the event log, in days of rows. Pure:
-// events (newest first) and the snapshot in, rows out. Event types are the
-// engine's closed vocabulary; issue names and hierarchy come from the snapshot.
+// events (newest first) and the graph nodes their pages carry in, rows out.
+// Event types are the engine's closed vocabulary.
 
 import { FEED_HIDDEN, FEED_PAGE } from './params.js';
 
@@ -18,11 +18,10 @@ export const actorOf = (e) => e.updated_by ?? e.assignee ?? null;
  * actor filters. A container matches itself and every issue under it.
  * @param {JitEvent[]} events
  * @param {import('./params.js').Params} params
- * @param {import('./api.js').Snapshot} snapshot
+ * @param {Map<string, import('./model.js').GraphNode>} byId  The events' issues and their ancestors.
  */
-export function selectEvents(events, params, snapshot) {
-  const byId = new Map(snapshot.graph.nodes.map((n) => [n.id, n]));
-  const container = params.econt ? snapshot.graph.nodes.find((n) => n.short_id === params.econt)?.id ?? '' : null;
+export function selectEvents(events, params, byId) {
+  const container = params.econt ? [...byId.values()].find((n) => n.short_id === params.econt)?.id ?? '' : null;
   /** @param {string|undefined} id */
   const under = (id) => {
     const seen = new Set();

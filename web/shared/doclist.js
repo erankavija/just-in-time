@@ -5,7 +5,7 @@
 /** @typedef {import('./documents.js').DocumentEntry} DocumentEntry */
 /** @typedef {import('./time.js').IssueRecord} IssueRecord */
 /** @typedef {'page'|'markdown'|'image'|'data'|'code'|'style'} DocKind */
-/** @typedef {'type'|'created'|'added'} DocSort */
+/** @typedef {'type'|'created'} DocSort */
 /**
  * @typedef {object} DocFile
  * @property {string} key  Unique in a list: issue id and path.
@@ -34,7 +34,7 @@ export const DOC_KINDS = /** @type {const} */ ([
   ['code', 'Code', 'code'],
   ['style', 'Styles', 'style'],
 ]);
-export const DOC_SORTS = /** @type {const} */ ([['type', 'File type'], ['created', 'Issue created'], ['added', 'Document added']]);
+export const DOC_SORTS = /** @type {const} */ ([['type', 'File type'], ['created', 'Issue created']]);
 
 /** @param {DocKind} kind */
 const rank = (kind) => DOC_KINDS.findIndex(([k]) => k === kind);
@@ -117,28 +117,10 @@ export function foldEntries(files) {
   });
 }
 
-/** Ms of the first commit in a document history (newest first); null when it has none. @param {{commits: {date: string}[]}} history */
-export function firstAdded(history) {
-  const t = Date.parse(history.commits.at(-1)?.date ?? '');
-  return Number.isNaN(t) ? null : t;
-}
-
-/** An entry's first-added time: its earliest dated file. @param {DocEntry} e @param {Map<string, number|null>} dates */
-export function addedAt(e, dates) {
-  const ts = e.files.map((f) => dates.get(f.key)).filter((t) => typeof t === 'number');
-  return ts.length ? Math.min(...ts) : null;
-}
-
-/**
- * Entries by kind then name; with `dates`, newest added first and undated last.
- * @param {DocEntry[]} entries @param {Map<string, number|null>|null} [dates]
- */
-export function sortEntries(entries, dates) {
+/** Entries by kind then name. @param {DocEntry[]} entries */
+export function sortEntries(entries) {
   const name = (/** @type {DocEntry} */ e) => e.folder ?? e.lead?.name ?? '';
-  const byType = (/** @type {DocEntry} */ a, /** @type {DocEntry} */ b) => a.rank - b.rank || name(a).localeCompare(name(b));
-  if (!dates) return [...entries].sort(byType);
-  const at = (/** @type {DocEntry} */ e) => addedAt(e, dates) ?? -Infinity;
-  return [...entries].sort((a, b) => at(b) - at(a) || byType(a, b));
+  return [...entries].sort((a, b) => a.rank - b.rank || name(a).localeCompare(name(b)));
 }
 
 /**

@@ -79,7 +79,8 @@ export function makeSnapshot(specs) {
     dependencies: (s.deps ?? []).map((d) => ({ id: full(d), short_id: d.padEnd(8, '0') })),
     documents: s.docs ?? [],
   }));
-  return toSnapshot({ count: nodes.length, nodes, edges }, HIERARCHY, 'fixture', records, NOW);
+  const graph = { count: nodes.length, nodes, edges, total: nodes.length };
+  return toSnapshot({ graph, hierarchy: HIERARCHY, project: 'fixture', loadedAt: NOW }, { records });
 }
 
 /** @param {string} short */
@@ -92,4 +93,14 @@ export function rng(seed) {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 2 ** 32;
   };
+}
+
+/**
+ * First completions per UTC day of `records`, as `/api/completions` counts them.
+ * @param {IssueRecord[]} records
+ */
+export function completionDays(records) {
+  const days = new Map();
+  for (const r of records) if (r.done_at) days.set(r.done_at.slice(0, 10), (days.get(r.done_at.slice(0, 10)) ?? 0) + 1);
+  return [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => ({ day, count }));
 }

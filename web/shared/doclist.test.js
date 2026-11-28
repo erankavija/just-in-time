@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addedAt, firstAdded, foldEntries, folderCounts, foldedKinds, kindCounts, place, rollup, sortEntries, sortGroups, toFiles,
+  foldEntries, folderCounts, foldedKinds, kindCounts, place, rollup, sortEntries, sortGroups, toFiles,
 } from './doclist.js';
 import { fullId, makeSnapshot } from './fixture.js';
 
@@ -39,12 +39,9 @@ test('test_kindCounts_and_rollup_count_files_per_kind_in_priority_order_and_per_
   assert.equal(rollup(files), 'css 2, md 2, svg 2, file 1, html 1, json 1, py 1');
 });
 
-test('test_sortEntries_orders_by_kind_priority_or_newest_added_with_undated_last', () => {
+test('test_sortEntries_orders_by_kind_priority_then_name', () => {
   const entries = foldEntries(files);
   assert.deepEqual(sortEntries(entries).map((e) => e.folder ?? e.lead?.name), ['deck/', 'notes.md', 'figures/', 'lone/']);
-  const dates = new Map(files.map((f) => [f.key, f.doc.path.endsWith('.svg') ? 5 : f.doc.path.endsWith('.md') ? 3 : null]));
-  assert.equal(addedAt(/** @type {any} */ (entries.find((e) => e.folder === 'deck/')), dates), 3, 'a folder dates from its earliest dated file');
-  assert.deepEqual(sortEntries(entries, dates).map((e) => e.folder ?? e.lead?.name), ['figures/', 'deck/', 'notes.md', 'lone/']);
 });
 
 test('test_sortGroups_puts_the_highest_priority_kind_first_or_the_newest_issue_first', () => {
@@ -55,7 +52,3 @@ test('test_sortGroups_puts_the_highest_priority_kind_first_or_the_newest_issue_f
   assert.deepEqual(sortGroups(groups, 'created').map((g) => g.rec.short_id), ['bb000000', 'aa000000']);
 });
 
-test('test_firstAdded_reads_the_oldest_commit_of_a_newest_first_history', () => {
-  assert.equal(firstAdded({ commits: [{ date: '2026-02-01 00:00:00' }, { date: '2026-01-01 00:00:00' }] }), Date.parse('2026-01-01 00:00:00'));
-  assert.equal(firstAdded({ commits: [] }), null);
-});

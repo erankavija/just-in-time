@@ -10,7 +10,7 @@ import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
 import { Artifacts } from './artifacts-view.js';
 import { CopyButton } from './copy-button.js';
-import { IssueDetail } from './issue-detail.js';
+import { IssueDetail, useIssueDetail } from './issue-detail.js';
 
 const html = htm.bind(h);
 
@@ -27,7 +27,8 @@ export function ContainerView({ view, update, params, snapshot }) {
   const tab = view.tab;
   const [drag, setDrag] = useState(/** @type {{x0: number, x1: number} | null} */ (null));
   const c = view.container;
-  const sel = view.detail?.rec.id ?? null;
+  const sel = view.sel;
+  const detail = useIssueDetail(params.api, sel);
   const x = (/** @type {PointerEvent} */ e) =>
     e.clientX - /** @type {HTMLElement} */ (e.currentTarget).getBoundingClientRect().left;
   const end = (/** @type {PointerEvent} */ e) => {
@@ -85,6 +86,6 @@ export function ContainerView({ view, update, params, snapshot }) {
         </div>
         </div>`}
       </div>
-      ${tab === 'time' && html`<aside class="detail" ref=${aside}>${view.detail ? html`<${IssueDetail} detail=${view.detail} update=${update} params=${params} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>`}
+      ${tab === 'time' && html`<aside class="detail" ref=${aside}>${detail ? html`<${IssueDetail} detail=${detail} update=${update} params=${params} />` : html`<p class="muted">Select a bar to see its times and dependencies.</p>`}</aside>`}
     </div>`;
 }

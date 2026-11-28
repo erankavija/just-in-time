@@ -73,7 +73,7 @@ export function readParams(search, hash = '') {
     kind: q.get('kind'),
     q: q.get('q') ?? '',
     dkind: q.get('dkind'),
-    dsort: /** @type {Params['dsort']} */ (['created', 'added'].find((t) => t === q.get('dsort')) ?? 'type'),
+    dsort: /** @type {Params['dsort']} */ (q.get('dsort') === 'created' ? 'created' : 'type'),
     dtoggle: new Set((q.get('dtoggle') ?? '').split(',').filter(Boolean)),
     ehide: new Set(q.has('ehide') ? (q.get('ehide') ?? '').split(',').filter(Boolean) : [FEED_HIDDEN]),
     eissue: q.get('eissue'),

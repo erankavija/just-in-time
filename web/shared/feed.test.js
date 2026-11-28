@@ -19,7 +19,7 @@ const events = [
   ev('issue_state_changed', 'loose', { from: 'ready', to: 'in_progress' }),
   ev('issue_claimed', 'box', { assignee: 'agent:y' }),
 ];
-const select = (/** @type {string} */ query) => selectEvents(events, readParams(query), store).map((e) => e.id);
+const select = (/** @type {string} */ query) => selectEvents(events, readParams(query), store.byId).map((e) => e.id);
 
 test('test_selectEvents_hides_updates_by_default_and_applies_each_filter', () => {
   assert.deepEqual(select(''), ['e0', 'e3', 'e4']);

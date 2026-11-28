@@ -7,7 +7,7 @@ import htm from 'htm';
 import { brushRange } from '../shared/brush.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
-import { markHeight, NOT_STARTED_OPEN, NOW_WIDTH, pct } from '../shared/timeline.js';
+import { markHeight, MIN_TRACK, NOT_STARTED_OPEN, NOW_WIDTH, pct } from '../shared/timeline.js';
 import { TypeChip } from './legend-view.js';
 
 const html = htm.bind(h);
@@ -34,7 +34,7 @@ export function TimelineView({ view, update }) {
   const lane = (/** @type {Lane} */ l, /** @type {string} */ name) => html`
     <div class=${`lane${l.container ? '' : ' ungrouped'}`} key=${l.key}
       onClick=${() => l.container && update({ view: 'container', id: l.container.id, from: null, to: null, sel: null, tab: null })}>
-      <div class="name"><span class="t" title=${name}>${name}</span><span class="muted">${l.total}</span></div>
+      <div class="name"><span class="t" title=${name}>${name}</span><span class="muted" title="closed in the range">${l.closed}</span></div>
       <div class="track">
         ${l.days.length > 0 && html`<div class=${`span${l.open ? ' open' : ''}`}
           style=${{ left: `${pct(l.first, view.range)}%`, width: `${(l.open ? 100 : pct(l.last, view.range)) - pct(l.first, view.range)}%` }} />`}
@@ -61,10 +61,10 @@ export function TimelineView({ view, update }) {
         <${Axis} ticks=${view.historyTicks} />
         <div class="h2" style=${{ margin: '6px 0 4px' }}>Closed work by container
           <span class="sub">${view.lanes.length} with work closed in the range · one mark per day, taller means more closed</span></div>
-        <div class="lanes" style=${{ '--label': `${view.labelWidth}px`, '--track': `${view.trackWidth}px` }}>
+        <div class="lanes" style=${{ '--label': `${view.labelWidth}px`, '--track': `minmax(${MIN_TRACK}px, 1fr)` }}>
           <div class="lane axisrow"><span class="name" /><${Axis} ticks=${view.rangeTicks} /></div>
           ${view.lanes.map((l) => lane(l, l.container?.label ?? ''))}
-          ${view.ungrouped && lane(view.ungrouped, `Ungrouped · ${view.ungrouped.total}`)}
+          ${view.ungrouped && lane(view.ungrouped, 'Ungrouped')}
           ${view.notStarted.length > 0 && html`<details class="notstarted" open=${view.notStarted.length <= NOT_STARTED_OPEN}>
             <summary class="h2">Not started in this range <span class="sub">· ${view.notStartedSummary}</span></summary>
             ${view.notStarted.map((l) => html`<div class=${`lane idle ${view.tones.tone(l.container?.type)}`} key=${l.key}

@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
-import { prepareContainer } from '../shared/container.js';
+import { issueDetail, prepareContainer } from '../shared/container.js';
 import { feedReset } from '../shared/feed.js';
-import { fullId, makeSnapshot } from '../shared/fixture.js';
+import { completionDays, fullId, makeSnapshot } from '../shared/fixture.js';
 import { prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
 import { NOT_STARTED_OPEN, prepareTimeline } from '../shared/timeline.js';
 import { ContainerView } from '../src/container-view.js';
 import { FeedFilters } from '../src/feed-filters.js';
+import { IssueDetail } from '../src/issue-detail.js';
 import { OpenWorkGraph } from '../src/open-work-graph.js';
 import { TimelineView } from '../src/timeline-view.js';
 import { RENDERERS } from '../src/renderers.js';
@@ -58,7 +59,7 @@ test('test_cards_are_keyboard_reachable_buttons_with_an_id_copy_control', () => 
     const containers = view.scene.nodes.filter((n) => n.kind === 'card' || n.group?.container).length;
     assert.equal(count(html, /<button type="button" class="copy sid"/g), containers);
   }
-  const timeline = prepareTimeline(store, readParams(''), { width: 1400, height: 2000 });
+  const timeline = prepareTimeline(store, completionDays(store.issues), readParams(''), { width: 1400, height: 2000 });
   const html = renderToString(h(TimelineView, { view: timeline, update: noop }));
   const cards = timeline.now.reduce((n, s) => n + s.cards.length, 0);
   assert.ok(cards > 0);
@@ -66,7 +67,7 @@ test('test_cards_are_keyboard_reachable_buttons_with_an_id_copy_control', () => 
 });
 
 test('test_TimelineView_renders_one_lane_per_lane_and_the_ungrouped_lane', () => {
-  const view = prepareTimeline(store, readParams(''), AREA);
+  const view = prepareTimeline(store, completionDays(store.issues), readParams(''), AREA);
   const html = renderToString(h(TimelineView, { view, update: noop }));
   assert.equal(count(html, /class="lane(?: ungrouped)?"/g), view.lanes.length + (view.ungrouped ? 1 : 0));
 });
@@ -75,7 +76,7 @@ test('test_TimelineView_lists_not_started_containers_as_rows_collapsed_past_the_
   for (const n of [1, NOT_STARTED_OPEN, NOT_STARTED_OPEN + 1]) {
     const names = Array.from({ length: n }, (_, i) => `n${String.fromCharCode(97 + i)}`);
     const s = makeSnapshot(names.flatMap((id) => [{ id, type: 'inner' }, { id: `${id}x`, parent: id, state: 'ready' }]));
-    const view = prepareTimeline(s, readParams(''), AREA);
+    const view = prepareTimeline(s, completionDays(s.issues), readParams(''), AREA);
     const html = renderToString(h(TimelineView, { view, update: noop }));
     assert.equal(view.notStarted.length, n);
     assert.equal(count(html, /class="lane idle /g), n);
@@ -87,7 +88,7 @@ test('test_TimelineView_lists_not_started_containers_as_rows_collapsed_past_the_
   }
 });
 
-test('test_ContainerView_detail_puts_the_description_first_and_collapses_time_and_labels', () => {
+test('test_IssueDetail_puts_the_description_first_and_collapses_time_and_labels', () => {
   const s = makeSnapshot([
     { id: 'box', type: 'inner' },
     { id: 'a', parent: 'box', claimed: 30, done: 20 },
@@ -96,26 +97,21 @@ test('test_ContainerView_detail_puts_the_description_first_and_collapses_time_an
   assert.ok(rec);
   rec.description = '## Goal\n\nShip **it**.';
   rec.labels = ['area:x'];
-  const view = prepareContainer(s, { ...readParams(''), tab: 'time', id: 'box', sel: 'a' }, AREA);
-  assert.ok(view);
-  const html = renderToString(h(ContainerView, { view, update: noop, params: readParams(''), snapshot: store }));
+  const html = renderToString(h(IssueDetail, { detail: issueDetail(s, fullId('a')), update: noop, params: readParams('') }));
   const at = (/** @type {string} */ needle) => html.indexOf(needle);
   assert.ok(at('<strong>it</strong>') > 0 && at('<h5 id="goal">Goal</h5>') > 0);
   assert.ok(at('<details>') > at('<strong>it</strong>'));
   assert.ok(at('area:x') > at('<details>'));
 });
 
-test('test_ContainerView_detail_shows_gates_after_dependencies_only_when_gates_are_required', () => {
+test('test_IssueDetail_shows_gates_after_dependencies_only_when_gates_are_required', () => {
   const s = makeSnapshot([
     { id: 'box', type: 'inner' },
     { id: 'g', parent: 'box', claimed: 30, done: 20, gates: ['lint', 'review'], gateStatus: { lint: 'passed' } },
     { id: 'n', parent: 'box', claimed: 30, done: 20 },
   ]);
-  const render = (/** @type {string} */ sel) => {
-    const view = prepareContainer(s, { ...readParams(''), tab: 'time', id: 'box', sel }, AREA);
-    assert.ok(view);
-    return renderToString(h(ContainerView, { view, update: noop, params: readParams(''), snapshot: store }));
-  };
+  const render = (/** @type {string} */ id) =>
+    renderToString(h(IssueDetail, { detail: issueDetail(s, fullId(id)), update: noop, params: readParams('') }));
   const html = render('g');
   assert.ok(html.indexOf('Gates · 2') > 0 && html.indexOf('Gates · 2') < html.indexOf('Time and labels'));
   const gates = html.slice(html.indexOf('Gates · 2'));

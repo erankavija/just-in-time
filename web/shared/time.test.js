@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fullId, makeSnapshot, NOW } from './fixture.js';
-import { barSpan, buildLanes, containerRows, DAY, timeTicks, weeklyCompletions } from './time.js';
+import { completionDays, fullId, makeSnapshot, NOW } from './fixture.js';
+import { barSpan, buildLanes, containerRows, DAY, isOpenState, timeTicks, weeklyCompletions } from './time.js';
 
 const HOUR = 3_600_000;
 
@@ -23,7 +23,7 @@ test('test_barSpan_of_an_open_issue_runs_to_now', () => {
 
 test('test_weeklyCompletions_counts_every_done_issue_once_in_contiguous_weeks', () => {
   const s = makeSnapshot([{ id: 'a', done: 10 }, { id: 'b', done: 400 }, { id: 'c', done: 401 }, { id: 'd' }]);
-  const weeks = weeklyCompletions(s.issues, NOW);
+  const weeks = weeklyCompletions(completionDays(s.issues), NOW);
   assert.equal(weeks.reduce((n, w) => n + w.count, 0), 3);
   weeks.slice(1).forEach((w, i) => assert.equal(w.start - weeks[i].start, 7 * DAY));
 });
@@ -39,10 +39,11 @@ test('test_buildLanes_orders_by_first_activity_with_not_started_and_ungrouped_ap
     { id: 'u1', claimed: 30, done: 25 },
   ]);
   const range = { start: NOW - 1000 * HOUR, end: NOW };
-  const { lanes, notStarted, ungrouped } = buildLanes(s.issues, s.byId, s.hierarchy, 2, range);
+  const open = s.graph.nodes.filter((n) => isOpenState(n.state));
+  const { lanes, notStarted, ungrouped } = buildLanes(s.issues, open, s.byId, s.hierarchy, 2, range);
   assert.deepEqual(lanes.map((l) => l.key), [fullId('early'), fullId('late')]);
   assert.deepEqual(notStarted.map((l) => l.key), [fullId('idle')]);
-  assert.equal(ungrouped?.total, 1);
+  assert.equal(ungrouped?.closed, 1);
 });
 
 test('test_containerRows_includes_every_descendant_and_the_edges_between_them', () => {

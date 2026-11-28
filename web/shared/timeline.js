@@ -17,7 +17,7 @@ export const NOT_STARTED_OPEN = 10;
 export const DEFAULT_SPAN = 175 * DAY;
 /** Width of the "Now" column; height of one of its cards and section headers, px. */
 export const NOW_WIDTH = 320;
-/** Lane label column and narrowest lane track, px; a narrow view scrolls the lanes sideways. */
+/** Lane label column and narrowest lane track, px; a narrow view scrolls the lanes sideways. The track fills the rest; its estimated width spaces the ticks. */
 export const LABEL_WIDTH = 260;
 export const MIN_TRACK = 560;
 const LABEL_WIDTH_NARROW = 150;
@@ -35,16 +35,20 @@ const SECTIONS = [
   },
 ];
 
+/** The range `params` selects, the last `DEFAULT_SPAN` by default. @param {Params} params @param {number} now */
+export const timelineRange = (params, now) => ({ start: params.from ?? dayStart(now - DEFAULT_SPAN), end: params.to ?? now });
+
 /**
- * @param {Snapshot} snapshot
+ * @param {Snapshot} snapshot  The open graph with the records closed in the range.
+ * @param {{day: string, count: number}[]} days  Completions per UTC day.
  * @param {Params} params
  * @param {{width: number, height: number}} available  The view's area.
  */
-export function prepareTimeline(snapshot, params, available) {
+export function prepareTimeline(snapshot, days, params, available) {
   const now = snapshot.loadedAt;
   const { byId, hierarchy } = snapshot;
-  const weeks = weeklyCompletions(snapshot.issues, now);
-  const range = { start: params.from ?? dayStart(now - DEFAULT_SPAN), end: params.to ?? now };
+  const weeks = weeklyCompletions(days, now);
+  const range = timelineRange(params, now);
   const history = { start: weeks[0]?.start ?? range.start, end: now };
   const levels = containerLevels(hierarchy);
   const open = snapshot.graph.nodes.filter((n) => isOpenState(n.state));
@@ -54,7 +58,7 @@ export function prepareTimeline(snapshot, params, available) {
   const lanes =
     level === null
       ? { lanes: [], notStarted: [], ungrouped: null }
-      : buildLanes(snapshot.issues, byId, hierarchy, level, range);
+      : buildLanes(snapshot.issues, open, byId, hierarchy, level, range);
   const sections = SECTIONS.map((s) => ({ ...s, issues: open.filter(s.has) })).filter((s) => s.issues.length);
   const fits = sections.length * NOW_HEADER + open.length * NOW_CARD <= available.height - 60;
   const narrow = available.width < NARROW;
@@ -80,7 +84,7 @@ export function prepareTimeline(snapshot, params, available) {
     notStartedSummary: `${counted(lanes.notStarted.length, 'container')}, ${counted(lanes.notStarted.reduce((n, l) => n + l.open, 0), 'open issue')}`,
     tones: levelTones(hierarchy),
     openCount: open.length,
-    total: snapshot.issues.length,
+    total: snapshot.total,
     now: sections.map((s) => ({
       key: s.key,
       label: s.label,

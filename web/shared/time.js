@@ -1,5 +1,5 @@
 // Time model for the timeline and container-in-time views: pure functions over
-// `/api/issues` records, joined by id to `/api/graph` nodes for hierarchy.
+// issue records, joined by id to graph nodes for hierarchy.
 
 import { containerAt } from './model.js';
 
@@ -60,19 +60,19 @@ export function barSpan(rec, now) {
 }
 
 /**
- * Issues completed per week over the whole history.
- * @param {IssueRecord[]} records
+ * Issues completed per week over the whole history, from completions per UTC day.
+ * @param {{day: string, count: number}[]} days  Oldest first.
  * @param {number} now
  * @returns {{start: number, count: number}[]}
  */
-export function weeklyCompletions(records, now) {
-  const done = records.map((r) => ms(r.done_at)).filter((t) => t !== null);
-  if (!done.length) return [];
-  const first = weekStart(Math.min(...done));
+export function weeklyCompletions(days, now) {
+  if (!days.length) return [];
+  const at = days.map((d) => ({ t: Date.parse(d.day), count: d.count }));
+  const first = weekStart(at[0].t);
   const weeks = Math.floor((weekStart(now) - first) / WEEK) + 1;
-  const counts = done.reduce((acc, t) => {
-    const i = Math.floor((weekStart(t) - first) / WEEK);
-    acc[i] = (acc[i] ?? 0) + 1;
+  const counts = at.reduce((acc, d) => {
+    const i = Math.floor((weekStart(d.t) - first) / WEEK);
+    acc[i] = (acc[i] ?? 0) + d.count;
     return acc;
   }, /** @type {number[]} */ (Array(weeks).fill(0)));
   return counts.map((count, i) => ({ start: first + i * WEEK, count }));
@@ -82,7 +82,7 @@ export function weeklyCompletions(records, now) {
  * @typedef {object} Lane
  * @property {string} key  Container id, or `ungrouped`.
  * @property {GraphNode|null} container
- * @property {number} total  Members, closed and open.
+ * @property {number} closed  Members closed in the range.
  * @property {number} open
  * @property {{day: number, count: number}[]} days  Closures per day within the range.
  * @property {number} first  First claim or close of work closed in the range.
@@ -93,37 +93,48 @@ export function weeklyCompletions(records, now) {
  * One lane per container at `level` with work closed in `range`, by first
  * activity; containers with open work and nothing closed in the range are
  * `notStarted`. Issues without a container form the last lane.
- * @param {IssueRecord[]} records
- * @param {Map<string, GraphNode>} byId
+ * @param {IssueRecord[]} closed  Records; those first completed in `range` count.
+ * @param {GraphNode[]} open  Open issues.
+ * @param {Map<string, GraphNode>} byId  Every node that places them.
  * @param {Hierarchy} hierarchy
  * @param {number} level
  * @param {Range} range
  */
-export function buildLanes(records, byId, hierarchy, level, range) {
-  const members = records.reduce((acc, rec) => {
-    const node = byId.get(rec.id);
-    if (!node) return acc;
-    const key = containerAt(node, level, byId, hierarchy.types)?.id ?? 'ungrouped';
-    acc.set(key, [...(acc.get(key) ?? []), rec]);
-    return acc;
-  }, /** @type {Map<string, IssueRecord[]>} */ (new Map()));
+export function buildLanes(closed, open, byId, hierarchy, level, range) {
+  const keyOf = (/** @type {string} */ id) => {
+    const node = byId.get(id);
+    return node ? (containerAt(node, level, byId, hierarchy.types)?.id ?? 'ungrouped') : null;
+  };
+  /** @type {Map<string, {closed: IssueRecord[], open: number}>} */
+  const lanesOf = new Map();
+  const lane = (/** @type {string} */ key) => {
+    if (!lanesOf.has(key)) lanesOf.set(key, { closed: [], open: 0 });
+    return /** @type {{closed: IssueRecord[], open: number}} */ (lanesOf.get(key));
+  };
   const inRange = (/** @type {number|null} */ t) => t !== null && t >= range.start && t <= range.end;
-  const lanes = [...members].map(([key, recs]) => {
-    const closed = recs.filter((r) => inRange(ms(r.done_at)));
-    const perDay = closed.reduce((acc, r) => {
+  for (const rec of closed.filter((r) => inRange(ms(r.done_at)))) {
+    const key = keyOf(rec.id);
+    if (key) lane(key).closed.push(rec);
+  }
+  for (const node of open) {
+    const key = keyOf(node.id);
+    if (key) lane(key).open += 1;
+  }
+  const lanes = [...lanesOf].map(([key, { closed: recs, open: openCount }]) => {
+    const perDay = recs.reduce((acc, r) => {
       const d = dayStart(/** @type {number} */ (ms(r.done_at)));
       acc.set(d, (acc.get(d) ?? 0) + 1);
       return acc;
     }, /** @type {Map<number, number>} */ (new Map()));
-    const starts = closed.map((r) => ms(r.claimed_at) ?? /** @type {number} */ (ms(r.done_at)));
+    const starts = recs.map((r) => ms(r.claimed_at) ?? /** @type {number} */ (ms(r.done_at)));
     return /** @type {Lane} */ ({
       key,
       container: byId.get(key) ?? null,
-      total: recs.length,
-      open: recs.filter((r) => isOpenState(r.state)).length,
+      closed: recs.length,
+      open: openCount,
       days: [...perDay].map(([day, count]) => ({ day, count })).sort((a, b) => a.day - b.day),
       first: Math.max(range.start, Math.min(...starts)),
-      last: Math.max(...closed.map((r) => /** @type {number} */ (ms(r.done_at)))),
+      last: Math.max(...recs.map((r) => /** @type {number} */ (ms(r.done_at)))),
     });
   });
   const grouped = lanes.filter((l) => l.container);

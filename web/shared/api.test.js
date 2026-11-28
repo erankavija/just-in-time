@@ -1,26 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ApiError, failure, loadSnapshot } from './api.js';
+import { ApiError, failure, loadBase, toSnapshot } from './api.js';
 import { prepareContainer } from './container.js';
 import { fullId, makeSnapshot } from './fixture.js';
 import { readParams } from './params.js';
 
-test('test_loadSnapshot_reads_archived_records_so_an_archived_container_opens', async () => {
+test('test_loadBase_reads_the_open_graph_scope_with_the_hierarchy_and_project', async () => {
+  const store = makeSnapshot([{ id: 'a', state: 'ready' }]);
+  const asked = [];
+  const base = await loadBase('', async (url) => {
+    asked.push(url);
+    return url.startsWith('/api/health') ? { project_name: 'fixture' } : url.startsWith('/api/graph') ? store.graph : store.hierarchy;
+  });
+  assert.ok(asked.includes('/api/graph?scope=open'));
+  assert.equal(base.project, 'fixture');
+  assert.equal(base.graph, store.graph);
+});
+
+test('test_toSnapshot_merges_loaded_graph_parts_by_id_and_joins_records_so_an_archived_container_opens', () => {
   const store = makeSnapshot([
     { id: 'epic', type: 'inner', state: 'archived', docs: [{ path: 'docs/epic/talk.html', origin: 'owned' }] },
     { id: 'a', parent: 'epic', state: 'done', claimed: 30, done: 20 },
   ]);
-  const visible = store.issues.filter((r) => r.state !== 'archived');
-  const reads = new Map([
-    ['/api/graph', store.graph],
-    ['/api/config/hierarchy', store.hierarchy],
-    ['/api/health', { project_name: 'fixture' }],
-    ['/api/issues', visible],
-    ['/api/issues?state=archived', store.issues.filter((r) => r.state === 'archived')],
-  ]);
-  const snapshot = await loadSnapshot('', async (url) => reads.get(url));
+  const empty = { count: 0, nodes: [], edges: [] };
+  const base = { graph: empty, hierarchy: store.hierarchy, project: 'fixture', loadedAt: store.loadedAt };
+  const under = { count: store.issues.length, issues: store.issues, nodes: store.graph.nodes };
+  const snapshot = toSnapshot(base, { graphs: [store.graph], lists: [under] });
+  assert.equal(snapshot.byId.size, store.graph.nodes.length);
+  assert.equal(snapshot.graph.edges.length, store.graph.edges.length);
   assert.equal(snapshot.records.get(fullId('epic'))?.state, 'archived');
-  assert.equal(snapshot.issues.length, store.issues.length);
   const view = prepareContainer(snapshot, { ...readParams('?view=container'), id: fullId('epic') }, { width: 1400, height: 800 });
   assert.equal(view?.tab, 'artifacts');
   assert.equal(view?.overview?.rec.state, 'archived');

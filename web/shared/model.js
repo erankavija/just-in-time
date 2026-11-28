@@ -14,9 +14,10 @@
  * @property {string|null} type
  * @property {string|null} parent
  * @property {string[]} children
+ * @property {number} [closed_dependencies]  Dependencies that are not open work.
  */
 /** @typedef {{from: string, to: string}} GraphEdge  `from` depends on `to`. */
-/** @typedef {{count: number, nodes: GraphNode[], edges: GraphEdge[]}} GraphData */
+/** @typedef {{count: number, nodes: GraphNode[], edges: GraphEdge[], total?: number}} GraphData  `total` counts the repository's issues. */
 /** @typedef {{types: Record<string, number>, strategic_types: string[], icons: Record<string, string>}} Hierarchy */
 /** @typedef {{level: number, types: string[]}} Level */
 

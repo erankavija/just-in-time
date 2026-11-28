@@ -88,7 +88,7 @@ export function prepareContainer(snapshot, params, available) {
         path: curve(a.left + a.width, a.y + ROW_HEIGHT / 2, b.left, b.y + ROW_HEIGHT / 2),
       };
     }),
-    detail: sel ? issueDetail(snapshot, sel.id) : null,
+    sel: sel?.id ?? null,
   };
 }
 
@@ -112,7 +112,7 @@ function curve(x1, y1, x2, y2) {
 
 /**
  * The selected issue's record, life events, dependencies, and dependents.
- * @param {Snapshot} snapshot
+ * @param {Snapshot} snapshot  Holding the issue's record and its `around` graph.
  * @param {string} id
  */
 export function issueDetail(snapshot, id) {
@@ -140,6 +140,6 @@ export function issueDetail(snapshot, id) {
     type: snapshot.byId.get(id)?.type ?? null,
     events: /** @type {{at: number, text: string}[]} */ (events),
     dependsOn: rec.dependencies.map((d) => summary(d.id)),
-    unblocks: snapshot.issues.filter((r) => r.dependencies.some((d) => d.id === id)).map((r) => summary(r.id)),
+    unblocks: snapshot.graph.edges.filter((e) => e.to === id).map((e) => summary(e.from)),
   };
 }

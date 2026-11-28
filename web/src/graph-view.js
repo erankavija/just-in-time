@@ -4,10 +4,10 @@
 import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import htm from 'htm';
-import { DETAIL_WIDTH, issueDetail } from '../shared/container.js';
+import { DETAIL_WIDTH } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
-import { IssueDetail } from './issue-detail.js';
+import { IssueDetail, useIssueDetail } from './issue-detail.js';
 import { OpenWorkGraph } from './open-work-graph.js';
 
 const html = htm.bind(h);
@@ -15,11 +15,10 @@ const html = htm.bind(h);
 /** @typedef {import('../shared/params.js').Params} Params */
 
 /**
- * @param {{view: import('../shared/openwork.js').OpenWorkView, snapshot: import('../shared/api.js').Snapshot,
- *   params: Params, update: (p: Partial<Params>) => void}} props
+ * @param {{view: import('../shared/openwork.js').OpenWorkView, params: Params, update: (p: Partial<Params>) => void}} props
  */
-export function GraphView({ view, snapshot, params, update }) {
-  const detail = params.sel ? issueDetail(snapshot, params.sel) : null;
+export function GraphView({ view, params, update }) {
+  const detail = useIssueDetail(params.api, params.sel);
   const aside = useRef(/** @type {HTMLElement|null} */ (null));
   useEffect(() => {
     if (detail && innerWidth < NARROW) aside.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });

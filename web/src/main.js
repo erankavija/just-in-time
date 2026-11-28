@@ -1,16 +1,18 @@
-// App shell: loads the snapshot once, keeps view state in the URL, routes to
-// one of the views, and offers a manual refresh.
+// App shell: loads the open graph once and each view's scoped reads, keeps
+// view state in the URL, routes to one of the views, and offers a manual
+// refresh.
 
 import { h, render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
-import { loadSnapshot } from '../shared/api.js';
+import { loadAround, loadBase, loadClosed, loadCompletions, loadIssue, loadUnder, toSnapshot } from '../shared/api.js';
 import { prepareContainer } from '../shared/container.js';
 import { documentIndex } from '../shared/links.js';
 import { measureTitles } from '../shared/measure.js';
 import { chipLabel, frameKeys, graphArea, levelName, prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
+import { listKey, NO_READS, viewReads } from '../shared/reads.js';
 import { prepareTimeline } from '../shared/timeline.js';
 import { ContainerView } from './container-view.js';
 import { BarMenu } from './bar-menu.js';
@@ -20,6 +22,7 @@ import { GraphView } from './graph-view.js';
 import { IssueView } from './issue-view.js';
 import { ItemView } from './item-view.js';
 import { Legend } from './legend-view.js';
+import { failed, forgetLoads, loaded, useLoad } from './load.js';
 import { LinkContext } from './markdown-view.js';
 import { ProjectView } from './project-view.js';
 import { TimelineView } from './timeline-view.js';
@@ -32,20 +35,25 @@ const html = htm.bind(h);
 
 function App() {
   const [params, setParams] = useState(() => readParams(location.search, location.hash));
-  const [snapshot, setSnapshot] = useState(/** @type {Snapshot|null} */ (null));
-  const [error, setError] = useState(/** @type {string|null} */ (null));
+  const [, setGeneration] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const canvas = useRef(/** @type {HTMLElement|null} */ (null));
+  const api = params.api;
 
-  const refresh = () =>
-    loadSnapshot(params.api).then(
-      (s) => {
-        setSnapshot(s);
-        setError(null);
-      },
-      (e) => setError(String(e)),
-    );
-  useEffect(() => void refresh(), []);
+  const refresh = () => {
+    forgetLoads();
+    setGeneration((n) => n + 1);
+  };
+  const base = useLoad(`base ${api}`, () => loadBase(api));
+  const loadedAt = loaded(base)?.loadedAt;
+  // A view's reads wait for the base: the timeline's default range ends at its load time.
+  const reads = loadedAt === undefined ? NO_READS : viewReads(params, loadedAt);
+  const record = useLoad(reads.record && `issue ${api} ${reads.record}`, () => loadIssue(api, /** @type {string} */ (reads.record)));
+  const around = useLoad(reads.around && `around ${api} ${reads.around}`, () => loadAround(api, /** @type {string} */ (reads.around)));
+  const { list: wanted } = reads;
+  const list = useLoad(listKey(wanted) && `${api} ${listKey(wanted)}`, () =>
+    wanted && 'under' in wanted ? loadUnder(api, wanted.under) : loadClosed(api, /** @type {any} */ (wanted).from, /** @type {any} */ (wanted).to));
+  const days = useLoad(reads.days ? `days ${api}` : null, () => loadCompletions(api));
   useEffect(() => {
     const onPop = () => setParams(readParams(location.search, location.hash));
     addEventListener('popstate', onPop);
@@ -57,7 +65,7 @@ function App() {
     const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }));
     observer.observe(el);
     return () => observer.disconnect();
-  }, [snapshot !== null]);
+  }, [Boolean(base)]);
   useEffect(() => {
     document.body.dataset.renderSeq = String(Number(document.body.dataset.renderSeq ?? 0) + 1);
   });
@@ -69,13 +77,23 @@ function App() {
     setParams(next);
   };
 
+  const asked = /** @type {[unknown, unknown][]} */ ([[base, true], [record, reads.record], [around, reads.around], [list, wanted], [days, reads.days]]);
+  const pending = asked.filter(([, wants]) => wants).map(([v]) => v);
+  const problem = /** @type {{error: string}|undefined} */ (pending.find(failed));
+  const baseData = loaded(base);
+  const complete = baseData !== undefined && !pending.includes(undefined) && !problem;
+  const snapshot = useMemo(() => {
+    const [r, a, l] = [loaded(record), loaded(around), loaded(list)];
+    return complete && baseData ? toSnapshot(baseData, { graphs: a ? [a] : [], lists: l ? [l] : [], records: r ? [r] : [] }) : null;
+  }, [complete, base, record, around, list]);
+  const shell = useMemo(() => (baseData ? toSnapshot(baseData) : null), [base]);
   const documents = useMemo(() => (snapshot ? documentIndex(snapshot) : new Map()), [snapshot]);
-  if (error) return html`<div class="message">Failed to load: ${error}</div>`;
-  if (!snapshot) return html`<div class="message">Loading…</div>`;
-  const ready = size.width > 0;
-  const graph = params.view === 'graph' && ready ? prepareOpenWork(snapshot, params, graphArea(size, params.sel !== null)) : null;
-  const timeline = params.view === 'timeline' && ready ? prepareTimeline(snapshot, params, size) : null;
-  const container = params.view === 'container' && ready ? prepareContainer(snapshot, params, size) : null;
+  if (problem) return html`<div class="message">Failed to load: ${problem.error}</div>`;
+  if (!shell) return html`<div class="message">Loading…</div>`;
+  const ready = size.width > 0 && snapshot !== null;
+  const graph = params.view === 'graph' && snapshot && ready ? prepareOpenWork(snapshot, params, graphArea(size, params.sel !== null)) : null;
+  const timeline = params.view === 'timeline' && snapshot && ready ? prepareTimeline(snapshot, loaded(days)?.days ?? [], params, size) : null;
+  const container = params.view === 'container' && snapshot && ready ? prepareContainer(snapshot, params, size) : null;
   const grouping = graph ?? timeline;
   /** @param {'timeline'|'graph'|'feed'|'project'} view @param {string} label */
   const tab = (view, label) => html`<a href=${writeParams({ ...params, view })} class=${params.view === view || (view === 'timeline' && ['container', 'doc', 'file', 'issue'].includes(params.view)) || (view === 'project' && params.view === 'item') ? 'on' : ''}
@@ -87,25 +105,26 @@ function App() {
     <div class="app">
       <div class="bar one">
         <div class="strip">
-        <h1>${snapshot.project}</h1>
+        <h1>${shell.project}</h1>
         <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}${tab('feed', 'Feed')}${tab('project', 'Project')}</nav>
         ${graph && html`<span class="muted">${graph.work.issues.length} open · ${graph.scene.mode}</span>`}
         ${grouping && grouping.levels.length > 0 && html`<${LevelSelect} view=${grouping} update=${update} />`}
         ${graph && html`<${Legend} tones=${graph.tones} />`}
         ${graph?.scene.frames.map((f) => html`<button type="button" key=${f.key} class="chip" onClick=${() => update(cardRoute.collapse(frameKeys(graph.scene, f.key), params.expanded))}>${chipLabel(f.key)} ×</button>`)}
         </div>
-        <${BarMenu} count=${snapshot.issues.length} refresh=${refresh} />
+        <${BarMenu} count=${shell.total} refresh=${refresh} />
       </div>
       <${LinkContext.Provider} value=${{ base: '', issueId: null, documents, api: params.api, go: update, href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }) }}>
       <div class="canvas" ref=${canvas}>
-        ${graph && html`<div class="view"><${GraphView} view=${graph} snapshot=${snapshot} params=${params} update=${update} /></div>`}
-        ${params.view === 'issue' && html`<div class="view"><${IssueView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
+        ${!snapshot && html`<div class="message">Loading…</div>`}
+        ${graph && html`<div class="view"><${GraphView} view=${graph} params=${params} update=${update} /></div>`}
+        ${snapshot && params.view === 'issue' && html`<div class="view"><${IssueView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${timeline && html`<div class="view"><${TimelineView} view=${timeline} update=${update} /></div>`}
         ${container && html`<div class="view"><${ContainerView} view=${container} update=${update} params=${params} snapshot=${snapshot} /></div>`}
-        ${params.view === 'feed' && html`<div class="view"><${FeedView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
-        ${params.view === 'project' && html`<div class="view"><${ProjectView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
-        ${params.view === 'item' && html`<div class="view"><${ItemView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
-        ${(params.view === 'doc' || params.view === 'file') && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
+        ${snapshot && params.view === 'feed' && html`<div class="view"><${FeedView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
+        ${snapshot && params.view === 'project' && html`<div class="view"><${ProjectView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
+        ${snapshot && params.view === 'item' && html`<div class="view"><${ItemView} params=${params} update=${update} snapshot=${snapshot} /></div>`}
+        ${snapshot && (params.view === 'doc' || params.view === 'file') && html`<div class="view"><${DocView} snapshot=${snapshot} params=${params} update=${update} /></div>`}
         ${params.view === 'container' && ready && !container && html`<div class="message">No issue ${params.id ?? ''}.</div>`}
       </div>
       <//>
