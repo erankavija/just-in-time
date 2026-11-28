@@ -1217,15 +1217,11 @@ fn insert_candidate_package(
     Ok(())
 }
 
-/// How many package-model byte budgets one package-tree capture may read.
-///
 /// A publication writes only over absent paths, so this bounds what an occupied
 /// destination holds at the tree's paths: past it, an add is refused for the
 /// budget rather than for the occupant.
 const PACKAGE_TREE_MODEL_BUDGETS: usize = 8;
 
-/// Bounds for publishing one package tree at `destination`.
-///
 /// Each bound derives from what the package model constrains: the model bounds
 /// a package's file count and total size and leaves its paths' depth and length
 /// free, so a bound assuming a path shape would refuse an archive `jit profile
@@ -1314,8 +1310,6 @@ fn is_unreadable_location(error: &anyhow::Error) -> bool {
         })
 }
 
-/// Resolve one caller-supplied package directory to worktree content.
-///
 /// A package directory is repository material an adopter reads and commits, so
 /// the separate data root and anything outside the repository are refused —
 /// the same rule [`package_origin`] applies to the directory a package's bytes
@@ -1516,10 +1510,6 @@ mod tests {
         ProfilePackage::from_directory(&root).expect("a valid package tree")
     }
 
-    /// The fixture package tree written at `relative`, rewritten to declare
-    /// `id`, an asset target of its own, and a dependency on each of
-    /// `dependencies`, and read back from there.
-    ///
     /// No package this repository ships declares a dependency, so a composition
     /// scenario is authored here rather than borrowed from one. The asset
     /// target follows the id so two authored packages publish different files
@@ -1602,8 +1592,6 @@ mod tests {
             .map(|mut packages| packages.remove(0))
     }
 
-    /// The canonical plan `package`'s closure prepares in `session`, and what
-    /// `package` decides in it.
     fn prepared_plan(
         executor: &CommandExecutor<JsonFileStorage>,
         session: &mut (dyn RepositoryReadSession + '_),
@@ -1722,9 +1710,6 @@ mod tests {
         authored_package(temp, relative, id, target, content, "")
     }
 
-    /// A package tree at `relative` holding `manifest` and exactly the named
-    /// `sources`, read back from there.
-    ///
     /// A lifecycle scenario turns on exactly what a manifest declares — its
     /// version, its variables, which assets a variable reaches — and a package
     /// admits no file its manifest does not declare, so these cases author the
@@ -1768,8 +1753,6 @@ mod tests {
         }
     }
 
-    /// Every file this repository holds, keyed by its path below the worktree.
-    ///
     /// A rehearsal writes nothing, which is a statement about the whole
     /// repository rather than about the targets a plan happens to name. The
     /// coordination locks a held session creates are machine-local rather than
