@@ -1,10 +1,5 @@
 //! Dependency graph operations and validation.
 //!
-//! Provides DAG enforcement, cycle detection, and graph traversal operations.
-//!
-//! The graph module provides a generic `DependencyGraph<T>` that works with any
-//! type implementing the `GraphNode` trait. This allows the same DAG algorithms
-//! to be used for issues, tasks, packages, or any other dependency relationships.
 
 use std::collections::{hash_map::Entry, HashMap, HashSet, VecDeque};
 use std::convert::Infallible;
@@ -33,7 +28,6 @@ pub enum Direction {
 /// so the tree has at most one occurrence per node plus one per edge.
 #[derive(Debug)]
 pub struct Expansion<'a, T> {
-    /// The node this occurrence stands for.
     pub node: &'a T,
     /// Distance from the expansion root, counting from 1.
     pub level: u32,
@@ -44,22 +38,15 @@ pub struct Expansion<'a, T> {
     pub children: Vec<Expansion<'a, T>>,
 }
 
-/// Trait for types that can participate in a dependency graph
-///
-/// Types implementing this trait can be used with `DependencyGraph` to enforce
-/// DAG properties, detect cycles, and perform graph traversals.
 pub trait GraphNode {
     /// Identity preserved across graph queries.
     type Id: Clone + Eq + Hash + Ord;
 
-    /// Unique identifier for this node
     fn id(&self) -> &Self::Id;
 
-    /// IDs of nodes this node depends on
     fn dependencies(&self) -> impl Iterator<Item = &Self::Id> + '_;
 }
 
-/// Errors that can occur during graph operations
 #[derive(Debug, Error, PartialEq)]
 pub enum GraphError<Id> {
     /// The dependency graph has a cycle. `path` is closed: consecutive ids
@@ -324,8 +311,6 @@ where
     .map_err(cycle_error)
 }
 
-/// Generic dependency graph with cycle detection and traversal
-///
 /// Provides DAG enforcement and graph operations for any type implementing `GraphNode`.
 /// All methods are pure functions that do not modify the graph structure.
 pub struct DependencyGraph<'a, T: GraphNode> {
@@ -385,7 +370,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         }
     }
 
-    /// The direct dependents of `id`, read from the reverse index.
     pub(crate) fn dependents_of(&self, id: &T::Id) -> impl Iterator<Item = &'a T> + '_ {
         self.dependents.get(id).into_iter().flatten().copied()
     }
@@ -772,7 +756,6 @@ impl<T> Drop for Expansion<'_, T> {
 mod tests {
     use super::*;
 
-    // Dummy node type for testing generic graph functionality
     #[derive(Debug, Clone)]
     struct TestNode {
         id: String,
@@ -898,8 +881,6 @@ mod tests {
         assert!(graph.find_redundant_edges().unwrap().next().is_none());
     }
 
-    // Tests for depth-bounded traversal and expansion
-
     fn ids(nodes: &[&TestNode]) -> Vec<String> {
         nodes.iter().map(|node| node.id().to_string()).collect()
     }
@@ -949,7 +930,6 @@ mod tests {
         let graph = DependencyGraph::new(&[&a, &b, &c, &d]);
 
         let forest = graph.expand(&"A".to_string(), Direction::Dependencies, 0);
-        // A's neighbours, in declaration order.
         assert_eq!(
             forest.iter().map(|e| e.node.id()).collect::<Vec<_>>(),
             vec!["B", "C"]
@@ -1021,10 +1001,6 @@ mod tests {
     }
 
     proptest::proptest! {
-        /// On any DAG and depth bound, every node within the bound is unfolded
-        /// exactly once, at its shortest distance from the root; every other
-        /// occurrence is a childless reference; and the tree has at most one
-        /// occurrence per node plus one per edge within the bound.
         #[test]
         fn test_expand_unfolds_each_node_once_at_its_distance_over_arbitrary_dags(
             masks in proptest::collection::vec(0u32..128, 1..8),
@@ -1075,9 +1051,6 @@ mod tests {
             }
         }
 
-        /// Every reverse-index query equals its definition over the input edges:
-        /// direct dependents list the node, and
-        /// an isolated node has no edge at either end.
         #[test]
         fn test_dependents_index_queries_equal_their_definitions_over_arbitrary_dags(
             masks in proptest::collection::vec(0u32..128, 0..8),
@@ -1186,7 +1159,6 @@ mod tests {
             prop_oneof![arbitrary, overlapping]
         }
 
-        /// Checks one request against whole-graph redundancy and shadow attribution.
         fn check_request(
             masks: &[u32],
             source: usize,
@@ -1224,7 +1196,6 @@ mod tests {
                 .map(Result::unwrap)
                 .collect();
             prop_assert_eq!(effects.len(), targets.len());
-            // The published graph: added targets written, every shadowed edge dropped.
             let shadowed: HashSet<_> = effects
                 .iter()
                 .flat_map(|effect| effect.shadowed.iter().cloned())
