@@ -47,7 +47,8 @@ contrast below WCAG thresholds, and on a token the adopter guide does not list.
 
 `web/test/budget.test.js` bounds the runtime dependencies, the lines per module,
 the gzip size of the shipped bundle, and, per renderer loaded on demand (KaTeX,
-Mermaid), what one page downloads: the renderer's static import closure plus
-its largest dynamically imported chunk. The build leaves out the Mermaid parts
-that would exceed that bound, and fails when one of those exclusions stops
+Mermaid), its eager part (the static import closure) plus its largest diagram
+chunk (dynamically imported) at 400 KB. A page that mixes several diagram types
+loads one chunk per type and can exceed that in total. The build leaves out the
+Mermaid parts that would exceed the bound, and fails when one of those exclusions stops
 applying. The npm-ci gate and the CI web job run the test after the build.

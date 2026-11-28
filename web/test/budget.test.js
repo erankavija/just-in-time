@@ -1,11 +1,12 @@
 // The UI's size bounds, checked against the sources and the production build
 // in dist/ (run `npm run build` first). Packages listed under `onDemand` in
 // package.json load only on a page that needs them, so they count against a
-// bound per page instead of the runtime dependencies and shipped bytes: what a
-// page downloads for one renderer is its eager part (the static import closure
-// of the module the import map names, with the renderer's style sheets and
-// fonts) plus, at most, one chunk it imports dynamically (a diagram type or a
-// layout) and everything that chunk reaches.
+// bound per renderer instead of the runtime dependencies and shipped bytes: its
+// eager part (the static import closure of the module the import map names,
+// with the renderer's style sheets and fonts) plus its largest diagram chunk
+// (a chunk it imports dynamically, for a diagram type or a layout, and
+// everything that chunk reaches). A page that mixes several diagram types loads
+// one chunk per type and can exceed the bound in total.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
@@ -18,7 +19,7 @@ const BUDGET = {
   shellLines: 160,
   sharedModuleLines: 160,
   shippedGzipBytes: 60_000,
-  onDemandPageGzipBytes: 400_000,
+  onDemandRendererGzipBytes: 400_000,
 };
 
 const root = join(import.meta.dirname, '..');
@@ -103,8 +104,8 @@ function reach(/** @type {string} */ file, /** @type {Set<string>} */ seen, lazy
   return seen;
 }
 
-/** Per on-demand renderer: its eager bytes, and its largest page with the chunk that page adds. */
-function onDemandPages() {
+/** Per on-demand renderer: its eager bytes, and its eager part plus its largest diagram chunk. */
+function onDemandRenderers() {
   const map = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(readFileSync(join(dist, 'index.html'), 'utf8'))?.[1] ?? '{}');
   return onDemand.map((/** @type {string} */ name) => {
     const dir = join(dist, name);
@@ -112,18 +113,20 @@ function onDemandPages() {
     const assets = files(dir).filter((f) => !f.endsWith('.js'));
     const eager = reach(entry, new Set(assets));
     const chunks = [...new Set([...eager].filter((f) => f.endsWith('.js')).flatMap((f) => imports(f).lazy))];
-    const pages = chunks.map((chunk) => ({ chunk: relative(dir, chunk), bytes: gzipBytes([...reach(chunk, new Set(eager), true)]) }));
-    const largest = pages.reduce((a, b) => (b.bytes > a.bytes ? b : a), { chunk: '(none)', bytes: gzipBytes([...eager]) });
+    const withChunk = chunks.map((chunk) => ({ chunk: relative(dir, chunk), bytes: gzipBytes([...reach(chunk, new Set(eager), true)]) }));
+    const largest = withChunk.reduce((a, b) => (b.bytes > a.bytes ? b : a), { chunk: '(none)', bytes: gzipBytes([...eager]) });
     return { name, eagerBytes: gzipBytes([...eager]), chunks: chunks.length, largest };
   });
 }
 
-test('test_budget_every_on_demand_page_stays_within_the_page_bound', (t) => {
-  const renderers = onDemandPages();
+test('test_budget_each_on_demand_renderers_eager_part_plus_largest_diagram_chunk_stays_within_the_bound', (t) => {
+  const renderers = onDemandRenderers();
   for (const r of renderers) {
-    t.diagnostic(`${r.name}: eager ${r.eagerBytes} B, ${r.chunks} chunks, largest page ${r.largest.bytes} B with ${r.largest.chunk}`);
+    t.diagnostic(
+      `${r.name}: eager ${r.eagerBytes} B, ${r.chunks} chunks, eager plus largest chunk ${r.largest.bytes} B with ${r.largest.chunk}`,
+    );
   }
   assert.equal(renderers.length, onDemand.length);
   for (const r of renderers)
-    assert.ok(r.largest.bytes <= BUDGET.onDemandPageGzipBytes, `${r.name}: ${r.largest.bytes} B with ${r.largest.chunk}`);
+    assert.ok(r.largest.bytes <= BUDGET.onDemandRendererGzipBytes, `${r.name}: ${r.largest.bytes} B with ${r.largest.chunk}`);
 });
