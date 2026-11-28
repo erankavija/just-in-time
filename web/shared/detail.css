@@ -96,10 +96,10 @@
 .doclist .tools { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-12); align-items: center; margin: var(--space-8) 0; }
 .doclist .kinds { display: flex; flex-wrap: wrap; gap: var(--space-6); font-size: var(--text-sm); }
 .doclist .chip.on { border-color: var(--accent); color: var(--accent); }
-.doclist:is(.docgroup, .folder) > summary { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: baseline; list-style: none; cursor: pointer; padding: var(--space-4) 0; color: var(--text); }
-.doclist:is(.docgroup, .folder) > summary::-webkit-details-marker { display: none; }
-.doclist:is(.docgroup, .folder) > summary::before { content: '▸'; color: var(--muted); grid-row: 1; }
-.doclist:is(.docgroup, .folder)[open] > summary::before { content: '▾'; }
+.doclist :is(.docgroup, .folder) > summary { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: baseline; list-style: none; cursor: pointer; padding: var(--space-4) 0; color: var(--text); }
+.doclist :is(.docgroup, .folder) > summary::-webkit-details-marker { display: none; }
+.doclist :is(.docgroup, .folder) > summary::before { content: '▸'; color: var(--muted); grid-row: 1; }
+.doclist :is(.docgroup, .folder)[open] > summary::before { content: '▾'; }
 .doclist .roll { grid-column: 2; font-size: var(--text-xs); color: var(--muted); }
 .doclist .gh { font-weight: bold; font-size: var(--text-sm); overflow-wrap: anywhere; }
 .doclist .docgroup { margin: var(--space-8) 0 0; }
@@ -109,7 +109,7 @@
 .doclist .fh { display: flex; flex-wrap: wrap; gap: 0 var(--space-8); align-items: baseline; min-width: 0; }
 .doclist .fh .docrow { padding: 0; }
 @media (pointer: coarse) {
-  .doclist:is(.docgroup, .folder) > summary { min-height: 36px; align-content: center; }
+  .doclist :is(.docgroup, .folder) > summary { min-height: 36px; align-content: center; }
   .doclist .entry > .docrow { min-height: 36px; display: flex; align-items: center; }
   .doclist select, .doclist .chip { min-height: 36px; }
 }
@@ -158,6 +158,6 @@
 .frow .mark.st.s-ready { color: var(--ready); } .frow .mark.st.s-in_progress { color: var(--progress); } .frow .mark.st.s-gated { color: var(--gated); }
 .frow .mark.st.s-done { color: var(--ready); } .frow .mark.st.s-backlog, :is(.frow, .types-pop) .mark.plain { color: var(--muted); }
 .feed .more { margin: var(--space-12) 0; }
-@media (pointer: coarse) { .feed .filters:is(select, input, button), .feed .types > summary, .feed .older { min-height: 36px; }
+@media (pointer: coarse) { .feed .filters :is(select, input, button), .feed .types > summary, .feed .older { min-height: 36px; }
   .feed .types > summary { display: flex; align-items: center; } }
 @media (max-width: 899.98px) { .frow { grid-template-columns: auto auto minmax(0, 1fr); } .frow .sid { grid-column: 3; } .frow .title { grid-column: 1 / -1; } .frow .fsub { grid-column: 1 / -1; } }
