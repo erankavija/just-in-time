@@ -23,8 +23,8 @@ The trust boundary: `jit-server` serves one repository to a browser on the same 
 
 ## 4. Untrusted content
 
-- **Theme stylesheet.** It is CSS, served as `text/css` with `X-Content-Type-Options: nosniff` and linked with `<link rel="stylesheet">`. CSS cannot run script in current browsers. It can restyle or hide UI and load remote fonts or images (a tracking pixel). That is accepted, as the repository author already controls the content the UI shows. The UI page has no CSP today; it gains one with `script-src 'self'`, so no stylesheet or document can add script.
-- **Mermaid.** It is initialised with `securityLevel: 'strict'` and `htmlLabels: false`, which encodes HTML tags in labels and disables click handlers. The generated SVG is inserted into a sandboxed container. A parse failure shows the source as text through Preact, which escapes it.
+- **Theme stylesheet.** It is CSS, served as `text/css` with `X-Content-Type-Options: nosniff` and linked with `<link rel="stylesheet">`. CSS cannot run script in current browsers. It can restyle or hide UI and load remote fonts or images (a tracking pixel). That is accepted, as the repository author already controls the content the UI shows. The UI page carries a CSP with `script-src 'self'` plus the hash of its own import map, so no stylesheet or document can add script.
+- **Mermaid.** It is initialised with `securityLevel: 'strict'` and `htmlLabels: false`, which encodes HTML tags in labels and disables click handlers. At that level Mermaid passes the SVG it generates through DOMPurify before the UI inserts it, and the page CSP blocks any inline script. A diagram that fails to render shows the source as text through Preact, which escapes it.
 - **KaTeX** keeps `trust: false`. Markdown is still parsed to data and rendered by Preact, so text is escaped. `javascript:` links stay blocked.
 - **Raw HTML documents (S-8).** Raw `text/html` responses gain the CSP `sandbox` directive (without `allow-same-origin`). A document opened in a new tab then runs in an opaque origin, so its scripts cannot read the API with the viewer's origin.
 - **Query parameters.** The `?api=` parameter is removed (review nit), so a crafted link cannot point the UI at a foreign origin. Paging cursors are parsed as digits only, and a bad cursor is a 400.
@@ -32,7 +32,7 @@ The trust boundary: `jit-server` serves one repository to a browser on the same 
 ## 5. Dependency risk
 
 - Runtime dependencies: `preact`, `htm` and `katex` today, plus `mermaid` (on demand). All are exact-pinned in `package-lock.json` and installed with `npm ci`.
-- Mermaid brings a large transitive tree (d3, dagre, dompurify). It is loaded only on a page with a diagram, never in the main bundle. Its size and dependency count are reported to the owner before any budget changes.
+- Mermaid brings a large transitive tree (d3, dagre, dompurify). It is loaded only on a page with a diagram, never in the main bundle. The owner set its budget per page: what one page downloads stays within 400 KB gzip, and the build leaves out ELK layouts and architecture diagrams to keep it there.
 - `npm audit` runs in the security-audit workflow over `web/`, as it does for the old UI. The removed React tree takes its advisories with it.
 - Build-only tools (esbuild, Biome, TypeScript, preact-render-to-string) are dev dependencies. `playwright-core` is removed.
 
@@ -46,5 +46,5 @@ The trust boundary: `jit-server` serves one repository to a browser on the same 
 1. The theme read goes through `read_path_bytes`. Tests cover inside, outside, symlink escape and absent.
 2. Mermaid is initialised strict, with HTML labels off, and loaded on demand only.
 3. Raw `text/html` responses carry `sandbox`. A server test asserts it.
-4. The UI page is served with a CSP of `script-src 'self'` and no inline script; a server test asserts it.
+4. The UI page is served with a CSP of `script-src 'self'`, whose only inline script is the import map, allowed by its hash; a server test asserts it.
 5. The theme stylesheet is served as `text/css` with `nosniff`.
