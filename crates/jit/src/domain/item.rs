@@ -1,42 +1,4 @@
 //! Addressable structured items: a pure projection over issue descriptions.
-//!
-//! An **addressable item** is a structured list entry in a declared section of an
-//! issue description that carries a *self-id* matched by an id-pattern. Its
-//! **qualified id** is *derived* from existing data (the resolved scope, the kind,
-//! and the parsed self-id) under the uniform kind-segmented scheme (epic 2821e177
-//! REQ-01): `@/<kind>/<self-id>` for a project item, `@/issue/<short-id>/<kind>/
-//! <self-id>` for an issue item. Nothing is persisted twice (REQ-02, REQ-03).
-//! Because the kind is a segment of the id, two items of *different* kinds sharing
-//! a scope and self-id (e.g. a `rule` and a `gate` both named `coverage-preview`)
-//! derive DISTINCT qualified ids (`@/rule/coverage-preview` vs
-//! `@/gate/coverage-preview`), so a minted qualified id is unique per
-//! `(scope, kind, self-id)`.
-//!
-//! A **scope** ([`Scope`]) is the substrate a qualified id addresses. It is either
-//! an issue (by its short-id, [`Scope::Issue`]) or the whole project (the sentinel
-//! `@`, [`Scope::Project`], for items not tied to any single issue). Self-id
-//! uniqueness is enforced *per (scope, kind)*: the same self-id may exist under two
-//! different scopes, or under two different kinds within one scope, without
-//! conflict; a self-id repeated within one scope under the SAME kind is a
-//! [`ItemError::DuplicateSelfId`].
-//!
-//! An **item kind** ([`ItemKind`]) is the config-declared projection
-//! `(section, id-pattern, marker(s), link-namespace(s), scope, source-of-truth)`
-//! that says which entries are addressable and how. The model is generic: no kind
-//! NAME is interpreted by this module, only the tuple (REQ-01). Kinds are authored
-//! entirely in the `[item_kinds]` config table (which a profile package may
-//! contribute); this module bakes in no domain defaults. With no `[item_kinds]` table the kind set
-//! is empty (see [`resolve_item_kinds`]). A kind's tuple is chosen to align with
-//! the `label-coverage` rule's own defaults, so the coverage machinery is
-//! compatible with the model without rewriting any rule (REQ-05).
-//!
-//! Indexing is pure and substrate-specific but shares one derivation core
-//! ([`derive_scope_items`], which enforces per-(scope, kind) uniqueness and mints
-//! qualified ids): [`index_items`] projects an issue's markdown (markdown is the
-//! single source of truth, recomputed on demand), while [`index_markdown_items`]
-//! projects a standalone markdown source file (used for project-scope (`@`)
-//! kinds, whose source path comes from config). A list entry without a matching
-//! self-id is plain prose and incurs no addressing requirement (REQ-06).
 
 use crate::config::{ItemKindConfig, ItemKindSource, SourceOfTruth, TomlSourceDescriptor};
 use crate::document::ContentParser;
@@ -49,11 +11,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use thiserror::Error;
 
-/// The scope sentinel that addresses project-level items not tied to any single
-/// issue. As a standalone scope token it denotes [`Scope::Project`] (REQ-01); it
-/// also opens every minted qualified id — `@/<kind>/<self-id>` for a project item,
-/// `@/issue/<short-id>/<kind>/<self-id>` for an issue item — so the `issue`
-/// reserved segment, not the leading `@`, is what distinguishes the two.
 pub const PROJECT_SCOPE_SENTINEL: &str = "@";
 
 /// Reserved address segment that introduces issue-scoped item addresses.
@@ -61,29 +18,13 @@ pub const ISSUE_ADDRESS_SEGMENT: &str = "issue";
 
 /// The substrate an addressable item belongs to (REQ-01), one input to its
 /// derived qualified id.
-///
-/// A scope is EITHER one issue (addressed by its short-id) or the whole project
-/// (the `@` sentinel, for items such as invariants that no single issue owns).
-/// Self-id uniqueness is enforced *per (scope, kind)* (REQ-04), so the same
-/// self-id may appear under two distinct scopes, or under two different kinds
-/// within one scope, without collision.
-///
-/// The qualified id is a pure projection ([`qualified_id`]): the scope selects the
-/// uniform address shape (`@/<kind>/<self-id>` for the project, `@/issue/<short-id>/
-/// <kind>/<self-id>` for an issue) and [`Scope::prefix`] renders the item's own
-/// `scope` field (`@` or the short-id); nothing about the scope is persisted
-/// separately (REQ-05).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Scope {
-    /// An issue scope, carrying the issue's short-id (the qualified-id prefix).
     Issue(IssueIdPrefix),
-    /// The project scope, rendered with the [`PROJECT_SCOPE_SENTINEL`] (`@`).
     Project,
 }
 
 impl Scope {
-    /// Parse a qualified id's scope segment into a [`Scope`].
-    ///
     /// The [`PROJECT_SCOPE_SENTINEL`] (`@`) yields [`Scope::Project`]; every other
     /// segment is taken as an issue scope verbatim (resolution of a short-id /
     /// unique prefix to a full id is a storage concern handled by the caller, not
@@ -501,11 +442,7 @@ wire_vocabulary! {
     /// link-namespaces, scope, source-of-truth)`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     pub enum KindScope {
-        /// Items are projected from issue descriptions
-        /// (`@/issue/<short-id>/<kind>/<self-id>`).
         Issue = "issue",
-        /// Items are projected from a config-declared source file
-        /// (`@/<kind>/<self-id>`).
         Project = "project",
     }
 }
@@ -534,9 +471,6 @@ pub enum ItemError {
         kind: String,
         source: InvalidIdPatternError,
     },
-    /// Two addressable items of the SAME kind in one scope share a self-id
-    /// (REQ-03). The same self-id under a *different* scope, or under a
-    /// *different* kind in the same scope, is fine (REQ-04).
     #[error(
         "scope {scope} declares self-id '{self_id}' more than once for kind '{kind}'; \
          self-ids must be unique within a scope for a given kind"
@@ -547,7 +481,6 @@ pub enum ItemError {
         self_id: String,
         kind: String,
     },
-    /// The body could not be parsed for the issue's content format.
     #[error("failed to parse description of issue {issue}: {source}")]
     Parse {
         issue: IssueId,
@@ -614,12 +547,7 @@ pub enum ItemError {
         "self-id '{self_id}' in sugar address '{address}' matches no issue-scoped \
          item kind's id-pattern"
     )]
-    SugarKindNotFound {
-        /// The full sugar address that failed to expand.
-        address: String,
-        /// The self-id segment that matched no issue-scoped kind.
-        self_id: String,
-    },
+    SugarKindNotFound { address: String, self_id: String },
     /// A `<short-id>/<self-id>` sugar address's self-id matched MORE THAN ONE
     /// issue-scoped item kind's `id-pattern`, so [`expand_sugar_address`] cannot
     /// pick a kind without guessing. Every matching candidate kind is named so
@@ -635,11 +563,6 @@ pub enum ItemError {
         self_id: String,
         candidates: Vec<String>,
     },
-    /// A named-project address `@<name>/...` named a project OTHER than the
-    /// locally declared one, or no local project name is declared at all, so
-    /// [`AddressScope::bind_local`] could not bind it to local project
-    /// identity. Resolution is local-only: no federation or remote lookup was
-    /// attempted for `project`.
     #[error(
         "project '{project}' is not resolvable here: resolution is local-only \
          and no federation or remote lookup was attempted; only the locally \
@@ -668,8 +591,6 @@ pub struct ItemKind {
 }
 
 impl ItemKind {
-    /// Resolve a configured kind into its declared four-tuple.
-    ///
     /// `name` labels the kind (for display and `--kind` filtering only). An
     /// incomplete declaration is surfaced as [`ItemError::MissingRequiredFields`],
     /// and an invalid `id-pattern` regex is surfaced as
@@ -740,14 +661,6 @@ impl ItemKind {
             Some(ItemKindSource::Toml(descriptor)) => (None, Some(descriptor.clone())),
             None => (None, None),
         };
-        // A project-scope kind must declare the `source` its `source-of-truth`
-        // reads from, or it cannot be indexed at project scope: a markdown-first
-        // kind needs a markdown `source` PATH, a registry-first kind needs a
-        // structured toml `source` DESCRIPTOR. Reject a missing declaration at
-        // resolution so a misconfigured kind surfaces a typed error, not a silent
-        // empty result. The check is symmetric across both directions and branches
-        // only on `source-of-truth`, never on any kind NAME, so the engine
-        // hardcodes no domain concept (REQ-03).
         let has_source = match source_of_truth {
             SourceOfTruth::MarkdownFirst => source_path.is_some(),
             SourceOfTruth::RegistryFirst => toml_source.is_some(),
@@ -1016,11 +929,6 @@ pub struct RawScopeItem {
     pub links: Vec<String>,
 }
 
-/// Enforce per-(scope, kind) self-id uniqueness over raw candidates and derive
-/// their uniform kind-segmented qualified ids (`@/<kind>/<self-id>` for project
-/// scope, `@/issue/<short-id>/<kind>/<self-id>` for issue scope) via
-/// [`qualified_id`] (REQ-03, REQ-04, REQ-05).
-///
 /// This is the one code path that turns extracted candidates into addressable
 /// items, shared by [`index_items`] (issue scope) and [`index_markdown_items`]
 /// (any scope, including project). Uniqueness is keyed on the pair `(self_id,
@@ -1057,19 +965,6 @@ pub fn derive_scope_items(
     Ok(out)
 }
 
-/// Index the addressable items of a single issue across all given kinds.
-///
-/// A pure projection: parses the issue description with `parser`, and for each
-/// kind scans its declared section's list entries, keeping those that match the
-/// kind's markers and yield a self-id under its id-pattern. The qualified id is
-/// derived as `@/issue/<issue-short-id>/<kind>/<self-id>` via the shared
-/// [`derive_scope_items`].
-///
-/// Self-id uniqueness is enforced per (scope, kind) (here, the issue): a self-id
-/// repeated under the SAME kind is an [`ItemError::DuplicateSelfId`]; the same
-/// self-id under a *different* kind coexists. A list entry with no self-id match
-/// is plain prose and is skipped, never an error (REQ-06). Items are returned
-/// in description order across kinds and sections.
 pub fn index_items(
     issue: &Issue,
     kinds: &[ItemKind],
@@ -1157,11 +1052,6 @@ pub fn index_markdown_items(
     derive_scope_items(scope, raw)
 }
 
-/// Parse standalone markdown into the section map [`extract_raw_items`] consumes.
-///
-/// A thin wrapper over the [`ContentParser`] reusing the exact section model the
-/// issue projection uses, so a project-scope source file is scanned identically to
-/// an issue description.
 fn sections_from_markdown(
     markdown: &str,
     parser: &dyn ContentParser,
@@ -1494,12 +1384,6 @@ pub fn resolve_kind_alias<'a>(kinds: &'a [ItemKind], name: &str) -> Option<&'a s
 
 /// The `(section, marker, id-pattern)` triple a named kind expands to, as owned
 /// strings ready to splice into a free-form rule config.
-///
-/// This is the SAME triple [`ItemKind::as_triple`] exposes (the engine's
-/// `criterion_ids` / `label-coverage` machinery consumes exactly these three
-/// keys), captured here as owned values so rule-declaration loading can rewrite a rule's
-/// assert table without holding a borrow. `marker` is `None` when the kind
-/// declares no marker.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KindTriple {
     pub section: String,
