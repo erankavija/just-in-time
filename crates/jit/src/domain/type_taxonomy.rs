@@ -1,38 +1,6 @@
-//! The taxonomy of type labels and their levels, and validation against it.
-//!
-//! Pure domain code: the taxonomy comes from the `[type_hierarchy]` section of
-//! `.jit/config.toml`, carried here as a [`HierarchyConfig`]. Resolving the work
-//! graph's containment structure is a separate concern living in
-//! [`crate::graph::hierarchy`].
-//!
-//! # CRITICAL: The Type Taxonomy is Orthogonal to the Dependency DAG
-//!
-//! This module validates **type labels only**. It does NOT validate dependencies.
-//!
-//! ## Two Separate Concepts:
-//!
-//! 1. **Dependency DAG** (work sequencing - unrestricted):
-//!    - Expresses "what must complete before what"
-//!    - ✅ task → epic (task needs epic defined)
-//!    - ✅ epic → task (epic needs specific task done)
-//!    - ✅ milestone → task (milestone needs task completed)
-//!    - **NO RESTRICTIONS** - any issue can depend on any other for work flow
-//!
-//! 2. **Type Taxonomy** (organizational labels - future validation):
-//!    - Expresses "what belongs to what" via labels (`epic:auth`, `milestone:v1.0`)
-//!    - ✅ task with `epic:auth` = task belongs to auth epic (future validation)
-//!    - ❌ epic with `task:xyz` = nonsensical (future validation)
-//!    - **NOT YET IMPLEMENTED** - currently only validates type labels are known
-//!
-//! ## Current Scope
-//!
-//! This module currently ONLY validates:
-//! - Type labels exist and are known (`type:task` is valid, `type:taks` is typo)
-//! - Suggests fixes for unknown/typo type labels
-//!
-//! It does NOT:
-//! - Validate dependencies (dependencies are unrestricted by type)
-//! - Check organizational membership (future: via `epic:*`, `milestone:*` labels)
+//! Pure validation of configured issue-type labels and their membership labels; dependency
+//! graph containment is handled by [`crate::graph::hierarchy`]. Dependencies are not
+//! restricted by type: any issue may depend on any other.
 
 use crate::domain::identity::IssueId;
 use crate::domain::LabelNamespaces;
@@ -40,10 +8,8 @@ use crate::labels::type_value_of;
 use std::collections::HashMap;
 use thiserror::Error;
 
-/// Represents a validation issue found in the repository.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValidationIssue {
-    /// An issue has an unknown type label
     UnknownType {
         issue_id: IssueId,
         unknown_type: String,
@@ -51,10 +17,8 @@ pub enum ValidationIssue {
     },
 }
 
-/// Represents a fix to apply to resolve a validation issue.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValidationFix {
-    /// Replace an unknown type with a suggested type
     ReplaceType {
         issue_id: IssueId,
         old_type: String,
@@ -62,23 +26,19 @@ pub enum ValidationFix {
     },
 }
 
-/// Validation warnings (soft constraints that don't block operations).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValidationWarning {
-    /// A strategic type issue (epic, milestone) is missing its identifying label
     MissingStrategicLabel {
         issue_id: IssueId,
         type_name: String,
         expected_namespace: String,
     },
-    /// A leaf-level issue (task) has no parent association labels
     OrphanedLeaf {
         issue_id: IssueId,
         type_name: String,
     },
 }
 
-/// Errors that can occur during configuration validation.
 #[derive(Debug, Error, PartialEq)]
 pub enum ConfigError {
     #[error("Empty type name at level {0}")]
@@ -88,17 +48,12 @@ pub enum ConfigError {
     InvalidLevel(u8),
 }
 
-/// Configuration for issue type hierarchy.
-///
-/// Defines the hierarchy levels and their associated membership label namespaces.
+/// Configured issue-type levels and membership-label namespaces.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HierarchyConfig {
-    /// Map of type name to its level (1 = highest, higher numbers = lower)
     types: HashMap<String, u8>,
 
-    /// Map of type name to its membership label namespace
-    /// e.g., "epic" -> "epic" means type:epic uses epic:* labels
-    /// e.g., "release" -> "milestone" means type:release uses milestone:* labels
+    /// Maps type names to membership namespaces, which may differ from the type name.
     label_associations: HashMap<String, String>,
 }
 
@@ -116,7 +71,7 @@ impl HierarchyConfig {
         }
     }
 
-    /// Builds a hierarchy from the repository's type and membership declarations.
+    /// Build a hierarchy from the repository's declared type levels and label associations.
     pub fn from_declarations(declarations: &LabelNamespaces) -> Result<Self, ConfigError> {
         Self::new(
             declarations.declared_type_hierarchy(),
@@ -124,18 +79,7 @@ impl HierarchyConfig {
         )
     }
 
-    /// Creates a new hierarchy configuration from a map of type names to levels.
-    ///
-    /// # Arguments
-    ///
-    /// * `types` - Map of type names to hierarchy levels
-    /// * `label_associations` - Map of type names to membership label namespaces
-    ///
-    /// # Errors
-    ///
-    /// Returns `ConfigError` if:
-    /// - Any type name is empty
-    /// - Any level is 0
+    /// Return [`ConfigError::EmptyTypeName`] for empty names and [`ConfigError::InvalidLevel`] for level 0.
     pub fn new(
         types: HashMap<String, u8>,
         label_associations: HashMap<String, String>,
@@ -155,37 +99,28 @@ impl HierarchyConfig {
         })
     }
 
-    /// Returns the level of a type, or None if the type is not in the hierarchy.
     pub fn get_level(&self, type_name: &str) -> Option<u8> {
         self.types.get(type_name).copied()
     }
 
-    /// Returns true if the type is in the hierarchy.
     pub fn contains_type(&self, type_name: &str) -> bool {
         self.types.contains_key(type_name)
     }
 
-    /// Returns an iterator over all types in the hierarchy.
     pub fn types(&self) -> impl Iterator<Item = (&String, &u8)> {
         self.types.iter()
     }
 
-    /// Returns the membership label namespace for a type, if configured.
     pub fn get_membership_namespace(&self, type_name: &str) -> Option<&str> {
         self.label_associations.get(type_name).map(String::as_str)
     }
 
-    /// Returns an iterator over all (type_name, namespace) pairs for membership labels.
-    ///
-    /// This provides the reverse mapping: for each membership namespace, which types use it.
+    /// Iterate type-to-namespace membership declarations.
     pub fn membership_namespaces(&self) -> impl Iterator<Item = (&String, &String)> {
         self.label_associations.iter()
     }
 }
 
-/// Calculates the Levenshtein distance between two strings.
-///
-/// Used for finding the closest matching type when an unknown type is encountered.
 #[allow(clippy::needless_range_loop)]
 fn levenshtein_distance(s1: &str, s2: &str) -> usize {
     let chars1: Vec<char> = s1.chars().collect();
@@ -225,10 +160,7 @@ fn levenshtein_distance(s1: &str, s2: &str) -> usize {
     matrix[len1][len2]
 }
 
-/// Finds the closest matching type for an unknown type name.
-///
-/// Returns the best match based on Levenshtein distance, or None if no reasonable match exists.
-/// A match is considered reasonable if the distance is <= 3.
+/// Return the closest configured type when its Levenshtein distance is at most 3.
 pub fn suggest_type_fix(config: &HierarchyConfig, unknown_type: &str) -> Option<String> {
     let max_distance = 3;
 
@@ -251,23 +183,7 @@ pub fn suggest_type_fix(config: &HierarchyConfig, unknown_type: &str) -> Option<
     best_match.map(|(name, _)| name)
 }
 
-/// Detects all hierarchy validation issues for a given issue.
-///
-/// This function checks:
-/// 1. Whether the issue has a valid type label
-///
-/// Note: Type hierarchy is orthogonal to the dependency DAG. Dependencies can flow in any
-/// direction regardless of type. The hierarchy only validates type labels are known/valid.
-///
-/// # Arguments
-///
-/// * `config` - The hierarchy configuration
-/// * `issue_id` - The ID of the issue to validate
-/// * `labels` - The labels of the issue
-///
-/// # Returns
-///
-/// A vector of validation issues found (empty if no issues)
+/// Check the first `type:*` label against `config`, reporting an unknown type with a suggestion.
 pub fn detect_validation_issues(
     config: &HierarchyConfig,
     issue_id: &IssueId,
@@ -275,9 +191,7 @@ pub fn detect_validation_issues(
 ) -> Vec<ValidationIssue> {
     let mut issues = Vec::new();
 
-    // Check if issue has a type label
     // An invalid type label format is caught by label validation.
-    // Type hierarchy is orthogonal to the dependency DAG, so dependencies are not checked here.
     if let Some(type_name) = labels
         .iter()
         .find_map(|label| type_value_of(label))
@@ -293,34 +207,21 @@ pub fn detect_validation_issues(
     issues
 }
 
-/// Validates that strategic types have their identifying labels.
+/// Warn when the issue's configured membership namespace is absent from its labels.
 ///
-/// Strategic types (epic, milestone) should have matching labels for identification.
-/// For example, an issue with `type:epic` should have an `epic:*` label.
-///
-/// # Arguments
-///
-/// * `config` - The hierarchy configuration
-/// * `issue` - The issue to validate
-///
-/// # Returns
-///
-/// A vector of warnings if strategic labels are missing
+/// Issues without a type label, or with a type lacking a membership namespace, produce no warning.
 pub fn validate_strategic_labels(
     config: &HierarchyConfig,
     issue: &crate::domain::Issue,
 ) -> Vec<ValidationWarning> {
     let mut warnings = Vec::new();
 
-    // Find type label
     let type_name = match issue.labels.iter().find_map(|label| type_value_of(label)) {
         Some(type_name) => type_name,
         None => return warnings, // No type label, handled by other validation
     };
 
-    // Check if this type has a membership namespace (strategic types do)
     if let Some(expected_namespace) = config.get_membership_namespace(type_name) {
-        // Check if issue has a label in that namespace
         let has_label = issue
             .labels
             .iter()
@@ -338,44 +239,31 @@ pub fn validate_strategic_labels(
     warnings
 }
 
-/// Validates that leaf-level issues have parent association labels.
+/// Warn when a known type at the greatest configured level has no membership label.
 ///
-/// Leaf-level issues (like tasks) should belong to higher-level organizational units
-/// (epics, milestones) for better tracking and strategic visibility.
-///
-/// # Arguments
-///
-/// * `config` - The hierarchy configuration
-/// * `issue` - The issue to validate
-///
-/// # Returns
-///
-/// A vector of warnings if the issue is an orphaned leaf
+/// Missing or unknown types and non-leaf types produce no warning.
 pub fn validate_orphans(
     config: &HierarchyConfig,
     issue: &crate::domain::Issue,
 ) -> Vec<ValidationWarning> {
     let mut warnings = Vec::new();
 
-    // Find type label
     let type_name = match issue.labels.iter().find_map(|label| type_value_of(label)) {
         Some(type_name) => type_name,
         None => return warnings, // No type label, handled by other validation
     };
 
-    // Check if this is a leaf-level type
     let type_level = match config.get_level(type_name) {
         Some(level) => level,
         None => return warnings, // Unknown type, handled by other validation
     };
 
-    // Find the maximum level (lowest in hierarchy)
+    // Higher level numbers are lower in the hierarchy.
     let max_level = config.types.values().max().copied().unwrap_or(0);
     if type_level != max_level {
         return warnings; // Not a leaf type
     }
 
-    // Check if it has any parent association labels
     let has_parent_label = config.membership_namespaces().any(|(_, namespace)| {
         issue
             .labels
@@ -393,17 +281,7 @@ pub fn validate_orphans(
     warnings
 }
 
-/// Generates fixes for validation issues.
-///
-/// Currently only generates fixes for unknown type labels with suggested replacements.
-///
-/// # Arguments
-///
-/// * `issues` - The validation issues to fix
-///
-/// # Returns
-///
-/// A vector of fixes to apply (empty if no fixable issues)
+/// Generate replacement fixes for unknown types that have a suggested type.
 pub fn generate_fixes(issues: &[ValidationIssue]) -> Vec<ValidationFix> {
     issues
         .iter()
@@ -523,7 +401,6 @@ mod tests {
 
         let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
 
-        // Single character typos
         assert_eq!(suggest_type_fix(&config, "acton"), Some(test_type(4)));
         assert_eq!(suggest_type_fix(&config, "actoin"), Some(test_type(4)));
         assert_eq!(suggest_type_fix(&config, "initative"), Some(test_type(2)));
@@ -536,7 +413,6 @@ mod tests {
 
         let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
 
-        // Too different - no reasonable match
         assert_eq!(suggest_type_fix(&config, "unknown"), None);
         assert_eq!(suggest_type_fix(&config, "xyz"), None);
         assert_eq!(suggest_type_fix(&config, "completely_different"), None);
@@ -548,7 +424,6 @@ mod tests {
 
         let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
 
-        // Even exact matches should be found
         assert_eq!(suggest_type_fix(&config, &test_type(4)), Some(test_type(4)));
         assert_eq!(suggest_type_fix(&config, &test_type(2)), Some(test_type(2)));
     }
