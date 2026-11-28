@@ -1,11 +1,4 @@
 //! Addressable-item query operations (`jit item list/show/search/resolve`).
-//!
-//! These commands surface the pure [`item`](crate::domain::item) model across the
-//! whole repository: they read the `[item_kinds]` registry from config, index
-//! every issue's description through the storage boundary, and return derived
-//! qualified ids. All projection logic lives in `domain/item.rs`; this module
-//! only orchestrates config + storage + the pure index (the layer boundary in
-//! AGENTS.md "Separation of Concerns").
 
 use super::*;
 use crate::config::SourceOfTruth;
@@ -109,8 +102,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             })
     }
 
-    /// Resolve the effective item kinds from the captured `[item_kinds]` registry.
-    ///
     /// The engine bakes in no kinds: with no `[item_kinds]` table the result is
     /// empty (see [`resolve_item_kinds`]). A profile package or repository-authored
     /// config can supply the table.
@@ -126,22 +117,11 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     /// Canonicalize a kind name or config-declared alias to the registry name it
     /// addresses ([`resolve_kind_alias`]), or return the input verbatim when it
     /// matches no configured kind.
-    ///
-    /// Callers compare the result against the canonical [`AddressableItem::kind`],
-    /// so an alias (`inv`) resolves to the same items as the registry name
-    /// (`invariant`); an unresolved input stays as typed, so an unknown kind still
-    /// yields an empty result / descriptive not-found rather than an error here.
     fn canonical_kind_name(declarations: &Declarations, name: &str) -> Result<String> {
         let kinds = Self::item_kinds(declarations)?;
         Ok(resolve_kind_alias(&kinds, name).unwrap_or(name).to_string())
     }
 
-    /// The issue-scope subset of the configured kinds.
-    ///
-    /// Project-scope kinds read a config-declared file, not issue descriptions, so
-    /// indexing an issue must apply only issue-scope kinds — otherwise a project
-    /// kind's id-pattern could spuriously match an issue line and collide with an
-    /// issue-scope self-id.
     fn issue_item_kinds(declarations: &Declarations) -> Result<Vec<ItemKind>> {
         Ok(Self::item_kinds(declarations)?
             .into_iter()
@@ -151,13 +131,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
 
     /// Index every addressable item across the repository, optionally narrowed to
     /// one kind by NAME.
-    ///
-    /// Reads every issue through storage and projects items via the pure
-    /// [`index_items`]; the qualified ids are derived, nothing is persisted. A
-    /// `kind_filter` keeps only kinds whose name matches — a config-declared alias
-    /// is accepted and resolved to the registry name first ([`resolve_kind_alias`]),
-    /// so `--kind inv` filters the same items as `--kind invariant`. An unknown
-    /// kind name yields an empty result (not an error) so callers can probe freely.
     pub fn list_items(&self, kind_filter: Option<&str>) -> Result<ItemListResult> {
         let captured = self.capture()?;
         let declarations = &captured.declarations;
@@ -217,8 +190,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         Ok(ItemListResult::new(items))
     }
 
-    /// The text of the item source at `rel` in the captured image; `None` when
-    /// the file is absent.
     fn captured_source(&self, captured: &ItemCapture, rel: &str) -> Result<Option<String>> {
         let path = self
             .exec
@@ -247,10 +218,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     /// - **registry-first**: the `.toml` registry is authoritative; each entry is
     ///   projected through the descriptor's field mapping by
     ///   [`load_toml_scope_items`], and no markdown index is read or produced.
-    ///
-    /// Both substrates' candidates are deduped once through the single
-    /// [`index_project_sources`] derivation, so per-(scope, kind) uniqueness and
-    /// qualified-id derivation are identical across them.
     fn project_items(&self, captured: &ItemCapture) -> Result<Vec<AddressableItem>> {
         let declarations = &captured.declarations;
         let mut sources = Vec::new();
@@ -293,20 +260,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     /// Resolve an item address to its addressable item, filtering by kind AND
     /// self-id (REQ-01, REQ-02).
     ///
-    /// Accepts the full address grammar:
-    /// - `@/<kind>/<self-id>` — a project-scope item of an explicit kind.
-    /// - `@<name>/<kind>/<self-id>` — a named-project form, routed through
-    ///   [`AddressScope::bind_local`](crate::domain::item::AddressScope::bind_local):
-    ///   it resolves identically to the bare-`@`
-    ///   form when `<name>` is the repo's declared `[project] name`, and is an
-    ///   item-not-found error naming the other project otherwise (no federation
-    ///   or remote lookup is attempted).
-    /// - `@/issue/<short-id>/<kind>/<self-id>` — an issue-scope item of an explicit
-    ///   kind; the issue reference is resolved through the SAME issue-id resolver the
-    ///   rest of the CLI uses (full id, short id, or unique prefix).
-    /// - `<short-id>/<self-id>` — sugar for an issue-scope item whose kind is
-    ///   inferred from the self-id's shape and actual items.
-    ///
     /// Every minted qualified id (`@/<kind>/<self-id>` for project scope,
     /// `@/issue/<short-id>/<kind>/<self-id>` for issue scope) is itself an explicit
     /// kind-segmented address, so `jit item show` round-trips every id `jit item
@@ -314,15 +267,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     /// clear parse error from [`parse_kind_segmented_address`], never a self-id-only
     /// match.
     ///
-    /// Explicit-kind and sugar addresses filter candidates by BOTH kind and self-id,
-    /// so two same-scope same-self-id items of different kinds (e.g. a `rule` and a
-    /// `gate` both named `coverage-preview`) each resolve to their own distinct item,
-    /// never a silent first-match. A request for a kind that does not own the matched
-    /// self-id in that scope is a descriptive not-found error, never a fallback to a
-    /// different kind's item. An unresolvable scope or an unknown self-id is a
-    /// descriptive error rather than a silent miss; for the input shapes
-    /// [`RepairTarget`] recognizes, its message also names the addresses that
-    /// resolve ([`Self::with_repair_hint`]).
     pub fn show_item(&self, qualified: &str) -> Result<ItemShowResult> {
         let captured = self.capture()?;
         self.resolve_item(&captured, qualified)
@@ -454,7 +398,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         }
     }
 
-    /// The items `issue`'s description declares, in description order.
     fn issue_items(declarations: &Declarations, issue: &Issue) -> Result<Vec<AddressableItem>> {
         let kinds = Self::issue_item_kinds(declarations)?;
         let repo_format = declarations.config().content_format();
@@ -469,7 +412,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .with_context(|| format!("indexing items of issue {} failed", issue.short_id()))
     }
 
-    /// The issue `issue_ref` names, or `None` when it names no single issue.
     fn find_issue(&self, issue_ref: &str) -> Result<Option<Issue>> {
         issue_ref
             .parse::<IssueIdPrefix>()
@@ -627,10 +569,6 @@ fn repair_target<'a>(kinds: &'a [ItemKind], address: &'a str) -> Option<RepairTa
     }
 }
 
-/// The repository-relative source a project kind reads its items from: the
-/// markdown `source` of a markdown-first kind, the `.toml` registry of a
-/// registry-first kind; `None` for an issue-scope kind. Kind resolution rejects
-/// a project kind without the source its `source-of-truth` needs.
 fn project_source(kind: &ItemKind) -> Option<&str> {
     if !kind.kind_scope().is_project() {
         return None;
