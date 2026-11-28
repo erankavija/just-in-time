@@ -112,6 +112,10 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         Ok(resolve_kind_alias(&kinds, name).unwrap_or(name).to_string())
     }
 
+    /// Project-scope kinds read a config-declared file, not issue descriptions, so
+    /// indexing an issue must apply only issue-scope kinds — otherwise a project
+    /// kind's id-pattern could spuriously match an issue line and collide with an
+    /// issue-scope self-id.
     fn issue_item_kinds(declarations: &Declarations) -> Result<Vec<ItemKind>> {
         Ok(Self::item_kinds(declarations)?
             .into_iter()
