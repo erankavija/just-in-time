@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "Give every issue state one visual style, shared by every web UI view, so a reader tells states apart at a glance. Today the container Time tab separates only open from closed and claimed from unclaimed.\n\n## Background\n\nIn the container Time tab, closed issues are purple bars and open issues are orange bars running to now; hatching marks a bar whose claim time is unknown. Done and rejected issues look the same, ready, backlog and blocked issues look the same, and in-progress and gated issues look the same. The Feed already gives each state a colored chip, while graph cards and the timeline's Now column style states their own way.\n\nThe owner chose fill color by state, using the Feed's state-chip colors, with a shape cue as a second signal for readers who cannot rely on color.\n\n## Success Criteria\n\n- [hard] REQ-01: In the container Time tab, done, rejected, ready, backlog, blocked, in-progress and gated issues are each visually distinct from one another.\n- [hard] REQ-02: Each state's fill color is the color of that state's chip in the Feed, and each state also has a non-color cue (outline, dash, strike-through or end mark) that keeps it distinct in grayscale.\n- [hard] REQ-03: The bar of an open issue that was never claimed starts at the time it first became ready; an open issue that was never ready shows a marker on its row instead of a bar.\n- [hard] REQ-04: Whether a bar's start time is recorded or inferred stays visible as a secondary cue that does not change how the state reads.\n- [hard] REQ-05: The Time tab, the timeline's Now column, graph cards and Feed chips derive their state styling from one shared definition, and every state color is a theme token.\n- [hard] REQ-06: Each of these views shows a legend listing the states present on screen, and only those.\n- [hard] REQ-07: Both themes meet the existing contrast test for every state style.\n\n## Notes\n\n- Blocked is derived from unmet dependencies, not stored as a state; the shared definition says how a view decides it.\n",
   "documents": [],
+  "done_at": "2026-11-28T20:16:24.818132469Z",
   "first_ready_at": "2026-11-28T19:28:09.215258049Z",
   "gates_required": [
     "npm-ci",
@@ -14,21 +15,21 @@
   ],
   "gates_status": {
     "code-review": {
-      "run_id": "ba53a957-1226-4c46-b4e5-35f22d793a23",
-      "status": "failed",
-      "updated_at": "2026-11-28T20:13:15.646635081Z",
+      "run_id": "2cde8f31-e7df-4529-bddd-9e6cddf27df5",
+      "status": "passed",
+      "updated_at": "2026-11-28T20:16:24.702337804Z",
       "updated_by": "auto:executor"
     },
     "jit-validate": {
-      "run_id": "078accbe-9da0-4451-9e6a-5a665a42cf1a",
+      "run_id": "cc5a0f2e-379c-4793-95c5-78a12fe70694",
       "status": "passed",
-      "updated_at": "2026-11-28T20:10:18.519343248Z",
+      "updated_at": "2026-11-28T20:13:59.224689623Z",
       "updated_by": "auto:executor"
     },
     "npm-ci": {
-      "run_id": "1521403c-4295-418b-bb82-a6a608509c72",
+      "run_id": "a3a6c86e-1f8a-4d26-b10c-cc3f926d7536",
       "status": "passed",
-      "updated_at": "2026-11-28T20:10:22.859149501Z",
+      "updated_at": "2026-11-28T20:14:03.568569958Z",
       "updated_by": "auto:executor"
     }
   },
@@ -39,7 +40,7 @@
     "type:enhancement"
   ],
   "priority": "normal",
-  "state": "in_progress",
+  "state": "done",
   "title": "Each issue state has one visual style across the web UI",
-  "updated_at": "2026-11-28T20:13:15.646635081Z"
+  "updated_at": "2026-11-28T20:16:24.818132469Z"
 }
