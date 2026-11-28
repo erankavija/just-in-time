@@ -31,8 +31,6 @@ pub struct GateView {
 }
 
 impl GateView {
-    /// Build the per-gate view for a single required gate.
-    ///
     /// `latest` is the run named by `state`, loaded by the latest-run accessor.
     fn build(
         key: &GateKey,
@@ -135,18 +133,12 @@ pub struct IssueShowResponse {
 }
 
 impl IssueShowResponse {
-    /// Create from Issue with enriched dependencies and the issue's gate runs.
-    ///
     /// `gate_runs` contains one latest run per gate, the
     /// [`LatestGateRuns::recorded`](crate::commands::LatestGateRuns::recorded)
     /// runs; [`Self::with_absent_runs`] marks the gates whose run is absent.
     /// Pass an empty slice when no gate state names a recorded run.
     ///
-    /// `enriched_deps` contains only ids that resolve to stored issues. A
-    /// missing target can result from an external edit or a merge that leaves
-    /// the issue records inconsistent. This constructor compares the enriched
-    /// list with `issue.dependencies` and reports unresolved ids through
-    /// `dangling_dependency_ids`.
+    /// See [`Self::dangling_dependency_ids`] for stored ids absent from `enriched_deps`.
     pub fn from_issue(
         issue: crate::domain::Issue,
         enriched_deps: Vec<MinimalIssue>,
@@ -175,9 +167,6 @@ impl IssueShowResponse {
             .cloned()
             .collect();
 
-        // Unmet by the one predicate `Issue::is_blocked` and the transition
-        // blockers apply. Dangling ids are reported separately above rather than
-        // projected here.
         let unmet_dependencies: Vec<UnmetDependency> = enriched_deps
             .iter()
             .filter(|dep| !crate::domain::is_dependency_met(dep.state, dep.archived_from))
@@ -201,7 +190,7 @@ impl IssueShowResponse {
             unmet_dependencies,
             gates,
             context: issue.context,
-            // The stored references alone; `show_response` lists the directory.
+            // These are stored references; `show_response` resolves the directory.
             documents: issue
                 .documents
                 .into_iter()
@@ -282,7 +271,7 @@ pub struct IssueStatusResponse {
 }
 
 impl IssueStatusResponse {
-    /// Project a full [`IssueShowResponse`] down to the compact status shape.
+    /// Shared by `issue status` and `issue show --summary` to keep their compact fields identical.
     pub fn from_show(show: &IssueShowResponse) -> Self {
         Self {
             short_id: show.short_id.clone(),
@@ -323,10 +312,7 @@ pub struct GateStatusEntry {
 }
 
 impl GateStatusEntry {
-    /// Build the `{key, status}` entry for one required gate: its recorded
-    /// [`GateState`] status, or `pending` when no run or attestation exists.
-    ///
-    /// Centralizes the pending-default so the compact `gates` projection shared
+    /// Centralizes the pending default so the compact `gates` projection shared
     /// by `issue status` and `issue show --summary` matches the status the full
     /// [`GateView`] reports for the same gate.
     pub fn for_required(key: &GateKey, state: Option<&GateState>) -> Self {
@@ -353,8 +339,6 @@ pub enum DescriptionUpdate {
 }
 
 impl DescriptionUpdate {
-    /// Apply this operation against an existing description, returning the
-    /// resulting description text.
     pub fn apply(self, existing: &str) -> String {
         match self {
             DescriptionUpdate::Replace(text) => text,
@@ -396,8 +380,6 @@ struct DerivedIssueDeletion {
     error_after_apply: Option<crate::errors::TransitionBlockedError>,
 }
 
-/// Derive deletion, dependent-edge cleanup, and resulting automatic readiness
-/// transitions from one captured active graph and its declarations.
 fn derive_issue_deletion(
     declarations: &crate::repository_state::CapturedRepositoryDeclarations,
     context: &crate::repository_state::MutationContext,
@@ -480,14 +462,12 @@ pub struct IssueMutation<W = String> {
     pub warnings: Vec<W>,
 }
 
-/// The id a deletion removed, with its advisory warnings.
 #[derive(Debug, Clone)]
 pub struct IssueDeletion {
     pub id: IssueId,
     pub warnings: Vec<String>,
 }
 
-/// Issue lifecycle operations of a [`CommandExecutor`].
 pub struct IssueOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
@@ -508,7 +488,6 @@ fn validate_explicit_type(
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// The issue-lifecycle family.
     pub fn issues(&self) -> IssueOps<'_, S> {
         IssueOps { exec: self }
     }
@@ -551,11 +530,8 @@ impl<S: IssueStore> IssueOps<'_, S> {
         issue.content_format = content_format;
         issue.slug = slug;
 
-        // REQ-02: when `--type` was explicitly provided, hard-reject an undeclared
-        // kind through the SAME rule engine the write uses
-        // (`type-hierarchy-known`), which only warns on the normal path.
-        // Scoped to the explicit-type path so non-`--type` writes keep warn-only
-        // behavior; runs before the write so a bad type changes nothing.
+        // Explicit --type promotes the type-hierarchy rule to a hard error before
+        // publication; writes without it retain the warning-only behavior.
         let (issue, findings) =
             self.exec
                 .publish_issue_creation(&context, issue, explicit_type, force)?;
@@ -570,10 +546,8 @@ impl<S: IssueStore> IssueOps<'_, S> {
 
     /// Get enriched dependency information for an issue.
     ///
-    /// Only ids that resolve to a stored issue are returned. External edits or
-    /// a merge can leave a stored dependency id without a target record;
-    /// [`IssueShowResponse::from_issue`](crate::commands::IssueShowResponse::from_issue)
-    /// reports that id through `dangling_dependency_ids` instead of hiding it.
+    /// Returns only stored targets; see [`IssueShowResponse::dangling_dependency_ids`]
+    /// for unresolved ids.
     pub fn get_dependencies_enriched(&self, issue: &Issue) -> Vec<crate::domain::MinimalIssue> {
         issue
             .dependencies
@@ -588,9 +562,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
             .collect()
     }
 
-    /// Build the [`IssueShowResponse`] for one
-    /// already-loaded issue: enriched dependencies, gate runs, and the
-    /// documents every reader reports ([`DocumentOps::issue_documents`]).
+    /// Adds the repository's issue-document listing to the gate-projected response.
     pub fn show_response(&self, issue: Issue) -> Result<crate::commands::IssueShowResponse>
     where
         S: crate::storage::RepositoryStateStore,
@@ -620,13 +592,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         )
     }
 
-    /// Build the compact [`IssueStatusResponse`]
-    /// for one already-loaded issue.
-    ///
-    /// Loads the issue's enriched dependencies and gate runs, builds the full
-    /// [`IssueShowResponse`], and projects it
-    /// down to the compact status shape — so the projection is byte-for-byte the
-    /// same one `jit issue show`/`jit issue status` produce.
     pub fn issue_status_response(
         &self,
         issue: Issue,
@@ -639,9 +604,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         ))
     }
 
-    /// Update issue fields.
-    ///
-    /// Parameters mirror distinct CLI flags; only the CLI calls this method.
     #[allow(clippy::too_many_arguments)]
     pub fn update_issue(
         &self,
@@ -721,18 +683,11 @@ impl<S: IssueStore> IssueOps<'_, S> {
         })
     }
 
-    /// Confirm operator intent for the destructive `jit issue delete` command
-    /// (jit:0daba57d).
+    /// Confirm the destructive deletion permission (jit:0daba57d).
     ///
-    /// Deletion is disabled by default: the caller must pass
-    /// `allowed = true`, which the CLI dispatch derives from the process
-    /// environment (`JIT_ALLOW_DELETION=1`). Reading that environment variable
-    /// is left to the caller — mirroring `resolve_gate_key`'s
-    /// already-resolved-input pattern — so this stays a pure decision, testable
-    /// without mutating global process state. Returns
-    /// [`DeletionNotConfirmedError`] (classified by `output::failure::classify` as
-    /// `ExitCode::InvalidArgument`, exit code 2) rather than performing the
-    /// delete when `allowed` is `false`; the resolved `id` names the refused deletion.
+    /// The CLI derives `allowed` from `JIT_ALLOW_DELETION=1`; keeping the check
+    /// pure avoids process-global state. When false, returns
+    /// [`DeletionNotConfirmedError`] (exit code 2) with the refused id.
     pub fn confirm_deletion_allowed(
         &self,
         id: &IssueId,
@@ -748,16 +703,12 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// Delete the issue `requested` resolves to, once `allowed` confirms
     /// operator intent ([`Self::confirm_deletion_allowed`]).
     ///
-    /// Returns the deleted id and any warnings (e.g., lease warnings).
+    /// Returns the deleted id and lease warnings.
     ///
-    /// Also removes `id` from the stored dependencies of every issue that
-    /// referenced it. The requested issue's lease is checked; the dependent
-    /// rewrites are part of the same deletion and do not check each dependent's
-    /// lease. The dependent rewrites, deletion, tombstone, and audit events
-    /// publish through one redo record. `jit dep rm` matches stored dependency
-    /// ids without resolving their targets, and `jit issue show --json` reports
-    /// ids whose target records are absent. These behaviors make externally
-    /// edited or merge-damaged repository data inspectable and repairable.
+    /// Removes the id from each dependent's stored dependencies and derives
+    /// readiness from the same captured graph. The dependent rewrites, deletion,
+    /// tombstone, and audit events publish in one redo record; only the requested
+    /// issue's lease is checked.
     pub fn delete_issue(&self, requested: &IssueIdPrefix, allowed: bool) -> Result<IssueDeletion>
     where
         S: crate::storage::RepositoryStateStore,
@@ -846,9 +797,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         })
     }
 
-    /// Assign an issue to someone.
-    ///
-    /// Returns the persisted issue and any lease warnings.
     pub fn assign_issue(
         &self,
         id: &IssueIdPrefix,
@@ -866,9 +814,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         )
     }
 
-    /// Claim an issue for `assignee`.
-    ///
-    /// Returns the persisted issue.
     pub fn claim_issue(
         &self,
         id: &IssueIdPrefix,
@@ -877,9 +822,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     where
         S: crate::storage::RepositoryStateStore,
     {
-        // The captured claim owns the precheck capture/checker/recapture loop so
-        // checker success and coordinator evidence cannot be applied to a
-        // different captured source state.
+        // Checker success and coordinator evidence must describe the same capture.
         let id = self.exec.storage.resolve_issue_id(id)?;
         self.exec
             .publish_captured_claim(&id, assignee)
@@ -907,11 +850,11 @@ impl<S: IssueStore> IssueOps<'_, S> {
         })
     }
 
-    /// Claim the highest-priority ready issue matching `filter`, a
-    /// [`QueryFilter`](crate::query_engine::QueryFilter) expression.
+    /// Claim the highest-priority ready match. `filter` is a
+    /// [`QueryFilter`](crate::query_engine::QueryFilter) expression parsed
+    /// before any claim is attempted.
     ///
-    /// The filter is parsed before anything is claimed; a parse failure is an
-    /// [`InvalidArgumentError`](crate::errors::InvalidArgumentError).
+    /// A parse failure is an [`InvalidArgumentError`](crate::errors::InvalidArgumentError).
     pub fn claim_next(
         &self,
         assignee: crate::domain::Assignee,
@@ -1142,9 +1085,7 @@ type = "action"
         }
     }
 
-    /// Enforcement off, plus the type vocabulary these tests assert on: an
-    /// explicit `--type` is accepted or rejected against what this
-    /// configuration declares.
+    /// Enforcement off with the test taxonomy's type declarations.
     fn scenario_config() -> String {
         format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
@@ -1152,7 +1093,6 @@ type = "action"
         )
     }
 
-    /// `reason` as the label the scenario vocabulary records it under.
     fn scenario_rejection_label(reason: &str) -> String {
         let namespace = crate::test_taxonomy::test_taxonomy()
             .role_namespace(crate::domain::NamespaceRole::RejectionReason)
@@ -1160,8 +1100,7 @@ type = "action"
         format!("{namespace}:{reason}")
     }
 
-    /// A repository with leases off whose namespaces each declare the
-    /// rejection-reason role.
+    /// Leases off; each named namespace declares the rejection-reason role.
     fn config_declaring_rejection_reason_on(namespaces: &[&str]) -> String {
         let role = crate::domain::NamespaceRole::RejectionReason;
         namespaces
@@ -1208,7 +1147,6 @@ type = "action"
         );
     }
 
-    /// Seed one issue in `state` that depends on `dependencies`.
     fn seed_in_state(
         storage: &InMemoryStorage,
         title: &str,
@@ -1223,8 +1161,6 @@ type = "action"
         id
     }
 
-    /// The status projection carries the issue's per-gate status and its
-    /// non-terminal dependencies as unmet.
     #[test]
     fn test_issue_status_response_projects_gates_and_unmet_dependencies() {
         let storage = InMemoryStorage::new();
@@ -1476,11 +1412,6 @@ type = "action"
         assert_eq!(issue.assignee, Some("agent:test".parse().unwrap()));
     }
 
-    /// REQ-01: an issue assigned to X while its dependency was still open
-    /// (leaving the issue Backlog and blocked) must be claimable by that SAME
-    /// assignee once the dependency reaches a terminal state, instead of
-    /// hard-failing with "already assigned". This is the assign-then-claim
-    /// promotion sequence container stewardship produces.
     #[test]
     fn test_claim_promotes_existing_same_assignee_assignment_once_unblocked() {
         let storage = InMemoryStorage::new();
@@ -1503,8 +1434,6 @@ type = "action"
         let dependent_id = dependent.id.clone();
         crate::commands::test_helpers::seed_issue(&executor.storage, dependent);
 
-        // Assign while the dependency is still open. The issue remains Backlog
-        // (a full claim here would exit 4 on the blocked in_progress transition).
         executor
             .issues()
             .assign_issue(
@@ -1516,7 +1445,6 @@ type = "action"
         assert_eq!(assigned.state, State::Backlog);
         assert_eq!(assigned.assignee, Some("agent:test".parse().unwrap()));
 
-        // Complete the dependency: this auto-promotes the dependent to Ready.
         executor
             .issues()
             .update_issue(
@@ -1539,7 +1467,6 @@ type = "action"
             "dependent should auto-promote to Ready once its dependency reaches a terminal state"
         );
 
-        // Claim as the SAME assignee: must proceed rather than erroring.
         let result = executor.issues().claim_issue(
             &IssueIdPrefix::from(&dependent_id),
             "agent:test".parse().unwrap(),
@@ -1559,7 +1486,6 @@ type = "action"
         );
     }
 
-    /// REQ-02: claiming an issue already assigned to a DIFFERENT assignee must
     /// Claiming an issue assigned to another identity fails and names its
     /// current holder; a claim by that holder succeeds (jit:30a3b5c1).
     #[test]
@@ -1789,13 +1715,13 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
 
         let mut dep = crate::test_utils::fixture_issue("Dependency".to_string(), "Dep".to_string());
-        dep.state = State::InProgress; // Not done
+        dep.state = State::InProgress;
         let dep_id = dep.id.clone();
         crate::commands::test_helpers::seed_issue(&executor.storage, dep);
 
         let mut issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         issue.dependencies.push(dep_id.clone());
-        issue.state = State::Backlog; // Blocked
+        issue.state = State::Backlog;
         let issue_id = issue.id.clone();
         crate::commands::test_helpers::seed_issue(&executor.storage, issue);
 
@@ -1872,9 +1798,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         assert!(executor.storage.read_events().unwrap().is_empty());
     }
 
-    /// The CLI path `jit issue update <id> --state done` goes through
-    /// `update_issue`. A pure retry (no field edits) on an already-gated issue
-    /// must be a no-op for the audit log and timestamp.
     #[test]
     fn test_update_issue_pure_done_retry_on_gated_is_noop() {
         let storage = InMemoryStorage::new();
@@ -1944,10 +1867,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    /// `content_format` update is tri-state: `None` leaves it unchanged,
-    /// `Some(Some(fmt))` sets the override, and `Some(None)` clears it back to
-    /// repo-default inheritance. The CLI maps `--content-format inherit` to the
-    /// clear case — this is the only path back to `None` after an override was set.
     #[test]
     fn test_update_issue_content_format_tristate_set_keep_clear() {
         use crate::domain::ContentFormat;
@@ -2015,7 +1934,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             "None must not touch content_format"
         );
 
-        // `Some(None)` clears back to inherit.
         executor
             .issues()
             .update_issue(
@@ -2042,9 +1960,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    /// A gate-blocked `--state done` that *also* carries field edits must still
-    /// persist those edits (they must not be silently dropped), while not
-    /// logging a spurious `gated -> gated` state-change event.
     #[test]
     fn test_update_issue_field_edits_persist_when_done_blocked_on_gated() {
         let storage = InMemoryStorage::new();
@@ -2067,7 +1982,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .add_gate(&issue_id, &"tests".parse().unwrap())
             .unwrap();
 
-        // Move to Gated via a first blocked done attempt.
         assert!(executor
             .issues()
             .update_issue(
@@ -2085,7 +1999,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .is_err());
         let events_after_first = executor.storage.read_events().unwrap().len();
 
-        // Retry done together with a title edit on the already-gated issue.
         let result = executor.issues().update_issue(
             &issue_id,
             Some("New Title".to_string()),
@@ -2106,8 +2019,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             after.title, "New Title",
             "field edits must persist even when done is gate-blocked"
         );
-        // The persisted title edit is event-logged (no spurious gated -> gated
-        // state-change event, but the field edit itself must be recorded).
         let events = executor.storage.read_events().unwrap();
         assert_eq!(
             events.len(),
@@ -2130,9 +2041,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         }
     }
 
-    /// Providing an edit flag whose value matches the current value (e.g.
-    /// `--title <same>`) is a semantic no-op and must not bump `updated_at` or
-    /// emit an event on a gate-blocked `--state done` retry.
     #[test]
     fn test_update_issue_idempotent_field_on_gated_retry_is_noop() {
         let storage = InMemoryStorage::new();
@@ -2264,8 +2172,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         crate::commands::test_helpers::seed_issue(&executor.storage, issue);
         let events_before = executor.storage.read_events().unwrap().len();
 
-        // A real description edit must be captured in the event log, not only
-        // state transitions (mirrors the bulk-update event-logging contract).
         executor
             .issues()
             .update_issue(
@@ -2360,7 +2266,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         crate::commands::test_helpers::seed_issue(&executor.storage, issue);
         let events_before = executor.storage.read_events().unwrap().len();
 
-        // Deletion is a state change and must be captured in the event log.
         executor
             .issues()
             .delete_issue(&IssueIdPrefix::from(&issue_id), true)
@@ -2440,8 +2345,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_delete_issue_index_lookups_grow_linearly_with_the_dependents_records() {
-        // Index lookups made by deleting a Done target with `dependents`
-        // dependents, each also depending on `dependencies - 1` Done issues.
         let lookups = |dependents: u128, dependencies: u128| {
             let storage = InMemoryStorage::new();
             seed_scenario_gates(&storage);
@@ -2463,7 +2366,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 .map(|n| crate::test_utils::issue_id(0x1000 + n))
                 .collect::<Vec<_>>();
             (0..dependencies).for_each(|n| seed(0x1000 + n, State::Done, vec![]));
-            // Half are promoted once unblocked; half need no transition.
+            // Alternate blocked and already-ready dependents.
             (1..=dependents).for_each(|n| {
                 seed(
                     n,
@@ -2509,8 +2412,8 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         };
         let target_id = seed("Target", State::Ready, vec![]);
         let dependent_id = seed("Dependent", State::Backlog, vec![target_id.clone()]);
-        // A stale backlog issue a whole-repository readiness pass would
-        // promote, and a transitive dependent of the target.
+        // Include a stale backlog issue and a transitive dependent to detect
+        // whole-repository readiness promotion.
         let unrelated_ids = [
             seed("Stale", State::Backlog, vec![]),
             seed("Transitive", State::Backlog, vec![dependent_id.clone()]),
@@ -2813,7 +2716,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         let events_before = executor.storage.read_events().unwrap().len();
         add_reducing_edge(&executor, &a_id, &b_id).unwrap();
 
-        // Adding a dependency edits `A`; the change must be event-logged.
         let logged = executor
             .storage
             .read_events()
@@ -2868,11 +2770,10 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         let b_id = create("B");
         add_reducing_edge(&executor, &a_id, &b_id).unwrap();
 
-        // Snapshot AFTER the add so we isolate the removal's event.
+        // Start the event snapshot after setup so only removal is measured.
         let events_before = executor.storage.read_events().unwrap().len();
         executor.graph().remove_dependency(&a_id, &b_id).unwrap();
 
-        // Removing a dependency edits `A`; the change must be event-logged.
         let logged = executor
             .storage
             .read_events()
@@ -2895,8 +2796,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_remove_dependencies_logs_issue_updated_event() {
-        // The CLI `jit dep rm` path goes through the plural `remove_dependencies`,
-        // which must also event-log the edit.
+        // Exercise the plural method used by the CLI.
         let storage = InMemoryStorage::new();
         seed_scenario_gates(&storage);
         let executor = memory_executor_declaring(
@@ -2983,9 +2883,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_delete_issue_strips_id_from_dependent_dependencies() {
-        // A depends on B. Deleting B must remove B's id from A's stored
-        // `dependencies`, not just B's own file — otherwise A is left with a
-        // dangling edge that corrupts the graph (jit:f847df3f).
+        // jit:f847df3f
         let storage = InMemoryStorage::new();
         seed_scenario_gates(&storage);
         let executor = memory_executor_declaring(
@@ -3018,8 +2916,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             a_after.dependencies
         );
 
-        // The cascade edit is itself event-logged (in addition to the
-        // `issue_deleted` event for B), preserving @/inv/event-log.
+        // The cascade and deletion events follow @/inv/event-log.
         let events = executor.storage.read_events().unwrap();
         assert!(
             events.len() > events_before,
@@ -3056,8 +2953,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_delete_issue_then_validate_reports_no_dangling_dependency() {
-        // After deleting a dependency through the executor, `jit validate`
-        // must not report "depends on ... which does not exist" (jit:f847df3f).
+        // jit:f847df3f
         let storage = InMemoryStorage::new();
         seed_scenario_gates(&storage);
         let executor = memory_executor_declaring(
@@ -3119,8 +3015,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    /// Seeds a stored dependency id without a target through `InMemoryStorage`,
-    /// bypassing commands to model externally edited or merge-damaged data.
+    /// Seed an unresolved dependency directly; command APIs cannot create it.
     #[test]
     fn test_remove_dependencies_removes_dangling_edge_by_raw_id() {
         let storage = InMemoryStorage::new();
@@ -3161,8 +3056,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    /// Seeds the issue through `InMemoryStorage`, bypassing commands, so its
-    /// unresolved stored id models an external edit or merge-damaged data.
     #[test]
     fn test_get_dependencies_enriched_omits_dangling_id_from_resolved_list() {
         let storage = InMemoryStorage::new();
@@ -3267,11 +3160,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         }
     }
 
-    /// REQ-02: an explicit `--type` whose kind IS declared in the configured
-    /// `[type_hierarchy]` is accepted and the canonical `type:<kind>` label is
-    /// written. Acceptance is decided by the rule engine: the
-    /// `type-hierarchy-known` rule produces no finding for a declared
-    /// kind, the SAME validation layer the write path uses.
     #[test]
     fn test_create_explicit_declared_type_accepted_via_rule_engine() {
         let storage = InMemoryStorage::new();
@@ -3283,8 +3171,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                 ..MemoryDeclarations::default()
             },
         );
-        // The kind the fixture repository declares at the leaf level, read from
-        // the declaration it was configured from.
+        // Use a kind from the taxonomy included by `scenario_config`.
         let declared = crate::test_taxonomy::test_taxonomy()
             .type_at_level(4)
             .to_string();
@@ -3311,10 +3198,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    /// REQ-02: an explicit `--type` whose kind is NOT declared is hard-rejected
-    /// through the existing rule engine (the `type-hierarchy-known`
-    /// finding), surfacing as a `ValidationFailedError` (exit 4) and persisting
-    /// nothing — NOT via a parallel config containment check.
     #[test]
     fn test_create_explicit_undeclared_type_rejected_via_rule_engine() {
         let storage = InMemoryStorage::new();
@@ -3353,8 +3236,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    /// REQ-02: `issue update --type <declared>` is accepted via the rule engine
-    /// and leaves exactly one canonical `type:` label.
     #[test]
     fn test_update_explicit_declared_type_accepted_via_rule_engine() {
         let storage = InMemoryStorage::new();
@@ -3397,8 +3278,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
-    /// REQ-02: `issue update --type <undeclared>` is hard-rejected through the
-    /// rule engine (mirroring create), as a `ValidationFailedError`.
     #[test]
     fn test_update_explicit_undeclared_type_rejected_via_rule_engine() {
         let storage = InMemoryStorage::new();
@@ -3461,15 +3340,15 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
         let result = executor.issues().update_issue(
             &issue_id,
-            None,               // title
-            None,               // description
-            None,               // priority
-            Some(State::Ready), // state
-            vec![],             // add_labels
-            vec![],             // remove_labels
             None,
             None,
-            false, // force
+            None,
+            Some(State::Ready),
+            vec![],
+            vec![],
+            None,
+            None,
+            false,
         );
 
         assert!(
