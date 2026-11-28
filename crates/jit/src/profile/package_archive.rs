@@ -1,9 +1,6 @@
 //! The portable file one package travels in, and the read that verifies it.
-//! A package is a directory. Handing one to somebody means handing over a
-//! directory, which says nothing about what was copied or whether it arrived
-//! whole. This module gives a package one file that states which package it is
-//! and what its content hashes to, and one read that holds an arrival against
-//! that statement before anything is placed in a repository.
+//! The result is a value in memory: this module opens nothing, writes nothing,
+//! and leaves the decision of where a package goes to its caller.
 
 use super::manifest::MANIFEST_FILE_NAME;
 use super::package::{
@@ -24,11 +21,7 @@ const PACKAGE_ENTRY_PREFIX: &str = "package";
 
 const ARCHIVE_VERSION: u32 = 1;
 
-/// Mode a directory entry must carry to be admitted.
-///
-/// Packing writes no directory entry, but the format still defines the mode of
-/// one it will read, because an entry property that is admitted without being
-/// held to a definition is a property an archive gets to choose. The
+/// The
 /// conventional mode is what a `tar -c` repack of an extracted package writes,
 /// so defining it here refuses an unexpected mode without refusing portability.
 const DIRECTORY_MODE: u32 = 0o755;
@@ -37,8 +30,6 @@ const EXECUTABLE_FILE_MODE: u32 = 0o755;
 
 const REGULAR_FILE_MODE: u32 = 0o644;
 
-/// Maximum bytes the archive metadata may occupy.
-///
 /// The metadata is four scalars, so this is generous by three orders of
 /// magnitude; it exists so a hostile archive cannot make the read allocate for
 /// a metadata entry that claims to be enormous.
@@ -46,18 +37,14 @@ const MAX_ARCHIVE_METADATA_BYTES: usize = 4 * 1024;
 
 const TAR_BLOCK_BYTES: usize = 512;
 
-/// Maximum number of tar entries one package archive may hold.
-///
 /// Packing writes the metadata entry and one entry per package file, and
 /// nothing else, so an archive this build produces holds at most
 /// `MAX_PROFILE_PACKAGE_FILES + 1` entries whatever shape the package's paths
-/// have. That is what makes the round trip provable: pack cannot write an
-/// archive the read refuses for holding too many entries.
-///
+/// have.
 /// The bound admitted is twice that, which leaves room for an archive another
 /// tar wrote carrying a directory entry per file as well, and refuses beyond it
 /// so an archive of many empty entries cannot run the read forever.
-/// There are deliberately no directory entries. Nothing in this codebase
+/// Nothing in this codebase
 /// extracts an archive to disk — the read builds a value, and publication
 /// creates the directories a tree needs from the file paths themselves — so a
 /// directory entry would have no consumer. It would also make what the archive
@@ -65,14 +52,8 @@ const TAR_BLOCK_BYTES: usize = 512;
 /// count, and the package model bounds file count while leaving path depth
 /// unconstrained: a package of many single-file directories would produce an
 /// archive with more entries than any bound derived from its file count.
-///
 pub const MAX_PROFILE_PACKAGE_ARCHIVE_ENTRIES: usize = 2 * (MAX_PROFILE_PACKAGE_FILES + 1);
 
-/// Maximum bytes one package archive may occupy.
-///
-/// Derived from what the package model actually bounds, so an archive this
-/// build produces is always under it.
-///
 /// Two things a package can carry grow the archive, and the model bounds each
 /// by `MAX_PROFILE_PACKAGE_BYTES`. Content is bounded there directly. Paths are
 /// bounded there from the other side: every file a package holds beside the
@@ -99,13 +80,9 @@ struct ArchiveMetadataWire {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct ArchiveMetadata {
-    /// Archive wire version.
     archive_version: u32,
-    /// Stable identifier the packaged manifest declares.
     id: ProfileId,
-    /// Semantic version the packaged manifest declares.
     version: String,
-    /// Identity digest of the packaged content.
     package_hash: String,
 }
 
@@ -113,7 +90,6 @@ struct ArchiveMetadata {
 pub enum PackageArchiveError {
     #[error("profile package archive entry '{path}' is neither a regular file nor a directory")]
     UnsupportedEntry {
-        /// Entry name as the archive spells it.
         path: String,
     },
     #[error("profile package archive entry '{path}' is not a safe relative path")]
@@ -122,7 +98,6 @@ pub enum PackageArchiveError {
     UnexpectedEntry { path: String },
     #[error("profile package archive carries '{path}' more than once")]
     DuplicateEntry {
-        /// Repeated entry name.
         path: String,
     },
     #[error(
@@ -131,9 +106,7 @@ pub enum PackageArchiveError {
     )]
     UnexpectedEntryMode {
         path: String,
-        /// Mode the entry carries.
         actual: u32,
-        /// Mode the manifest declares for it.
         expected: u32,
     },
     #[error("profile package archive is missing '{0}'")]
@@ -147,7 +120,6 @@ pub enum PackageArchiveError {
     #[error("unsupported profile package archive version {actual}; expected {expected}")]
     ArchiveVersion {
         actual: u32,
-        /// Version this build reads.
         expected: u32,
     },
     #[error(
@@ -155,11 +127,8 @@ pub enum PackageArchiveError {
          declares '{packaged}'"
     )]
     MetadataDisagreement {
-        /// Metadata field that disagrees.
         field: &'static str,
-        /// Value the metadata states.
         declared: String,
-        /// Value the packaged manifest declares.
         packaged: String,
     },
     #[error(
@@ -167,9 +136,7 @@ pub enum PackageArchiveError {
          '{declared}'"
     )]
     IdentityMismatch {
-        /// Digest the archive carries.
         declared: String,
-        /// Digest recomputed from the extracted content.
         computed: String,
     },
     #[error("profile package archive is {byte_size} bytes; the maximum is {max_bytes} bytes")]
@@ -242,10 +209,9 @@ pub fn pack_package_archive(package: &ProfilePackage) -> Result<Vec<u8>, Package
 /// The read is total before it returns anything: every entry is admitted or
 /// refused, the content is validated as a package, its identity is recomputed
 /// from the extracted bytes, and the metadata's identity, version, and digest
-/// are held against that. A returned tree is therefore a package this
-/// repository can publish, whose identity is the one the archive claimed.
+/// are held against that.
 ///
-/// Integrity, not authenticity. The digest travels inside the archive, so
+/// The digest travels inside the archive, so
 /// whoever can rewrite the content can rewrite the digest with it. Recomputing
 /// it from the extracted content detects truncation, corruption in transit, and
 /// accidental modification. It says nothing about who produced the archive, and
@@ -254,15 +220,6 @@ pub fn pack_package_archive(package: &ProfilePackage) -> Result<Vec<u8>, Package
 ///
 /// Every byte of an arriving archive is untrusted, so the read refuses rather
 /// than repairs.
-///
-/// # Errors
-///
-/// Every [`PackageArchiveError`]: an entry of an inadmissible kind, an unsafe
-/// or unexpected entry name, a repeated entry, a mode the packaged manifest
-/// does not declare, absent metadata, metadata that is not the recognized wire
-/// or states a version this build does not read, content over the package
-/// bounds, content that is not a valid package, and a digest the extracted
-/// content does not reproduce.
 pub fn read_package_archive(bytes: &[u8]) -> Result<ProfilePackage, PackageArchiveError> {
     let extracted = extract_archive_entries(bytes)?;
     let metadata = decode_archive_metadata(&extracted.metadata)?;
@@ -273,9 +230,6 @@ pub fn read_package_archive(bytes: &[u8]) -> Result<ProfilePackage, PackageArchi
         });
     }
 
-    // The manifest is read before the tree is composed, for the same reason a
-    // capture reads it first: it is what says which sources exist and which of
-    // them are executable, and neither answer may come from the archive.
     let manifest =
         extracted
             .files
@@ -293,8 +247,6 @@ pub fn read_package_archive(bytes: &[u8]) -> Result<ProfilePackage, PackageArchi
         )?;
     }
 
-    // What the entries carried, which is what lets the shared package
-    // validation refuse an executable no declaration accounts for.
     let observed_executable = extracted
         .files
         .iter()
@@ -367,17 +319,11 @@ fn classify_entry_name(name: &str) -> Option<ArchiveEntryName<'_>> {
 ///
 /// An uncompressed tar with a fixed layout: one metadata entry at the archive
 /// root naming the package and carrying its identity digest, and one entry per
-/// package file, each named under a single `package/` prefix. Nothing else is
-/// written, and nothing outside that layout is admitted.
+/// package file, each named under a single `package/` prefix.
 ///
 /// The archive is uncompressed by decision: an inflating layer's expanded size
 /// is not knowable before inflation, so the bounds this module enforces during
 /// extraction could not be enforced at all.
-///
-/// Entry names are validated as safe relative paths before any
-/// content is admitted, only regular files and directories are admitted at all,
-/// and the package bounds are enforced against running counts as entries are
-/// read rather than after they have landed.
 fn extract_archive_entries(bytes: &[u8]) -> Result<ExtractedArchive, PackageArchiveError> {
     if bytes.len() > MAX_PROFILE_PACKAGE_ARCHIVE_BYTES {
         return Err(PackageArchiveError::ArchiveBytes {
@@ -404,10 +350,6 @@ fn extract_archive_entries(bytes: &[u8]) -> Result<ExtractedArchive, PackageArch
         let mode = entry.header().mode()? & 0o7777;
 
         match (kind, classify_entry_name(&name)) {
-            // It is admitted so a repack by
-            // ordinary tools still reads, and held to its name and to the mode
-            // the format defines, because nothing about an entry is taken on
-            // trust for being unused.
             (
                 EntryType::Directory,
                 Some(ArchiveEntryName::PackageRoot | ArchiveEntryName::PackageRelative(_)),
@@ -467,8 +409,6 @@ fn extract_archive_entries(bytes: &[u8]) -> Result<ExtractedArchive, PackageArch
     })
 }
 
-/// The name one entry carries, refused unless it is a safe relative path.
-///
 /// The name is taken as the archive stored it rather than as a platform would
 /// resolve it, and the shared repository-input rule decides it: an absolute
 /// path, a `..` component, a drive or UNC prefix, a backslash, a control
@@ -494,11 +434,9 @@ fn entry_name<R: Read>(entry: &tar::Entry<'_, R>) -> Result<String, PackageArchi
 
 /// The one comparison every entry's mode goes through, whether the definition
 /// comes from the manifest's own declaration or from the archive format
-/// (`@/inv/convention-convergence`). No route admits a mode without reaching
-/// here.
+/// (`@/inv/convention-convergence`).
 ///
-/// Every entry is held to a mode, compared and never adopted. A package file's
-/// mode is the one its manifest declaration implies.
+/// Every entry is held to a mode, compared and never adopted.
 fn require_entry_mode(path: &str, actual: u32, expected: u32) -> Result<(), PackageArchiveError> {
     if actual == expected {
         return Ok(());
@@ -510,8 +448,6 @@ fn require_entry_mode(path: &str, actual: u32, expected: u32) -> Result<(), Pack
     })
 }
 
-/// Hold a partially extracted package against the bounds the package model
-/// imposes, so the walk stops at the bound rather than after it.
 fn require_package_bounds(file_count: usize, byte_size: usize) -> Result<(), PackageArchiveError> {
     if file_count > MAX_PROFILE_PACKAGE_FILES || byte_size > MAX_PROFILE_PACKAGE_BYTES {
         return Err(PackageArchiveError::InvalidPackage(
@@ -526,6 +462,8 @@ fn require_package_bounds(file_count: usize, byte_size: usize) -> Result<(), Pac
     Ok(())
 }
 
+/// Decode the archive metadata through the same strict discipline a manifest is
+/// decoded with: unknown fields are refused rather than ignored.
 fn decode_archive_metadata(bytes: &[u8]) -> Result<ArchiveMetadata, PackageArchiveError> {
     let text = std::str::from_utf8(bytes).map_err(PackageArchiveError::MetadataUtf8)?;
     toml::from_str::<ArchiveMetadataWire>(text)
@@ -568,8 +506,6 @@ fn require_metadata_agreement(
 mod tests {
     use super::*;
 
-    /// One archive entry as a test states it, so a test can hand over exactly
-    /// the archive an adversary would.
     #[derive(Debug, Clone)]
     struct ArchiveEntrySpec {
         kind: EntryType,
@@ -607,16 +543,11 @@ mod tests {
             .collect()
     }
 
-    /// Build one archive from stated entries under the same header discipline
-    /// the production writer uses, so a rebuilt archive differs from a packed
-    /// one only where the test says it does.
-    ///
     /// The name is written into the header field rather than through the tar
     /// writer's path API, which refuses the very names this suite has to be
     /// able to hand over: an absolute path and a traversal are exactly what an
     /// adversary writes, and a defence never handed a hostile name is a defence
-    /// never tested. Every name here fits the header field, so no long-name
-    /// extension is involved.
+    /// never tested.
     fn archive_of(specs: &[ArchiveEntrySpec]) -> Vec<u8> {
         let mut builder = tar::Builder::new(Vec::new());
         for spec in specs {
@@ -640,8 +571,6 @@ mod tests {
         builder.into_inner().expect("the stated archive closes")
     }
 
-    /// The refusal one perturbation of the fixture archive produces.
-    ///
     /// The same rebuild without the perturbation is read first and must be
     /// accepted, so a refusal observed here was caused by what the test changed
     /// rather than by the rebuild itself.
@@ -880,11 +809,7 @@ mod tests {
     /// An entry that would be refused for a different reason, appended after
     /// whatever a bounds test puts over budget.
     ///
-    /// Which refusal comes back is what says *when* the bound was applied. A
-    /// bound applied to running counts stops at the oversized content and
-    /// reports the budget; a bound applied to the whole extraction afterwards
-    /// would walk on and report this entry instead — which is the difference
-    /// between refusing a size bomb and holding one first.
+    /// Which refusal comes back is what says *when* the bound was applied.
     fn poison_entry() -> ArchiveEntrySpec {
         ArchiveEntrySpec {
             kind: EntryType::Symlink,
@@ -917,8 +842,6 @@ mod tests {
         );
     }
 
-    /// The package's own byte bound stops the walk before the bytes past it are
-    /// held, so an oversized archive is not a memory-exhaustion primitive.
     #[test]
     fn test_read_package_archive_refuses_more_bytes_than_a_package_may_hold() {
         let refusal = refusal_after(|specs| {
@@ -940,9 +863,6 @@ mod tests {
         );
     }
 
-    /// The
-    /// fixture nests one of its sources two directories deep, so an archive
-    /// that described its directories would have entries to show for them.
     #[test]
     fn test_pack_package_archive_writes_one_entry_per_file_beside_the_metadata() {
         let package = fixture_package();
@@ -1010,12 +930,6 @@ mod tests {
         }
     }
 
-    /// The bounds are the thing under test, so the package is the worst case
-    /// the model permits — file count at the maximum, size at the budget, and
-    /// every source path too long for a tar header field, so each file also
-    /// costs a long-name entry. Asserting against the constants rather than
-    /// against measured numbers is what keeps this test tracking the bounds if
-    /// they ever move.
     #[test]
     fn test_pack_package_archive_stays_within_its_bounds_for_a_package_at_the_model_limits() {
         let temp = tempfile::tempdir().expect("temporary directory");
@@ -1054,9 +968,6 @@ mod tests {
         assert_eq!(tree.package_hash(), package.package_hash());
     }
 
-    /// A file larger than a package archive may be is refused before it is
-    /// parsed at all, so an enormous file handed over as an archive is not a
-    /// memory-exhaustion primitive either.
     #[test]
     fn test_read_package_archive_refuses_a_file_larger_than_a_package_archive_may_be() {
         let oversized = vec![0u8; MAX_PROFILE_PACKAGE_ARCHIVE_BYTES + 1];

@@ -30,7 +30,6 @@ use jit::storage::{IssueStore, RepositoryStateStore};
 use crate::sse;
 use crate::watcher::ChangeTracker;
 
-/// The HTTP status a failure of class `code` is reported with.
 fn status_of(code: ErrorCode) -> StatusCode {
     match code {
         ErrorCode::IssueNotFound
@@ -83,7 +82,6 @@ impl IntoResponse for ApiFailure {
     }
 }
 
-/// Log `error` and classify it as the request's failure.
 fn reject(error: impl Into<anyhow::Error>) -> ApiFailure {
     let error = error.into();
     let failure = ApiFailure(classify(&error));
@@ -107,8 +105,6 @@ where
         .map_err(reject)
 }
 
-/// Declares an extractor that reports a malformed request through [`reject`],
-/// so the rejection answers with its classification like any failure.
 macro_rules! classified_extractor {
     ($name:ident, $extractor:ident) => {
         struct $name<T>(T);
@@ -141,8 +137,6 @@ pub struct AppState<S: IssueStore + RepositoryStateStore> {
     pub tracker: Arc<ChangeTracker>,
     pub capture_cache: Arc<ProjectionCache>,
     pub project_name: String,
-    /// Cancelled when the process starts shutting down, so live event streams
-    /// end instead of holding their connections through the drain deadline.
     pub shutdown: CancellationToken,
 }
 
@@ -253,12 +247,11 @@ async fn health_check<S: IssueStore + RepositoryStateStore>(
 /// An issue as served by the API: the stored record's fields, plus its
 /// `short_id`, with each `dependencies` entry expanded to a [`DependencyRef`]
 /// and `documents` holding the issue's document listing, the one `jit doc
-/// list` reports. The stored record keeps its own shape.
+/// list` reports.
 #[derive(Clone, Debug, Serialize)]
 pub struct IssueResponse {
     #[serde(flatten)]
     issue: IssueBody,
-    /// Domain-derived short id ([`IssueId::short_id`]).
     short_id: String,
     dependencies: Vec<DependencyRef>,
     documents: Vec<ListedDocument>,
@@ -296,8 +289,6 @@ impl From<Issue> for IssueResponse {
     }
 }
 
-/// An [`Issue`] serialized without its `dependencies` and `documents`, which
-/// [`IssueResponse`] serves expanded.
 #[derive(Clone, Debug)]
 struct IssueBody(Issue);
 
@@ -320,7 +311,6 @@ struct IssueListQuery {
     state: Option<IssueState>,
 }
 
-/// List visible issues, or the explicitly requested state, with documents.
 async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
     Query(query): Query<IssueListQuery>,
@@ -352,7 +342,6 @@ fn resolve_issue_path_id<S: IssueStore + RepositoryStateStore>(
     executor.issues().resolve_issue_id(&prefix)
 }
 
-/// Get single issue by ID, with its document listing.
 async fn get_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path(id): Path<String>,
     RequestState(state): RequestState<S>,
@@ -373,8 +362,6 @@ async fn get_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 ///
 /// List envelope: `count` is the number of entries in `nodes`, the primary
 /// collection. `edges` is a secondary collection, counted by its own length.
-/// This matches [`jit::commands::GraphTreeResponse`], where `count` likewise
-/// counts `nodes`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GraphData {
     pub count: usize,
@@ -382,13 +369,6 @@ pub struct GraphData {
     pub edges: Vec<GraphEdge>,
 }
 
-/// One graph node: its display fields plus its DAG-resolved placement.
-///
-/// `type` is the value of the node's `type:` label, resolved from repository
-/// configuration rather than parsed by the client. `parent`, `children`,
-/// `cluster`, and `rank` are flattened from [`NodeHierarchy`], the same
-/// serialization `jit graph tree` emits, so a consumer never re-derives
-/// containment.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GraphNode {
     pub id: IssueId,
@@ -412,12 +392,7 @@ pub struct GraphEdge {
     pub to: IssueId,
 }
 
-/// Responds with the [`GraphData`] list envelope: `count` entries in `nodes`,
-/// plus the `edges` between them.
-///
-/// Each node carries the canonical hierarchy resolved by the jit library
-/// (`jit::graph::hierarchy::resolve_hierarchy`) over the repository's configured
-/// type levels. Resolution is repository-wide, matching `jit graph tree` with no
+/// Resolution is repository-wide, matching `jit graph tree` with no
 /// root; a dependency cycle is reported as its conflict status.
 async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
@@ -475,14 +450,12 @@ async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 
 #[derive(Debug, Deserialize)]
 pub struct SearchQuery {
-    /// Search query string
     q: String,
     /// Maximum number of results (default: 50)
     #[serde(default = "default_limit")]
     limit: usize,
     #[serde(default)]
     case_sensitive: bool,
-    /// Use regex pattern matching
     #[serde(default)]
     regex: bool,
 }
@@ -499,7 +472,6 @@ pub struct SearchResponse {
     pub duration_ms: u128,
 }
 
-/// Search issues and documents
 async fn search_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Query(params): Query<SearchQuery>,
     RequestState(state): RequestState<S>,
@@ -609,14 +581,9 @@ struct DocumentByPathQuery {
     commit: Option<String>,
 }
 
-/// Get document content by path (without requiring issue ID)
-///
 /// This endpoint allows accessing documents directly by their filesystem path,
 /// which is useful for opening documents from search results that may not be
 /// associated with a specific issue context.
-///
-/// Delegates I/O to `DocumentOps::read_path_bytes` so that filesystem/git
-/// reads remain in the domain layer, not in the route handler.
 async fn get_document_by_path<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Query(query): Query<DocumentByPathQuery>,
     RequestState(state): RequestState<S>,
@@ -636,8 +603,6 @@ async fn get_document_by_path<S: IssueStore + RepositoryStateStore + Send + Sync
     .await
 }
 
-/// Infer content type from the path, with a binary-safe fallback.
-///
 /// `.jsonl` maps to `application/jsonl`, the type JSON Lines documents for
 /// itself, because `mime_guess` knows no type for it.
 pub(crate) fn infer_content_type(path: &str) -> String {
@@ -665,8 +630,7 @@ fn percent_encode_segment(segment: &str) -> String {
     utf8_percent_encode(segment, PATH_SEGMENT_ENCODE_SET).to_string()
 }
 
-/// Example: `docs/presentations/deck.html` → `/api/raw/docs/presentations/`
-/// The root case (`deck.html` with no parent dir) → `/api/raw/`
+/// Compute the `/api/raw/<parent-dir>/` base href for an HTML file at `html_path`.
 fn compute_base_href(html_path: &str) -> String {
     let parent = match html_path.rfind('/') {
         Some(idx) => &html_path[..idx],
@@ -698,7 +662,7 @@ fn html_has_base_element(head_content: &str) -> bool {
                 pos += 4 + end + 3;
                 continue;
             } else {
-                break; // unclosed comment — stop scanning
+                break;
             }
         }
         if lower[pos..].starts_with("<script") {
@@ -728,15 +692,10 @@ fn html_has_base_element(head_content: &str) -> bool {
     false
 }
 
-/// Inject `<base href="...">` into an HTML string so that relative paths
-/// resolve correctly when the document is served from a URL whose directory
-/// doesn't match the source file's location.
-///
 /// Inserts right after the opening `<head>` (or `<head …attrs…>`) tag.
 /// Falls back to inserting after the opening `<html>` tag if there is no
 /// `<head>`. Returns the string unchanged if:
 /// - It already contains a real `<base>` element inside `<head>` (user intent wins).
-///   Comments, `<script>`, and `<style>` blocks are skipped during this check.
 /// - There is neither a `<head>` nor an `<html>` element (defensive — don't
 ///   corrupt non-HTML content that was accidentally routed here).
 fn inject_base_href(html: &str, base_href: &str) -> String {
@@ -826,6 +785,8 @@ async fn get_document_content<S: IssueStore + RepositoryStateStore + Send + Sync
     }))
 }
 
+/// Binary artifacts are served faithfully; HTML responses get a `<base href>`
+/// injected so sibling assets resolve via `/api/raw/*path`.
 fn raw_document_response(path: &str, bytes: Vec<u8>) -> Response<Body> {
     let content_type = infer_content_type(path);
     let body = if content_type == "text/html" {
@@ -847,12 +808,6 @@ fn raw_document_response(path: &str, bytes: Vec<u8>) -> Response<Body> {
     response
 }
 
-/// Get raw document bytes (issue-scoped variant)
-///
-/// Verifies that `path` is a document of the requested issue, explicit or
-/// derived, then serves its selected-version bytes from `document_content`.
-/// Binary artifacts are served faithfully; HTML responses get a `<base href>`
-/// injected so sibling assets resolve via `/api/raw/*path`.
 async fn get_document_raw<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path((id, path)): Path<(String, String)>,
     Query(query): Query<DocumentContentQuery>,
@@ -872,19 +827,6 @@ async fn get_document_raw<S: IssueStore + RepositoryStateStore + Send + Sync + '
     Ok(raw_document_response(&path, reading.bytes))
 }
 
-/// Get raw document bytes (path-only variant)
-///
-/// Delegates I/O to `DocumentOps::read_path_bytes` so persistence stays
-/// in the domain layer.  Returns raw bytes with the inferred Content-Type and
-/// CSP headers.  Binary files are served faithfully without UTF-8 conversion.
-/// HTML responses get a `<base href>` injected so sibling assets resolve via
-/// the wildcard `/api/raw/*path` route.
-///
-/// Repo-root containment (rejecting empty/absolute/`..` paths and symlink
-/// escapes) is enforced by `JsonFileStorage::read_path_bytes`, which is
-/// invariant-owning for this concern.  Invalid paths and out-of-repo escapes
-/// surface as `PathReadError::InvalidPath` / `PathReadError::OutsideRepoRoot`,
-/// both classified as invalid arguments.
 async fn get_document_raw_by_path<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Query(query): Query<DocumentByPathQuery>,
     RequestState(state): RequestState<S>,
@@ -901,19 +843,8 @@ async fn get_document_raw_by_path<S: IssueStore + RepositoryStateStore + Send + 
     Ok(raw_document_response(&query.path, bytes))
 }
 
-/// Get raw bytes for any repo-relative path (wildcard variant).
-///
-/// Route: `GET /api/raw/*path`
-///
 /// Serves arbitrary files from the repository working tree or a pinned git
-/// commit.  This is primarily used so HTML documents can load sibling assets
-/// (SVG figures, CSS, JS) via relative paths — the browser resolves those
-/// paths against the `<base href>` injected by the HTML handlers above.
-///
-/// Security: repo-root containment (rejecting empty/absolute/`..` paths and
-/// symlink escapes) is enforced by `JsonFileStorage::read_path_bytes`.  The
-/// resulting `PathReadError::InvalidPath` / `PathReadError::OutsideRepoRoot`
-/// variants classify as invalid arguments.
+/// commit.
 async fn get_raw_wildcard<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path(path): Path<String>,
     Query(query): Query<DocumentContentQuery>,
@@ -986,7 +917,6 @@ struct GateRunsQuery {
     gate_key: Option<String>,
 }
 
-/// List gate run results for an issue (summaries without stdout/stderr for passing runs).
 async fn list_gate_runs<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path(id): Path<String>,
     Query(params): Query<GateRunsQuery>,
@@ -1004,7 +934,6 @@ async fn list_gate_runs<S: IssueStore + RepositoryStateStore + Send + Sync + 'st
     Ok(Json(runs.iter().map(GateRunSummary::lean).collect()))
 }
 
-/// Get a single gate run result with full stdout/stderr
 async fn get_gate_run<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Path((id, run_id)): Path<(String, String)>,
     RequestState(state): RequestState<S>,
@@ -1104,8 +1033,6 @@ mod tests {
 
     use crate::watcher::ChangeTracker;
 
-    /// The taxonomy the taxonomy-serving routes answer with, declared by this
-    /// repository.
     fn taxonomy_config() -> String {
         format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
@@ -1202,7 +1129,6 @@ mod tests {
         assert_eq!(result.unwrap_err().status(), StatusCode::BAD_REQUEST);
     }
 
-    /// The status the server reports for `error`, derived from its classification.
     fn status_of_error(error: impl Into<anyhow::Error>) -> StatusCode {
         status_of(classify(&error.into()).error.code)
     }
@@ -1263,7 +1189,6 @@ mod tests {
         );
     }
 
-    /// A repository whose only gate run result is unreadable.
     fn unreadable_gate_run() -> (
         tempfile::TempDir,
         TestServer,
@@ -1344,9 +1269,6 @@ mod tests {
         assert_eq!(expected, StatusCode::INTERNAL_SERVER_ERROR);
     }
 
-    /// A failure's body is its classification, serialized as the CLI's
-    /// `--json` error envelope, whether a handler, an extractor, or the
-    /// router's method check refused it.
     #[tokio::test]
     async fn test_reject_answers_with_the_classification_as_the_body() {
         let classification = |error: anyhow::Error| serde_json::to_value(classify(&error)).unwrap();
@@ -2125,8 +2047,6 @@ mod tests {
                 .issue
                 .id
         };
-        // The container and leaf kinds this repository declares, read from the
-        // declaration its configuration was rendered from.
         let taxonomy = jit::test_taxonomy::test_taxonomy();
         let container_type = taxonomy.type_at_level(2);
         let leaf_type = taxonomy.type_at_level(4);
@@ -2242,7 +2162,6 @@ mod tests {
             assert_eq!(search_response.total, 0);
             assert_eq!(search_response.results.len(), 0);
         }
-        // Note: may fail if ripgrep is not installed, which is acceptable
     }
 
     #[tokio::test]
@@ -2259,7 +2178,6 @@ mod tests {
         if response.status_code() == StatusCode::OK {
             let search_response: SearchResponse = response.json();
             assert_eq!(search_response.query, "test");
-            // duration_ms is always >= 0 for u128, just verify it exists
             let _duration = search_response.duration_ms;
             assert_eq!(search_response.total, search_response.results.len());
         }
@@ -2291,10 +2209,7 @@ mod tests {
         let data: HierarchyResponse = response.json();
         // REQ-05 (jit:0439da41): with the named bundles gone, a repository that
         // declares no icons still receives the level-keyed defaults for every
-        // type it declared. Stated as the level-keying property rather than as
-        // an icon inventory, so the assertion holds for any taxonomy the fixture
-        // declares: one icon per declared type, and two types share an icon
-        // exactly when they share a level.
+        // type it declared.
         assert_eq!(
             data.icons.keys().collect::<std::collections::BTreeSet<_>>(),
             data.types.keys().collect::<std::collections::BTreeSet<_>>(),
@@ -2361,7 +2276,6 @@ unique = false
         response.assert_status_ok();
         let data: NamespacesResponse = response.json();
 
-        // Only the taxonomy (description/unique) is surfaced.
         let type_ns = data.namespaces.get("type").expect("type namespace");
         assert_eq!(type_ns.description, "Issue type");
         assert!(type_ns.unique);
@@ -2410,8 +2324,6 @@ unique = false
         let (temp, executor) =
             setup_test_repo_with_config("[worktree]\nenforce_leases = \"off\"\n").unwrap();
 
-        // Paths resolve against the explicit RepositoryLayout worktree root,
-        // independently of the process working directory.
         let doc_rel = "docs/readme.md";
         let doc_content = "# Fixture document\n\nSome content.";
         let doc_abs = temp.path().join(doc_rel);
@@ -2494,7 +2406,6 @@ unique = false
 
     const HTML_DOC: &str = "slide.html";
 
-    /// Writes `HTML_DOC` under `worktree` and links it to a new issue, whose id it returns.
     fn link_html_document(
         worktree: &std::path::Path,
         executor: &CommandExecutor<JsonFileStorage>,
@@ -2719,7 +2630,6 @@ unique = false
         use jit::domain::Priority;
         use std::fs;
 
-        // 4-byte sequence that is not valid UTF-8.
         let binary_fixture: &[u8] = b"\xff\xfe\xfd\xfc";
 
         let (temp, executor) =
@@ -2742,7 +2652,6 @@ unique = false
             .issue
             .id;
 
-        // Write binary fixture with a .dat extension (catches the text/plain fallback).
         let doc_rel = "artifact.dat";
         let doc_abs = temp.path().join(doc_rel);
         fs::write(&doc_abs, binary_fixture).unwrap();
@@ -2786,11 +2695,6 @@ unique = false
     async fn test_get_document_raw_by_path_html_returns_correct_content_type() {
         use std::fs;
 
-        // Build a JsonFileStorage-backed server rooted at a tempdir and write
-        // the fixture HTML at a repo-relative path.  Absolute paths are no
-        // longer accepted by the storage layer (they surface as
-        // PathReadError::InvalidPath → 400), so every test must use a
-        // repo-relative path.
         let (temp, executor) =
             setup_test_repo_with_config("[worktree]\nenforce_leases = \"off\"\n").unwrap();
 
@@ -2850,8 +2754,6 @@ unique = false
         );
     }
 
-    /// Verify that the `get_document_by_path` endpoint returns 404 for a
-    /// missing file (relying on typed dispatch, not string-matching).
     #[tokio::test]
     async fn test_get_document_by_path_not_found_returns_404() {
         let server = test_app(memory_executor_declaring(
@@ -2871,8 +2773,6 @@ unique = false
         );
     }
 
-    /// Verify that the `get_document_raw_by_path` endpoint returns 404 for a
-    /// missing file (relying on typed dispatch, not string-matching).
     #[tokio::test]
     async fn test_get_document_raw_by_path_returns_404_for_missing() {
         let server = test_app(memory_executor_declaring(
@@ -2892,8 +2792,6 @@ unique = false
         );
     }
 
-    /// A directory is not an ordinary document file and is rejected as an
-    /// unsafe path, not passed to `fs::read` as a server-side I/O failure.
     #[tokio::test]
     async fn test_get_document_by_path_rejects_directory() {
         use std::fs;
@@ -2968,7 +2866,6 @@ unique = false
 
         let dir_path = temp.path().join("broken-doc");
         fs::create_dir_all(&dir_path).unwrap();
-        // Use a relative path so the URL stays clean (no slashes in the segment).
         let doc_rel = "broken-doc";
 
         let id = executor
@@ -3612,8 +3509,7 @@ unique = false
         // the HTTP-level invariant is already enforced by Axum.
         //
         // The normalised path `bar` doesn't exist, so the expected status is
-        // 404 (not 400).  Any 4xx response is acceptable; 400 from the storage
-        // validator would also be fine.
+        // 404 (not 400).
         let server = test_app(memory_executor_declaring(
             InMemoryStorage::new(),
             MemoryDeclarations {
@@ -3662,9 +3558,6 @@ unique = false
         );
     }
 
-    /// Commit-pinned HTML also gets base-tag injection (same as working-tree reads).
-    /// With a fake commit SHA the storage returns CommitNotFound → 404 on non-git
-    /// backends, so we only verify that we reach the injection code path when 200.
     #[tokio::test]
     async fn test_get_document_raw_html_with_commit_param() {
         let (temp, executor) =
@@ -3782,9 +3675,6 @@ unique = false
         );
     }
 
-    /// Symlinks inside the repository that point outside the repo root must be
-    /// rejected with 400.  This guards against a scenario where an attacker or
-    /// misconfigured repo contains a symlink like `docs/secret -> /etc/passwd`.
     #[tokio::test]
     async fn test_get_raw_wildcard_rejects_symlink_escape() {
         use std::fs;
@@ -3820,10 +3710,6 @@ unique = false
         );
     }
 
-    /// A document linked at a path that is (or resolves through) a symlink to
-    /// a file outside the repo root must be rejected with 400 through the
-    /// issue-scoped raw endpoint.  The invariant lives in
-    /// `JsonFileStorage::read_path_bytes` so every handler inherits it.
     #[tokio::test]
     async fn test_get_document_raw_rejects_symlink_escape() {
         use jit::domain::Priority;
@@ -3838,9 +3724,7 @@ unique = false
 
         // Symlink at a repo-root-level path (the issue-scoped route
         // `/issues/:id/documents/:path/raw` treats `:path` as a single URL
-        // segment, so we use a non-nested doc path here).  Link the symlink
-        // as a document to an issue so the issue-scoped raw handler accepts
-        // the path lookup.
+        // segment, so we use a non-nested doc path here).
         let doc_rel = "secret.txt";
         let link_path = temp.path().join(doc_rel);
         unix_fs::symlink(outside.path(), &link_path).unwrap();

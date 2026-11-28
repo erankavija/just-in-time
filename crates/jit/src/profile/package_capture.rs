@@ -14,25 +14,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// Which side owns the bytes of one declared package source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum SourceAuthority {
-    /// The repository file the declaration targets, in the adopter-facing
-    /// repository-relative spelling.
     Repository(String),
-    /// The package's own directory, at the declared package-relative source.
     Package,
 }
 
-/// One source a manifest declares, and the side that owns its bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct DeclaredSource {
-    /// Package-relative source the manifest declares.
     source: String,
     authority: SourceAuthority,
 }
 
-/// Why a package tree could not be captured.
 #[derive(Debug, thiserror::Error)]
 pub enum PackageCaptureError {
     /// A declared source is absent or unreadable.
@@ -42,45 +35,31 @@ pub enum PackageCaptureError {
         declared: String,
         /// Repository-relative path it was read from.
         path: String,
-        /// Underlying filesystem error.
         source: std::io::Error,
     },
-    /// A declared source is a symbolic link, whose target a capture would
-    /// otherwise follow out of the repository.
     #[error("package source '{declared}' draws from '{path}', which is a symbolic link")]
     SymlinkedSource {
-        /// Package-relative source the manifest declares.
         declared: String,
-        /// Repository-relative path it names.
         path: String,
     },
     /// A declared source is neither absent nor an ordinary file.
     #[error("package source '{declared}' draws from '{path}', which is not an ordinary file")]
     IrregularSource {
-        /// Package-relative source the manifest declares.
         declared: String,
-        /// Repository-relative path it names.
         path: String,
     },
-    /// A declared source resolves outside the repository worktree.
     #[error(
         "package source '{declared}' draws from '{path}', which resolves outside \
          the repository worktree"
     )]
     SourceOutsideWorktree {
-        /// Package-relative source the manifest declares.
         declared: String,
-        /// Repository-relative path it names.
         path: String,
     },
-    /// A declared target is not a path this repository layout can address.
     #[error("package source '{declared}' declares unaddressable target '{target}': {source}")]
     UnaddressableTarget {
-        /// Package-relative source the manifest declares.
         declared: String,
-        /// Repository-relative target it names.
         target: String,
-        /// Layout classification failure.
         source: RepositoryLayoutError,
     },
     /// The captured manifest does not parse, or declares something invalid.
@@ -88,20 +67,12 @@ pub enum PackageCaptureError {
     InvalidManifest {
         /// Repository-relative path the manifest was read from.
         path: String,
-        /// Package-model failure.
         source: ProfilePackageError,
     },
-    /// The captured content is not a valid package, so nothing may be published
-    /// from it.
     #[error("the captured package tree is not a valid package: {0}")]
     InvalidCapturedTree(#[source] ProfilePackageError),
 }
 
-/// Every source a manifest declares, in canonical package-relative order,
-/// paired with the side that owns its bytes.
-///
-/// The manifest itself is not among them: it is the input a capture reads
-/// before it knows what else to draw, not something the manifest declares.
 fn declared_sources(model: &ProfilePackageModel) -> Vec<DeclaredSource> {
     model
         .assets
@@ -124,20 +95,10 @@ fn declared_sources(model: &ProfilePackageModel) -> Vec<DeclaredSource> {
         .collect()
 }
 
-/// Everything else — the manifest, the install-only assets, the region sources
-/// — is content the package itself carries, drawn from the package's own
-/// directory.
-///
-/// Capture the package whose directory is `package_source`, drawing every live
-/// asset from the repository file its declaration targets and everything else
-/// from the package's own directory.
-///
 /// The result holds exactly the manifest, the declared asset sources, and the
 /// declared region sources, validated as a package. Nothing is published: a
 /// caller decides where the tree goes.
 /// The manifest is the package author's and is carried as written.
-///
-/// # Errors
 ///
 /// [`PackageCaptureError::InvalidManifest`] when the package's manifest is
 /// absent or does not parse; [`PackageCaptureError::UnreadableSource`] when a
@@ -154,6 +115,9 @@ pub fn capture_package_tree(
     package_source: &VirtualPath,
     layout: &RepositoryLayout,
 ) -> Result<ProfilePackage, PackageCaptureError> {
+    // Every source below is opened through this one handle, so "inside the
+    // worktree" is established once, by the directory a capture may read,
+    // rather than re-derived from a pathname per source.
     let worktree = CapDir::open_ambient_dir(layout.worktree_root(), ambient_authority()).map_err(
         |source| PackageCaptureError::UnreadableSource {
             declared: MANIFEST_FILE_NAME.to_string(),
@@ -198,13 +162,11 @@ pub fn capture_package_tree(
         .map_err(PackageCaptureError::InvalidCapturedTree)
 }
 
-/// One file as it was read, with the mode the filesystem reported.
 struct ReadSource {
     bytes: Vec<u8>,
     mode: FileMode,
 }
 
-/// The repository path one declared source draws its bytes from.
 fn source_path(
     package_source: &VirtualPath,
     declared: &DeclaredSource,
@@ -232,7 +194,6 @@ fn source_path(
     }
 }
 
-/// The repository identity of one package-relative path under `package_source`.
 pub(crate) fn package_relative(
     package_source: &VirtualPath,
     relative: &str,
@@ -250,10 +211,7 @@ pub(crate) fn package_relative(
 /// The layout says where the source lives and the worktree root says whether a
 /// capture may read it, so a source the layout places outside the worktree —
 /// content under a data root that is not itself inside the worktree — is
-/// refused without being opened at all. Everything after that is the open:
-/// `cap_std` refuses a resolution that leaves the handle, so no ancestor can
-/// redirect the read out of the worktree, and it refuses a link at the name
-/// itself, so a symbolic link is reported rather than dereferenced.
+/// refused without being opened at all.
 ///
 /// The bytes and the mode both come from that one opened handle, so they
 /// describe one object. Nothing here looks the name up a second time, which is
@@ -402,9 +360,6 @@ target = "docs/guide.md"
         let _ = executable;
     }
 
-    /// A worktree holding a package's checked-in sources and the repository
-    /// files its live assets draw from.
-    ///
     /// The live sources are absent from the package directory, which is the
     /// shape that makes the origin of a captured live asset observable: its
     /// bytes can only have come from the repository file its declaration names.
@@ -521,8 +476,6 @@ target = "docs/guide.md"
         assert_eq!(captured.file_count(), declared.len());
     }
 
-    /// A source the manifest stopped declaring is absent from the next capture,
-    /// which is what makes the republication whole rather than additive.
     #[test]
     fn test_capture_package_tree_omits_a_source_the_manifest_stopped_declaring() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -732,6 +685,9 @@ target = "docs/guide.md"
         );
     }
 
+    /// Capturing twice from unchanged sources answers one identity, and an
+    /// in-place edit to an owned repository file changes it — which is what
+    /// makes re-applying a captured package reconcile that edit.
     #[test]
     fn test_capture_package_tree_identity_follows_an_edit_to_an_owned_repository_file() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);

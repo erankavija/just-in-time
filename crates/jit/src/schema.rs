@@ -1,7 +1,4 @@
 //! Command schema export for AI agent introspection.
-//! This module provides automatic JSON schema generation from CLI definitions
-//! using clap's introspection API. The schema enables AI agents to discover
-//! available commands, arguments, and types.
 
 use crate::domain::event_catalog::EventTagDoc;
 use crate::output::ExitCode;
@@ -11,25 +8,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-/// Complete command schema for the JIT CLI
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CommandSchema {
     /// CLI version
     pub version: String,
-    /// Global options available on all commands
     pub global_options: Vec<Flag>,
     /// Available commands mapped by name
     pub commands: BTreeMap<String, Command>,
-    /// Type definitions (Issue, State, Priority, etc.)
     pub types: BTreeMap<String, Value>,
     pub exit_codes: Vec<ExitCodeDoc>,
-    /// Per-command-family exit-code mappings, including exceptions to the global
-    /// taxonomy in `exit_codes`.
     pub command_exit_codes: Vec<CommandExitCode>,
-    /// The event-log tag vocabulary: every `type` tag `.jit/events.jsonl` stores,
-    /// its association scope, and whether its records carry an `issue_id`.
-    /// Projected from the `Event` type by
-    /// [`event_catalog`](crate::domain::event_catalog::event_catalog).
     pub events: Vec<EventTagDoc>,
 }
 
@@ -83,8 +71,6 @@ pub struct OutputSchema {
 }
 
 impl OutputSchema {
-    /// This schema with the optional `warnings` property every success
-    /// envelope may carry, declared here once for all commands.
     fn with_warnings(mut self) -> Self {
         if let Some(Value::Object(schema)) = &mut self.success_schema {
             if let Value::Object(properties) = schema
@@ -99,7 +85,6 @@ impl OutputSchema {
         self
     }
 
-    /// The optional `warnings` property of success and failure envelopes.
     fn warnings_property() -> Value {
         json!({
             "type": "array",
@@ -118,8 +103,7 @@ impl OutputSchema {
     }
 
     /// The output schema of a command whose success is one of several shapes:
-    /// a `oneOf` over `members`, named for the first. Build the members with
-    /// [`UnionMember::of`].
+    /// a `oneOf` over `members`, named for the first.
     pub fn union_of(members: Vec<UnionMember>, description: &str) -> Self {
         let success = members
             .first()
@@ -137,7 +121,6 @@ impl OutputSchema {
     }
 }
 
-/// One response shape of a union success schema.
 pub struct UnionMember {
     name: String,
     schema: Value,
@@ -158,10 +141,6 @@ pub struct ExitCodeDoc {
     pub description: String,
 }
 
-/// Exit code a command family emits under a named condition.
-///
-/// The `*` rows hold for every command; the others derive from the codes each
-/// leaf declares in its `command_group!` registration.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CommandExitCode {
     /// Command or command family (e.g. `gate evaluate`, `validate`), or `*` for
@@ -177,6 +156,7 @@ pub struct CommandExitCode {
 }
 
 impl CommandSchema {
+    /// Generate schema automatically from clap definitions
     pub fn generate() -> Self {
         let cli = crate::cli::Cli::command();
 
@@ -216,10 +196,6 @@ impl CommandSchema {
         }
     }
 
-    /// The `--help` and `--version` flags clap generates automatically.
-    ///
-    /// clap injects these during parsing rather than storing them as `Arg`
-    /// entries, so they must be described here to appear in the schema.
     fn builtin_global_flags() -> Vec<Flag> {
         ["help", "version"]
             .into_iter()
@@ -309,7 +285,6 @@ impl CommandSchema {
     }
 
     fn extract_flag(arg: &Arg) -> Flag {
-        // Use the long flag name if available (--doc-type), otherwise use ID (doc_type)
         let name = arg
             .get_long()
             .map(|s| s.to_string())
@@ -368,14 +343,12 @@ impl CommandSchema {
         match arg.get_action() {
             ArgAction::SetTrue | ArgAction::SetFalse | ArgAction::Count => "boolean".to_string(),
             ArgAction::Append => {
-                // For repeatable flags, use array<string> format for consistency
                 "array<string>".to_string()
             }
             _ => Self::infer_arg_type(arg),
         }
     }
 
-    /// The registered response schema of the executable command at `cmd_path`.
     pub(crate) fn get_output_schema_for_command(cmd_path: &str) -> Option<OutputSchema> {
         crate::dispatch::registered_output_schema(cmd_path)
     }
@@ -538,8 +511,6 @@ impl CommandSchema {
                  retried.",
                 false,
             ),
-            // The renderers return this when stdout outlives its reader
-            // (`| head`), not the typed-error classifier.
             universal(
                 ExitCode::BrokenPipe,
                 "A downstream reader closed the pipe while jit was still writing.",
@@ -611,20 +582,12 @@ fn declared_exit_codes<'a>(
 
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) mod test_support {
-    /// Repo-relative path of the committed reference this module projects.
     pub const EXIT_CODE_REFERENCE_PATH: &str = "docs/reference/exit-codes.md";
 
-    /// The command that renders [`EXIT_CODE_REFERENCE_PATH`] from the taxonomy,
-    /// named in the conformance test's message so a stale reference carries its own
-    /// repair.
     pub const EXIT_CODE_REFERENCE_GENERATOR: &str = "./scripts/generate-exit-code-reference.sh";
 }
 
-/// Render the exit-code reference page.
-///
-/// The page projects the global taxonomy ([`CommandSchema::exit_codes`]) and the
-/// per-command mappings ([`CommandSchema::command_exit_codes`]) into markdown, so
-/// the committed doc is generated rather than hand-copied. A test asserts the
+/// A test asserts the
 /// committed file equals this output (@/inv/single-source-prose).
 #[cfg(any(test, feature = "test-support"))]
 pub fn render_exit_code_reference() -> String {
@@ -690,7 +653,6 @@ mod tests {
     use std::collections::HashSet;
     #[test]
     fn test_generate_serializes_byte_deterministically() {
-        // Each assembly builds its own maps; an unordered map would give each its own key order.
         let first = serde_json::to_vec(&CommandSchema::generate()).unwrap();
         let second = serde_json::to_vec(&CommandSchema::generate()).unwrap();
 
@@ -822,9 +784,6 @@ mod tests {
         );
     }
 
-    /// `graph tree` publishes its response shape through the schema command, so
-    /// consumers read the resolved-hierarchy contract
-    /// instead of re-deriving it.
     #[test]
     fn test_graph_tree_schema_is_published() {
         let schema = CommandSchema::generate();
@@ -868,8 +827,6 @@ mod tests {
         assert_eq!(properties["rank"]["type"], "integer");
     }
 
-    /// `issue update` accepts every state but `rejected`, which only
-    /// `jit issue reject` sets; the schema lists exactly those.
     #[test]
     fn test_schema_issue_update_state_values_exclude_rejected() {
         use crate::domain::State;
@@ -1259,9 +1216,6 @@ mod tests {
         assert_eq!(exceptions[0].code, ExitCode::BrokenPipe.code());
     }
 
-    /// The committed reference page is a projection: it must equal the rendered
-    /// output exactly. The assertion never writes; the generator it names is
-    /// what brings the committed page back into agreement.
     #[test]
     fn test_exit_code_reference_doc_is_current() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1328,8 +1282,6 @@ mod tests {
 
     #[test]
     fn test_schema_projected_issue_views_declare_unified_gates_field() {
-        // `issue create` returns the `issue show` projection, so it joins the
-        // projected views that expose `gates` and never the storage split.
         for path in [["issue", "show"], ["issue", "status"], ["issue", "create"]] {
             let label = path.join(" ");
             let props = declared_property_names(&published_output_schema(&path));
@@ -1345,8 +1297,6 @@ mod tests {
         }
     }
 
-    /// Deriving the arms from the `Issue` struct keeps the declared names
-    /// in lockstep with the serialized record.
     #[test]
     fn test_schema_record_dumps_declare_storage_gate_fields() {
         let surfaces: &[&[&str]] = &[
@@ -1368,12 +1318,6 @@ mod tests {
         }
     }
 
-    /// REQ-03/REQ-04: the storage reference's gate-field rules and this
-    /// schema must not drift apart. The test reads the actual section text
-    /// from docs/reference/storage-format.md and cross-checks every member
-    /// spelling it documents against the live schema declaration for that
-    /// command, so renaming a field or dropping a surface on EITHER side
-    /// fails the build instead of silently de-synchronizing prose and code.
     #[test]
     fn test_schema_matches_storage_reference_gate_field_rules() {
         let doc_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

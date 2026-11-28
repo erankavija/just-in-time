@@ -63,14 +63,12 @@ use crate::domain::{
 };
 use crate::errors::{TransitionBlockedError, TransitionBlocker};
 
-/// A column printed after `{id} | {title}` in a human issue-list row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IssueColumn {
     State,
     Priority,
 }
 
-/// The fields a human issue-list row shows.
 pub trait ListedIssue {
     fn id(&self) -> &IssueId;
     fn title(&self) -> &str;
@@ -102,6 +100,7 @@ listed_issue!(Issue, MinimalIssue);
 /// One row of a human issue list: the issue and its optional reason lines.
 pub type IssueListRow<'a, I = Issue> = (&'a I, Vec<String>);
 
+/// Rows with no reason lines.
 pub fn plain_issue_rows<I: ListedIssue>(issues: &[I]) -> impl Iterator<Item = IssueListRow<'_, I>> {
     issues.iter().map(|issue| (issue, Vec::new()))
 }
@@ -144,7 +143,6 @@ pub fn render_issue_list<'a, I: ListedIssue + 'a>(
     }
 }
 
-/// Which run-status line [`render_gate_run_status`] renders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GateRunLine {
     NeverRun,
@@ -313,8 +311,7 @@ pub struct OutputMode {
 /// `eprintln!` machinery raises when a stream write fails on a closed pipe
 /// (`library/std/src/io/stdio.rs`: `panic!("failed printing to {label}: {e}")`).
 /// A payload is an opaque `dyn Any` holding a `String` or `&str`, so detection
-/// matches std's long-stable wording. `main`'s panic hook uses it to turn the
-/// remaining raw print sites' broken-pipe panic into [`ExitCode::BrokenPipe`].
+/// matches std's long-stable wording.
 pub fn is_broken_pipe_write_panic(payload: &dyn std::any::Any) -> bool {
     payload
         .downcast_ref::<String>()
@@ -325,8 +322,6 @@ pub fn is_broken_pipe_write_panic(payload: &dyn std::any::Any) -> bool {
         })
 }
 
-/// The top-level success-envelope property carrying a success outcome's
-/// warnings; the schema generator declares it for every success schema.
 pub const WARNINGS_FIELD: &str = "warnings";
 
 /// Successful command output, serialized as its data value.
@@ -346,16 +341,13 @@ impl<T: Serialize> JsonOutput<T> {
         }
     }
 
-    ///
-    /// The message is injected as a top-level `"message"` field in the
-    /// serialized JSON object. If the data serializes to a non-object
+    /// If the data serializes to a non-object
     /// (e.g. an array), the message is silently dropped.
     pub fn with_message(mut self, msg: impl Into<String>) -> Self {
         self.message = Some(msg.into());
         self
     }
 
-    /// Add the warnings listed as the top-level `warnings` array.
     pub fn with_warnings(mut self, warnings: Vec<String>) -> Self {
         self.warnings = warnings;
         self
@@ -378,7 +370,6 @@ impl<T: Serialize> JsonOutput<T> {
     }
 }
 
-/// Error output with suggestions.
 #[derive(Debug, Serialize)]
 pub struct JsonError {
     pub error: ErrorDetail,
@@ -388,8 +379,6 @@ pub struct JsonError {
 }
 
 impl JsonError {
-    /// Create an error whose code belongs to the registered vocabulary.
-    ///
     /// The status comes from [`ErrorCode::exit_code`], so registered envelopes
     /// cannot carry a status that disagrees with their code.
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
@@ -424,11 +413,11 @@ impl JsonError {
         self
     }
 
+    /// Serialize to JSON string with pretty formatting
     pub fn to_json_string(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string_pretty(self)
     }
 
-    /// Return the process exit status selected by the envelope's error code.
     pub const fn exit_code(&self) -> ExitCode {
         self.error.code.exit_code()
     }
@@ -509,7 +498,6 @@ impl ExitCode {
         ExitCode::BrokenPipe,
     ];
 
-    /// The process exit status.
     pub fn code(self) -> i32 {
         self as i32
     }
@@ -636,9 +624,6 @@ wire_vocabulary! {
 }
 
 impl ErrorCode {
-    /// Return the process exit status associated with this error code.
-    ///
-    /// The match is exhaustive so adding a member requires choosing its status.
     pub const fn exit_code(self) -> ExitCode {
         match self {
             ErrorCode::IssueNotFound
@@ -676,9 +661,6 @@ impl ErrorCode {
         }
     }
 
-    /// Return a concise description of the failure this member names.
-    ///
-    /// The match is exhaustive so adding a member requires describing it.
     pub const fn description(self) -> &'static str {
         match self {
             ErrorCode::IssueNotFound => "The requested issue does not exist.",
@@ -749,21 +731,12 @@ impl ErrorCode {
 
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) mod test_support {
-    /// Repo-relative path of the committed adopter reference for [`super::ErrorCode`].
     pub const ERROR_CODE_REFERENCE_PATH: &str = "docs/reference/error-codes.md";
 
-    /// The command that renders [`ERROR_CODE_REFERENCE_PATH`] from [`super::ErrorCode`],
-    /// named in the conformance test's message so a stale reference carries its own
-    /// repair.
     pub const ERROR_CODE_REFERENCE_GENERATOR: &str = "./scripts/generate-error-code-reference.sh";
 }
 
-/// Render the complete machine-readable error-code vocabulary as adopter
-/// documentation.
-///
-/// Each row reads its wire spelling, meaning, and numeric exit status from
-/// [`ErrorCode::as_str`], [`ErrorCode::description`], and
-/// [`ErrorCode::exit_code`] respectively. Iterating [`ErrorCode::ALL`] keeps the
+/// Iterating [`ErrorCode::ALL`] keeps the
 /// page coupled to the runtime vocabulary declaration.
 #[cfg(any(test, feature = "test-support"))]
 pub fn render_error_code_reference() -> String {
@@ -816,10 +789,6 @@ impl JsonError {
         .with_suggestion("Check if the issue ID is correct")
     }
 
-    /// Build a JSON error for a blocked state transition.
-    ///
-    /// This keeps machine-readable error shaping in the output layer while the
-    /// command layer returns typed blocker data.
     pub fn transition_blocked(blocked: &TransitionBlockedError) -> Self {
         Self::new(blocked.error_code(), blocked.summary())
             .with_details(serde_json::json!({
@@ -954,46 +923,24 @@ pub struct IssueSearchQuery {
 }
 
 collection_keys! {
-    /// Collection key of [`GraphDownstreamResponse`].
     DependentsKey = "dependents" as "GraphDownstreamResponse";
     IssuesKey = "issues";
-    /// Collection key of [`IssueListResponse`].
     ListedIssuesKey = "issues" as "IssueListResponse";
-    /// Collection key of [`BlockedListResponse`].
     BlockedIssuesKey = "issues" as "BlockedListResponse";
-    /// Collection key of [`IssueSearchResponse`].
     SearchedIssuesKey = "issues" as "IssueSearchResponse";
     DivergencesKey = "divergences";
     ResultsKey = "results";
 }
 
-/// Generic response for issue list queries (available, all, ready, etc.)
-/// Uses MinimalIssue for efficiency - contains only id, title, state, priority
 pub type IssueListResponse = ListEnvelope<ListedIssuesKey, MinimalIssue>;
 
-/// Full-record response for `jit query … --full --json`.
-///
-/// Where the default query shape ([`IssueListResponse`]) emits lean
-/// [`MinimalIssue`] entries with no gate fields, `--full` hands back complete
-/// stored [`Issue`] records, so the gate list appears under the storage names
-/// `gates_required` / `gates_status` — the same shape `.jit/issues/<id>.json`
-/// carries. The two shapes are declared side by side in `jit --schema`
+/// The two shapes are declared side by side in `jit --schema`
 /// (@/inv/single-source-prose: the full arm is derived from the [`Issue`]
 /// struct, not a hand-written mirror).
 pub type IssueListFullResponse = ListEnvelope<IssuesKey, Issue>;
 
-/// Summary response for `jit issue search … --json` (no `--full`).
-///
-/// The [`IssueListResponse`] shape plus the echoed `query`: lean
-/// [`MinimalIssue`] entries with no gate fields.
 pub type IssueSearchResponse = ListEnvelope<SearchedIssuesKey, MinimalIssue, IssueSearchQuery>;
 
-/// Full-record response for `jit issue search … --full --json`.
-///
-/// The search counterpart of [`IssueListFullResponse`]: complete stored
-/// [`Issue`] records (gate list under the storage names `gates_required` /
-/// `gates_status`) plus the echoed `query`. Declared alongside
-/// [`IssueSearchResponse`] in `jit --schema`.
 pub type IssueSearchFullResponse = ListEnvelope<IssuesKey, Issue, IssueSearchQuery>;
 
 /// Response for `jit apply --json`.
@@ -1028,10 +975,9 @@ impl TemplateApplyResponse {
     }
 }
 
-/// Response for blocked query with reasons (minimal issue + reasons)
 pub type BlockedListResponse = ListEnvelope<BlockedIssuesKey, MinimalBlockedIssue>;
 
-/// One [`BlockedListResponse`] reason string. A gate reason keeps the status
+/// A gate reason keeps the status
 /// variant name (`gate:<key> (Pending)`) the JSON contract carries; human output
 /// renders the wire token through [`BlockingReason`]'s `Display`.
 pub fn minimal_blocked_reason(reason: &BlockingReason) -> String {
@@ -1041,13 +987,8 @@ pub fn minimal_blocked_reason(reason: &BlockingReason) -> String {
     }
 }
 
-/// Envelope for every `issue status` id count, preserving argument order.
 pub type IssueStatusListResponse = ListEnvelope<IssuesKey, IssueStatusResponse>;
 
-/// Response for `query blocked --full`: reason-enriched entries. Neither
-/// blocked shape carries the issue's gate-list fields — a blocking gate
-/// appears only as a structured reason — so this command belongs to neither
-/// gate-field rule in the storage reference.
 pub type BlockedFullListResponse = ListEnvelope<IssuesKey, BlockedIssue>;
 
 /// Issue with blocking reasons (minimal version for lists)
@@ -1089,7 +1030,6 @@ pub enum BlockedReasonType {
     Gate,
 }
 
-/// Response for `graph rdeps` command
 pub type GraphDownstreamResponse = ListEnvelope<DependentsKey, MinimalIssue, IssueScope>;
 
 /// The issue a graph traversal starts from.
@@ -1150,15 +1090,12 @@ pub fn project_field(value: &Value, name: &str) -> Option<String> {
 }
 
 /// Error returned when a requested projection field is not a known top-level
-/// field of the serialized response. Carries the offending field name.
+/// field of the serialized response.
 #[derive(Debug, Error, PartialEq)]
 #[error("unknown field '{0}'")]
 pub struct UnknownFieldError(pub String);
 
-/// Render the named top-level fields of a serialized response as a single
-/// compact JSON object, preserving the requested order.
-///
-/// `value` must be a serialized JSON object. Each name is looked up by its key. The
+/// `value` must be a serialized JSON object. The
 /// first unknown key is returned as `Err(UnknownFieldError(name))` so callers
 /// can signal a usage error; otherwise the result is a compact object
 /// `{"a":...,"b":...}` whose keys keep the requested order (so the output is
@@ -1174,9 +1111,6 @@ pub fn project_fields(value: &Value, names: &[String]) -> Result<String, Unknown
         })
         .collect::<Result<Vec<_>, UnknownFieldError>>()?;
 
-    // Build the object by hand so the requested key order is preserved
-    // regardless of whether `serde_json`'s `preserve_order` feature is enabled.
-    // `Value::to_string` yields compact JSON for both the key and the value.
     let body = pairs
         .iter()
         .map(|(name, field)| format!("{}:{}", Value::String((*name).to_string()), field))
@@ -1185,8 +1119,6 @@ pub fn project_fields(value: &Value, names: &[String]) -> Result<String, Unknown
     Ok(format!("{{{body}}}"))
 }
 
-/// Render a resolved `jit config get` value as plain text.
-///
 /// A scalar (string/number/bool/null) renders bare, mirroring
 /// [`project_field`]'s convention (a string's raw contents, unquoted, rather
 /// than its `Display` which would include the JSON quotes). An array or
@@ -1401,8 +1333,7 @@ pub struct GateRunSummary {
 
 impl GateRunSummary {
     /// Build a summary that drops stdout/stderr for passing runs but keeps
-    /// them for failed/error runs so diagnostics survive. Structured findings
-    /// are retained regardless of status.
+    /// them for failed/error runs so diagnostics survive.
     pub fn lean(r: &GateRunResult) -> Self {
         let include_output = !matches!(r.status, GateRunStatus::Passed);
         Self::build(r, include_output)
@@ -1439,7 +1370,7 @@ impl GateRunSummary {
     }
 }
 
-/// Shared latest/history envelope for `jit gate status`. Recorded entries use
+/// Recorded entries use
 /// full run summaries; latest entries without records carry the gate state.
 pub type GateRunHistoryResponse = ListEnvelope<ResultsKey, gate::GateRunEntry>;
 
@@ -1506,8 +1437,6 @@ impl GateFindingsResponse {
 #[derive(Debug, Serialize, JsonSchema)]
 pub enum WorktreeExecResponse {}
 
-/// Response for `worktree store-divergence`: every record the two stores
-/// disagree about, beside the stores that were compared.
 pub type WorktreeStoreDivergenceResponse =
     ListEnvelope<DivergencesKey, StoreDivergence, StoreComparison>;
 
@@ -1756,8 +1685,7 @@ mod tests {
         assert_eq!(serialized["archived_from"], json!("done"));
     }
 
-    /// Status markers (check marks, crosses, warning and info signs, circles,
-    /// status-colored squares). Type icons are a separate, allowed mechanism.
+    /// Type icons are a separate, allowed mechanism.
     const STATUS_MARKERS: &[char] = &[
         '\u{2705}',
         '\u{274C}',
@@ -1887,8 +1815,6 @@ mod tests {
         assert_eq!(v["done_at"], serde_json::Value::String(at.to_rfc3339()));
     }
 
-    /// Seeds a dangling id through `InMemoryStorage`, bypassing commands, to
-    /// model issue data edited externally or damaged by a merge.
     #[test]
     fn test_show_response_reports_dangling_dependency_ids() {
         use crate::storage::{InMemoryStorage, IssueStore};
@@ -2349,8 +2275,6 @@ mod tests {
         }
     }
 
-    /// The wire-contract test above pins the declaration order; a new member also
-    /// changes this projection until the committed page is regenerated.
     #[test]
     fn test_committed_error_code_reference_matches_projection() {
         let committed = std::fs::read_to_string(error_code_reference_path())
@@ -2386,12 +2310,6 @@ mod tests {
         assert_eq!(emitted_text_error_codes(), BTreeSet::new());
     }
 
-    /// The process status is a semantic projection of the typed classification.
-    ///
-    /// Assigning an [`ErrorCode`] directly to the envelope makes a textual code
-    /// representation fail at compile time. Changing between classifications
-    /// with different exit classes then proves that no constructor-selected
-    /// status can override the current typed code.
     #[test]
     fn test_json_error_exit_status_follows_the_current_typed_code() {
         let mut envelope = JsonError::new(ErrorCode::GenericError, "failure");
@@ -2428,8 +2346,6 @@ mod tests {
         assert_eq!(gate_json["type"], "gate");
     }
 
-    /// `count` is owned by `ListEnvelope`; each distinct response shape owns
-    /// only its collection key and the extras beside it.
     fn assert_envelope_value(value: &serde_json::Value, key: &str, len: usize) {
         assert_eq!(value[key].as_array().map(Vec::len), Some(len));
     }
@@ -2519,10 +2435,6 @@ impl StateRollup {
     /// by state: backlog=0 ready=1 in_progress=1 gated=0 done=2 rejected=1 archived=0
     /// done 2/5 (40%)  open 1  rejected 1
     /// ```
-    ///
-    /// The `by state:` line lists every state as `<state>=<count>` in canonical
-    /// order (states enumerated from the domain, not hardcoded), so its columns
-    /// are fixed regardless of which states are populated.
     pub fn to_lines(&self) -> Vec<String> {
         let by_state = self
             .items
