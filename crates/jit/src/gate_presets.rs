@@ -25,6 +25,7 @@ use std::collections::HashMap;
 pub struct GatePresetDefinition {
     pub name: String,
     pub description: String,
+    /// Registry gate keys, in application order
     pub gates: Vec<GateKey>,
 }
 
@@ -234,7 +235,6 @@ mod tests {
         assert!(error.to_string().contains("Duplicate gate key"));
     }
 
-    /// REQ-01: a preset's `gates` is a list of registry gate keys.
     #[test]
     fn test_preset_deserialization_of_a_key_list() {
         let parsed = parse_preset(
@@ -245,7 +245,6 @@ mod tests {
         assert_eq!(parsed, preset(&["tests", "review"]));
     }
 
-    /// REQ-04: a preset carrying an embedded gate definition is rejected.
     #[test]
     fn test_preset_deserialization_rejects_embedded_gate_definitions() {
         let embedded = b"name = \"test-preset\"\ndescription = \"A test preset\"\n\
@@ -254,8 +253,6 @@ mod tests {
         assert!(parse_preset(embedded).is_err());
     }
 
-    /// REQ-02: resolution reads each definition from the registry it is given,
-    /// so a changed registry definition is the one a preset resolves to.
     #[test]
     fn test_preset_resolve_returns_current_registry_definitions_in_preset_order() {
         let mut registry = crate::test_harness::manual_gate_registry(
@@ -279,7 +276,6 @@ mod tests {
         assert_eq!(resolved.gates[0], changed);
     }
 
-    /// REQ-03: resolution names the preset and every key the registry lacks.
     #[test]
     fn test_preset_resolve_names_the_preset_and_every_absent_key() {
         let registry = crate::test_harness::manual_gate_registry(&["present".parse().unwrap()]);
