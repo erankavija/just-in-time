@@ -1,4 +1,13 @@
 //! Pure materialization producers driven from a captured [`RepositoryImage`].
+//!
+//! Every expected materialization derives from declared authority: the configured
+//! projections and the registries the producers read are taken from the captured
+//! declaration bytes in the image, and existing target bytes are read from the same
+//! image (never from the live filesystem). Shared targets are composed by the ONE
+//! [`managed_document`](super::managed_document) primitive, so two projections into
+//! one file compose deterministically rather than last-writer-wins. The result is a
+//! set of exact [`RepositoryAction`]s for every target whose bytes differ from the
+//! captured occupant; an unchanged target contributes no action.
 
 use super::rules_document::rewrite_default_assertions;
 use super::{
@@ -21,6 +30,7 @@ pub(super) fn serialized_default_ruleset(
     serialize_ruleset(&default_ruleset(&namespaces))
 }
 
+/// The schema files the default rules `config` derives are written to.
 pub(crate) fn default_schema_paths(
     config: &JitConfig,
 ) -> Result<Vec<VirtualPath>, super::RepositoryLayoutError> {
@@ -37,6 +47,8 @@ pub(crate) struct ConfiguredProjections {
     pub(crate) counts: BTreeMap<String, usize>,
 }
 
+/// Map a repo-relative producer path onto its canonical [`VirtualPath`].
+///
 /// The projection producers address the engine registries and worktree targets by
 /// their logical `.jit/...` / worktree-relative spellings; a `.jit/`-prefixed path
 /// is a `Data(...)` target and every other repo-relative path is `Worktree(...)`.
@@ -44,6 +56,8 @@ fn image_path(image: &RepositoryImage, repo_relative: &str) -> Result<VirtualPat
     Ok(image.layout().classify_repository_relative(repo_relative)?)
 }
 
+/// Read a repo-relative path as UTF-8 text from the captured image.
+///
 /// `Ok(None)` when the captured entry is absent; a producer requesting a path the
 /// image never captured fails with `UndiscoveredRepositoryPath`, never silent
 /// absence.
@@ -65,6 +79,8 @@ fn read_text_at(
     }
 }
 
+/// Assemble the repository configuration from the image's captured declaration
+/// bytes.
 pub fn assemble_config(image: &RepositoryImage) -> Result<JitConfig, ProducerError> {
     Ok(configuration_of(image)?.assemble()?)
 }
@@ -102,6 +118,8 @@ pub(crate) fn configuration_overlaid<'a>(
     ]))
 }
 
+/// The schema requests of `rules`, `rules.toml` content read from `image`,
+/// from the image's declaration memo.
 pub(crate) fn schema_requests_of(
     image: &RepositoryImage,
     rules: Option<&[u8]>,
@@ -117,6 +135,8 @@ pub(crate) fn schema_requests_of(
         .transpose()?)
 }
 
+/// Enumerate the capture closure for `jit project render`.
+///
 /// Given the captured configuration and the selected projection names (an empty
 /// slice selects every declared projection), this returns every additional
 /// canonical path the render must capture so it reads only image-projected
@@ -207,6 +227,8 @@ pub struct ValidationCaptureClosure {
     pub listings: Vec<VirtualPath>,
 }
 
+/// Enumerate the validation closure from the captured declarations.
+///
 /// Given the captured configuration, the issue ids the listing states, and (when present)
 /// the captured `rules.toml` bytes, this returns every additional canonical path
 /// and listing whole-repository validation reads so it consumes only
@@ -245,11 +267,14 @@ pub fn validate_capture_closure(
         // its producer composes rather than treating it as uncaptured.
         VirtualPath::DATA_IGNORE,
     ];
+    // Every issue record the listing states, plus that listing.
     for id in issue_ids {
         paths.push(VirtualPath::issue_record(id));
     }
     let listings = vec![VirtualPath::ISSUES];
 
+    // Every declared projection's target and projected-kind sources: the
+    // projections pass re-renders each projection from these and compares.
     let registry = config.projection.clone().unwrap_or_default();
     let all_kinds = resolve_item_kinds(config.item_kinds.as_ref())?;
     for (name, projection) in &registry {
@@ -277,6 +302,8 @@ pub fn validate_capture_closure(
         }
     }
 
+    // Every project-scope item-kind source the item-link pass indexes to build the
+    // addressable-item set (issue-scope kinds parse from the captured issue bytes).
     for kind in all_kinds
         .iter()
         .filter(|kind| kind.kind_scope().is_project())
@@ -300,6 +327,8 @@ pub fn validate_capture_closure(
     Ok(ValidationCaptureClosure { paths, listings })
 }
 
+/// Compose every configured projection into exact target actions.
+///
 /// Each projection's body is rendered by the single relocated
 /// [`render_projection_body`] producer, and its target claim is composed through the
 /// one [`managed_document`](super::managed_document) engine: a separate-file
@@ -320,6 +349,11 @@ pub(crate) fn compose_configured_projections(
         });
     };
 
+    // Phase one: render every in-scope projection body and build its
+    // managed-document claim. Iterating the name-ordered projection registry keeps
+    // claim order deterministic. `selected` scopes WHICH declared projections
+    // participate; an out-of-scope projection contributes no claim, so its target
+    // is left untouched.
     let mut claims: Vec<(VirtualPath, ManagedDocumentClaim)> = Vec::new();
     let mut counts = BTreeMap::new();
     for (name, projection) in projections {
@@ -358,6 +392,9 @@ pub(crate) fn compose_configured_projections(
         claims.push((vpath, claim));
     }
 
+    // Phase two: compose all claims per target once (deterministic, never
+    // last-writer-wins), then emit an action only where the composed bytes differ
+    // from the captured occupant.
     let composed = compose_managed_documents(image, claims)?;
     let mut actions = Vec::new();
     for (vpath, expected_bytes) in composed {
@@ -378,6 +415,8 @@ pub(crate) fn compose_configured_projections(
     Ok(ConfiguredProjections { actions, counts })
 }
 
+/// Stable region identity of the engine's block inside that file; its
+/// delimiters are this identity in the file's own comment syntax.
 const DATA_ROOT_IGNORE_REGION: &str = "data-root-ignore";
 
 /// The engine-owned ignore region for data-root locks, checkout identity,
@@ -507,6 +546,9 @@ pub(crate) fn compose_default_ruleset(
     image: &RepositoryImage,
     config: &JitConfig,
 ) -> Result<Vec<RepositoryAction>, RepositoryStateError> {
+    // A ruleset outside the captured closure (or captured absent) is not an owned
+    // materialization: defaults live only in memory, nothing on disk to keep
+    // coherent, so no rules/schema targets are owned.
     let rules_path = VirtualPath::RULES;
     if !image.capture_spec().contains_path(&rules_path) {
         return Ok(Vec::new());
@@ -519,11 +561,15 @@ pub(crate) fn compose_default_ruleset(
     let namespaces = crate::config_manager::namespaces_from_config(config);
     let mut actions = Vec::new();
 
+    // Name-keyed ownership requires unique rule names; a duplicate makes ownership
+    // unprovable across the whole pass, so refuse before any add/drop/delete.
     let identities = parse_rule_identities(current_rules).map_err(ProducerError::RulesDocument)?;
     if let Some(dup) = first_duplicate_rule_name(&identities) {
         return Err(AmbiguousOwnershipError::DuplicateRuleName(dup.to_string()).into());
     }
 
+    // rules.toml: splice only the generated default-family membership + assertions,
+    // preserving every authored byte outside those proven-generated spans.
     let diff = default_rule_membership_diff_from_identities(&identities, &namespaces)
         .map_err(ProducerError::from)?;
     let rendered_add: Vec<String> = diff
@@ -546,6 +592,9 @@ pub(crate) fn compose_default_ruleset(
         });
     }
 
+    // schemas/default-*.json: config/default-rule generator owns the content.
+    // Write each expected target the image actually captured (a target outside
+    // the closure is not owned here and never fabricated).
     let expected_names: std::collections::BTreeSet<&str> = serialized
         .schema_files
         .iter()
@@ -571,6 +620,17 @@ pub(crate) fn compose_default_ruleset(
         });
     }
 
+    // Obsolete generated schemas: delete a captured schemas/*.json ONLY when a
+    // persisted default-origin rule proves it was generated (its reference in the
+    // current rules.toml) AND it is no longer an expected target. Filename
+    // convention alone never authorizes deletion (ownership matrix, schema row).
+    //
+    // Rule names are unique here (checked above), so name->origin is injective. A
+    // schema REFERENCE, however, is not a unique key: a default rule and a custom
+    // rule may both reference one schema path. Such a shared reference is not
+    // exclusively default-owned, so deleting it would break the custom rule — it is
+    // therefore never deleted. Deletion requires a reference owned SOLELY by
+    // default-origin rules.
     let origins: std::collections::HashMap<&str, Option<&str>> = identities
         .iter()
         .map(|(name, origin)| (name.as_str(), origin.as_deref()))
@@ -606,6 +666,8 @@ pub(crate) fn compose_default_ruleset(
         else {
             continue;
         };
+        // Proven generated (referenced ONLY by default rules), not shared with any
+        // custom rule, and no longer an expected target.
         if default_refs.contains(&schema_path)
             && !foreign_refs.contains(&schema_path)
             && !expected_names.contains(name)
@@ -620,6 +682,10 @@ pub(crate) fn compose_default_ruleset(
     Ok(actions)
 }
 
+/// The first rule name that appears more than once in `identities`, in encounter
+/// order, or `None` when every rule name is unique. Duplicate names make the
+/// name-keyed default-rule/schema ownership non-injective and are treated as
+/// ambiguous ownership.
 fn first_duplicate_rule_name(identities: &[(String, Option<String>)]) -> Option<&str> {
     let mut seen = std::collections::HashSet::new();
     identities
@@ -628,6 +694,7 @@ fn first_duplicate_rule_name(identities: &[(String, Option<String>)]) -> Option<
         .map(|(name, _)| name.as_str())
 }
 
+/// Look up a captured entry, mapping an uncaptured path to the typed producer error.
 fn entry<'a>(
     image: &'a RepositoryImage,
     path: &VirtualPath,
@@ -637,6 +704,7 @@ fn entry<'a>(
         .map_err(|error| ProducerError::from(error).into())
 }
 
+/// Parse a schema entry's relative spelling through the shared reference parser.
 fn schema_file_path(path: &VirtualPath) -> Option<VirtualPath> {
     if path.root_class() != crate::repository_state::RepositoryRootClass::Data {
         return None;
@@ -721,6 +789,8 @@ kind = "advisory"
     #[test]
     fn test_render_capture_closure_enumerates_registries_sources_and_target() {
         let config: JitConfig = toml::from_str(&CONFIG).unwrap();
+        // Selecting the single declared projection captures the four engine
+        // registries, its region target, and its registry-first kind source.
         let paths = render_capture_closure(
             &synthetic_layout(),
             &config,
@@ -741,8 +811,10 @@ kind = "advisory"
             paths.into_iter().collect::<std::collections::BTreeSet<_>>(),
             expected
         );
+        // An empty selection enumerates the same closure (one projection declared).
         let all = render_capture_closure(&synthetic_layout(), &config, &[], None).unwrap();
         assert!(all.contains(&VirtualPath::worktree("AGENTS.md").unwrap()));
+        // An unknown selected name is a defensive error.
         assert!(matches!(
             render_capture_closure(&synthetic_layout(), &config, &["nope".to_string()], None),
             Err(ProducerError::UnknownProjection(name)) if name == "nope"
@@ -787,7 +859,9 @@ kind = "advisory"
         ] {
             assert!(paths.contains(&expected), "closure missing {expected:?}");
         }
+        // The complete issues listing states the issue ids.
         assert_eq!(closure.listings, vec![VirtualPath::data("issues").unwrap()]);
+        // A referenced rule schema enters the closure when its request is supplied.
         let rules = crate::declarations::rules::RuleSet::schema_requests(
             "[[rules]]\nname = \"shape\"\n\
              assert = { json-schema = \"schemas/custom.json\" }\n",
@@ -803,6 +877,8 @@ kind = "advisory"
     #[test]
     fn test_render_capture_closure_adds_referenced_rule_schemas() {
         let config: JitConfig = toml::from_str(&CONFIG).unwrap();
+        // A rules.toml that references a json-schema pulls that schema into the
+        // closure, so the effective-rule parse reads image-projected bytes.
         let rules = crate::declarations::rules::RuleSet::schema_requests(
             "[[rules]]\nname = \"shape\"\n\
              assert = { json-schema = \"schemas/custom.json\" }\n",
@@ -828,6 +904,7 @@ kind = "advisory"
                 ),
             ])
             .build();
+        // Selecting the declared projection renders it (stale region → write).
         let in_scope: BTreeSet<String> = ["invariants".to_string()].into_iter().collect();
         let plan = derive_declared(
             &image,
@@ -841,6 +918,8 @@ kind = "advisory"
             !plan.delta().actions().is_empty(),
             "the selected projection must render"
         );
+        // A selection naming only an out-of-scope projection renders nothing, so a
+        // sibling projection's target is left untouched.
         let out_of_scope: BTreeSet<String> = ["absent".to_string()].into_iter().collect();
         let plan2 = derive_declared(
             &image,
@@ -902,6 +981,7 @@ kind = "advisory"
         )
     }
 
+    /// `config` assembled with the fixture invariant registry the images carry.
     fn config_decls(config: &str) -> JitConfig {
         crate::declarations::assemble_configuration(
             Some(config.as_bytes()),
@@ -1055,6 +1135,7 @@ kind = "advisory"
         assert_eq!(path, &VirtualPath::worktree("AGENTS.md").unwrap());
         let text = String::from_utf8(bytes.clone()).unwrap();
         assert!(text.contains(EXPECTED_ROWS.trim_end()));
+        // Byte-for-byte: prose outside the region is preserved.
         assert!(text.starts_with("# Doc\n\nintro\n\n"));
         assert!(text.ends_with("\n\ntrailing\n"));
         assert!(!text.contains("STALE"));
@@ -1065,6 +1146,7 @@ kind = "advisory"
         let cfg = config_decls(&CONFIG);
         let (g, r) = (gates(), rules());
         let decls = declarations(&cfg, &g, &r);
+        // First derive against a stale doc to obtain the exact fresh bytes.
         let stale = ImageBuilder::new()
             .files(&[
                 (".jit/config.toml", Some(CONFIG.as_str())),
@@ -1085,6 +1167,7 @@ kind = "advisory"
             panic!("expected write");
         };
         let fresh_text = String::from_utf8(bytes.clone()).unwrap();
+        // Re-derive against a doc that already holds the fresh bytes → no drift.
         let fresh = ImageBuilder::new()
             .files(&[
                 (".jit/config.toml", Some(CONFIG.as_str())),
@@ -1106,6 +1189,8 @@ kind = "advisory"
 
     #[test]
     fn test_derive_shared_target_composes_both_regions_deterministically() {
+        // Two region projections into ONE target compose deterministically.
+        // CONFIG already declares the `invariants` projection; append a second.
         let config = format!(
             "{}\n[projection.extra]\nkind = \"invariant\"\nmode = \"region\"\ntarget = \"AGENTS.md\"\nstyle = \"id-anchor\"\n",
             *CONFIG
@@ -1134,6 +1219,7 @@ kind = "advisory"
             TestIntent::RenderConfiguredProjections { selected: None },
         )
         .unwrap();
+        // Determinism: identical plan across runs.
         assert_eq!(plan_a.delta(), plan_b.delta());
         assert_eq!(plan_a.image(), plan_b.image());
         let RepositoryAction::WriteFile { bytes, .. } = &plan_a.delta().actions()[0] else {
@@ -1141,6 +1227,8 @@ kind = "advisory"
         };
         assert_eq!(plan_a.delta().actions().len(), 1, "one composed target");
         let text = String::from_utf8(bytes.clone()).unwrap();
+        // BOTH regions were replaced with the rendered rows; neither clobbered the
+        // other, and the unmanaged "middle" prose is preserved.
         assert!(!text.contains("OLD-A") && !text.contains("OLD-B"));
         assert!(text.contains("middle"));
         assert_eq!(text.matches("sample-invariant").count(), 2);
@@ -1166,6 +1254,8 @@ kind = "advisory"
             TestIntent::RenderConfiguredProjections { selected: None },
         )
         .unwrap();
+        // Comparing the expected plan against the same stale image reports the
+        // target as stale derived state.
         let drift = compare_materializations(&stale, &plan).unwrap();
         assert_eq!(drift.len(), 1);
         assert_eq!(drift[0].kind, MaterializationDriftKind::Stale);
@@ -1174,6 +1264,9 @@ kind = "advisory"
 
     #[test]
     fn test_repair_preserves_authored_bytes_outside_the_region() {
+        // Repair of a region projection splices ONLY the managed region; every
+        // authored byte outside the markers is preserved unconditionally (ownership
+        // matrix: configured region projection).
         let cfg = config_decls(&CONFIG);
         let (g, r) = (gates(), rules());
         let authored_prefix =
@@ -1199,6 +1292,8 @@ kind = "advisory"
             panic!("expected a repair write");
         };
         let repaired = String::from_utf8(bytes.clone()).unwrap();
+        // Authored prefix and suffix are byte-for-byte preserved; only the region
+        // interior was replaced with the derived rows.
         assert!(repaired.starts_with(authored_prefix));
         assert!(repaired.ends_with(authored_suffix));
         assert!(!repaired.contains("MANUALLY EDITED"));
@@ -1215,6 +1310,8 @@ kind = "advisory"
         out
     }
 
+    /// A coherent scaffolded ruleset (config and rules.toml agree) derives no
+    /// rules/schema action.
     #[test]
     fn test_derive_default_ruleset_coherent_scaffold_emits_no_action() {
         let config = ns_config(&["component", "team"]);
@@ -1250,6 +1347,9 @@ kind = "advisory"
         );
     }
 
+    /// A newly-declared unique namespace drifts the on-disk ruleset: derive adds
+    /// exactly the missing `namespace-unique-*` membership row (preserving authored
+    /// custom rows and comments) and rewrites the namespace-registry schema.
     #[test]
     fn test_derive_default_ruleset_adds_membership_and_schema_preserving_authored() {
         let config_full = ns_config(&["component", "team", "squad"]);
@@ -1257,6 +1357,7 @@ kind = "advisory"
         let jc_partial: JitConfig = toml::from_str(&config_partial).unwrap();
         let ns_partial = crate::config_manager::namespaces_from_config(&jc_partial);
         let scaffold = serialize_ruleset(&default_ruleset(&ns_partial)).unwrap();
+        // Authored content the repair must preserve unconditionally.
         let authored_rules = format!(
             "{}\n[[rules]]\nname = \"custom-shape\"\n# hand-authored comment\nseverity = \"warn\"\nassert = {{ require-section = {{ heading = \"Goals\" }} }}\n",
             scaffold.rules_toml
@@ -1305,6 +1406,8 @@ kind = "advisory"
                 && rules_write.contains("# hand-authored comment"),
             "authored custom rule and comment preserved:\n{rules_write}"
         );
+        // The namespace-registry schema (its enum of registered namespaces) drifts
+        // with the new namespace, so its target is rewritten too.
         assert!(
             plan.delta().actions().iter().any(|a| matches!(
                 a,
@@ -1318,6 +1421,8 @@ kind = "advisory"
 
     #[test]
     fn test_derive_default_schema_delete_requires_proven_ownership_not_filename() {
+        // A captured schemas/default-orphan.json referenced by NO rule is NOT
+        // deleted: filename convention alone never authorizes deletion.
         let config = ns_config(&["component", "team"]);
         let jc: JitConfig = toml::from_str(&config).unwrap();
         let ns = crate::config_manager::namespaces_from_config(&jc);
@@ -1327,6 +1432,7 @@ kind = "advisory"
             .iter()
             .map(|f| (format!(".jit/schemas/{}", f.name), f.content.clone()))
             .collect();
+        // An unreferenced, jit-named-looking stale schema.
         schema_paths.push((
             ".jit/schemas/default-orphan.json".to_string(),
             "{}".to_string(),
@@ -1360,6 +1466,8 @@ kind = "advisory"
 
     #[test]
     fn test_derive_default_schema_deletes_obsolete_target_under_proven_ownership() {
+        // A default-origin rule proves generation of schemas/default-obsolete.json,
+        // which is no longer an expected target: repair deletes exactly it.
         let config = ns_config(&["component", "team"]);
         let jc: JitConfig = toml::from_str(&config).unwrap();
         let ns = crate::config_manager::namespaces_from_config(&jc);
@@ -1409,6 +1517,11 @@ kind = "advisory"
         );
     }
 
+    /// Build an image whose rules.toml has a custom `namespace-registry` rule
+    /// (referencing schemas/custom-namespace.json) either before or after the
+    /// scaffolded default `namespace-registry` rule, then repair over it. Both a
+    /// custom-before-default and default-before-custom collision must be a typed
+    /// non-repairable ambiguity — never a DeleteFile of the custom schema.
     fn assert_duplicate_name_is_non_repairable(custom_first: bool) {
         let config = ns_config(&["component", "team"]);
         let jc: JitConfig = toml::from_str(&config).unwrap();
@@ -1425,6 +1538,7 @@ kind = "advisory"
             .iter()
             .map(|f| (format!(".jit/schemas/{}", f.name), f.content.clone()))
             .collect();
+        // The authored custom schema the buggy classifier would have deleted.
         schema_paths.push((
             ".jit/schemas/custom-namespace.json".to_string(),
             "{\"type\":\"object\"}".to_string(),
@@ -1453,6 +1567,10 @@ kind = "advisory"
 
     #[test]
     fn test_obsolete_schema_shared_with_custom_rule_is_not_deleted() {
+        // schemas/default-shared.json is referenced by BOTH a default-origin rule
+        // and a custom rule. Even though a default reference "proves generation",
+        // the shared reference is not exclusively default-owned, so deleting it
+        // would break the custom rule — it must be preserved.
         let config = ns_config(&["component", "team"]);
         let jc: JitConfig = toml::from_str(&config).unwrap();
         let ns = crate::config_manager::namespaces_from_config(&jc);
@@ -1510,6 +1628,9 @@ kind = "advisory"
 
     #[test]
     fn test_repair_ambiguous_markers_are_non_repairable_not_whole_file_rewrite() {
+        // A region-projection target carrying DUPLICATE begin markers has ambiguous
+        // ownership: repair fails before publication rather than serializing a
+        // whole-file fallback (ownership matrix: ambiguous ownership is non-repairable).
         let cfg = config_decls(&CONFIG);
         let (g, r) = (gates(), rules());
         let ambiguous = "# Doc\n\n<!-- jit:invariants:begin -->\nA\n<!-- jit:invariants:begin -->\nB\n<!-- jit:invariants:end -->\n";
@@ -1532,6 +1653,9 @@ kind = "advisory"
         );
     }
 
+    /// A config declaring both namespaces and a region projection, so a fixture can
+    /// drift both the default-ruleset family (a missing namespace-unique row) and
+    /// the configured-projection family (a stale region) in one image.
     fn ns_and_projection_config(namespaces: &[&str]) -> String {
         let mut out = format!(
             "[project]\nname = \"repair-target-paths-test\"\n\n{}\n\
@@ -1608,6 +1732,11 @@ kind = "advisory"
         }
     }
 
+    /// Full-drift coverage: every family `repair_target_paths` enumerates (default
+    /// ruleset and configured projection) is seeded stale in one image, so `derive_repair` emits a write for every
+    /// member. The delta's write/set-mode target set must then equal
+    /// `repair_target_paths(...)` exactly — not merely a subset (REQ-02's
+    /// authority direction), but the complete space with nothing left over.
     #[test]
     fn test_repair_full_drift_write_and_set_mode_targets_equal_repair_target_paths() {
         const RULE_ASSERTION: &str =
@@ -1643,6 +1772,7 @@ kind = "advisory"
             })
             .collect();
 
+        // Configured-projection family: a stale region interior.
         let stale_agents = agents_with_region("invariants", "STALE");
 
         let mut files: Vec<(&str, Option<&str>)> = vec![
@@ -1686,6 +1816,9 @@ kind = "advisory"
             actual, expected,
             "the full-drift write/set-mode target set must equal repair_target_paths exactly"
         );
+        // Not a degenerate empty comparison: every family the fixture drifted is
+        // represented (default-ruleset rules.toml and its baked schemas, and the
+        // configured-projection region).
         for path in [
             VirtualPath::data("rules.toml").unwrap(),
             VirtualPath::worktree("AGENTS.md").unwrap(),
@@ -1698,10 +1831,16 @@ kind = "advisory"
         }
     }
 
+    // -----------------------------------------------------------------------
+    // The data root's ignore file
+    // -----------------------------------------------------------------------
+    /// The scratch-directory entry the composed region carries, spelled as the
+    /// ignore file's own directory addresses it.
     fn scratch_entry() -> String {
         format!("/{RECORD_SCRATCH_DIR}/")
     }
 
+    /// The bytes `plan` publishes at `path`, or `None` when it writes nothing there.
     fn written(plan: &MaterializationPlan, path: &VirtualPath) -> Option<String> {
         plan.delta()
             .actions()
@@ -1714,6 +1853,8 @@ kind = "advisory"
             })
     }
 
+    /// A repository whose ignore file holds `ignore` (absent when `None`), with
+    /// no `rules.toml` so the default-rule family contributes nothing.
     fn image_with_ignore(ignore: Option<&str>) -> RepositoryImage {
         let agents = agents_with_region("invariants", EXPECTED_ROWS.trim_end());
         ImageBuilder::new()
@@ -1737,6 +1878,7 @@ kind = "advisory"
         )
     }
 
+    /// Initialization publishes the canonical ignore region.
     #[test]
     fn test_initialization_publishes_the_rendered_data_root_ignore_file() {
         let scaffold = InitializationScaffold::render(
@@ -1808,6 +1950,8 @@ kind = "advisory"
         );
     }
 
+    /// REQ-01 (repair half) and REQ-02: repair of a data root lacking the file
+    /// produces it, and a second repair over the produced content acts again.
     #[test]
     fn test_repair_produces_an_absent_data_root_ignore_file_and_then_derives_no_action() {
         let composed = written(
@@ -1830,10 +1974,13 @@ kind = "advisory"
         );
     }
 
+    /// The run-record directory entry, spelled as the ignore file's own
+    /// directory addresses it.
     fn gate_runs_entry() -> String {
         format!("/{}/", VirtualPath::GATE_RUNS.relative().as_str())
     }
 
+    /// The lines inside the engine-owned region of `ignore`.
     fn engine_region_lines(ignore: &str) -> Vec<&str> {
         ignore
             .lines()
@@ -1843,6 +1990,7 @@ kind = "advisory"
             .collect()
     }
 
+    /// `CONFIG` declaring its gate run records `residence`.
     fn config_with_gate_runs(residence: crate::config::RecordResidence) -> String {
         format!(
             "{}\n[storage]\ngate_run_records = \"{residence}\"\n",
@@ -1882,6 +2030,8 @@ kind = "advisory"
         );
     }
 
+    /// REQ-03: an ignore file carrying authored lines keeps every one of them,
+    /// and the engine's own entry joins them in its delimited region.
     #[test]
     fn test_repair_keeps_authored_lines_beside_the_engine_region_of_the_ignore_file() {
         let authored = "# authored by hand\nlocal-notes/\n";
@@ -1901,6 +2051,9 @@ kind = "advisory"
         );
     }
 
+    /// REQ-03 (ownership proof): a file whose engine region carries only one of
+    /// its two delimiters is a boundary the engine cannot prove, so the whole
+    /// derivation fails before any action is composed.
     #[test]
     fn test_repair_refuses_an_ignore_file_whose_engine_region_boundary_is_unprovable() {
         let composed = written(
@@ -1926,6 +2079,9 @@ kind = "advisory"
         );
     }
 
+    /// The composer emits nothing when its target sits outside the captured
+    /// closure, which is how a producer in this family stays ownership-safe: a
+    /// path the image never captured is not an owned materialization.
     #[test]
     fn test_data_root_ignore_is_not_composed_when_its_target_is_outside_the_capture_closure() {
         let agents = agents_with_region("invariants", EXPECTED_ROWS.trim_end());
@@ -1945,6 +2101,9 @@ kind = "advisory"
         );
     }
 
+    /// REQ-04: the adopter's own root ignore file is neither read nor written —
+    /// it is absent from the capture closure repair reads and from every path
+    /// initialization captures or publishes.
     #[test]
     fn test_the_worktree_root_ignore_file_is_neither_captured_nor_written() {
         let worktree_ignore = VirtualPath::worktree(".gitignore").unwrap();

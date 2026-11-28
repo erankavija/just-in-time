@@ -1,4 +1,22 @@
 //! Generic documentation-projection command (`jit project render`).
+//!
+//! One command renders every declared `[projection.<name>]` (or a single named
+//! one) into its configured documentation target. It is a thin boundary: it opens
+//! a [`RepositoryStateStore`](crate::storage::RepositoryStateStore)
+//! session, captures the closed image the render reads from, delegates ALL body
+//! rendering and target composition to the pure
+//! [`repository_state`](crate::repository_state) producers, and owns no CLI
+//! parsing or output formatting (the layer boundary in AGENTS.md "Separation of
+//! Concerns"). The target path, mode, style, and delimiters come ONLY from config.
+//!
+//! The render captures one bounded round (the engine registries, then the
+//! selected projections' sources and targets and the schema files the
+//! effective rules reference) and reads only that image-projected content. Every
+//! typed failure (unknown kind, missing source, missing target, absent markers)
+//! surfaces from the canonical derivation BEFORE the exact delta is applied, so a
+//! failing render leaves every target byte-identical (`@/inv/atomic-writes`) and
+//! keeps the validation exit code. The delta is scoped to the selected projections
+//! (declaration scope), so a single-name render leaves sibling targets untouched.
 
 use super::*;
 use crate::config::{JitConfig, ProjectionMode, ProjectionStyle};
@@ -21,6 +39,7 @@ pub struct ProjectionRenderReport {
     pub count: usize,
 }
 
+/// Collection key of [`ProjectRenderResult`].
 pub enum ProjectionsKey {}
 
 impl CollectionKey for ProjectionsKey {
@@ -61,6 +80,7 @@ fn project_repository_state_error(
     }
 }
 
+/// Select projection names from the configuration captured for this attempt.
 fn selected_projection_names(config: &JitConfig, name: Option<&str>) -> Result<Vec<String>> {
     let registry = config.projection.as_ref();
     match name {
@@ -81,9 +101,6 @@ fn selected_projection_names(config: &JitConfig, name: Option<&str>) -> Result<V
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     /// Render every declared projection, or the single `name`d one, into its
     /// configured documentation target through one mutation session.
-    ///
-    /// The delta is scoped to the selected projections
-    /// (declaration scope), so a single-name render leaves sibling targets untouched.
     ///
     /// With `name = Some(n)` an unknown projection name is an error, and with
     /// `name = None` every declared projection is rendered in name order (an absent
@@ -120,6 +137,8 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             ])
         };
 
+        // One bounded capture round: the engine registries, then the closure
+        // their declarations enumerate.
         let context = super::production_mutation_context();
         with_mutation_session(self.exec.storage(), &layout, "project render", |session| {
             let mut spec = CaptureSpec::new(registries()?, budget)?;
@@ -152,6 +171,9 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             let config = declarations.config();
             let selected_names = selected_projection_names(config, name)?;
 
+            // Derive the exact delta over the same image and apply it. The delta
+            // is scoped to the selected projections (declaration scope), so a
+            // single-name render leaves sibling targets untouched.
             let selected_set: BTreeSet<String> = selected_names.iter().cloned().collect();
             let plan = derive_materialization(
                 &image,
@@ -161,6 +183,8 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
                     selected: Some(selected_set),
                 },
             )
+            // Keep projection and managed-region failures typed so the command
+            // preserves their validation exit-code mapping.
             .map_err(project_repository_state_error)?;
 
             let registry = config.projection.as_ref();
