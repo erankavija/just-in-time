@@ -636,8 +636,6 @@ mod tests {
     use std::path::PathBuf;
     use uuid::Uuid;
 
-    /// Absolute path of the committed reference, resolved from the crate root so
-    /// the test is independent of the process working directory.
     fn reference_path() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
