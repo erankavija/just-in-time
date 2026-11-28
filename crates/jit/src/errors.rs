@@ -1,11 +1,4 @@
 //! Actionable error formatting for improved user experience.
-//!
-//! This module provides utilities for creating error messages with:
-//! - Clear error description
-//! - Possible causes (diagnostics)
-//! - Remediation steps (actionable fixes)
-//!
-//! Designed to help users understand what went wrong and how to fix it.
 
 use crate::domain::identity::GateKey;
 use std::fmt;
@@ -14,10 +7,6 @@ use crate::declarations::GateMode;
 use crate::domain::identity::IssueId;
 use crate::domain::{GateStatus, Issue, State};
 
-/// An error with diagnostic context and remediation steps.
-///
-/// This struct wraps an error message with additional context to help users
-/// diagnose and fix the problem.
 #[derive(Debug, Clone)]
 pub struct ActionableError {
     error: String,
@@ -44,8 +33,6 @@ impl ActionableError {
         self
     }
 
-    /// Convert to a formatted error message suitable for display.
-    ///
     /// Renders the error text verbatim, with no "Error: " prefix: the single
     /// prefix is added exactly once, by the top-level CLI printer
     /// (`main::main`), so wrapping this in another error type (as
@@ -152,8 +139,6 @@ impl InvalidLabelPatternError {
     }
 }
 
-/// A generic "resource not found" failure carrying its user-facing message.
-///
 /// This is the shared typed carrier for the long tail of lookup failures that do
 /// not warrant a bespoke type (document references, gate keys, git paths,
 /// the `jit-server` binary, …). The structured storage resources keep
@@ -198,8 +183,6 @@ impl ItemNotFoundError {
     }
 }
 
-/// A generic "resource already exists" failure carrying its user-facing message.
-///
 /// Shared typed carrier for already-exists conditions, e.g. a snapshot output
 /// path that is already occupied. Carries the message verbatim; the CLI downcasts
 /// to it to classify the failure as an already-exists condition (exit code `6`).
@@ -453,7 +436,6 @@ pub struct RequiresGitError {
 }
 
 impl RequiresGitError {
-    /// Tailor remediation to a missing repository or an unborn branch.
     pub fn new(gap: GitRequirementGap) -> Self {
         let base = ActionableError::new("This command requires a git repository");
         let actionable = match gap {
@@ -536,8 +518,6 @@ impl DependencyBatchRejectedError {
     }
 }
 
-/// A state-transition failure with structured blocker details.
-///
 /// Command logic uses this error to report why an issue cannot move to the
 /// requested lifecycle state without embedding CLI or JSON rendering in the
 /// command layer. Human-readable formatting is provided through `Display`, while
@@ -574,7 +554,7 @@ pub(crate) enum TransitionBlocker {
     },
     /// An enforcing graph rule (`enforce = true`, severity error) produced a
     /// finding attributed to this issue in its target state, blocking the
-    /// transition (CC-2). Carries the rule name and the rule's finding message.
+    /// transition (CC-2).
     GraphRule {
         rule: String,
         message: String,
@@ -767,8 +747,6 @@ impl TransitionBlockedError {
             _ => format!("jit graph deps {}", self.issue_id),
         };
 
-        // When the transition is blocked by an unmet (or missing)
-        // dependency, surface how to assign the issue without starting work.
         // This is the actionable answer to a failed `jit issue claim`.
         let assign_hint = self.is_dependency_blocked().then(|| {
             format!(
@@ -789,7 +767,6 @@ impl TransitionBlockedError {
                     )]
                 }
                 TransitionBlocker::Gate { gate_key, mode, .. } => {
-                    // Name the required attested form for manual gates
                     // (jit:1d59070d REQ-03).
                     let evaluate_hint = match mode {
                         GateMode::Manual => format!(
@@ -826,8 +803,6 @@ impl TransitionBlockedError {
             .collect()
     }
 
-    /// True when any blocker is an unmet or missing dependency.
-    ///
     /// Used to gate the "assign without starting work" remediation so it only
     /// appears for the dependency-blocked (claim-blocked) case, not for gate or
     /// graph-rule failures.
@@ -1128,6 +1103,8 @@ mod tests {
             .any(|cmd| cmd == &format!("jit gate evaluate {id} code-review --by <attestor>")));
     }
 
+    /// The auto-gate counterpart: no `--by` in the remediation, since the
+    /// checker supplies the verdict.
     #[test]
     fn test_gate_block_remediation_omits_by_for_auto_gate() {
         let id = crate::test_utils::issue_id(0x1234_4234_8234_1234_5678_9abc_1234_5678);
