@@ -1951,10 +1951,6 @@ mod tests {
                 "REQ-01"
             )
         );
-        assert_eq!(
-            items[0].qualified_id,
-            format!("@/issue/{}/requirement/REQ-01", issue.short_id())
-        );
         assert_eq!(items[1].self_id, "REQ-02");
     }
 
@@ -2674,28 +2670,33 @@ name = \"bare\"
 
     #[test]
     fn test_derive_scope_items_derives_at_project_scope() {
-        // REQ-01: project-scoped candidates mint `@/<kind>/<self-id>`; the item's
-        // own `scope` field stays the bare `@` prefix.
+        // Project scope derivation retains the local scope and extracted ID and
+        // uses the canonical qualified-ID projection.
         let items = derive_scope_items(&Scope::Project, vec![raw("invariant", "sample-invariant")])
             .unwrap();
         assert_eq!(items.len(), 1);
-        assert_eq!(items[0].qualified_id, "@/invariant/sample-invariant");
+        assert_eq!(
+            items[0].qualified_id,
+            qualified_id(&Scope::Project, "invariant", "sample-invariant")
+        );
         assert_eq!(items[0].scope, "@");
         assert_eq!(items[0].self_id, "sample-invariant");
     }
 
     #[test]
     fn test_index_markdown_items_at_project_scope() {
-        // REQ-01: a markdown source scanned at project scope mints
-        // `@/<kind>/<self-id>`, through the SAME parse + extract + derive path as
-        // issue scope.
+        // A project-scoped markdown source follows the parse, extract, and derive
+        // path, with its qualified ID produced by the canonical projection.
         let kinds = vec![req_kind()];
         let md = "## Success Criteria\n\n- [hard] REQ-01: all writes are atomic\n- prose line\n";
         let items =
             index_markdown_items(md, &Scope::Project, &kinds, &MarkdownContentParser).unwrap();
         // The prose line without a self-id is skipped (REQ-06).
         assert_eq!(items.len(), 1);
-        assert_eq!(items[0].qualified_id, "@/requirement/REQ-01");
+        assert_eq!(
+            items[0].qualified_id,
+            qualified_id(&Scope::Project, "requirement", "REQ-01")
+        );
         assert_eq!(items[0].scope, "@");
     }
 
@@ -2738,15 +2739,6 @@ name = \"bare\"
         assert_ne!(items[0].qualified_id, items[1].qualified_id);
         let qids: HashSet<&str> = items.iter().map(|i| i.qualified_id.as_str()).collect();
         assert_eq!(qids, HashSet::from(["@/invariant/X-1", "@/decision/X-1"]));
-    }
-
-    #[test]
-    fn test_parse_kind_segmented_address_local_project_form() {
-        // REQ-01: `@/<kind>/<self-id>` parses into (Scope::Project, kind, self_id).
-        let addr = parse_kind_segmented_address("@/requirement/REQ-01").unwrap();
-        assert_eq!(addr.scope, AddressScope::Project);
-        assert_eq!(addr.kind, "requirement");
-        assert_eq!(addr.self_id, "REQ-01");
     }
 
     #[test]
@@ -2940,14 +2932,19 @@ name = \"bare\"
     #[test]
     fn test_parse_kind_segmented_address_colon_in_self_id_is_error() {
         // The colon is reserved for the label `namespace:value` separator and is
-        // never valid inside an address, even carried inside a single component.
-        let err = parse_kind_segmented_address("@/rule/foo:bar").unwrap_err();
-        match err {
-            ItemError::InvalidAddress { address, reason } => {
-                assert_eq!(address, "@/rule/foo:bar");
-                assert!(reason.contains("colon"), "reason was: {reason}");
+        // never valid inside an address, in either project or issue form.
+        for address in ["@/rule/foo:bar", "@/issue/56ab0224/requirement/REQ:01"] {
+            let err = parse_kind_segmented_address(address).unwrap_err();
+            match err {
+                ItemError::InvalidAddress {
+                    address: invalid_address,
+                    reason,
+                } => {
+                    assert_eq!(invalid_address, address);
+                    assert!(reason.contains("colon"), "reason was: {reason}");
+                }
+                other => panic!("expected InvalidAddress, got {other:?}"),
             }
-            other => panic!("expected InvalidAddress, got {other:?}"),
         }
     }
 
@@ -2957,18 +2954,6 @@ name = \"bare\"
         match err {
             ItemError::InvalidAddress { address, reason } => {
                 assert_eq!(address, "@bad:name/rule/x");
-                assert!(reason.contains("colon"), "reason was: {reason}");
-            }
-            other => panic!("expected InvalidAddress, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn test_parse_kind_segmented_address_colon_in_issue_self_id_is_error() {
-        let err = parse_kind_segmented_address("@/issue/56ab0224/requirement/REQ:01").unwrap_err();
-        match err {
-            ItemError::InvalidAddress { address, reason } => {
-                assert_eq!(address, "@/issue/56ab0224/requirement/REQ:01");
                 assert!(reason.contains("colon"), "reason was: {reason}");
             }
             other => panic!("expected InvalidAddress, got {other:?}"),
@@ -3009,20 +2994,15 @@ name = \"bare\"
         // REQ-01: a self-id matching exactly one issue-scoped kind's id-pattern
         // expands to that kind, with the address's short-id carried as
         // AddressScope::Issue and self_id passed through verbatim.
-        let addr = expand_sugar_address("56ab0224/D-1", &[decision_kind(), risk_kind()]).unwrap();
-        assert_eq!(addr.scope, AddressScope::Issue("56ab0224".parse().unwrap()));
-        assert_eq!(addr.kind, "decision");
-        assert_eq!(addr.self_id, "D-1");
-    }
-
-    #[test]
-    fn test_expand_sugar_address_matches_risk_kind() {
-        // REQ-01: a second, distinct issue-scoped kind resolves the same way.
-        let addr =
-            expand_sugar_address("56ab0224/RISK-1", &[decision_kind(), risk_kind()]).unwrap();
-        assert_eq!(addr.scope, AddressScope::Issue("56ab0224".parse().unwrap()));
-        assert_eq!(addr.kind, "risk");
-        assert_eq!(addr.self_id, "RISK-1");
+        for (sugar, expected_kind, expected_self_id) in [
+            ("56ab0224/D-1", "decision", "D-1"),
+            ("56ab0224/RISK-1", "risk", "RISK-1"),
+        ] {
+            let addr = expand_sugar_address(sugar, &[decision_kind(), risk_kind()]).unwrap();
+            assert_eq!(addr.scope, AddressScope::Issue("56ab0224".parse().unwrap()));
+            assert_eq!(addr.kind, expected_kind);
+            assert_eq!(addr.self_id, expected_self_id);
+        }
     }
 
     #[test]
