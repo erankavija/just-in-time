@@ -109,7 +109,7 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> WorktreeOps<'_, S> {
-    /// Resolved roots and, when available, checkout metadata with relocation warnings.
+    /// Includes relocation warnings from checkout identity resolution.
     pub fn info(&self) -> Result<(WorktreeInfo, Vec<StorageWarning>)> {
         let paths = self.exec.require_worktree_paths()?;
         let head = match paths.write_checkout() {
@@ -397,12 +397,8 @@ mod tests {
         use std::collections::BTreeMap;
         use std::path::{Path, PathBuf};
 
-        /// Two checkouts of one repository, the second linked to the first.
-        ///
-        /// Answers the temporary directory holding both (kept alive by the
-        /// caller) and the linked checkout's authority. Path arithmetic over the
-        /// selected root is what decides primary-vs-linked identity, so this
-        /// fixture needs no git process.
+        /// Path arithmetic over the selected root decides primary-vs-linked
+        /// identity, so this fixture needs no git process.
         fn linked_checkout_paths() -> (tempfile::TempDir, WorktreePaths) {
             let temp = tempfile::TempDir::new().expect("create a temporary directory");
             let primary = temp.path().join("main");
@@ -415,7 +411,6 @@ mod tests {
             (temp, paths)
         }
 
-        /// Write `issue` at its canonical path in the selected layout.
         fn seed_issue(layout: &crate::repository_state::RepositoryLayout, issue: &Issue) {
             let path = layout
                 .resolve(&crate::repository_state::VirtualPath::issue_record(
@@ -486,8 +481,6 @@ mod tests {
                 .collect()
         }
 
-        /// Seed the two stores so each finding class is present, answering the
-        /// local-only issue, the reference-only issue, and the conflicting event.
         fn seed_divergent_stores(
             paths: &WorktreePaths,
             reference_root: &Path,

@@ -14,17 +14,11 @@ use crate::domain::{GateRunResult, GateRunStatus};
     "Gate '{gate_key}' failed for issue {issue_id}. Checker status: {status}, exit code: {exit_code:?}. Inspect details with: jit gate status {issue_id} {gate_key} (add --all for run history, --findings for structured findings)"
 )]
 pub struct GatePassFailed {
-    /// Issue whose gate was checked.
     pub issue_id: IssueId,
-    /// Gate key that failed.
     pub gate_key: GateKey,
-    /// Raw checker status.
     pub status: GateRunStatus,
-    /// Checker process exit code, when available.
     pub exit_code: Option<i32>,
-    /// Full checker result persisted under `.jit/gate-runs/`.
     pub result: GateRunResult,
-    /// Warnings gathered before running the checker.
     pub warnings: Vec<String>,
 }
 
@@ -37,9 +31,7 @@ pub struct GatePassFailed {
 #[derive(Debug, thiserror::Error)]
 #[error("Gate '{gate_key}' is not required for issue {issue_id}")]
 pub struct GateNotRequiredError {
-    /// Issue that was targeted.
     pub issue_id: IssueId,
-    /// Gate key that is not in the issue's required set.
     pub gate_key: GateKey,
 }
 
@@ -50,14 +42,11 @@ pub struct GateNotRequiredError {
 /// canonical argument order.
 #[derive(Debug)]
 pub struct GateStatusArgumentsTransposedError {
-    /// The issue, as written in the gate position.
     pub issue: String,
-    /// The gate key, as written in the issue position.
     pub gate_key: String,
 }
 
 impl GateStatusArgumentsTransposedError {
-    /// The invocation with the arguments in canonical order.
     pub fn canonical_command(&self) -> String {
         format!("jit gate status {} {}", self.issue, self.gate_key)
     }
@@ -77,50 +66,39 @@ impl std::fmt::Display for GateStatusArgumentsTransposedError {
 
 impl std::error::Error for GateStatusArgumentsTransposedError {}
 
-/// Error returned when `jit gate evaluate`/`pass` targets a MANUAL gate with no
-/// `--by` attestor.
+/// Error returned when `jit gate evaluate`/`pass` targets a manual gate without
+/// a `--by` attestor.
 ///
-/// A manual gate has no checker to run, so its "evaluation" is a human
-/// attestation — recording it without saying who attested is indistinguishable
-/// from a silent, unverified pass (the exact failure mode this type closes:
-/// jit:1d59070d). This is an argument/usage error (exit code `2`), raised
-/// before any write happens. Automated gates are
-/// unaffected — their verdict comes from the checker, not `--by`.
+/// A manual gate has no checker; recording an attestation without an actor is
+/// an unverified pass (`jit:1d59070d`). This usage error (exit code `2`) occurs
+/// before writes. Automated gates take their verdicts from the checker.
 #[derive(Debug, thiserror::Error)]
 #[error(
     "Gate '{gate_key}' is manual and requires an attestor. Record the pass with: jit gate evaluate {issue_id} {gate_key} --by <attestor>"
 )]
 pub struct ManualGateAttestationRequiredError {
-    /// Issue whose gate was targeted.
     pub issue_id: IssueId,
-    /// Manual gate key that was targeted without `--by`.
     pub gate_key: GateKey,
 }
 
-/// Outcome of a successful [`pass_gate`](GateOps::pass_gate) call.
-///
-/// Carries any warnings gathered along the way (e.g. lease warnings).
 #[derive(Debug, Clone)]
 pub struct GatePassOutcome {
-    /// Warnings gathered while passing the gate (e.g. lease warnings).
     pub warnings: Vec<String>,
 }
 
-/// Result of adding multiple gates
 #[derive(Debug, Serialize)]
 pub struct GateAddResult {
     pub added: Vec<GateKey>,
     pub already_exist: Vec<GateKey>,
 }
 
-/// Result of removing multiple gates
 #[derive(Debug, Serialize)]
 pub struct GateRemoveResult {
     pub removed: Vec<GateKey>,
     pub not_found: Vec<GateKey>,
 }
 
-/// Quality-gate operations of a [`CommandExecutor`].
+/// Gate mutations preserve lease warnings in their results.
 pub struct GateOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
@@ -132,9 +110,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> GateOps<'_, S> {
-    /// Add a single gate to an issue.
-    ///
-    /// Returns warnings (e.g., lease warnings) if any.
     pub fn add_gate(&self, issue_id: &IssueId, gate_key: &GateKey) -> Result<Vec<String>>
     where
         S: crate::storage::RepositoryStateStore,
@@ -143,9 +118,7 @@ impl<S: IssueStore> GateOps<'_, S> {
             .map(|(_, warnings)| warnings)
     }
 
-    /// Add multiple gates to an issue atomically.
-    ///
-    /// Returns (result, warnings) where warnings contains lease warnings if any.
+    /// Publish all additions atomically.
     pub fn add_gates(
         &self,
         issue_id: &IssueId,
@@ -184,9 +157,6 @@ impl<S: IssueStore> GateOps<'_, S> {
         ))
     }
 
-    /// Remove multiple gates from an issue.
-    ///
-    /// Returns (result, warnings) where warnings contains lease warnings if any.
     pub fn remove_gates(
         &self,
         issue_id: &IssueId,
@@ -224,8 +194,6 @@ impl<S: IssueStore> GateOps<'_, S> {
     ///
     /// A [`TransitionBlockedError`](crate::errors::TransitionBlockedError)
     /// when a rule blocks the completion; the pass stays recorded.
-    ///
-    /// Returns a [`GatePassOutcome`] carrying any warnings (e.g. lease warnings).
     pub fn pass_gate(
         &self,
         issue_id: &IssueId,
@@ -259,7 +227,6 @@ impl<S: IssueStore> GateOps<'_, S> {
         S: crate::storage::RepositoryStateStore,
     {
         self.checker_repo_root()?;
-        // Validate the actor through the one `Assignee` path before it is stored
         let by = by
             .map(|s| s.parse::<crate::domain::Assignee>())
             .transpose()?;
@@ -282,9 +249,6 @@ impl<S: IssueStore> GateOps<'_, S> {
             .ok_or_else(|| crate::storage::GateNotFoundError::single(gate_key))?;
 
         if gate.mode == GateMode::Auto {
-            // Smart behavior: auto-run the checker. `force` is the explicit
-            // re-run request, so it also refuses a verdict recorded by an
-            // earlier run over the same declared inputs.
             let source = if force {
                 crate::commands::VerdictSource::Execute
             } else {
@@ -326,9 +290,6 @@ impl<S: IssueStore> GateOps<'_, S> {
         Ok(GatePassOutcome { warnings })
     }
 
-    /// Mark a gate as failed.
-    ///
-    /// Returns warnings (e.g., lease warnings) if any.
     pub fn fail_gate(
         &self,
         issue_id: &IssueId,
@@ -404,9 +365,7 @@ impl<S: IssueStore> GateOps<'_, S> {
                 .is_ok_and(|prefix| self.exec.storage.resolve_issue_id(&prefix).is_ok())
     }
 
-    /// List all gate run results for an issue, optionally filtered by gate key.
-    ///
-    /// Results are sorted newest-first by `started_at`.
+    /// Return gate runs newest-first by `started_at`.
     pub fn list_gate_runs(
         &self,
         issue_id: &IssueId,
@@ -423,7 +382,6 @@ impl<S: IssueStore> GateOps<'_, S> {
         Ok(runs)
     }
 
-    /// Load a single gate run result belonging to the issue.
     pub fn get_gate_run_result(
         &self,
         issue_id: &IssueId,
@@ -652,9 +610,6 @@ mod tests {
         );
     }
 
-    /// Pass the only manual gate of a `Gated` issue, optionally blocking a
-    /// `Backlog` dependent; returns the session opens the pass took, the
-    /// issue's state, and the dependent's state.
     fn pass_last_gate_of_gated_issue(with_dependent: bool) -> (usize, State, Option<State>) {
         use crate::commands::test_helpers::{memory_executor, SessionOpenCounter};
 
@@ -768,10 +723,7 @@ mod tests {
         );
     }
 
-    /// REQ-03 (jit:1d59070d): a bare pass_gate on a manual gate — no `by` —
-    /// must not silently record a pass. A manual gate has no checker to run,
-    /// so evaluating it without an attestor is indistinguishable from an
-    /// unverified pass.
+    /// REQ-03 (jit:1d59070d).
     #[test]
     fn test_manual_pass_of_manual_gate_without_by_fails() {
         let executor = setup();
@@ -808,9 +760,6 @@ mod tests {
         );
     }
 
-    /// Interrupt the mutation session once, at the selected moment, then let
-    /// every later moment through. Shared by every gate-command durability
-    /// test in this module, whatever repository state the command publishes.
     #[derive(Default)]
     struct OneFailure(std::sync::Mutex<Option<crate::storage::MutationPoint>>);
 
@@ -825,10 +774,7 @@ mod tests {
         }
     }
 
-    /// REQ-05 (jit:7ca9a0dd): the manual attestation branch of gate evaluation
-    /// publishes the attested gate status and its event as one plan through the
-    /// same capture/apply path the automated branch uses, so a persistence
-    /// failure reaches the caller as an error rather than a reported pass.
+    /// REQ-05 (jit:7ca9a0dd).
     #[test]
     fn test_pass_gate_manual_attestation_surfaces_persistence_failure() {
         use crate::storage::RepositoryStateStore;
@@ -843,8 +789,6 @@ mod tests {
             .add_gate(&issue_id, &"manual-gate".parse().unwrap())
             .unwrap();
 
-        // The attestation's own publication is the first this view sees: the
-        // fixture above was seeded through the clean storage.
         let failures = std::sync::Arc::new(OneFailure(std::sync::Mutex::new(Some(
             crate::storage::MutationPoint::BeforeCommitCheck,
         ))));
