@@ -691,6 +691,16 @@ impl ItemKind {
         &self.markers
     }
 
+    /// The link-label namespaces that reference this kind by qualified id.
+    /// Whether `candidate` is a whole self-id of this kind: its id pattern
+    /// matches all of it.
+    pub fn is_self_id(&self, candidate: &str) -> bool {
+        self.id_pattern
+            .regex()
+            .find(candidate)
+            .is_some_and(|found| found.start() == 0 && found.end() == candidate.len())
+    }
+
     pub fn link_namespaces(&self) -> &[String] {
         &self.link_namespaces
     }

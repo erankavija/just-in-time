@@ -1337,11 +1337,185 @@ fn commit_info_from_git(commit: crate::storage::git::FileHistoryCommit) -> Commi
     }
 }
 
+/// The repository facts [`crate::document::LinkContext`] reads, over issues a
+/// caller already captured: the declared kinds, issue prefixes, and the
+/// documents each issue owns or references.
+pub struct RepositoryLinks<'a> {
+    kinds: Vec<crate::domain::item::ItemKind>,
+    issues: &'a [crate::domain::Issue],
+    index: crate::domain::queries::IdIndex,
+    directories: std::collections::HashMap<String, IssueId>,
+    referenced: std::collections::HashMap<&'a str, Vec<IssueId>>,
+}
+
+impl crate::document::LinkContext for RepositoryLinks<'_> {
+    fn kinds(&self) -> &[crate::domain::item::ItemKind] {
+        &self.kinds
+    }
+
+    fn issue(&self, prefix: &crate::domain::identity::IssueIdPrefix) -> Option<IssueId> {
+        match self.index.named(self.issues, prefix).as_slice() {
+            [only] => Some(only.id.clone()),
+            _ => None,
+        }
+    }
+
+    fn owners(&self, path: &str) -> Vec<IssueId> {
+        let owning = std::iter::successors(Some(path), |current| {
+            current.rsplit_once('/').map(|(parent, _)| parent)
+        })
+        .skip(1)
+        .filter_map(|directory| self.directories.get(directory));
+        self.referenced
+            .get(path)
+            .into_iter()
+            .flatten()
+            .chain(owning)
+            .cloned()
+            .collect()
+    }
+}
+
+impl<'a> RepositoryLinks<'a> {
+    /// The issues whose link labels in one of `kind`'s link namespaces name
+    /// `address`, in short-id order, each with the namespaces it links through.
+    pub fn linking(
+        &self,
+        kind: &str,
+        address: &str,
+    ) -> Vec<(&'a crate::domain::Issue, Vec<String>)> {
+        use crate::document::{resolve_label, LinkDestination};
+        let Some(kind) = self.kinds.iter().find(|declared| declared.name() == kind) else {
+            return Vec::new();
+        };
+        let named = LinkDestination::Item {
+            address: address.to_string(),
+        };
+        let mut linking: Vec<_> = self
+            .issues
+            .iter()
+            .filter_map(|issue| {
+                let mut via: Vec<String> = issue
+                    .labels
+                    .iter()
+                    .filter(|label| {
+                        label.split_once(':').is_some_and(|(namespace, _)| {
+                            kind.link_namespaces().iter().any(|ns| ns == namespace)
+                        }) && resolve_label(label, self).as_ref() == Some(&named)
+                    })
+                    .filter_map(|label| label.split_once(':').map(|(ns, _)| ns.to_string()))
+                    .collect();
+                via.dedup();
+                (!via.is_empty()).then_some((issue, via))
+            })
+            .collect();
+        linking.sort_by_key(|(issue, _)| issue.id.short_id());
+        linking
+    }
+}
+
+impl<S: IssueStore> DocumentOps<'_, S> {
+    /// The link context over `issues`, a capture the caller holds, with the
+    /// repository's current declarations.
+    pub fn link_context<'a>(
+        &self,
+        issues: &'a [crate::domain::Issue],
+    ) -> Result<RepositoryLinks<'a>>
+    where
+        S: crate::storage::RepositoryStateStore,
+    {
+        let declarations = self.exec.captured_declarations()?;
+        let config = declarations.config();
+        let directories = issues
+            .iter()
+            .map(|issue| {
+                issue_document_directory(issue, config)
+                    .map(|directory| (directory.repository_relative(), issue.id.clone()))
+            })
+            .collect::<Result<_>>()?;
+        let referenced = issues.iter().fold(
+            std::collections::HashMap::<&str, Vec<IssueId>>::new(),
+            |mut referenced, issue| {
+                for document in &issue.documents {
+                    referenced
+                        .entry(document.path.as_str())
+                        .or_default()
+                        .push(issue.id.clone());
+                }
+                referenced
+            },
+        );
+        Ok(RepositoryLinks {
+            kinds: self.exec.items().kinds()?,
+            issues,
+            index: crate::domain::queries::IdIndex::new(issues),
+            directories,
+            referenced,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::storage::{InMemoryStorage, IssueStore, RepositoryStateStore};
     use crate::test_utils::document_reference;
+
+    /// An issue owns the files below its directory and every path it
+    /// references; a repository file outside both has no owner.
+    #[test]
+    fn test_link_context_names_the_issues_owning_or_referencing_a_path() {
+        use crate::document::LinkContext;
+        use crate::domain::Priority;
+
+        let (repo, executor) = crate::test_utils::setup_test_repo_with_config(
+            "[worktree]\nenforce_leases = \"off\"\n",
+        )
+        .unwrap();
+        let create = |title: &str| {
+            executor
+                .issues()
+                .create_issue(
+                    title.into(),
+                    String::new(),
+                    Priority::Normal,
+                    vec![],
+                    vec![],
+                    None,
+                    None,
+                    None,
+                    false,
+                )
+                .unwrap()
+                .issue
+                .id
+        };
+        let (owner, referrer) = (create("Owner"), create("Referrer"));
+        let directory = executor
+            .documents()
+            .resolve_issue_document_directory(&owner)
+            .unwrap()
+            .directory;
+        let owned = format!("{directory}/deck/index.html");
+        std::fs::create_dir_all(repo.path().join(&directory).join("deck")).unwrap();
+        std::fs::write(repo.path().join(&owned), "<html></html>").unwrap();
+        executor
+            .documents()
+            .add_document_reference(&referrer, &owned, None, None, None)
+            .unwrap();
+        let issues = executor.queries().capture_issues().unwrap();
+
+        let links = executor.documents().link_context(&issues).unwrap();
+
+        let mut owners = links.owners(&owned);
+        owners.sort();
+        let mut expected = vec![owner.clone(), referrer];
+        expected.sort();
+        assert_eq!(owners, expected);
+        assert!(links.owners(&directory).is_empty());
+        assert!(links.owners("README.md").is_empty());
+        assert_eq!(links.issue(&owner.short_id().parse().unwrap()), Some(owner));
+    }
 
     #[test]
     fn test_state_transitions_preserve_repository_files_and_document_references() {

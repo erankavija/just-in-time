@@ -142,28 +142,34 @@ impl LinkValidator {
     /// they read is the one [`validate_link_at`](Self::validate_link_at) asks
     /// about.
     pub fn resolve_target(&self, from_doc: &Path, link: &InternalLink) -> Option<PathBuf> {
-        let from_dir = from_doc.parent().unwrap_or(Path::new(""));
-        let target_path = match link.link_type {
-            // Root-relative: starts with /
-            LinkType::RootRelative => PathBuf::from(link.target.trim_start_matches('/')),
-            // Relative to document location
-            LinkType::Relative => from_dir.join(&link.target),
-            LinkType::Anchor => return None,
-        };
-        let mut relative = target_path.components();
-        while matches!(
-            relative.clone().next(),
-            Some(Component::RootDir | Component::Prefix(_))
-        ) {
-            relative.next();
-        }
-        normalize_lexical(
-            relative.as_path(),
-            RelativeInput::From(Path::new("")),
-            EscapePolicy::Clamp,
-        )
-        .ok()
+        resolve_link_path(from_doc, &link.target, link.link_type.clone())
     }
+}
+
+/// The normalized repository-relative path `target`, a link destination of
+/// `link_type` written in `from_doc`, names: a root-relative target from the
+/// root, a relative one from the document's folder, with a climb above the
+/// root clamped to it. `None` for an anchor.
+pub fn resolve_link_path(from_doc: &Path, target: &str, link_type: LinkType) -> Option<PathBuf> {
+    let from_dir = from_doc.parent().unwrap_or(Path::new(""));
+    let target_path = match link_type {
+        LinkType::RootRelative => PathBuf::from(target.trim_start_matches('/')),
+        LinkType::Relative => from_dir.join(target),
+        LinkType::Anchor => return None,
+    };
+    let mut relative = target_path.components();
+    while matches!(
+        relative.clone().next(),
+        Some(Component::RootDir | Component::Prefix(_))
+    ) {
+        relative.next();
+    }
+    normalize_lexical(
+        relative.as_path(),
+        RelativeInput::From(Path::new("")),
+        EscapePolicy::Clamp,
+    )
+    .ok()
 }
 
 /// An internal link found in a document

@@ -44,6 +44,7 @@ pub use config::{resolve_dotted_key, ConfigGetOutcome, ConfigKeyError, ConfigOps
 pub use dependency::{DependencyEdge, ImpliedDependency};
 pub use document::DocumentDirectoryResponse;
 pub use document::DocumentOps;
+pub use document::RepositoryLinks;
 pub use event::{EventOps, EVENT_PAGE_LIMIT};
 pub use gate::{
     GateNotRequiredError, GateOnTerminalIssueError, GateOps, GatePassFailed, GatePassOutcome,

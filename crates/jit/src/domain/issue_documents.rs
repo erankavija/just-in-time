@@ -113,6 +113,9 @@ pub enum DocumentOrigin {
 pub struct ListedDocument {
     /// Whether the document lies inside the issue's own directory.
     pub origin: DocumentOrigin,
+    /// The document's path in its `<short-id>/doc/<path>` address: below the
+    /// issue's directory for an owned file, its repository path otherwise.
+    pub address_path: String,
     /// The document; an owned file no reference names carries its path alone.
     #[serde(flatten)]
     pub document: DocumentReference,
@@ -124,6 +127,7 @@ impl ListedDocument {
     pub fn external(document: DocumentReference) -> Self {
         Self {
             origin: DocumentOrigin::External,
+            address_path: document.path.clone(),
             document,
         }
     }
@@ -167,9 +171,19 @@ pub fn list_issue_documents(
             format: None,
         })
         .chain(issue.documents.iter().cloned())
-        .map(|document| ListedDocument {
-            origin: origin(&document.path),
-            document,
+        .map(|document| {
+            let origin = origin(&document.path);
+            let address_path = match origin {
+                DocumentOrigin::Owned => document.path[directory.len()..]
+                    .trim_start_matches('/')
+                    .to_string(),
+                DocumentOrigin::External => document.path.clone(),
+            };
+            ListedDocument {
+                origin,
+                address_path,
+                document,
+            }
         })
         .collect()
 }
@@ -262,6 +276,20 @@ mod tests {
                 (linked_inside, DocumentOrigin::Owned),
             ]
         );
+    }
+
+    #[test]
+    fn test_list_issue_documents_addresses_owned_files_below_the_directory() {
+        let mut issue = fixture_issue("Title".into(), String::new());
+        issue.documents = vec![document_reference("docs/design.md")];
+
+        let addressed =
+            list_issue_documents(&issue, DIRECTORY, vec![format!("{DIRECTORY}/a/plan.md")])
+                .into_iter()
+                .map(|entry| entry.address_path)
+                .collect::<Vec<_>>();
+
+        assert_eq!(addressed, vec!["a/plan.md", "docs/design.md"]);
     }
 
     #[test]

@@ -6,6 +6,7 @@
 
 mod adapter;
 mod assets;
+mod link_destination;
 mod link_target;
 mod link_validator;
 pub mod parser;
@@ -13,7 +14,13 @@ mod reference;
 
 pub use adapter::{AdapterRegistry, DocFormatAdapter, HtmlAdapter, MarkdownAdapter};
 pub use assets::{discover_assets, AssetLocation, AssetReference};
-pub use link_validator::{InternalLink, LinkType, LinkValidationResult, LinkValidator};
+pub use link_destination::{
+    resolve_address_token, resolve_destination, resolve_label, LinkContext, LinkDestination,
+    LinkOrigin,
+};
+pub use link_validator::{
+    resolve_link_path, InternalLink, LinkType, LinkValidationResult, LinkValidator,
+};
 pub use parser::{
     content_parser_for, slugify_heading, ContentParser, ContentParserError, MarkdownContentParser,
     ParsedContent, Section,
