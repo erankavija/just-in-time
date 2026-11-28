@@ -28158,3 +28158,5 @@
 {"fields":["dependencies"],"id":"39776cbc-dfac-4015-910a-96362aafc131","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-28T20:19:04.977547637Z","type":"issue_updated","updated_by":"dependency-add"}
 {"from":"ready","id":"304b9576-c17c-4684-9392-afa802809482","issue_id":"fcf30dc3-921b-48ab-bd51-2323db94e05b","timestamp":"2026-11-28T20:19:07.639955910Z","to":"in_progress","type":"issue_state_changed"}
 {"assignee":"agent:jit-ci","id":"e2e927df-e709-4dac-88fd-8caa5c6a1583","issue_id":"fcf30dc3-921b-48ab-bd51-2323db94e05b","timestamp":"2026-11-28T20:19:07.639955910Z","type":"issue_claimed"}
+{"from":"ready","id":"2f8509e1-882d-47d4-8d70-520700b18c18","issue_id":"d0bbb1ad-92db-4894-bf3d-f07fc3d91269","timestamp":"2026-11-28T19:28:59.998212446Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:poc-webui-2","id":"4e20c4f2-730e-460b-87bb-dc777bb24f37","issue_id":"d0bbb1ad-92db-4894-bf3d-f07fc3d91269","timestamp":"2026-11-28T19:28:59.998212446Z","type":"issue_claimed"}
