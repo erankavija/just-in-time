@@ -43,6 +43,35 @@ pub struct GateNotRequiredError {
     pub gate_key: GateKey,
 }
 
+/// Error returned when a gate verdict is requested for an issue in a terminal
+/// state, whose gate verdicts are final (`@/inv/gate-semantics`).
+///
+/// Raised wherever a verdict binds its issue: before a checker runs and again
+/// when its run is recorded, so a run in flight while its issue completes
+/// records nothing. An invalid-argument condition (exit code `2`).
+#[derive(Debug, thiserror::Error)]
+#[error("Issue {issue_id} is {state}; gate '{gate_key}' takes no new verdict on a terminal issue")]
+pub struct GateOnTerminalIssueError {
+    pub issue_id: IssueId,
+    pub gate_key: GateKey,
+    /// The issue's effective terminal state.
+    pub state: crate::domain::State,
+}
+
+/// Refuses a gate verdict on an effectively terminal `issue`.
+pub(super) fn require_open_for_gate_verdict(
+    issue: &crate::domain::Issue,
+    gate_key: &GateKey,
+) -> std::result::Result<(), GateOnTerminalIssueError> {
+    issue.effective_terminal_state().map_or(Ok(()), |state| {
+        Err(GateOnTerminalIssueError {
+            issue_id: issue.id.clone(),
+            gate_key: gate_key.clone(),
+            state,
+        })
+    })
+}
+
 /// Error returned by `jit gate status` when its two positionals look swapped:
 /// the first names a registered gate and the second resolves to an issue.
 ///
@@ -800,6 +829,46 @@ mod tests {
     /// must not silently record a pass. A manual gate has no checker to run,
     /// so evaluating it without an attestor is indistinguishable from an
     /// unverified pass.
+    #[test]
+    fn test_manual_gate_verdict_on_a_terminal_issue_is_refused_and_records_nothing() {
+        let executor = setup();
+        let gate: GateKey = "manual-gate".parse().unwrap();
+        define_manual_gate(&executor, &gate);
+        let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
+        let issue_id = issue.id.clone();
+        seed_issue(executor.storage(), issue);
+        executor.gates().add_gate(&issue_id, &gate).unwrap();
+        executor
+            .gates()
+            .pass_gate(&issue_id, &gate, Some("human:reviewer".to_string()), false)
+            .unwrap();
+        crate::test_utils::transition_issue(&executor, &issue_id, State::Done).unwrap();
+        let before = executor.storage.load_issue(&issue_id).unwrap();
+        assert_eq!(before.state, State::Done);
+        let events_before = executor.storage.read_events().unwrap().len();
+
+        let by = || Some("human:reviewer".to_string());
+        let errors = [
+            executor.gates().fail_gate(&issue_id, &gate, by()).map(drop),
+            executor
+                .gates()
+                .pass_gate(&issue_id, &gate, by(), false)
+                .map(drop),
+        ];
+
+        errors.into_iter().for_each(|result| {
+            let error = result.expect_err("a terminal issue takes no new gate verdict");
+            assert!(
+                error.downcast_ref::<GateOnTerminalIssueError>().is_some(),
+                "{error:#}"
+            );
+        });
+        let after = executor.storage.load_issue(&issue_id).unwrap();
+        assert_eq!(after.state, State::Done);
+        assert_eq!(after.gates_status, before.gates_status);
+        assert_eq!(executor.storage.read_events().unwrap().len(), events_before);
+    }
+
     #[test]
     fn test_manual_pass_of_manual_gate_without_by_fails() {
         let executor = setup();

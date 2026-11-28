@@ -344,6 +344,9 @@ fn classify_code(error: &anyhow::Error) -> ErrorCode {
         .downcast_ref::<crate::commands::GateNotRequiredError>()
         .is_some()
         || error
+            .downcast_ref::<crate::commands::GateOnTerminalIssueError>()
+            .is_some()
+        || error
             .downcast_ref::<crate::commands::GateStatusArgumentsTransposedError>()
             .is_some()
     {
@@ -912,6 +915,15 @@ mod exit_code_projection_tests {
                 crate::commands::GateNotRequiredError {
                     issue_id: crate::test_utils::issue_id(85),
                     gate_key: "tests".parse().unwrap(),
+                }
+                .into(),
+                2,
+            ),
+            (
+                crate::commands::GateOnTerminalIssueError {
+                    issue_id: crate::test_utils::issue_id(85),
+                    gate_key: "tests".parse().unwrap(),
+                    state: crate::domain::State::Done,
                 }
                 .into(),
                 2,

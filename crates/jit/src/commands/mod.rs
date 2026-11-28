@@ -44,7 +44,7 @@ pub use dependency::{DependencyEdge, ImpliedDependency};
 pub use document::DocumentDirectoryResponse;
 pub use document::DocumentOps;
 pub use gate::{
-    GateNotRequiredError, GateOps, GatePassFailed, GatePassOutcome,
+    GateNotRequiredError, GateOnTerminalIssueError, GateOps, GatePassFailed, GatePassOutcome,
     GateStatusArgumentsTransposedError, ManualGateAttestationRequiredError,
 };
 pub use gate_check::{GateRunProjection, LatestGateRuns, NamedGateRun, VerdictSource};
@@ -2070,6 +2070,7 @@ fn apply_captured_issue_mutation(
                 }
                 .into());
             }
+            gate::require_open_for_gate_verdict(&issue, gate_key)?;
             let gate = registry
                 .gates
                 .get(gate_key)

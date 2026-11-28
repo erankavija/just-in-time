@@ -1430,6 +1430,7 @@ jit gate evaluate abc123 --gate tests --force
 - The gate-run record and `--json` gate-run output report `evaluation_stability` as `stable` or `inputs_moved`.
 - A pass that clears the last unpassed gate of an `in_progress` or `gated` issue moves it to `done` through the transition `jit issue update <id> --state done` takes: the same rules, dependents' [readiness corrections](../concepts/core-model.md#issue-lifecycle) and events. An enforcing `done` rule or unfinished dependency that blocks the move fails the evaluation with the error `issue update` reports (exit `4`); the pass stays recorded and the issue keeps its state. A failed gate, or a pass on an issue in any other state, leaves the state unchanged.
 - `jit issue update <id> --state done` succeeds without change on an issue already `done`.
+- An issue in a terminal state (`done`, `rejected`, or archived from either) takes no new gate verdict: `jit gate evaluate` and `jit gate fail` exit 2 and record nothing. A checker still running when its issue completes records nothing either.
 
 **Verdict reuse over unchanged declared inputs:**
 - A gate that declares the repository files its checker reads

@@ -838,6 +838,7 @@ do not rely on it to prohibit a later explicit state update.
 - `jit issue update --assignee`: Changes only the assignee; it does not change state
 - `→ Done`: `jit issue update --state done` checks dependencies and gate statuses
 - `→ Gated`: A `done` request with unpassed gates is diverted here
+- Gate verdicts are final once an issue is terminal: a `done` or `rejected` issue takes no new gate verdict
 - `Any State → Rejected`: Via `jit issue reject` (bypasses gates)
 - `Any State → Archived`: Via `jit issue update --state archived` (retires the issue and records its origin; bypasses gates).
 - `Archived → origin`: Reviving via `jit issue update --state <origin>` restores the recorded pre-archive state exactly. Any other target is refused, naming the origin as the only legal revive target.

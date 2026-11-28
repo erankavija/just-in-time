@@ -692,6 +692,7 @@ fn required_automated_gate<'a>(
         }
         .into());
     }
+    super::gate::require_open_for_gate_verdict(issue, gate_key)?;
     let gate = registry
         .gates
         .get(gate_key)
@@ -5958,15 +5959,12 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_pass_gate_outside_in_progress_or_gated_or_failing_leaves_state_unchanged() {
-        let passing = [State::Backlog, State::Ready, State::Done, State::Rejected]
-            .map(|state| (state, "exit 0"));
+        let passing = [State::Backlog, State::Ready].map(|state| (state, "exit 0"));
         let failing = [
             State::Backlog,
             State::Ready,
             State::InProgress,
             State::Gated,
-            State::Done,
-            State::Rejected,
         ]
         .map(|state| (state, "exit 1"));
         passing
@@ -5997,6 +5995,34 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
                     state,
                     "{state:?} {command}"
                 );
+            });
+    }
+
+    #[test]
+    fn test_check_gate_on_a_terminal_issue_is_refused_and_records_nothing() {
+        [State::Done, State::Rejected]
+            .into_iter()
+            .flat_map(|state| ["exit 0", "exit 1"].map(|command| (state, command)))
+            .for_each(|(state, command)| {
+                let executor = setup();
+                let issue_id =
+                    seed_issue_requiring_exec_gates(&executor, state, &[("only", command)]);
+                let before = executor.storage.load_issue(&issue_id).unwrap();
+                let events_before = executor.storage.read_events().unwrap().len();
+
+                let error = executor
+                    .gates()
+                    .check_gate(&issue_id, &"only".parse().unwrap())
+                    .expect_err("a terminal issue takes no new gate verdict");
+
+                let refusal = error
+                    .downcast_ref::<crate::commands::GateOnTerminalIssueError>()
+                    .unwrap_or_else(|| panic!("{state:?} {command}: {error:#}"));
+                assert_eq!(refusal.state, state);
+                let after = executor.storage.load_issue(&issue_id).unwrap();
+                assert_eq!(after.state, state);
+                assert_eq!(after.gates_status, before.gates_status);
+                assert_eq!(executor.storage.read_events().unwrap().len(), events_before);
             });
     }
 
