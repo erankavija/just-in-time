@@ -1,33 +1,5 @@
 //! Shared test mechanism for deciding lock-contention properties on what the
 //! lock did.
-//!
-//! A test about a lock is a test about ordering: who was admitted, who was
-//! refused, and in what order. Elapsed time is how such a test usually reaches
-//! that question, and it is the wrong thing to decide it on — a contender given
-//! a fixed wait fails a loaded host rather than a broken lock, and a holder that
-//! sleeps a fixed span hopes the contender arrived rather than establishing it.
-//!
-//! This module supplies the two pieces those tests need instead.
-//!
-//! [`Contenders`] is what the threads of one test record against: each writes
-//! down that its wait for the lock expired and that it got through, so a test
-//! can establish that contention happened and every waiter can see the set
-//! moving. [`Contenders::await_refusals`] then waits for the contenders' own
-//! recorded progress rather than for a clock, and [`admitted_when_reached`]
-//! puts a refused contender's question back to the lock, so the answer the test
-//! reads is the lock's rather than the scheduler's.
-//!
-//! A wait that can no longer be satisfied ends there rather than in the bound
-//! below. A contender the lock let through without ever refusing it is past the
-//! lock and will never record the refusal a waiter is counting, so the waiter
-//! reports the lock admitting someone it had to refuse and stops, at the moment
-//! that becomes true.
-//!
-//! [`ProgressWatch`] carries the bound every one of those waits needs. It is
-//! spent only while its subject is entirely still: any observed progress resets
-//! it, so a run that keeps moving never reaches it however slowly the host runs
-//! it, and a run that has stopped fails with what it last saw instead of
-//! hanging.
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -276,8 +248,6 @@ mod tests {
     #[test]
     fn test_observe_resets_the_bound_on_every_progressing_observation() {
         let mut watch = ProgressWatch::new();
-        // Far more observations than the bound allows in stalled succession;
-        // each reports progress, so none of them spends it.
         (0..10_000).for_each(|_| watch.observe(true, |_| unreachable!("progress was reported")));
     }
 

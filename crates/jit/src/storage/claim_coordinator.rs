@@ -1,14 +1,5 @@
-//! Claim coordination for multi-agent parallel work
-//!
 //! This module implements atomic, race-free claim acquisition using file locks
 //! to ensure only one agent can hold a lease on an issue at a time.
-//!
-//! # Design
-//!
-//! - Uses exclusive file locks (`fs4` crate) for atomicity
-//! - Each issue's lease is one record under `leases/`, changed only under the lock
-//! - Claim operations append their history to `claims.jsonl`, which no command reads
-//! - Monotonic time semantics for expiration (immune to NTP)
 
 use crate::storage::clock::{Clock, SystemClock};
 use anyhow::{bail, Context, Result};
