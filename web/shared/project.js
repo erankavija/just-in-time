@@ -44,21 +44,6 @@ export const defaultKind = (kinds) => orderKinds(kinds)[0]?.name ?? null;
 export const listsAll = (kind) => kind?.scope === 'project';
 
 /**
- * Declared type levels, outermost first, with each level's types in name order.
- * @param {import('./model.js').Hierarchy} hierarchy
- */
-export function hierarchyLevels(hierarchy) {
-  /** @type {Map<number, string[]>} */
-  const levels = new Map();
-  Object.entries(hierarchy.types).forEach(([type, level]) => {
-    levels.set(level, [...(levels.get(level) ?? []), type].sort());
-  });
-  return [...levels.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([level, types]) => ({ level, types, strategic: types.filter((t) => hierarchy.strategic_types.includes(t)) }));
-}
-
-/**
  * A list cut to `RESULT_CAP` entries, with its full length.
  * @template T
  * @param {T[]} items

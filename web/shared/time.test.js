@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { completionDays, fullId, makeSnapshot, NOW } from './fixture.js';
-import { barSpan, buildLanes, containerRows, DAY, isOpenState, timeTicks, weeklyCompletions } from './time.js';
+import { isOpenState } from './model.js';
+import { barSpan, buildLanes, containerRows, DAY, timeTicks, weeklyCompletions } from './time.js';
 
 const HOUR = 3_600_000;
 

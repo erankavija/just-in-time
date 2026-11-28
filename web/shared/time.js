@@ -1,7 +1,7 @@
 // Time model for the timeline and container-in-time views: pure functions over
 // issue records, joined by id to graph nodes for hierarchy.
 
-import { containerAt } from './model.js';
+import { ancestry, containerAt, isOpenState } from './model.js';
 
 /**
  * @typedef {object} IssueRecord
@@ -146,7 +146,6 @@ export function buildLanes(closed, open, byId, hierarchy, level, range) {
 }
 
 /** @param {string} state */
-export const isOpenState = (state) => ['backlog', 'ready', 'in_progress', 'gated'].includes(state);
 
 /**
  * @typedef {object} Row
@@ -167,17 +166,7 @@ export const isOpenState = (state) => ['backlog', 'ready', 'in_progress', 'gated
  * @param {number} now
  */
 export function containerRows(containerId, records, byId, now) {
-  const descends = (/** @type {string} */ id) => {
-    /** @type {Set<string>} */
-    const seen = new Set();
-    let parent = byId.get(id)?.parent ?? null;
-    while (parent && !seen.has(parent)) {
-      if (parent === containerId) return true;
-      seen.add(parent);
-      parent = byId.get(parent)?.parent ?? null;
-    }
-    return false;
-  };
+  const descends = (/** @type {string} */ id) => [...ancestry(byId.get(id), byId)].slice(1).some((n) => n.id === containerId);
   /** @type {Row[]} */
   const rows = records
     .filter((r) => (r.state === 'done' || isOpenState(r.state)) && descends(r.id))

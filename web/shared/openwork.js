@@ -1,7 +1,7 @@
 // Everything the open-work graph view renders, as one pure function of the
 // snapshot, the URL parameters, and the available area.
 
-import { UNGROUPED_KEY, chooseLevel, containerLevels, coverage, defaultLevel, openWork } from './model.js';
+import { OPEN_STATES, UNGROUPED_KEY, chooseLevel, containerLevels, coverage, defaultLevel, hierarchyLevels, openWork } from './model.js';
 import { fitColumns, geometryFor } from './layout.js';
 import { buildScene, layoutScene } from './scene.js';
 import { NARROW } from './params.js';
@@ -84,10 +84,9 @@ export const graphArea = (size, selected) => ({
 /** Display name of a level: its declared type names. @param {import('./model.js').Level} level */
 export const levelName = (level) => level.types.join(' / ');
 
-/** Open-state counts of a group's members, in lifecycle order. @param {import('./model.js').Group} group */
+/** Open-state counts of a group's members, furthest along first. @param {import('./model.js').Group} group */
 export function stateCounts(group) {
-  const order = ['in_progress', 'gated', 'ready', 'backlog'];
-  return order
+  return [...OPEN_STATES].reverse()
     .map((state) => ({ state, count: group.members.filter((m) => m.state === state).length }))
     .filter((c) => c.count > 0);
 }
@@ -114,7 +113,7 @@ export function frameKeys(scene, key) {
  * @param {import('./model.js').Hierarchy} hierarchy
  */
 export function levelTones(hierarchy) {
-  const levels = [...new Set(Object.values(hierarchy.types))].sort((a, b) => a - b);
+  const levels = hierarchyLevels(hierarchy).map((l) => l.level);
   const toneAt = (/** @type {number} */ r) => (r === levels.length - 1 ? 'lv-leaf' : `lv-${Math.min(r, 4)}`);
   const icon = (/** @type {string|null|undefined} */ type) => (type && hierarchy.icons?.[type]) || '';
   return {

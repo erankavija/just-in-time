@@ -2,6 +2,7 @@
 // events (newest first) and the graph nodes their pages carry in, rows out.
 // Event types are the engine's closed vocabulary.
 
+import { ancestry } from './model.js';
 import { FEED_HIDDEN, FEED_PAGE } from './params.js';
 
 /**
@@ -22,15 +23,7 @@ export const actorOf = (e) => e.updated_by ?? e.assignee ?? null;
  */
 export function selectEvents(events, params, byId) {
   const container = params.econt ? [...byId.values()].find((n) => n.short_id === params.econt)?.id ?? '' : null;
-  /** @param {string|undefined} id */
-  const under = (id) => {
-    const seen = new Set();
-    for (let n = id ? byId.get(id) : undefined; n && !seen.has(n.id); n = n.parent ? byId.get(n.parent) : undefined) {
-      if (n.id === container) return true;
-      seen.add(n.id);
-    }
-    return false;
-  };
+  const under = (/** @type {string|undefined} */ id) => [...ancestry(id ? byId.get(id) : undefined, byId)].some((n) => n.id === container);
   return events.filter(
     (e) =>
       !params.ehide.has(e.type) &&

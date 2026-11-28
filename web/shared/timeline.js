@@ -1,11 +1,11 @@
 // Timeline view model (screen 1): weekly completions over the whole history,
 // one lane per container in the selected range, and the "Now" column.
 
-import { chooseLevel, containerAt, containerLevels, coverage, defaultLevel } from './model.js';
+import { chooseLevel, containerAt, containerLevels, coverage, defaultLevel, isOpenState } from './model.js';
 import { NARROW } from './params.js';
 import { levelTones } from './openwork.js';
 import { counted } from './plural.js';
-import { buildLanes, DAY, dayStart, isOpenState, timeTicks, weeklyCompletions } from './time.js';
+import { buildLanes, DAY, dayStart, timeTicks, weeklyCompletions } from './time.js';
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
 /** @typedef {import('./params.js').Params} Params */

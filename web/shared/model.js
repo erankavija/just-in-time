@@ -39,10 +39,13 @@
 /** The product's non-terminal states; terminal states are done, rejected, and archived. */
 export const OPEN_STATES = new Set(['backlog', 'ready', 'in_progress', 'gated']);
 
+/** Whether `state` is open work. @param {string} state */
+export const isOpenState = (state) => OPEN_STATES.has(state);
+
 export const UNGROUPED_KEY = 'group:ungrouped';
 
 /** @param {GraphNode} node */
-export const isOpen = (node) => OPEN_STATES.has(node.state);
+export const isOpen = (node) => isOpenState(node.state);
 
 /**
  * Declared levels that can hold a lower level, most strategic first. The
@@ -51,14 +54,37 @@ export const isOpen = (node) => OPEN_STATES.has(node.state);
  * @returns {Level[]}
  */
 export function containerLevels(hierarchy) {
-  const levels = [...new Set(Object.values(hierarchy.types))].sort((a, b) => a - b);
-  return levels.slice(0, -1).map((level) => ({
-    level,
-    types: Object.entries(hierarchy.types)
-      .filter(([, l]) => l === level)
-      .map(([name]) => name)
-      .sort(),
-  }));
+  return hierarchyLevels(hierarchy).slice(0, -1).map(({ level, types }) => ({ level, types }));
+}
+
+/**
+ * Declared type levels, outermost first, with each level's types in name order
+ * and its strategic ones.
+ * @param {Hierarchy} hierarchy
+ * @returns {(Level & {strategic: string[]})[]}
+ */
+export function hierarchyLevels(hierarchy) {
+  /** @type {Map<number, string[]>} */
+  const levels = new Map();
+  for (const [type, level] of Object.entries(hierarchy.types)) levels.set(level, [...(levels.get(level) ?? []), type].sort());
+  return [...levels.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([level, types]) => ({ level, types, strategic: types.filter((t) => hierarchy.strategic_types.includes(t)) }));
+}
+
+/**
+ * `node` and its ancestors along the core's resolved `parent` chain, nearest
+ * first; a cycle ends the walk.
+ * @param {GraphNode|undefined} node
+ * @param {Map<string, GraphNode>} byId
+ * @returns {Generator<GraphNode>}
+ */
+export function* ancestry(node, byId) {
+  const seen = new Set();
+  for (let n = node; n && !seen.has(n.id); n = n.parent ? byId.get(n.parent) : undefined) {
+    seen.add(n.id);
+    yield n;
+  }
 }
 
 /**
@@ -141,16 +167,10 @@ export function openWork(graph) {
  * @returns {GraphNode|null}
  */
 export function containerAt(node, level, byId, types) {
-  /** @type {Set<string>} */
-  const seen = new Set();
-  /** @type {GraphNode|undefined} */
-  let current = node;
-  while (current && !seen.has(current.id)) {
-    seen.add(current.id);
+  for (const current of ancestry(node, byId)) {
     const own = current.type === null ? undefined : types[current.type];
     if (own === level) return current;
     if (own !== undefined && own < level) return null;
-    current = current.parent ? byId.get(current.parent) : undefined;
   }
   return null;
 }

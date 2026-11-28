@@ -6,7 +6,8 @@ import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { errorText, loadItems, loadProject } from '../shared/api.js';
-import { capItems, defaultKind, hierarchyLevels, listsAll, orderKinds } from '../shared/project.js';
+import { hierarchyLevels } from '../shared/model.js';
+import { capItems, defaultKind, listsAll, orderKinds } from '../shared/project.js';
 import { CopyButton } from './copy-button.js';
 
 import { Go } from './go.js';

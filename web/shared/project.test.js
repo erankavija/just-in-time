@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HIERARCHY } from './fixture.js';
-import { RESULT_CAP, capItems, defaultKind, hierarchyLevels, orderKinds } from './project.js';
+import { RESULT_CAP, capItems, defaultKind, orderKinds } from './project.js';
 
 /** @param {Partial<import('./project.js').ItemKind> & {name: string}} k @returns {import('./project.js').ItemKind} */
 const kind = (k) => ({ aliases: [], scope: 'project', source_of_truth: 'markdown-first', source: null, link_namespaces: [], ...k });
@@ -16,13 +15,6 @@ test('test_orderKinds_puts_project_kinds_first_and_defaultKind_picks_the_first',
   assert.equal(defaultKind(KINDS), 'check');
   assert.equal(defaultKind([KINDS[0]]), 'zeta');
   assert.equal(defaultKind([]), null);
-});
-
-test('test_hierarchyLevels_groups_types_by_level_outermost_first', () => {
-  const levels = hierarchyLevels(HIERARCHY);
-  assert.deepEqual(levels.map((l) => l.level), [...new Set(Object.values(HIERARCHY.types))].sort());
-  assert.deepEqual(levels.flatMap((l) => l.types).sort(), Object.keys(HIERARCHY.types).sort());
-  assert.deepEqual(levels.flatMap((l) => l.strategic), HIERARCHY.strategic_types);
 });
 
 test('test_capItems_keeps_the_first_entries_and_the_total', () => {

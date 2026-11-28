@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fullId, HIERARCHY, makeSnapshot } from './fixture.js';
-import { containerLevels, coverage, defaultLevel, groupAt, openWork } from './model.js';
+import { containerLevels, coverage, defaultLevel, groupAt, hierarchyLevels, openWork } from './model.js';
 
 /** Two inner containers under one outer, plus loose leaves. */
 const store = () =>
@@ -53,4 +53,11 @@ test('test_groupAt_puts_issues_without_a_container_in_one_ungrouped_group_last',
   assert.equal(groups.at(-1)?.id, null);
   assert.equal(groups.filter((g) => g.id === null).length, 1);
   assert.ok(groups.at(-1)?.members.some((m) => m.id === fullId('loose')));
+});
+
+test('test_hierarchyLevels_groups_types_by_level_outermost_first', () => {
+  const levels = hierarchyLevels(HIERARCHY);
+  assert.deepEqual(levels.map((l) => l.level), [...new Set(Object.values(HIERARCHY.types))].sort());
+  assert.deepEqual(levels.flatMap((l) => l.types).sort(), Object.keys(HIERARCHY.types).sort());
+  assert.deepEqual(levels.flatMap((l) => l.strategic), HIERARCHY.strategic_types);
 });
