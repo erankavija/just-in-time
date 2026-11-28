@@ -206,6 +206,7 @@ pub fn create_routes<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         .route("/issues/:id", get(get_issue))
         .route("/graph", get(get_graph))
         .route("/completions", get(get_completions))
+        .route("/theme.css", get(get_theme))
         .route("/search", get(search_issues))
         .route("/documents", get(get_document_by_path))
         .route("/documents/raw", get(get_document_raw_by_path))
@@ -423,6 +424,31 @@ async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         }))
     })
     .await
+}
+
+/// The repository's theme stylesheet (`[web] theme`), which the UI links after
+/// its built-in tokens, so its declarations override them without a rebuild;
+/// an empty stylesheet when the repository declares none. Served as CSS with
+/// `nosniff`, never cached, so an edit shows on the next load.
+async fn get_theme<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    RequestState(state): RequestState<S>,
+) -> Result<Response<Body>, ApiFailure> {
+    let theme = execute_blocking(&state, |executor| executor.documents().web_theme()).await?;
+    let mut response = Response::new(Body::from(theme.unwrap_or_default()));
+    let headers = response.headers_mut();
+    headers.insert(
+        axum::http::header::CONTENT_TYPE,
+        HeaderValue::from_static("text/css; charset=utf-8"),
+    );
+    headers.insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        axum::http::header::CACHE_CONTROL,
+        HeaderValue::from_static("no-cache"),
+    );
+    Ok(response)
 }
 
 /// One UTC day's first completions.
@@ -4590,6 +4616,65 @@ unique = false
         let path = worktree.join(rel_path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, content).unwrap();
+    }
+
+    /// A repository declaring `[web] theme = theme` with `files` written into
+    /// its worktree.
+    fn themed_app(theme: Option<&str>, files: &[(&str, &str)]) -> (tempfile::TempDir, TestServer) {
+        let web = theme.map_or(String::new(), |path| {
+            format!("\n[web]\ntheme = \"{path}\"\n")
+        });
+        let (temp, executor) =
+            setup_test_repo_with_config(&format!("[worktree]\nenforce_leases = \"off\"\n{web}"))
+                .unwrap();
+        for (path, content) in files {
+            seed_worktree_file(temp.path(), path, content.as_bytes());
+        }
+        (temp, test_app(executor))
+    }
+
+    #[tokio::test]
+    async fn test_get_theme_serves_the_declared_stylesheet_as_css_and_nothing_without_one() {
+        let css = ":root { --accent: #123456; }";
+        let (_temp, server) = themed_app(Some("design/theme.css"), &[("design/theme.css", css)]);
+        let (_bare, bare) = themed_app(None, &[]);
+
+        let served = server.get("/theme.css").await;
+        let none = bare.get("/theme.css").await;
+
+        served.assert_status_ok();
+        assert_eq!(served.text(), css);
+        assert_eq!(served.headers()["content-type"], "text/css; charset=utf-8");
+        assert_eq!(served.headers()["x-content-type-options"], "nosniff");
+        none.assert_status_ok();
+        assert_eq!(none.text(), "");
+    }
+
+    #[tokio::test]
+    async fn test_get_theme_refuses_a_path_leaving_the_repository_and_reports_a_missing_one() {
+        let (_outside, outside) = themed_app(Some("../theme.css"), &[]);
+        let (temp, linked) = themed_app(Some("theme.css"), &[]);
+        let escape = tempfile::tempdir().unwrap();
+        std::fs::write(escape.path().join("theme.css"), ":root {}").unwrap();
+        std::os::unix::fs::symlink(
+            escape.path().join("theme.css"),
+            temp.path().join("theme.css"),
+        )
+        .unwrap();
+        let (_missing, missing) = themed_app(Some("absent.css"), &[]);
+
+        outside
+            .get("/theme.css")
+            .await
+            .assert_status(StatusCode::BAD_REQUEST);
+        linked
+            .get("/theme.css")
+            .await
+            .assert_status(StatusCode::BAD_REQUEST);
+        missing
+            .get("/theme.css")
+            .await
+            .assert_status(StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

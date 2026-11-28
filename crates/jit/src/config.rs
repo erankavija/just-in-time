@@ -60,6 +60,8 @@ pub struct JitConfig {
     pub coordination: Option<CoordinationConfig>,
     /// Record classification of the data root (optional).
     pub storage: Option<StorageConfig>,
+    /// Web UI presentation (optional `[web]` table). See [`WebConfig`].
+    pub web: Option<WebConfig>,
     /// Graph templates loaded and validated from `.jit/templates.toml`.
     ///
     /// Not read from `config.toml`: populated by
@@ -90,6 +92,16 @@ pub struct VersionConfig {
 impl VersionConfig {
     /// Schema version applied when the repository declares no `[version]`.
     pub const DEFAULT_SCHEMA: u32 = 2;
+}
+
+/// Web UI presentation from the `[web]` TOML table.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct WebConfig {
+    /// A repository-relative stylesheet the web UI applies over its built-in
+    /// tokens, so a repository restyles the UI without rebuilding it. A path
+    /// outside the repository is refused when read.
+    pub theme: Option<String>,
 }
 
 /// Project identity configuration from the `[project]` TOML table.

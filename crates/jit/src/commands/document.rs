@@ -492,6 +492,31 @@ impl<S: IssueStore> DocumentOps<'_, S> {
         self.exec.storage.read_path_bytes(path, at_commit)
     }
 
+    /// The stylesheet `[web] theme` declares, read from the working tree
+    /// through the same confined read as any repository path; `None` when the
+    /// repository declares none.
+    ///
+    /// # Errors
+    ///
+    /// A path outside the repository, or through a symbolic link leaving
+    /// it, is [`PathReadError::OutsideRepoRoot`](crate::storage::PathReadError);
+    /// a missing file is `NotFound`.
+    pub fn web_theme(&self) -> Result<Option<Vec<u8>>>
+    where
+        S: crate::storage::RepositoryStateStore,
+    {
+        let declarations = self.exec.captured_declarations()?;
+        let Some(path) = declarations
+            .config()
+            .web
+            .as_ref()
+            .and_then(|web| web.theme.clone())
+        else {
+            return Ok(None);
+        };
+        Ok(Some(self.read_path_bytes(&path, None)?.0))
+    }
+
     /// The broken internal links and missing local assets of every document
     /// `issues` own or reference: the document-link findings `jit validate`
     /// reports, each naming its document and target. Only paths supported by

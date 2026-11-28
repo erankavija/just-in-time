@@ -236,6 +236,21 @@ markdown-first kind; `jit validate` reports a stale target. This repository's ow
 three projections (`invariants`, `charter`, `rules-and-gates`) are repo-local
 configuration, not a shipped default.
 
+### `[web]`
+
+```toml
+[web]
+theme = "design/jit-theme.css"
+```
+
+Restyle the web UI that `jit-server` serves. `theme` names a stylesheet by its
+repository-relative path; the UI links it after its built-in tokens, so the
+custom properties it declares override them, and an edit shows on the next page
+load without rebuilding the UI. A path outside the repository, including one
+through a symbolic link that leaves it, is refused. Without `theme`, the UI uses
+its built-in theme. The tokens and an example stylesheet are in
+[Web UI](../how-to/web-ui.md#theming).
+
 ### Template bindings (`.jit/templates.toml`)
 
 A `[[template]]` names its own nodes with arbitrary `role`s and its own anchor

@@ -166,6 +166,12 @@ examples = ["resolution:wont-fix", "resolution:duplicate", "resolution:obsolete"
 # target = "docs/reference/rules-and-gates.md"
 # style = "full"
 
+# Web UI (optional). `theme` names a repository-relative stylesheet that
+# jit-server's web UI applies over its built-in tokens, without a rebuild. A
+# path outside the repository is refused.
+# [web]
+# theme = "design/jit-theme.css"
+
 # =============================================================================
 # STORAGE
 # =============================================================================
