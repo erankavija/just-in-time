@@ -1,0 +1,95 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "aef4320ad3023705c3edac518169bdaa35f0a3ed",
+  "completed_at": "2026-11-28T11:02:37.926119648Z",
+  "duration_ms": 551154,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "web/shared/theme.test.js",
+        "id": "F1",
+        "line": 84,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-03"
+        ],
+        "severity": "medium",
+        "summary": "Token enforcement misses existing graph font and markdown spacing literals."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/build.mjs",
+        "id": "F2",
+        "line": 59,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-07"
+        ],
+        "severity": "medium",
+        "summary": "Production exclusions prevent valid Mermaid architecture diagrams from rendering."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/src/container-view.js",
+        "id": "F3",
+        "line": 55,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/convention-convergence"
+        ],
+        "severity": "medium",
+        "summary": "Container and Project navigation bypasses shared links and remains inaccessible to ordinary keyboard navigation."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/shared/model.js",
+        "id": "F4",
+        "line": 151,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/one-computation"
+        ],
+        "severity": "medium",
+        "summary": "The client ignores server-provided closed-dependency counts when consuming scoped graphs."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/src/item-view.js",
+        "id": "F5",
+        "line": 34,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Late item responses can overwrite the item selected by the current URL."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/src/project-view.js",
+        "id": "F6",
+        "line": 28,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Project configuration promises survive Refresh, preserving stale data and transient failures."
+      }
+    ],
+    "summary": "Six blocking issue-impact findings remain in theming, Mermaid support, navigation, scoped graph counts, and asynchronous loading.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "9eaa1a5f-3427-448d-9006-3882e451d72f",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T10:53:26.771819291Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 20378 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a221c9-dd61-7c30-ac18-62b20344079a\n--------\nuser\n--- 20365 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: 46 reachable commits tagged `jit:1fd8b9a4`, inspected individually; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`.\nResolved items: `@/gate/jit-validate` → `.jit/gates.toml`; `@/issue/1fd8b9a4/requirement/REQ-03`, `@/issue/1fd8b9a4/requirement/REQ-06`, `@/issue/1fd8b9a4/requirement/REQ-07` → issue description; `@/inv/canonical-cutover`, `@/inv/history-independent-cost`, `@/inv/one-computation`, `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/architecture-dependency-direction`, `@/inv/semantic-types`, `@/inv/domain-agnostic`, `@/inv/single-source-prose`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/convention-convergence` → `.jit/invariants.toml`; `@/charter/D-19`, `@/charter/D-20`, `@/charter/D-35` → `dev/vision/9db27a3a-charter.md`.\nGate evidence: cargo-ci passed (exit 0); npm-ci passed (exit 0); doc-review pending (exit none); docs-mechanical passed (exit 0); jit-validate passed (exit 0); security-review passed (exit none). The four executable runs cover all tagged commits; doc-review and security-review ancestry unavailable. Passing gates were not rerun.\nTruncation recovery: narrower per-commit, per-path, and line-range reads recovered relevant omissions; deleted legacy internals and historical run records excluded from current-behavior judgment.\n\n1. **F1 — medium, blocking, issue-impact: Token coverage and enforcement remain incomplete.** [theme.test.js:84](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/shared/theme.test.js:84) misses template-literal styles and custom-property values. Current examples include `style.css:2` declaring `--font: 12px`, the graph assigning that font from `TITLE_PX`, and markdown indentation using `${it.depth}em`. These bypass repository tokens while the guard passes, leaving REQ-03 unmet. Move their base values into the token stylesheet and cover these declaration forms.\n\n2. **F2 — medium, blocking, issue-impact: The production build removes valid Mermaid diagrams.** [build.mjs:59](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/build.mjs:59) excludes architecture detection and its renderer. A read-only diagnostic confirmed that `architecture-beta` with `service db(database)[Database]` parses in the installed Mermaid package but produces `UnknownDiagramError` in the shipped bundle. REQ-07 has no recorded exception for valid architecture diagrams. Restore their rendering support.\n\n3. **F3 — medium, blocking, issue-impact: Remaining navigation controls bypass the shared link mechanism.** [container-view.js:55](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/src/container-view.js:55) renders tab anchors without `href`; Project tabs do likewise at `project-view.js:69`. Container breadcrumbs also remain clickable spans. These controls cannot receive ordinary keyboard focus or support modified-click navigation. Use the shared `Go` component for these route changes.\n\n4. **F4 — medium, blocking, issue-impact: Scoped graph cards lose closed-dependency counts.** [model.js:151](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/shared/model.js:151) derives counts from returned edges, although `scope=open` excludes closed dependencies and supplies their count as `closed_dependencies`. A synthetic response carrying two closed dependencies produces a client count of zero. Consume the server-provided count and cover the scoped response shape.\n\n5. **F5 — medium, blocking, issue-impact: Older item responses can overwrite the current selection.** [item-view.js:34](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/src/item-view.js:34) applies responses without cancellation or an identity check. Resolving request B before an older request A leaves A displayed while the URL still selects B. The same problem affects late errors. Ignore results after their selection becomes obsolete.\n\n6. **F6 — medium, blocking, issue-impact: Refresh does not invalidate project configuration.** [project-view.js:28](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/src/project-view.js:28) caches configuration promises permanently, separately from `forgetLoads()`. A diagnostic confirmed that Refresh followed by remount retains the old configuration without another request. Rejected promises are retained too, preventing recovery from transient failures. Include these reads in refresh invalidation.\n\nTotal findings: 6\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Six blocking issue-impact findings remain in theming, Mermaid support, navigation, scoped graph counts, and asynchronous loading.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Token enforcement misses existing graph font and markdown spacing literals.\",\"file\":\"web/shared/theme.test.js\",\"line\":84,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-03\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Production exclusions prevent valid Mermaid architecture diagrams from rendering.\",\"file\":\"web/build.mjs\",\"line\":59,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-07\"]},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Container and Project navigation bypasses shared links and remains inaccessible to ordinary keyboard navigation.\",\"file\":\"web/src/container-view.js\",\"line\":55,\"references\":[\"@/inv/convention-convergence\"]},{\"id\":\"F4\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The client ignores server-provided closed-dependency counts when consuming scoped graphs.\",\"file\":\"web/shared/model.js\",\"line\":151,\"references\":[\"@/inv/one-computation\"]},{\"id\":\"F5\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Late item responses can overwrite the item selected by the current URL.\",\"file\":\"web/src/item-view.js\",\"line\":34,\"references\":[]},{\"id\":\"F6\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Project configuration promises survive Refresh, preserving stale data and transient failures.\",\"file\":\"web/src/project-view.js\",\"line\":28,\"references\":[]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

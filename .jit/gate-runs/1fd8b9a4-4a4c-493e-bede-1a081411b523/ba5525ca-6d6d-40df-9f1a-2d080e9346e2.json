@@ -1,0 +1,83 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "aef4320ad3023705c3edac518169bdaa35f0a3ed",
+  "completed_at": "2026-11-28T11:05:33.090107087Z",
+  "duration_ms": 171561,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/web-ui.md",
+        "id": "F1",
+        "line": 11,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Remove the unsupported guarantee that opening views is independent of repository history."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/README.md",
+        "id": "F2",
+        "line": 16,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Make the development commands use one explicit working directory and link the production build prerequisite."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/web-ui.md",
+        "id": "F3",
+        "line": 83,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Restrict the example accent override to light mode; it provides only 2.74:1 contrast on dark cards."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/web-ui.md",
+        "id": "F4",
+        "line": 101,
+        "origin": "issue-impact",
+        "severity": "low",
+        "summary": "Correct the claim that all non-colour tokens have identical values in both themes."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/web-ui.md",
+        "id": "F5",
+        "line": 50,
+        "origin": "issue-impact",
+        "severity": "low",
+        "summary": "Replace the internal Mermaid bundle-budget rationale with a direct introduction to diagram limitations."
+      },
+      {
+        "disposition": "blocking",
+        "file": "docs/how-to/web-ui.md",
+        "id": "F6",
+        "line": 58,
+        "origin": "issue-impact",
+        "severity": "low",
+        "summary": "Move global theme and Refresh instructions out of the Diagrams section into Views."
+      }
+    ],
+    "summary": "Coverage is present, but six issue-impact documentation defects remain.",
+    "verdict": "fail"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "ba5525ca-6d6d-40df-9f1a-2d080e9346e2",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T11:02:41.528855356Z",
+  "status": "failed",
+  "stderr": "grep: /tmp/tmp.8QocBvfbt5: binary file matches\n--- agent stderr (first 12 of 35015 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a221d2-54cd-77b2-8c86-ea644fe81a36\n--------\n--- 35003 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "This is a leaf review: `enhancement` occupies the maximum configured level, and the resolved hierarchy has no children. Attribution uses the individual patches of all 46 reachable `jit:1fd8b9a4` commits, with rename detection, checked against the current tree. Uncommitted tracker changes were excluded.\n\nThe views, theming, and Mermaid support are documented and discoverable. Six issue-impact blocking findings remain:\n\n1. **F1 — Medium; blocking; issue-impact.** [docs/how-to/web-ui.md:11](/mnt/nvme/jit/agents/worktrees/poc-webui-2/docs/how-to/web-ui.md:11) promises equally fast opening regardless of repository history. The timeline requests the whole-history completion histogram, and completion queries scan every record. Delete “Each view reads only what it shows, so it opens as fast in a long-lived repository as in a new one.”\n\n2. **F2 — Medium; blocking; issue-impact.** [web/README.md:16](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/README.md:16) mixes working directories: `npm ci` requires `web/`, while the following server paths require the repository root. State that commands run from the repository root and use `npm --prefix web ci`. Before the production alternative, link to the build instructions.\n\n3. **F3 — Medium; blocking; issue-impact.** [docs/how-to/web-ui.md:83](/mnt/nvme/jit/agents/worktrees/poc-webui-2/docs/how-to/web-ui.md:83) applies `--accent: #c2185b` in both themes. Its contrast against the dark card background is approximately **2.74:1**, below the guide’s 4.5:1 text target. Move this accent override into both light-only selectors, retaining the built-in dark accent.\n\n4. **F4 — Low; blocking; issue-impact.** [docs/how-to/web-ui.md:101](/mnt/nvme/jit/agents/worktrees/poc-webui-2/docs/how-to/web-ui.md:101) incorrectly says all non-colour tokens are identical between themes. `--lv-border` changes from 70% to 100%, and `--lv-frame` from 60% to 100%. Replace the sentence with: “Fonts, text sizes, spacing, and radii are shared by both themes.”\n\n5. **F5 — Low; blocking; issue-impact.** [docs/how-to/web-ui.md:50](/mnt/nvme/jit/agents/worktrees/poc-webui-2/docs/how-to/web-ui.md:50) explains the internal bundle-budget rationale, which readers cannot act on. Replace that passage with “Diagram limitations:” and retain the feature table.\n\n6. **F6 — Low; blocking; issue-impact.** [docs/how-to/web-ui.md:58](/mnt/nvme/jit/agents/worktrees/poc-webui-2/docs/how-to/web-ui.md:58) buries the global theme and Refresh controls under **Diagrams**. Move this paragraph into **Views**, before the **Diagrams** heading.\n\nTotal findings: 6\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Coverage is present, but six issue-impact documentation defects remain.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Remove the unsupported guarantee that opening views is independent of repository history.\",\"file\":\"docs/how-to/web-ui.md\",\"line\":11},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Make the development commands use one explicit working directory and link the production build prerequisite.\",\"file\":\"web/README.md\",\"line\":16},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Restrict the example accent override to light mode; it provides only 2.74:1 contrast on dark cards.\",\"file\":\"docs/how-to/web-ui.md\",\"line\":83},{\"id\":\"F4\",\"severity\":\"low\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Correct the claim that all non-colour tokens have identical values in both themes.\",\"file\":\"docs/how-to/web-ui.md\",\"line\":101},{\"id\":\"F5\",\"severity\":\"low\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Replace the internal Mermaid bundle-budget rationale with a direct introduction to diagram limitations.\",\"file\":\"docs/how-to/web-ui.md\",\"line\":50},{\"id\":\"F6\",\"severity\":\"low\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Move global theme and Refresh instructions out of the Diagrams section into Views.\",\"file\":\"docs/how-to/web-ui.md\",\"line\":58}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

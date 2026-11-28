@@ -4,7 +4,7 @@
   "context": {},
   "created_at": "2026-11-27T23:57:53.405737441Z",
   "dependencies": [],
-  "description": "Replace the React web UI under `web/` with the Preact web UI built on branch `poc/webui-2`, and give it repository-level theming. The new UI covers the old one's views and adds Feed, Timeline, container, project and item views at a fraction of the bundle size.\n\n## Background\n\nThe proof of concept lives in `web-poc/` on `poc/webui-2`: a Preact + htm UI with JSDoc types, an esbuild bundle (42 KB gzip against a 60 KB budget), node tests, and server additions for paged event reads (`GET /api/events`). It reads every type name, level and namespace from `/api/config/*`. Its colors are CSS custom properties in one theme file with dark and light sets; fonts, sizes, radii and spacing are not yet tokens.\n\nThe old UI's full-text search, document commit history and raw/rich toggle are not carried over; the owner judged them little used, and search may return later.\n\nAn independent alignment review of the PoC against the repository's coding principles and invariants is attached to this issue as a document.\n\n## Success Criteria\n\n- [hard] REQ-01: `web/` holds the new UI; the React UI, its sources, tests, configuration and dependencies are gone, and no `web-poc/` directory or PoC-only scaffolding (the TypeScript variant, screenshots, measurement scripts not used by a test) remains.\n- [hard] REQ-02: `jit-server` embeds and serves the new UI by default, and the install script and the release workflow build and ship it.\n- [hard] REQ-03: Every color, font family, font size, radius and spacing value of the UI is a custom property declared in one token stylesheet, with a dark and a light set; a test fails when a literal of these kinds appears in any other stylesheet or component.\n- [hard] REQ-04: A repository that declares a theme stylesheet in its `.jit/` configuration sees its token overrides applied over the built-in tokens, in both light and dark mode, without rebuilding the UI; a repository that declares none gets the built-in theme; a declared path outside the repository is rejected.\n- [hard] REQ-05: The web gate and the CI web job run the new UI's tests, lint and type checks, production build, and bundle-size budget.\n- [hard] REQ-06: Every blocking and should-fix finding of the attached alignment review is resolved, or stated in the review document as a cited exception with a tracked convergence condition.\n- [hard] REQ-07: Mermaid diagrams in issue descriptions and markdown documents render as diagrams in both themes; the Mermaid renderer loads only on a page that contains a diagram, and a diagram that fails to parse shows its source with a notice.\n- [hard] REQ-08: Adopter documentation describes the new UI's views and its theming, including the token list and an override example, and no documentation describes the removed UI.\n\n## Notes\n\n- This repository is public: no data from another project's tracker (titles, ids, screenshots, fixtures) may enter the repository.\n- Docker packaging is being removed by separate work; this issue adds no Docker build.\n- The owner chose to resolve review findings B-1 (whole-history reads) and B-2 (client copies of core computations) inside this issue, through scoped server reads and server-side resolution, before integration.\n- The PoC history is on `poc/webui-2`; the backup branch `backup/poc-webui-2-pre-rebase` holds its pre-rebase state.\n",
+  "description": "Replace the React web UI under `web/` with the Preact web UI built on branch `poc/webui-2`, and give it repository-level theming. The new UI covers the old one's views and adds Feed, Timeline, container, project and item views at a fraction of the bundle size.\n\n## Background\n\nThe proof of concept lives in `web-poc/` on `poc/webui-2`: a Preact + htm UI with JSDoc types, an esbuild bundle (42 KB gzip against a 60 KB budget), node tests, and server additions for paged event reads (`GET /api/events`). It reads every type name, level and namespace from `/api/config/*`. Its colors are CSS custom properties in one theme file with dark and light sets; fonts, sizes, radii and spacing are not yet tokens.\n\nThe old UI's full-text search, document commit history and raw/rich toggle are not carried over; the owner judged them little used, and search may return later.\n\nAn independent alignment review of the PoC against the repository's coding principles and invariants is attached to this issue as a document.\n\n## Success Criteria\n\n- [hard] REQ-01: `web/` holds the new UI; the React UI, its sources, tests, configuration and dependencies are gone, and no `web-poc/` directory or PoC-only scaffolding (the TypeScript variant, screenshots, measurement scripts not used by a test) remains.\n- [hard] REQ-02: `jit-server` embeds and serves the new UI by default, and the install script and the release workflow build and ship it.\n- [hard] REQ-03: Every color, font family, font size, radius and spacing value of the UI is a custom property declared in one token stylesheet, with a dark and a light set; a test fails when a literal of these kinds appears in any other stylesheet or component.\n- [hard] REQ-04: A repository that declares a theme stylesheet in its `.jit/` configuration sees its token overrides applied over the built-in tokens, in both light and dark mode, without rebuilding the UI; a repository that declares none gets the built-in theme; a declared path outside the repository is rejected.\n- [hard] REQ-05: The web gate and the CI web job run the new UI's tests, lint and type checks, production build, and bundle-size budget.\n- [hard] REQ-06: Every blocking and should-fix finding of the attached alignment review is resolved, or stated in the review document as a cited exception with a tracked convergence condition.\n- [hard] REQ-07: Mermaid diagrams in issue descriptions and markdown documents render as diagrams in both themes; the Mermaid renderer loads only on a page that contains a diagram, and a diagram that fails to parse shows its source with a notice. The build leaves out ELK layouts, which fall back to dagre, and architecture diagrams, which show their source under a notice, so that every page stays within the 400 KB on-demand budget; the guide lists both.\n- [hard] REQ-08: Adopter documentation describes the new UI's views and its theming, including the token list and an override example, and no documentation describes the removed UI.\n\n## Notes\n\n- This repository is public: no data from another project's tracker (titles, ids, screenshots, fixtures) may enter the repository.\n- Docker packaging is being removed by separate work; this issue adds no Docker build.\n- The owner chose to resolve review findings B-1 (whole-history reads) and B-2 (client copies of core computations) inside this issue, through scoped server reads and server-side resolution, before integration.\n- The PoC history is on `poc/webui-2`; the backup branch `backup/poc-webui-2-pre-rebase` holds its pre-rebase state.\n",
   "documents": [],
   "first_ready_at": "2026-11-27T23:57:53.405737441Z",
   "gates_required": [
@@ -18,27 +18,39 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "e272b574-3042-4e83-9c24-3477586472ac",
+      "run_id": "c3cf0a70-9e0a-4c0e-98b1-a382a260477a",
       "status": "passed",
-      "updated_at": "2026-11-28T02:35:19.618524077Z",
+      "updated_at": "2026-11-28T10:53:18.944373083Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "9eaa1a5f-3427-448d-9006-3882e451d72f",
+      "status": "failed",
+      "updated_at": "2026-11-28T11:02:37.933215517Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-review": {
+      "run_id": "ba5525ca-6d6d-40df-9f1a-2d080e9346e2",
+      "status": "failed",
+      "updated_at": "2026-11-28T11:05:33.106378256Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "ba9f3e1e-2d3d-4d7d-b9d0-17347415ce67",
+      "run_id": "6bd7dde3-4436-4def-aca2-472814864741",
       "status": "passed",
-      "updated_at": "2026-11-28T02:34:10.618562539Z",
+      "updated_at": "2026-11-28T10:52:42.220451923Z",
       "updated_by": "auto:executor"
     },
     "jit-validate": {
-      "run_id": "18d67548-b7f9-42ed-801c-cf8f7ccf4114",
+      "run_id": "ffe383ad-2947-45f8-96e9-c05d41e981dd",
       "status": "passed",
-      "updated_at": "2026-11-28T02:34:09.372793997Z",
+      "updated_at": "2026-11-28T10:52:40.802604315Z",
       "updated_by": "auto:executor"
     },
     "npm-ci": {
-      "run_id": "a9ccf80e-243a-4551-a042-8613d18679ed",
+      "run_id": "655299e6-1392-4d76-8e17-7e6ea02dd175",
       "status": "passed",
-      "updated_at": "2026-11-28T02:34:12.768098305Z",
+      "updated_at": "2026-11-28T10:52:46.767630331Z",
       "updated_by": "auto:executor"
     },
     "security-review": {
@@ -57,5 +69,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Replace the React web UI with the Preact web UI",
-  "updated_at": "2026-11-28T02:35:19.618524077Z"
+  "updated_at": "2026-11-28T12:27:51.071696787Z"
 }
