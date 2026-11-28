@@ -1,4 +1,8 @@
 //! Pure query operations on issue collections.
+//!
+//! This module provides domain-level query functions that operate on slices of issues
+//! without requiring storage access. These are pure functions that can be used
+//! independently of the CLI orchestration layer.
 
 use crate::domain::identity::GateKey;
 use crate::domain::identity::IssueId;
@@ -71,6 +75,8 @@ pub fn query_available(issues: &[Issue], filter: AvailableFilter<'_>) -> Vec<Iss
     matches
 }
 
+/// Build a HashMap of issue ID to issue reference for dependency resolution.
+///
 /// This is a common pattern used throughout query and validation code to enable
 /// efficient lookups when checking if issues are blocked by dependencies.
 pub fn build_issue_map(issues: &[Issue]) -> HashMap<IssueId, &Issue> {
@@ -143,6 +149,7 @@ impl IdIndex {
         self.positions.contains_key(id)
     }
 
+    /// The record of `records` with `id`.
     pub fn get<'r>(&self, records: &'r [Issue], id: &IssueId) -> Option<&'r Issue> {
         note_index_lookup();
         self.positions.get(id).map(|&position| &records[position])
@@ -224,6 +231,7 @@ pub struct IssueIndex<'a> {
     relabelled: BTreeMap<(String, String), BTreeSet<IssueId>>,
 }
 
+/// The records an [`IssueIndex`] changes.
 enum IssueBase<'a> {
     Captured(Box<CapturedIssues<'a>>),
     Layered(IssueView<'a>),
@@ -237,6 +245,7 @@ struct CapturedIssues<'a> {
     labels: std::cell::OnceCell<BTreeMap<(String, String), BTreeSet<usize>>>,
 }
 
+/// `label` split as `(namespace, value)`.
 fn label_parts(label: &str) -> Option<(&str, &str)> {
     label.split_once(':')
 }
@@ -298,6 +307,7 @@ impl<'a> IssueIndex<'a> {
         }
     }
 
+    /// Insert `issue`, or replace the record with its id.
     pub fn replace(&mut self, issue: Issue) {
         self.unlink_replacement(&issue.id);
         let prior = self.base_record(&issue.id);
@@ -350,6 +360,7 @@ impl<'a> IssueIndex<'a> {
         self.removed.insert(id.clone());
     }
 
+    /// This index as it stands.
     pub fn view(&self) -> IssueView<'_> {
         IssueView { index: self }
     }
@@ -615,6 +626,7 @@ thread_local! {
     };
 }
 
+/// `run`'s result and the repository reads it made on this thread.
 #[cfg(test)]
 pub(crate) fn count_repository_reads<T>(run: impl FnOnce() -> T) -> (T, RepositoryReads) {
     let before = REPOSITORY_READS.with(std::cell::Cell::get);
@@ -632,6 +644,7 @@ fn note_index_lookup() {
     });
 }
 
+/// Note a pass visiting `records` records of the repository.
 pub(crate) fn note_repository_pass(records: usize) {
     #[cfg(test)]
     REPOSITORY_READS.with(|reads| {
@@ -669,6 +682,7 @@ pub fn derive_readiness_corrections(
     derive_indexed_readiness_corrections(before, IssueIndex::new(after).view(), scope)
 }
 
+/// [`derive_readiness_corrections`] over an indexed `after`.
 pub fn derive_indexed_readiness_corrections(
     before: &[Issue],
     after: IssueView<'_>,
@@ -759,14 +773,22 @@ pub enum BlockingReason {
     /// effective terminal state — `Done`, `Rejected`, or `Archived` retired from
     /// one of those).
     Dependency {
+        /// Id of the depended-on issue.
         id: IssueId,
+        /// Title of the depended-on issue.
         title: String,
+        /// Current state of the depended-on issue.
         state: State,
     },
     /// A required gate that is not yet `Passed`. `status` is the gate's current
     /// status, defaulting to [`GateStatus::Pending`] when it has never been
     /// evaluated.
-    Gate { key: GateKey, status: GateStatus },
+    Gate {
+        /// The required gate key.
+        key: GateKey,
+        /// Current gate status.
+        status: GateStatus,
+    },
 }
 
 impl std::fmt::Display for BlockingReason {
@@ -794,6 +816,7 @@ pub fn query_blocked(issues: &[Issue]) -> Vec<(Issue, Vec<BlockingReason>)> {
         .iter()
         .filter(|issue| issue.is_blocked(&resolved))
         .map(|issue| {
+            // Unmet dependencies, by the one predicate every surface shares.
             let dep_reasons = unmet_dependencies(issue, &resolved).into_iter().map(|dep| {
                 BlockingReason::Dependency {
                     id: dep.id.clone(),
@@ -802,6 +825,7 @@ pub fn query_blocked(issues: &[Issue]) -> Vec<(Issue, Vec<BlockingReason>)> {
                 }
             });
 
+            // Required gates that have not passed (absent status reads as Pending).
             let gate_reasons = issue.gates_required.iter().filter_map(|gate_key| {
                 let gate_state = issue.gates_status.get(gate_key);
                 let is_passed = gate_state
@@ -821,6 +845,7 @@ pub fn query_blocked(issues: &[Issue]) -> Vec<(Issue, Vec<BlockingReason>)> {
         .collect()
 }
 
+/// Query issues by assignee.
 pub fn query_by_assignee(issues: &[Issue], assignee: &Assignee) -> Vec<Issue> {
     issues
         .iter()
@@ -829,6 +854,7 @@ pub fn query_by_assignee(issues: &[Issue], assignee: &Assignee) -> Vec<Issue> {
         .collect()
 }
 
+/// Query issues by state.
 pub fn query_by_state(issues: &[Issue], state: State) -> Vec<Issue> {
     issues
         .iter()
@@ -837,6 +863,7 @@ pub fn query_by_state(issues: &[Issue], state: State) -> Vec<Issue> {
         .collect()
 }
 
+/// Query issues by priority.
 pub fn query_by_priority(issues: &[Issue], priority: Priority) -> Vec<Issue> {
     issues
         .iter()
@@ -845,6 +872,8 @@ pub fn query_by_priority(issues: &[Issue], priority: Priority) -> Vec<Issue> {
         .collect()
 }
 
+/// Query issues by label pattern.
+///
 /// Pattern format: `namespace:value` or `namespace:*` for wildcard matching.
 pub fn query_by_label(issues: &[Issue], pattern: &str) -> Vec<Issue> {
     use crate::labels;
@@ -875,7 +904,10 @@ pub fn query_by_labels(issues: &[Issue], patterns: &[String]) -> Vec<Issue> {
         .collect()
 }
 
+/// Query strategic issues (those with strategic type labels).
+///
 /// Strategic types are defined in configuration (e.g., milestone, epic).
+/// This function takes the list of strategic type names as a parameter.
 pub fn query_strategic(issues: &[Issue], strategic_types: &[String]) -> Vec<Issue> {
     use crate::labels;
 
@@ -904,6 +936,8 @@ pub fn query_closed(issues: &[Issue]) -> Vec<Issue> {
         .collect()
 }
 
+/// Count issues by state, enumerating **every** [`State`] variant.
+///
 /// The result carries one `(state, count)` pair per variant in
 /// [`State::ALL`] order, so a state with no issues is present with count `0`
 /// (never omitted). This keeps the aggregation shape stable and complete
@@ -1020,6 +1054,7 @@ mod tests {
     use crate::domain::identity::IssueId;
     use crate::test_utils::issue_id;
 
+    /// [`bracket_scope_ids`] of `container` over `issues`.
     fn scope_of(
         container: &IssueId,
         issues: &[Issue],
@@ -1328,19 +1363,23 @@ mod tests {
 
     #[test]
     fn test_build_issue_map() {
+        // Create test issues
         let issue1 = crate::test_utils::fixture_issue("Task 1".to_string(), String::new());
         let issue2 = crate::test_utils::fixture_issue("Task 2".to_string(), String::new());
         let issue3 = crate::test_utils::fixture_issue("Task 3".to_string(), String::new());
 
         let issues = vec![issue1.clone(), issue2.clone(), issue3.clone()];
 
+        // Build the map
         let map = build_issue_map(&issues);
 
+        // Verify all issues are in the map
         assert_eq!(map.len(), 3);
         assert_eq!(map.get(&issue1.id).unwrap().id, issue1.id);
         assert_eq!(map.get(&issue2.id).unwrap().id, issue2.id);
         assert_eq!(map.get(&issue3.id).unwrap().id, issue3.id);
 
+        // Verify we can look up by ID
         assert_eq!(map.get(&issue1.id).unwrap().title, "Task 1");
         assert_eq!(map.get(&issue2.id).unwrap().title, "Task 2");
         assert_eq!(map.get(&issue3.id).unwrap().title, "Task 3");
@@ -1392,6 +1431,7 @@ mod tests {
             labeled_issue("C", &["epic:auth", "component:web"]),
         ];
 
+        // Wildcard on one pattern, exact match on the other: AND still applies.
         let result = query_by_labels(
             &issues,
             &["epic:*".to_string(), "component:api".to_string()],
@@ -1432,6 +1472,7 @@ mod tests {
         assert_eq!(single, via_labels);
     }
 
+    /// Build an issue with the given id, type label, and dependency ids.
     fn scope_issue(id: IssueId, type_: &str, deps: &[IssueId]) -> Issue {
         let mut issue = crate::test_utils::fixture_issue(format!("issue {id}"), String::new());
         issue.id = id;
@@ -1610,6 +1651,7 @@ mod tests {
                 state: State::InProgress,
             }]
         );
+        // Display renders the canonical reason string.
         assert_eq!(
             result[0].1[0].to_string(),
             format!("dependency:{} (Upstream:in_progress)", issue_id(63))
@@ -1635,6 +1677,7 @@ mod tests {
 
     #[test]
     fn test_query_blocked_omits_rejected_dependency_from_reasons() {
+        // A Rejected dependency is met: only the in_progress one is a reason.
         let mut rejected = crate::test_utils::fixture_issue("Abandoned".to_string(), String::new());
         rejected.id = crate::test_utils::issue_id(63);
         rejected.state = State::Rejected;
@@ -1666,6 +1709,8 @@ mod tests {
     fn test_query_blocked_gate_reason_is_typed_and_defaults_pending() {
         use crate::domain::{GateState, GateStatus};
 
+        // A Backlog issue with an unmet dependency keeps it blocked; a required
+        // gate with no recorded status contributes a Pending gate reason.
         let mut dep = crate::test_utils::fixture_issue("Upstream".to_string(), String::new());
         dep.id = crate::test_utils::issue_id(63);
         dep.state = State::InProgress;
@@ -1708,6 +1753,8 @@ mod tests {
 
     #[test]
     fn test_bracket_scope_ignores_dangling_dependency() {
+        // Container depends on an id absent from the store; the walk must not
+        // panic and must not include the missing id.
         let issues = vec![scope_issue(issue_id(200), "epic", &[issue_id(207)])];
         let ids = scope_of(&issue_id(200), &issues, Some("breakdown"));
         assert_eq!(ids, std::collections::HashSet::from([issue_id(200)]));

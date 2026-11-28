@@ -38,23 +38,32 @@ wire_vocabulary! {
 /// Where a report finding came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FindingOrigin {
+    /// A local rule.
     Local,
-    Graph { repo_wide_at_transition: bool },
+    /// A graph rule.
+    Graph {
+        /// Whether the rule needs the whole repository at transition time.
+        repo_wide_at_transition: bool,
+    },
+    /// A built-in validation pass.
     BuiltIn(BuiltInPass),
 }
 
 /// A report finding with the provenance selections filter on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportFinding {
+    /// Where the finding came from.
     pub origin: FindingOrigin,
     /// The issue whose rule application fired the finding.
     pub subject: Option<IssueId>,
+    /// Whether the finding reports unusable configuration.
     pub is_config_error: bool,
     /// The wire form; its `issue_id` is the attribution.
     pub reported: ReportedFinding,
 }
 
 impl ReportFinding {
+    /// A local rule's finding on `issue_id`.
     pub(crate) fn local(issue_id: &IssueId, finding: &Finding) -> Self {
         Self {
             origin: FindingOrigin::Local,
@@ -64,6 +73,7 @@ impl ReportFinding {
         }
     }
 
+    /// A graph rule's finding.
     pub(crate) fn graph(finding: &GraphFinding, repo_wide_at_transition: bool) -> Self {
         Self {
             origin: FindingOrigin::Graph {
@@ -115,6 +125,7 @@ pub struct ReportedFinding {
 }
 
 impl ReportedFinding {
+    /// Build a [`ReportedFinding`] from a [`Finding`] and an optional issue id.
     pub fn new(issue_id: Option<IssueId>, finding: &Finding) -> Self {
         Self {
             issue_id,
@@ -149,6 +160,7 @@ impl RuleReport {
         self.findings.iter().any(ReportedFinding::is_error)
     }
 
+    /// The number of error-severity findings.
     pub fn error_count(&self) -> usize {
         self.findings.iter().filter(|f| f.is_error()).count()
     }
@@ -229,7 +241,12 @@ pub enum Selection {
     /// The findings of a container's bracket scope.
     Scope(IssueIdPrefix),
     /// One graph rule's findings fired by one issue.
-    Rule { issue: IssueIdPrefix, rule: String },
+    Rule {
+        /// The firing issue.
+        issue: IssueIdPrefix,
+        /// The rule's name.
+        rule: String,
+    },
 }
 
 impl Selection {
@@ -382,6 +399,7 @@ pub struct MissingHistoryError;
 pub struct StructuralFailure {
     /// The report's structural failure.
     pub failure: Arc<anyhow::Error>,
+    /// Every finding of the report.
     pub findings: RuleReport,
 }
 
@@ -389,8 +407,11 @@ pub struct StructuralFailure {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct RuleSelectionFault {
+    /// The selected issue.
     pub issue_id: IssueId,
+    /// The requested rule.
     pub rule: String,
+    /// Why the rule cannot be selected.
     pub message: String,
 }
 
@@ -672,6 +693,8 @@ mod tests {
     use crate::declarations::rules::{RuleScope, Severity};
     use crate::validation::engine::Finding;
 
+    // --- ReportedFinding JSON byte-identical round-trip ----------------------
+
     /// Serialized `severity` MUST be the snake_case token, not the enum variant
     /// name. This test locks the JSON output so the refactoring cannot silently
     /// change the wire format.
@@ -697,6 +720,7 @@ mod tests {
         }
     }
 
+    /// `severity` serializes with the vocabulary's explicit token spelling.
     #[test]
     fn test_reported_finding_json_round_trip_byte_identical() {
         let finding = Finding {
@@ -714,6 +738,9 @@ mod tests {
         assert_eq!(back["issue_id"], issue_id.as_str());
     }
 
+    // --- RuleOutcome JSON byte-identical round-trip --------------------------
+
+    /// `scope` and `severity` serialize with their declared snake_case tokens.
     #[test]
     fn test_rule_outcome_json_scope_severity_byte_identical() {
         let outcome = RuleOutcome {
@@ -730,6 +757,7 @@ mod tests {
         let back: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(back["scope"], "graph", "scope token changed: {json}");
         assert_eq!(back["severity"], "warn", "severity token changed: {json}");
+        // Local scope too.
         let local = RuleOutcome {
             scope: RuleScope::Local,
             severity: Severity::Error,
@@ -744,6 +772,9 @@ mod tests {
         );
     }
 
+    // --- is_error / has_errors enum comparisons ------------------------------
+
+    /// `is_error()` must use enum comparison, not a string round-trip.
     #[test]
     fn test_reported_finding_is_error_enum_comparison() {
         let make = |sev: Severity| {
@@ -761,6 +792,7 @@ mod tests {
         assert!(!make(Severity::Off).is_error());
     }
 
+    /// `RuleReport::has_errors()` delegates to `ReportedFinding::is_error()`.
     #[test]
     fn test_rule_report_has_errors_via_enum() {
         let mut report = RuleReport::default();
@@ -776,6 +808,7 @@ mod tests {
         assert!(report.has_errors());
     }
 
+    /// `ExplainReport::has_errors()` uses enum comparison on `severity`.
     #[test]
     fn test_explain_report_has_errors_enum_comparison() {
         let outcome_with = |sev: Severity, passed: bool| RuleOutcome {
@@ -824,6 +857,8 @@ mod tests {
         };
         assert_eq!(render_selector(&sel), format!("state={first}|{second}"));
     }
+
+    // --- Selection membership ---------------------------------------------------
 
     const RULES: &str = r#"
 [[rules]]
@@ -877,6 +912,7 @@ assert = { label-uniqueness = { namespace = "req", scope = "all" } }
             ])
         }
 
+        /// Each finding's message names it.
         fn findings(&self) -> Vec<ReportFinding> {
             let graph = FindingOrigin::Graph {
                 repo_wide_at_transition: false,
@@ -931,6 +967,7 @@ assert = { label-uniqueness = { namespace = "req", scope = "all" } }
             }
         }
 
+        /// A report whose rule set did not load.
         fn unloadable_rules_report(&self) -> ValidationReport {
             ValidationReport {
                 findings: vec![

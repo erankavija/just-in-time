@@ -191,6 +191,10 @@ impl SchemaEngine {
     /// compile surfaces as [`SchemaCompileError`]; a valid projection yields an
     /// empty `Vec`.
     ///
+    /// Only the schema embedded in a [`Rule::assert`](crate::declarations::rules::Rule)
+    /// of kind [`Assertion::JsonSchema`](crate::declarations::rules::Assertion::JsonSchema)
+    /// is evaluated. Shorthand and graph assertion kinds carry no schema here and
+    /// yield no findings; they are evaluated by their own downstream tasks.
     pub fn validate(
         &self,
         rule: &Rule,
