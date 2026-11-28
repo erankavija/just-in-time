@@ -123,3 +123,12 @@ for (const [name, t] of Object.entries(THEMES)) {
     assert.deepEqual(low, []);
   });
 }
+
+test('test_theme_tokens_sit_in_a_layer_that_the_repository_theme_linked_after_them_overrides', () => {
+  const code = theme.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  assert.ok(code.startsWith('@layer jit-tokens {') && code.endsWith('}'), 'every token inside the jit-tokens layer');
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const repository = page.indexOf('href="api/theme.css"');
+  assert.ok(repository > 0, 'the page links the repository theme');
+  for (const name of ['theme.css', 'style.css', 'detail.css', 'levels.css']) assert.ok(page.indexOf(`shared/${name}`) < repository, name);
+});

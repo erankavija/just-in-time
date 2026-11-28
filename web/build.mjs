@@ -49,9 +49,13 @@ for (const f of readdirSync(`${katex}/dist/fonts`).filter((f) => f.endsWith('.wo
 const page = readFileSync('index.html', 'utf8')
   .replace(/\s*<link rel="stylesheet" href="shared\/[^"]+">/g, '')
   .replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">{ "imports": { "katex": "./${katexJs}" } }</script>`)
+  // The bundled stylesheet takes the built-in ones' place, before the repository theme.
   .replace(
-    '<script type="module" src="src/main.js"></script>',
-    `<link rel="stylesheet" href="${css}">\n  <script type="module" src="${app}"></script>`,
-  );
-if (!page.includes(app) || page.includes('node_modules') || page.includes('shared/')) throw new Error('index.html changed shape');
+    '<link rel="stylesheet" href="api/theme.css">',
+    `<link rel="stylesheet" href="${css}">\n  <link rel="stylesheet" href="api/theme.css">`,
+  )
+  .replace('<script type="module" src="src/main.js"></script>', `<script type="module" src="${app}"></script>`);
+if (!page.includes(app) || !page.includes(css) || page.includes('node_modules') || page.includes('shared/')) {
+  throw new Error('index.html changed shape');
+}
 writeFileSync('dist/index.html', page);

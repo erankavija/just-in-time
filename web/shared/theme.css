@@ -2,9 +2,13 @@
    Every colour, font family, font size, spacing and radius the stylesheets and
    components use is one of these (theme.test.js checks it, and computes the
    contrast of the colour pairs in both themes).
+   They sit in the `jit-tokens` cascade layer, so a repository theme
+   stylesheet (`[web] theme`), unlayered, overrides any of them with a plain
+   `:root` rule, in the light theme as in the dark.
    The light block appears twice, for the system preference and for an
    explicit choice (`data-theme` on the root), and the test keeps them equal.
    --line is a decorative hairline; --border outlines a control or card. */
+@layer jit-tokens {
 :root {
   --bg: #0f1115; --panel: #171a21; --card: #1d212b; --group-bg: #1a2233; --hover: #1a1f29; --paper: #ffffff;
   --line: #3a4150; --border: #6b7385; --edge: #6b7385;
@@ -58,4 +62,5 @@
   --space-10: 10px; --space-12: 12px; --space-14: 14px; --space-16: 16px; --space-18: 18px; --space-20: 20px; --space-24: 24px;
   --radius-1: 1px; --radius-3: 3px; --radius-4: 4px; --radius-5: 5px; --radius-6: 6px; --radius-8: 8px; --radius-10: 10px;
   --page-width: 1068px; --feed-width: 900px;
+}
 }
